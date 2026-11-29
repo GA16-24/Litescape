@@ -471,6 +471,7 @@ export default {
     'Système suit le mode clair ou sombre de votre ordinateur. Le choix est enregistré dans ce navigateur.',
   'Settings sections': 'Sections des réglages',
   'Close settings': 'Fermer les réglages',
+  'Close notification': 'Fermer la notification',
   Position: 'Position',
   'Use whole numbers for X, Y and Z.': 'Utilisez des nombres entiers pour X, Y et Z.',
   'Update copy moves the placement here first.': '« Mettre à jour la copie » déplace d’abord le placement ici.',

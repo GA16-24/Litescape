@@ -471,6 +471,7 @@ export default {
     'Sistema sigue el modo claro u oscuro de tu equipo. La elección se guarda en este navegador.',
   'Settings sections': 'Secciones de ajustes',
   'Close settings': 'Cerrar ajustes',
+  'Close notification': 'Cerrar notificación',
   Position: 'Posición',
   'Use whole numbers for X, Y and Z.': 'Usa números enteros para X, Y y Z.',
   'Update copy moves the placement here first.': '«Actualizar copia» mueve primero la colocación aquí.',

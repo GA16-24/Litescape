@@ -454,6 +454,7 @@ export default {
     '“跟随系统”会使用电脑的浅色或深色模式。你的选择保存在此浏览器中。',
   'Settings sections': '设置分区',
   'Close settings': '关闭设置',
+  'Close notification': '关闭通知',
   Position: '位置',
   'Use whole numbers for X, Y and Z.': 'X、Y、Z 请填写整数。',
   'Update copy moves the placement here first.': '“更新副本”会先把放置移到这里。',

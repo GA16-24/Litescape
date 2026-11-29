@@ -465,6 +465,7 @@ export default {
     '「システム」はコンピューターのライト／ダークモードに従います。選択はこのブラウザに保存されます。',
   'Settings sections': '設定のセクション',
   'Close settings': '設定を閉じる',
+  'Close notification': '通知を閉じる',
   Position: '位置',
   'Use whole numbers for X, Y and Z.': 'X・Y・Z には整数を入力してください。',
   'Update copy moves the placement here first.': '「コピーを更新」すると、先に配置をここへ移動します。',

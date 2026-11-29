@@ -462,6 +462,7 @@ export default {
     '시스템은 컴퓨터의 밝은 모드 또는 어두운 모드를 따릅니다. 선택은 이 브라우저에 저장됩니다.',
   'Settings sections': '설정 섹션',
   'Close settings': '설정 닫기',
+  'Close notification': '알림 닫기',
   Position: '위치',
   'Use whole numbers for X, Y and Z.': 'X, Y, Z에는 정수를 입력하세요.',
   'Update copy moves the placement here first.': '‘사본 업데이트’를 누르면 먼저 배치를 이곳으로 옮깁니다.',

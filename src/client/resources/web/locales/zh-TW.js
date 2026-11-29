@@ -453,6 +453,7 @@ export default {
     '「跟隨系統」會使用電腦的淺色或深色模式。你的選擇會儲存在此瀏覽器中。',
   'Settings sections': '設定區段',
   'Close settings': '關閉設定',
+  'Close notification': '關閉通知',
   Position: '位置',
   'Use whole numbers for X, Y and Z.': 'X、Y、Z 請填寫整數。',
   'Update copy moves the placement here first.': '「更新副本」會先把放置移到這裡。',

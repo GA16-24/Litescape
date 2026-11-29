@@ -1774,10 +1774,10 @@ a.ready.portal:focus-visible {
   animation: pop 0.16s ease;
   font-weight: 500;
 }
-.toast .i {
+.toast > .i {
   color: var(--ok);
 }
-.toast.error .i {
+.toast.error > .i {
   color: var(--danger);
 }
 .toast .t-body {

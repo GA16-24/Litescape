@@ -4678,14 +4678,16 @@ function toast(title, body, opts = {}) {
   const el = document.createElement('div');
   el.className = `toast${opts.error ? ' error' : ''}`;
   el.setAttribute('role', opts.error ? 'alert' : 'status');
-  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}`;
+  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}<button type="button" class="icon-btn sm t-close" aria-label="${t('Close notification')}" data-tip="${t('Close notification')}">${ICON.x}</button>`;
   if (opts.action)
     el.querySelector('.t-action').addEventListener('click', () => {
       el.remove();
       opts.run();
     });
+  el.querySelector('.t-close').addEventListener('click', () => el.remove());
   $('toasts').append(el);
-  setTimeout(() => el.remove(), opts.action || opts.error ? 7000 : 3500);
+  // Errors stay until closed, so a player who looked away still sees what failed.
+  if (!opts.error) setTimeout(() => el.remove(), opts.action ? 7000 : 3500);
   while ($('toasts').children.length > 3) $('toasts').firstElementChild.remove();
 }
 

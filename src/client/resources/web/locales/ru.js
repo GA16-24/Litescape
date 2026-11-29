@@ -509,6 +509,7 @@ export default {
     '«Как в системе» следует светлому или тёмному режиму компьютера. Выбор сохраняется в этом браузере.',
   'Settings sections': 'Разделы настроек',
   'Close settings': 'Закрыть настройки',
+  'Close notification': 'Закрыть уведомление',
   Position: 'Позиция',
   'Use whole numbers for X, Y and Z.': 'Укажите целые числа для X, Y и Z.',
   'Update copy moves the placement here first.': '«Обновить копию» сначала переместит размещение сюда.',

@@ -472,6 +472,7 @@ export default {
     'System folgt dem hellen oder dunklen Modus deines Computers. Die Auswahl wird in diesem Browser gespeichert.',
   'Settings sections': 'Einstellungsbereiche',
   'Close settings': 'Einstellungen schließen',
+  'Close notification': 'Benachrichtigung schließen',
   Position: 'Position',
   'Use whole numbers for X, Y and Z.': 'Gib für X, Y und Z ganze Zahlen ein.',
   'Update copy moves the placement here first.': '„Kopie aktualisieren“ verschiebt die Platzierung zuerst hierher.',
