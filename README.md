@@ -152,6 +152,8 @@ cd desktop && npm ci && npm start     # desktop app (run ./gradlew build first)
 node --test desktop/*.test.mjs
 ```
 
+A desktop app run from source keeps its instance folders, opened schematics and test server in its own `Litescape Dev` app data folder (`~/Library/Application Support/Litescape Dev` on macOS), so it never touches the installed app's. `npm start -- --user-data-dir=<dir>` uses `<dir>` instead.
+
 `/dev?mode=offline|noworld|empty|full` switches the dev page between states. The web app is plain ES modules with vendored three.js r170. No build step.
 
 To release the desktop app, bump `version` in `desktop/package.json`, merge, and push a `desktop-v<version>` tag. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
