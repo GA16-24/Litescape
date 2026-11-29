@@ -61,9 +61,16 @@ test('a page that keeps dying backs off, then shows why instead of reloading aga
   assert.equal(wc.did.length, LIMIT + 1);
   assert.equal(wc.did.at(-1), gaveUp('oom'));
   assert.match(decodeURIComponent(wc.did.at(-1)), /ran out of memory.*history\.back\(\)/s);
+  // the error page failing to load at all retries it with the backoff, not at once
+  wc.url = 'http://127.0.0.1:8723/';
+  wc.die('launch-failed');
+  mock.timers.tick(15999);
+  assert.equal(wc.did.length, LIMIT + 1);
+  mock.timers.tick(1);
+  assert.equal(wc.did.at(-1), gaveUp('launch-failed'));
   // the error page dying too reloads it in place, so Try again still has the viewer to go back to, and keeps backing
   // off up to 32 s, so a renderer that can't start doesn't spin
-  for (const wait of [16000, 32000, 32000]) {
+  for (const wait of [32000, 32000]) {
     const before = wc.did.length;
     wc.die('launch-failed');
     mock.timers.tick(wait - 1);

@@ -14,21 +14,23 @@ const WHY = {
 export function reloadOnCrash(wc) {
   let deaths = 0;
   let last = 0;
+  let timer;
   wc.on('render-process-gone', (_, { reason }) => {
     if (reason === 'clean-exit') return; // the window closed or the app quit
     if (Date.now() - last > CALM) deaths = 0;
     last = Date.now();
     deaths++;
-    // The error page dying too is reloaded in place, with the backoff, so Try again still goes back to the page that
-    // died and a renderer that can't start at all doesn't spin.
+    // Only the first error page shows at once; later tries back off too, so a renderer that can't start doesn't spin.
+    // The error page dying is reloaded in place, so Try again still goes back to the page that died.
     const give = deaths > LIMIT && !wc.getURL().startsWith('data:');
-    setTimeout(
+    clearTimeout(timer);
+    timer = setTimeout(
       () => {
         if (wc.isDestroyed()) return;
         if (give) wc.loadURL(gaveUp(reason)).catch(() => {});
         else wc.reload();
       },
-      give ? 0 : 1000 * 2 ** Math.min(deaths - 1, 5),
+      deaths === LIMIT + 1 ? 0 : 1000 * 2 ** Math.min(deaths - 1, 5),
     );
   });
 }
@@ -40,12 +42,13 @@ export function gaveUp(reason) {
   :root { color-scheme: light dark; --bg: #f6f7f9; --fg: #171a21; --muted: #5d6472; --accent: #4f6ef7; }
   @media (prefers-color-scheme: dark) { :root { --bg: #171a21; --fg: #e8eaf0; --muted: #9aa1ae; --accent: #6e8bff; } }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
-    font: 14px/1.5 system-ui, sans-serif; -webkit-app-region: drag; }
+    font: 14px/1.5 system-ui, sans-serif; }
+  body::before { content: ''; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
   main { width: min(420px, 100% - 32px); text-align: center; }
   h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
   p { margin: 0 0 16px; color: var(--muted); }
   button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent);
-    color: #fff; cursor: pointer; -webkit-app-region: no-drag; }
+    color: #fff; cursor: pointer; }
 </style>
 <main><h1>This window stopped working</h1>
 <p>Its page ${WHY[reason] ?? `stopped (${reason})`}. Litescape reloaded it, and it kept stopping.</p>
