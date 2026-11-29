@@ -38,6 +38,8 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 
 Type `/litweb` in game, or click the link in chat.
 
+The [wiki](https://github.com/GA16-24/Litescape/wiki) has step-by-step guides, every server setting and command, and answers to common problems.
+
 ## Install
 
 Get the Litescape app. It finds your Minecraft instances, installs the mod and its dependencies, or makes you a ready-to-play instance.
