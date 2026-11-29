@@ -1,0 +1,9 @@
+# Check out text files with LF on every OS, so Biome and ./gradlew work on Windows.
+* text=auto eol=lf
+
+# gradlew.bat is committed with CRLF, as Gradle writes it. Keep those bytes everywhere.
+*.bat -text
+
+*.jar binary
+*.png binary
+*.webp binary
