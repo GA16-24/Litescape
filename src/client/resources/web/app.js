@@ -4614,7 +4614,7 @@ $('set-shaders').addEventListener('click', () => {
 // ---------------------------------------------------------------- keyboard
 
 document.addEventListener('keydown', (e) => {
-  if ($('settings').open) return;
+  if (document.querySelector('dialog:modal')) return; // any open modal owns the keyboard; Esc still closes it natively
   const mod = isMac ? e.metaKey : e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'k') {
     e.preventDefault();
