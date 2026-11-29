@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, Notification, powerSaveBlocker, protocol, session } from 'electron';
 import { blocksDir, blockTable, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
+import { t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { readLitematic } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
@@ -164,8 +165,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/app/open': {
         if (!post) return json({ error: 'Use POST' }, 405);
         const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
-          title: 'Open a schematic',
-          filters: [{ name: 'Litematica schematics', extensions: ['litematic'] }],
+          title: t('Open a schematic'),
+          filters: [{ name: t('Litematica schematics'), extensions: ['litematic'] }],
           properties: ['openFile'],
         });
         if (canceled) return json({});
@@ -215,7 +216,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     farmWin = new BrowserWindow({
       width: 1280,
       height: 820,
-      title: 'Farm Test',
+      title: t('Farm Test'),
       backgroundColor: '#171a21',
       webPreferences: { partition: PARTITION },
     });

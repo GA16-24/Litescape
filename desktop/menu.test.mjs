@@ -3,8 +3,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { viewMenu } from './menu.js';
 
-test('macOS keeps the stock View menu', () => {
-  assert.deepEqual(viewMenu('darwin'), { role: 'viewMenu' });
+test('macOS gets the stock View menu, with no hidden items', () => {
+  const { role, submenu } = viewMenu('darwin');
+  assert.equal(role, 'viewMenu');
+  assert.ok(submenu.every((item) => item.visible !== false));
+  assert.equal(submenu.length, 9);
+});
+
+test('each item takes its label from the role function', () => {
+  const { label, submenu } = viewMenu('linux', (name, l) => ({ role: name, label: `<${l}>` }));
+  assert.equal(label, '<View>');
+  assert.equal(submenu.find((item) => item.role === 'resetZoom').label, '<Actual Size>');
 });
 
 for (const platform of ['win32', 'linux']) {

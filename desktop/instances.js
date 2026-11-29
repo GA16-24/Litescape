@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import zlib from 'node:zlib';
+import { t } from './i18n.js';
 
 const MOD_ID = 'litweb';
 // Modrinth slugs, which are also the mod ids. MaLiLib comes before Litematica, which needs it.
@@ -292,7 +293,7 @@ const READERS = { vanilla, prism, modrinth, curseforge };
 /** Every instance found, each with what blocks the install (if anything) and the mod version it has. */
 export function scan(roots, folders, mods) {
   const bases = mcBases(mods);
-  const span = bases.length > 1 ? `${bases[0]} to ${bases.at(-1)}` : bases[0];
+  const span = bases.length > 1 ? t('{from} to {to}', { from: bases[0], to: bases.at(-1) }) : bases[0];
   const found = [];
   for (const [kind, dirs] of Object.entries(roots)) {
     for (const root of dirs) {
@@ -316,12 +317,12 @@ export function scan(roots, folders, mods) {
       const mod = modFor(mods, mc);
       const blocker =
         i.fabric === false
-          ? 'Not a Fabric instance'
+          ? t('Not a Fabric instance')
           : !mods.length || mod
             ? null
             : mc
-              ? `Minecraft ${mc}. Litescape needs ${span}.`
-              : "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.";
+              ? t('Minecraft {mc}. Litescape needs {span}.', { mc, span })
+              : t("Can't tell which Minecraft version this folder runs. Install Fabric API in it first.");
       return {
         ...i,
         mc,
@@ -357,7 +358,7 @@ export function uninstall(dir) {
 export async function get(url) {
   const init = { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) };
   const res = await (net ? net.fetch(url, init) : fetch(url, init));
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+  if (!res.ok) throw new Error(t('{host} answered {status}', { host: new URL(url).host, status: String(res.status) }));
   return res;
 }
 
@@ -371,7 +372,7 @@ export async function installDeps(dir, mc, deps = DEPS) {
     const versions = await (await get(`https://api.modrinth.com/v2/project/${slug}/version?${q}`)).json();
     // Newest first, betas included: Fabric API's build for a new Minecraft version is often still marked beta.
     const file = versions[0]?.files.find((f) => f.primary) ?? versions[0]?.files[0];
-    if (!file) throw new Error(`Modrinth has no ${slug} for Minecraft ${mc} yet`);
+    if (!file) throw new Error(t('Modrinth has no {mod} for Minecraft {mc} yet', { mod: slug, mc }));
     if (!file.url.startsWith('https://cdn.modrinth.com/')) throw new Error(`Modrinth sent ${slug} from ${file.url}`);
     const data = Buffer.from(await (await get(file.url)).arrayBuffer());
     if (crypto.createHash('sha512').update(data).digest('hex') !== file.hashes.sha512) {
@@ -388,11 +389,11 @@ export async function installDeps(dir, mc, deps = DEPS) {
 export async function createInstance(root, mc) {
   const file = path.join(root, 'launcher_profiles.json');
   const json = readJson(file);
-  if (!json) throw new Error('Minecraft Launcher not found. Install it and open it once, then try again');
+  if (!json) throw new Error(t('Minecraft Launcher not found. Install it and open it once, then try again'));
   const meta = `https://meta.fabricmc.net/v2/versions/loader/${mc}`;
   const loaders = await (await get(meta)).json();
   const loader = (loaders.find((l) => l.loader.stable) ?? loaders[0])?.loader.version;
-  if (!loader) throw new Error(`Fabric doesn't support Minecraft ${mc} yet`);
+  if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
   if (!/^[\w.+-]+$/.test(loader)) throw new Error(`Fabric meta sent an odd loader version: ${loader}`);
   const profile = await (await get(`${meta}/${loader}/profile/json`)).json();
   // The folder name comes from versions we checked, never from the response, so it can't point outside versions/.

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { t } from './i18n.js';
 import { blockId, stateKey } from './litematic.js';
 
 /** Where the mod saves how every block looks (BlockTable.java); it's written while Minecraft runs. */
@@ -157,9 +158,13 @@ export function jobOf(s, id, q) {
 export function farmNotice(status, name, focused) {
   const show = !focused;
   if (status.state === 'done')
-    return { show, title: `${name}: farm test finished`, body: 'Click to see what it made in the Farm Test window.' };
+    return {
+      show,
+      title: t('{name}: farm test finished', { name }),
+      body: t('Click to see what it made in the Farm Test window.'),
+    };
   if (status.state === 'error' && status.error != null)
-    return { show, title: `${name}: farm test failed`, body: status.error };
+    return { show, title: t('{name}: farm test failed', { name }), body: status.error };
   return null;
 }
 

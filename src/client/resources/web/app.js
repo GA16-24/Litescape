@@ -4782,6 +4782,7 @@ try {
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
 } catch {}
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
+window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 translateDom();
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;

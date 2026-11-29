@@ -5,6 +5,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { t } from './i18n.js';
 import { get, install, installDeps, jars, mcBase } from './instances.js';
 
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
@@ -95,7 +96,7 @@ export async function setupServer(dir, mod) {
       (await (await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).json()).map((l) => l.loader),
     );
     const installer = stable(await (await get('https://meta.fabricmc.net/v2/versions/installer')).json());
-    if (!loader) throw new Error(`Fabric doesn't support Minecraft ${mc} yet`);
+    if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
     if (![loader, installer].every((v) => /^[\w.+-]+$/.test(v))) throw new Error('Fabric meta sent an odd version');
     const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/${installer}/server/jar`;
     fs.writeFileSync(`${jar}.part`, Buffer.from(await (await get(url)).arrayBuffer()));
@@ -225,7 +226,7 @@ export class LocalServer extends EventEmitter {
       const check = () => {
         if (this.state === 'running') return resolve();
         if (this.state === 'stopped')
-          return reject(new Error('The test server stopped. Its log is in the Test Server window'));
+          return reject(new Error(t('The test server stopped. Its log is in the Test Server window')));
         setTimeout(check, 250);
       };
       check();

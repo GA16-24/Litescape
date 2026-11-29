@@ -59,13 +59,9 @@
     <button id="folder" type="button">Open folder</button>
     <button id="toggle" class="primary" type="button">Start</button>
   </div>
-  <p>A Minecraft server on this computer with Litescape and Fabric API. Farm tests run on it, and you can join its empty
-    world to try builds yourself. Only this computer can join. The first start downloads the server, which takes a
-    minute.</p>
-  <label id="eula" hidden><input id="agree" type="checkbox"> I agree to the
-    <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a></label>
-  <p>To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands
-    in the game, run <code>op &lt;your name&gt;</code> below.</p>
+  <p>A Minecraft server on this computer with Litescape and Fabric API. Farm tests run on it, and you can join its empty world to try builds yourself. Only this computer can join. The first start downloads the server, which takes a minute.</p>
+  <label id="eula" hidden><input id="agree" type="checkbox"> <span data-html>I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a></span></label>
+  <p data-html>To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.</p>
   <div class="load" id="load" hidden>
     <div><p>Tick time</p><strong id="mspt"></strong><div class="bar"><i id="mspt-bar"></i></div></div>
     <div><p>Ticks per second</p><strong id="tps"></strong></div>
@@ -86,6 +82,6 @@
   </form>
   <p id="error" role="alert"></p>
 </main>
-<script src="server.js"></script>
+<script type="module" src="server.js"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
 import { fits } from './bounds.js';
 import { setupFarm } from './farmwindow.js';
+import { choose, LANGS, lang, t, use } from './i18n.js';
 import {
   bundledMods,
   createInstance,
@@ -69,15 +70,15 @@ app.on('browser-window-created', (_, w) => {
     const f = p.editFlags;
     const items = p.isEditable
       ? [
-          { role: 'cut', enabled: f.canCut },
-          { role: 'copy', enabled: f.canCopy },
-          { role: 'paste', enabled: f.canPaste },
+          { ...role('cut', 'Cut'), enabled: f.canCut },
+          { ...role('copy', 'Copy'), enabled: f.canCopy },
+          { ...role('paste', 'Paste'), enabled: f.canPaste },
           { type: 'separator' },
-          { role: 'selectAll', enabled: f.canSelectAll },
+          { ...role('selectAll', 'Select All'), enabled: f.canSelectAll },
         ]
       : [
-          ...(p.selectionText ? [{ role: 'copy' }] : []),
-          ...(p.linkURL ? [{ label: 'Copy Link', click: () => clipboard.writeText(p.linkURL) }] : []),
+          ...(p.selectionText ? [role('copy', 'Copy')] : []),
+          ...(p.linkURL ? [{ label: t('Copy Link'), click: () => clipboard.writeText(p.linkURL) }] : []),
         ];
     // x, y and sourceType put a keyboard-opened menu (Shift+F10, the Menu key) at the field, not the mouse.
     if (items.length) Menu.buildFromTemplate(items).popup({ window: w, x: p.x, y: p.y, sourceType: p.menuSourceType });
@@ -143,6 +144,31 @@ function setupTheme() {
   });
 }
 
+// The app's text follows the viewer's language, saved so the waiting page and menus open in the last one. Until the
+// viewer has said, it's the system's, picked the way the viewer picks.
+const LANG = () => path.join(app.getPath('userData'), 'lang.json');
+async function setupLang() {
+  let saved = null;
+  try {
+    saved = JSON.parse(fs.readFileSync(LANG(), 'utf8'));
+  } catch {}
+  await use(choose(saved, app.getPreferredSystemLanguages()));
+  // Only the main window's page (the viewer) sets it, and only to one of LANGS.
+  ipcMain.on('lang', async (e, code) => {
+    if (BrowserWindow.fromWebContents(e.sender) !== win || !Object.hasOwn(LANGS, code) || code === lang) return;
+    await use(code);
+    setupMenu();
+    // The bundled pages render their text once, so reload them in the new language.
+    for (const w of BrowserWindow.getAllWindows()) if (w.webContents.getURL().startsWith('file:')) w.reload();
+    try {
+      fs.mkdirSync(path.dirname(LANG()), { recursive: true });
+      fs.writeFileSync(LANG(), JSON.stringify(code));
+    } catch (e) {
+      console.warn("Couldn't save the language:", e.message); // it still applies until the app quits
+    }
+  });
+}
+
 // The installer and server API is for the bundled pages (waiting, settings, server) only, never the viewer page loaded from a local port.
 function handle(channel, fn) {
   ipcMain.handle(channel, (e, ...args) => {
@@ -182,7 +208,7 @@ function setupInstaller(win) {
   // Dependencies first: Litescape alone stops the game from starting if Fabric API is missing.
   const installAll = async (dir, mc) => {
     const mod = modFor(mods, mc);
-    if (!mod) throw new Error(`This build has no mod jar for Minecraft ${mc}`);
+    if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
     await installDeps(dir, mc);
     install(dir, mod);
   };
@@ -194,7 +220,7 @@ function setupInstaller(win) {
     return list();
   });
   handle('create-instance', async () => {
-    if (!newest) throw new Error('This build has no mod jar');
+    if (!newest) throw new Error(t('This build has no mod jar'));
     await installAll(await createInstance(defaultRoots().vanilla[0], newest), newest);
     return list();
   });
@@ -205,7 +231,7 @@ function setupInstaller(win) {
   handle('add-folder', async () => {
     // Attach to the window that asked: the waiting page or the settings window.
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? win, {
-      title: 'Choose a Minecraft instance folder',
+      title: t('Choose a Minecraft instance folder'),
       properties: ['openDirectory'],
     });
     if (!canceled) saveFolders([...new Set([...folders(), filePaths[0]])]);
@@ -213,6 +239,7 @@ function setupInstaller(win) {
   });
   handle('folders', folders);
   handle('version', () => app.getVersion());
+  handle('lang', () => lang);
   handle('remove-folder', (dir) => {
     saveFolders(folders().filter((f) => f !== dir));
     return folders();
@@ -229,13 +256,19 @@ const server = new LocalServer(
 let openFarm = () => {};
 function setupServer(mod, mods) {
   const startServer = async () => {
-    if (!mod) throw new Error('This build has no mod jar');
-    if (!eulaAccepted(SERVER_DIR())) throw new Error('Agree to the Minecraft EULA first');
+    if (!mod) throw new Error(t('This build has no mod jar'));
+    if (!eulaAccepted(SERVER_DIR())) throw new Error(t('Agree to the Minecraft EULA first'));
     const need = mcBase(mod.mc).startsWith('1.') ? 21 : 25; // 1.21.x launchers ship Java 21, 26.x needs 25
     const java = await findJava(javaDirs(defaultRoots()), need);
     if (!java)
       throw new Error(
-        `The server needs Java ${need}. Start Minecraft ${mcBase(mod.mc)} once so your launcher downloads it, or install Java ${need}`,
+        t(
+          'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}',
+          {
+            java: need,
+            mc: mcBase(mod.mc),
+          },
+        ),
       );
     await server.start(SERVER_DIR(), mod, java.bin);
   };
@@ -272,7 +305,7 @@ function openServer() {
   serverWin = new BrowserWindow({
     width: 760,
     height: 640,
-    title: 'Test Server',
+    title: t('Test Server'),
     fullscreenable: false,
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs') },
@@ -291,7 +324,7 @@ function openSettings() {
     parent: win,
     width: 600,
     height: 460,
-    title: 'Settings',
+    title: t('Settings'),
     minimizable: false,
     fullscreenable: false,
     autoHideMenuBar: true,
@@ -339,50 +372,106 @@ function keepBounds(w) {
 
 const REPO = 'https://github.com/GA16-24/Litescape';
 
+// Electron labels its roles in English on every OS, so each role item gets a translated label. The role keeps its
+// behaviour and shortcut. The submenus are Electron 45's own for editMenu and windowMenu; viewMenu is in menu.js.
+function role(name, label) {
+  return { role: name, label: t(label, { app: app.name }) };
+}
+const SEP = { type: 'separator' };
+
 function setupMenu() {
-  const settings = { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: openSettings };
-  const testServer = { label: 'Test Server…', accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
-  const farmTest = { label: 'Farm Test…', accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
-  const first =
-    process.platform === 'darwin'
-      ? {
-          label: app.name,
-          submenu: [
-            { role: 'about' },
-            { type: 'separator' },
-            settings,
-            farmTest,
-            testServer,
-            { type: 'separator' },
-            { role: 'services' },
-            { type: 'separator' },
-            { role: 'hide' },
-            { role: 'hideOthers' },
-            { role: 'unhide' },
-            { type: 'separator' },
-            { role: 'quit' },
-          ],
-        }
-      : { label: 'File', submenu: [settings, farmTest, testServer, { type: 'separator' }, { role: 'quit' }] };
+  const mac = process.platform === 'darwin';
+  const settings = { label: t('Settings…'), accelerator: 'CmdOrCtrl+,', click: openSettings };
+  const testServer = { label: t('Test Server…'), accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
+  const farmTest = { label: t('Farm Test…'), accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
+  const first = mac
+    ? {
+        label: app.name,
+        submenu: [
+          role('about', 'About {app}'),
+          SEP,
+          settings,
+          farmTest,
+          testServer,
+          SEP,
+          role('services', 'Services'),
+          SEP,
+          role('hide', 'Hide {app}'),
+          role('hideOthers', 'Hide Others'),
+          role('unhide', 'Show All'),
+          SEP,
+          role('quit', 'Quit {app}'),
+        ],
+      }
+    : {
+        label: t('File'),
+        submenu: [
+          settings,
+          farmTest,
+          testServer,
+          SEP,
+          process.platform === 'win32' ? role('quit', 'Exit') : role('quit', 'Quit'),
+        ],
+      };
+  const edit = {
+    ...role('editMenu', 'Edit'),
+    submenu: [
+      role('undo', 'Undo'),
+      role('redo', 'Redo'),
+      SEP,
+      role('cut', 'Cut'),
+      role('copy', 'Copy'),
+      role('paste', 'Paste'),
+      ...(mac
+        ? [
+            role('pasteAndMatchStyle', 'Paste and Match Style'),
+            role('delete', 'Delete'),
+            role('selectAll', 'Select All'),
+            SEP,
+            {
+              label: t('Substitutions'),
+              submenu: [
+                role('showSubstitutions', 'Show Substitutions'),
+                SEP,
+                role('toggleSmartQuotes', 'Smart Quotes'),
+                role('toggleSmartDashes', 'Smart Dashes'),
+                role('toggleTextReplacement', 'Text Replacement'),
+              ],
+            },
+            {
+              label: t('Speech'),
+              submenu: [role('startSpeaking', 'Start Speaking'), role('stopSpeaking', 'Stop Speaking')],
+            },
+          ]
+        : [role('delete', 'Delete'), SEP, role('selectAll', 'Select All')]),
+    ],
+  };
+  const windowMenu = {
+    ...role('windowMenu', 'Window'),
+    submenu: [
+      role('minimize', 'Minimize'),
+      role('zoom', 'Zoom'),
+      ...(mac ? [SEP, role('front', 'Bring All to Front')] : [role('close', 'Close')]),
+    ],
+  };
   // Issue forms prefill text fields from the query parameter named after their id in bug_report.yml.
   const os = `${{ darwin: 'macOS', win32: 'Windows' }[process.platform] ?? 'Linux'} ${process.getSystemVersion()}`;
   const system = `Desktop app ${app.getVersion()}, ${os}`;
   const bugForm = `${REPO}/issues/new?${new URLSearchParams({ template: 'bug_report.yml', system })}`;
   const help = {
-    role: 'help',
+    ...role('help', 'Help'),
     submenu: [
-      { label: 'Litescape Wiki', click: () => openOutside(`${REPO}/wiki`) },
-      { label: 'Report a Bug…', click: () => openOutside(bugForm) },
+      { label: t('Litescape Wiki'), click: () => openOutside(`${REPO}/wiki`) },
+      { label: t('Report a Bug…'), click: () => openOutside(bugForm) },
     ],
   };
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([first, { role: 'editMenu' }, viewMenu(process.platform), { role: 'windowMenu' }, help]),
-  );
+  Menu.setApplicationMenu(Menu.buildFromTemplate([first, edit, viewMenu(process.platform, role), windowMenu, help]));
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   let current = null;
   setupTheme();
+  await setupLang();
   const saved = savedBounds();
   // Bounds on a monitor that's gone (or garbage) fall back to the default size, placed by the OS.
   const onScreen = fits(saved, screen.getAllDisplays());

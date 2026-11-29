@@ -1,0 +1,80 @@
+// The translation format the viewer (i18n.js) and the desktop app (desktop/i18n.js) share. The English text is the key,
+// a locale maps it to a translation, and anything a locale leaves out shows in English. No side effects, so the desktop
+// app's main process can import it too.
+
+/** Each language by its own name, so people can find theirs whatever the page is in. */
+export const LANGS = {
+  en: 'English',
+  de: 'Deutsch',
+  es: 'Español',
+  fr: 'Français',
+  ja: '日本語',
+  ko: '한국어',
+  'pt-BR': 'Português (Brasil)',
+  ru: 'Русский',
+  'zh-CN': '简体中文',
+  'zh-TW': '繁體中文',
+};
+
+/** A browser language tag ("fr-CA", "zh-Hant-HK") to the closest language we have, or null. */
+export function match(tag) {
+  if (tag in LANGS) return tag;
+  const [base] = tag.split('-');
+  if (base === 'zh') return /-(TW|HK|MO|Hant)\b/i.test(tag) ? 'zh-TW' : 'zh-CN';
+  if (base === 'pt') return 'pt-BR';
+  return base in LANGS ? base : null;
+}
+
+/** The saved language if it's one we have, else the first of the system's `tags` we have, else English. */
+export function choose(saved, tags) {
+  if (saved in LANGS) return saved;
+  for (const tag of tags) {
+    const l = tag && match(tag);
+    if (l) return l;
+  }
+  return 'en';
+}
+
+/**
+ * t() and translateDom() for `lang`, from its locale's `dict` and `en`, the English forms of text that changes with a
+ * count. Locales give the forms their language needs (one, few, many, other).
+ */
+export function translator(lang, dict, en) {
+  const fmt = new Intl.NumberFormat(lang);
+  const rules = { [lang]: new Intl.PluralRules(lang), en: new Intl.PluralRules('en') };
+
+  /**
+   * The translation of `key`, with {name} placeholders filled from `vars`. Numbers are formatted for the language,
+   * and `vars.n` picks the plural form. Values go in as given, so escape anything that ends up in HTML.
+   */
+  function t(key, vars = {}) {
+    let s = dict[key];
+    let rule = rules[lang];
+    if (s == null || s === '') {
+      s = en[key] ?? key;
+      rule = rules.en;
+    }
+    if (typeof s === 'object') s = s[rule.select(vars.n)] ?? s.other;
+    return s.replace(/\{(\w+)\}/g, (m, k) =>
+      k in vars ? (typeof vars[k] === 'number' ? fmt.format(vars[k]) : vars[k]) : m,
+    );
+  }
+
+  /** Translates the page's static text and labels, which the HTML has in English. */
+  function translateDom(root = document.body) {
+    document.documentElement.lang = lang;
+    if (lang === 'en') return;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const s = n.nodeValue.trim();
+      if (s && dict[s]) n.nodeValue = n.nodeValue.replace(s, t(s));
+    }
+    for (const el of root.querySelectorAll('[placeholder], [aria-label], [data-tip], [title]'))
+      for (const a of ['placeholder', 'aria-label', 'data-tip', 'title']) {
+        const v = el.getAttribute(a);
+        if (v && dict[v]) el.setAttribute(a, t(v));
+      }
+  }
+
+  return { fmt, t, translateDom };
+}

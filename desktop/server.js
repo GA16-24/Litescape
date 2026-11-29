@@ -1,12 +1,19 @@
 // The test server window. window.litescape comes from preload.cjs.
+import { lang, t, translateDom, use } from './i18n.js';
+
+// Text with markup goes in whole, before translateDom, which swaps one text node at a time.
+await use(await window.litescape.lang());
+for (const el of document.querySelectorAll('[data-html]')) el.innerHTML = t(el.innerHTML);
+translateDom(document.documentElement);
+
 const $ = (id) => document.getElementById(id);
 const api = window.litescape;
 const LABELS = {
-  stopped: 'Stopped',
-  installing: 'Downloading the server…',
-  starting: 'Starting…',
-  running: 'Running at localhost',
-  stopping: 'Stopping…',
+  stopped: t('Stopped'),
+  installing: t('Downloading the server…'),
+  starting: t('Starting…'),
+  running: t('Running at localhost'),
+  stopping: t('Stopping…'),
 };
 let state = 'stopped';
 let eula = false;
@@ -18,7 +25,7 @@ function render() {
   $('status').textContent = LABELS[state];
   $('status').dataset.state = state;
   const stopped = state === 'stopped';
-  $('toggle').textContent = stopped || state === 'installing' ? 'Start' : 'Stop';
+  $('toggle').textContent = stopped || state === 'installing' ? t('Start') : t('Stop');
   $('toggle').classList.toggle('primary', stopped);
   $('toggle').disabled = state === 'installing' || state === 'stopping' || (stopped && !eula && !$('agree').checked);
   $('eula').hidden = eula;
@@ -29,13 +36,15 @@ function render() {
 function showLoad() {
   $('load').hidden = !load || state !== 'running';
   if (!load) return;
-  const fmt = (n) => n.toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 1 : 0 });
-  $('mspt').textContent = `${fmt(load.mspt)} of 50 ms`;
+  const fmt = (n) => n.toLocaleString(lang, { maximumFractionDigits: n < 10 ? 1 : 0 });
+  $('mspt').textContent = t('{ms} of 50 ms', { ms: fmt(load.mspt) });
   $('mspt-bar').style.width = `${Math.min(100, load.mspt * 2)}%`;
   $('mspt-bar').classList.toggle('warn', load.mspt > 40);
   // While a farm test fast-forwards, ticks run back to back, so the rate is far above 20.
-  $('tps').textContent = load.sprinting ? `${fmt(load.tps)}, fast-forwarding` : fmt(Math.min(20, load.tps));
-  $('mem').textContent = `${fmt(load.heapMb)} of ${fmt(load.maxMb)} MB`;
+  $('tps').textContent = load.sprinting
+    ? t('{tps}, fast-forwarding', { tps: fmt(load.tps) })
+    : fmt(Math.min(20, load.tps));
+  $('mem').textContent = t('{used} of {max} MB', { used: fmt(load.heapMb), max: fmt(load.maxMb) });
   $('mem-bar').style.width = `${Math.min(100, (100 * load.heapMb) / load.maxMb)}%`;
 }
 
@@ -58,7 +67,9 @@ async function act(fn) {
   try {
     await fn();
   } catch (e) {
-    $('error').textContent = `${e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}.`;
+    $('error').textContent = t('{error}.', {
+      error: e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''),
+    });
   }
 }
 

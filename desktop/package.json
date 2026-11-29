@@ -24,8 +24,10 @@
       "bounds.js",
       "farm.js",
       "farmwindow.js",
+      "i18n.js",
       "instances.js",
       "litematic.js",
+      "locales/*.js",
       "localserver.js",
       "menu.js",
       "logo.svg",
@@ -38,6 +40,10 @@
       "waiting.js"
     ],
     "extraResources": [
+      {
+        "from": "../src/client/resources/web/translate.js",
+        "to": "src/client/resources/web/translate.js"
+      },
       {
         "from": "../build/libs",
         "to": "mod",

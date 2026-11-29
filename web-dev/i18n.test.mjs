@@ -1,11 +1,13 @@
-// Every locale translates every string the page shows, and keeps each string's {placeholders} and HTML tags.
-// Run `node web-dev/i18n.test.mjs --keys` to print the English keys, e.g. to start a new locale.
+// Every locale translates every string the page shows, and keeps each string's {placeholders} and HTML tags. The same
+// goes for the desktop app's own text in desktop/locales.
+// Run `node web-dev/i18n.test.mjs --keys` (or `--desktop-keys`) to print the English keys, e.g. to start a new locale.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
-const read = (f) => readFileSync(new URL(f, WEB), 'utf8');
+const DESKTOP = new URL('../desktop/', import.meta.url);
+const read = (f, dir = WEB) => readFileSync(new URL(f, dir), 'utf8');
 
 /** String literals in the first argument of each t(…) call, skipping those compared against (=== 'light'). */
 export function sourceKeys(src) {
@@ -79,7 +81,29 @@ const shape = (s) =>
     [...s.matchAll(/<\/?(\w+)/g)].map((m) => m[0]).sort(),
   ]);
 
+/** The desktop app's: t(…) calls, menu items' role(name, label) labels, and the bundled pages' text and labels. */
+const desktopKeys = () => {
+  const keys = new Set();
+  for (const f of readdirSync(DESKTOP).filter((f) => /^(?!.*\.test\.).*\.(js|cjs)$/.test(f))) {
+    const src = read(f, DESKTOP);
+    for (const k of sourceKeys(src)) keys.add(k);
+    for (const [, k] of src.matchAll(/\brole\('\w+', '([^']+)'\)/g)) keys.add(k);
+  }
+  for (const f of readdirSync(DESKTOP).filter((f) => f.endsWith('.html'))) {
+    // data-html elements are translated whole, markup included (server.js)
+    let html = read(f, DESKTOP).replace(/<style>[\s\S]*?<\/style>/, '');
+    for (const [, , k] of html.matchAll(/<(\w+)[^>]*\sdata-html>([\s\S]*?)<\/\1>/g)) keys.add(k);
+    html = html.replace(/(<(\w+)[^>]*\sdata-html>)[\s\S]*?(<\/\2>)/g, '$1$3');
+    for (const [, s] of html.matchAll(/>([^<>]+)</g)) if (/[a-z]{2}/.test(s)) keys.add(s.trim());
+    for (const [, s] of html.matchAll(/\s(?:placeholder|aria-label|title)="([^"]+)"/g)) keys.add(s);
+  }
+  for (const k of ['Litescape', 'Litescape {version}']) keys.delete(k);
+  return keys;
+};
+const DESKTOP_KEYS = desktopKeys();
+
 if (process.argv.includes('--keys')) console.log(JSON.stringify([...KEYS], null, 2));
+if (process.argv.includes('--desktop-keys')) console.log(JSON.stringify([...DESKTOP_KEYS], null, 2));
 
 test('finds the strings to translate', () => {
   assert.ok(KEYS.size > 200, `only ${KEYS.size} keys`);
@@ -88,27 +112,44 @@ test('finds the strings to translate', () => {
   for (const k of ['light', 'server', '']) assert.ok(!KEYS.has(k), `"${k}" is not UI text`);
 });
 
-const i18n = read('i18n.js');
-for (const file of readdirSync(new URL('locales/', WEB))) {
-  test(`${file} translates every string, keeping placeholders and tags`, async () => {
-    const code = file.replace(/\.js$/, '');
-    assert.ok(i18n.includes(`'${code}'`) || i18n.includes(`${code}:`), `${code} is missing from LANGS in i18n.js`);
-    const dict = (await import(new URL(`locales/${file}`, WEB))).default;
-    const missing = [...KEYS].filter((k) => !(k in dict));
-    assert.deepEqual(missing, [], 'untranslated');
-    const unused = Object.keys(dict).filter((k) => !KEYS.has(k));
-    assert.deepEqual(unused, [], 'no longer in the page');
-    const rules = new Intl.PluralRules(code);
-    for (const [k, v] of Object.entries(dict)) {
-      const forms = typeof v === 'string' ? { other: v } : v;
-      assert.ok(forms.other, `${k}: needs an "other" form`);
-      for (const [cat, s] of Object.entries(forms)) {
-        assert.ok(rules.resolvedOptions().pluralCategories.includes(cat), `${k}: ${code} has no "${cat}" form`);
-        // "one" can drop {n} ("un bloc"), so only require the placeholders the key itself names
-        const want = cat === 'other' || !k.includes('{n}') ? shape(k) : shape(k.replace('{n}', ''));
-        const got = cat === 'other' ? shape(s) : shape(s.replace('{n}', ''));
-        assert.equal(got, want, `${k} → ${s}`);
+test("finds the desktop app's strings", () => {
+  for (const k of ['Copy Link', 'Toggle Developer Tools', 'Instance folders', 'Running at localhost', 'Test Server'])
+    assert.ok(DESKTOP_KEYS.has(k), k);
+  assert.ok(
+    DESKTOP_KEYS.has('I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>'),
+  );
+  assert.ok(!DESKTOP_KEYS.has('I agree to the'), 'data-html text is one key');
+});
+
+const langs = read('translate.js');
+for (const [dir, keys] of [
+  [WEB, KEYS],
+  [DESKTOP, DESKTOP_KEYS],
+])
+  for (const file of readdirSync(new URL('locales/', dir))) {
+    test(`${new URL(`locales/${file}`, dir).pathname.split('/').slice(-3).join('/')} translates every string, keeping placeholders and tags`, async () => {
+      const code = file.replace(/\.js$/, '');
+      assert.ok(
+        langs.includes(`'${code}'`) || langs.includes(`${code}:`),
+        `${code} is missing from LANGS in translate.js`,
+      );
+      const dict = (await import(new URL(`locales/${file}`, dir))).default;
+      const KEYS = keys;
+      const missing = [...KEYS].filter((k) => !(k in dict));
+      assert.deepEqual(missing, [], 'untranslated');
+      const unused = Object.keys(dict).filter((k) => !KEYS.has(k));
+      assert.deepEqual(unused, [], 'no longer in the page');
+      const rules = new Intl.PluralRules(code);
+      for (const [k, v] of Object.entries(dict)) {
+        const forms = typeof v === 'string' ? { other: v } : v;
+        assert.ok(forms.other, `${k}: needs an "other" form`);
+        for (const [cat, s] of Object.entries(forms)) {
+          assert.ok(rules.resolvedOptions().pluralCategories.includes(cat), `${k}: ${code} has no "${cat}" form`);
+          // "one" can drop {n} ("un bloc"), so only require the placeholders the key itself names
+          const want = cat === 'other' || !k.includes('{n}') ? shape(k) : shape(k.replace('{n}', ''));
+          const got = cat === 'other' ? shape(s) : shape(s.replace('{n}', ''));
+          assert.equal(got, want, `${k} → ${s}`);
+        }
       }
-    }
-  });
-}
+    });
+  }

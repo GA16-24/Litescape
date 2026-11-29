@@ -1,4 +1,9 @@
 // The settings window. window.litescape comes from preload.cjs.
+import { t, translateDom, use } from './i18n.js';
+
+await use(await window.litescape.lang());
+translateDom(document.documentElement);
+
 const list = document.getElementById('list');
 const error = document.getElementById('error');
 const FOLDER =
@@ -17,17 +22,19 @@ function row(dir) {
   const remove = el('button', {
     type: 'button',
     className: 'danger',
-    textContent: 'Remove',
+    textContent: t('Remove'),
     onclick: () => act(() => window.litescape.removeFolder(dir)),
   });
-  remove.setAttribute('aria-label', `Remove ${dir}`);
+  remove.setAttribute('aria-label', t('Remove {folder}', { folder: dir }));
   const li = el('li', { innerHTML: FOLDER }, el('div', {}, name, el('p', { textContent: dir })), remove);
   return li;
 }
 
 function render(folders) {
   list.replaceChildren(
-    ...(folders.length ? folders.map(row) : [el('li', { className: 'empty', textContent: 'No folders added yet.' })]),
+    ...(folders.length
+      ? folders.map(row)
+      : [el('li', { className: 'empty', textContent: t('No folders added yet.') })]),
   );
 }
 
