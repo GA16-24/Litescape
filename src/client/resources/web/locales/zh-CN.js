@@ -601,4 +601,8 @@ export default {
   'Merge and share': '合并并共享',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     '此放置与 {names} 重叠，共享后它们会合并为一个共享。可见范围、备注、贡献者和连接的部分都会保留。合并后无法再拆分。',
+  'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
+    '此服务器运行的 Litescape {theirs} 比你的 {mine} 旧。更新它即可使用缺少的功能。',
+  'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
+    '此服务器运行的 Litescape 比你的 {mine} 旧。更新它即可使用缺少的功能。',
 };

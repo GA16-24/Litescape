@@ -617,4 +617,8 @@ export default {
   'Merge and share': '統合して共有',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'この配置は {names} と重なっているため、共有すると 1 つの共有に統合されます。公開範囲、メモ、協力者、接続されたパーツは引き継がれます。統合後は元に戻せません。',
+  'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
+    'このサーバーの Litescape は {theirs} で、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
+  'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
+    'このサーバーの Litescape は、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
 };

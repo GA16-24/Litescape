@@ -669,4 +669,8 @@ export default {
   'Merge and share': 'Объединить и поделиться',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'Это размещение пересекается с {names}, поэтому при публикации они объединятся в одну. Доступ, заметки, участники и связанные части сохранятся. Разделить их обратно будет нельзя.',
+  'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
+    'На этом сервере Litescape {theirs}, старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
+  'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
+    'На этом сервере Litescape старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
 };

@@ -54,6 +54,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class LitWeb implements ModInitializer {
 	public static final Logger LOG = LoggerFactory.getLogger("litweb");
+	/** This jar's mod version, such as "0.3.2+26.3". */
+	public static final String VERSION = FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 	/** Region reads run on the server thread, so they get a smaller cap than local views. */
 	static final int SERVER_READ_MAX = 4_194_304;
 	static final int MAX_UPLOAD_BYTES = 32 << 20;
@@ -232,6 +234,7 @@ public final class LitWeb implements ModInitializer {
 				JsonObject o = new JsonObject();
 				o.addProperty("capture", allowed(player, "terrain-capture"));
 				o.addProperty("maxMargin", maxMargin());
+				o.addProperty("version", VERSION); // older servers leave it out, which tells the client they are older
 				send(player, req.req(), "", GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
 			}
 			case "terrain" -> {

@@ -1510,9 +1510,18 @@ function renderFoot() {
   const server = t(
     a.singleplayer ? 'Singleplayer' : a.serverMod ? 'Server has the viewer' : 'Vanilla server: loaded chunks only',
   );
+  const old = a.olderServer; // the features this server can't answer are hidden; say why
+  const note =
+    old &&
+    t(
+      old.version
+        ? 'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.'
+        : 'This server runs an older Litescape than your {mine}. Update it to get the missing features.',
+      { theirs: old.version, mine: old.mine },
+    );
   $('foot').innerHTML =
     `<div class="foot-line">${ICON.user}<b>${esc(a.player)}</b><span>· ${esc(a.dim.replace('minecraft:', ''))}</span></div>
-    <div class="foot-line">${ICON.server}<span>${server}</span></div>`;
+    <div class="foot-line">${ICON.server}<span>${server}</span></div>${note ? `<p class="foot-note" role="status">${esc(note)}</p>` : ''}`;
 }
 
 let lastChips = null;

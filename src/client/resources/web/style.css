@@ -432,6 +432,11 @@ button {
   width: 13px;
   height: 13px;
 }
+.foot-note {
+  margin: 2px 0 0;
+  color: var(--state);
+  line-height: 1.4;
+}
 
 .foot-btn {
   margin-bottom: 8px;

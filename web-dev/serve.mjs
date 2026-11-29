@@ -21,7 +21,8 @@ const types = {
 };
 const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));
 
-let mode = 'full'; // full | offline | noworld | menu | empty (toggle with /dev?mode=...)
+let mode = 'full'; // full | offline | noworld | menu | empty | older (toggle with /dev?mode=...)
+let olderVersion; // /dev?mode=older&version=0.3.1: the version that older server says it runs; older servers don't say
 const started = Date.now();
 const state = await json('state-3.json');
 // The game test's two-dimension farm: which recorded ids were its Overworld and Nether parts. Older fixtures lack it.
@@ -202,6 +203,7 @@ createServer(async (req, res) => {
   try {
     if (url.pathname === '/dev') {
       mode = url.searchParams.get('mode') || 'full';
+      olderVersion = url.searchParams.get('version') || undefined;
       return send(200, { mode });
     }
     if (url.pathname.startsWith('/api/') && mode === 'offline') {
@@ -214,6 +216,15 @@ createServer(async (req, res) => {
         if (mode === 'noworld') return send(200, { inWorld: false, servers: [] });
         if (mode === 'menu') return send(200, { inWorld: false, servers: withContributors(state).servers });
         if (mode === 'empty') return send(200, { ...state, selection: undefined, placements: [], shared: [] });
+        if (mode === 'older') {
+          // A dedicated server on an older Litescape: no `manage`, `links` or `answer` on shares, and no surroundings config.
+          const st = withContributors(state);
+          const shared = st.shared.map(({ manage, links, answer, ...s }) => s);
+          const olderServer = { version: olderVersion, mine: '0.3.2' };
+          const server = { ...st.server, name: 'Oakridge SMP', address: 'play.oakridge.net' };
+          const servers = st.servers.map((s) => (s.key === server.key ? { ...s, ...server } : s));
+          return send(200, { ...st, shared, server, servers, terrain: undefined, singleplayer: false, olderServer });
+        }
         return send(200, withContributors(state));
       case '/api/view': {
         await new Promise((r) => setTimeout(r, 250));

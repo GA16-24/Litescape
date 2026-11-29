@@ -627,4 +627,8 @@ export default {
   'Merge and share': 'Zusammenführen und teilen',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'Diese Platzierung überschneidet sich mit {names}. Beim Teilen werden sie zu einer Freigabe zusammengeführt. Wer sie sehen kann, Notizen, Mitwirkende und verbundene Teile werden übernommen. Du kannst sie danach nicht wieder trennen.',
+  'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
+    'Dieser Server hat Litescape {theirs}, älter als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
+  'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
+    'Dieser Server hat ein älteres Litescape als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
 };
