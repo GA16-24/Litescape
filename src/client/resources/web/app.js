@@ -1417,12 +1417,17 @@ function openServerMenu() {
     0,
     serverList().findIndex((s) => s.key === viewServer()),
   );
-  const btn = $('server-btn');
-  $('server-menu').style.top = `${btn.offsetTop + btn.offsetHeight + 4}px`;
+  placeServerMenu();
   renderServerMenu();
   $('server-search').focus();
   renderServer();
 }
+function placeServerMenu() {
+  const btn = $('server-btn');
+  $('server-menu').style.top = `${btn.offsetTop + btn.offsetHeight + 4}px`;
+}
+// Zooming resizes the page, and in the macOS desktop app it also changes the height of the row above the button.
+addEventListener('resize', () => $('server-menu').hidden || placeServerMenu());
 function closeServerMenu(refocus = true) {
   if ($('server-menu').hidden) return;
   $('server-menu').hidden = true;

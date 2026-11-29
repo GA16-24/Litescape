@@ -52,7 +52,7 @@ const MAC_CHROME = `
   .sidebar .brand { padding: 0 14px 0 var(--mac-inset); }
   .app.no-sidebar .topbar { padding-left: var(--mac-inset); }
   .app:not(.no-sidebar) { grid-template-columns: calc(180px + var(--mac-inset)) minmax(0, 1fr); }
-  .sidebar .server-menu { top: calc(var(--mac-bar) + 40px); max-height: min(420px, calc(100vh - var(--mac-bar) - 58px)); }
+  .sidebar .server-menu { max-height: min(420px, calc(100vh - var(--mac-bar) - 58px)); }
   @media (width > 900px) { .app .inspector { top: calc(var(--mac-bar) + 12px); max-height: calc(100% - var(--mac-bar) - 24px); } }
   @media (max-width: 900px) { .app .sidebar { width: calc(204px + var(--mac-inset)); } }
   button, input, select, a, dialog, [role=button], [tabindex] { -webkit-app-region: no-drag; }
