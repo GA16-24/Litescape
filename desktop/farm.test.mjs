@@ -59,16 +59,18 @@ test("blocks the block table doesn't know stay in the view, listed by id", () =>
   );
 });
 
-test('a farm test that ends in the background gets one notification, naming the farm', () => {
+test('a farm test that ends gets one notification naming the farm, shown only in the background', () => {
   assert.deepEqual(farmNotice({ state: 'done' }, 'Iron farm', false), {
+    show: true,
     title: 'Iron farm: farm test finished',
     body: 'Click to see what it made in the Farm Test window.',
   });
   assert.deepEqual(farmNotice({ state: 'error', error: 'Out of memory' }, 'Iron farm', false), {
+    show: true,
     title: 'Iron farm: farm test failed',
     body: 'Out of memory',
   });
-  assert.equal(farmNotice({ state: 'done' }, 'Iron farm', true), null, 'the player is looking at the window');
+  assert.equal(farmNotice({ state: 'done' }, 'Iron farm', true).show, false, 'the player is looking at the window');
   assert.equal(farmNotice({ state: 'error' }, 'Iron farm', false), null, 'the message comes in the next line');
   for (const state of ['server', 'sent', 'clearing', 'pasting', 'running', 'stopped'])
     assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);

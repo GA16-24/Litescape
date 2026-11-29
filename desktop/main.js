@@ -56,6 +56,8 @@ function openOutside(url) {
 
 // The game opens litescape://open from /litweb and its chat link. A second launch hands off to this window.
 if (!app.requestSingleInstanceLock()) app.exit();
+// Windows shows notifications only for the ID the installer gave the Start Menu shortcut (appId in package.json).
+if (process.platform === 'win32') app.setAppUserModelId('dev.ga16.litescape');
 if (app.isPackaged) app.setAsDefaultProtocolClient('litescape');
 let win = null;
 function show() {

@@ -70,12 +70,14 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   let note = null; // kept, or Electron may collect it and drop its click handler
   function noticeEnd() {
     const f = latest();
-    const n = f && !run.noticed && Notification.isSupported() && farmNotice(f, run.name, focused());
+    const n = f && !run.noticed && farmNotice(f, run.name, focused());
     if (!n) return;
-    run.noticed = true;
-    note = new Notification(n);
+    run.noticed = true; // once per run, even if the player saw it end
+    if (!n.show || !Notification.isSupported()) return;
+    note = new Notification({ title: n.title, body: n.body });
     note.on('click', () => {
-      app.focus({ steal: true }); // the player is in another app
+      // The player is in another app. Elsewhere app.focus() would raise the main window too.
+      if (process.platform === 'darwin') app.focus({ steal: true });
       openFarm();
     });
     note.show();
@@ -97,10 +99,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const job = jobOf(readLitematic(fs.readFileSync(file.path)), file.id, q);
+    const s = readLitematic(fs.readFileSync(file.path));
+    const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
-    run = { id: file.id, name: file.name, modified: file.modified, state: 'server' };
+    run = { id: file.id, name: s.name || file.name, modified: file.modified, state: 'server' };
     const mine = run;
     (async () => {
       try {
