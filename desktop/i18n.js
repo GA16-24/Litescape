@@ -1,9 +1,9 @@
 // The app's own text, in the viewer's format (translate.js): locales/<code>.js maps the English text. The main process
 // and the bundled pages both import this. Packaged builds carry translate.js as a resource at the same relative path
 // (extraResources in package.json), so this import works from source and from the app.
-import { choose, LANGS, translator } from '../src/client/resources/web/translate.js';
+import { choose, translator } from '../src/client/resources/web/translate.js';
 
-export { choose, LANGS };
+export { choose };
 
 /** English text that changes with a count. */
 const EN = {
@@ -19,7 +19,7 @@ const EN = {
 
 /** The language in use, and its t() and translateDom(). English until use() picks another. */
 export let lang = 'en';
-export let { fmt, t, translateDom } = translator('en', {}, EN);
+export let { t, translateDom } = translator('en', {}, EN);
 
 /** Switches to `code`, one of LANGS. Importers see the new t(), since exports are live bindings. */
 export async function use(code) {
@@ -31,5 +31,5 @@ export async function use(code) {
       console.warn(`No ${code} translation, using English`, e);
     }
   lang = code;
-  ({ fmt, t, translateDom } = translator(code, dict, EN));
+  ({ t, translateDom } = translator(code, dict, EN));
 }

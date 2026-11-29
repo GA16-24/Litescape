@@ -1,30 +1,31 @@
 export default {
   '{name}: farm test finished': '{name} : test de ferme terminé',
   'Click to see what it made in the Farm Test window.':
-    "Clique pour voir ce qu'elle a produit dans la fenêtre Test de ferme.",
+    "Cliquez pour voir ce qu'elle a produit dans la fenêtre Test de ferme.",
   '{name}: farm test failed': '{name} : échec du test de ferme',
   'Open a schematic': 'Ouvrir une schématique',
   'Litematica schematics': 'Schématiques Litematica',
   'Farm Test': 'Test de ferme',
   '{from} to {to}': '{from} à {to}',
+  Folder: 'Dossier',
   'Not a Fabric instance': 'Pas une instance Fabric',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape nécessite {span}.',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
-    "Impossible de savoir quelle version de Minecraft ce dossier utilise. Installe d'abord Fabric API dedans.",
+    "Impossible de savoir quelle version de Minecraft ce dossier utilise. Installez d'abord Fabric API dedans.",
   '{host} answered {status}': '{host} a répondu {status}',
   'Modrinth has no {mod} for Minecraft {mc} yet': "Modrinth n'a pas encore {mod} pour Minecraft {mc}",
   'Minecraft Launcher not found. Install it and open it once, then try again':
-    'Minecraft Launcher introuvable. Installe-le et ouvre-le une fois, puis réessaie',
+    'Minecraft Launcher introuvable. Installez-le et ouvrez-le une fois, puis réessayez',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric ne prend pas encore en charge Minecraft {mc}',
   'The test server stopped. Its log is in the Test Server window':
     "Le serveur de test s'est arrêté. Son journal est dans la fenêtre Serveur de test",
   'Copy Link': 'Copier le lien',
   'This build has no mod jar for Minecraft {mc}': 'Cette version ne contient pas de jar du mod pour Minecraft {mc}',
   'This build has no mod jar': 'Cette version ne contient pas de jar du mod',
-  'Choose a Minecraft instance folder': "Choisis un dossier d'instance Minecraft",
-  'Agree to the Minecraft EULA first': "Accepte d'abord le CLUF de Minecraft",
+  'Choose a Minecraft instance folder': "Choisissez un dossier d'instance Minecraft",
+  'Agree to the Minecraft EULA first': "Acceptez d'abord le CLUF de Minecraft",
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
-    'Le serveur nécessite Java {java}. Lance Minecraft {mc} une fois pour que ton launcher le télécharge, ou installe Java {java}',
+    'Le serveur nécessite Java {java}. Lancez Minecraft {mc} une fois pour que votre launcher le télécharge, ou installez Java {java}',
   'Test Server': 'Serveur de test',
   Settings: 'Réglages',
   'Settings…': 'Réglages…',
@@ -96,22 +97,22 @@ export default {
   'Add missing mods': 'Ajouter les mods manquants',
   'This build of the app has no mod to install.': "Cette version de l'app n'a aucun mod à installer.",
   "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    "Aucune instance Minecraft trouvée. Crée-en une ou, si tu utilises un autre launcher, ajoute le dossier de l'instance.",
+    "Aucune instance Minecraft trouvée. Créez-en une ou, si vous utilisez un autre launcher, ajoutez le dossier de l'instance.",
   'Litescape {version} works with {ready} of the {n} instances found.': {
     one: 'Litescape {version} fonctionne avec {ready} sur {n} instance trouvée.',
     other: 'Litescape {version} fonctionne avec {ready} des {n} instances trouvées.',
   },
   'Working… Downloads can take a minute.': 'En cours… Les téléchargements peuvent prendre une minute.',
   '{error}. If Minecraft is running in that instance, close it and try again.':
-    '{error}. Si Minecraft tourne dans cette instance, ferme-le et réessaie.',
+    '{error}. Si Minecraft tourne dans cette instance, fermez-le et réessayez.',
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'J\'accepte le <a href="https://aka.ms/MinecraftEULA" target="_blank">CLUF de Minecraft</a>',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
-    'Pour rejoindre, ouvre Multijoueur dans Minecraft, choisis Connexion directe et saisis <code>localhost</code>. Pour utiliser des commandes en jeu, lance <code>op &lt;ton pseudo&gt;</code> ci-dessous.',
+    'Pour rejoindre, ouvrez Multijoueur dans Minecraft, choisissez Connexion directe et saisissez <code>localhost</code>. Pour utiliser des commandes en jeu, lancez <code>op &lt;votre pseudo&gt;</code> ci-dessous.',
   'Test server': 'Serveur de test',
   'Open folder': 'Ouvrir le dossier',
   'A Minecraft server on this computer with Litescape and Fabric API. Farm tests run on it, and you can join its empty world to try builds yourself. Only this computer can join. The first start downloads the server, which takes a minute.':
-    'Un serveur Minecraft sur cet ordinateur avec Litescape et Fabric API. Les tests de ferme y tournent, et tu peux rejoindre son monde vide pour essayer des constructions toi-même. Seul cet ordinateur peut le rejoindre. Le premier démarrage télécharge le serveur, ce qui prend une minute.',
+    'Un serveur Minecraft sur cet ordinateur avec Litescape et Fabric API. Les tests de ferme y tournent, et vous pouvez rejoindre son monde vide pour essayer des constructions vous-même. Seul cet ordinateur peut le rejoindre. Le premier démarrage télécharge le serveur, ce qui prend une minute.',
   'Tick time': 'Durée de tick',
   'Ticks per second': 'Ticks par seconde',
   Memory: 'Mémoire',
@@ -127,19 +128,19 @@ export default {
   'Instance folders': "Dossiers d'instance",
   'Add folder…': 'Ajouter un dossier…',
   "Litescape finds instances from the usual launchers by itself. Add a folder here if yours isn't listed.":
-    "Litescape trouve tout seul les instances des launchers courants. Ajoute un dossier ici si la tienne n'apparaît pas.",
+    "Litescape trouve tout seul les instances des launchers courants. Ajoutez un dossier ici si la vôtre n'apparaît pas.",
   About: 'À propos',
   'App version': "Version de l'app",
   'Waiting for Minecraft': 'En attente de Minecraft',
   'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    "Lance Minecraft dans une instance avec le mod Litescape. La visionneuse s'ouvre ici dès que le jeu tourne.",
+    "Lancez Minecraft dans une instance avec le mod Litescape. La visionneuse s'ouvre ici dès que le jeu tourne.",
   'Install the mod': 'Installer le mod',
   'Looking for Minecraft instances…': 'Recherche des instances Minecraft…',
   'Create Litescape instance': 'Créer une instance Litescape',
   'Add instance folder…': "Ajouter un dossier d'instance…",
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    "Créer ajoute au Minecraft Launcher un profil Litescape avec Fabric, Fabric API, MaLiLib, Litematica et le mod. Ferme d'abord le Minecraft Launcher pour qu'il n'écrase pas le nouveau profil.",
+    "Créer ajoute au Minecraft Launcher un profil Litescape avec Fabric, Fabric API, MaLiLib, Litematica et le mod. Fermez d'abord le Minecraft Launcher pour qu'il n'écrase pas le nouveau profil.",
   'Test a farm': 'Tester une ferme',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    'Ouvre une schématique, clique sur son point AFK et les leviers à utiliser, et vois combien elle produit par heure. Le test tourne en arrière-plan sur un serveur de test, Minecraft peut donc rester fermé.',
+    'Ouvrez une schématique, cliquez sur son point AFK et les leviers à utiliser, et voyez combien elle produit par heure. Le test tourne en arrière-plan sur un serveur de test, Minecraft peut donc rester fermé.',
 };

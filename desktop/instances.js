@@ -257,7 +257,7 @@ export function folderInstance(dir) {
   return (
     prismInstance(dir, 'Folder') ??
     prismInstance(path.dirname(dir), 'Folder') ??
-    curseforgeInstance(dir) ?? { launcher: 'Folder', name: path.basename(dir), dir, mc: null, fabric: null }
+    curseforgeInstance(dir) ?? { launcher: t('Folder'), name: path.basename(dir), dir, mc: null, fabric: null }
   );
 }
 

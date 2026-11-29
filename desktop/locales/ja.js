@@ -6,6 +6,7 @@ export default {
   'Litematica schematics': 'Litematica 設計図',
   'Farm Test': '装置テスト',
   '{from} to {to}': '{from}～{to}',
+  Folder: 'フォルダー',
   'Not a Fabric instance': 'Fabric のインスタンスではありません',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}。Litescape には {span} が必要です。',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

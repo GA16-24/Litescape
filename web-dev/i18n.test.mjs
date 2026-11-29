@@ -97,7 +97,7 @@ const desktopKeys = () => {
     for (const [, s] of html.matchAll(/>([^<>]+)</g)) if (/[a-z]{2}/.test(s)) keys.add(s.trim());
     for (const [, s] of html.matchAll(/\s(?:placeholder|aria-label|title)="([^"]+)"/g)) keys.add(s);
   }
-  for (const k of ['Litescape', 'Litescape {version}']) keys.delete(k);
+  keys.delete('Litescape');
   return keys;
 };
 const DESKTOP_KEYS = desktopKeys();
@@ -119,6 +119,16 @@ test("finds the desktop app's strings", () => {
     DESKTOP_KEYS.has('I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>'),
   );
   assert.ok(!DESKTOP_KEYS.has('I agree to the'), 'data-html text is one key');
+});
+
+test('picks the saved language, else the first system language we have, else English', async () => {
+  const { choose } = await import(new URL('translate.js', WEB));
+  assert.equal(choose('ja', ['de-DE']), 'ja');
+  assert.equal(choose(null, ['nl-NL', 'fr-CA']), 'fr');
+  assert.equal(choose('', ['zh-Hant-HK']), 'zh-TW');
+  assert.equal(choose('xx', ['nl']), 'en');
+  // corrupt saved values: not a language, even when `in` would say so
+  for (const bad of ['constructor', '__proto__', ['de'], 7]) assert.equal(choose(bad, ['pt-PT']), 'pt-BR');
 });
 
 const langs = read('translate.js');

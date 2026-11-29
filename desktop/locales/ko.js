@@ -6,6 +6,7 @@ export default {
   'Litematica schematics': 'Litematica 설계도',
   'Farm Test': '농장 테스트',
   '{from} to {to}': '{from}~{to}',
+  Folder: '폴더',
   'Not a Fabric instance': 'Fabric 인스턴스가 아님',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape에는 {span} 버전이 필요합니다.',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

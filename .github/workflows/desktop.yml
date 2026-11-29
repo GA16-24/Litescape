@@ -9,7 +9,7 @@ on:
   push:
     tags: ["desktop-v*"]
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "src/client/resources/web/translate.js", ".github/workflows/desktop.yml"]
 
 permissions: {}
 

@@ -6,6 +6,7 @@ export default {
   'Litematica schematics': 'Схемы Litematica',
   'Farm Test': 'Тест фермы',
   '{from} to {to}': '{from}–{to}',
+  Folder: 'Папка',
   'Not a Fabric instance': 'Не сборка Fabric',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape работает с {span}.',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
 import { fits } from './bounds.js';
 import { setupFarm } from './farmwindow.js';
-import { choose, LANGS, lang, t, use } from './i18n.js';
+import { choose, lang, t, use } from './i18n.js';
 import {
   bundledMods,
   createInstance,
@@ -153,9 +153,9 @@ async function setupLang() {
     saved = JSON.parse(fs.readFileSync(LANG(), 'utf8'));
   } catch {}
   await use(choose(saved, app.getPreferredSystemLanguages()));
-  // Only the main window's page (the viewer) sets it, and only to one of LANGS.
+  // Only the main window's page (the viewer) sets it, and only to one of the viewer's languages.
   ipcMain.on('lang', async (e, code) => {
-    if (BrowserWindow.fromWebContents(e.sender) !== win || !Object.hasOwn(LANGS, code) || code === lang) return;
+    if (BrowserWindow.fromWebContents(e.sender) !== win || choose(code, []) !== code || code === lang) return;
     await use(code);
     setupMenu();
     // The bundled pages render their text once, so reload them in the new language.

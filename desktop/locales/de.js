@@ -6,6 +6,7 @@ export default {
   'Litematica schematics': 'Litematica-Schematics',
   'Farm Test': 'Farmtest',
   '{from} to {to}': '{from} bis {to}',
+  Folder: 'Ordner',
   'Not a Fabric instance': 'Keine Fabric-Instanz',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape braucht {span}.',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
@@ -97,7 +98,7 @@ export default {
   "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
     'Keine Minecraft-Instanzen gefunden. Erstelle eine oder füge den Ordner der Instanz hinzu, wenn du einen anderen Launcher nutzt.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
-    one: 'Litescape {version} funktioniert mit {ready} von {n} gefundenen Instanz.',
+    one: 'Litescape {version} funktioniert mit {ready} von {n} gefundener Instanz.',
     other: 'Litescape {version} funktioniert mit {ready} von {n} gefundenen Instanzen.',
   },
   'Working… Downloads can take a minute.': 'Läuft… Downloads können eine Minute dauern.',

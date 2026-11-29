@@ -18,18 +18,19 @@ export const LANGS = {
 
 /** A browser language tag ("fr-CA", "zh-Hant-HK") to the closest language we have, or null. */
 export function match(tag) {
-  if (tag in LANGS) return tag;
+  if (Object.hasOwn(LANGS, tag)) return tag;
   const [base] = tag.split('-');
   if (base === 'zh') return /-(TW|HK|MO|Hant)\b/i.test(tag) ? 'zh-TW' : 'zh-CN';
   if (base === 'pt') return 'pt-BR';
-  return base in LANGS ? base : null;
+  return Object.hasOwn(LANGS, base) ? base : null;
 }
 
 /** The saved language if it's one we have, else the first of the system's `tags` we have, else English. */
 export function choose(saved, tags) {
-  if (saved in LANGS) return saved;
+  // Saved values come from storage or another process, so not `in`: "constructor" would pass it.
+  if (typeof saved === 'string' && Object.hasOwn(LANGS, saved)) return saved;
   for (const tag of tags) {
-    const l = tag && match(tag);
+    const l = typeof tag === 'string' && match(tag);
     if (l) return l;
   }
   return 'en';
