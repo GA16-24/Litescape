@@ -1,9 +1,12 @@
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
+import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
+
+holdImeKeys(window);
 
 const $ = (id) => document.getElementById(id);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
