@@ -1,6 +1,6 @@
 // Reloads a window whose page process died (crashed, ran out of memory, killed), so it doesn't stay blank. Each death
-// in a row waits twice as long; once a page has lived a minute the count starts over. After LIMIT reloads in a row it
-// stops and shows why, so a page that dies as it loads doesn't loop.
+// in a row waits twice as long, up to 32 s; once a page has lived a minute the count starts over. After LIMIT reloads
+// in a row it stops and shows why, so a page that dies as it loads doesn't loop.
 
 export const LIMIT = 3;
 const CALM = 60000;
@@ -19,15 +19,16 @@ export function reloadOnCrash(wc) {
     if (Date.now() - last > CALM) deaths = 0;
     last = Date.now();
     deaths++;
-    const give = deaths > LIMIT;
+    // The error page dying too is reloaded in place, with the backoff, so Try again still goes back to the page that
+    // died and a renderer that can't start at all doesn't spin.
+    const give = deaths > LIMIT && !wc.getURL().startsWith('data:');
     setTimeout(
       () => {
         if (wc.isDestroyed()) return;
-        // Reloading the error page itself keeps one history entry, so Try again still goes back to the page that died.
-        if (!give || wc.getURL().startsWith('data:')) wc.reload();
-        else wc.loadURL(gaveUp(reason)).catch(() => {});
+        if (give) wc.loadURL(gaveUp(reason)).catch(() => {});
+        else wc.reload();
       },
-      give ? 0 : 1000 * 2 ** (deaths - 1),
+      give ? 0 : 1000 * 2 ** Math.min(deaths - 1, 5),
     );
   });
 }
@@ -47,7 +48,7 @@ export function gaveUp(reason) {
     color: #fff; cursor: pointer; -webkit-app-region: no-drag; }
 </style>
 <main><h1>This window stopped working</h1>
-<p>Its page ${WHY[reason] ?? `stopped (${reason})`}. Litescape reloaded it ${LIMIT} times and it stopped again each time.</p>
+<p>Its page ${WHY[reason] ?? `stopped (${reason})`}. Litescape reloaded it, and it kept stopping.</p>
 <button onclick="history.back()">Try again</button></main>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }

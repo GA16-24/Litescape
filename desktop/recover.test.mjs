@@ -61,10 +61,16 @@ test('a page that keeps dying backs off, then shows why instead of reloading aga
   assert.equal(wc.did.length, LIMIT + 1);
   assert.equal(wc.did.at(-1), gaveUp('oom'));
   assert.match(decodeURIComponent(wc.did.at(-1)), /ran out of memory.*history\.back\(\)/s);
-  // the error page dying too reloads it in place, so Try again still has the viewer to go back to
-  wc.die('oom');
-  mock.timers.tick(0);
-  assert.equal(wc.did.at(-1), 'reload');
+  // the error page dying too reloads it in place, so Try again still has the viewer to go back to, and keeps backing
+  // off up to 32 s, so a renderer that can't start doesn't spin
+  for (const wait of [16000, 32000, 32000]) {
+    const before = wc.did.length;
+    wc.die('launch-failed');
+    mock.timers.tick(wait - 1);
+    assert.equal(wc.did.length, before);
+    mock.timers.tick(1);
+    assert.deepEqual(wc.did.slice(before), ['reload']);
+  }
 });
 
 test('a page that lived a minute starts the count over', () => {
