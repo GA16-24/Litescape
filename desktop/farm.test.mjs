@@ -1,7 +1,7 @@
 // Run with: node --test desktop/farm.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jobOf } from './farm.js';
+import { jobOf, viewOf } from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -25,4 +25,36 @@ test('a farm job refuses what the viewer could not have sent', () => {
   assert.throws(() => job('ticks=72000&feed=0,64,0,minecraft:Raw Iron'), /Unknown item/);
   assert.throws(() => job('ticks=72000&feed=0,64,minecraft:coal'), /Bad coordinates/);
   assert.throws(() => job('ticks=5'), /between/);
+});
+
+test("blocks the block table doesn't know stay in the view, listed by id", () => {
+  // A modded block and a pre-1.19 leaf without waterlogged: neither is a state the table has.
+  const s = {
+    size: [3, 1, 1],
+    palette: [
+      { id: 'minecraft:air' },
+      { Name: 'minecraft:stone' },
+      { Name: 'create:cogwheel', Properties: { axis: 'y' } },
+      { Name: 'minecraft:oak_leaves', Properties: { distance: '7', persistent: 'true' } },
+    ],
+    blocks: new Uint16Array([1, 2, 3]),
+  };
+  const table = {
+    tex: [{ id: 'minecraft:block/stone' }],
+    states: {
+      'minecraft:air': { n: 'minecraft:air', p: '', air: true },
+      'minecraft:stone': { n: 'minecraft:stone', p: '', air: false, q: [[0, 1]] },
+    },
+  };
+  const v = viewOf(s, table, 'f1');
+  assert.deepEqual(v.unknown, ['create:cogwheel', 'minecraft:oak_leaves']);
+  assert.deepEqual(
+    v.palette.map((e) => [e.n, e.p, e.q?.length]),
+    [
+      ['minecraft:air', '', undefined],
+      ['minecraft:stone', '', 1],
+      ['create:cogwheel', 'axis=y', 0],
+      ['minecraft:oak_leaves', 'distance=7,persistent=true', 0],
+    ],
+  );
 });

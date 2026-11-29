@@ -883,12 +883,12 @@ function countMaterials() {
       d.actBad += st?.[i] !== 1; // missing, wrong and not-loaded all mean it isn't safe yet
     }
   }
-  d.unknown = 0;
+  d.notLoaded = 0;
   d.nonAir = 0;
   for (let i = 0; i < blocks.length; i++) {
     const e = d.palette[blocks[i]];
     if (e === null)
-      d.unknown += blocks[i] < (d.terrainFrom ?? Infinity); // the Surroundings panel reports chunks it couldn't read
+      d.notLoaded += blocks[i] < (d.terrainFrom ?? Infinity); // the Surroundings panel reports chunks it couldn't read
     else if (!e.air && !e.t) d.nonAir++;
   }
 }
@@ -1549,8 +1549,8 @@ function renderTop() {
   let chips = '';
   if (data && d) {
     chips += `<span class="chip num">${dims(data.inner ? data.inner.slice(3) : data.size)}</span>`;
-    if (data.unknown) {
-      const pct = Math.max(1, Math.floor(100 * (1 - data.unknown / data.blocks16.length)));
+    if (data.notLoaded) {
+      const pct = Math.max(1, Math.floor(100 * (1 - data.notLoaded / data.blocks16.length)));
       const why = t(
         data.source === 'server'
           ? 'Only chunks loaded on the server can be read.'
@@ -1699,7 +1699,7 @@ function renderInspector() {
   if (data.biomes?.length) facts.push([t('Biomes'), data.biomes.join(', ')]);
   if (d.type === 'selection') {
     facts.push([t('Source'), t(data.source === 'server' ? 'Server' : 'Your loaded chunks')]);
-    if (data.unknown) facts.push([t('Not loaded'), t('{n} blocks', { n: data.unknown })]);
+    if (data.notLoaded) facts.push([t('Not loaded'), t('{n} blocks', { n: data.notLoaded })]);
   }
   const author = sh?.author || pl?.author;
   if (author) facts.push([t('Author'), author]);
