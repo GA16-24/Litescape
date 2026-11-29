@@ -146,4 +146,20 @@ export default {
   'Test a farm': 'Протестировать ферму',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
     'Откройте схему, отметьте АФК-точку и нужные рычаги — и узнайте, сколько ферма даёт в час. Тест идёт на тестовом сервере в фоне, так что Minecraft можно не запускать.',
+  'Check for Updates…': 'Проверить обновления…',
+  'Litescape {version} is out': 'Вышел Litescape {version}',
+  'Click to open the download page.': 'Нажмите, чтобы открыть страницу загрузки.',
+  "Couldn't check for updates": 'Не удалось проверить обновления',
+  '{error}. Check your internet connection, or try again later.':
+    '{error}. Проверьте подключение к интернету или повторите попытку позже.',
+  OK: 'ОК',
+  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
+    'У вас версия {current}. Обновление приложения обновит и мод в ваших сборках Minecraft.',
+  Download: 'Скачать',
+  Later: 'Позже',
+  "You're up to date": 'У вас последняя версия',
+  'Litescape {current} is the newest version.': 'Litescape {current} — последняя версия.',
+  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
+    'Вышел Litescape {version}. У вас версия {current}. Обновление приложения обновит и мод в ваших сборках.',
+  'GitHub sent an odd release tag: {tag}': 'GitHub прислал странный тег релиза: {tag}',
 };

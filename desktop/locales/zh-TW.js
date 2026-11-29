@@ -137,4 +137,19 @@ export default {
   'Test a farm': '測試農場',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
     '開啟投影，點擊掛機點和要使用的拉桿，即可看到它每小時的產量。測試在背景的測試伺服器上執行，Minecraft 可以保持關閉。',
+  'Check for Updates…': '檢查更新…',
+  'Litescape {version} is out': 'Litescape {version} 已發布',
+  'Click to open the download page.': '點擊開啟下載頁面。',
+  "Couldn't check for updates": '無法檢查更新',
+  '{error}. Check your internet connection, or try again later.': '{error}。請檢查網路連線，或稍後再試。',
+  OK: '確定',
+  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
+    '你目前的版本是 {current}。更新應用程式也會更新各個 Minecraft 實例中的模組。',
+  Download: '下載',
+  Later: '稍後',
+  "You're up to date": '已是最新版本',
+  'Litescape {current} is the newest version.': 'Litescape {current} 是最新版本。',
+  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
+    'Litescape {version} 已發布。你目前的版本是 {current}。更新應用程式也會更新各個實例中的模組。',
+  'GitHub sent an odd release tag: {tag}': 'GitHub 傳回了異常的版本標籤：{tag}',
 };

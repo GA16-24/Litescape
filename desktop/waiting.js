@@ -88,8 +88,10 @@ async function showUpdate() {
   const u = await window.litescape.update();
   if (!u) return;
   const box = document.getElementById('update');
-  box.querySelector('p').textContent =
-    `Litescape ${u.version} is out. You have ${u.current}. Updating the app also updates the mod in your instances.`;
+  box.querySelector('p').textContent = t(
+    'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.',
+    u,
+  );
   box.hidden = false;
 }
 

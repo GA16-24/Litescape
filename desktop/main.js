@@ -409,7 +409,10 @@ function setupUpdates() {
       .catch(() => null); // offline, rate limited or behind a proxy, with nothing cached: try again next time
     found.then((version) => {
       if (!version || !Notification.isSupported() || !firstNotice(file, version)) return;
-      note = new Notification({ title: `Litescape ${version} is out`, body: 'Click to open the download page.' });
+      note = new Notification({
+        title: t('Litescape {version} is out', { version }),
+        body: t('Click to open the download page.'),
+      });
       note.on('click', () => openOutside(DOWNLOAD));
       note.show();
     });

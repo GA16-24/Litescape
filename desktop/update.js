@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { t } from './i18n.js';
 import { compare, get } from './instances.js';
 
 export const DOWNLOAD = 'https://github.com/GA16-24/homebrew-tap/releases/latest';
@@ -37,7 +38,7 @@ export async function check(file, force = false, now = Date.now()) {
     const { tag_name } = await (await get(LATEST)).json();
     // The tag comes from the network and ends up on screen: only a plain version counts.
     const latest = /^v?(\d+(?:\.\d+)*)$/.exec(tag_name)?.[1];
-    if (!latest) throw new Error(`GitHub sent an odd release tag: ${String(tag_name).slice(0, 40)}`);
+    if (!latest) throw new Error(t('GitHub sent an odd release tag: {tag}', { tag: String(tag_name).slice(0, 40) }));
     write(file, { ...read(file), checked: now, latest }); // read again: firstNotice may have written meanwhile
     return latest;
   } catch (e) {
@@ -64,25 +65,25 @@ export function report(current, latest, error) {
   if (error)
     return {
       type: 'warning',
-      message: "Couldn't check for updates",
-      detail: `${error.message}. Check your internet connection, or try again later.`,
-      buttons: ['OK'],
+      message: t("Couldn't check for updates"),
+      detail: t('{error}. Check your internet connection, or try again later.', { error: error.message }),
+      buttons: [t('OK')],
     };
   const version = newer(current, latest);
   if (version)
     return {
       type: 'info',
-      message: `Litescape ${version} is out`,
-      detail: `You have ${current}. Updating the app also updates the mod in your Minecraft instances.`,
-      buttons: ['Download', 'Later'],
+      message: t('Litescape {version} is out', { version }),
+      detail: t('You have {current}. Updating the app also updates the mod in your Minecraft instances.', { current }),
+      buttons: [t('Download'), t('Later')],
       defaultId: 0,
       cancelId: 1,
       download: true,
     };
   return {
     type: 'info',
-    message: "You're up to date",
-    detail: `Litescape ${current} is the newest version.`,
-    buttons: ['OK'],
+    message: t("You're up to date"),
+    detail: t('Litescape {current} is the newest version.', { current }),
+    buttons: [t('OK')],
   };
 }

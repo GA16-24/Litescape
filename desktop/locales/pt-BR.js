@@ -144,4 +144,20 @@ export default {
   'Test a farm': 'Testar uma farm',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
     'Abra um esquemático, clique no ponto AFK e nas alavancas a usar e veja quanto ela produz por hora. O teste roda em um servidor de teste em segundo plano, então o Minecraft pode ficar fechado.',
+  'Check for Updates…': 'Procurar Atualizações…',
+  'Litescape {version} is out': 'Litescape {version} já está disponível',
+  'Click to open the download page.': 'Clique para abrir a página de download.',
+  "Couldn't check for updates": 'Não foi possível procurar atualizações',
+  '{error}. Check your internet connection, or try again later.':
+    '{error}. Verifique sua conexão com a internet ou tente de novo mais tarde.',
+  OK: 'OK',
+  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
+    'Você tem a {current}. Atualizar o app também atualiza o mod nas suas instâncias do Minecraft.',
+  Download: 'Baixar',
+  Later: 'Depois',
+  "You're up to date": 'Você está atualizado',
+  'Litescape {current} is the newest version.': 'Litescape {current} é a versão mais recente.',
+  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
+    'Litescape {version} já está disponível. Você tem a {current}. Atualizar o app também atualiza o mod nas suas instâncias.',
+  'GitHub sent an odd release tag: {tag}': 'O GitHub enviou uma tag de versão estranha: {tag}',
 };

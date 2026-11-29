@@ -140,4 +140,20 @@ export default {
   'Test a farm': '装置をテスト',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
     '設計図を開き、待機場所と使うレバーをクリックすると、1時間あたりの生産量がわかります。テストはバックグラウンドのテストサーバーで動くので、Minecraft は閉じたままで構いません。',
+  'Check for Updates…': 'アップデートを確認…',
+  'Litescape {version} is out': 'Litescape {version} が公開されました',
+  'Click to open the download page.': 'クリックするとダウンロードページを開きます。',
+  "Couldn't check for updates": 'アップデートを確認できませんでした',
+  '{error}. Check your internet connection, or try again later.':
+    '{error}。インターネット接続を確認するか、しばらくしてからもう一度お試しください。',
+  OK: 'OK',
+  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
+    '現在のバージョンは {current} です。アプリを更新すると、Minecraft の各インスタンスの MOD も更新されます。',
+  Download: 'ダウンロード',
+  Later: '後で',
+  "You're up to date": '最新の状態です',
+  'Litescape {current} is the newest version.': 'Litescape {current} が最新バージョンです。',
+  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
+    'Litescape {version} が公開されました。現在のバージョンは {current} です。アプリを更新すると、各インスタンスの MOD も更新されます。',
+  'GitHub sent an odd release tag: {tag}': 'GitHub から想定外のリリースタグが返されました：{tag}',
 };

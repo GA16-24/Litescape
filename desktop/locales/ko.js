@@ -140,4 +140,20 @@ export default {
   'Test a farm': '농장 테스트하기',
   'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
     '설계도를 열고 잠수 위치와 사용할 레버를 클릭하면 시간당 얼마나 나오는지 알 수 있습니다. 백그라운드의 테스트 서버에서 돌아가므로 Minecraft는 꺼 둬도 됩니다.',
+  'Check for Updates…': '업데이트 확인…',
+  'Litescape {version} is out': 'Litescape {version} 출시',
+  'Click to open the download page.': '클릭하면 다운로드 페이지가 열립니다.',
+  "Couldn't check for updates": '업데이트를 확인할 수 없습니다',
+  '{error}. Check your internet connection, or try again later.':
+    '{error}. 인터넷 연결을 확인하거나 나중에 다시 시도하세요.',
+  OK: '확인',
+  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
+    '현재 버전은 {current}입니다. 앱을 업데이트하면 Minecraft 인스턴스의 모드도 함께 업데이트됩니다.',
+  Download: '다운로드',
+  Later: '나중에',
+  "You're up to date": '최신 버전입니다',
+  'Litescape {current} is the newest version.': 'Litescape {current}이(가) 최신 버전입니다.',
+  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
+    'Litescape {version} 출시. 현재 버전은 {current}입니다. 앱을 업데이트하면 인스턴스의 모드도 함께 업데이트됩니다.',
+  'GitHub sent an odd release tag: {tag}': 'GitHub에서 알 수 없는 릴리스 태그를 보냈습니다: {tag}',
 };
