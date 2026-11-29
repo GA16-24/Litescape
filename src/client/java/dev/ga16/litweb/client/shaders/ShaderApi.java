@@ -83,7 +83,13 @@ public final class ShaderApi {
 			packs.add(p);
 		}
 		o.add("packs", packs);
-		o.add("settings", settings());
+		JsonObject settings;
+		try {
+			settings = settings();
+		} catch (IOException e) { // SaveFile logged why; the packs still list, and saveSettings() won't write over it
+			settings = new JsonObject();
+		}
+		o.add("settings", settings);
 		JsonArray featured = new JsonArray();
 		for (String[] f : FEATURED) featured.add(featuredJson(f));
 		o.add("featured", featured);

@@ -371,6 +371,7 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	private void upload(MinecraftServer server, ServerPlayer player, Req req) throws IOException {
+		index(); // refuse before writing its files or listing it
 		JsonObject meta = GSON.fromJson(req.arg(), JsonObject.class);
 		int part = meta.get("part").getAsInt(), parts = meta.get("parts").getAsInt();
 		ByteArrayOutputStream buf = part == 0 ? new ByteArrayOutputStream() : uploads.get(player.getUUID());
@@ -747,11 +748,17 @@ public final class LitWeb implements ModInitializer {
 		return GSON.toJson(list).getBytes(StandardCharsets.UTF_8);
 	}
 
-	private void saveIndexAndBroadcast(MinecraftServer server) throws IOException {
+	/** Where the list of shared schematics is saved; throws while it failed to load, so nothing replaces it. */
+	private Path index() throws IOException {
 		if (index == null) throw new IOException("This server couldn't load its shared schematics when it started, so it isn't saving changes. The server log says why.");
+		return index;
+	}
+
+	private void saveIndexAndBroadcast(MinecraftServer server) throws IOException {
+		Path file = index();
 		Path tmp = dir.resolve("index.json.tmp");
 		Files.writeString(tmp, GSON.toJson(shared.values()));
-		Files.move(tmp, index, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, Reply.TYPE)) send(p, Net.PUSH_LIST, "", listJson(p));
 		}

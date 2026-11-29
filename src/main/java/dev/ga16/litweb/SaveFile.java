@@ -18,7 +18,7 @@ public final class SaveFile {
 	/**
 	 * The parsed file, or null if there is none. A file that exists but can't be read or parsed is moved aside to
 	 * {@code <name>.unreadable-<time>} and also gives null, so the next save starts a new file instead of replacing it.
-	 * Throws if it can't be moved either; the caller must then not save over it.
+	 * Throws if it can't be moved either, after logging why; the caller must then not save over it.
 	 */
 	public static <T> @Nullable T read(Path path, Function<String, T> parse) throws IOException {
 		Path file = path.toAbsolutePath().normalize(); // the server's world path reads "./world/./litweb"
@@ -30,10 +30,14 @@ public final class SaveFile {
 			Path aside = file.resolveSibling(file.getFileName() + ".unreadable-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
 			try {
 				Files.move(file, aside);
+			} catch (NoSuchFileException gone) {
+				return null; // another thread moved it aside first
 			} catch (IOException m) {
-				throw new IOException("Could not read " + file + " (" + e + ") or move it aside (" + m + "). Litescape won't save over it; check the file's permissions and the disk, then restart.", e);
+				String why = "Could not read " + file + " (" + e + ") or move it aside (" + m + "). Litescape won't save over it; check the file's permissions and the disk, then restart.";
+				LOG.error(why);
+				throw new IOException(why, e);
 			}
-			LOG.error("Could not read {} ({}). Moved it to {} and started without it, so it isn't saved over. To get it back, stop Minecraft, fix that file and rename it to {}.",
+			LOG.error("Could not read {} ({}). Moved it to {} and started without it, so it isn't saved over. To get it back, stop Minecraft, fix that file and rename it to {}; that replaces anything saved since.",
 				file, e, aside.getFileName(), file.getFileName());
 			return null;
 		}

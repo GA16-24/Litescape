@@ -53,8 +53,7 @@ final class Servers {
 		Map<String, Entry> m;
 		try {
 			m = load();
-		} catch (IOException e) {
-			LitWeb.LOG.error("Could not load the remembered server list", e); // and remember() won't save over it
+		} catch (IOException e) { // SaveFile logged why, and remember() won't save over it
 			m = new LinkedHashMap<>();
 		}
 		known = m;

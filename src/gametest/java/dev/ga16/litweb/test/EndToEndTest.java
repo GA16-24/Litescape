@@ -85,6 +85,18 @@ public class EndToEndTest implements FabricClientGameTest {
 					check(aside.size() == 1 && aside.getFirst().getFileName().toString().startsWith("index.json.unreadable-"), "unreadable save file moved aside: " + aside);
 					Files.setPosixFilePermissions(aside.getFirst(), Set.of(java.nio.file.attribute.PosixFilePermission.OWNER_READ));
 					check(Files.readString(aside.getFirst()).equals("[\"kept\"]"), "unreadable save file kept as it was");
+					// One that can't be moved aside either is left alone, and the read throws so the caller doesn't save.
+					Path stuck = Files.writeString(saves.resolve("servers.json"), "{");
+					Files.setPosixFilePermissions(saves, java.nio.file.attribute.PosixFilePermissions.fromString("r-xr-xr-x"));
+					boolean threw = false;
+					try {
+						SaveFile.read(stuck, text -> JsonParser.parseString(text).getAsJsonObject());
+					} catch (IOException e) {
+						threw = true;
+					} finally {
+						Files.setPosixFilePermissions(saves, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+					}
+					check(threw && Files.readString(stuck).equals("{"), "a save file that can't be moved aside is left as it was");
 				}
 			}
 			// The singleplayer host isn't an operator, and surroundings default to operators only; allow them like an admin would.
