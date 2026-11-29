@@ -31,7 +31,7 @@ final class Bridge {
 	static volatile String sharedJson = "[]";
 	/** {capture, maxMargin}: whether this player may capture surroundings when sharing; null if the server doesn't say. */
 	static volatile @org.jspecify.annotations.Nullable String terrainJson;
-	/** The server's Litescape version from its config reply: null until it answers, "" when it is too old to say. */
+	/** The server's Litescape version from its config reply: null until it answers, "" when it is too old to say (0.3.2 or older). */
 	static volatile @org.jspecify.annotations.Nullable String serverVersion;
 	private static final ByteArrayOutputStream pushed = new ByteArrayOutputStream();
 	/** Serializes uploads: the server keeps one upload buffer per player. */
@@ -119,12 +119,10 @@ final class Bridge {
 	static void refreshList() {
 		request("list", "", new byte[0]).thenAccept(b -> setShared(new String(b, StandardCharsets.UTF_8)));
 		// A server from before surroundings answers "Unknown op"; terrainJson stays null and the page hides the option.
-		request("config", "", new byte[0]).whenComplete((b, e) -> {
-			if (b != null) {
-				terrainJson = new String(b, StandardCharsets.UTF_8);
-				JsonElement v = JsonParser.parseString(terrainJson).getAsJsonObject().get("version");
-				serverVersion = v == null ? "" : v.getAsString();
-			} else if (e.getCause() != null && String.valueOf(e.getCause().getMessage()).startsWith("Unknown op")) serverVersion = "";
+		request("config", "", new byte[0]).thenAccept(b -> {
+			terrainJson = new String(b, StandardCharsets.UTF_8);
+			JsonElement v = JsonParser.parseString(terrainJson).getAsJsonObject().get("version");
+			serverVersion = v == null ? "" : v.getAsString();
 		});
 	}
 
