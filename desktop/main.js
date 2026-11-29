@@ -56,7 +56,7 @@ function openOutside(url) {
 
 // `npm start` keeps its folders, schematic list, test server and lock apart from the installed app's ("Litescape Dev").
 // An explicit --user-data-dir still wins. This runs before the lock, which lives in userData.
-if (!app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+if (!app.isPackaged && !app.commandLine.getSwitchValue('user-data-dir')) {
   app.setPath('userData', `${app.getPath('userData')} Dev`);
 }
 
