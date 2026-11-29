@@ -84,7 +84,7 @@ Stay with the PR until it is ready to merge:
 
 - CI is green. Tell a real failure from a flaky runner before you change code.
 - Every review comment has an answer. Check each bot finding against the code before acting on it. Fix the real ones, and reply with a reason before resolving the rest.
-- The branch is current. Rebase on `main` when GitHub shows it as behind or conflicting, then wait for green again.
+- The branch merges cleanly. Rebase on `main` only when GitHub shows a conflict or a check fails because of something on `main`, then wait for green again. Being behind `main` is fine: the ruleset doesn't require an up-to-date branch, and every push restarts the full CI matrix, so rebasing each time `main` moves stops several open PRs from ever merging.
 - The PR stays the size of the fix. Put extra cleanup or a second bug in its own PR.
 
 Judge checks by the latest push only, since older runs are stale. Review threads stay open until someone answers or resolves them, whenever they were posted. Don't post "still working on it" comments.
@@ -102,7 +102,7 @@ git fetch origin
 gh pr view <n> --json mergeStateStatus,reviewDecision,statusCheckRollup
 ```
 
-Merge only when checks are green on the latest commit and the state is `CLEAN`. If it is `BEHIND` or `DIRTY`, rebase (or ask the author to), push, and wait for green again.
+Merge only when checks are green on the latest commit and the state is `CLEAN` or `BEHIND`. If it is `DIRTY`, rebase (or ask the author to), push, and wait for green again. Don't rebase a `BEHIND` branch just before merging.
 
 ```sh
 gh pr merge <n> --squash --delete-branch
