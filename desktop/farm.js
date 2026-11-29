@@ -149,14 +149,16 @@ export function jobOf(s, id, q) {
 }
 
 /**
- * The desktop notification for a farm test's latest status, or null while it hasn't finished or failed. `show` is false
- * while the player is looking at the Farm Test window. A failure without its message is the first of the two lines the
- * mod prints for it (Farm.finish), so it waits for the second.
+ * The desktop notification for a farm test's latest status, or null while it's still going. `show` is false while the
+ * player is looking at the Farm Test window, and for a test they stopped. A failure without its message is the first of
+ * the two lines the mod prints for it (Farm.finish), so it waits for the second.
  */
 export function farmNotice(status, name, focused) {
+  if (status.state === 'stopped') return { show: false };
   const show = !focused;
   if (status.state === 'done')
     return { show, title: `${name}: farm test finished`, body: 'Click to see what it made in the Farm Test window.' };
-  if (status.state === 'error' && status.error) return { show, title: `${name}: farm test failed`, body: status.error };
+  if (status.state === 'error' && status.error != null)
+    return { show, title: `${name}: farm test failed`, body: status.error };
   return null;
 }

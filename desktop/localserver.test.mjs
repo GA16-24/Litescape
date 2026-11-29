@@ -136,6 +136,8 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   const states = [];
   const farms = [];
   const server = new LocalServer((m) => (m.state && states.push(m.state)) || (m.farm && farms.push(m.farm)));
+  const farmEvents = [];
+  server.on('farm', (f) => farmEvents.push(f));
   const running = new Promise((resolve) => {
     const tick = setInterval(() => server.state === 'running' && resolve(clearInterval(tick)), 10);
   });
@@ -146,6 +148,7 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   server.send('litweb-farm run');
   await new Promise((r) => setTimeout(r, 200));
   assert.deepEqual(farms, [{ id: 'f1', state: 'running', ticks: 40 }]);
+  assert.deepEqual(farmEvents, farms, 'the Farm Test window hears the same reports');
   assert.ok(!server.log.some((l) => l.includes('LITWEB-FARM')), 'reports stay out of the log');
   server.send('/time set day\nstop');
   await server.stop();

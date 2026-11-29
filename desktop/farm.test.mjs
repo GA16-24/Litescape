@@ -72,6 +72,8 @@ test('a farm test that ends gets one notification naming the farm, shown only in
   });
   assert.equal(farmNotice({ state: 'done' }, 'Iron farm', true).show, false, 'the player is looking at the window');
   assert.equal(farmNotice({ state: 'error' }, 'Iron farm', false), null, 'the message comes in the next line');
-  for (const state of ['server', 'sent', 'clearing', 'pasting', 'running', 'stopped'])
+  assert.equal(farmNotice({ state: 'error', error: '' }, 'Iron farm', false).show, true);
+  assert.equal(farmNotice({ state: 'stopped' }, 'Iron farm', false).show, false, 'the player clicked Stop');
+  for (const state of ['server', 'sent', 'clearing', 'pasting', 'running'])
     assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);
 });
