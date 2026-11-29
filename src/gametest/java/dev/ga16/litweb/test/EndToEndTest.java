@@ -112,6 +112,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			// A remembered server list cut off mid-write, which must be kept aside rather than replaced on the next save (#139).
 			String badServers = "{\"server:play.example.org\":{\"name\":\"Play\",\"address\":\"play.example.org\",\"seen\":1764400000000,\"shared\":\"[";
 			Files.writeString(old.resolve("servers.json"), badServers);
+			// The farm test's server watches a live "app" here, this game's parent process, as the desktop app's test server
+			// watches the app. It must keep running while that process is alive (Farm.java).
+			ProcessHandle.current().parent().ifPresent(p -> System.setProperty("litweb.appPid", String.valueOf(p.pid())));
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
 				// Grass under the lamp and the observer would turn to dirt at a random moment and change the placement counts.

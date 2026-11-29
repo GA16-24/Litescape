@@ -83,7 +83,7 @@ import org.jspecify.annotations.Nullable;
  * pulls the chosen levers and buttons, fast-forwards with the game's own sprint and counts what the build's containers
  * gained. Progress goes to the console as {@code LITWEB-FARM {json}} lines, and server load as {@code LITWEB-LOAD {json}}.
  * It overwrites the world where the build goes, so it only exists on servers started with -Dlitweb.farmServer=true.
- * Everything here runs on the server thread except {@link #status()}.
+ * Everything here runs on the server thread except {@link #status()} and the app watcher ({@link #stopWithApp}).
  */
 public final class Farm {
 	public static final String PROPERTY = "litweb.farmServer";
