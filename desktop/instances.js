@@ -11,6 +11,8 @@ const MOD_ID = 'litweb';
 // Modrinth slugs, which are also the mod ids. MaLiLib comes before Litematica, which needs it.
 export const DEPS = ['fabric-api', 'malilib', 'litematica'];
 const UA = 'GA16-24/Litescape (github.com/GA16-24/Litescape)';
+// Electron's net.fetch follows the system proxy, Node's fetch doesn't. Plain Node (the tests) has no electron module.
+const { net } = process.versions.electron ? await import('electron') : {};
 
 /** Reads one entry of a zip (a jar) with positioned reads, so big jars aren't loaded whole. */
 export function readZipEntry(file, name) {
@@ -353,7 +355,8 @@ export function uninstall(dir) {
 }
 
 export async function get(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
+  const init = { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) };
+  const res = await (net ? net.fetch(url, init) : fetch(url, init));
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
   return res;
 }
