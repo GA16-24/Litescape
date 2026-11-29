@@ -42,20 +42,21 @@ test('check: reads the version from the tag, then waits a day before asking agai
   assert.equal(await check(file, true, 1000 + DAY), '0.4.2'); // Check for Updates doesn't wait
 });
 
-test('check: a failure throws and keeps the last answer, an odd tag counts as a failure', async () => {
+test('check: a failure keeps the last answer, throws with none or when forced, an odd tag is a failure', async () => {
   const file = tmp();
+  github(() => new Response('rate limited', { status: 403 }));
+  await assert.rejects(check(file, false, 0), /api\.github\.com answered 403/);
   github('v0.4.0');
   await check(file, false, 0);
-  github(() => new Response('rate limited', { status: 403 }));
-  await assert.rejects(check(file, false, DAY), /api\.github\.com answered 403/);
-  github(() => {
+  const calls = github(() => {
     throw new TypeError('fetch failed');
   });
+  assert.equal(await check(file, false, DAY), '0.4.0');
+  assert.equal(calls.length, 1); // it did ask
   await assert.rejects(check(file, true, DAY), /fetch failed/);
   github('<b>v9</b>');
   await assert.rejects(check(file, true, DAY), /odd release tag/);
-  github('v0.4.0');
-  assert.equal(await check(file, false, DAY - 1), '0.4.0');
+  assert.equal(await check(file, false, DAY), '0.4.0');
 });
 
 test('firstNotice: each version notifies once', () => {

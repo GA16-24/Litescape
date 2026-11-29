@@ -25,16 +25,24 @@ function write(file, state) {
   } catch {} // the next launch checks again
 }
 
-/** The newest release's version, asking GitHub at most once a day unless forced. Throws when it can't check. */
+/**
+ * The newest release's version, asking GitHub at most once a day unless forced. When the question fails, the last
+ * answer stands; with none, or when forced, it throws.
+ */
 export async function check(file, force = false, now = Date.now()) {
   const state = read(file);
   if (!force && state.latest && now - state.checked < DAY) return state.latest;
-  const { tag_name } = await (await get(LATEST)).json();
-  // The tag comes from the network and ends up on screen: only a plain version counts.
-  const latest = /^v?(\d+(?:\.\d+)*)$/.exec(tag_name)?.[1];
-  if (!latest) throw new Error(`GitHub sent an odd release tag: ${String(tag_name).slice(0, 40)}`);
-  write(file, { ...state, checked: now, latest });
-  return latest;
+  try {
+    const { tag_name } = await (await get(LATEST)).json();
+    // The tag comes from the network and ends up on screen: only a plain version counts.
+    const latest = /^v?(\d+(?:\.\d+)*)$/.exec(tag_name)?.[1];
+    if (!latest) throw new Error(`GitHub sent an odd release tag: ${String(tag_name).slice(0, 40)}`);
+    write(file, { ...state, checked: now, latest });
+    return latest;
+  } catch (e) {
+    if (force || !state.latest) throw e;
+    return state.latest;
+  }
 }
 
 /** The release's version when it's newer than the running app's, else null. */

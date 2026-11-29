@@ -393,7 +393,7 @@ function setupUpdates() {
   const auto = () => {
     found = check(file)
       .then((latest) => newer(current, latest))
-      .catch(() => null); // offline, rate limited or behind a proxy: try again next time, quietly
+      .catch(() => null); // offline, rate limited or behind a proxy, with nothing cached: try again next time
     found.then((version) => {
       if (!version || !Notification.isSupported() || !firstNotice(file, version)) return;
       const n = new Notification({ title: `Litescape ${version} is out`, body: 'Click to open the download page.' });
