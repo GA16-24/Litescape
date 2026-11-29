@@ -1,6 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, nativeTheme, screen, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  Notification,
+  nativeTheme,
+  screen,
+  shell,
+} from 'electron';
 import { fits } from './bounds.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
@@ -390,15 +401,17 @@ function setupUpdates() {
   const file = path.join(app.getPath('userData'), 'update.json');
   const current = app.getVersion();
   let found = Promise.resolve(null);
+  let note = null; // kept, or Electron may collect it and drop its click handler
+  let checking = null; // a second click while a check runs doesn't stack a second dialog
   const auto = () => {
     found = check(file)
       .then((latest) => newer(current, latest))
       .catch(() => null); // offline, rate limited or behind a proxy, with nothing cached: try again next time
     found.then((version) => {
       if (!version || !Notification.isSupported() || !firstNotice(file, version)) return;
-      const n = new Notification({ title: `Litescape ${version} is out`, body: 'Click to open the download page.' });
-      n.on('click', () => openOutside(DOWNLOAD));
-      n.show();
+      note = new Notification({ title: `Litescape ${version} is out`, body: 'Click to open the download page.' });
+      note.on('click', () => openOutside(DOWNLOAD));
+      note.show();
     });
   };
   auto();
@@ -407,7 +420,9 @@ function setupUpdates() {
     const version = await found;
     return version && { version, current };
   });
-  checkForUpdates = async () => {
+  const manual = async () => {
+    // The window the player asked from. The main window may be closed while Farm Test is open.
+    const parent = BrowserWindow.getFocusedWindow();
     let latest, error;
     try {
       latest = await check(file, true);
@@ -416,9 +431,12 @@ function setupUpdates() {
       error = e;
     }
     const box = report(current, latest, error);
-    const { response } = await dialog.showMessageBox(win, box);
+    const { response } = await (parent && !parent.isDestroyed()
+      ? dialog.showMessageBox(parent, box)
+      : dialog.showMessageBox(box));
     if (box.download && response === 0) openOutside(DOWNLOAD);
   };
+  checkForUpdates = () => (checking ??= manual().finally(() => (checking = null)));
 }
 
 const REPO = 'https://github.com/GA16-24/Litescape';

@@ -59,6 +59,26 @@ test('check: a failure keeps the last answer, throws with none or when forced, a
   assert.equal(await check(file, false, DAY), '0.4.0');
 });
 
+test('check: a clock that went back asks again instead of trusting the cache', async () => {
+  const file = tmp();
+  github('v0.4.0');
+  await check(file, false, DAY);
+  const calls = github('v0.4.1');
+  assert.equal(await check(file, false, 0), '0.4.1');
+  assert.equal(calls.length, 1);
+});
+
+test('check: keeps a notice recorded while its request was out', async () => {
+  const file = tmp();
+  let answer;
+  globalThis.fetch = () => new Promise((r) => (answer = r));
+  const pending = check(file, true, 0);
+  firstNotice(file, '0.4.0');
+  answer(new Response(JSON.stringify({ tag_name: 'v0.4.0' })));
+  await pending;
+  assert.equal(firstNotice(file, '0.4.0'), false);
+});
+
 test('firstNotice: each version notifies once', () => {
   const file = tmp();
   assert.equal(firstNotice(file, '0.4.0'), true);

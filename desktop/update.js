@@ -31,13 +31,14 @@ function write(file, state) {
  */
 export async function check(file, force = false, now = Date.now()) {
   const state = read(file);
-  if (!force && state.latest && now - state.checked < DAY) return state.latest;
+  const age = now - state.checked; // negative after the clock went back: ask again
+  if (!force && state.latest && age >= 0 && age < DAY) return state.latest;
   try {
     const { tag_name } = await (await get(LATEST)).json();
     // The tag comes from the network and ends up on screen: only a plain version counts.
     const latest = /^v?(\d+(?:\.\d+)*)$/.exec(tag_name)?.[1];
     if (!latest) throw new Error(`GitHub sent an odd release tag: ${String(tag_name).slice(0, 40)}`);
-    write(file, { ...state, checked: now, latest });
+    write(file, { ...read(file), checked: now, latest }); // read again: firstNotice may have written meanwhile
     return latest;
   } catch (e) {
     if (force || !state.latest) throw e;
@@ -64,7 +65,7 @@ export function report(current, latest, error) {
     return {
       type: 'warning',
       message: "Couldn't check for updates",
-      detail: `${error.message}. Check your internet connection and try again.`,
+      detail: `${error.message}. Check your internet connection, or try again later.`,
       buttons: ['OK'],
     };
   const version = newer(current, latest);
@@ -78,5 +79,10 @@ export function report(current, latest, error) {
       cancelId: 1,
       download: true,
     };
-  return { type: 'info', message: "You're up to date", detail: `Litescape ${current} is the newest version.`, buttons: ['OK'] };
+  return {
+    type: 'info',
+    message: "You're up to date",
+    detail: `Litescape ${current} is the newest version.`,
+    buttons: ['OK'],
+  };
 }
