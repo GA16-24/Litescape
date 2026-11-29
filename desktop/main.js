@@ -43,10 +43,14 @@ async function findViewer() {
 
 // macOS: the traffic lights sit in the viewer's top row, like T3 Code, so that row drags the window.
 // Selectors beat style.css on specificity, since Electron puts this sheet before it in the cascade.
+// Zooming out scales CSS pixels but not the traffic lights, so the row and inset never drop below their 100% size in
+// window points (--zoom comes from preload.cjs). The sidebar grows by what the inset gains, so the brand still fits.
 const MAC_CHROME = `
-  .brand, .topbar { -webkit-app-region: drag; height: 52px; box-sizing: border-box; }
-  .sidebar .brand { padding: 0 14px 0 84px; }
-  .app.no-sidebar .topbar { padding-left: 84px; }
+  :root { --mac-inset: max(84px, 84px / var(--zoom, 1)); }
+  .app .brand, .app .topbar { -webkit-app-region: drag; height: max(52px, 52px / var(--zoom, 1)); box-sizing: border-box; }
+  .sidebar .brand { padding: 0 14px 0 var(--mac-inset); }
+  .app.no-sidebar .topbar { padding-left: var(--mac-inset); }
+  .app:not(.no-sidebar) { grid-template-columns: calc(180px + var(--mac-inset)) minmax(0, 1fr); }
   button, input, select, a, dialog, [role=button], [tabindex] { -webkit-app-region: no-drag; }
 `;
 
