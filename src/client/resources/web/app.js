@@ -1237,7 +1237,7 @@ async function openFile() {
       open({ type: 'file', id });
     }
   } catch (err) {
-    toast(t("Couldn't open the file"), err.message);
+    toast(t("Couldn't open the file"), err.message, { error: true });
   }
 }
 
@@ -4678,7 +4678,7 @@ function toast(title, body, opts = {}) {
   const el = document.createElement('div');
   el.className = `toast${opts.error ? ' error' : ''}`;
   el.setAttribute('role', opts.error ? 'alert' : 'status');
-  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}<button type="button" class="icon-btn sm t-close" aria-label="${t('Close notification')}" data-tip="${t('Close notification')}">${ICON.x}</button>`;
+  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}<button type="button" class="icon-btn sm t-close" aria-label="${t('Close notification')}">${ICON.x}</button>`;
   if (opts.action)
     el.querySelector('.t-action').addEventListener('click', () => {
       el.remove();
