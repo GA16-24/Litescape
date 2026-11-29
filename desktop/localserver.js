@@ -11,10 +11,15 @@ const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
 const FARM_SERVER = 'litweb.farmServer';
 
 /** Folders where launchers keep the Java they download for Minecraft, from defaultRoots(), and where Java managers install it. */
-export function javaDirs(roots, env = process.env, home = os.homedir()) {
+export function javaDirs(
+  roots,
+  env = process.env,
+  home = os.homedir(),
+  brewPrefixes = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew'],
+) {
   // why: an app opened from the Dock, Finder or a desktop launcher doesn't get the PATH or JAVA_HOME that shell rc files set,
   // and Homebrew's openjdk is keg-only, so Java from Homebrew, SDKMAN, asdf or mise is only found in the folders they install to.
-  const brew = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew'].flatMap((prefix) => {
+  const brew = brewPrefixes.flatMap((prefix) => {
     try {
       // Only the openjdk kegs: the scan follows symlinks, and opt/ links to every installed formula
       return fs
@@ -29,7 +34,7 @@ export function javaDirs(roots, env = process.env, home = os.homedir()) {
     ...brew,
     path.join(home, '.sdkman', 'candidates', 'java'),
     path.join(home, '.asdf', 'installs', 'java'),
-    path.join(home, '.local', 'share', 'mise', 'installs', 'java'),
+    path.join(env.XDG_DATA_HOME ?? path.join(home, '.local', 'share'), 'mise', 'installs', 'java'),
     ...roots.vanilla.map((r) => path.join(r, 'runtime')),
     // The Microsoft Store launcher keeps its runtimes here instead
     env.LOCALAPPDATA &&
