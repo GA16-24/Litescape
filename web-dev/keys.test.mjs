@@ -24,6 +24,8 @@ test('a non-Latin layout falls back to the physical letter key', () => {
   assert.equal(key('ि', 'KeyF'), 'f'); // Hindi InScript: a vowel sign
   assert.equal(key('لا', 'KeyB'), 'b'); // Arabic 101: two characters on one key
   assert.equal(key('ж', 'Semicolon'), 'ж'); // Russian, but not a letter key on QWERTY
+  // AltGr on Windows sets ctrlKey and altKey; its character must not turn into Ctrl+K
+  assert.equal(shortcutKey({ key: 'क़', code: 'KeyK', ctrlKey: true, altKey: true }), 'क़');
 });
 
 test('digits, ? and named keys stay as typed', () => {
