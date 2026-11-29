@@ -16,9 +16,12 @@ function page() {
   wc.url = 'http://127.0.0.1:8723/';
   wc.getURL = () => wc.url;
   wc.reload = () => wc.did.push('reload');
+  wc.loads = true; // false: a renderer can't start, so a load never commits
   wc.loadURL = async (url) => {
-    wc.url = url;
     wc.did.push(url);
+    if (!wc.loads) return;
+    wc.url = url;
+    wc.emit('did-navigate');
   };
   wc.die = (reason = 'crashed') => wc.emit('render-process-gone', {}, { reason, exitCode: 1 });
   reloadOnCrash(wc);
@@ -46,38 +49,67 @@ test('closing a window or quitting reloads nothing', () => {
   assert.deepEqual(wc.did, []);
 });
 
-test('a page that keeps dying backs off, then shows why instead of reloading again', () => {
-  const wc = page();
+/** Kills the page until the error page is up: three reloads at 1, 2 and 4 s, then the error page at once. */
+function giveUp(wc, reason = 'oom') {
   for (const wait of [1000, 2000, 4000]) {
     const before = wc.did.length;
-    wc.die('oom');
+    wc.die(reason);
     mock.timers.tick(wait - 1);
     assert.equal(wc.did.length, before);
     mock.timers.tick(1);
     assert.deepEqual(wc.did.slice(before), ['reload']);
   }
-  wc.die('oom');
+  wc.die(reason);
   mock.timers.tick(0);
   assert.equal(wc.did.length, LIMIT + 1);
-  assert.equal(wc.did.at(-1), gaveUp('oom'));
+  assert.equal(wc.did.at(-1), gaveUp(reason));
+}
+
+test('a page that keeps dying backs off, then shows why instead of reloading again', () => {
+  const wc = page();
+  giveUp(wc);
   assert.match(decodeURIComponent(wc.did.at(-1)), /ran out of memory.*history\.back\(\)/s);
-  // the error page failing to load at all retries it with the backoff, not at once
-  wc.url = 'http://127.0.0.1:8723/';
-  wc.die('launch-failed');
-  mock.timers.tick(15999);
-  assert.equal(wc.did.length, LIMIT + 1);
-  mock.timers.tick(1);
-  assert.equal(wc.did.at(-1), gaveUp('launch-failed'));
-  // the error page dying too reloads it in place, so Try again still has the viewer to go back to, and keeps backing
-  // off up to 32 s, so a renderer that can't start doesn't spin
-  for (const wait of [32000, 32000]) {
+  // the error page dying too is reloaded in place, so Try again still has the viewer to go back to, backing off
+  for (const wait of [16000, 32000, 32000]) {
+    const before = wc.did.length;
+    wc.die('killed');
+    mock.timers.tick(wait - 1);
+    assert.equal(wc.did.length, before);
+    mock.timers.tick(1);
+    assert.deepEqual(wc.did.slice(before), ['reload']);
+  }
+});
+
+test('after Try again, a page that dies again shows the error page at once', () => {
+  const wc = page();
+  giveUp(wc);
+  wc.url = 'http://127.0.0.1:8723/'; // history.back()
+  wc.emit('did-navigate');
+  wc.die('oom');
+  mock.timers.tick(0);
+  assert.equal(wc.did.at(-1), gaveUp('oom'));
+});
+
+test('an error page that never loads is retried with the backoff, not at once', () => {
+  const wc = page();
+  wc.loads = false;
+  giveUp(wc, 'launch-failed');
+  for (const wait of [16000, 32000]) {
     const before = wc.did.length;
     wc.die('launch-failed');
     mock.timers.tick(wait - 1);
     assert.equal(wc.did.length, before);
     mock.timers.tick(1);
-    assert.deepEqual(wc.did.slice(before), ['reload']);
+    assert.deepEqual(wc.did.slice(before), [gaveUp('launch-failed')]);
   }
+});
+
+test('a pending reload does nothing once another page is loaded', () => {
+  const wc = page();
+  wc.die();
+  wc.url = 'file:///waiting.html'; // tick() switched to the waiting page
+  mock.timers.tick(60000);
+  assert.deepEqual(wc.did, []);
 });
 
 test('a page that lived a minute starts the count over', () => {

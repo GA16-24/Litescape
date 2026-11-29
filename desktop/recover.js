@@ -15,22 +15,29 @@ export function reloadOnCrash(wc) {
   let deaths = 0;
   let last = 0;
   let timer;
+  let failed = false; // the last error page never loaded, so the renderer can't start: back off instead of spinning
+  wc.on('did-navigate', () => {
+    failed = false;
+  });
   wc.on('render-process-gone', (_, { reason }) => {
     if (reason === 'clean-exit') return; // the window closed or the app quit
     if (Date.now() - last > CALM) deaths = 0;
     last = Date.now();
     deaths++;
-    // Only the first error page shows at once; later tries back off too, so a renderer that can't start doesn't spin.
     // The error page dying is reloaded in place, so Try again still goes back to the page that died.
-    const give = deaths > LIMIT && !wc.getURL().startsWith('data:');
+    const url = wc.getURL();
+    const give = deaths > LIMIT && !url.startsWith('data:');
+    const now = give && !failed;
+    if (give) failed = true;
     clearTimeout(timer);
     timer = setTimeout(
       () => {
-        if (wc.isDestroyed()) return;
+        // tick() or the player may have loaded another page meanwhile
+        if (wc.isDestroyed() || wc.getURL() !== url) return;
         if (give) wc.loadURL(gaveUp(reason)).catch(() => {});
         else wc.reload();
       },
-      deaths === LIMIT + 1 ? 0 : 1000 * 2 ** Math.min(deaths - 1, 5),
+      now ? 0 : 1000 * 2 ** Math.min(deaths - 1, 5),
     );
   });
 }
