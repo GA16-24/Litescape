@@ -157,6 +157,7 @@ function setupInstaller(win) {
     return list();
   });
   handle('folders', folders);
+  handle('version', () => app.getVersion());
   handle('remove-folder', (dir) => {
     saveFolders(folders().filter((f) => f !== dir));
     return folders();

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('litescape', {
   createInstance: () => ipcRenderer.invoke('create-instance'),
   addFolder: () => ipcRenderer.invoke('add-folder'),
   folders: () => ipcRenderer.invoke('folders'),
+  version: () => ipcRenderer.invoke('version'),
   removeFolder: (dir) => ipcRenderer.invoke('remove-folder', dir),
   openServer: () => ipcRenderer.invoke('open-server'),
   openFarm: () => ipcRenderer.invoke('open-farm'),

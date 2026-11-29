@@ -445,6 +445,8 @@ export default {
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '光影包、光影包設定和遊戲時間都在詳細資訊面板的「光影」分頁中。',
   'Open Shaders': '開啟光影',
+  About: '關於',
+  'Litescape version': 'Litescape 版本',
   'Color scheme': '配色',
   System: '跟隨系統',
   Light: '淺色',

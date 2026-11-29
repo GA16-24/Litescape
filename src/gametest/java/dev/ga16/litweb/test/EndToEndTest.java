@@ -101,6 +101,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonObject state = json(save("state-1.json", call(ctx, "GET", "/api/state")));
 				check(state.getAsJsonObject("selection").get("name").getAsString().equals("Cottage"), "selection name");
 				check(state.get("serverMod").getAsBoolean(), "integrated server runs the mod");
+				check(state.get("version").getAsString().matches("\\d+\\.\\d+\\.\\d+\\+.+"), "mod version like the jar name: " + state.get("version"));
 
 				JsonObject sel = json(save("view-selection.json", call(ctx, "GET", "/api/view?type=selection")));
 				check(sel.getAsJsonArray("size").toString().equals("[20,14,19]"), "selection size " + sel.get("size"));

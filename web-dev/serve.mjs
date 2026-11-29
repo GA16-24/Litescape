@@ -211,8 +211,9 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/shaders')) return proxyShaders(req, res, send);
     switch (url.pathname) {
       case '/api/state':
-        if (mode === 'noworld') return send(200, { inWorld: false, servers: [] });
-        if (mode === 'menu') return send(200, { inWorld: false, servers: withContributors(state).servers });
+        if (mode === 'noworld') return send(200, { inWorld: false, version: state.version, servers: [] });
+        if (mode === 'menu')
+          return send(200, { inWorld: false, version: state.version, servers: withContributors(state).servers });
         if (mode === 'empty') return send(200, { ...state, selection: undefined, placements: [], shared: [] });
         return send(200, withContributors(state));
       case '/api/view': {

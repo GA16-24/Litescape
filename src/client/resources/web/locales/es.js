@@ -463,6 +463,8 @@ export default {
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'Los paquetes de shaders, sus ajustes y la hora del día están en la pestaña Shaders del panel de detalles.',
   'Open Shaders': 'Abrir Shaders',
+  About: 'Acerca de',
+  'Litescape version': 'Versión de Litescape',
   'Color scheme': 'Esquema de color',
   System: 'Sistema',
   Light: 'Claro',

@@ -501,6 +501,8 @@ export default {
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'Шейдерпаки, их настройки и время суток находятся на вкладке «Шейдеры» панели сведений.',
   'Open Shaders': 'Открыть шейдеры',
+  About: 'О программе',
+  'Litescape version': 'Версия Litescape',
   'Color scheme': 'Цветовая схема',
   System: 'Как в системе',
   Light: 'Светлая',

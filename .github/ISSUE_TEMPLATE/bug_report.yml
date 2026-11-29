@@ -54,7 +54,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Use exact versions; "latest" isn't one. The mod version is in the jar's file name, or give the commit if you built it.
+      description: Use exact versions; "latest" isn't one. The mod version is under Settings → General → About in the web viewer, in the desktop app's Settings, or in the jar's file name. Give the commit if you built it.
       value: |
         Mod:
         Minecraft:

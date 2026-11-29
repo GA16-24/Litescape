@@ -454,6 +454,8 @@ export default {
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '셰이더 팩, 팩 설정, 시간대는 세부 정보 패널의 셰이더 탭에 있습니다.',
   'Open Shaders': '셰이더 열기',
+  About: '정보',
+  'Litescape version': 'Litescape 버전',
   'Color scheme': '색 구성',
   System: '시스템',
   Light: '밝게',

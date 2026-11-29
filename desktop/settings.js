@@ -46,3 +46,6 @@ async function act(fn) {
 
 document.getElementById('add').onclick = () => act(() => window.litescape.addFolder());
 act(() => {});
+window.litescape.version().then((v) => {
+  document.getElementById('version').textContent = v;
+});

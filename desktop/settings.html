@@ -33,6 +33,7 @@
   button:disabled { opacity: .5; cursor: default; }
   button:focus-visible { outline: 2px solid #346bf1; outline-offset: 1px; }
   #error { margin: 10px 16px 0; color: var(--danger); font-size: 12px; }
+  .about { margin-top: 28px; margin-bottom: 12px; }
 </style>
 </head>
 <body>
@@ -44,6 +45,8 @@
   <p class="lead">Litescape finds instances from the usual launchers by itself. Add a folder here if yours isn't listed.</p>
   <ul id="list" aria-labelledby="folders-title"></ul>
   <p id="error" role="alert"></p>
+  <div class="head about"><h1 id="about-title">About</h1></div>
+  <ul aria-labelledby="about-title"><li><div>Litescape version<p id="version"></p></div></li></ul>
 </main>
 <script src="settings.js"></script>
 </body>

@@ -70,6 +70,8 @@ final class WebServer {
 		/*dir -> mc.execute(() -> net.minecraft.util.Util.getPlatform().openPath(dir)));
 		*///?}
 	private static volatile @Nullable Cached placementCache, sharedCache;
+	/** This mod's version, as in the jar name: 0.3.2+26.3. */
+	private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 
 	static void start() {
 		for (int p = 8723; p < 8733; p++) {
@@ -229,6 +231,7 @@ final class WebServer {
 		ClientLevel level = mc.level;
 		boolean inWorld = level != null && mc.player != null;
 		o.addProperty("inWorld", inWorld);
+		o.addProperty("version", VERSION); // for bug reports, shown in Settings
 		o.add("servers", Servers.json());
 		if (!inWorld) return o;
 		Servers.Id cur = Servers.current();

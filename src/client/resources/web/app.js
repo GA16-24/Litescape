@@ -4548,6 +4548,7 @@ function syncSettings() {
     : t('Nothing is hidden. Hide a view from its menu in the sidebar.');
   $('set-unhide').disabled = !n;
   $('set-shaders').disabled = $('app').classList.contains('idle'); // no view open, so no details panel
+  $('set-version').textContent = S.api?.version || '';
 }
 function settingsPage(page) {
   for (const b of $('settings').querySelectorAll('.set-nav [data-page]')) {

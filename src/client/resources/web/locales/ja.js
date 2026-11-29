@@ -457,6 +457,8 @@ export default {
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'シェーダーパック、その設定、時刻は詳細パネルのシェーダータブにあります。',
   'Open Shaders': 'シェーダーを開く',
+  About: 'このアプリについて',
+  'Litescape version': 'Litescape のバージョン',
   'Color scheme': '配色',
   System: 'システム',
   Light: 'ライト',
