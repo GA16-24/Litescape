@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
 import { setupFarm } from './farmwindow.js';
 import {
   bundledMods,
@@ -59,6 +59,27 @@ function openOutside(url) {
 if (!app.isPackaged && !app.commandLine.getSwitchValue('user-data-dir')) {
   app.setPath('userData', `${app.getPath('userData')} Dev`);
 }
+
+// Electron shows no right-click menu on its own. This one covers every window; it stays empty off fields,
+// selections and links, and the viewer's canvas cancels contextmenu anyway, so right-drag still pans.
+app.on('browser-window-created', (_, w) => {
+  w.webContents.on('context-menu', (_, p) => {
+    const f = p.editFlags;
+    const items = p.isEditable
+      ? [
+          { role: 'cut', enabled: f.canCut },
+          { role: 'copy', enabled: f.canCopy },
+          { role: 'paste', enabled: f.canPaste },
+          { type: 'separator' },
+          { role: 'selectAll', enabled: f.canSelectAll },
+        ]
+      : [
+          ...(p.selectionText ? [{ role: 'copy' }] : []),
+          ...(p.linkURL ? [{ label: 'Copy Link', click: () => clipboard.writeText(p.linkURL) }] : []),
+        ];
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: w });
+  });
+});
 
 // The game opens litescape://open from /litweb and its chat link. A second launch hands off to this window.
 if (!app.requestSingleInstanceLock()) app.exit();
