@@ -15,9 +15,20 @@ function reaches(fields) {
   return ran;
 }
 
-test('Enter, arrows and Escape during a composition stop at the guard', () => {
-  for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Escape'])
+test('Enter, arrows and Escape during a composition stop at the guard, whatever their keyCode', () => {
+  for (const [key, keyCode] of Object.entries({ Enter: 13, ArrowDown: 40, ArrowUp: 38, Escape: 27 })) {
+    assert.equal(reaches({ key, isComposing: true, keyCode }), false, key);
     assert.equal(reaches({ key, isComposing: true, keyCode: 229 }), false, key);
+  }
+});
+
+test('the guard listens in the capture phase, so it runs before handlers below window, and leaves the key to the IME', () => {
+  const calls = [];
+  holdImeKeys({ addEventListener: (...args) => calls.push(args) });
+  assert.equal(calls[0][2], true);
+  const e = Object.assign(new Event('keydown', { cancelable: true }), { isComposing: true, keyCode: 229 });
+  calls[0][1](e);
+  assert.equal(e.defaultPrevented, false);
 });
 
 test("Safari's confirming Enter, with isComposing false and keyCode 229, stops too", () => {
