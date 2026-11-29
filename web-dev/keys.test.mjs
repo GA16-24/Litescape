@@ -20,6 +20,10 @@ test('a non-Latin layout falls back to the physical letter key', () => {
   assert.equal(key('л', 'KeyK'), 'k'); // Russian, for Cmd/Ctrl+K
   assert.equal(key('ㄹ', 'KeyF'), 'f'); // Korean 2-set
   assert.equal(key('φ', 'KeyF'), 'f'); // Greek
+  assert.equal(key('ิ', 'KeyB'), 'b'); // Thai Kedmanee: a vowel sign, not a letter
+  assert.equal(key('ि', 'KeyF'), 'f'); // Hindi InScript: a vowel sign
+  assert.equal(key('لا', 'KeyB'), 'b'); // Arabic 101: two characters on one key
+  assert.equal(key('ж', 'Semicolon'), 'ж'); // Russian, but not a letter key on QWERTY
 });
 
 test('digits, ? and named keys stay as typed', () => {

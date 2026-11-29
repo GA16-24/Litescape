@@ -3,8 +3,10 @@
 
 /** The shortcut name for `e`: a lowercase character, or a named key such as 'Escape' or 'ArrowUp'. */
 export function shortcutKey(e) {
+  // A non-Latin layout types no Latin letter on a letter key (Russian а on F, Thai ิ or Arabic لا on B), so the
+  // physical key's letter stands in. Common covers digits and punctuation, Inherited the generic combining marks.
+  if (/^Key[A-Z]$/.test(e.code) && /^[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+$/u.test(e.key))
+    return e.code[3].toLowerCase();
   if (e.key?.length !== 1) return e.key; // Chrome's autofill sends a keydown with no key
-  // A non-Latin layout types no Latin letter on a letter key (Russian а on F), so the physical key's letter stands in.
-  if (/^(?!\p{Script=Latin})\p{L}$/u.test(e.key) && /^Key[A-Z]$/.test(e.code)) return e.code[3].toLowerCase();
   return e.key.toLowerCase();
 }
