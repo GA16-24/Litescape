@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import dev.ga16.litweb.LitWeb;
+import dev.ga16.litweb.SaveFile;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -49,7 +50,14 @@ final class Servers {
 
 	static {
 		migrate();
-		known = load();
+		Map<String, Entry> m;
+		try {
+			m = load();
+		} catch (IOException e) {
+			LitWeb.LOG.error("Could not load the remembered server list", e); // and remember() won't save over it
+			m = new LinkedHashMap<>();
+		}
+		known = m;
 	}
 
 	/** The server or world the client is in, or null in the menus. Client thread. */
@@ -155,16 +163,10 @@ final class Servers {
 		}
 	}
 
-	private static Map<String, Entry> load() {
-		try {
-			if (Files.exists(FILE)) {
-				Map<String, Entry> m = GSON.fromJson(Files.readString(FILE), new TypeToken<LinkedHashMap<String, Entry>>() {}.getType());
-				if (m != null) return m;
-			}
-		} catch (Exception e) {
-			LitWeb.LOG.warn("Could not read the remembered server list", e);
-		}
-		return new LinkedHashMap<>();
+	/** Throws only if the file can't be read or moved aside, so a save that loads first never replaces it. */
+	private static Map<String, Entry> load() throws IOException {
+		Map<String, Entry> m = SaveFile.read(FILE, json -> GSON.fromJson(json, new TypeToken<LinkedHashMap<String, Entry>>() {}.getType()));
+		return m == null ? new LinkedHashMap<>() : m;
 	}
 
 	private Servers() {}

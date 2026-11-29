@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.ga16.litweb.SaveFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -241,18 +242,15 @@ public final class ShaderApi {
 		return o;
 	}
 
-	private JsonObject settings() {
-		try {
-			if (Files.isRegularFile(settingsFile)) return JsonParser.parseString(Files.readString(settingsFile)).getAsJsonObject();
-		} catch (Exception ignored) {
-			// corrupt or unreadable: start fresh
-		}
-		return new JsonObject();
+	private JsonObject settings() throws IOException {
+		JsonObject o = SaveFile.read(settingsFile, json -> JsonParser.parseString(json).getAsJsonObject());
+		return o == null ? new JsonObject() : o;
 	}
 
 	private JsonObject saveSettings(byte[] body) throws IOException {
 		if (body.length > 1 << 20) throw new IOException("Settings are too large");
 		JsonObject o = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+		settings(); // moves a file it can't read aside first, or throws, so this never replaces it
 		Files.createDirectories(settingsFile.getParent());
 		Path tmp = settingsFile.resolveSibling(settingsFile.getFileName() + ".tmp");
 		Files.writeString(tmp, o.toString());

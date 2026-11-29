@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.ga16.litweb.SaveFile;
 import dev.ga16.litweb.Volume;
 import dev.ga16.litweb.client.LitWebClient;
 import fi.dy.masa.litematica.data.DataManager;
@@ -70,6 +71,22 @@ public class EndToEndTest implements FabricClientGameTest {
 			// Region sizes in a shared placement come from another player; a product that wraps must still count as too large.
 			check(Volume.blocks(1 << 30, 1 << 30, 16) == Long.MAX_VALUE && Volume.blocks(Integer.MIN_VALUE, -1, 1) == 1L << 31
 				&& Volume.blocks(-19, 14, 20) == 5320, "region size overflow");
+			// A save file the mod can't read is moved aside and kept, not read as empty and saved over (#139). Root reads anything, so skip as root.
+			Path saves = Files.createTempDirectory("litweb-saves");
+			Path unreadable = Files.writeString(saves.resolve("index.json"), "[\"kept\"]");
+			if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+				Files.setPosixFilePermissions(unreadable, Set.of());
+				if (!Files.isReadable(unreadable)) {
+					check(SaveFile.read(unreadable, text -> text) == null, "an unreadable save file reads as none");
+					List<Path> aside;
+					try (var files = Files.list(saves)) {
+						aside = files.toList();
+					}
+					check(aside.size() == 1 && aside.getFirst().getFileName().toString().startsWith("index.json.unreadable-"), "unreadable save file moved aside: " + aside);
+					Files.setPosixFilePermissions(aside.getFirst(), Set.of(java.nio.file.attribute.PosixFilePermission.OWNER_READ));
+					check(Files.readString(aside.getFirst()).equals("[\"kept\"]"), "unreadable save file kept as it was");
+				}
+			}
 			// The singleplayer host isn't an operator, and surroundings default to operators only; allow them like an admin would.
 			Files.writeString(FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties"), "terrain-capture=everyone\n");
 			// A folder from before servers were kept per account, which the first load should move to this account's folder.
@@ -80,6 +97,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			Path old = FabricLoader.getInstance().getConfigDir().resolve("litweb-servers");
 			Files.createDirectories(old.resolve("old"));
 			Files.writeString(old.resolve("old").resolve("kept.bin"), "");
+			// A remembered server list cut off mid-write, which must be kept aside rather than replaced on the next save (#139).
+			String badServers = "{\"server:play.example.org\":{\"name\":\"Play\",\"address\":\"play.example.org\",\"seen\":1764400000000,\"shared\":\"[";
+			Files.writeString(old.resolve("servers.json"), badServers);
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
 				// Grass under the lamp and the observer would turn to dirt at a random moment and change the placement counts.
@@ -251,6 +271,11 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonObject here = json(call(ctx, "GET", "/api/state")).getAsJsonArray("servers").get(0).getAsJsonObject();
 				check(here.getAsJsonArray("shared").toString().contains(shared), "remembered server lists the shared schematic");
 				check(Files.exists(account.resolve("old").resolve("kept.bin")) && !Files.exists(old), "old per-instance folder moved to the account");
+				List<Path> asideServers;
+				try (var files = Files.list(account)) {
+					asideServers = files.filter(f -> f.getFileName().toString().startsWith("servers.json.unreadable-")).toList();
+				}
+				check(asideServers.size() == 1 && Files.readString(asideServers.getFirst()).equals(badServers), "server list it couldn't parse kept aside: " + asideServers);
 				try (var files = Files.walk(account)) {
 					check(files.anyMatch(f -> f.getFileName().toString().equals(shared + ".bin")), "downloaded copy saved for later");
 				}

@@ -113,6 +113,8 @@ public final class LitWeb implements ModInitializer {
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
 	private final Properties config = new Properties();
 	private Path dir;
+	/** This world's index.json once it has been read (or moved aside), so a list that failed to load is never saved over it. */
+	private @org.jspecify.annotations.Nullable Path index;
 
 	@Override
 	public void onInitialize() {
@@ -158,6 +160,7 @@ public final class LitWeb implements ModInitializer {
 
 	private void load(MinecraftServer server) {
 		this.server = server;
+		index = null;
 		shared.clear();
 		loaded.clear();
 		credited.clear();
@@ -180,19 +183,19 @@ public final class LitWeb implements ModInitializer {
 			}
 			dir = server.getWorldPath(LevelResource.ROOT).resolve("litweb");
 			Files.createDirectories(dir);
-			Path index = dir.resolve("index.json");
-			if (Files.exists(index)) {
-				List<Shared> list = GSON.fromJson(Files.readString(index), new TypeToken<List<Shared>>() {}.getType());
-				if (list != null) for (Shared s : list) {
-					if (s.contributors == null) s.contributors = new LinkedHashMap<>(); // index.json from before contributors existed
-					if (s.players == null) s.players = new LinkedHashMap<>(); // index.json from before access existed
-					if (s.answers == null) s.answers = new LinkedHashMap<>(); // index.json from before share requests existed
-					if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
-					shared.put(s.id, s);
-				}
+			Path file = dir.resolve("index.json");
+			List<Shared> list = SaveFile.read(file, json -> GSON.fromJson(json, new TypeToken<List<Shared>>() {}.getType()));
+			if (list != null) for (Shared s : list) {
+				if (s == null) continue; // a trailing comma left by a hand edit
+				if (s.contributors == null) s.contributors = new LinkedHashMap<>(); // index.json from before contributors existed
+				if (s.players == null) s.players = new LinkedHashMap<>(); // index.json from before access existed
+				if (s.answers == null) s.answers = new LinkedHashMap<>(); // index.json from before share requests existed
+				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
+				shared.put(s.id, s);
 			}
+			index = file;
 		} catch (IOException e) {
-			LOG.error("Could not load litweb data", e);
+			LOG.error("Could not load the shared schematics, so changes to them won't be saved until the server restarts", e);
 		}
 	}
 
@@ -745,9 +748,10 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	private void saveIndexAndBroadcast(MinecraftServer server) throws IOException {
+		if (index == null) throw new IOException("This server couldn't load its shared schematics when it started, so it isn't saving changes. The server log says why.");
 		Path tmp = dir.resolve("index.json.tmp");
 		Files.writeString(tmp, GSON.toJson(shared.values()));
-		Files.move(tmp, dir.resolve("index.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		Files.move(tmp, index, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, Reply.TYPE)) send(p, Net.PUSH_LIST, "", listJson(p));
 		}

@@ -205,8 +205,18 @@ if (tests[mc]) {
 			new File(d, 'eula.txt').text = 'eula=true\n'
 			new File(d, 'server.properties').text = 'server-port=0\nlevel-type=minecraft\\:flat\n'
 			new File(d, 'litweb-server-ok').delete()
+			// A list of shared schematics cut off mid-write: the server must still start and keep it aside, not crash or save over it (#139).
+			def litweb = new File(d, 'world/litweb')
+			litweb.deleteDir()
+			litweb.mkdirs()
+			new File(litweb, 'index.json').text = '[{"id":"0c6f2a4e-6b1d-3f5e-9a7b-2d8c1e4f5a60","name":"Cott'
 		}
-		doLast { if (!new File(dir.get().asFile, 'litweb-server-ok').exists()) throw new GradleException("The dedicated server did not start with the mod on Minecraft $mc") }
+		doLast {
+			def d = dir.get().asFile
+			if (!new File(d, 'litweb-server-ok').exists()) throw new GradleException("The dedicated server did not start with the mod on Minecraft $mc")
+			def aside = new File(d, 'world/litweb').listFiles().findAll { it.name.startsWith('index.json.unreadable-') }
+			if (aside.size() != 1 || !aside[0].text.endsWith('"name":"Cott')) throw new GradleException("The server didn't keep the index.json it couldn't parse aside on Minecraft $mc: $aside")
+		}
 	}
 	productionTests.configure { dependsOn client, server }
 }
