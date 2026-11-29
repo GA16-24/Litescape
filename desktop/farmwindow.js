@@ -148,6 +148,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return post ? startFarm(q) : json(farmStatus());
       case '/api/farm/stop':
         if (!post) return json({ error: 'Use POST' }, 405);
+        if (run) run.noticed = true; // the player ended it, so nothing to tell them
         if (run?.state === 'sent') server.send('litweb-farm stop');
         else if (run) run = { ...run, state: 'stopped' };
         return json(farmStatus());
