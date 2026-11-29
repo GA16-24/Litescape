@@ -224,6 +224,7 @@ function applyTheme() {
   const light = scene.background.getHSL({}).l > 0.5;
   cursor.material.color.set(light ? 0x111111 : 0xffffff);
   if (boxLines) boxLines.material.color.set(cssVar('--accent'));
+  if (farmMarks.children.length) renderFarmMarks();
   if (gridHelper) setGridColors();
   needsRender = true;
 }
@@ -4478,7 +4479,6 @@ function setTheme(theme) {
   } catch {}
   window.litescape?.setTheme?.(theme); // the desktop app's other windows and title bar follow it; older apps lack setTheme
   applyTheme();
-  if (S.data) buildHelpers(S.data);
 }
 function cycleTheme() {
   const theme = document.documentElement.dataset.theme;

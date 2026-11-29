@@ -98,7 +98,7 @@ function setupTheme() {
   } catch {}
   // Only the main window's page (the viewer) sets it, and only to one of three values.
   ipcMain.on('theme', (e, theme) => {
-    if (e.sender !== win?.webContents) return;
+    if (BrowserWindow.fromWebContents(e.sender) !== win) return;
     const source = theme === '' ? 'system' : theme; // the viewer stores "follow the system" as ''
     if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
     nativeTheme.themeSource = source;
