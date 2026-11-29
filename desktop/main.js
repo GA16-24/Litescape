@@ -245,6 +245,8 @@ function openSettings() {
   settingsWin.loadFile('settings.html');
 }
 
+const REPO = 'https://github.com/GA16-24/Litescape';
+
 function setupMenu() {
   const settings = { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: openSettings };
   const testServer = { label: 'Test Server…', accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
@@ -270,8 +272,19 @@ function setupMenu() {
           ],
         }
       : { label: 'File', submenu: [settings, farmTest, testServer, { type: 'separator' }, { role: 'quit' }] };
+  // Issue forms prefill text fields from the query parameter named after their id in bug_report.yml.
+  const os = `${{ darwin: 'macOS', win32: 'Windows' }[process.platform] ?? 'Linux'} ${process.getSystemVersion()}`;
+  const system = `Desktop app ${app.getVersion()}, ${os}`;
+  const bugForm = `${REPO}/issues/new?${new URLSearchParams({ template: 'bug_report.yml', system })}`;
+  const help = {
+    role: 'help',
+    submenu: [
+      { label: 'Litescape Wiki', click: () => openOutside(`${REPO}/wiki`) },
+      { label: 'Report a Bug…', click: () => openOutside(bugForm) },
+    ],
+  };
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([first, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]),
+    Menu.buildFromTemplate([first, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, help]),
   );
 }
 
