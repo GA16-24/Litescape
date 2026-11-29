@@ -89,8 +89,8 @@ export default {
   'No folders added yet.': 'Aucun dossier ajouté.',
   'Litescape {version} installed': 'Litescape {version} installé',
   'Missing {mods}. Install downloads them from Modrinth.': {
-    one: 'Il manque {mods}. Installer le télécharge depuis Modrinth.',
-    other: 'Il manque {mods}. Installer les télécharge depuis Modrinth.',
+    one: 'Il manque {mods}. « Installer » le télécharge depuis Modrinth.',
+    other: 'Il manque {mods}. « Installer » les télécharge depuis Modrinth.',
   },
   Install: 'Installer',
   'Install {version}': 'Installer {version}',

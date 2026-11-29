@@ -144,10 +144,9 @@ for (const [dir, keys] of [
         `${code} is missing from LANGS in translate.js`,
       );
       const dict = (await import(new URL(`locales/${file}`, dir))).default;
-      const KEYS = keys;
-      const missing = [...KEYS].filter((k) => !(k in dict));
+      const missing = [...keys].filter((k) => !(k in dict));
       assert.deepEqual(missing, [], 'untranslated');
-      const unused = Object.keys(dict).filter((k) => !KEYS.has(k));
+      const unused = Object.keys(dict).filter((k) => !keys.has(k));
       assert.deepEqual(unused, [], 'no longer in the page');
       const rules = new Intl.PluralRules(code);
       for (const [k, v] of Object.entries(dict)) {

@@ -153,13 +153,17 @@ async function setupLang() {
     saved = JSON.parse(fs.readFileSync(LANG(), 'utf8'));
   } catch {}
   await use(choose(saved, app.getPreferredSystemLanguages()));
-  // Only the main window's page (the viewer) sets it, and only to one of the viewer's languages.
+  // Only the main window's page (the viewer) sets it, and only to one of the viewer's languages. It's saved even when
+  // it matches the system's, so a later system change doesn't override the viewer's choice before the viewer loads.
   ipcMain.on('lang', async (e, code) => {
-    if (BrowserWindow.fromWebContents(e.sender) !== win || choose(code, []) !== code || code === lang) return;
-    await use(code);
-    setupMenu();
-    // The bundled pages render their text once, so reload them in the new language.
-    for (const w of BrowserWindow.getAllWindows()) if (w.webContents.getURL().startsWith('file:')) w.reload();
+    if (BrowserWindow.fromWebContents(e.sender) !== win || choose(code, []) !== code || code === saved) return;
+    saved = code;
+    if (code !== lang) {
+      await use(code);
+      setupMenu();
+      // The bundled pages render their text once, so reload them in the new language.
+      for (const w of BrowserWindow.getAllWindows()) if (w.webContents.getURL().startsWith('file:')) w.reload();
+    }
     try {
       fs.mkdirSync(path.dirname(LANG()), { recursive: true });
       fs.writeFileSync(LANG(), JSON.stringify(code));

@@ -255,8 +255,8 @@ function modrinth(root) {
 /** A folder the user picked: a Prism or CurseForge instance, or else a plain game folder. */
 export function folderInstance(dir) {
   return (
-    prismInstance(dir, 'Folder') ??
-    prismInstance(path.dirname(dir), 'Folder') ??
+    prismInstance(dir, t('Folder')) ??
+    prismInstance(path.dirname(dir), t('Folder')) ??
     curseforgeInstance(dir) ?? { launcher: t('Folder'), name: path.basename(dir), dir, mc: null, fabric: null }
   );
 }
