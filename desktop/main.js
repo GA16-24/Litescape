@@ -77,7 +77,8 @@ app.on('browser-window-created', (_, w) => {
           ...(p.selectionText ? [{ role: 'copy' }] : []),
           ...(p.linkURL ? [{ label: 'Copy Link', click: () => clipboard.writeText(p.linkURL) }] : []),
         ];
-    if (items.length) Menu.buildFromTemplate(items).popup({ window: w });
+    // x, y and sourceType put a keyboard-opened menu (Shift+F10, the Menu key) at the field, not the mouse.
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: w, x: p.x, y: p.y, sourceType: p.menuSourceType });
   });
 });
 
