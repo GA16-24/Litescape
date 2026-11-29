@@ -147,3 +147,16 @@ export function jobOf(s, id, q) {
     dimension,
   };
 }
+
+/**
+ * The desktop notification for a farm test's latest status, or null. Only a test that finished or failed gets one, and
+ * only while the player isn't looking at the Farm Test window. A failure without its message is the first of the two
+ * lines the mod prints for it (Farm.finish), so it waits for the second.
+ */
+export function farmNotice(status, name, focused) {
+  if (focused) return null;
+  if (status.state === 'done')
+    return { title: `${name}: farm test finished`, body: 'Click to see what it made in the Farm Test window.' };
+  if (status.state === 'error' && status.error) return { title: `${name}: farm test failed`, body: status.error };
+  return null;
+}

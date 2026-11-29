@@ -1,7 +1,7 @@
 // Run with: node --test desktop/farm.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jobOf, viewOf } from './farm.js';
+import { farmNotice, jobOf, viewOf } from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -57,4 +57,19 @@ test("blocks the block table doesn't know stay in the view, listed by id", () =>
       ['minecraft:oak_leaves', 'distance=7,persistent=true', 0],
     ],
   );
+});
+
+test('a farm test that ends in the background gets one notification, naming the farm', () => {
+  assert.deepEqual(farmNotice({ state: 'done' }, 'Iron farm', false), {
+    title: 'Iron farm: farm test finished',
+    body: 'Click to see what it made in the Farm Test window.',
+  });
+  assert.deepEqual(farmNotice({ state: 'error', error: 'Out of memory' }, 'Iron farm', false), {
+    title: 'Iron farm: farm test failed',
+    body: 'Out of memory',
+  });
+  assert.equal(farmNotice({ state: 'done' }, 'Iron farm', true), null, 'the player is looking at the window');
+  assert.equal(farmNotice({ state: 'error' }, 'Iron farm', false), null, 'the message comes in the next line');
+  for (const state of ['server', 'sent', 'clearing', 'pasting', 'running', 'stopped'])
+    assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);
 });

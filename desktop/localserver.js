@@ -1,6 +1,7 @@
 // A Fabric server on this computer with Litescape and Fabric API, for testing builds and farms.
 
 import { execFile, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -146,8 +147,9 @@ export function acceptEula(dir) {
 /**
  * One server process. `onChange` fires with { state } on each state change, { line } for each log line, and { farm } or
  * { load } for the farm test's progress and the server's load, which the mod reports as LITWEB-FARM and LITWEB-LOAD lines.
+ * Those two reports are also emitted as 'farm' and 'load' events, for the Farm Test window.
  */
-export class LocalServer {
+export class LocalServer extends EventEmitter {
   state = 'stopped'; // stopped, installing, starting, running, stopping
   log = [];
   farm = null;
@@ -160,6 +162,7 @@ export class LocalServer {
   }
 
   constructor(onChange) {
+    super();
     this.#onChange = onChange;
   }
 
@@ -174,6 +177,7 @@ export class LocalServer {
       const key = report[1].toLowerCase();
       this[key] = JSON.parse(report[2]);
       this.#onChange({ [key]: this[key] });
+      this.emit(key, this[key]);
       return;
     }
     this.log.push(line);
