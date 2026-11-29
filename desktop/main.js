@@ -311,19 +311,24 @@ function savedBounds() {
 }
 function keepBounds(w) {
   let timer;
+  let last = null;
+  // Normal bounds, so a maximized window unmaximizes to the size it had before.
+  const state = () => (w.isMinimized() ? null : { ...w.getNormalBounds(), maximized: w.isMaximized() });
   const save = () => {
     clearTimeout(timer);
-    // Fullscreen isn't a size to reopen at, and a minimized window has no reliable state; the last save stands.
-    if (w.isDestroyed() || w.isFullScreen() || w.isMinimized()) return;
+    // Fullscreen isn't a size to reopen at. A minimized window has no reliable state, so it writes the last one seen.
+    if (w.isDestroyed() || w.isFullScreen()) return;
+    const bounds = state() ?? last;
+    if (!bounds) return;
     try {
       fs.mkdirSync(path.dirname(BOUNDS()), { recursive: true });
-      // Normal bounds, so a maximized window unmaximizes to the size it had before.
-      fs.writeFileSync(BOUNDS(), JSON.stringify({ ...w.getNormalBounds(), maximized: w.isMaximized() }));
+      fs.writeFileSync(BOUNDS(), JSON.stringify(bounds));
     } catch (e) {
       console.warn("Couldn't save the window size:", e.message);
     }
   };
   const later = () => {
+    if (!w.isFullScreen()) last = state() ?? last;
     clearTimeout(timer);
     timer = setTimeout(save, 500);
   };

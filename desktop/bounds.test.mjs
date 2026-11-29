@@ -13,11 +13,12 @@ test('a window inside one display fits', () => {
   assert.ok(fits({ ...primary.bounds }, displays));
 });
 
-test('a window snapped 1px past an edge fits, 2px does not', () => {
-  assert.ok(fits({ x: 1921, y: 30, width: 1280, height: 945 }, displays)); // right edge 3201 on a display ending at 3200
-  assert.ok(fits({ x: -1, y: -1, width: 1922, height: 1082 }, displays));
-  assert.ok(!fits({ x: 1922, y: 30, width: 1280, height: 945 }, displays));
-  assert.ok(!fits({ x: -2, y: 0, width: 800, height: 600 }, displays));
+test('a window snapped past an edge fits, by up to 16px', () => {
+  assert.ok(fits({ x: 1921, y: 30, width: 1280, height: 945 }, displays)); // macOS: right edge 3201 on a display ending at 3200
+  assert.ok(fits({ x: -7, y: 0, width: 974, height: 1047 }, displays)); // Windows: left half, invisible 7px border
+  assert.ok(fits({ x: -16, y: -16, width: 1952, height: 1112 }, displays));
+  assert.ok(!fits({ x: -17, y: 0, width: 800, height: 600 }, displays));
+  assert.ok(!fits({ x: 1940, y: 30, width: 1280, height: 945 }, displays)); // right edge 3220
 });
 
 test('a window on an unplugged monitor, or across two, does not fit', () => {

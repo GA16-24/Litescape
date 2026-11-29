@@ -1,9 +1,14 @@
 // Saved main-window bounds are reused only if the whole rectangle lies on one of Electron's screen.getAllDisplays().
-// 1px of slack per edge, since a window snapped to an edge can be saved 1px past it.
+// A window snapped to an edge can be saved past it: 1px on macOS, and on Windows by the native frame's invisible
+// resize border (about 7px), so each edge gets some slack.
+const SLACK = 16;
 export function fits(b, displays) {
   if (![b?.x, b?.y, b?.width, b?.height].every(Number.isInteger) || b.width <= 0 || b.height <= 0) return false;
   return displays.some(
     ({ bounds: d }) =>
-      b.x >= d.x - 1 && b.y >= d.y - 1 && b.x + b.width <= d.x + d.width + 1 && b.y + b.height <= d.y + d.height + 1,
+      b.x >= d.x - SLACK &&
+      b.y >= d.y - SLACK &&
+      b.x + b.width <= d.x + d.width + SLACK &&
+      b.y + b.height <= d.y + d.height + SLACK,
   );
 }
