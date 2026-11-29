@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.loader.api.SemanticVersion;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.client.Minecraft;
@@ -132,7 +133,9 @@ final class Bridge {
 		String theirs = serverVersion;
 		if (theirs == null) return null;
 		try {
-			if (!theirs.isEmpty() && Version.parse(theirs).compareTo(Version.parse(LitWeb.VERSION)) >= 0) return null;
+			// SemanticVersion, not Version: Version.parse never throws, and compares what it can't parse as plain strings.
+			Version mine = SemanticVersion.parse(LitWeb.VERSION);
+			if (!theirs.isEmpty() && SemanticVersion.parse(theirs).compareTo(mine) >= 0) return null;
 		} catch (VersionParsingException e) {
 			return null; // not a version we can compare, so don't claim it's older
 		}

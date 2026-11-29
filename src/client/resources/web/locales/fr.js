@@ -629,7 +629,7 @@ export default {
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'Ce placement chevauche {names} : le partager les fusionne en un seul partage. Qui peut le voir, les notes, les contributeurs et les parties reliées sont conservés. Vous ne pourrez plus les séparer.',
   'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
-    'Ce serveur utilise Litescape {theirs}, plus ancien que ton {mine}. Mets-le à jour pour retrouver les fonctions manquantes.',
+    'Ce serveur utilise Litescape {theirs}, plus ancien que votre {mine}. Mettez-le à jour pour retrouver les fonctions manquantes.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
-    'Ce serveur utilise un Litescape plus ancien que ton {mine}. Mets-le à jour pour retrouver les fonctions manquantes.',
+    'Ce serveur utilise un Litescape plus ancien que votre {mine}. Mettez-le à jour pour retrouver les fonctions manquantes.',
 };
