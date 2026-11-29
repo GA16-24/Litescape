@@ -154,6 +154,7 @@ export class LocalServer extends EventEmitter {
   log = [];
   farm = null;
   load = null;
+  starts = 0; // processes started, so a farm test can tell its server from a later one
   #proc = null;
   #onChange;
 
@@ -200,6 +201,7 @@ export class LocalServer extends EventEmitter {
     const args = ['-Xmx2G', `-D${FARM_SERVER}=true`, '-jar', path.basename(jar), 'nogui'];
     const proc = spawn(java, args, { cwd: dir });
     this.#proc = proc;
+    this.starts++;
     for (const stream of [proc.stdout, proc.stderr]) {
       let rest = '';
       stream.setEncoding('utf8');

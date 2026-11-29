@@ -162,3 +162,33 @@ export function farmNotice(status, name, focused) {
     return { show, title: `${name}: farm test failed`, body: status.error };
   return null;
 }
+
+/** The states of a farm test that isn't over yet, from farmStatus() in farmwindow.js. The viewer's farmLive() lists the same. */
+const LIVE = ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'running'];
+
+/**
+ * Whether the farm test `status` still runs: the server is starting for it, or the LocalServer process it went to (its
+ * `starts` count when sent) is still up. A test ends with its server, even if the server is started again.
+ */
+export const farmRunning = (status, server, sentTo) =>
+  LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
+
+/**
+ * Keeps the computer from sleeping while live() is true, through `blocker` (Electron's powerSaveBlocker). The returned
+ * sync() takes or lets go of it; call it when a test may have started or ended, and on a timer for the endings only the
+ * server knows about. The display may still turn off.
+ */
+export function keepAwake(blocker, live) {
+  let id = null;
+  return () => {
+    let on = false;
+    try {
+      on = live();
+    } catch {} // a leaked blocker keeps the computer awake for good, so an error counts as over
+    if (on && id === null) id = blocker.start('prevent-app-suspension');
+    else if (!on && id !== null) {
+      blocker.stop(id);
+      id = null;
+    }
+  };
+}

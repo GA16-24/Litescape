@@ -4,8 +4,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Notification, protocol, session } from 'electron';
-import { blocksDir, blockTable, farmNotice, jobOf, schematicFiles, viewOf } from './farm.js';
+import { app, BrowserWindow, dialog, Notification, powerSaveBlocker, protocol, session } from 'electron';
+import { blocksDir, blockTable, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { readLitematic } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
@@ -60,6 +60,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   };
   const table = () => mod && blockTable(blocksDir(mcBase(mod.mc)));
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
+  let farmWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
   const latest = () =>
     run && run.state === 'sent' && server.farm && (server.farm.id === run.id || server.farm.state === 'error')
@@ -96,6 +97,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     };
   };
 
+  // A test can run for many minutes, and a sleeping computer suspends the server. Only while this window is open.
+  const awake = keepAwake(
+    powerSaveBlocker,
+    () => farmWin !== null && !farmWin.isDestroyed() && farmRunning(farmStatus(), server, run?.sentTo),
+  );
+
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
@@ -104,6 +111,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
     run = { id: file.id, name: s.name || file.name, modified: file.modified, state: 'server' };
+    awake();
     const mine = run;
     (async () => {
       try {
@@ -114,6 +122,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (run !== mine) return; // stopped or replaced while the server started
         server.farm = null;
         mine.state = 'sent';
+        mine.sentTo = server.starts;
         server.send('litweb-farm run');
       } catch (e) {
         if (run !== mine) return;
@@ -198,7 +207,6 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
 
-  let farmWin = null;
   function openFarm() {
     if (farmWin && !farmWin.isDestroyed()) {
       if (farmWin.isMinimized()) farmWin.restore();
@@ -219,6 +227,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       if (url.startsWith(ORIGIN)) return;
       e.preventDefault();
       openOutside(url);
+    });
+    // Every second, since the server reports a test's end on its own: done, failed, stopped, or the server quit.
+    const check = setInterval(awake, 1000);
+    farmWin.on('closed', () => {
+      clearInterval(check);
+      farmWin = null;
+      awake();
     });
     farmWin.loadURL(`${ORIGIN}/index.html`);
   }

@@ -1,7 +1,7 @@
 // Run with: node --test desktop/farm.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { farmNotice, jobOf, viewOf } from './farm.js';
+import { farmNotice, farmRunning, jobOf, keepAwake, viewOf } from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -75,4 +75,112 @@ test('a farm test that ends gets one notification naming the farm, shown only in
   assert.equal(farmNotice({ state: 'error', error: '' }, 'Iron farm', false).show, true);
   for (const state of ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'running', 'stopped'])
     assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);
+});
+
+// A fake powerSaveBlocker and LocalServer, and a farm test driven through the states farmStatus() reports. live() is the
+// one farmwindow.js gives keepAwake; sync() is what its one-second timer, Run, and closing the window call.
+function farmTest() {
+  const t = {
+    status: {},
+    server: { running: false, starts: 0 },
+    sentTo: undefined,
+    open: true,
+    held: new Set(),
+    taken: 0,
+  };
+  const blocker = {
+    start: (type) => {
+      assert.equal(type, 'prevent-app-suspension');
+      t.held.add(t.taken);
+      return t.taken++; // Electron's ids start at 0
+    },
+    stop: (id) => assert.ok(t.held.delete(id), 'stopped a blocker it does not hold'),
+  };
+  t.sync = keepAwake(blocker, () => {
+    if (t.status === 'throw') throw new Error('broken');
+    return t.open && farmRunning(t.status, t.server, t.sentTo);
+  });
+  t.to = (status) => {
+    t.status = status;
+    t.sync();
+  };
+  // Run: the server starts for the test, which then goes through every state the mod reports.
+  t.start = () => {
+    t.to({ state: 'server' });
+    assert.equal(t.held.size, 1, 'held from the start');
+    t.server = { running: true, starts: t.server.starts + 1 };
+    t.sentTo = t.server.starts;
+    for (const state of ['sent', 'clearing', 'baseline', 'pasting', 'loading', 'running']) {
+      t.to({ state });
+      assert.equal(t.held.size, 1, `still held while ${state}`);
+    }
+  };
+  return t;
+}
+
+const ENDINGS = {
+  finishes: (t) => t.to({ state: 'done' }),
+  'fails on the server': (t) => t.to({ state: 'error', error: 'Unknown block' }),
+  'is cancelled': (t) => t.to({ state: 'stopped' }),
+  'loses its server mid-test': (t) => {
+    t.server = { ...t.server, running: false };
+    t.sync();
+  },
+  'has its window closed': (t) => {
+    t.open = false;
+    t.sync();
+  },
+  'trips an error while checking': (t) => t.to('throw'),
+};
+
+for (const [how, end] of Object.entries(ENDINGS))
+  test(`the computer may sleep again once a farm test ${how}`, () => {
+    const t = farmTest();
+    t.start();
+    end(t);
+    assert.equal(t.held.size, 0);
+    t.sync();
+    assert.equal(t.taken, 1, 'not taken again after the test');
+  });
+
+test('a farm test that fails or is cancelled while the server starts lets go', () => {
+  for (const state of ['error', 'stopped']) {
+    const t = farmTest();
+    t.to({ state: 'server' });
+    t.to({ state });
+    assert.equal(t.held.size, 0, state);
+  }
+});
+
+test('a test server started again after a crash does not bring back the crashed test', () => {
+  const t = farmTest();
+  t.start();
+  t.server = { ...t.server, running: false }; // crashed; its last report still says running
+  t.sync();
+  t.server = { running: true, starts: t.server.starts + 1 }; // started again from the Test Server window
+  t.sync();
+  assert.equal(t.held.size, 0);
+  assert.equal(t.taken, 1);
+});
+
+test('running an edited schematic again over its own test keeps the computer awake', () => {
+  const t = farmTest();
+  t.start();
+  t.to({ state: 'server' }); // Run again: the server is up, so the job goes straight out
+  t.to({ state: 'sent' });
+  t.to({ state: 'stopped' }); // the mod stops the old test, which has the same id, before the new one reports
+  t.to({ state: 'clearing' });
+  assert.equal(t.held.size, 1);
+  t.to({ state: 'done' });
+  assert.equal(t.held.size, 0);
+});
+
+test('a new farm test started over a running one keeps the one blocker', () => {
+  const t = farmTest();
+  t.start();
+  t.to({ state: 'server' });
+  t.to({ state: 'running' });
+  assert.equal(t.taken, 1);
+  t.to({ state: 'done' });
+  assert.equal(t.held.size, 0);
 });
