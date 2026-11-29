@@ -92,6 +92,11 @@ test('findJava finds Java from Homebrew, SDKMAN, asdf and mise without their PAT
     const bin = fakeJava(path.join(home, dir), major);
     assert.deepEqual(await find(), { bin, major });
   }
+  const xdg = fakeJava(path.join(home, 'xdg', 'mise', 'installs', 'java', '25.0.2'), 94);
+  assert.deepEqual(await findJava(javaDirs(roots, { XDG_DATA_HOME: path.join(home, 'xdg') }, home, [brew]), 25), {
+    bin: xdg,
+    major: 94,
+  });
 });
 
 test('sets up the server, runs commands and stops', { skip }, async (t) => {
