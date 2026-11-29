@@ -1601,6 +1601,16 @@ a.ready.portal:focus-visible {
   width: 70%;
 }
 
+/* iOS Safari zooms into a focused field under 16px and stays zoomed, so phones (either way up) get 16px fields */
+@media (pointer: coarse) and (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  input:not([type="range"], [type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat every component's field font size */
+    font-size: 16px !important;
+  }
+}
+
 @media (max-width: 700px) {
   .settings[open] {
     grid-template: "head" 48px "nav" auto "body" 1fr / 1fr;
