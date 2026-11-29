@@ -161,15 +161,21 @@ public final class Farm {
 		String pid = System.getProperty(APP_PID);
 		if (pid == null) return;
 		Thread watcher = new Thread(() -> {
-			long appPid = Long.parseLong(pid);
-			// why: the app is the parent, or the grandparent when a launcher shim (Scoop's or Chocolatey's java.exe) runs Java as
-			// its child. Only live ancestors are in the chain, so a process that later reuses the app's PID is never found.
-			Optional<ProcessHandle> app = ProcessHandle.current().parent();
-			for (int i = 0; i < 3 && app.isPresent() && app.get().pid() != appPid; i++) app = app.get().parent();
-			app = app.filter(p -> p.pid() == appPid);
+			Optional<ProcessHandle> app;
+			try {
+				long appPid = Long.parseLong(pid);
+				// why: the app is the parent, or the grandparent when a launcher shim (Scoop's or Chocolatey's java.exe) runs Java as
+				// its child. Only live ancestors are in the chain, so a process that later reuses the app's PID is never found.
+				app = ProcessHandle.current().parent();
+				for (int i = 0; i < 3 && app.isPresent() && app.get().pid() != appPid; i++) app = app.get().parent();
+				app = app.filter(p -> p.pid() == appPid);
+			} catch (RuntimeException e) {
+				LitWeb.LOG.warn("Can't find the Litescape app, so this server won't stop by itself if the app is force-quit", e);
+				return;
+			}
 			try {
 				// Polled, since onExit() checks a process that isn't our child only every 5 seconds on macOS and Linux.
-				while (app.isPresent() && app.get().isAlive()) Thread.sleep(1000);
+				while (app.isPresent() && alive(app.get())) Thread.sleep(1000);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -180,6 +186,15 @@ public final class Farm {
 		}, "Litescape app watcher");
 		watcher.setDaemon(true);
 		watcher.start();
+	}
+
+	/** A failed check (a process snapshot the OS refused) counts as alive, so the next second tries again. */
+	private static boolean alive(ProcessHandle p) {
+		try {
+			return p.isAlive();
+		} catch (RuntimeException e) {
+			return true;
+		}
 	}
 
 	/** Replaces any running test with the job's: {id, origin, size, palette, dataVersion, blocks, afk, flips, feed: [[x, y, z, item]], ticks, biome, dimension}. */

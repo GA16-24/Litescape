@@ -23,7 +23,7 @@ public class ServerSmokeTest implements DedicatedServerModInitializer {
 			if (System.getProperty("litweb.appPid") == null) server.halt(false);
 		});
 		// After the world is saved. With the app's flags nothing else stops this server, so if the mod doesn't, the build times out.
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
 			if (!started) return;
 			try {
 				Files.writeString(FabricLoader.getInstance().getGameDir().resolve("litweb-server-ok"), "");
