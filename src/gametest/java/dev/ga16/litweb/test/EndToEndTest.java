@@ -145,7 +145,7 @@ public class EndToEndTest implements FabricClientGameTest {
 
 				check(state.getAsJsonObject("terrain").get("capture").getAsBoolean(), "the host may capture surroundings: " + state.get("terrain"));
 				// The server says its version in the config reply, so the page can tell a player when the server's Litescape is older.
-				check(state.getAsJsonObject("terrain").has("version") && !state.has("olderServer"), "same Litescape on both sides: " + state.get("terrain"));
+				check(!state.getAsJsonObject("terrain").get("version").getAsString().isEmpty() && !state.has("olderServer"), "same Litescape on both sides: " + state.get("terrain"));
 				// Share with 8 blocks of surroundings: the view is the schematic set into the terrain around it.
 				String shared = json(call(ctx, "POST", "/api/share?id=" + placement + "&margin=8")).get("id").getAsString();
 				String st3 = "";

@@ -614,7 +614,7 @@ export default {
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     '이 배치는 {names}와(과) 겹치므로 공유하면 하나의 공유로 합쳐집니다. 볼 수 있는 사람, 메모, 기여자, 연결된 부분은 그대로 옮겨집니다. 합친 뒤에는 다시 나눌 수 없습니다.',
   'This server runs Litescape {theirs}, older than your {mine}. Update it to get the missing features.':
-    '이 서버의 Litescape는 {theirs}로, 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
+    '이 서버의 Litescape는 {theirs} 버전으로, 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '이 서버의 Litescape는 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
 };

@@ -135,7 +135,9 @@ final class Bridge {
 		try {
 			// SemanticVersion, not Version: Version.parse never throws, and compares what it can't parse as plain strings.
 			Version mine = SemanticVersion.parse(LitWeb.VERSION);
-			if (!theirs.isEmpty() && SemanticVersion.parse(theirs).compareTo(mine) >= 0) return null;
+			// 0.3.2 is the last release that doesn't send its version, so a server that says nothing is only older than a newer client.
+			Version theirsAtMost = SemanticVersion.parse(theirs.isEmpty() ? "0.3.2" : theirs);
+			if (theirsAtMost.compareTo(mine) >= 0) return null;
 		} catch (VersionParsingException e) {
 			return null; // not a version we can compare, so don't claim it's older
 		}

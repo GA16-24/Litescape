@@ -220,7 +220,7 @@ createServer(async (req, res) => {
           // A dedicated server on an older Litescape: no `manage`, `links` or `answer` on shares, and no surroundings config.
           const st = withContributors(state);
           const shared = st.shared.map(({ manage, links, answer, ...s }) => s);
-          const olderServer = { version: olderVersion, mine: '0.3.2' };
+          const olderServer = { version: olderVersion, mine: '0.3.4' }; // newer than 0.3.2 (the last release that doesn't send its version) and than a 0.3.3 server
           const server = { ...st.server, name: 'Oakridge SMP', address: 'play.oakridge.net' };
           const servers = st.servers.map((s) => (s.key === server.key ? { ...s, ...server } : s));
           return send(200, { ...st, shared, server, servers, terrain: undefined, singleplayer: false, olderServer });
