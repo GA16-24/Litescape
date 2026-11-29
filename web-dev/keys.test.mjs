@@ -11,6 +11,7 @@ test('a Latin layout uses the typed letter', () => {
   assert.equal(key('u', 'KeyF'), 'u'); // Dvorak: F is where QWERTY has it, but types U
   assert.equal(key('k', 'KeyV'), 'k'); // Dvorak's K, which Cmd+K must follow
   assert.equal(key('q', 'KeyA'), 'q'); // AZERTY
+  assert.equal(key('ı', 'KeyR'), 'ı'); // Turkish F: a Latin letter outside ASCII, so R stays on the key labelled R
 });
 
 test('a non-Latin layout falls back to the physical letter key', () => {
@@ -27,4 +28,5 @@ test('digits, ? and named keys stay as typed', () => {
   assert.equal(key('?', 'Digit7'), '?'); // Russian types ? with Shift+7
   assert.equal(key('Escape', 'Escape'), 'Escape');
   assert.equal(key('ArrowUp', 'ArrowUp'), 'ArrowUp');
+  assert.equal(key(undefined, undefined), undefined); // Chrome's autofill keydown
 });
