@@ -574,7 +574,8 @@ app.whenReady().then(async () => {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (current && url.startsWith(current)) return;
+    // The data: page is recover.js's error page, whose Try again goes back to the waiting page too.
+    if ((current && url.startsWith(current)) || win.webContents.getURL().startsWith('data:')) return;
     e.preventDefault();
     openOutside(url);
   });
