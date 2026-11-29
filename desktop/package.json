@@ -30,6 +30,7 @@
       "locales/*.js",
       "localserver.js",
       "menu.js",
+      "recover.js",
       "logo.svg",
       "preload.cjs",
       "server.html",

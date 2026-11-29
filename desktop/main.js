@@ -30,6 +30,7 @@ import {
 } from './instances.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
 import { viewMenu } from './menu.js';
+import { reloadOnCrash } from './recover.js';
 import { check, DAY, DOWNLOAD, firstNotice, newer, report } from './update.js';
 
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
@@ -83,9 +84,12 @@ if (!app.isPackaged && !app.commandLine.getSwitchValue('user-data-dir')) {
   app.setPath('userData', `${app.getPath('userData')} Dev`);
 }
 
+// Every window reloads by itself if its page process dies. The small bundled windows too: their menu item only focuses
+// a window that is still open, so a blank Settings or Test Server window would stay blank.
 // Electron shows no right-click menu on its own. This one covers every window; it stays empty off fields,
 // selections and links, and the viewer's canvas cancels contextmenu anyway, so right-drag still pans.
 app.on('browser-window-created', (_, w) => {
+  reloadOnCrash(w.webContents);
   w.webContents.on('context-menu', (_, p) => {
     const f = p.editFlags;
     const items = p.isEditable
