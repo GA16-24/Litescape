@@ -1,0 +1,30 @@
+// node --test web-dev/keys.test.mjs — checks which shortcut a key press means on different keyboard layouts.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { shortcutKey } from '../src/client/resources/web/keys.js';
+
+const key = (k, code) => shortcutKey({ key: k, code });
+
+test('a Latin layout uses the typed letter', () => {
+  assert.equal(key('f', 'KeyF'), 'f');
+  assert.equal(key('F', 'KeyF'), 'f'); // Shift or Caps Lock
+  assert.equal(key('u', 'KeyF'), 'u'); // Dvorak: F is where QWERTY has it, but types U
+  assert.equal(key('k', 'KeyV'), 'k'); // Dvorak's K, which Cmd+K must follow
+  assert.equal(key('q', 'KeyA'), 'q'); // AZERTY
+});
+
+test('a non-Latin layout falls back to the physical letter key', () => {
+  assert.equal(key('а', 'KeyF'), 'f'); // Russian
+  assert.equal(key('А', 'KeyF'), 'f'); // Russian with Shift
+  assert.equal(key('л', 'KeyK'), 'k'); // Russian, for Cmd/Ctrl+K
+  assert.equal(key('ㄹ', 'KeyF'), 'f'); // Korean 2-set
+  assert.equal(key('φ', 'KeyF'), 'f'); // Greek
+});
+
+test('digits, ? and named keys stay as typed', () => {
+  assert.equal(key('1', 'Digit1'), '1');
+  assert.equal(key('é', 'Digit2'), 'é'); // AZERTY's unshifted 2 isn't a letter key, so it doesn't become one
+  assert.equal(key('?', 'Digit7'), '?'); // Russian types ? with Shift+7
+  assert.equal(key('Escape', 'Escape'), 'Escape');
+  assert.equal(key('ArrowUp', 'ArrowUp'), 'ArrowUp');
+});

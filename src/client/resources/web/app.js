@@ -1,5 +1,6 @@
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { Iris } from './iris.js';
+import { shortcutKey } from './keys.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -4616,12 +4617,13 @@ $('set-shaders').addEventListener('click', () => {
 document.addEventListener('keydown', (e) => {
   if ($('settings').open) return;
   const mod = isMac ? e.metaKey : e.ctrlKey;
-  if (mod && e.key.toLowerCase() === 'k') {
+  const k = shortcutKey(e);
+  if (mod && k === 'k') {
     e.preventDefault();
     $('palette').hidden ? openPalette('') : closePalette();
     return;
   }
-  if (mod && e.key.toLowerCase() === 'b') {
+  if (mod && k === 'b') {
     e.preventDefault();
     toggle('sidebar');
     return;
@@ -4629,7 +4631,6 @@ document.addEventListener('keydown', (e) => {
   if (!$('palette').hidden) return;
   if (e.target.closest?.('input, textarea') && e.key !== 'Escape') return;
   if (mod || e.altKey) return;
-  const k = e.key;
   if (k === 'Escape') {
     if (e.target.id === 'mat-filter') {
       e.target.blur();
@@ -4677,7 +4678,7 @@ document.addEventListener('keydown', (e) => {
         : setLayer(S.layerMode === 'all' ? 'below' : null, S.layerMode === 'all' ? top - 1 : S.layerY - 1),
     PageUp: () => setLayer(null, S.layerY + 1),
     PageDown: () => setLayer(null, S.layerY - 1),
-  }[k.length === 1 ? k.toLowerCase() : k];
+  }[k];
   if (act) {
     e.preventDefault();
     act();
