@@ -223,6 +223,7 @@ function applyTheme() {
   scene.background = new THREE.Color(cssVar('--scene'));
   const light = scene.background.getHSL({}).l > 0.5;
   cursor.material.color.set(light ? 0x111111 : 0xffffff);
+  if (boxLines) boxLines.material.color.set(cssVar('--accent'));
   if (gridHelper) setGridColors();
   needsRender = true;
 }
@@ -4475,7 +4476,7 @@ function setTheme(theme) {
   try {
     localStorage.setItem('litweb.theme', theme);
   } catch {}
-  window.litescape?.setTheme(theme); // the desktop app's other windows and title bar follow it
+  window.litescape?.setTheme?.(theme); // the desktop app's other windows and title bar follow it; older apps lack setTheme
   applyTheme();
   if (S.data) buildHelpers(S.data);
 }
@@ -4739,7 +4740,7 @@ try {
   S.server = localStorage.getItem('litweb.server');
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
 } catch {}
-window.litescape?.setTheme(document.documentElement.dataset.theme || '');
+window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 translateDom();
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;

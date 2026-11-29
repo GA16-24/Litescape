@@ -96,9 +96,10 @@ function setupTheme() {
     const saved = JSON.parse(fs.readFileSync(THEME(), 'utf8'));
     if (THEMES.includes(saved)) nativeTheme.themeSource = saved;
   } catch {}
-  // Any page can send this, the viewer included, since it only picks one of three values.
-  ipcMain.on('theme', (_e, theme) => {
-    const source = theme || 'system'; // the viewer stores "follow the system" as ''
+  // Only the main window's page (the viewer) sets it, and only to one of three values.
+  ipcMain.on('theme', (e, theme) => {
+    if (e.sender !== win?.webContents) return;
+    const source = theme === '' ? 'system' : theme; // the viewer stores "follow the system" as ''
     if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
     nativeTheme.themeSource = source;
     try {
