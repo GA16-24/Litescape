@@ -251,6 +251,8 @@ export default {
   'Copied material list': '資材リストをコピーしました',
   '{n} materials': '{n}種類の資材',
   "Couldn't copy": 'コピーできませんでした',
+  'Copy error message': 'エラーメッセージをコピー',
+  Copied: 'コピーしました',
   'The browser blocked clipboard access': 'ブラウザーがクリップボードへのアクセスをブロックしました',
   'Screenshot saved': 'スクリーンショットを保存しました',
   'Surroundings, captured {when}': '周辺（{when}に取り込み）',

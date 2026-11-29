@@ -4690,7 +4690,13 @@ function toast(title, body, opts = {}) {
   const el = document.createElement('div');
   el.className = `toast${opts.error ? ' error' : ''}`;
   el.setAttribute('role', opts.error ? 'alert' : 'status');
-  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}<button type="button" class="icon-btn sm t-close" aria-label="${t('Close notification')}">${ICON.x}</button>`;
+  // Only pages in a secure context have a clipboard. Every place the viewer runs is one, but elsewhere there's no button.
+  const copy = opts.error && navigator.clipboard;
+  el.innerHTML = `${opts.icon || (opts.error ? ICON.alert : ICON.check)}<div class="t-body">${esc(title)}${body ? `<small>${esc(body)}</small>` : ''}</div>${opts.action ? `<button class="t-action">${esc(opts.action)}</button>` : ''}${copy ? `<button type="button" class="icon-btn sm t-copy" aria-label="${t('Copy error message')}" data-tip="${t('Copy error message')}">${ICON.copy}</button>` : ''}<button type="button" class="icon-btn sm t-close" aria-label="${t('Close notification')}">${ICON.x}</button>`;
+  if (copy)
+    el.querySelector('.t-copy').addEventListener('click', (e) =>
+      copyToast(e.currentTarget, body ? `${title}\n${body}` : title),
+    );
   if (opts.action)
     el.querySelector('.t-action').addEventListener('click', () => {
       el.remove();
@@ -4703,26 +4709,54 @@ function toast(title, body, opts = {}) {
   while ($('toasts').children.length > 3) $('toasts').firstElementChild.remove();
 }
 
+/** Copies an error toast's text. For 2 s the button's icon and a tooltip say whether that worked. */
+function copyToast(btn, text) {
+  const show = (icon, label, state) => {
+    btn.innerHTML = icon;
+    btn.setAttribute('aria-label', label);
+    btn.dataset.tip = label;
+    btn.dataset.state = state;
+  };
+  clearTimeout(btn.reset);
+  navigator.clipboard
+    .writeText(text)
+    .then(
+      () => show(ICON.check, t('Copied'), 'ok'),
+      () => show(ICON.alert, t("Couldn't copy"), 'failed'),
+    )
+    .then(() => {
+      if (btn.isConnected) showTip(btn);
+      btn.reset = setTimeout(() => {
+        show(ICON.copy, t('Copy error message'), '');
+        if (tipOf === btn) $('tooltip').hidden = true;
+      }, 2000);
+    });
+}
+
 let tipTimer = 0;
+let tipOf = null; // the element the tooltip last showed for
 document.addEventListener('mouseover', (e) => {
   const t = e.target.closest('[data-tip]');
   clearTimeout(tipTimer);
-  const tip = $('tooltip');
   if (!t) {
-    tip.hidden = true;
+    $('tooltip').hidden = true;
     return;
   }
-  tipTimer = setTimeout(() => {
-    tip.innerHTML =
-      esc(t.dataset.tip) +
-      (t.dataset.key ? ` <kbd class="kbd">${esc(t.dataset.key.replace('mod', MOD).replace('+', ' '))}</kbd>` : '');
-    tip.hidden = false;
-    const r = t.getBoundingClientRect(),
-      w = tip.offsetWidth;
-    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
-    tip.style.top = `${r.bottom + 6 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6}px`;
-  }, 350);
+  tipTimer = setTimeout(() => showTip(t), 350);
 });
+
+function showTip(t) {
+  const tip = $('tooltip');
+  tipOf = t;
+  tip.innerHTML =
+    esc(t.dataset.tip) +
+    (t.dataset.key ? ` <kbd class="kbd">${esc(t.dataset.key.replace('mod', MOD).replace('+', ' '))}</kbd>` : '');
+  tip.hidden = false;
+  const r = t.getBoundingClientRect(),
+    w = tip.offsetWidth;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  tip.style.top = `${r.bottom + 6 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6}px`;
+}
 document.addEventListener('mousedown', () => {
   clearTimeout(tipTimer);
   $('tooltip').hidden = true;

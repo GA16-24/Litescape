@@ -256,6 +256,8 @@ export default {
   'Copied material list': 'Lista de materiais copiada',
   '{n} materials': { one: '{n} material', other: '{n} materiais' },
   "Couldn't copy": 'Não foi possível copiar',
+  'Copy error message': 'Copiar mensagem de erro',
+  Copied: 'Copiado',
   'The browser blocked clipboard access': 'O navegador bloqueou o acesso à área de transferência',
   'Screenshot saved': 'Captura de tela salva',
   'Surroundings, captured {when}': 'Arredores capturados {when}',

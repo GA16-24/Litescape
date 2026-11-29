@@ -245,6 +245,8 @@ export default {
   'Copied material list': '已複製材料清單',
   '{n} materials': '{n} 種材料',
   "Couldn't copy": '無法複製',
+  'Copy error message': '複製錯誤訊息',
+  Copied: '已複製',
   'The browser blocked clipboard access': '瀏覽器封鎖了剪貼簿存取',
   'Screenshot saved': '已儲存螢幕截圖',
   'Surroundings, captured {when}': '周圍環境，{when}擷取',

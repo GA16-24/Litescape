@@ -282,6 +282,8 @@ export default {
     other: '{n} материала',
   },
   "Couldn't copy": 'Не удалось скопировать',
+  'Copy error message': 'Скопировать текст ошибки',
+  Copied: 'Скопировано',
   'The browser blocked clipboard access': 'Браузер запретил доступ к буферу обмена',
   'Screenshot saved': 'Скриншот сохранён',
   'Surroundings, captured {when}': 'Окрестности, захвачено: {when}',

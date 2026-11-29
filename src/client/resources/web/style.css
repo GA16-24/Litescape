@@ -1816,6 +1816,12 @@ a.ready.portal:focus-visible {
 .toast .t-action:hover {
   background: var(--hover);
 }
+.toast .t-copy[data-state="ok"] {
+  color: var(--ok);
+}
+.toast .t-copy[data-state="failed"] {
+  color: var(--danger);
+}
 .tooltip {
   position: fixed;
   z-index: 70;

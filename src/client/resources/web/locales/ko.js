@@ -251,6 +251,8 @@ export default {
   'Copied material list': '재료 목록을 복사했어요',
   '{n} materials': { other: '재료 {n}개' },
   "Couldn't copy": '복사하지 못했어요',
+  'Copy error message': '오류 메시지 복사',
+  Copied: '복사했어요',
   'The browser blocked clipboard access': '브라우저가 클립보드 접근을 막았어요',
   'Screenshot saved': '스크린샷을 저장했어요',
   'Surroundings, captured {when}': '주변(담은 시점: {when})',
