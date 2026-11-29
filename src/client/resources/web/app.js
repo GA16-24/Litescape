@@ -4717,20 +4717,23 @@ function copyToast(btn, text) {
     btn.dataset.tip = label;
     btn.dataset.state = state;
   };
-  clearTimeout(btn.reset);
-  navigator.clipboard
-    .writeText(text)
-    .then(
-      () => show(ICON.check, t('Copied'), 'ok'),
-      () => show(ICON.alert, t("Couldn't copy"), 'failed'),
-    )
-    .then(() => {
-      if (btn.isConnected) showTip(btn);
-      btn.reset = setTimeout(() => {
-        show(ICON.copy, t('Copy error message'), '');
-        if (tipOf === btn) $('tooltip').hidden = true;
-      }, 2000);
-    });
+  const done = (icon, label, state) => {
+    if (!btn.isConnected) return;
+    show(icon, label, state);
+    $('announce').textContent = label; // screen readers don't reliably read a focused button's new label
+    clearTimeout(tipTimer);
+    showTip(btn);
+    clearTimeout(btn.reset);
+    btn.reset = setTimeout(() => {
+      show(ICON.copy, t('Copy error message'), '');
+      $('announce').textContent = '';
+      if (tipOf === btn) $('tooltip').hidden = true;
+    }, 2000);
+  };
+  navigator.clipboard.writeText(text).then(
+    () => done(ICON.check, t('Copied'), 'ok'),
+    () => done(ICON.alert, t("Couldn't copy"), 'failed'),
+  );
 }
 
 let tipTimer = 0;

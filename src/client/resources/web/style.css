@@ -1822,6 +1822,14 @@ a.ready.portal:focus-visible {
 .toast .t-copy[data-state="failed"] {
   color: var(--danger);
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .tooltip {
   position: fixed;
   z-index: 70;
