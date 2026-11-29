@@ -44,13 +44,17 @@ async function findViewer() {
 // macOS: the traffic lights sit in the viewer's top row, like T3 Code, so that row drags the window.
 // Selectors beat style.css on specificity, since Electron puts this sheet before it in the cascade.
 // Zooming out scales CSS pixels but not the traffic lights, so the row and inset never drop below their 100% size in
-// window points (--zoom comes from preload.cjs). The sidebar grows by what the inset gains, so the brand still fits.
+// window points (--zoom comes from preload.cjs). The sidebar grows by what the inset gains (style.css's 264px and
+// 288px minus 84px), so the brand still fits, and the panels placed under the row move down with it.
 const MAC_CHROME = `
-  :root { --mac-inset: max(84px, 84px / var(--zoom, 1)); }
-  .app .brand, .app .topbar { -webkit-app-region: drag; height: max(52px, 52px / var(--zoom, 1)); box-sizing: border-box; }
+  :root { --mac-inset: max(84px, 84px / var(--zoom, 1)); --mac-bar: max(52px, 52px / var(--zoom, 1)); }
+  .app .brand, .app .topbar { -webkit-app-region: drag; height: var(--mac-bar); box-sizing: border-box; }
   .sidebar .brand { padding: 0 14px 0 var(--mac-inset); }
   .app.no-sidebar .topbar { padding-left: var(--mac-inset); }
   .app:not(.no-sidebar) { grid-template-columns: calc(180px + var(--mac-inset)) minmax(0, 1fr); }
+  .sidebar .server-menu { top: calc(var(--mac-bar) + 40px); max-height: min(420px, calc(100vh - var(--mac-bar) - 58px)); }
+  @media (width > 900px) { .app .inspector { top: calc(var(--mac-bar) + 12px); max-height: calc(100% - var(--mac-bar) - 24px); } }
+  @media (max-width: 900px) { .app .sidebar { width: calc(204px + var(--mac-inset)); } }
   button, input, select, a, dialog, [role=button], [tabindex] { -webkit-app-region: no-drag; }
 `;
 
