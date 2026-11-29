@@ -1510,7 +1510,7 @@ function renderFoot() {
   const server = t(
     a.singleplayer ? 'Singleplayer' : a.serverMod ? 'Server has the viewer' : 'Vanilla server: loaded chunks only',
   );
-  const old = a.olderServer; // the features this server can't answer are hidden; say why
+  const old = a.olderServer; // features newer than the server's mod are missing or fail there; say why
   const note =
     old &&
     t(

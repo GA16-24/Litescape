@@ -217,7 +217,7 @@ createServer(async (req, res) => {
         if (mode === 'menu') return send(200, { inWorld: false, servers: withContributors(state).servers });
         if (mode === 'empty') return send(200, { ...state, selection: undefined, placements: [], shared: [] });
         if (mode === 'older') {
-          // A dedicated server on an older Litescape. Released servers all send the same fields; what they lack are newer ops.
+          // A dedicated server on an older Litescape, with the same fixture state; only the footer notice changes.
           const st = withContributors(state);
           const olderServer = { version: olderVersion, mine: '0.3.4' }; // newer than 0.3.2 (the last release that doesn't send its version) and than a 0.3.3 server
           const server = { ...st.server, name: 'Oakridge SMP', address: 'play.oakridge.net' };
