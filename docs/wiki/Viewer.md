@@ -80,7 +80,7 @@ Blocks that the game places automatically are skipped from the steps: air, struc
 
 If a shared schematic has captured surroundings, those terrain blocks count as already-placed support you can build against.
 
-When you switch to Order mode on a placement or live shared schematic that has build progress, Litescape jumps automatically to the first stage that still has unplaced or incorrect blocks. Use the slider or `↑` and `↓` to step forward and back between stages.
+When you switch to Order mode on a placement or live shared schematic that has build progress, Litescape jumps automatically to the first stage with a block that is missing, wrong, or in the wrong orientation or state. A stage whose only problem is a wrong redstone setting (purple) doesn't count, so check the Build progress panel for those. Use the slider or `↑` and `↓` to step forward and back between stages.
 
 Order mode shows warning banners on the stage card when a stage needs extra care:
 
