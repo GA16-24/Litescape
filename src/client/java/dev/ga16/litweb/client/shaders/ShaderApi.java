@@ -248,12 +248,13 @@ public final class ShaderApi {
 		return o;
 	}
 
-	private JsonObject settings() throws IOException {
+	/** Synchronized with saveSettings, so a page load and a save can't both move one bad file aside. */
+	private synchronized JsonObject settings() throws IOException {
 		JsonObject o = SaveFile.read(settingsFile, json -> JsonParser.parseString(json).getAsJsonObject());
 		return o == null ? new JsonObject() : o;
 	}
 
-	private JsonObject saveSettings(byte[] body) throws IOException {
+	private synchronized JsonObject saveSettings(byte[] body) throws IOException {
 		if (body.length > 1 << 20) throw new IOException("Settings are too large");
 		JsonObject o = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
 		settings(); // moves a file it can't read aside first, or throws, so this never replaces it
