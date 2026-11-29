@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// main.js only answers these from the bundled pages (waiting, settings, server).
+// main.js only answers these from the bundled pages (waiting, settings, server), apart from setTheme, which the viewer sends.
 contextBridge.exposeInMainWorld('litescape', {
   instances: () => ipcRenderer.invoke('instances'),
   install: (dir) => ipcRenderer.invoke('install', dir),
@@ -18,4 +18,5 @@ contextBridge.exposeInMainWorld('litescape', {
   serverCommand: (cmd) => ipcRenderer.invoke('server-command', cmd),
   serverFolder: () => ipcRenderer.invoke('server-folder'),
   onServer: (fn) => ipcRenderer.on('server', (_e, msg) => fn(msg)),
+  setTheme: (theme) => ipcRenderer.send('theme', theme),
 });

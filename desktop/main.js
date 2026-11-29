@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron';
 import { setupFarm } from './farmwindow.js';
 import {
   bundledMods,
@@ -86,6 +86,28 @@ function folders() {
 function saveFolders(list) {
   fs.mkdirSync(path.dirname(FOLDERS()), { recursive: true });
   fs.writeFileSync(FOLDERS(), JSON.stringify(list));
+}
+
+// Every window and the native chrome follow the viewer's theme. It's saved, so the waiting page opens in the last one.
+const THEME = () => path.join(app.getPath('userData'), 'theme.json');
+const THEMES = ['system', 'light', 'dark'];
+function setupTheme() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(THEME(), 'utf8'));
+    if (THEMES.includes(saved)) nativeTheme.themeSource = saved;
+  } catch {}
+  // Any page can send this, the viewer included, since it only picks one of three values.
+  ipcMain.on('theme', (_e, theme) => {
+    const source = theme || 'system'; // the viewer stores "follow the system" as ''
+    if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
+    nativeTheme.themeSource = source;
+    try {
+      fs.mkdirSync(path.dirname(THEME()), { recursive: true });
+      fs.writeFileSync(THEME(), JSON.stringify(source));
+    } catch (e) {
+      console.warn("Couldn't save the theme:", e.message); // it still applies until the app quits
+    }
+  });
 }
 
 // The installer and server API is for the bundled pages (waiting, settings, server) only, never the viewer page loaded from a local port.
@@ -277,6 +299,7 @@ function setupMenu() {
 
 app.whenReady().then(() => {
   let current = null;
+  setupTheme();
   win = new BrowserWindow({
     width: 1440,
     height: 900,

@@ -4475,6 +4475,7 @@ function setTheme(theme) {
   try {
     localStorage.setItem('litweb.theme', theme);
   } catch {}
+  window.litescape?.setTheme(theme); // the desktop app's other windows and title bar follow it
   applyTheme();
   if (S.data) buildHelpers(S.data);
 }
@@ -4738,6 +4739,7 @@ try {
   S.server = localStorage.getItem('litweb.server');
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
 } catch {}
+window.litescape?.setTheme(document.documentElement.dataset.theme || '');
 translateDom();
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;
