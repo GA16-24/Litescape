@@ -104,12 +104,19 @@ test('an error page that never loads is retried with the backoff, not at once', 
   }
 });
 
-test('a pending reload does nothing once another page is loaded', () => {
+test('a pending retry does nothing once another page loads', () => {
   const wc = page();
+  giveUp(wc);
+  wc.url = 'http://127.0.0.1:8723/'; // Try again
+  wc.emit('did-navigate');
   wc.die();
-  wc.url = 'file:///waiting.html'; // tick() switched to the waiting page
+  wc.loads = false; // the error page can't load, so the next try backs off 16 s
+  mock.timers.tick(0);
+  wc.die();
+  wc.emit('did-navigate'); // meanwhile tick() loads the waiting page, or the player presses Cmd+R
+  const before = wc.did.length;
   mock.timers.tick(60000);
-  assert.deepEqual(wc.did, []);
+  assert.equal(wc.did.length, before);
 });
 
 test('a page that lived a minute starts the count over', () => {
