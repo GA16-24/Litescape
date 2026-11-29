@@ -16,6 +16,7 @@ import {
   uninstall,
 } from './instances.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
+import { viewMenu } from './menu.js';
 
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
 const PORTS = Array.from({ length: 10 }, (_, i) => 8723 + i);
@@ -337,7 +338,7 @@ function setupMenu() {
     ],
   };
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([first, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, help]),
+    Menu.buildFromTemplate([first, { role: 'editMenu' }, viewMenu(process.platform), { role: 'windowMenu' }, help]),
   );
 }
 
