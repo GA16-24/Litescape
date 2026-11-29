@@ -208,7 +208,10 @@ export class LocalServer extends EventEmitter {
       path.basename(jar),
       'nogui',
     ];
-    const proc = spawn(java, args, { cwd: dir });
+    // Windows: Node puts a child in a job object that kills it when the app dies, before the mod can save the world.
+    // Detached, the mod stops it cleanly instead (Farm.java). windowsHide keeps Java's console window from showing.
+    const win = process.platform === 'win32';
+    const proc = spawn(java, args, { cwd: dir, detached: win, windowsHide: win });
     this.#proc = proc;
     this.starts++;
     for (const stream of [proc.stdout, proc.stderr]) {

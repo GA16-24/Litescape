@@ -26,9 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -158,18 +158,28 @@ public final class Farm {
 	 * so this stops it the way /stop does once the app has exited.
 	 */
 	private static void stopWithApp(MinecraftServer server) {
-		String app = System.getProperty(APP_PID);
-		if (app == null) return;
-		// why: the app must be this process's parent. A parent with another PID means the app already exited and the server
-		// was re-parented, and checking the parent rather than the PID alone never waits on an unrelated process that reused it.
-		ProcessHandle.current().parent()
-			.filter(p -> String.valueOf(p.pid()).equals(app))
-			.map(ProcessHandle::onExit)
-			.orElse(CompletableFuture.completedFuture(null))
-			.thenRun(() -> server.execute(() -> {
+		String pid = System.getProperty(APP_PID);
+		if (pid == null) return;
+		Thread watcher = new Thread(() -> {
+			long appPid = Long.parseLong(pid);
+			// why: the app is the parent, or the grandparent when a launcher shim (Scoop's or Chocolatey's java.exe) runs Java as
+			// its child. Only live ancestors are in the chain, so a process that later reuses the app's PID is never found.
+			Optional<ProcessHandle> app = ProcessHandle.current().parent();
+			for (int i = 0; i < 3 && app.isPresent() && app.get().pid() != appPid; i++) app = app.get().parent();
+			app = app.filter(p -> p.pid() == appPid);
+			try {
+				// Polled, since onExit() checks a process that isn't our child only every 5 seconds on macOS and Linux.
+				while (app.isPresent() && app.get().isAlive()) Thread.sleep(1000);
+			} catch (InterruptedException e) {
+				return;
+			}
+			server.execute(() -> {
 				LitWeb.LOG.info("The Litescape app that started this server has exited. Stopping the server");
 				server.halt(false);
-			}));
+			});
+		}, "Litescape app watcher");
+		watcher.setDaemon(true);
+		watcher.start();
 	}
 
 	/** Replaces any running test with the job's: {id, origin, size, palette, dataVersion, blocks, afk, flips, feed: [[x, y, z, item]], ticks, biome, dimension}. */
