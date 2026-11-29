@@ -54,7 +54,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Use exact versions; "latest" isn't one. The mod version is under Settings → General → About in the web viewer, in the desktop app's Settings, or in the jar's file name. Give the commit if you built it.
+      description: Use exact versions; "latest" isn't one. The mod version is under Settings → General → About in the web viewer, or in the jar's file name. The desktop app shows its own version in its Settings. Give the commit if you built it.
       value: |
         Mod:
         Minecraft:
@@ -62,6 +62,7 @@ body:
         Fabric API:
         Litematica and malilib:
         Server (if any), with its mod version:
+        Desktop app (if any):
     validations:
       required: true
   - type: input

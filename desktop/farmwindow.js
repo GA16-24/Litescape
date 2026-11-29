@@ -109,6 +109,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return json({
           app: true,
           inWorld: false,
+          version: mod?.version,
           servers: [],
           files: files().map(({ id, name, modified }) => ({ id, name, modified })),
         });
