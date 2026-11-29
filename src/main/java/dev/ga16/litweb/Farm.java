@@ -28,7 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.Commands;
@@ -85,6 +87,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Farm {
 	public static final String PROPERTY = "litweb.farmServer";
+	/** The app's own process ID, which it passes to its test server so the server saves and stops once the app is gone. */
+	public static final String APP_PID = "litweb.appPid";
 	private static final Path JOB = Path.of("litweb-farm", "job.json");
 	/** Where the last test stood, so the next one clears it, even after a restart: {dimension, box: [x0, y0, z0, x1, y1, z1]}. */
 	private static final Path LAST = Path.of("litweb-farm", "last.json");
@@ -146,6 +150,26 @@ public final class Farm {
 			}))));
 		ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
 		ServerTickEvents.END_SERVER_TICK.register(Farm::tick);
+		ServerLifecycleEvents.SERVER_STARTED.register(Farm::stopWithApp);
+	}
+
+	/**
+	 * A force-quit or crashed app leaves its server running with nobody to stop it, holding the world lock and the port,
+	 * so this stops it the way /stop does once the app has exited.
+	 */
+	private static void stopWithApp(MinecraftServer server) {
+		String app = System.getProperty(APP_PID);
+		if (app == null) return;
+		// why: the app must be this process's parent. A parent with another PID means the app already exited and the server
+		// was re-parented, and checking the parent rather than the PID alone never waits on an unrelated process that reused it.
+		ProcessHandle.current().parent()
+			.filter(p -> String.valueOf(p.pid()).equals(app))
+			.map(ProcessHandle::onExit)
+			.orElse(CompletableFuture.completedFuture(null))
+			.thenRun(() -> server.execute(() -> {
+				LitWeb.LOG.info("The Litescape app that started this server has exited. Stopping the server");
+				server.halt(false);
+			}));
 	}
 
 	/** Replaces any running test with the job's: {id, origin, size, palette, dataVersion, blocks, afk, flips, feed: [[x, y, z, item]], ticks, biome, dimension}. */

@@ -144,7 +144,11 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   await server.start(dir, mod, fakeJava(tmp, 25));
   await running;
   await server.whenRunning();
-  assert.ok(server.log.includes('args -Xmx2G -Dlitweb.farmServer=true -jar fabric-server-26.3.jar nogui'));
+  assert.ok(
+    server.log.includes(
+      `args -Xmx2G -Dlitweb.farmServer=true -Dlitweb.appPid=${process.pid} -jar fabric-server-26.3.jar nogui`,
+    ),
+  );
   server.send('litweb-farm run');
   await new Promise((r) => setTimeout(r, 200));
   assert.deepEqual(farms, [{ id: 'f1', state: 'running', ticks: 40 }]);

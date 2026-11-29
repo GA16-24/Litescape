@@ -10,6 +10,8 @@ import { get, install, installDeps, jars, mcBase } from './instances.js';
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
 /** The system property that turns on the mod's farm test (Farm.java), which overwrites the world where a test goes. */
 const FARM_SERVER = 'litweb.farmServer';
+/** The system property that tells the server this app's process ID, so it saves and stops if the app dies without quitting (Farm.java). */
+const APP_PID = 'litweb.appPid';
 
 /** Folders where launchers keep the Java they download for Minecraft, from defaultRoots(), and where Java managers install it. */
 export function javaDirs(
@@ -198,7 +200,14 @@ export class LocalServer extends EventEmitter {
       throw e;
     }
     this.#set('starting');
-    const args = ['-Xmx2G', `-D${FARM_SERVER}=true`, '-jar', path.basename(jar), 'nogui'];
+    const args = [
+      '-Xmx2G',
+      `-D${FARM_SERVER}=true`,
+      `-D${APP_PID}=${process.pid}`,
+      '-jar',
+      path.basename(jar),
+      'nogui',
+    ];
     const proc = spawn(java, args, { cwd: dir });
     this.#proc = proc;
     this.starts++;

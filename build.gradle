@@ -196,6 +196,10 @@ if (tests[mc]) {
 		def dir = runs.map { it.dir('server') }
 		runDir = dir
 		jvmArgs.add '-Dlitweb.serverSmokeTest=true'
+		// The desktop app's test server flags, with an app PID that isn't the server's parent: the mod must stop the server
+		// itself, as after the app is force-quit (Farm.java).
+		jvmArgs.add '-Dlitweb.farmServer=true'
+		jvmArgs.add '-Dlitweb.appPid=-1'
 		// After the client, so the two don't compete for a CI runner's few cores while the client loads its world.
 		mustRunAfter client
 		timeout = Duration.ofMinutes(10)
@@ -213,7 +217,7 @@ if (tests[mc]) {
 		}
 		doLast {
 			def d = dir.get().asFile
-			if (!new File(d, 'litweb-server-ok').exists()) throw new GradleException("The dedicated server did not start with the mod on Minecraft $mc")
+			if (!new File(d, 'litweb-server-ok').exists()) throw new GradleException("The dedicated server did not start and stop with the mod on Minecraft $mc")
 			def aside = new File(d, 'world/litweb').listFiles().findAll { it.name.startsWith('index.json.unreadable-') }
 			if (aside.size() != 1 || !aside[0].text.endsWith('"name":"Cott')) throw new GradleException("The server didn't keep the index.json it couldn't parse aside on Minecraft $mc: $aside")
 		}
