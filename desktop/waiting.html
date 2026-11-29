@@ -36,10 +36,19 @@
   body::before { content: ''; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
   #error { color: var(--warn); margin-top: 8px; }
+  .update { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; padding: 10px 12px;
+    border: 1px solid var(--accent); border-radius: 8px; }
+  .update[hidden] { display: none; }
+  .update p { flex: 1; color: var(--fg); }
+  a.primary { padding: 4px 12px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; }
 </style>
 </head>
 <body>
 <main>
+  <div id="update" class="update" role="status" hidden>
+    <p></p>
+    <a class="primary" href="https://github.com/GA16-24/homebrew-tap/releases/latest">Download</a>
+  </div>
   <header>
     <img class="logo" src="logo.svg" alt="">
     <h1>Waiting for Minecraft</h1>

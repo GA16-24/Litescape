@@ -96,7 +96,7 @@ export function mcBase(range) {
 }
 
 /** Numeric comparison of dotted versions; NaN for snapshots and other names. */
-function compare(a, b) {
+export function compare(a, b) {
   const x = a.split('.').map(Number);
   const y = b.split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {

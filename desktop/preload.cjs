@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('litescape', {
   serverCommand: (cmd) => ipcRenderer.invoke('server-command', cmd),
   serverFolder: () => ipcRenderer.invoke('server-folder'),
   onServer: (fn) => ipcRenderer.on('server', (_e, msg) => fn(msg)),
+  update: () => ipcRenderer.invoke('update'),
   setTheme: (theme) => ipcRenderer.send('theme', theme),
   setLang: (lang) => ipcRenderer.send('lang', lang),
 });

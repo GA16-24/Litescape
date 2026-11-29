@@ -83,5 +83,19 @@ document.getElementById('create').onclick = () => act('createInstance');
 document.getElementById('add').onclick = () => act('addFolder');
 document.getElementById('server').onclick = () => window.litescape.openServer();
 document.getElementById('farm').onclick = () => window.litescape.openFarm();
-window.addEventListener('focus', () => act('instances'));
+// A newer app means a newer mod, so say so above everything. The link (DOWNLOAD in update.js) opens in the browser.
+async function showUpdate() {
+  const u = await window.litescape.update();
+  if (!u) return;
+  const box = document.getElementById('update');
+  box.querySelector('p').textContent =
+    `Litescape ${u.version} is out. You have ${u.current}. Updating the app also updates the mod in your instances.`;
+  box.hidden = false;
+}
+
+window.addEventListener('focus', () => {
+  act('instances');
+  showUpdate();
+});
 act('instances');
+showUpdate();

@@ -129,7 +129,7 @@ The web server binds to `127.0.0.1` and rejects any `Host` or `Origin` that isn'
 
 The server switcher keeps copies of what you opened in `~/.litescape/<your player UUID>/`. Other accounts on the computer can't see them. A copy is deleted once it's unshared or you lose access and you next visit that server. Removing someone's access doesn't un-download what they already have.
 
-The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. Nothing else leaves your computer.
+The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. The desktop app asks GitHub for its newest release when it opens, at most once a day, so it can tell you an update is out. It never downloads the update itself. Nothing else leaves your computer.
 
 ## Limits
 
