@@ -108,7 +108,7 @@ async function check(name, browserType, executablePath) {
           foot: document.getElementById('foot').querySelector('a')?.href,
           keys: document.getElementById('set-keys').textContent,
           // Inside the closed Settings dialog nothing has a layout, so ask each element for its own display.
-          notify: [...document.querySelectorAll('[data-page=notify]')].some(
+          notify: [...document.querySelectorAll('[data-page=notify], [data-page=phone]')].some(
             (el) => getComputedStyle(el).display !== 'none',
           ),
         };
@@ -124,7 +124,7 @@ async function check(name, browserType, executablePath) {
       if (ui.tabs) problems.push('the details panel has a Shaders tab');
       if (ui.live.length) problems.push(`shown though they need Minecraft: ${ui.live.join(', ')}`);
       if (!ui.foot?.startsWith('https://')) problems.push('no link to Litescape in the sidebar');
-      if (ui.notify) problems.push('Settings has a Notifications page, which needs Minecraft');
+      if (ui.notify) problems.push('Settings has a Notifications or phone page, which need Minecraft');
       // Shaders, build progress and moving between views need Minecraft or more than one view.
       if (scheme === 'dark' && /Shaders|ghosts|Next problem|between views/.test(ui.keys))
         problems.push(`the shortcut list has keys that do nothing here: ${ui.keys}`);
