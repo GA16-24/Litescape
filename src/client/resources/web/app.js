@@ -3604,9 +3604,10 @@ function copyScreenshot() {
   if (!S.data) return;
   const fail = (why) => toast(t("Couldn't copy"), why, { error: true });
   if (!canCopyImage) return fail(t("This browser can't copy images"));
+  // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
+  const blob = shotBlob();
   try {
-    // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
-    navigator.clipboard.write([new ClipboardItem({ 'image/png': shotBlob() })]).then(
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
       () => toast(t('Screenshot copied')),
       () => fail(t('The browser blocked clipboard access')),
     );

@@ -25,6 +25,7 @@ test('a non-Latin layout falls back to the physical letter key', () => {
   assert.equal(key('لا', 'KeyB'), 'b'); // Arabic 101: two characters on one key
   assert.equal(key('ٍ', 'KeyS'), 's'); // Arabic 101 Shift+S: a combining mark of Arabic's own
   assert.equal(key('ٌ', 'KeyS'), 's'); // Persian Shift+S
+  assert.equal(key('،', 'KeyK'), 'k'); // Arabic 101 Shift+K: Arabic punctuation, so Ctrl+Shift+K opens search as on QWERTY
   assert.equal(key('\u0301', 'KeyS'), '\u0301'); // a generic combining mark isn't a layout's letter
   assert.equal(key('ж', 'Semicolon'), 'ж'); // Russian, but not a letter key on QWERTY
   // AltGr on Windows sets ctrlKey and altKey; its character must not turn into Ctrl+K
