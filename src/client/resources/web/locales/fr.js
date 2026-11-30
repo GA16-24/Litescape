@@ -716,4 +716,32 @@ export default {
     'Cette schématique dépasse 16 777 216 blocs, le maximum que Litescape peut afficher',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Cette schématique compte plus de 32 768 sortes de blocs, le maximum que Litescape peut afficher',
+  'Not available in an exported page': 'Indisponible dans une page exportée',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
+  'Checks only the blocks in this view.': 'Vérifie seulement les blocs de cette vue.',
+  Untitled: 'Sans nom',
+  'Building the file…': 'Création du fichier…',
+  'Too big to send. Export a smaller part of the build.':
+    'Trop gros pour être envoyé. Exportez une plus petite partie de la construction.',
+  "Most chat apps and mail servers won't take a file this big.":
+    'La plupart des messageries et des serveurs mail refusent un fichier aussi gros.',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    'Un seul fichier qui s’ouvre dans n’importe quel navigateur, sans Minecraft, Litescape ni internet. Envoyez-le comme vous voulez.',
+  'In the file': 'Dans le fichier',
+  'The blocks of {name}, its materials and what its containers hold':
+    'Les blocs de {name}, ses matériaux et le contenu de ses conteneurs',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    'Les textures de blocs de la construction ({n}), issues du pack de ressources avec lequel vous la regardez. Ce sont des textures du jeu, de Minecraft ou du pack.',
+  'The Litescape viewer, to show it in 3D': 'La visionneuse Litescape, pour l’afficher en 3D',
+  'World coordinates': 'Coordonnées du monde',
+  'Positions are where the build is in the world.': 'Les positions sont celles de la construction dans le monde.',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    'Désactivé : les positions partent du coin de la construction, donc le fichier ne dit pas où elle se trouve.',
+  'What the designer wrote for builders.': 'Ce que le concepteur a écrit pour les bâtisseurs.',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    'Jamais dans le fichier : noms des joueurs, skins, qui a aidé à construire, l’auteur de la schématique, le nom et l’adresse du serveur, ni le terrain autour de la construction.',
+  'Web page saved': 'Page web enregistrée',
+  'Export as web page': 'Exporter en page web',
+  'Save file': 'Enregistrer le fichier',
 };

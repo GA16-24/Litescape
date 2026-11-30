@@ -123,7 +123,7 @@ jobs:
   web:
     name: Web lint, format and tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -141,6 +141,17 @@ jobs:
       - name: Node tests
         if: ${{ !cancelled() }} # report test results even when Biome already failed
         run: node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' '.github/*.test.mjs'
+      # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
+      - name: Install headless browsers
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          npm i --no-save --no-package-lock playwright-core@1.62.0
+          npx playwright-core install --with-deps chromium firefox webkit
+      - name: An exported web page opens from disk in Chromium, Firefox and WebKit
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: node web-dev/export-opens.mjs chromium firefox webkit
 
   secrets:
     name: Secret scan (full history)

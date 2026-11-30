@@ -1,0 +1,211 @@
+// Export as web page: one .html file that shows a view in this viewer with no Minecraft, server or network.
+// The page runs these same files (app.js, the mesher, the build order, three.js), so it can't drift from the viewer.
+// ES modules and fetch don't load from file://, so everything goes in the file: index.html with style.css inline,
+// then the modules, the view and the textures it uses, gzipped into one base64 block that boot() below unpacks into
+// blob: URLs. No side effects, so the Node tests can build a page from the repo's files.
+import { LANGS } from './translate.js';
+
+export const WARN_BYTES = 20e6; // more than most chat apps and mail servers take
+export const MAX_BYTES = 100e6;
+export const SITE = 'https://litescapemc.pages.dev';
+
+// Relative imports (from or import, then a quoted ./ or ../ path). The page rewrites them to the modules' blob: URLs.
+const IMPORTS = /\b(?:from|import)\s*'(\.\.?\/[^']+)'/g;
+// Workers app.js starts, by file name.
+const WORKERS = /\bnewWorker\('([^']+)'/g;
+
+const resolve = (from, rel) => new URL(rel, `http://x/${from}`).pathname.slice(1);
+
+/** Every file the page loads: app.js and what it imports, its workers and each language. */
+async function sources(read) {
+  const files = {};
+  const queue = ['app.js', ...Object.keys(LANGS).flatMap((l) => (l === 'en' ? [] : [`locales/${l}.js`]))];
+  while (queue.length) {
+    const f = queue.shift();
+    if (Object.hasOwn(files, f)) continue;
+    files[f] = await read(f);
+    for (const [, rel] of files[f].matchAll(IMPORTS)) queue.push(resolve(f, rel));
+    for (const [, w] of files[f].matchAll(WORKERS)) queue.push(w);
+  }
+  return files;
+}
+
+const b64decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function b64encode(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * The parts of a view (an api/view answer) that go in an export. An allow-list, so a field the mod adds later stays
+ * out until someone decides it's safe to send. Captured surroundings are cropped off: the shape of the land can
+ * locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner.
+ */
+export function exportView(view, { name = '', coords = false } = {}) {
+  let { size, blocks, palette, origin } = view;
+  if (view.inner) {
+    const [dx, dy, dz, ix, iy, iz] = view.inner;
+    const [sx, , sz] = size;
+    const from = new Uint16Array(b64decode(blocks).buffer);
+    const out = new Uint16Array(ix * iy * iz);
+    for (let y = 0, i = 0; y < iy; y++)
+      for (let z = 0; z < iz; z++, i += ix)
+        out.set(from.subarray(((y + dy) * sz + z + dz) * sx + dx, ((y + dy) * sz + z + dz) * sx + dx + ix), i);
+    // Surroundings also fill the build's own air; their palette entries come after the build's.
+    for (let i = 0; i < out.length; i++) if (out[i] >= view.terrainFrom) out[i] = 0;
+    size = [ix, iy, iz];
+    blocks = b64encode(new Uint8Array(out.buffer));
+    palette = palette.slice(0, view.terrainFrom);
+    origin = origin.map((v, k) => v + view.inner[k]);
+  }
+  const at = coords ? origin : [0, 0, 0];
+  const contents = {};
+  for (const [key, items] of Object.entries(view.contents || {})) {
+    const p = key.split(',').map((v, k) => v - origin[k]);
+    if (p.every((v, k) => v >= 0 && v < size[k])) contents[p.map((v, k) => v + at[k]).join(',')] = items;
+  }
+  const out = { type: 'file', id: 'export', name: String(name), source: 'file', origin: at, size, blocks, palette };
+  out.tex = view.tex;
+  if (Object.keys(contents).length) out.contents = contents;
+  for (const k of ['spawnRule', 'biomes', 'unknown']) if (view[k] != null) out[k] = view[k];
+  return out;
+}
+
+/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers. */
+export function texturesOf(view) {
+  const ids = new Set();
+  for (const e of view.palette) {
+    for (const q of e?.q || []) ids.add(view.tex[q[0]]?.id);
+    if (e?.f) ids.add(view.tex[e.f.t]?.id);
+  }
+  for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
+  ids.delete(undefined);
+  ids.delete('');
+  return [...ids];
+}
+
+/** A file name from the view's name, safe on Windows, macOS and Linux. */
+export const fileName = (name) =>
+  `${
+    String(name)
+      .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
+      .replace(/^[\s.]+|[\s.]+$/g, '')
+      .slice(0, 80) || 'Litescape build'
+  }.html`;
+
+const escHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function swap(html, from, to) {
+  if (!html.includes(from)) throw new Error(`index.html no longer has ${from}; update export.js`);
+  return html.replace(from, () => to);
+}
+
+async function gzip(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
+ * Runs in the exported page: unpacks the files and starts app.js. Kept to what every current browser does from
+ * file://: blob: module scripts, and classic workers (Chrome won't start a module worker from a blob: URL there).
+ */
+function boot(imports) {
+  const IMPORTS = new RegExp(imports, 'g');
+  const packed = Uint8Array.from(atob(document.getElementById('litescape-export').textContent), (c) => c.charCodeAt(0));
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  new Response(stream)
+    .json()
+    .then((x) => {
+      const blob = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      const urls = {};
+      const url = (f) => {
+        urls[f] ??= blob(
+          x.files[f].replace(IMPORTS, (m, rel) => m.replace(rel, url(new URL(rel, `http://x/${f}`).pathname.slice(1)))),
+        );
+        return urls[f];
+      };
+      for (const id in x.tex) x.tex[id] = `data:image/png;base64,${x.tex[id]}`;
+      globalThis.litescapeExport = {
+        ...x,
+        url,
+        worker: (f) => new Worker(blob(x.files[f].replace(/^export /gm, ''))),
+      };
+      return import(url('app.js'));
+    })
+    .catch((e) => console.error('Litescape export', e));
+}
+
+/**
+ * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
+ * has none. Returns { html, bytes, file, textures }.
+ */
+export async function buildPage({ read, readTex, view, name, notes = '', coords = false, version = '' }) {
+  const v = exportView(view, { name, coords });
+  const [files, html, css] = await Promise.all([sources(read), read('index.html'), read('style.css')]);
+  const ids = texturesOf(v);
+  const tex = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      const png = await readTex(id);
+      if (png) tex[id] = b64encode(png);
+    }),
+  );
+  const payload = {
+    files,
+    view: v,
+    state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
+    tex,
+    notes: String(notes || ''),
+    coords,
+  };
+  const packed = b64encode(await gzip(JSON.stringify(payload)));
+  if (css.includes('</style')) throw new Error('style.css has </style in it');
+  let page = swap(html, '<html lang="en">', '<html lang="en" class="exported">');
+  page = swap(
+    page,
+    '<title>Litescape</title>',
+    `<title>${escHtml(name ? `${name} · Litescape` : 'Litescape')}</title>`,
+  );
+  page = swap(page, '<link rel="stylesheet" href="style.css">', `<style>\n${css}</style>`);
+  page = swap(
+    page,
+    '<script type="module" src="app.js"></script>',
+    `<script type="text/plain" id="litescape-export">${packed}</script>\n  <script>(${boot})(${JSON.stringify(IMPORTS.source)});</script>`,
+  );
+  return {
+    html: page,
+    bytes: new TextEncoder().encode(page).length,
+    file: fileName(name),
+    textures: Object.keys(tex).length,
+  };
+}
+
+/** buildPage() for the viewer, which reads its files and textures from the page's own server. */
+const cache = new Map();
+export function exportFromViewer(view, opts) {
+  const get = (url, as) => {
+    if (!cache.has(url))
+      cache.set(
+        url,
+        fetch(url)
+          .then((r) => (r.ok ? r[as]() : as === 'text' ? Promise.reject(new Error(`${url}: ${r.status}`)) : null))
+          .catch((e) => {
+            cache.delete(url); // try again next time
+            throw e;
+          }),
+      );
+    return cache.get(url);
+  };
+  return buildPage({
+    ...opts,
+    view,
+    read: (f) => get(f, 'text'),
+    readTex: async (id) => {
+      const [ns, path] = id.split(':');
+      const buf = await get(`tex/${ns}/${path}`, 'arrayBuffer').catch(() => null);
+      return buf && new Uint8Array(buf);
+    },
+  });
+}

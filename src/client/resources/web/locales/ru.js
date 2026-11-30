@@ -756,4 +756,32 @@ export default {
     'В этой схеме больше 16 777 216 блоков — это предел, который может показать Litescape',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'В этой схеме больше 32 768 видов блоков — это предел, который может показать Litescape',
+  'Not available in an exported page': 'Недоступно на экспортированной странице',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    'Сделано в <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
+  'Checks only the blocks in this view.': 'Проверяет только блоки в этом виде.',
+  Untitled: 'Без названия',
+  'Building the file…': 'Создаём файл…',
+  'Too big to send. Export a smaller part of the build.':
+    'Слишком большой, чтобы отправить. Экспортируйте меньшую часть постройки.',
+  "Most chat apps and mail servers won't take a file this big.":
+    'Большинство мессенджеров и почтовых серверов не примут такой большой файл.',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    'Один файл, который открывается в любом браузере без Minecraft, Litescape и интернета. Отправьте его как удобно.',
+  'In the file': 'В файле',
+  'The blocks of {name}, its materials and what its containers hold':
+    'Блоки {name}, материалы и содержимое контейнеров',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    'Текстуры блоков постройки ({n}) из пакета ресурсов, с которым вы её смотрите. Это игровые текстуры Minecraft или пакета.',
+  'The Litescape viewer, to show it in 3D': 'Просмотрщик Litescape, чтобы показать её в 3D',
+  'World coordinates': 'Координаты в мире',
+  'Positions are where the build is in the world.': 'Позиции показывают, где постройка стоит в мире.',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    'Выкл.: позиции отсчитываются от угла постройки, поэтому файл не выдаёт, где она находится.',
+  'What the designer wrote for builders.': 'Что автор проекта написал для строителей.',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    'Никогда не попадает в файл: имена игроков, скины, кто помогал строить, автор схемы, имя и адрес сервера и местность вокруг постройки.',
+  'Web page saved': 'Веб-страница сохранена',
+  'Export as web page': 'Экспортировать как веб-страницу',
+  'Save file': 'Сохранить файл',
 };

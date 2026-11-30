@@ -3061,3 +3061,59 @@ details.more:not([open]) > summary {
     align-self: center;
   }
 }
+
+/* Export as web page */
+.export h3 {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.export .export-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.export .export-list li {
+  display: flex;
+  gap: 8px;
+}
+.export .export-list .i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ok);
+}
+.export .export-list b {
+  color: var(--text);
+  font-weight: 500;
+}
+.export .set-note {
+  margin: 10px 2px 0;
+}
+.confirm .export-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 16px;
+  color: var(--text);
+}
+.confirm .export-size.bad {
+  color: var(--state);
+}
+.export .export-size b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* An exported page has no Minecraft or server behind it, so what needs one isn't there. */
+.exported [data-no-export] {
+  display: none;
+}
+.foot-line a {
+  color: var(--accent);
+}

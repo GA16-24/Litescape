@@ -1,3 +1,4 @@
+import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
@@ -14,6 +15,11 @@ import * as THREE from './vendor/three.module.min.js';
 import { problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
+
+// Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
+const EXPORT = globalThis.litescapeExport || null;
+// An exported page starts workers from its packed copies of the files.
+const newWorker = (file, opts) => (EXPORT ? EXPORT.worker(file) : new Worker(file, opts));
 
 const $ = (id) => document.getElementById(id);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -56,6 +62,7 @@ const ICON = {
   folder:
     '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   download: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19h14"/></svg>',
+  page: '<svg class="i" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z"/><path d="M14 3.5v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg>',
   sparkle:
     '<svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7-5.6-1.9L10.1 9z"/></svg>',
   back: '<svg class="i" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg>',
@@ -310,13 +317,15 @@ const texCache = new Map(); // id -> Promise<HTMLImageElement|null>
 function loadImage(id) {
   if (!texCache.has(id)) {
     const [ns, path] = id.split(':');
+    const src = EXPORT ? EXPORT.tex[id] : `tex/${ns}/${path}`;
     texCache.set(
       id,
       new Promise((res) => {
+        if (!src) return res(null);
         const img = new Image();
         img.onload = () => res(img);
         img.onerror = () => res(null);
-        img.src = `tex/${ns}/${path}`;
+        img.src = src;
       }),
     );
   }
@@ -414,13 +423,19 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 async function api(path, opts) {
+  if (EXPORT) {
+    // The page's one view and its state; everything else needs Litescape in Minecraft.
+    const body = path === 'api/state' ? EXPORT.state : path.startsWith('api/view?') ? EXPORT.view : null;
+    if (!body) throw new Error(t('Not available in an exported page'));
+    return structuredClone(body); // open() adds its own fields to the view
+  }
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error ? t(body.error) : `${r.status} ${r.statusText}`);
   return body;
 }
 
-const worker = new Worker('mesher.js');
+const worker = newWorker('mesher.js');
 let meshSeq = 0;
 worker.onmessage = (e) => {
   if (e.data.seq !== meshSeq) return; // a newer request is on its way
@@ -504,7 +519,7 @@ function layerRange() {
 }
 
 // The build order of a big view takes seconds, so it's worked out off the page's thread.
-const orderWorker = new Worker('order.js', { type: 'module' });
+const orderWorker = newWorker('order.js', { type: 'module' });
 const orderJobs = new Map(); // job id -> the view it's for
 let orderSeq = 0;
 orderWorker.onmessage = (e) => {
@@ -553,6 +568,11 @@ async function openInNewWindow(desc) {
     });
 }
 
+function viewUrl(desc) {
+  const saved = desc.type === 'shared' && !isLive() ? `&server=${encodeURIComponent(viewServer())}` : '';
+  return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
+}
+
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
@@ -591,8 +611,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   const big = S.data && !changedView;
   showOverlay(loadingHtml(desc), big);
   try {
-    const saved = desc.type === 'shared' && !isLive() ? `&server=${encodeURIComponent(viewServer())}` : '';
-    const data = await api(`api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`);
+    const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
     const atlas = await buildAtlas(data.tex);
@@ -1173,7 +1192,7 @@ async function pollState() {
     renderAll();
   }
   if ($('settings').open && !readOnly) syncPhone(); // devices' last-seen times
-  setTimeout(pollState, 1000);
+  if (!EXPORT) setTimeout(pollState, 1000); // an exported page's state never changes
 }
 
 let reloadTimer = 0;
@@ -1442,11 +1461,13 @@ function renderNav() {
     return;
   }
   $('toggle-sidebar').classList.toggle('dot', requests().length > 0); // shows while the sidebar is closed
-  const h = a.app
-    ? filesNavHtml(a)
-    : isLive()
-      ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
-      : savedNoteHtml() + sharedNavHtml();
+  const h = EXPORT
+    ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: dims(EXPORT.view.size) })}</div>`
+    : a.app
+      ? filesNavHtml(a)
+      : isLive()
+        ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
+        : savedNoteHtml() + sharedNavHtml();
   if (h !== lastNav) {
     // re-rendering every poll would drop keyboard focus
     const focused = document.activeElement?.closest?.('#nav [data-desc]')?.dataset.desc;
@@ -1834,6 +1855,11 @@ document.addEventListener('mousedown', (e) => {
 
 function renderFoot() {
   const a = S.api;
+  if (EXPORT) {
+    $('foot').innerHTML =
+      `<div class="foot-line">${t('Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>', { url: SITE })}</div>`;
+    return;
+  }
   if (a?.app) {
     $('foot').innerHTML = '';
     return;
@@ -1879,7 +1905,8 @@ function renderTop() {
     a = S.api,
     data = S.data;
   let crumbs = '';
-  if (d && a) {
+  if (EXPORT) crumbs = `<strong>${esc(EXPORT.view.name)}</strong>`;
+  else if (d && a) {
     const group =
       d.type === 'shared'
         ? esc(serverInfo()?.name || t('Shared'))
@@ -1924,7 +1951,8 @@ function renderTop() {
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
   const has = !!data;
-  for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-shaders']) $(id).disabled = !has;
+  for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
+    $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
 }
 
@@ -1943,17 +1971,19 @@ function renderInspector() {
     return;
   }
   const scrollTop = el.scrollTop;
-  let h = readOnly
-    ? '' // no shader packs on a phone
-    : `<div class="tabs" role="tablist" aria-label="${t('Panel')}">${[
-        ['details', t('Details')],
-        ['shaders', t('Shaders')],
-      ]
-        .map(
-          ([k, l]) =>
-            `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
-        )
-        .join('')}</div>`;
+  // A phone and an exported page have no shader packs, so no tabs either.
+  let h =
+    readOnly || EXPORT
+      ? ''
+      : `<div class="tabs" role="tablist" aria-label="${t('Panel')}">${[
+          ['details', t('Details')],
+          ['shaders', t('Shaders')],
+        ]
+          .map(
+            ([k, l]) =>
+              `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
+          )
+          .join('')}</div>`;
   if (SH.tab === 'shaders' && !readOnly) {
     h += renderShaders();
     if (h !== lastInspector) {
@@ -2032,9 +2062,13 @@ function renderInspector() {
   const facts = [
     [t('Size'), dims(data.inner ? data.inner.slice(3) : data.size)],
     [t('Blocks'), fmt.format(data.nonAir)],
-    [t('Origin'), origin.join(', ')],
-    [t('Y levels'), t('{min} to {max}', { min: origin[1], max: origin[1] + height })],
   ];
+  // An export without world coordinates counts from 0, 0, 0, which says nothing worth a row.
+  if (!EXPORT || EXPORT.coords)
+    facts.push(
+      [t('Origin'), origin.join(', ')],
+      [t('Y levels'), t('{min} to {max}', { min: origin[1], max: origin[1] + height })],
+    );
   // For portal linking: Nether X and Z are the Overworld's ÷ 8, Y is the same. Placements and selections are in the player's dimension.
   const dim = sh ? sh.dim : a.app ? null : a.dim;
   if (dim === 'minecraft:overworld')
@@ -2073,10 +2107,11 @@ function renderInspector() {
   h += '</section>';
   const shared = sh || (pl?.sharedId && findShared(pl.sharedId));
   if (shared) h += notesHtml(shared);
+  if (EXPORT?.notes) h += notesHtml({ notes: EXPORT.notes });
   if (shared) h += partsHtml(shared);
   if (shared) h += surroundingsHtml(shared);
   h += spawnHtml(shared);
-  if (d.type === 'file') h += farmHtml(d, data);
+  if (d.type === 'file' && !EXPORT) h += farmHtml(d, data); // farm tests run on the Litescape app's test server
   if (shared?.manage && isLive()) h += accessHtml(shared);
   if (shared) h += contributorsHtml(shared, a.player);
 
@@ -2475,7 +2510,7 @@ function spawnHtml(sh) {
     <div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" id="spawn-marks" aria-checked="${S.spawn}" aria-label="${label}"></button></div>`;
   if (S.spawn) {
     h += `<p class="updated" style="margin:0 0 8px">${spawnText(S.data?.spawnRule)}</p>`;
-    h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
+    h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : EXPORT ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
     if (shaderOn())
       h += `<p class="updated" style="margin:0 0 8px">${t("The marks don't show while a shader pack is on.")}</p>`;
   }
@@ -3894,6 +3929,101 @@ $('rec-menu').addEventListener('click', (e) => {
   record(kind);
 });
 
+// ---------------------------------------------------------------- export as web page
+
+const EXP = { seq: 0, raw: null, page: null, error: '', coords: false, withNotes: false, notes: '' };
+
+const sizeText = (bytes) =>
+  new Intl.NumberFormat(lang, {
+    style: 'unit',
+    unit: bytes < 1e6 ? 'kilobyte' : 'megabyte',
+    maximumFractionDigits: bytes < 1e6 ? 0 : 1,
+  }).format(bytes / (bytes < 1e6 ? 1e3 : 1e6));
+
+/** Opens the export dialog and builds the file, so it can say what's in it and how big it is before it's saved. */
+function openExport() {
+  if (!S.data || EXPORT) return;
+  const pl = S.desc.type === 'placement' ? S.api.placements?.find((p) => p.id === S.desc.id) : null;
+  const shared = S.desc.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
+  Object.assign(EXP, { desc: S.desc, raw: null, coords: false, withNotes: false, notes: shared?.notes || '' });
+  $('export-dialog').returnValue = '';
+  $('export-dialog').showModal(); // Cancel comes first, so it has the focus
+  buildExport();
+}
+
+async function buildExport() {
+  const seq = ++EXP.seq;
+  EXP.page = null;
+  EXP.error = '';
+  renderExport();
+  try {
+    EXP.raw ||= await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
+    const page = await exportFromViewer(EXP.raw, {
+      name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
+      notes: EXP.withNotes ? EXP.notes : '',
+      coords: EXP.coords,
+      version: S.api.version,
+    });
+    if (seq === EXP.seq) EXP.page = page;
+  } catch (err) {
+    if (seq === EXP.seq) EXP.error = err.message;
+  }
+  if (seq === EXP.seq) renderExport();
+}
+
+function renderExport() {
+  const p = EXP.page;
+  const name = viewName(EXP.desc) || EXP.raw?.name || t('Untitled');
+  const row = (id, label, on, sub) =>
+    `<div class="set-row"><div class="set-text"><span id="${id}-l">${label}</span><p>${sub}</p></div><button type="button" class="switch" role="switch" id="${id}" aria-checked="${on}" aria-labelledby="${id}-l"></button></div>`;
+  let size;
+  if (EXP.error) size = `<p class="export-size bad" role="alert">${esc(EXP.error)}</p>`;
+  else if (!p) size = `<p class="export-size"><span class="spinner xs"></span>${t('Building the file…')}</p>`;
+  else
+    size = `<p class="export-size${p.bytes > WARN_BYTES ? ' bad' : ''}" role="status"><b>${esc(p.file)}</b> · ${sizeText(p.bytes)}${
+      p.bytes > MAX_BYTES
+        ? ` · ${t('Too big to send. Export a smaller part of the build.')}`
+        : p.bytes > WARN_BYTES
+          ? ` · ${t("Most chat apps and mail servers won't take a file this big.")}`
+          : ''
+    }</p>`;
+  const focused = document.activeElement?.id;
+  $('export-body').innerHTML =
+    `<p>${t('One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.')}</p>
+    <h3>${t('In the file')}</h3>
+    <ul class="export-list">
+      <li>${ICON.check}<span>${t('The blocks of {name}, its materials and what its containers hold', { name: `<b>${esc(name)}</b>` })}</span></li>
+      <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
+    </ul>
+    <div class="set-card">${row('export-coords', t('World coordinates'), EXP.coords, EXP.coords ? t('Positions are where the build is in the world.') : t("Off: positions count from the build's corner, so the file doesn't say where it is."))}${
+      EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : ''
+    }</div>
+    <p class="set-note">${t("Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.")}</p>
+    ${size}`;
+  $('export-save').disabled = !p || p.bytes > MAX_BYTES;
+  if (focused?.startsWith('export-')) $(focused)?.focus(); // the switch that was just flipped
+}
+
+$('export-body').addEventListener('click', (e) => {
+  const sw = e.target.closest('.switch');
+  if (!sw) return;
+  if (sw.id === 'export-coords') EXP.coords = !EXP.coords;
+  else EXP.withNotes = !EXP.withNotes;
+  buildExport();
+});
+$('export-dialog').addEventListener('close', () => {
+  EXP.seq++; // drop a build still on its way
+  const p = EXP.page;
+  if ($('export-dialog').returnValue !== 'save' || !p) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([p.html], { type: 'text/html' }));
+  a.download = p.file;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(t('Web page saved'), p.file);
+});
+
 function toggle(which, force) {
   const app = $('app');
   const cls = which === 'sidebar' ? 'no-sidebar' : 'no-inspector';
@@ -3909,6 +4039,7 @@ $('toggle-inspector').addEventListener('click', () => toggle('inspector'));
 $('act-refresh').addEventListener('click', () => S.desc && open(S.desc, { force: true }));
 $('act-fit').addEventListener('click', fit);
 $('act-shot').addEventListener('click', screenshot);
+$('act-export').addEventListener('click', openExport);
 $('act-shaders').addEventListener('click', () => setShaderEnabled(!SH.settings.enabled));
 $('open-palette').addEventListener('click', () => openPalette(''));
 
@@ -4084,12 +4215,14 @@ const SH = {
   tab: 'details',
 };
 let iris = null;
-try {
-  iris = new Iris($('gl-iris'));
-  if (!iris.supported) iris = null;
-} catch {
-  iris = null;
-}
+// Shader packs come from the player's game, so an exported page has none.
+if (!EXPORT)
+  try {
+    iris = new Iris($('gl-iris'));
+    if (!iris.supported) iris = null;
+  } catch {
+    iris = null;
+  }
 if (iris)
   iris.onLost = () => {
     SH.status = 'error';
@@ -4777,6 +4910,7 @@ const COMMANDS = () => {
     has && canCopyImage && { title: t('Copy screenshot'), key: `${SHIFT} S`, icon: ICON.copy, run: copyScreenshot },
     has && VIDEO && { title: t('Record video: turntable'), icon: ICON.video, run: () => record('turntable') },
     has && VIDEO && { title: t('Record video: build timelapse'), icon: ICON.video, run: () => record('timelapse') },
+    has && !EXPORT && { title: t('Export as web page'), icon: ICON.page, run: openExport },
     has && { title: t('Layers: show all'), key: 'L', icon: ICON.layers, run: () => setLayer('all') },
     has && { title: t('Layers: up to current layer'), icon: ICON.layers, run: () => setLayer('below') },
     has && { title: t('Layers: single layer'), icon: ICON.layers, run: () => setLayer('single') },
@@ -4807,7 +4941,7 @@ const COMMANDS = () => {
         icon: ICON.sparkle,
         run: () => setShaderEnabled(!SH.settings.enabled),
       },
-    has && !readOnly && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
+    has && !readOnly && !EXPORT && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
     ...(has && iris
       ? (SH.list?.packs || [])
           .filter((p) => p.id !== SH.settings.pack || !SH.settings.enabled)
@@ -5090,7 +5224,10 @@ const KEYS = [
       [t('Back or forward between views'), t('Side buttons')],
     ],
   ],
-];
+]
+  // An exported page has no shaders or build progress, so their keys do nothing there.
+  .map(([group, rows]) => [group, rows.filter(([, key]) => !EXPORT || !['V', 'G', '1', '2', '3'].includes(key))])
+  .filter(([, rows]) => rows.length);
 $('set-keys').innerHTML = KEYS.map(
   ([group, rows]) =>
     `<h3>${group}</h3><div class="set-card">${rows
@@ -5310,7 +5447,7 @@ document.addEventListener('keydown', (e) => {
     i: () => toggle('inspector'),
     l: () => setLayer({ all: 'below', below: 'single', single: 'order', order: 'all' }[S.layerMode]),
     g: () => S.status && toggleGhosts(),
-    v: () => setShaderEnabled(!SH.settings.enabled),
+    v: () => !EXPORT && setShaderEnabled(!SH.settings.enabled),
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
@@ -5426,7 +5563,7 @@ try {
   const hide = (panel) => sessionStorage.getItem(`litweb.${panel}`) === '0' || innerWidth <= 900;
   $('app').classList.toggle('no-sidebar', hide('sidebar'));
   $('app').classList.toggle('no-inspector', hide('inspector'));
-  if (sessionStorage.getItem('litweb.tab') === 'shaders') SH.tab = 'shaders';
+  if (sessionStorage.getItem('litweb.tab') === 'shaders' && !EXPORT) SH.tab = 'shaders';
   // The server comes from the address if it names one (a reload, or a window opened from another), else the last pick.
   const q = new URLSearchParams(location.search);
   S.server = q.has('server') ? q.get('server') || null : localStorage.getItem('litweb.server');

@@ -713,4 +713,32 @@ export default {
     'Este esquema tiene más de 16.777.216 bloques, el máximo que Litescape puede mostrar',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Este esquema tiene más de 32.768 tipos de bloques, el máximo que Litescape puede mostrar',
+  'Not available in an exported page': 'No disponible en una página exportada',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    'Hecho con <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
+  'Checks only the blocks in this view.': 'Solo revisa los bloques de esta vista.',
+  Untitled: 'Sin nombre',
+  'Building the file…': 'Creando el archivo…',
+  'Too big to send. Export a smaller part of the build.':
+    'Demasiado grande para enviarlo. Exporta una parte más pequeña de la construcción.',
+  "Most chat apps and mail servers won't take a file this big.":
+    'La mayoría de las apps de chat y servidores de correo no aceptan un archivo tan grande.',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    'Un archivo que se abre en cualquier navegador, sin Minecraft, Litescape ni internet. Envíalo como quieras.',
+  'In the file': 'En el archivo',
+  'The blocks of {name}, its materials and what its containers hold':
+    'Los bloques de {name}, sus materiales y lo que guardan sus contenedores',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    'Las texturas de bloques de la construcción ({n}), del paquete de recursos con el que la ves. Son texturas del juego, de Minecraft o del paquete.',
+  'The Litescape viewer, to show it in 3D': 'El visor de Litescape, para mostrarla en 3D',
+  'World coordinates': 'Coordenadas del mundo',
+  'Positions are where the build is in the world.': 'Las posiciones son las de la construcción en el mundo.',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    'Desactivado: las posiciones cuentan desde la esquina de la construcción, así que el archivo no dice dónde está.',
+  'What the designer wrote for builders.': 'Lo que el diseñador escribió para quienes construyen.',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    'Nunca en el archivo: nombres de jugadores, skins, quién ayudó a construirla, el autor del esquema, el nombre y la dirección del servidor, ni el terreno alrededor de la construcción.',
+  'Web page saved': 'Página web guardada',
+  'Export as web page': 'Exportar como página web',
+  'Save file': 'Guardar archivo',
 };

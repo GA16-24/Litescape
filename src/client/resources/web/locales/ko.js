@@ -700,4 +700,31 @@ export default {
     '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'Not available in an exported page': '내보낸 페이지에서는 쓸 수 없습니다',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    '<a href="{url}" target="_blank" rel="noopener">Litescape</a>로 만듦',
+  'Checks only the blocks in this view.': '이 보기의 블록만 확인합니다.',
+  Untitled: '이름 없음',
+  'Building the file…': '파일을 만드는 중…',
+  'Too big to send. Export a smaller part of the build.':
+    '너무 커서 보낼 수 없습니다. 건축물의 더 작은 부분을 내보내세요.',
+  "Most chat apps and mail servers won't take a file this big.":
+    '대부분의 채팅 앱과 메일 서버는 이렇게 큰 파일을 받지 않습니다.',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    '어떤 브라우저에서나 열리는 파일 하나입니다. Minecraft, Litescape, 인터넷이 필요 없습니다. 원하는 방법으로 보내세요.',
+  'In the file': '파일에 들어가는 것',
+  'The blocks of {name}, its materials and what its containers hold': '{name}의 블록, 재료, 보관함에 든 것',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    '건축물이 쓰는 블록 텍스처({n}개). 보고 있는 리소스 팩의 것이며, Minecraft나 팩의 게임 텍스처입니다.',
+  'The Litescape viewer, to show it in 3D': '3D로 보여 주는 Litescape 뷰어',
+  'World coordinates': '월드 좌표',
+  'Positions are where the build is in the world.': '위치는 건축물이 월드에 있는 곳입니다.',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    '끔: 위치를 건축물 모서리부터 세므로 파일로는 어디에 있는지 알 수 없습니다.',
+  'What the designer wrote for builders.': '디자이너가 건축하는 사람을 위해 쓴 내용.',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    '파일에 절대 들어가지 않는 것: 플레이어 이름, 스킨, 건축을 도운 사람, 설계도 제작자, 서버 이름과 주소, 건축물 주변 지형.',
+  'Web page saved': '웹 페이지를 저장했습니다',
+  'Export as web page': '웹 페이지로 내보내기',
+  'Save file': '파일 저장',
 };

@@ -688,4 +688,29 @@ export default {
     '此投影超过 16,777,216 个方块，这是 Litescape 能显示的上限',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超过 32,768 种方块，这是 Litescape 能显示的上限',
+  'Not available in an exported page': '导出的页面中不可用',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    '由 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 制作',
+  'Checks only the blocks in this view.': '只检查此视图中的方块。',
+  Untitled: '未命名',
+  'Building the file…': '正在生成文件…',
+  'Too big to send. Export a smaller part of the build.': '太大，无法发送。请导出建筑的一小部分。',
+  "Most chat apps and mail servers won't take a file this big.": '大多数聊天应用和邮件服务器不接收这么大的文件。',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    '一个文件，在任何浏览器中都能打开，不需要 Minecraft、Litescape 或网络。用你喜欢的方式发送。',
+  'In the file': '文件中包含',
+  'The blocks of {name}, its materials and what its containers hold': '{name} 的方块、材料和容器中的物品',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    '建筑用到的方块纹理（{n} 个），来自你正在使用的资源包。这些是 Minecraft 或该资源包的游戏纹理。',
+  'The Litescape viewer, to show it in 3D': 'Litescape 查看器，用于 3D 显示',
+  'World coordinates': '世界坐标',
+  'Positions are where the build is in the world.': '位置是建筑在世界中的位置。',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    '关闭：位置从建筑的角落开始计算，文件不会透露它在哪里。',
+  'What the designer wrote for builders.': '设计者写给建造者的说明。',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    '文件中绝不包含：玩家名称、皮肤、谁帮忙建造、投影的作者、服务器的名称和地址，以及建筑周围的地形。',
+  'Web page saved': '网页已保存',
+  'Export as web page': '导出为网页',
+  'Save file': '保存文件',
 };

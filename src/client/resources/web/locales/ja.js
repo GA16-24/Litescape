@@ -704,4 +704,31 @@ export default {
     'この設計図は 16,777,216 ブロックを超えています。Litescape が表示できる上限です',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
+  'Not available in an exported page': 'エクスポートしたページでは使えません',
+  'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
+    '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
+  'Checks only the blocks in this view.': 'このビューのブロックだけを調べます。',
+  Untitled: '無題',
+  'Building the file…': 'ファイルを作成中…',
+  'Too big to send. Export a smaller part of the build.':
+    '大きすぎて送れません。建築のもっと小さい部分をエクスポートしてください。',
+  "Most chat apps and mail servers won't take a file this big.":
+    'ほとんどのチャットアプリやメールサーバーは、これほど大きなファイルを受け付けません。',
+  'One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.':
+    'どのブラウザーでも開ける1つのファイルです。Minecraft、Litescape、インターネットは不要です。好きな方法で送れます。',
+  'In the file': 'ファイルの中身',
+  'The blocks of {name}, its materials and what its containers hold': '{name}のブロック、資材、コンテナの中身',
+  "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
+    '建築が使うブロックテクスチャ（{n}個）。表示中のリソースパックのもので、Minecraftまたはパックのゲームテクスチャです。',
+  'The Litescape viewer, to show it in 3D': '3Dで表示するLitescapeビューアー',
+  'World coordinates': 'ワールド座標',
+  'Positions are where the build is in the world.': '位置はワールド内での建築の場所です。',
+  "Off: positions count from the build's corner, so the file doesn't say where it is.":
+    'オフ：位置は建築の角から数えるので、ファイルから場所はわかりません。',
+  'What the designer wrote for builders.': 'デザイナーが建築する人向けに書いたこと。',
+  "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
+    'ファイルに入らないもの：プレイヤー名、スキン、建築を手伝った人、設計図の作成者、サーバーの名前とアドレス、建築の周りの地形。',
+  'Web page saved': 'Webページを保存しました',
+  'Export as web page': 'Webページとしてエクスポート',
+  'Save file': 'ファイルを保存',
 };
