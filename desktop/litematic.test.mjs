@@ -404,7 +404,7 @@ test('a Sponge schematic with a bad version, size, palette or block data is dama
     ['a side of 0', { Width: short(0) }],
     ['data cut short', { BlockData: varints([1]) }],
     ['an index the palette lacks', { BlockData: varints([1, 2]) }],
-    ['a varint past 5 bytes', { BlockData: Buffer.from([0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0]) }],
+    ['a varint past 3 bytes', { BlockData: Buffer.from([0x81, 0x80, 0x80, 0x80, 0x10, 0]) }],
     ['data as a string', { BlockData: 'nope' }],
     ['an index past the palette', { Palette: { 'minecraft:air': 0, 'minecraft:stone': 7 } }],
     ['a negative index', { Palette: { 'minecraft:air': 0, 'minecraft:stone': -1 } }],

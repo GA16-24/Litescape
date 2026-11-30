@@ -33,7 +33,7 @@ export function blockTable(dir) {
 export const SCHEMATIC = /\.(litematic|schem)$/i;
 
 /**
- * Every .litematic under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of
+ * Every schematic file under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of
  * `extra` (files the player opened) that still exists, so a file they just opened is never cut from the list.
  */
 export function schematicFiles(dirs, extra = []) {

@@ -361,8 +361,10 @@ function spongeOf(root) {
   let p = 0;
   for (let n = 0; n < total; n++) {
     let v = 0;
+    // An index is below the palette's length, which readNbt caps at 2 million, so 3 bytes (21 bits) always do; a
+    // longer one is damaged rather than cut down to some index that happens to exist.
     for (let shift = 0; ; shift += 7) {
-      if (p >= data.length || shift > 28) throw new Error(DAMAGED);
+      if (p >= data.length || shift > 14) throw new Error(DAMAGED);
       const b = data[p++];
       v |= (b & 0x7f) << shift;
       if (!(b & 0x80)) break;
