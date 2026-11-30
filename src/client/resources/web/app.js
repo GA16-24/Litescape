@@ -5239,7 +5239,10 @@ const KEYS = [
   ],
 ]
   // An exported page has no shaders or build progress, so their keys do nothing there.
-  .map(([group, rows]) => [group, rows.filter(([, key]) => !EXPORT || !['V', 'G', '1', '2', '3'].includes(key))])
+  .map(([group, rows]) => [
+    group,
+    rows.filter(([, ...keys]) => !EXPORT || !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
+  ])
   .filter(([, rows]) => rows.length);
 $('set-keys').innerHTML = KEYS.map(
   ([group, rows]) =>
