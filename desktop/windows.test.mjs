@@ -101,6 +101,16 @@ test('the viewer opens a view in a new window at its own address, and nothing el
   assert.equal(viewers().length, 3);
 });
 
+test('a ⌘/Ctrl-clicked view link opens a viewer window, any other link the browser', () => {
+  const [main] = viewers();
+  main.webContents.openHandler({ url: `${VIEWER}?server=a#/shared/three` });
+  const added = viewers().at(-1);
+  assert.equal(added.webContents.getURL(), `${VIEWER}?server=a#/shared/three`);
+  main.webContents.openHandler({ url: 'https://example.com/' });
+  assert.deepEqual(stub.opened, ['https://example.com/']);
+  added.close();
+});
+
 test(`at ${VIEWERS} viewer windows New Window turns off and the viewer is told no`, async () => {
   const [main] = viewers();
   assert.equal(await stub.handlers['open-window'](fromPage(main), ''), true);
@@ -146,6 +156,13 @@ test('only the main window saves its bounds; when it closes, the oldest other wi
   stub.focused = null;
   app.emit('second-instance');
   assert.equal(stub.focused, third);
+});
+
+test('a second launch with every viewer window closed opens one', () => {
+  viewers()[0].close();
+  assert.equal(viewers().length, 0);
+  app.emit('second-instance');
+  assert.equal(viewers().length, 1);
 });
 
 test('a window closing while the app quits does not take over and save its bounds', () => {

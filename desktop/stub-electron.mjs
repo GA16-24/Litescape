@@ -14,7 +14,9 @@ class Contents extends EventEmitter {
     this.url = url;
     return Promise.resolve();
   };
-  setWindowOpenHandler() {}
+  setWindowOpenHandler(fn) {
+    this.openHandler = fn;
+  }
   insertCSS() {}
   send() {}
   reload() {}
@@ -79,6 +81,7 @@ class App extends EventEmitter {
   getPreferredSystemLanguages = () => ['en'];
   requestSingleInstanceLock = () => true;
   whenReady = () => Promise.resolve();
+  isReady = () => true;
   setAsDefaultProtocolClient() {}
   setAppUserModelId() {}
   focus() {}

@@ -123,7 +123,9 @@ let win = null;
 const viewers = new Map();
 let quitting = false;
 function show() {
-  if (!win || win.isDestroyed()) return;
+  // Every viewer window was closed while Farm Test or Settings kept the app open: open one. Not before ready or mid-quit.
+  if (!win) return void (app.isReady() && !quitting && openViewer());
+  if (win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -356,8 +358,11 @@ function openServer() {
 let settingsWin = null;
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+  // A child of the viewer window it was opened from, so closing another viewer window doesn't take it along.
+  const focused = BrowserWindow.getFocusedWindow();
+  const parent = viewers.has(focused) ? focused : win;
   settingsWin = new BrowserWindow({
-    ...(win && { parent: win }),
+    ...(parent && { parent }),
     width: 600,
     height: 460,
     title: t('Settings'),
@@ -560,7 +565,7 @@ function setupMenu() {
         : [
             SEP,
             ...[...viewers.keys()].map((w) => ({
-              label: w.getTitle(),
+              label: w.getTitle().replaceAll('&', '&&'), // a lone & would underline the next letter
               click: () => {
                 if (w.isDestroyed()) return;
                 if (w.isMinimized()) w.restore();

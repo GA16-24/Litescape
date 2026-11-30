@@ -524,7 +524,7 @@ const popKey = (e) => canPopOut && (isMac ? e.metaKey : e.ctrlKey);
 async function openInNewWindow(desc) {
   if (!(await window.litescape.openWindow(hashOf(desc))))
     toast(t("Can't open another window"), t('Close one first. Each window draws its build on the graphics card.'), {
-      icon: ICON.alert,
+      error: true,
     });
 }
 
