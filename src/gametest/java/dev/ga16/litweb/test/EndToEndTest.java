@@ -907,6 +907,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		String id2 = again.get("url").getAsString().replaceAll(".*\\?pair=([0-9a-f]+)\\..*", "$1");
 		for (int i = 0; i < 10; i++) raw(ctx, addr, port2, "GET", "/api/state", host2, null, "litescape=" + id2 + ".guess" + i);
 		JsonObject locked = json(call(ctx, "GET", "/api/phone"));
+		// The tenth reply goes out before access turns off, so give it a moment.
+		for (int i = 0; i < 40 && locked.get("on").getAsBoolean(); i++, ctx.waitTicks(5)) locked = json(call(ctx, "GET", "/api/phone"));
 		attack(!locked.get("on").getAsBoolean() && "guesses".equals(locked.get("stopped").getAsString()), "ten wrong guesses turn phone access off: " + locked);
 		attack(raw(ctx, addr, port2, "GET", "/api/state", host2, null, null).code == -1, "and the listener is closed");
 		attack(!Files.exists(FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on")), "turning off forgets keep on");

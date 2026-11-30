@@ -70,7 +70,6 @@ public final class Phone {
 			});
 			server.setExecutor(pool);
 			server.createContext("/", WebServer::handle);
-			server.start();
 			byte[] secret = new byte[32];
 			RANDOM.nextBytes(secret);
 			byte[] id = new byte[4];
@@ -78,6 +77,7 @@ public final class Phone {
 			String host = addr.getHostAddress() + ":" + server.getAddress().getPort();
 			session = new Session(server, pool, host, HexFormat.of().formatHex(id),
 				Base64.getUrlEncoder().withoutPadding().encode(secret), new ConcurrentHashMap<>(), new AtomicInteger());
+			server.start();
 			LitWeb.LOG.info("Phone access on at http://{}/", host); // never the secret
 		}
 		stopped = null;
@@ -87,9 +87,9 @@ public final class Phone {
 
 	/** Turns access off at once. why: null when the player did it, else the reason Settings shows. */
 	static synchronized void off(@Nullable String why) {
-		stop();
 		stopped = why;
 		keep(false);
+		stop();
 	}
 
 	/** Closes the listener and forgets the secret, but keeps "keep on" for the next start. */
@@ -98,8 +98,8 @@ public final class Phone {
 		if (s == null) return;
 		session = null;
 		s.server.stop(0);
-		s.pool.shutdownNow();
 		LitWeb.LOG.info("Phone access off");
+		s.pool.shutdownNow(); // last: after a lockout this interrupts the thread running it
 	}
 
 	/** On at startup if the player chose to keep it on; it pairs with a new secret, so phones scan again. */
@@ -121,7 +121,7 @@ public final class Phone {
 	}
 
 	/** For Settings on the computer only: whether it's on, the pairing link and the devices that used it. */
-	static JsonObject json() {
+	static synchronized JsonObject json() {
 		Session s = session;
 		JsonObject o = new JsonObject();
 		o.addProperty("on", s != null);
@@ -182,8 +182,8 @@ public final class Phone {
 			return false;
 		}
 		// Only the page's own files, textures and the read routes; anything added later stays off until listed here.
-		boolean page = path.equals("/") || path.startsWith("/tex/") || !path.contains("..") && WebServer.class.getResource("/web" + path) != null;
-		if (!page && !READ.contains(path)) return deny(ex, 403, "A paired device can only look");
+		boolean page = READ.contains(path) || path.equals("/") || path.startsWith("/tex/") || !path.contains("..") && WebServer.class.getResource("/web" + path) != null;
+		if (!page) return deny(ex, 403, "A paired device can only look");
 		s.devices.put(from.getHostAddress(), System.currentTimeMillis());
 		if (fromLink) {
 			// The secret moves from the link to a cookie that page scripts can't read, and leaves the address bar.
@@ -236,7 +236,8 @@ public final class Phone {
 			// no default route; look at the interfaces
 		}
 		try {
-			for (NetworkInterface n : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
+			var all = NetworkInterface.getNetworkInterfaces(); // null when the computer has none
+			if (all != null) for (NetworkInterface n : java.util.Collections.list(all)) {
 				if (!lan(n)) continue;
 				for (InetAddress a : java.util.Collections.list(n.getInetAddresses()))
 					if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a;
