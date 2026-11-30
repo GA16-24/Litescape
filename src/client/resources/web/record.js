@@ -79,7 +79,7 @@ export function recordCanvas(canvas, type) {
      */
     async frame(draw) {
       if (error) throw error;
-      const start = await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
       draw();
       const from = performance.now();
       rec.resume();
@@ -90,9 +90,9 @@ export function recordCanvas(canvas, type) {
         f.close();
         await new Promise((r) => setTimeout(r, (frames * 1000) / FPS - live - (performance.now() - from)));
       } else {
-        // The canvas reaches the stream when the page paints, so this runs whole animation frames from `start`
+        // The canvas reaches the stream when the page paints, so this runs whole animation frames from resuming
         track.requestFrame();
-        for (let now = start; now - start < 1000 / FPS - 2; ) now = await new Promise(requestAnimationFrame);
+        for (let now = from; now - from < 1000 / FPS - 2; ) now = await new Promise(requestAnimationFrame);
       }
       live += Math.min(performance.now() - from, 2000 / FPS); // a hidden tab's slow timer doesn't rush the rest
       if (rec.state === 'recording') rec.pause();
