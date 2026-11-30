@@ -1611,6 +1611,42 @@ a.ready.portal:focus-visible {
   }
 }
 
+/* Fingers need a 24×24 target (WCAG 2.2 target size). Compact controls keep their look and get an invisible hit area. */
+@media (pointer: coarse) {
+  .row-action,
+  button.chip,
+  .link,
+  .switch,
+  .opt-reset,
+  details.more > summary {
+    position: relative;
+  }
+  .row-action::before,
+  button.chip::before,
+  .link::before,
+  .switch::before,
+  .opt-reset::before,
+  details.more > summary::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+  .chips {
+    padding-block: 1px; /* room for the chips' hit areas inside its overflow clip */
+  }
+  input[type="range"] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .palette-input input {
+    align-self: stretch;
+  }
+}
+
 @media (max-width: 700px) {
   .settings[open] {
     grid-template: "head" 48px "nav" auto "body" 1fr / 1fr;
