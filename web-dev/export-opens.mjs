@@ -38,8 +38,13 @@ export async function fixturePage(opts = {}) {
 }
 
 async function check(name, browserType, executablePath) {
-  // Headless Firefox on a GPU-less Linux runner turns WebGL off unless told otherwise.
-  const browser = await browserType.launch({ executablePath, firefoxUserPrefs: { 'webgl.force-enabled': true } });
+  // Headless Firefox on Linux has no GL at all, so under a virtual display (CI runs xvfb-run) it opens a window and
+  // uses Mesa's software GL, which it would otherwise refuse.
+  const browser = await browserType.launch({
+    executablePath,
+    headless: !(name === 'firefox' && process.platform === 'linux' && process.env.DISPLAY),
+    firefoxUserPrefs: { 'webgl.force-enabled': true },
+  });
   const problems = [];
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {

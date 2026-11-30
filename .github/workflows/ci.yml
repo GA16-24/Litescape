@@ -148,10 +148,11 @@ jobs:
         run: |
           npm ci --prefix web-dev
           web-dev/node_modules/.bin/playwright-core install --with-deps chromium firefox webkit
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
       - name: An exported web page opens from disk in Chromium, Firefox and WebKit
         if: ${{ !cancelled() }}
         timeout-minutes: 5
-        run: node web-dev/export-opens.mjs chromium firefox webkit
+        run: xvfb-run -a node web-dev/export-opens.mjs chromium firefox webkit
 
   secrets:
     name: Secret scan (full history)
