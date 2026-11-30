@@ -4,6 +4,7 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { pageTitle, pretty } from './names.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
+import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -64,6 +65,8 @@ const ICON = {
     '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   fit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>',
+  video:
+    '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></svg>',
   camera:
     '<svg class="i" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>',
   layers:
@@ -265,6 +268,7 @@ controls.addEventListener('change', () => {
 });
 function frame(now) {
   requestAnimationFrame(frame);
+  if (take) return; // the take draws its own frames
   controls.update();
   const shaded = shaderOn();
   if ($('gl-iris').hidden === shaded) syncShaderView(); // e.g. the loading overlay just went away
@@ -439,6 +443,7 @@ worker.onmessage = (e) => {
   }
   focusBlock();
   hideOverlayIfLoaded();
+  if (!meshQueued) for (const done of meshWaits.splice(0)) done();
 };
 
 let meshQueued = false;
@@ -1614,7 +1619,7 @@ function renderTop() {
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
   const has = !!data;
-  for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-shaders']) $(id).disabled = !has;
+  for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-shaders']) $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
 }
 
@@ -3402,6 +3407,145 @@ function keepLayout(key, value) {
   } catch {}
 }
 
+// ---- video: a turntable or a build timelapse of the 3D view, never the panels around it
+
+const VIDEO = videoType(); // '' where this browser can't record a canvas, and the commands stay hidden
+let take = null; // the video being recorded: { cancelled }
+const meshWaits = []; // called once the mesh shows the view as it is now
+const nextMesh = () => new Promise((r) => meshWaits.push(r));
+$('act-record').hidden = !VIDEO;
+
+/** Records a turntable (one turn around the build) or a timelapse of Order mode's stages, then downloads it. */
+async function record(kind) {
+  if (!S.data || take || !VIDEO) return;
+  const data = S.data,
+    shaded = shaderOn();
+  const was = {
+    pos: camera.position.clone(),
+    at: controls.target.clone(),
+    mode: S.layerMode,
+    y: S.layerY,
+    step: S.step,
+  };
+  const me = { cancelled: false };
+  take = me;
+  const back = document.activeElement;
+  const held = [$('sidebar'), $('inspector'), $('layers'), document.querySelector('.topbar'), canvas];
+  for (const el of held) el.inert = true;
+  hideHover();
+  $('stage').classList.add('recording');
+  $('rec').hidden = false;
+  $('rec-cancel').focus();
+  const label = (text, p) => {
+    $('rec-label').textContent = text;
+    $('rec-bar').setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    $('rec-bar').firstElementChild.style.width = `${p * 100}%`;
+  };
+  const stale = () => S.data !== data || shaderOn() !== shaded;
+  const changed = () => new Error(t('The view changed, so the recording stopped.'));
+  const title = kind === 'turntable' ? t('Recording turntable') : t('Recording build timelapse');
+  let video = null;
+  try {
+    if (kind === 'timelapse') {
+      setLayer('order');
+      label(t('Working out the build order…'), 0);
+      while (!steps()) {
+        await new Promise(requestAnimationFrame);
+        if (me.cancelled) return;
+        if (stale()) throw changed();
+      }
+    }
+    label(title, 0);
+    const shots = kind === 'timelapse' ? timelapse(steps().values.length) : [[-1, TURN_FRAMES]];
+    const total = shots.reduce((n, [, f]) => n + f, 0);
+    if (!shaded) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(WIDTH, HEIGHT, false);
+    }
+    camera.clearViewOffset(); // the video is centred on the whole frame, like a screenshot
+    camera.aspect = WIDTH / HEIGHT;
+    camera.updateProjectionMatrix();
+    video = recordCanvas(shaded ? $('gl-iris') : canvas, VIDEO);
+    const off = was.pos.clone().sub(was.at).toArray();
+    const t0 = performance.now();
+    let i = 0;
+    for (const [step, frames] of shots) {
+      if (step >= 0) {
+        setStep(step);
+        await nextMesh();
+      }
+      for (let f = 0; f < frames && !video.full; f++, i++) {
+        if (me.cancelled) return;
+        if (stale()) throw changed();
+        if (kind === 'turntable') camera.position.fromArray(turnOffset(off, i)).add(was.at);
+        camera.lookAt(was.at);
+        const now = t0 + (i * 1000) / FPS;
+        await video.frame(() => (shaded ? renderIris(now, [WIDTH, HEIGHT]) : renderer.render(scene, camera)));
+        label(title, (i + 1) / total);
+      }
+    }
+    const cut = video.full;
+    const blob = await video.stop();
+    video = null;
+    const name = (S.data.name || findShared(S.desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
+    const file = `${name}-${kind}.${blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // the desktop app's Save dialog reads it later
+    toast(t('Video saved'), cut ? `${file} · ${t('Cut short at the size limit')}` : file);
+  } catch (e) {
+    toast(t("Couldn't record the video"), e?.message || String(e), { error: true });
+  } finally {
+    video?.cancel();
+    take = null;
+    for (const el of held) el.inert = false;
+    $('stage').classList.remove('recording');
+    $('rec').hidden = true;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if (S.data === data) {
+      camera.position.copy(was.pos);
+      controls.target.copy(was.at);
+    }
+    if (S.data === data && kind === 'timelapse') {
+      Object.assign(S, { layerMode: was.mode, layerY: was.y, step: was.step });
+      renderLayers();
+      remesh();
+    }
+    resize();
+    controls.update();
+    back?.focus?.();
+  }
+}
+
+$('rec-cancel').addEventListener('click', () => {
+  if (take) take.cancelled = true;
+});
+$('rec-menu').addEventListener('toggle', (e) => {
+  if (e.newState !== 'open') return;
+  const r = $('act-record').getBoundingClientRect(),
+    m = $('rec-menu');
+  m.style.top = `${r.bottom + 6}px`;
+  m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+  m.querySelector('button').focus();
+});
+$('rec-menu').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...$('rec-menu').querySelectorAll('button')];
+  items[
+    (items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  ].focus();
+});
+$('rec-menu').addEventListener('click', (e) => {
+  const kind = e.target.closest('[data-record]')?.dataset.record;
+  if (!kind) return;
+  $('rec-menu').hidePopover();
+  $('act-record').focus();
+  record(kind);
+});
+
 function toggle(which, force) {
   const app = $('app');
   const cls = which === 'sidebar' ? 'no-sidebar' : 'no-inspector';
@@ -3618,13 +3762,16 @@ function shaderOn() {
 }
 const packName = (id) => SH.list?.packs.find((p) => p.id === id)?.name || String(id || '').replace(/\.zip$/i, '');
 
-function renderIris(now) {
+/** Draws the shader view at the stage's size, or at `size` ([w, h]) for a video. */
+function renderIris(now, size) {
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
   const c = $('gl-iris');
   const scale = Math.min(devicePixelRatio, 1.5) * SH.settings.scale; // heavy packs at full retina resolution are too slow
-  const W = Math.max(1, Math.round((r.width - inset) * scale)), // the card covers the rest
-    H = Math.max(1, Math.round(r.height * scale));
+  const [W, H] = size || [
+    Math.max(1, Math.round((r.width - inset) * scale)), // the card covers the rest
+    Math.max(1, Math.round(r.height * scale)),
+  ];
   if (c.width !== W || c.height !== H) {
     c.width = W;
     c.height = H;
@@ -4283,6 +4430,8 @@ const COMMANDS = () => {
     has && { title: t('Fit to view'), key: 'F', icon: ICON.fit, run: fit },
     has && { title: t('Reload view'), key: 'R', icon: ICON.retry, run: () => open(S.desc, { force: true }) },
     has && { title: t('Save screenshot'), key: 'S', icon: ICON.camera, run: screenshot },
+    has && VIDEO && { title: t('Record video: turntable'), icon: ICON.video, run: () => record('turntable') },
+    has && VIDEO && { title: t('Record video: build timelapse'), icon: ICON.video, run: () => record('timelapse') },
     has && { title: t('Layers: show all'), key: 'L', icon: ICON.layers, run: () => setLayer('all') },
     has && { title: t('Layers: up to current layer'), icon: ICON.layers, run: () => setLayer('below') },
     has && { title: t('Layers: single layer'), icon: ICON.layers, run: () => setLayer('single') },
@@ -4662,6 +4811,11 @@ $('set-shaders').addEventListener('click', () => {
 // ---------------------------------------------------------------- keyboard
 
 document.addEventListener('keydown', (e) => {
+  if (take) {
+    // Keys would change the view mid-take; Esc cancels it
+    if (e.key === 'Escape') take.cancelled = true;
+    return;
+  }
   if (document.querySelector('dialog[open]')) return; // any open dialog owns the keyboard; Esc still closes it natively
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = shortcutKey(e);

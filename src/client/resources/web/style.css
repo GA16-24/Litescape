@@ -2878,3 +2878,62 @@ details.more:not([open]) > summary {
   color: var(--accent-text);
   background: var(--accent-soft);
 }
+
+/* ---------- video recording ---------- */
+.rec-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 280px;
+  padding: 4px;
+  border: 0;
+  color: var(--text);
+  background: var(--raised);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.rec-menu:popover-open {
+  animation: pop 0.12s ease;
+}
+.icon-btn:has(+ .rec-menu:popover-open) {
+  color: var(--text);
+  background: var(--active);
+}
+.rec-menu .pal-item:hover,
+.rec-menu .pal-item:focus-visible {
+  background: var(--active);
+}
+.rec-pill {
+  padding: 0 4px 0 12px;
+  height: 34px;
+}
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: pulse 2s ease-in-out infinite;
+}
+.rec-bar {
+  width: 96px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--active);
+  overflow: hidden;
+}
+.rec-bar > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+}
+/* The take is drawn at a fixed size; letterbox it in the part of the stage the details card doesn't cover. */
+.stage.recording canvas {
+  object-fit: contain;
+}
+.stage.recording #gl {
+  width: calc(100% - var(--inset, 0px));
+}
+.stage.recording .hint {
+  display: none;
+}
