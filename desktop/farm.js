@@ -59,6 +59,8 @@ export const originOf = (size) => [0, Math.max(-64, Math.min(64, 320 - size[1]))
 
 // Blocks renamed since 1.13 (the DataFixer's renames, only those whose old id no longer exists).
 const RENAMED = {
+  'minecraft:sign': 'minecraft:oak_sign', // 1.14
+  'minecraft:wall_sign': 'minecraft:oak_wall_sign', // 1.14
   'minecraft:grass_path': 'minecraft:dirt_path', // 1.17
   'minecraft:grass': 'minecraft:short_grass', // 1.20.3
   'minecraft:chain': 'minecraft:iron_chain', // 1.21.9
@@ -82,8 +84,7 @@ function closest(table, st) {
     byBlock.set(table, m);
   }
   const blocks = byBlock.get(table);
-  let n = blockId(st);
-  if (!blocks.has(n)) n = RENAMED[n];
+  const n = RENAMED[blockId(st)] ?? blockId(st);
   const states = blocks.get(n);
   if (!states) return null;
   const want = { ...(st.properties ?? st.Properties) };

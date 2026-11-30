@@ -39,7 +39,7 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     tex: [{ id: 'minecraft:block/stone' }],
     states: Object.fromEntries(
       keys.map((k) => {
-        const [n, p = ''] = k.slice(0, k.length - k.endsWith(']')).split('[');
+        const [n, p = ''] = k.replace(']', '').split('[');
         return [k, n === 'minecraft:air' ? { n, p, air: true } : { n, p, air: false, q: [[0, 1]] }];
       }),
     ),
@@ -84,6 +84,9 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
       ['minecraft:cobblestone_wall', 'east=low,north=none,south=none,up=true,waterlogged=false,west=none', 1],
     ],
   );
+  // A table saved before the mod listed defaults: a missing property still lands on false.
+  delete table.defaults;
+  assert.equal(viewOf(s, table, 'f1').palette[3].p, 'distance=1,persistent=true,waterlogged=false');
 });
 
 test('a farm test that ends gets one notification naming the farm, shown only in the background', () => {
