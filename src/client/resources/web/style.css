@@ -2936,6 +2936,7 @@ details.more:not([open]) > summary {
 .stage.recording #gl {
   width: calc(100% - var(--inset, 0px));
 }
-.stage.recording .hint {
+/* They would sit still while the take moves the camera */
+.stage.recording :is(.hint, .compass, .farm-tags) {
   display: none;
 }

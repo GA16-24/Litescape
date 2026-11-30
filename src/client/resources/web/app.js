@@ -445,7 +445,7 @@ worker.onmessage = (e) => {
   }
   focusBlock();
   hideOverlayIfLoaded();
-  if (!meshQueued) for (const done of meshWaits.splice(0)) done();
+  if (!meshQueued) meshesShown++;
 };
 
 let meshQueued = false;
@@ -3412,14 +3412,13 @@ function keepLayout(key, value) {
 // ---- video: a turntable or a build timelapse of the 3D view, never the panels around it
 
 const VIDEO = videoType(); // '' where this browser can't record a canvas, and the commands stay hidden
-const meshWaits = []; // called once the mesh shows the view as it is now
-const nextMesh = () => new Promise((r) => meshWaits.push(r));
+let meshesShown = 0; // counts meshes that show the view as it was when they arrived
 $('act-record').hidden = !VIDEO || !HTMLElement.prototype.showPopover; // the palette still has the commands
 
 /** Records a turntable (one turn around the build) or a timelapse of Order mode's stages, then downloads it. */
 async function record(kind) {
   if (!S.data || take || !VIDEO) return;
-  const data = S.data,
+  const { data, desc } = S,
     shaded = shaderOn();
   const was = {
     pos: camera.position.clone(),
@@ -3445,16 +3444,21 @@ async function record(kind) {
   const stale = () => S.data !== data || shaderOn() !== shaded;
   const changed = () => new Error(t('The view changed, so the recording stopped.'));
   const title = kind === 'turntable' ? t('Recording turntable') : t('Recording build timelapse');
+  // Waits a frame at a time until ready(); false once the take is cancelled. Throws if the view changes meanwhile.
+  const until = async (ready) => {
+    while (!ready()) {
+      await new Promise(requestAnimationFrame);
+      if (me.cancelled) return false;
+      if (stale()) throw changed();
+    }
+    return true;
+  };
   let video = null;
   try {
     if (kind === 'timelapse') {
       setLayer('order');
       label(t('Working out the build order…'), 0);
-      while (!steps()) {
-        await new Promise(requestAnimationFrame);
-        if (me.cancelled) return;
-        if (stale()) throw changed();
-      }
+      if (!(await until(() => steps()))) return;
     }
     label(title, 0);
     const shots = kind === 'timelapse' ? timelapse(steps().values.length) : [[-1, TURN_FRAMES]];
@@ -3473,8 +3477,9 @@ async function record(kind) {
     for (const [step, frames] of shots) {
       if (video.full) break;
       if (step >= 0) {
+        const shown = meshesShown;
         setStep(step);
-        await nextMesh();
+        if (!(await until(() => meshesShown > shown))) return;
       }
       for (let f = 0; f < frames && !video.full; f++, i++) {
         if (me.cancelled) return;
@@ -3489,7 +3494,7 @@ async function record(kind) {
     const cut = video.full;
     const blob = await video.stop();
     video = null;
-    const name = (S.data.name || findShared(S.desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
+    const name = (data.name || findShared(desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
     const file = `${name}-${kind}.${blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
