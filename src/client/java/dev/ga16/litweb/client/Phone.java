@@ -148,9 +148,9 @@ public final class Phone {
 
 	/**
 	 * Checks a request from a phone listener. Returns true when it may go on to the normal handler; otherwise the
-	 * response has been sent. pair: the secret from the QR link's query, only read on the page itself.
+	 * response has been sent. The secret comes from the QR link's ?pair= on the page itself, else from the cookie.
 	 */
-	static boolean admit(HttpExchange ex, String path, @Nullable String pair) throws IOException {
+	static boolean admit(HttpExchange ex, String path) throws IOException {
 		Session s = session;
 		// A listener that was just turned off can still be finishing a request.
 		if (s == null || ex.getHttpContext().getServer() != s.server) return deny(ex, 403, "Phone access is off");
@@ -160,21 +160,30 @@ public final class Phone {
 		// Blocks DNS rebinding (Host) and cross-site requests (Origin), as on the computer's own listener.
 		if (!s.host.equals(ex.getRequestHeaders().getFirst("Host")) || origin != null && !origin.equals("http://" + s.host))
 			return deny(ex, 403, "Forbidden");
-		boolean fromLink = pair != null && path.equals("/");
+		if (!ex.getRequestMethod().equals("GET")) return deny(ex, 403, "A paired device can only look");
+		String pair = null;
+		if (path.equals("/")) try {
+			pair = WebServer.query(ex.getRequestURI().getRawQuery()).get("pair");
+		} catch (IllegalArgumentException e) {
+			// a malformed query is no pairing
+		}
+		boolean fromLink = pair != null;
 		String given = fromLink ? pair : cookie(ex.getRequestHeaders().getFirst("Cookie"));
 		int dot = given == null ? -1 : given.indexOf('.');
 		if (dot < 0 || !given.substring(0, dot).equals(s.id)) return deny(ex, 401, "Scan the QR code in Litescape's Settings on your computer");
 		if (!MessageDigest.isEqual(given.substring(dot + 1).getBytes(StandardCharsets.US_ASCII), s.secret)) {
 			int n = s.wrong.incrementAndGet();
 			deny(ex, 403, "Wrong pairing code");
-			if (n >= MAX_WRONG) {
+			if (n >= MAX_WRONG) synchronized (Phone.class) {
+				if (session != s) return false;
 				LitWeb.LOG.warn("Phone access turned off after {} wrong pairing codes, the last from {}", n, from.getHostAddress());
-				synchronized (Phone.class) {
-					if (session == s) off("guesses");
-				}
+				off("guesses");
 			}
 			return false;
 		}
+		// Only the page's own files, textures and the read routes; anything added later stays off until listed here.
+		boolean page = path.equals("/") || path.startsWith("/tex/") || !path.contains("..") && WebServer.class.getResource("/web" + path) != null;
+		if (!page && !READ.contains(path)) return deny(ex, 403, "A paired device can only look");
 		s.devices.put(from.getHostAddress(), System.currentTimeMillis());
 		if (fromLink) {
 			// The secret moves from the link to a cookie that page scripts can't read, and leaves the address bar.
@@ -185,8 +194,6 @@ public final class Phone {
 			ex.sendResponseHeaders(303, -1);
 			return false;
 		}
-		if (!ex.getRequestMethod().equals("GET") || path.startsWith("/api/") && !READ.contains(path))
-			return deny(ex, 403, "A paired device can only look");
 		return true;
 	}
 
@@ -220,15 +227,17 @@ public final class Phone {
 	public static @Nullable InetAddress lanAddress() {
 		// Connecting a UDP socket sends nothing; it only picks the route.
 		try (DatagramSocket probe = new DatagramSocket()) {
-			probe.connect(InetAddress.getByAddress(new byte[] {8, 8, 8, 8}), 53);
+			// The SocketAddress overload throws IOException; the other one throws UncheckedIOException with no route.
+			probe.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[] {8, 8, 8, 8}), 53));
 			InetAddress a = probe.getLocalAddress();
-			if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a;
+			// A full-tunnel VPN owns the default route with a private address too; a phone on Wi-Fi can't reach that.
+			if (a instanceof Inet4Address && a.isSiteLocalAddress() && lan(NetworkInterface.getByInetAddress(a))) return a;
 		} catch (IOException e) {
 			// no default route; look at the interfaces
 		}
 		try {
 			for (NetworkInterface n : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
-				if (!n.isUp() || n.isLoopback() || n.isVirtual() || n.isPointToPoint()) continue;
+				if (!lan(n)) continue;
 				for (InetAddress a : java.util.Collections.list(n.getInetAddresses()))
 					if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a;
 			}
@@ -236,6 +245,11 @@ public final class Phone {
 			LitWeb.LOG.debug("Could not list network interfaces", e);
 		}
 		return null;
+	}
+
+	/** A real network card: not loopback, a VPN tunnel (point-to-point) or a virtual sub-interface. */
+	private static boolean lan(@Nullable NetworkInterface n) throws IOException {
+		return n != null && n.isUp() && !n.isLoopback() && !n.isVirtual() && !n.isPointToPoint();
 	}
 
 	private Phone() {}

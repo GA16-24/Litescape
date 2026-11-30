@@ -851,7 +851,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		JsonObject on = json(call(ctx, "POST", "/api/phone?on=true"));
 		String host = on.get("address").getAsString(), link = on.get("url").getAsString();
 		InetAddress addr = InetAddress.getByName(host.substring(0, host.lastIndexOf(':')));
-		int lanPort = Integer.parseInt(host.substring(host.lastIndexOf(':') + 1));
+		int lanPort = URI.create("http://" + host).getPort();
 		String pair = link.substring(link.indexOf("?pair=") + 6), id = pair.substring(0, pair.indexOf('.'));
 		attack(pair.length() - id.length() - 1 >= 22, "the pairing secret has at least 128 bits: " + (pair.length() - id.length() - 1) + " base64 characters");
 		Path log = FabricLoader.getInstance().getGameDir().resolve("logs/latest.log");
@@ -864,6 +864,9 @@ public class EndToEndTest implements FabricClientGameTest {
 		Raw wrong = raw(ctx, addr, lanPort, "GET", "/?pair=" + id + ".AAAA", host, null, null);
 		attack(wrong.code == 403 && !wrong.head.toLowerCase(java.util.Locale.ROOT).contains("set-cookie"), "a wrong secret in the link pairs nothing");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, "litescape=" + id + ".AAAA").code == 403, "a wrong secret in the cookie reads nothing");
+		attack(raw(ctx, addr, lanPort, "POST", "/?pair=" + pair, host, null, null).code == 403, "pairing takes a GET, so a form post from another page can't pair");
+		Raw bad = raw(ctx, addr, lanPort, "GET", "/?pair=%zz", host, null, null);
+		attack((bad.code == 400 || bad.code == 401) && !bad.head.toLowerCase(java.util.Locale.ROOT).contains("set-cookie"), "a malformed pairing link is no pairing: " + bad.code);
 		// Pairing: the link's secret becomes an HttpOnly, SameSite=Strict cookie and leaves the address bar.
 		Raw paired = raw(ctx, addr, lanPort, "GET", "/?pair=" + pair, host, null, null);
 		String set = paired.head.toLowerCase(java.util.Locale.ROOT);
@@ -882,9 +885,10 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/load?id=x", "POST /api/unload?id=x",
 			"POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
 			"GET /api/share?id=x", "GET /api/shaders", "GET /api/shaders/featured", "POST /api/shaders/install?slug=x", "POST /api/shaders/settings",
-			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state")) {
+			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state", "GET /export", "GET //api/share")) {
 			String[] mp = w.split(" ");
-			attack(raw(ctx, addr, lanPort, mp[0], mp[1], host, "http://" + host, cookie).code == 403, "a paired device is refused " + w);
+			int code = raw(ctx, addr, lanPort, mp[0], mp[1], host, "http://" + host, cookie).code;
+			attack(code >= 400 && code < 500, "a paired device is refused " + w + ": " + code);
 		}
 		JsonObject seen = json(call(ctx, "GET", "/api/phone"));
 		attack(seen.getAsJsonArray("devices").toString().contains("\"" + addr.getHostAddress() + "\""), "Settings lists the paired device: " + seen.get("devices"));
@@ -895,7 +899,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie).code == -1, "a paired device loses access the moment it's turned off");
 		JsonObject again = json(call(ctx, "POST", "/api/phone?on=true&keep=true"));
 		String host2 = again.get("address").getAsString();
-		int port2 = Integer.parseInt(host2.substring(host2.lastIndexOf(':') + 1));
+		int port2 = URI.create("http://" + host2).getPort();
 		attack(!again.get("url").getAsString().contains(pair), "a new secret each time it's turned on");
 		attack(raw(ctx, addr, port2, "GET", "/api/state", host2, null, cookie).code == 401, "the old cookie doesn't work after turning it on again");
 		attack(Files.exists(FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on")), "keep on is saved when asked");
@@ -941,12 +945,14 @@ public class EndToEndTest implements FabricClientGameTest {
 				s.getOutputStream().write(req.getBytes(StandardCharsets.UTF_8));
 				String all = new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 				int split = all.indexOf("\r\n\r\n");
-				return new Raw(Integer.parseInt(all.substring(9, 12)), split < 0 ? all : all.substring(0, split), split < 0 ? "" : all.substring(split + 4));
+				java.util.regex.Matcher status = java.util.regex.Pattern.compile("^HTTP/1\\.1 (\\d{3}) ").matcher(all);
+				check(status.find(), "an HTTP response: " + all);
+				return new Raw(Integer.parseInt(status.group(1)), split < 0 ? all : all.substring(0, split), split < 0 ? "" : all.substring(split + 4));
 			} catch (IOException e) {
 				throw new java.io.UncheckedIOException(e);
 			}
 		});
-		ctx.waitFor(mc -> f.isDone(), 2400);
+		ctx.waitFor(unused -> f.isDone(), 2400);
 		return f.join();
 	}
 

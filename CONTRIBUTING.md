@@ -25,7 +25,7 @@ Closed without review:
 - Features, redesigns and new settings with no agreed issue.
 - Refactors, renames and formatting changes that don't fix anything.
 - Support for other mod loaders, or for a Minecraft version Litematica doesn't release for.
-- Changes that let the web server listen beyond `127.0.0.1`, or that loosen the `Host`/`Origin` checks or the server's access rules.
+- Changes that let the web server listen beyond `127.0.0.1`, or that loosen the `Host`/`Origin` checks or the server's access rules. The one exception is phone access ([#163](https://github.com/GA16-24/Litescape/issues/163)): off until the player turns it on, read-only, and paired by secret. Changes to it follow the threat model in that issue.
 
 ## Rules for a PR
 

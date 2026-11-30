@@ -110,10 +110,9 @@ final class WebServer {
 	static void handle(HttpExchange ex) throws IOException {
 		try (ex) {
 			String path = ex.getRequestURI().getPath();
-			Map<String, String> q = query(ex.getRequestURI().getRawQuery());
 			boolean phone = Phone.isPhone(ex);
 			if (phone) {
-				if (!Phone.admit(ex, path, q.get("pair"))) return;
+				if (!Phone.admit(ex, path)) return;
 			} else {
 				String host = ex.getRequestHeaders().getFirst("Host");
 				String origin = ex.getRequestHeaders().getFirst("Origin");
@@ -125,6 +124,7 @@ final class WebServer {
 				}
 				if (ex.getRequestHeaders().containsKey("X-Litescape-App")) LitWebClient.appSeen();
 			}
+			Map<String, String> q = query(ex.getRequestURI().getRawQuery());
 			boolean post = ex.getRequestMethod().equals("POST");
 			try {
 				switch (path) {
@@ -710,7 +710,7 @@ final class WebServer {
 		return a;
 	}
 
-	private static Map<String, String> query(@Nullable String raw) {
+	static Map<String, String> query(@Nullable String raw) {
 		Map<String, String> m = new HashMap<>();
 		if (raw == null) return m;
 		for (String kv : raw.split("&")) {
