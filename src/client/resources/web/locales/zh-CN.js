@@ -251,6 +251,7 @@ export default {
   'The browser blocked clipboard access': '浏览器阻止了剪贴板访问',
   'Screenshot saved': '截图已保存',
   'Screenshot copied': '截图已复制',
+  "This browser can't copy images": '此浏览器无法复制图片',
   'Surroundings, captured {when}': '周边环境，{when}捕获',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '显卡驱动重置了光影视图。请重新加载页面以再次使用光影。',

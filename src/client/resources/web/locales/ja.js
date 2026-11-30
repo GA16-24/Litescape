@@ -256,6 +256,7 @@ export default {
   'The browser blocked clipboard access': 'ブラウザーがクリップボードへのアクセスをブロックしました',
   'Screenshot saved': 'スクリーンショットを保存しました',
   'Screenshot copied': 'スクリーンショットをコピーしました',
+  "This browser can't copy images": 'このブラウザーでは画像をコピーできません',
   'Surroundings, captured {when}': '周辺（{when}に取り込み）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',

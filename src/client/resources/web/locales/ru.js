@@ -287,6 +287,7 @@ export default {
   'The browser blocked clipboard access': 'Браузер запретил доступ к буферу обмена',
   'Screenshot saved': 'Скриншот сохранён',
   'Screenshot copied': 'Скриншот скопирован',
+  "This browser can't copy images": 'Этот браузер не может копировать изображения',
   'Surroundings, captured {when}': 'Окрестности, захвачено: {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',

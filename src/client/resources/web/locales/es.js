@@ -260,6 +260,7 @@ export default {
   'The browser blocked clipboard access': 'El navegador bloqueó el acceso al portapapeles',
   'Screenshot saved': 'Captura de pantalla guardada',
   'Screenshot copied': 'Captura de pantalla copiada',
+  "This browser can't copy images": 'Este navegador no puede copiar imágenes',
   'Surroundings, captured {when}': 'Alrededores capturados {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'El controlador gráfico reinició la vista de shaders. Recarga la página para volver a usar shaders.',

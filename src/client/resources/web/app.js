@@ -3595,18 +3595,24 @@ function screenshot() {
   });
 }
 
-// Browsers without an image clipboard don't offer the copy at all.
+// Browsers without an image clipboard don't offer the copy, and Shift+S says why.
 const canCopyImage =
   typeof ClipboardItem === 'function' &&
   !!navigator.clipboard?.write &&
   ClipboardItem.supports?.('image/png') !== false;
 function copyScreenshot() {
-  if (!S.data || !canCopyImage) return;
-  // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
-  navigator.clipboard.write([new ClipboardItem({ 'image/png': shotBlob() })]).then(
-    () => toast(t('Screenshot copied')),
-    () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
-  );
+  if (!S.data) return;
+  const fail = (why) => toast(t("Couldn't copy"), why, { error: true });
+  if (!canCopyImage) return fail(t("This browser can't copy images"));
+  try {
+    // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': shotBlob() })]).then(
+      () => toast(t('Screenshot copied')),
+      () => fail(t('The browser blocked clipboard access')),
+    );
+  } catch {
+    fail(t("This browser can't copy images")); // an older ClipboardItem that takes no promise
+  }
 }
 
 // Each window or tab keeps its own panels in sessionStorage, which outlives reloads and Minecraft restarting but not

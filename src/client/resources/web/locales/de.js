@@ -262,6 +262,7 @@ export default {
   'The browser blocked clipboard access': 'Der Browser hat den Zugriff auf die Zwischenablage blockiert',
   'Screenshot saved': 'Screenshot gespeichert',
   'Screenshot copied': 'Screenshot kopiert',
+  "This browser can't copy images": 'Dieser Browser kann keine Bilder kopieren',
   'Surroundings, captured {when}': 'Umgebung, erfasst: {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Der Grafiktreiber hat die Shader-Ansicht zurückgesetzt. Lade die Seite neu, um Shader wieder zu nutzen.',

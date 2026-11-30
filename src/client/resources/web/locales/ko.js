@@ -256,6 +256,7 @@ export default {
   'The browser blocked clipboard access': '브라우저가 클립보드 접근을 막았어요',
   'Screenshot saved': '스크린샷을 저장했어요',
   'Screenshot copied': '스크린샷을 복사했어요',
+  "This browser can't copy images": '이 브라우저에서는 이미지를 복사할 수 없어요',
   'Surroundings, captured {when}': '주변(담은 시점: {when})',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
