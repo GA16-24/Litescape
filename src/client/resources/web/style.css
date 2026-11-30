@@ -2991,3 +2991,34 @@ details.more:not([open]) > summary {
 .stage.recording :is(.hint, .compass, .farm-tags) {
   display: none;
 }
+/* A paired phone or tablet only looks (Phone.java), so the shader controls go. */
+.read-only #act-shaders,
+.read-only #set-shaders-row {
+  display: none;
+}
+.phone-pair {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
+.phone-qr {
+  flex: none;
+  width: 180px;
+  line-height: 0;
+}
+.phone-qr svg {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+@media (max-width: 560px) {
+  .phone-pair {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+  .phone-qr {
+    align-self: center;
+  }
+}

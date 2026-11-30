@@ -6,6 +6,7 @@ import { shortcutKey } from './keys.js';
 import { pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
+import { qr } from './qr.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -1142,10 +1143,21 @@ function matIcon(m) {
 
 // ---------------------------------------------------------------- state polling
 
+/** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
+let readOnly = false;
+
 async function pollState() {
   try {
     const a = await api('api/state');
     const wasConnected = S.connected;
+    if (a.phone) {
+      readOnly = true;
+      $('app').classList.add('read-only');
+      // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
+      a.litematica = false;
+      for (const sh of a.shared || []) sh.manage = false;
+      if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
+    }
     S.api = a;
     for (const sh of a.shared || []) if (S.answering.get(sh.id) === sh.answer) S.answering.delete(sh.id); // the server has it now
     S.connected = true;
@@ -1156,9 +1168,11 @@ async function pollState() {
     noticeShares();
   } catch {
     S.connected = false;
-    if (!S.data) showOffline();
+    if (readOnly) showUnpaired();
+    else if (!S.data) showOffline();
     renderAll();
   }
+  if ($('settings').open) syncPhone(); // devices' last-seen times
   setTimeout(pollState, 1000);
 }
 
@@ -1318,6 +1332,13 @@ function showOffline() {
     <h2>${t("Can't reach Minecraft")}</h2>
     <p>${t('This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.')}</p>
     <div class="progress-line"><i></i></div></div>`);
+}
+/** On a phone: access was turned off, Minecraft restarted (new pairing code) or the Wi-Fi dropped. */
+function showUnpaired() {
+  showOverlay(`<div class="empty" data-unpaired>
+    <div class="empty-icon">${ICON.plug}</div>
+    <h2>${t('Not connected to your computer')}</h2>
+    <p>${t('Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.')}</p></div>`);
 }
 function showError(desc, msg) {
   if (msg === 'not-saved') {
@@ -1491,7 +1512,7 @@ function sharedNavHtml() {
       sub: `${s.mine ? t('You') : esc(s.ownerName)} · ${dims(s.size)}${live && s.dim !== a.dim ? ` · ${esc(s.dim.replace('minecraft:', '').replace('the_', ''))}` : ''}`,
       meta: accessBadge(s),
       action:
-        s.mine || (s.answer && !live)
+        s.mine || (s.answer && (!live || readOnly))
           ? ''
           : `<button class="row-action" ${s.answer ? `data-answer="${esc(s.id)}" data-accept="${hid}"` : `data-hide="${esc(s.id)}"`} data-tip="${hid ? t('Show it in your list again') : t('Hide it from your list')}">${hid ? `${ICON.eye}${t('Unhide')}` : `${ICON.eyeOff}${t('Hide')}`}</button>`,
       pct: live ? S.pct.get(`shared:${s.id}`) : null,
@@ -1515,7 +1536,9 @@ function requestsNavHtml() {
   return `${h}</div>`;
 }
 const answerButtons = (id, size = '') =>
-  `<div class="btn-row"><button class="btn ${size} primary" data-answer="${esc(id)}" data-accept="true">${ICON.check}${t('Accept')}</button><button class="btn ${size}" data-answer="${esc(id)}" data-accept="false">${ICON.x}${t('Deny')}</button></div>`;
+  readOnly
+    ? ''
+    : `<div class="btn-row"><button class="btn ${size} primary" data-answer="${esc(id)}" data-accept="true">${ICON.check}${t('Accept')}</button><button class="btn ${size}" data-answer="${esc(id)}" data-accept="false">${ICON.x}${t('Deny')}</button></div>`;
 
 /** Says so when a share request arrives, so it doesn't wait unseen in the sidebar. */
 function announceRequests() {
@@ -1664,7 +1687,9 @@ function liveNavHtml(a) {
       : shared
         ? t('Shared. Open it to choose who can see it')
         : t('Share to the server. Only you see it until you choose who else can');
-    const action = `<button class="row-action ${shared ? 'on' : ''}" data-share="${esc(p.id)}" aria-disabled="${!a.serverMod || busy}" data-tip="${esc(tip)}">${shared ? `${ICON.check}${t('Shared')}` : ICON.share + t(busy ? 'Sharing…' : 'Share')}</button>`;
+    const action = readOnly
+      ? ''
+      : `<button class="row-action ${shared ? 'on' : ''}" data-share="${esc(p.id)}" aria-disabled="${!a.serverMod || busy}" data-tip="${esc(tip)}">${shared ? `${ICON.check}${t('Shared')}` : ICON.share + t(busy ? 'Sharing…' : 'Share')}</button>`;
     h += rowHtml({
       desc: { type: 'placement', id: p.id },
       icon: ICON.placement,
@@ -1918,16 +1943,18 @@ function renderInspector() {
     return;
   }
   const scrollTop = el.scrollTop;
-  let h = `<div class="tabs" role="tablist" aria-label="${t('Panel')}">${[
-    ['details', t('Details')],
-    ['shaders', t('Shaders')],
-  ]
-    .map(
-      ([k, l]) =>
-        `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
-    )
-    .join('')}</div>`;
-  if (SH.tab === 'shaders') {
+  let h = readOnly
+    ? '' // no shader packs on a phone
+    : `<div class="tabs" role="tablist" aria-label="${t('Panel')}">${[
+        ['details', t('Details')],
+        ['shaders', t('Shaders')],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
+        )
+        .join('')}</div>`;
+  if (SH.tab === 'shaders' && !readOnly) {
     h += renderShaders();
     if (h !== lastInspector) {
       el.innerHTML = lastInspector = h;
@@ -1942,7 +1969,7 @@ function renderInspector() {
   }
 
   const asked = d.type === 'shared' && isLive() ? findShared(d.id) : null;
-  if (asked && isPending(asked))
+  if (asked && isPending(asked) && !readOnly)
     h += `<section class="panel request"><div class="panel-head"><h3>${t('Share request')}</h3></div>
       <p class="updated" style="margin:0 0 10px">${t('{name} wants to share this with you. Accept to keep it in your list and follow the build.', { name: esc(asked.ownerName) })}</p>
       ${answerButtons(asked.id)}</section>`;
@@ -2030,7 +2057,7 @@ function renderInspector() {
   } else if (!a.app) facts.push([t('Dimension'), a.dim.replace('minecraft:', '')]); // selections and placements are in the player's
   if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(pretty).join(', ')]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
-  if (pl) {
+  if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);
     if (a.serverMod && pl.origin) h += positionHtml(pl);
     h += pl.sharedId
@@ -4256,6 +4283,7 @@ function saveShaderSettings() {
 }
 
 function setShaderEnabled(on) {
+  if (readOnly) return; // V and the toolbar button; a phone has no shader packs
   if (!S.data) return;
   if (on && !iris) {
     toast(t("This browser can't run shader packs"), t('It needs WebGL 2 with floating-point render targets.'), {
@@ -4772,13 +4800,14 @@ const COMMANDS = () => {
     },
     has && { title: t('Copy material list'), icon: ICON.copy, run: copyMaterials },
     has &&
-      iris && {
+      iris &&
+      !readOnly && {
         title: t(SH.settings.enabled ? 'Turn shaders off' : 'Turn shaders on'),
         key: 'V',
         icon: ICON.sparkle,
         run: () => setShaderEnabled(!SH.settings.enabled),
       },
-    has && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
+    has && !readOnly && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
     ...(has && iris
       ? (SH.list?.packs || [])
           .filter((p) => p.id !== SH.settings.pack || !SH.settings.enabled)
@@ -4808,16 +4837,18 @@ const COMMANDS = () => {
         }))
       : []),
     pl &&
-      S.api.serverMod && {
+      S.api.serverMod &&
+      !readOnly && {
         title: t(pl.sharedId ? 'Update shared copy' : 'Share this placement to the server'),
         icon: ICON.share,
         run: () => sharePlacement(pl.id),
       },
-    pl?.sharedId && {
-      title: t('Stop sharing this placement'),
-      icon: ICON.stop,
-      run: () => unshare(pl.sharedId, pl.id),
-    },
+    pl?.sharedId &&
+      !readOnly && {
+        title: t('Stop sharing this placement'),
+        icon: ICON.stop,
+        run: () => unshare(pl.sharedId, pl.id),
+      },
     S.desc &&
       canPopOut && {
         title: t('Open in new window'),
@@ -5110,6 +5141,61 @@ function settingsPage(page) {
   for (const sec of $('set-body').children) sec.hidden = sec.dataset.page !== page;
   $('set-body').scrollTop = 0;
 }
+// ---------------------------------------------------------------- phone access (Phone.java)
+
+let phone = null; // the last /api/phone; null where there is none (a phone, the desktop app's own viewer, the demo)
+let qrFor = '';
+async function syncPhone(change) {
+  try {
+    phone = await api(`api/phone${change ? `?${change}` : ''}`, change ? { method: 'POST' } : undefined);
+  } catch (err) {
+    if (change) toast(t("Couldn't change phone access"), err.message, { error: true });
+    else phone = null;
+  }
+  renderPhone();
+}
+function renderPhone() {
+  $('set-nav-phone').hidden = !phone || readOnly;
+  if (!phone) return;
+  $('set-phone').setAttribute('aria-checked', String(phone.on));
+  $('set-phone-keep-row').hidden = !phone.on;
+  $('set-phone-keep').setAttribute('aria-checked', String(!!phone.keep));
+  $('set-phone-stopped').hidden = phone.on || phone.stopped !== 'guesses';
+  $('set-phone-on').hidden = !phone.on;
+  if (!phone.on) return;
+  if (qrFor !== phone.url) {
+    qrFor = phone.url;
+    $('set-phone-qr').innerHTML = qrSvg(phone.url);
+    $('set-phone-how').innerHTML = t(
+      "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.",
+      { address: esc(phone.address) },
+    );
+  }
+  $('set-phone-devices').innerHTML = phone.devices.length
+    ? phone.devices
+        .map(
+          (d) =>
+            `<div class="set-row"><div class="set-text"><span>${esc(d.address)}</span><p>${t('Last seen {when}', { when: ago(d.seen) })}</p></div></div>`,
+        )
+        .join('')
+    : `<div class="set-row"><div class="set-text"><p>${t('No device has scanned the code yet.')}</p></div></div>`;
+}
+/** Black on white with a four-module margin in both themes, which is what phone cameras read best. */
+function qrSvg(text) {
+  const m = qr(text);
+  const n = m.length + 8;
+  let d = '';
+  m.forEach((row, y) => {
+    row.forEach((dark, x) => {
+      if (dark) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+    });
+  });
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="${t('QR code for pairing a phone')}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+$('set-phone').addEventListener('click', () => syncPhone(`on=${!phone?.on}`));
+$('set-phone-keep').addEventListener('click', () => syncPhone(`on=true&keep=${!phone?.keep}`));
+syncPhone();
+
 // A native <dialog>: showModal() makes the page behind it inert, and Esc closes it.
 function openSettings(page = 'general') {
   settingsPage(page);

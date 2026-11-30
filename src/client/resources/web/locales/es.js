@@ -680,4 +680,31 @@ export default {
   'Build finished': 'Construcción terminada',
   'Shared schematics updated': 'Esquemas compartidos actualizados',
   '{name} updated a shared schematic': '{name} actualizó un esquema compartido',
+  'Not connected to your computer': 'No conectado a tu ordenador',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'Puede que el acceso desde el móvil esté desactivado o que Minecraft se haya reiniciado. En tu ordenador, abre Ajustes en Litescape, luego Móvil o tableta, y vuelve a escanear el código.',
+  "Couldn't change phone access": 'No se pudo cambiar el acceso desde el móvil',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'Abre <b>{address}</b> en el navegador del móvil. Quien lo escanee podrá mirar hasta que desactives el acceso.',
+  'Last seen {when}': 'Visto por última vez: {when}',
+  'No device has scanned the code yet.': 'Ningún dispositivo ha escaneado el código todavía.',
+  'QR code for pairing a phone': 'Código QR para emparejar un móvil',
+  'Phone or tablet': 'Móvil o tableta',
+  'Phone and tablet access': 'Acceso desde móvil y tableta',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    'Un móvil o una tableta en tu wifi puede abrir este visor para seguir los materiales y el progreso de construcción. Puede mirar, pero no puede cambiar nada.',
+  'Keep on when Minecraft restarts': 'Mantener activado al reiniciar Minecraft',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'Si no, el acceso se desactiva cada vez que Minecraft se inicia. En cualquier caso, los móviles escanean un código nuevo tras cada reinicio.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    'El acceso se desactivó solo tras 10 códigos de emparejamiento incorrectos desde otro dispositivo. Actívalo de nuevo para obtener un código nuevo.',
+  'Pair a device': 'Emparejar un dispositivo',
+  "Scan the code with the phone's camera": 'Escanea el código con la cámara del móvil',
+  Devices: 'Dispositivos',
+  'Before you turn it on': 'Antes de activarlo',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'El acceso desde el móvil usa HTTP sin cifrar en tu red local. Cualquiera en la misma red que pueda ver su tráfico, como en el wifi de una cafetería, un centro de estudios u otra red compartida, podría leer el código de emparejamiento y ver lo que ve el móvil. Actívalo solo en una red de confianza, como el wifi de tu casa.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'Puede que tu ordenador pregunte si Java puede aceptar conexiones entrantes. Permítelo en redes privadas o el móvil no podrá conectarse.',
+  "This computer isn't on a local network": 'Este ordenador no está en una red local',
 };

@@ -682,4 +682,31 @@ export default {
   'Build finished': 'Construção concluída',
   'Shared schematics updated': 'Esquemáticos compartilhados atualizados',
   '{name} updated a shared schematic': '{name} atualizou um esquemático compartilhado',
+  'Not connected to your computer': 'Não conectado ao seu computador',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'O acesso pelo celular pode estar desligado, ou o Minecraft reiniciou. No seu computador, abra as Configurações do Litescape, depois Celular ou tablet, e escaneie o código de novo.',
+  "Couldn't change phone access": 'Não foi possível mudar o acesso pelo celular',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'Ele abre <b>{address}</b> no navegador do celular. Quem escanear pode olhar até você desligar o acesso.',
+  'Last seen {when}': 'Visto por último: {when}',
+  'No device has scanned the code yet.': 'Nenhum aparelho escaneou o código ainda.',
+  'QR code for pairing a phone': 'Código QR para parear um celular',
+  'Phone or tablet': 'Celular ou tablet',
+  'Phone and tablet access': 'Acesso por celular e tablet',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    'Um celular ou tablet no seu Wi-Fi pode abrir este visualizador para acompanhar os materiais e o progresso da construção. Ele pode olhar, mas não pode mudar nada.',
+  'Keep on when Minecraft restarts': 'Manter ligado quando o Minecraft reiniciar',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'Senão, o acesso desliga toda vez que o Minecraft inicia. De qualquer forma, os celulares escaneiam um código novo depois de cada reinício.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    'O acesso se desligou sozinho depois de 10 códigos de pareamento errados vindos de outro aparelho. Ligue de novo para ter um código novo.',
+  'Pair a device': 'Parear um aparelho',
+  "Scan the code with the phone's camera": 'Escaneie o código com a câmera do celular',
+  Devices: 'Aparelhos',
+  'Before you turn it on': 'Antes de ligar',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'O acesso pelo celular usa HTTP sem criptografia na sua rede local. Qualquer pessoa na mesma rede que consiga ver o tráfego, como no Wi-Fi de um café, de uma escola ou outro Wi-Fi compartilhado, poderia ler o código de pareamento e ver o que o celular vê. Ligue só em uma rede em que você confia, como o Wi-Fi da sua casa.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'Seu computador pode perguntar se o Java pode aceitar conexões de entrada. Permita em redes privadas, senão o celular não consegue se conectar.',
+  "This computer isn't on a local network": 'Este computador não está em uma rede local',
 };

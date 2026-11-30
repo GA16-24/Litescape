@@ -36,6 +36,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Many servers.** The switcher remembers every server you've joined, per Minecraft account.
 - **Shader packs.** Iris and OptiFine packs, rendered in WebGL 2 (see below).
 - **More than one window.** In the app, File > New Window (<kbd>⌘N</kbd>, <kbd>Ctrl+N</kbd> on Windows and Linux) opens another viewer window, so the 3D view can sit on one monitor and the materials or a second build on the other. <kbd>⌘</kbd>-click a view in the sidebar, or pick it in the command palette with <kbd>⌘Enter</kbd>, to open it in its own window. Each window keeps its own view, server and panels. Theme, language and hidden shares apply to all of them. Up to four at once, since each one draws its build on the graphics card.
+- **Phone or tablet.** Keep the materials list and build progress on a second screen while Minecraft is full screen. Turn it on in Settings → Phone or tablet and scan the QR code. The phone can look but not change anything. Off until you turn it on; see [Privacy and security](#privacy-and-security).
 - **Viewer things.** Layer slicing, hover to identify a block, click to isolate a material, screenshots, turntable and build timelapse videos, a <kbd>⌘K</kbd> command palette, light and dark themes, and 10 languages.
 
 Type `/litweb` in game, or click the link in chat.
@@ -127,7 +128,15 @@ Shares live in `<world>/litweb/`. Server reads only touch loaded chunks, so nobo
 
 ## Privacy and security
 
-The web server binds to `127.0.0.1` and rejects any `Host` or `Origin` that isn't the local page, so other websites can't read your world.
+The web server listens on `127.0.0.1` and rejects any `Host` or `Origin` that isn't the local page, so other websites and other computers can't read your world.
+
+Phone and tablet access is the one exception. It stays off until you turn it on in Settings on the computer itself, and it's off again the next time Minecraft starts unless you choose to keep it on. While it's on:
+
+- A second listener opens on your computer's local network address, like `192.168.1.20`, and nowhere else. It only answers devices with a private or link-local address that ask for that exact address.
+- Every request needs the pairing code from the QR code. It's 256 random bits and changes each time you turn access on. After the scan the phone keeps it in a cookie that page scripts can't read. Ten wrong codes turn access off.
+- A paired device can only look at views, build progress, materials and textures. It can't share or unshare, answer share requests, load into Litematica, edit notes or access, or touch shader packs or settings. The mod refuses those requests itself; the page also hides the buttons.
+- It's plain HTTP, so it isn't encrypted. Anyone on the same network who can capture traffic, such as on café, school or other shared Wi-Fi, can read the pairing code and see what the phone sees until you turn access off. Turn it on only on a network you trust. Anyone who sees the QR code can pair too.
+- Turning it off in Settings closes the listener at once. Your computer may ask whether Java can accept incoming connections; allow it on private networks.
 
 The server switcher keeps copies of what you opened in `~/.litescape/<your player UUID>/`. Other accounts on the computer can't see them. A copy is deleted once it's unshared or you lose access and you next visit that server. Removing someone's access doesn't un-download what they already have.
 

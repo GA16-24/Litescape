@@ -667,4 +667,31 @@ export default {
   'Build finished': '건축 완료',
   'Shared schematics updated': '공유 설계도가 업데이트됐어요',
   '{name} updated a shared schematic': '{name} 님이 공유 설계도를 업데이트했어요',
+  'Not connected to your computer': '컴퓨터에 연결되지 않음',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    '휴대폰 접근이 꺼졌거나 Minecraft가 다시 시작되었습니다. 컴퓨터에서 Litescape의 설정을 열고 휴대폰 또는 태블릿에서 코드를 다시 스캔하세요.',
+  "Couldn't change phone access": '휴대폰 접근을 바꾸지 못했습니다',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    '휴대폰 브라우저에서 <b>{address}</b>이(가) 열립니다. 코드를 스캔한 사람은 접근을 끌 때까지 볼 수 있습니다.',
+  'Last seen {when}': '마지막 확인: {when}',
+  'No device has scanned the code yet.': '아직 코드를 스캔한 기기가 없습니다.',
+  'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
+  'Phone or tablet': '휴대폰 또는 태블릿',
+  'Phone and tablet access': '휴대폰 및 태블릿 접근',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    '같은 Wi-Fi에 있는 휴대폰이나 태블릿에서 이 뷰어를 열어 재료와 건설 진행 상황을 확인할 수 있습니다. 볼 수만 있고 아무것도 바꿀 수 없습니다.',
+  'Keep on when Minecraft restarts': 'Minecraft를 다시 시작해도 켜 두기',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    '끄면 Minecraft를 시작할 때마다 접근이 꺼집니다. 어느 쪽이든 다시 시작할 때마다 휴대폰에서 새 코드를 스캔합니다.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    '다른 기기에서 잘못된 연결 코드가 10번 들어와 접근이 자동으로 꺼졌습니다. 다시 켜면 새 코드가 나옵니다.',
+  'Pair a device': '기기 연결',
+  "Scan the code with the phone's camera": '휴대폰 카메라로 코드를 스캔하세요',
+  Devices: '기기',
+  'Before you turn it on': '켜기 전에',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    '휴대폰 접근은 로컬 네트워크에서 암호화되지 않은 HTTP를 사용합니다. 카페나 학교 같은 공유 Wi-Fi에서 트래픽을 엿볼 수 있는 사람은 연결 코드를 읽고 휴대폰이 보는 내용을 볼 수 있습니다. 집 Wi-Fi처럼 믿을 수 있는 네트워크에서만 켜세요.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    '컴퓨터가 Java의 들어오는 연결을 허용할지 물을 수 있습니다. 개인 네트워크에서 허용해야 휴대폰이 연결할 수 있습니다.',
+  "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
 };

@@ -58,6 +58,7 @@ const SERVER = [
   "This server doesn't let you capture surroundings",
   'That schematic is no longer shared',
   'The server does not run Litescape',
+  "This computer isn't on a local network",
   'Unknown shader pack',
   'Disconnected',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.',

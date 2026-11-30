@@ -671,4 +671,31 @@ export default {
   'Build finished': '建築が完成しました',
   'Shared schematics updated': '共有の設計図が更新されました',
   '{name} updated a shared schematic': '{name} さんが共有の設計図を更新しました',
+  'Not connected to your computer': 'パソコンに接続されていません',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'スマホからのアクセスがオフになったか、Minecraft が再起動しました。パソコンで Litescape の設定を開き、「スマホまたはタブレット」でもう一度コードをスキャンしてください。',
+  "Couldn't change phone access": 'スマホからのアクセスを変更できませんでした',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'スマホのブラウザで <b>{address}</b> が開きます。スキャンした人は、アクセスをオフにするまで閲覧できます。',
+  'Last seen {when}': '最終確認: {when}',
+  'No device has scanned the code yet.': 'まだどのデバイスもコードをスキャンしていません。',
+  'QR code for pairing a phone': 'スマホをペアリングするための QR コード',
+  'Phone or tablet': 'スマホまたはタブレット',
+  'Phone and tablet access': 'スマホとタブレットからのアクセス',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    '同じ Wi-Fi にあるスマホやタブレットからこのビューアーを開き、資材と建築の進捗を確認できます。閲覧はできますが、変更はできません。',
+  'Keep on when Minecraft restarts': 'Minecraft の再起動後もオンのままにする',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'オフの場合、Minecraft を起動するたびにアクセスはオフになります。どちらの場合も、再起動のたびにスマホで新しいコードをスキャンします。',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    '別のデバイスから誤ったペアリングコードが 10 回送られたため、アクセスは自動的にオフになりました。もう一度オンにすると新しいコードが出ます。',
+  'Pair a device': 'デバイスをペアリング',
+  "Scan the code with the phone's camera": 'スマホのカメラでコードをスキャンしてください',
+  Devices: 'デバイス',
+  'Before you turn it on': 'オンにする前に',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'スマホからのアクセスはローカルネットワーク上の暗号化されていない HTTP を使います。カフェや学校などの共有 Wi-Fi で通信をのぞける人なら、ペアリングコードを読み取り、スマホと同じ内容を見られる可能性があります。自宅の Wi-Fi など、信頼できるネットワークでだけオンにしてください。',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'パソコンが Java の受信接続を許可するか尋ねることがあります。プライベートネットワークで許可しないと、スマホから接続できません。',
+  "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
 };

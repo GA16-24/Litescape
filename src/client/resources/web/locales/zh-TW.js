@@ -654,4 +654,31 @@ export default {
   'Build finished': '建築已完成',
   'Shared schematics updated': '分享的投影已更新',
   '{name} updated a shared schematic': '{name} 更新了一個分享的投影',
+  'Not connected to your computer': '未連線到你的電腦',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    '手機存取可能已關閉，或 Minecraft 已重新啟動。請在電腦上開啟 Litescape 的設定，進入「手機或平板」，再重新掃描 QR 碼。',
+  "Couldn't change phone access": '無法變更手機存取',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    '它會在手機瀏覽器中開啟 <b>{address}</b>。在你關閉存取之前，掃描它的人都能查看。',
+  'Last seen {when}': '最後上線：{when}',
+  'No device has scanned the code yet.': '還沒有裝置掃描過 QR 碼。',
+  'QR code for pairing a phone': '用來配對手機的 QR 碼',
+  'Phone or tablet': '手機或平板',
+  'Phone and tablet access': '手機與平板存取',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    '同一個 Wi-Fi 下的手機或平板可以開啟這個檢視器，查看材料和建造進度。它只能查看，不能變更任何內容。',
+  'Keep on when Minecraft restarts': 'Minecraft 重新啟動後保持開啟',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    '否則每次啟動 Minecraft 時存取都會關閉。無論如何，每次重新啟動後手機都要掃描新的 QR 碼。',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    '其他裝置輸入了 10 次錯誤的配對碼，存取已自動關閉。重新開啟即可取得新的 QR 碼。',
+  'Pair a device': '配對裝置',
+  "Scan the code with the phone's camera": '用手機相機掃描 QR 碼',
+  Devices: '裝置',
+  'Before you turn it on': '開啟之前',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    '手機存取在你的區域網路中使用未加密的 HTTP。在咖啡廳、學校或其他共用 Wi-Fi 上，能看到網路流量的人可能讀取配對碼，並看到手機看到的內容。請只在你信任的網路中開啟，例如家裡的 Wi-Fi。',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    '你的電腦可能會詢問是否允許 Java 接受傳入連線。請在私人網路上允許，否則手機無法連線。',
+  "This computer isn't on a local network": '這台電腦不在區域網路中',
 };

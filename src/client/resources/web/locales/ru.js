@@ -723,4 +723,31 @@ export default {
   'Build finished': 'Постройка готова',
   'Shared schematics updated': 'Опубликованные схемы обновлены',
   '{name} updated a shared schematic': '{name}: опубликованная схема обновлена',
+  'Not connected to your computer': 'Нет связи с компьютером',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'Возможно, доступ с телефона выключен или Minecraft перезапустился. На компьютере откройте настройки Litescape, затем «Телефон или планшет», и отсканируйте код ещё раз.',
+  "Couldn't change phone access": 'Не удалось изменить доступ с телефона',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'Он открывает <b>{address}</b> в браузере телефона. Любой, кто его отсканирует, сможет смотреть, пока вы не выключите доступ.',
+  'Last seen {when}': 'Последний раз: {when}',
+  'No device has scanned the code yet.': 'Код ещё не сканировало ни одно устройство.',
+  'QR code for pairing a phone': 'QR-код для подключения телефона',
+  'Phone or tablet': 'Телефон или планшет',
+  'Phone and tablet access': 'Доступ с телефона и планшета',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    'Телефон или планшет в вашей сети Wi-Fi может открыть этот просмотрщик, чтобы следить за материалами и прогрессом постройки. Он может смотреть, но ничего не может изменить.',
+  'Keep on when Minecraft restarts': 'Не выключать при перезапуске Minecraft',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'Иначе доступ выключается при каждом запуске Minecraft. В любом случае после каждого перезапуска телефоны сканируют новый код.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    'Доступ выключился сам после 10 неверных кодов подключения с другого устройства. Включите его снова, чтобы получить новый код.',
+  'Pair a device': 'Подключить устройство',
+  "Scan the code with the phone's camera": 'Отсканируйте код камерой телефона',
+  Devices: 'Устройства',
+  'Before you turn it on': 'Перед включением',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'Доступ с телефона работает по незашифрованному HTTP в вашей локальной сети. Любой в той же сети, кто может видеть её трафик, например в Wi-Fi кафе, школы или другой общей сети, сможет прочитать код подключения и увидеть то же, что телефон. Включайте его только в сети, которой доверяете, например в домашнем Wi-Fi.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'Компьютер может спросить, разрешить ли Java принимать входящие подключения. Разрешите это для частных сетей, иначе телефон не сможет подключиться.',
+  "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
 };

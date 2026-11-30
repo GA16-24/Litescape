@@ -683,4 +683,31 @@ export default {
   'Build finished': 'Construction terminée',
   'Shared schematics updated': 'Schématiques partagées mises à jour',
   '{name} updated a shared schematic': '{name} a mis à jour une schématique partagée',
+  'Not connected to your computer': 'Pas connecté à ton ordinateur',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'L’accès depuis le téléphone est peut-être désactivé, ou Minecraft a redémarré. Sur ton ordinateur, ouvre les Réglages de Litescape, puis Téléphone ou tablette, et scanne à nouveau le code.',
+  "Couldn't change phone access": 'Impossible de modifier l’accès depuis le téléphone',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'Il ouvre <b>{address}</b> dans le navigateur du téléphone. Toute personne qui le scanne peut regarder jusqu’à ce que tu coupes l’accès.',
+  'Last seen {when}': 'Vu pour la dernière fois : {when}',
+  'No device has scanned the code yet.': 'Aucun appareil n’a encore scanné le code.',
+  'QR code for pairing a phone': 'Code QR pour associer un téléphone',
+  'Phone or tablet': 'Téléphone ou tablette',
+  'Phone and tablet access': 'Accès depuis un téléphone ou une tablette',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    'Un téléphone ou une tablette sur ton Wi-Fi peut ouvrir ce visualiseur pour suivre les matériaux et la progression de la construction. Il peut regarder, mais rien modifier.',
+  'Keep on when Minecraft restarts': 'Garder activé au redémarrage de Minecraft',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'Sinon, l’accès se coupe à chaque démarrage de Minecraft. Dans tous les cas, les téléphones scannent un nouveau code après chaque redémarrage.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    'L’accès s’est coupé tout seul après 10 codes d’association erronés venant d’un autre appareil. Réactive-le pour obtenir un nouveau code.',
+  'Pair a device': 'Associer un appareil',
+  "Scan the code with the phone's camera": 'Scanne le code avec l’appareil photo du téléphone',
+  Devices: 'Appareils',
+  'Before you turn it on': 'Avant de l’activer',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'L’accès depuis le téléphone utilise HTTP non chiffré sur ton réseau local. Toute personne sur le même réseau capable d’observer son trafic, par exemple sur le Wi-Fi d’un café, d’une école ou un autre Wi-Fi partagé, pourrait lire le code d’association et voir ce que voit le téléphone. Ne l’active que sur un réseau de confiance, comme ton Wi-Fi à la maison.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'Ton ordinateur peut demander si Java peut accepter les connexions entrantes. Autorise-le sur les réseaux privés, sinon le téléphone ne pourra pas se connecter.',
+  "This computer isn't on a local network": 'Cet ordinateur n’est sur aucun réseau local',
 };

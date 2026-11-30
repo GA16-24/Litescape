@@ -24,9 +24,20 @@ const types = {
 };
 const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));
 
-let mode = 'full'; // full | offline | noworld | menu | empty | older (toggle with /dev?mode=...)
+let mode = 'full'; // full | offline | noworld | menu | empty | older | phone (toggle with /dev?mode=...)
 let olderVersion; // /dev?mode=older&version=0.3.3: the version that older server says it runs; older servers don't say
 const started = Date.now();
+// Phone access in Settings (Phone.java), with one paired tablet. mode=phone serves the page as that tablet sees it.
+const phone = { on: false, keep: false };
+const phoneJson = () =>
+  phone.on
+    ? {
+        ...phone,
+        address: '192.168.1.20:8723',
+        url: 'http://192.168.1.20:8723/?pair=3dc4d5e4.MsfqdfKs2bp6q-pBYLUFkDf6ZL4GU6-Dm3cNVE8Zl3w',
+        devices: [{ address: '192.168.1.31', seen: Date.now() - 4000 }],
+      }
+    : phone;
 const state = await json('state-3.json');
 // The game test's two-dimension farm: which recorded ids were its Overworld and Nether parts. Older fixtures lack it.
 const parts = await json('parts.json').catch(() => null);
@@ -263,6 +274,19 @@ createServer(async (req, res) => {
       res.destroy();
       return;
     }
+    if (
+      mode === 'phone' &&
+      url.pathname.startsWith('/api/') &&
+      !/^\/api\/(state|view|status|portals|skin)$/.test(url.pathname)
+    )
+      return send(403, 'A paired device can only look', 'text/plain');
+    if (url.pathname === '/api/phone') {
+      if (req.method === 'POST') {
+        phone.on = url.searchParams.get('on') === 'true';
+        phone.keep = phone.on && url.searchParams.get('keep') === 'true';
+      }
+      return send(200, phoneJson());
+    }
     if (url.pathname.startsWith('/api/shaders')) return proxyShaders(req, res, send);
     switch (url.pathname) {
       case '/api/state':
@@ -278,7 +302,7 @@ createServer(async (req, res) => {
           const servers = st.servers.map((s) => (s.key === server.key ? { ...s, ...server } : s));
           return send(200, { ...st, server, servers, singleplayer: false, olderServer });
         }
-        return send(200, withContributors(state));
+        return send(200, { ...withContributors(state), phone: mode === 'phone' || undefined });
       case '/api/view': {
         await new Promise((r) => setTimeout(r, 250));
         // Of the remembered server's two schematics, only the lighthouse was opened there before.

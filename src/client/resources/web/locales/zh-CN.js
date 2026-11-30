@@ -655,4 +655,31 @@ export default {
   'Build finished': '建筑已完成',
   'Shared schematics updated': '共享的投影已更新',
   '{name} updated a shared schematic': '{name} 更新了一个共享的投影',
+  'Not connected to your computer': '未连接到你的电脑',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    '手机访问可能已关闭，或者 Minecraft 已重启。请在电脑上打开 Litescape 的设置，进入“手机或平板”，然后重新扫描二维码。',
+  "Couldn't change phone access": '无法更改手机访问',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    '它会在手机浏览器中打开 <b>{address}</b>。在你关闭访问之前，扫描它的人都可以查看。',
+  'Last seen {when}': '最后在线：{when}',
+  'No device has scanned the code yet.': '还没有设备扫描过二维码。',
+  'QR code for pairing a phone': '用于配对手机的二维码',
+  'Phone or tablet': '手机或平板',
+  'Phone and tablet access': '手机和平板访问',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    '同一 Wi-Fi 下的手机或平板可以打开这个查看器，查看材料和建造进度。它只能查看，不能更改任何内容。',
+  'Keep on when Minecraft restarts': 'Minecraft 重启后保持开启',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    '否则每次启动 Minecraft 时访问都会关闭。无论哪种情况，每次重启后手机都要扫描新的二维码。',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    '其他设备输入了 10 次错误的配对码，访问已自动关闭。重新开启即可获得新的二维码。',
+  'Pair a device': '配对设备',
+  "Scan the code with the phone's camera": '用手机相机扫描二维码',
+  Devices: '设备',
+  'Before you turn it on': '开启之前',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    '手机访问在你的局域网中使用未加密的 HTTP。在咖啡馆、学校或其他共享 Wi-Fi 上，能看到网络流量的人可能读取配对码，并看到手机看到的内容。请只在你信任的网络中开启，比如家里的 Wi-Fi。',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    '你的电脑可能会询问是否允许 Java 接受传入连接。请在专用网络上允许，否则手机无法连接。',
+  "This computer isn't on a local network": '这台电脑不在局域网中',
 };

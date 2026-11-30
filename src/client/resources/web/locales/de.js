@@ -682,4 +682,31 @@ export default {
   'Build finished': 'Bau fertig',
   'Shared schematics updated': 'Geteilte Schematics aktualisiert',
   '{name} updated a shared schematic': '{name} hat eine geteilte Schematic aktualisiert',
+  'Not connected to your computer': 'Nicht mit deinem Computer verbunden',
+  'Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.':
+    'Der Zugriff fürs Handy ist vielleicht aus, oder Minecraft wurde neu gestartet. Öffne auf deinem Computer in Litescape die Einstellungen, dann Handy oder Tablet, und scanne den Code noch einmal.',
+  "Couldn't change phone access": 'Handy-Zugriff konnte nicht geändert werden',
+  "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
+    'Er öffnet <b>{address}</b> im Browser des Handys. Wer ihn scannt, kann zusehen, bis du den Zugriff ausschaltest.',
+  'Last seen {when}': 'Zuletzt gesehen: {when}',
+  'No device has scanned the code yet.': 'Noch hat kein Gerät den Code gescannt.',
+  'QR code for pairing a phone': 'QR-Code zum Koppeln eines Handys',
+  'Phone or tablet': 'Handy oder Tablet',
+  'Phone and tablet access': 'Zugriff für Handy und Tablet',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
+    'Ein Handy oder Tablet in deinem WLAN kann diesen Viewer öffnen und Materialien und Baufortschritt verfolgen. Es kann zusehen, aber nichts ändern.',
+  'Keep on when Minecraft restarts': 'Beim Neustart von Minecraft eingeschaltet lassen',
+  'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
+    'Sonst schaltet sich der Zugriff bei jedem Start von Minecraft aus. Nach jedem Neustart scannen Handys so oder so einen neuen Code.',
+  'Access turned itself off after 10 wrong pairing codes from another device. Turn it on again for a new code.':
+    'Der Zugriff hat sich nach 10 falschen Kopplungscodes von einem anderen Gerät selbst ausgeschaltet. Schalte ihn wieder ein, um einen neuen Code zu bekommen.',
+  'Pair a device': 'Gerät koppeln',
+  "Scan the code with the phone's camera": 'Scanne den Code mit der Kamera des Handys',
+  Devices: 'Geräte',
+  'Before you turn it on': 'Bevor du es einschaltest',
+  "Phone access uses plain HTTP on your local network, so it isn't encrypted. Anyone on the same network who can watch its traffic, such as on café, school or other shared Wi-Fi, could read the pairing code and see what the phone sees. Turn it on only on a network you trust, like your home Wi-Fi.":
+    'Der Zugriff fürs Handy nutzt unverschlüsseltes HTTP in deinem lokalen Netzwerk. Wer im selben Netzwerk den Datenverkehr mitlesen kann, etwa im WLAN eines Cafés, einer Schule oder einem anderen geteilten WLAN, könnte den Kopplungscode lesen und sehen, was das Handy sieht. Schalte ihn nur in einem Netzwerk ein, dem du vertraust, etwa deinem WLAN zu Hause.',
+  "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
+    'Dein Computer fragt vielleicht, ob Java eingehende Verbindungen annehmen darf. Erlaube es für private Netzwerke, sonst kann sich das Handy nicht verbinden.',
+  "This computer isn't on a local network": 'Dieser Computer ist in keinem lokalen Netzwerk',
 };
