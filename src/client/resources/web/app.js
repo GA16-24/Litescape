@@ -1614,6 +1614,7 @@ async function tell(events, quiet = false) {
         window.focus();
         window.litescape?.focus?.(); // the app raises its window; a page can't bring it in front of Minecraft
         const [type, ...id] = m.open.split(':');
+        if (S.server && S.api.inWorld) resetView(null); // browsing another server's saved list: back to the live one
         open({ type, id: id.join(':') || undefined });
       };
     } catch {} // Chrome on Android only shows them from a service worker
