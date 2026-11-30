@@ -22,13 +22,13 @@ export function readList(file) {
     if (e.code === 'ENOENT') return [];
     const aside = `${file}.unreadable-${stamp()}`;
     try {
-      // POSIX rename replaces silently, and that file holds the last list that went bad.
+      // rename replaces an existing file without asking, and that one holds the last list that went bad.
       if (fs.existsSync(aside)) throw new Error(`${path.basename(aside)} already exists`);
       fs.renameSync(file, aside);
     } catch (m) {
       if (m.code === 'ENOENT') return []; // gone since the read
-      // No closing period: the pages show it as an error and add their own.
-      const why = `Could not read ${file} (${e.message}) or move it aside (${m.message}), so Litescape won't save over it. Check the file's permissions and the disk, then restart the app`;
+      // No closing period, like the app's other errors; the waiting page adds one.
+      const why = `Could not read ${file} (${e.message}) or move it aside (${m.message}), so Litescape won't save over it. Check the file's permissions and the disk, then try again`;
       console.error(why);
       throw new Error(why, { cause: e });
     }
