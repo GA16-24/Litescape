@@ -1,4 +1,4 @@
-// Display names for ids the game has no translation for, such as modded blocks.
+// Readable names made from ids: blocks, items, biomes and dimensions.
 
 /** "minecraft:oak_log" -> "Oak Log". Empty words ("mod:pipe_", "mod:a__b") are skipped, since ids may have them. */
 export const pretty = (n) =>
