@@ -13,7 +13,7 @@
   --border-strong: rgba(255, 255, 255, 0.11);
   --text: #f5f5f5;
   --muted: #a3a3a3;
-  --faint: #949494; /* the lightest grey that keeps 4.5:1 on an active row */
+  --faint: #919191; /* the darkest grey that keeps 4.5:1 on every tinted row */
   --accent: #346bf1;
   --accent-text: #7c9cff;
   --accent-soft: rgba(52, 107, 241, 0.16);
@@ -29,7 +29,6 @@
   --farm-feed: var(--accent);
   --farm-off: var(--missing);
   --farm-blocked: var(--danger);
-  --farm-ink-warm: var(--bg); /* digits on the green and amber badges */
   --danger: #fb414a;
   --scene: #000;
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(245, 245, 245, 0.1);
@@ -67,11 +66,10 @@
     --accent: #1b4ed8;
     --accent-text: #1b4ed8;
     --accent-soft: rgba(27, 78, 216, 0.09);
-    --ok: #059669;
+    --ok: #047857;
     --missing: #64748b;
     --wrong: #ef4444;
-    --state: #d97706;
-    --farm-ink-warm: var(--text);
+    --state: #b45309;
     --redstone: #a21caf;
     --unknown: #a1a1aa;
     --danger: #dc2626;
@@ -98,11 +96,10 @@
   --accent: #1b4ed8;
   --accent-text: #1b4ed8;
   --accent-soft: rgba(27, 78, 216, 0.09);
-  --ok: #059669;
+  --ok: #047857;
   --missing: #64748b;
   --wrong: #ef4444;
-  --state: #d97706;
-  --farm-ink-warm: var(--text);
+  --state: #b45309;
   --redstone: #a21caf;
   --unknown: #a1a1aa;
   --danger: #dc2626;
@@ -527,7 +524,7 @@ button {
 .chip.warn {
   color: var(--state);
   border-color: color-mix(in srgb, var(--state) 30%, transparent);
-  background: color-mix(in srgb, var(--state) 8%, transparent);
+  background: color-mix(in srgb, var(--state) 4%, transparent);
 }
 .chip.live {
   color: var(--ok);
@@ -2815,17 +2812,15 @@ details.more:not([open]) > summary {
   padding: 0 4px;
   border-radius: 8px;
   background: var(--farm-color);
-  color: var(--farm-ink, var(--bg));
+  color: var(--bg);
   font: 600 11px / 1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 :is(.farm-badge, .farm-tag)[data-kind="afk"] {
   --farm-color: var(--farm-afk);
-  --farm-ink: var(--farm-ink-warm);
 }
 :is(.farm-badge, .farm-tag)[data-kind="flip"] {
   --farm-color: var(--farm-flip);
-  --farm-ink: var(--farm-ink-warm);
 }
 :is(.farm-badge, .farm-tag)[data-kind="feed"] {
   --farm-color: var(--farm-feed);
