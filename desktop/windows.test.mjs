@@ -1,0 +1,141 @@
+// Run with: node --test desktop/windows.test.mjs
+// Runs the real main.js under Node with stub-electron.mjs in place of Electron, which needs a GUI session to start.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { app, BrowserWindow, nativeTheme, stub } from './stub-electron.mjs';
+import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
+
+test('window numbers fill the lowest gap', () => {
+  assert.equal(freeNumber(new Set()), 1);
+  assert.equal(freeNumber(new Set([1, 2, 4])), 3);
+});
+
+test('only windows from the second on carry a number', () => {
+  assert.equal(windowTitle('Litescape', 1), 'Litescape');
+  assert.equal(windowTitle('Main base · Litescape', 3), 'Main base · Litescape (3)');
+});
+
+test('a window goes back to its view only on the same address', () => {
+  const at = 'http://127.0.0.1:8723/?server=x#/file/a';
+  assert.equal(resume(at, 'http://127.0.0.1:8723/'), at);
+  assert.equal(resume(at, 'http://127.0.0.1:8724/'), 'http://127.0.0.1:8724/');
+  assert.equal(resume('file:///app/waiting.html', 'http://127.0.0.1:8723/'), 'http://127.0.0.1:8723/');
+  assert.equal(resume(at, null), null);
+});
+
+// ---- main.js
+
+const VIEWER = 'http://127.0.0.1:8723/';
+let serving = false; // whether the stub game answers on 8723
+globalThis.fetch = async (url) => ({ ok: serving && String(url).startsWith(VIEWER), json: async () => ({}) });
+process.getSystemVersion = () => '1';
+// tick() polls every 2 s; the test makes that 5 ms. No timer keeps the test process alive.
+const { setTimeout: later, setInterval: every } = globalThis;
+globalThis.setTimeout = (fn, ms, ...args) => later(fn, ms === 2000 ? 5 : ms, ...args).unref();
+globalThis.setInterval = (fn, ms, ...args) => every(fn, ms, ...args).unref();
+const until = async (ok) => {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => later(r, 5));
+  assert.ok(ok(), 'timed out');
+};
+
+stub.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-windows-'));
+after(() => fs.rmSync(stub.userData, { recursive: true, force: true }));
+registerHooks({
+  resolve: (spec, ctx, next) =>
+    spec === 'electron'
+      ? { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true }
+      : next(spec, ctx),
+});
+await import('./main.js');
+
+const viewers = () =>
+  BrowserWindow.getAllWindows().filter((w) => w.opts.titleBarStyle || w.opts.title?.startsWith('Litescape'));
+const item = (label) => stub.menu.template.flatMap((m) => m.submenu).find((i) => i.label === label);
+const fromPage = (w, url = w.webContents.getURL()) => ({ sender: w.webContents, senderFrame: { url } });
+
+test('the app opens one viewer window, on the waiting page until the game serves the viewer', async () => {
+  await until(() => viewers().length === 1);
+  const [main] = viewers();
+  assert.equal(main.webContents.getURL(), 'file:///app/waiting.html');
+  serving = true;
+  await until(() => main.webContents.getURL() === VIEWER);
+});
+
+test('File > New Window opens the front viewer window on its view', async () => {
+  const [main] = viewers();
+  main.webContents.url = `${VIEWER}?server=a#/file/one`;
+  main.focus();
+  item('New Window').click();
+  const [, second] = viewers();
+  assert.equal(second.webContents.getURL(), `${VIEWER}?server=a#/file/one`);
+  assert.equal(second.opts.x, main.getNormalBounds().x + 28); // just off the window it came from
+  second.emit('page-title-updated', { preventDefault() {} }, 'Litescape');
+  assert.equal(second.getTitle(), 'Litescape (2)');
+  main.emit('page-title-updated', { preventDefault() {} }, 'Litescape');
+  assert.equal(main.getTitle(), 'Litescape');
+});
+
+test('the viewer opens a view in a new window at its own address, and nothing else can', async () => {
+  const [main] = viewers();
+  const open = stub.handlers['open-window'];
+  assert.equal(await open(fromPage(main), '#/shared/two'), true);
+  assert.equal(viewers()[2].webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
+  // A bundled page, a window that isn't a viewer, and a page on another address are refused.
+  assert.equal(await open(fromPage(main, 'file:///app/waiting.html'), ''), false);
+  const settings = new BrowserWindow({ title: 'Settings' });
+  assert.equal(await open(fromPage(settings, VIEWER), ''), false);
+  settings.close();
+  assert.equal(await open(fromPage(main, 'https://example.com/'), ''), false);
+  assert.equal(viewers().length, 3);
+});
+
+test(`at ${VIEWERS} viewer windows New Window turns off and the viewer is told no`, async () => {
+  const [main] = viewers();
+  assert.equal(await stub.handlers['open-window'](fromPage(main), ''), true);
+  assert.equal(viewers().length, VIEWERS);
+  assert.equal(item('New Window').enabled, false);
+  assert.equal(await stub.handlers['open-window'](fromPage(main), ''), false);
+  viewers().at(-1).close();
+  assert.equal(item('New Window').enabled, true);
+});
+
+test('every window shows the waiting page while the game is gone, and its own view when it comes back', async () => {
+  const [, second, third] = viewers();
+  serving = false;
+  await until(() => viewers().every((w) => w.webContents.getURL() === 'file:///app/waiting.html'));
+  serving = true;
+  await until(() => second.webContents.getURL() === `${VIEWER}?server=a#/file/one`);
+  assert.equal(third.webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
+});
+
+test('any viewer window sets the theme, other windows do not', () => {
+  const [, second] = viewers();
+  const settings = new BrowserWindow({ title: 'Settings' });
+  stub.listeners.theme({ sender: settings.webContents }, 'dark');
+  assert.equal(nativeTheme.themeSource, 'system');
+  stub.listeners.theme({ sender: second.webContents }, 'light');
+  assert.equal(nativeTheme.themeSource, 'light');
+  settings.close();
+});
+
+test('only the main window saves its bounds; when it closes, the oldest other window takes over', () => {
+  const file = path.join(stub.userData, 'window.json');
+  const [main, second, third] = viewers();
+  second.emit('close', {});
+  assert.equal(fs.existsSync(file), false);
+  main.close();
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).x, main.getNormalBounds().x);
+  fs.rmSync(file);
+  third.emit('close', {});
+  assert.equal(fs.existsSync(file), false);
+  second.close();
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).x, second.getNormalBounds().x);
+  // A second launch brings the main window forward: now the third.
+  stub.focused = null;
+  app.emit('second-instance');
+  assert.equal(stub.focused, third);
+});

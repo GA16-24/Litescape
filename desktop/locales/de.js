@@ -158,4 +158,6 @@ export default {
   'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
     'Litescape {version} ist da. Du hast {current}. Ein Update der App aktualisiert auch die Mod in deinen Instanzen.',
   'GitHub sent an odd release tag: {tag}': 'GitHub hat einen seltsamen Release-Tag geschickt: {tag}',
+  'New Window': 'Neues Fenster',
+  'Close Window': 'Fenster schließen',
 };

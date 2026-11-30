@@ -635,4 +635,8 @@ export default {
     'Dieser Server hat Litescape {theirs}, älter als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'Dieser Server hat ein älteres Litescape als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
+  'Open in new window': 'In neuem Fenster öffnen',
+  "Can't open another window": 'Kein weiteres Fenster möglich',
+  'Close one first. Each window draws its build on the graphics card.':
+    'Schließe zuerst ein Fenster. Jedes zeichnet seinen Bau mit der Grafikkarte.',
 };

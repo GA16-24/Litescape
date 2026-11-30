@@ -635,4 +635,8 @@ export default {
     'Este servidor usa o Litescape {theirs}, mais antigo que o seu {mine}. Atualize-o para ter os recursos que faltam.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'Este servidor usa um Litescape mais antigo que o seu {mine}. Atualize-o para ter os recursos que faltam.',
+  'Open in new window': 'Abrir em nova janela',
+  "Can't open another window": 'Não é possível abrir outra janela',
+  'Close one first. Each window draws its build on the graphics card.':
+    'Feche uma antes. Cada janela desenha sua construção na placa de vídeo.',
 };

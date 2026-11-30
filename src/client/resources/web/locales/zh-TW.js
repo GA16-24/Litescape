@@ -608,4 +608,8 @@ export default {
     '此伺服器執行的 Litescape {theirs} 比你的 {mine} 舊。更新它即可使用缺少的功能。',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '此伺服器執行的 Litescape 比你的 {mine} 舊。更新它即可使用缺少的功能。',
+  'Open in new window': '在新視窗中開啟',
+  "Can't open another window": '無法再開啟視窗',
+  'Close one first. Each window draws its build on the graphics card.':
+    '請先關閉一個視窗。每個視窗都會用顯示卡繪製自己的建築。',
 };

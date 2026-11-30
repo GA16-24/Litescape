@@ -76,6 +76,8 @@ const ICON = {
     '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>',
   panel:
     '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/></svg>',
+  window:
+    '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="11" rx="2"/><path d="M16 5H5a2 2 0 0 0-2 2v8"/></svg>',
 };
 
 // ---------------------------------------------------------------- app state
@@ -514,6 +516,16 @@ function firstToDo() {
   return k < 0 ? values.length : starts.findIndex((s) => s > k) - 1;
 }
 
+const hashOf = (desc) => `#/${desc.type}${desc.id ? `/${desc.id}` : ''}`;
+
+// The desktop app can show a view in another window. A browser has tabs for that, so there it isn't offered.
+const canPopOut = !!window.litescape?.openWindow;
+const popKey = (e) => canPopOut && (isMac ? e.metaKey : e.ctrlKey);
+async function openInNewWindow(desc) {
+  if (!(await window.litescape.openWindow(hashOf(desc))))
+    toast(t("Can't open another window"), t('Close one first. Each window draws its build on the graphics card.'));
+}
+
 async function open(desc, { force = false } = {}) {
   if (!desc) return;
   const { at, ...view } = desc; // a block to look at once, from a portal row's link
@@ -522,7 +534,7 @@ async function open(desc, { force = false } = {}) {
   const changedView = key !== keyOf(S.desc);
   S.desc = desc;
   S.focus = at && { key, at };
-  const hash = `#/${desc.type}${desc.id ? `/${desc.id}` : ''}`;
+  const hash = hashOf(desc);
   if (location.hash !== hash) history.replaceState(null, '', hash);
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
@@ -1463,8 +1475,10 @@ function resetView(key) {
   S.counts = null;
   S.access = null;
   clearScene();
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', pageUrl());
 }
+/** The page's address without a view. The query names this window's server, so a reload or a new window keeps it. */
+const pageUrl = () => `${location.pathname}?${new URLSearchParams({ server: S.server || '' })}`;
 function pickServer(key) {
   closeServerMenu();
   if (key === viewServer()) return;
@@ -2976,6 +2990,7 @@ $('nav').addEventListener('click', (e) => {
   }
   if (e.target.closest('#open-file')) return openFile();
   const row = e.target.closest('[data-desc]');
+  if (row && popKey(e)) return openInNewWindow(JSON.parse(row.dataset.desc));
   if (row) {
     open(JSON.parse(row.dataset.desc));
     if (innerWidth <= 900) toggle('sidebar', false);
@@ -2984,7 +2999,8 @@ $('nav').addEventListener('click', (e) => {
 $('nav').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-desc]')) {
     e.preventDefault();
-    e.target.click();
+    if (popKey(e)) openInNewWindow(JSON.parse(e.target.dataset.desc));
+    else e.target.click();
   }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const rows = [...$('nav').querySelectorAll('[data-desc]')];
@@ -3363,14 +3379,22 @@ function screenshot() {
   resize();
 }
 
+// Each window or tab keeps its own panels in sessionStorage, which outlives reloads and Minecraft restarting but not
+// the window. localStorage keeps the last choice made anywhere, for windows opened after it.
+const LAYOUT = ['litweb.sidebar', 'litweb.inspector', 'litweb.tab'];
+function keepLayout(key, value) {
+  try {
+    sessionStorage.setItem(key, value);
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
 function toggle(which, force) {
   const app = $('app');
   const cls = which === 'sidebar' ? 'no-sidebar' : 'no-inspector';
   const show = force ?? app.classList.contains(cls);
   app.classList.toggle(cls, !show);
-  try {
-    localStorage.setItem(`litweb.${which}`, show ? '1' : '0');
-  } catch {}
+  keepLayout(`litweb.${which}`, show ? '1' : '0');
   $(which === 'sidebar' ? 'toggle-sidebar' : 'toggle-inspector').setAttribute('aria-pressed', String(show));
   setTimeout(resize, 200);
 }
@@ -3780,9 +3804,7 @@ function openShaderTab() {
 
 function setTab(t) {
   SH.tab = t;
-  try {
-    localStorage.setItem('litweb.tab', t);
-  } catch {}
+  keepLayout('litweb.tab', t);
   if (t === 'shaders') loadFeatured();
   renderInspector();
 }
@@ -4309,6 +4331,13 @@ const COMMANDS = () => {
       icon: ICON.stop,
       run: () => unshare(pl.sharedId, pl.id),
     },
+    S.desc &&
+      canPopOut && {
+        title: t('Open in new window'),
+        key: `${MOD} N`,
+        icon: ICON.window,
+        run: () => openInNewWindow(S.desc),
+      },
     { title: t('Toggle sidebar'), key: `${MOD} B`, icon: ICON.sidebar, run: () => toggle('sidebar') },
     { title: t('Toggle details panel'), key: 'I', icon: ICON.panel, run: () => toggle('inspector') },
     { title: t('Settings'), icon: ICON.settings, run: () => openSettings() },
@@ -4359,7 +4388,7 @@ function paletteItems(q) {
         icon: ICON.selection,
         title: a.selection.name,
         sub: `${t('Selection')} · ${dims(boxSize(a.selection.boxes))}`,
-        run: () => open({ type: 'selection' }),
+        desc: { type: 'selection' },
       });
     for (const p of a.placements || [])
       items.push({
@@ -4367,7 +4396,7 @@ function paletteItems(q) {
         icon: ICON.placement,
         title: p.name,
         sub: `${t('Your placement')} · ${dims(boxSize(p.boxes))}`,
-        run: () => open({ type: 'placement', id: p.id }),
+        desc: { type: 'placement', id: p.id },
       });
   }
   for (const s of sharedList())
@@ -4376,7 +4405,7 @@ function paletteItems(q) {
       icon: ICON.shared,
       title: s.name,
       sub: `${s.mine ? t('Shared by you') : t('Shared by {name}', { name: s.ownerName })} · ${dims(s.size)}`,
-      run: () => open({ type: 'shared', id: s.id }),
+      desc: { type: 'shared', id: s.id },
     });
   for (const s of serverList())
     if (s.key !== viewServer())
@@ -4388,6 +4417,7 @@ function paletteItems(q) {
         run: () => pickServer(s.key),
       });
   for (const c of COMMANDS()) items.push({ group: t('Commands'), icon: ICON.cmd, ...c });
+  for (const it of items) if (it.desc) it.run = () => open(it.desc);
   if (!q) return items;
   const ql = q.toLowerCase();
   return items
@@ -4419,6 +4449,12 @@ function closePalette() {
   $('palette').hidden = true;
   palReturn?.focus?.();
 }
+/** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
+function runPalette(it, e) {
+  closePalette();
+  if (it?.desc && popKey(e)) openInNewWindow(it.desc);
+  else it?.run();
+}
 function renderPalette() {
   palItems = paletteItems($('palette-input').value.trim());
   palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
@@ -4448,9 +4484,7 @@ $('palette-input').addEventListener('keydown', (e) => {
     renderPalette();
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    const it = palItems[palSel];
-    closePalette();
-    it?.run();
+    runPalette(palItems[palSel], e);
   } else if (e.key === 'Escape') {
     e.preventDefault();
     closePalette();
@@ -4458,10 +4492,7 @@ $('palette-input').addEventListener('keydown', (e) => {
 });
 $('palette-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-i]');
-  if (!b) return;
-  const it = palItems[+b.dataset.i];
-  closePalette();
-  it?.run();
+  if (b) runPalette(palItems[+b.dataset.i], e);
 });
 $('palette-list').addEventListener('mousemove', (e) => {
   const b = e.target.closest('[data-i]');
@@ -4775,12 +4806,18 @@ try {
   const theme = localStorage.getItem('litweb.theme');
   if (theme) document.documentElement.dataset.theme = theme;
   if (localStorage.getItem('litweb.hint') === '0') $('hint').style.opacity = '0';
-  if (localStorage.getItem('litweb.sidebar') === '0' || innerWidth <= 900) toggle('sidebar', false);
-  if (localStorage.getItem('litweb.inspector') === '0' || innerWidth <= 900) toggle('inspector', false);
-  if (localStorage.getItem('litweb.tab') === 'shaders') SH.tab = 'shaders';
-  S.server = localStorage.getItem('litweb.server');
+  // A window's first load copies the last layout, so another window changing it later leaves this one's alone.
+  for (const k of LAYOUT)
+    if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, localStorage.getItem(k) ?? '');
+  if (sessionStorage.getItem('litweb.sidebar') === '0' || innerWidth <= 900) toggle('sidebar', false);
+  if (sessionStorage.getItem('litweb.inspector') === '0' || innerWidth <= 900) toggle('inspector', false);
+  if (sessionStorage.getItem('litweb.tab') === 'shaders') SH.tab = 'shaders';
+  // The server comes from the address if it names one (a reload, or a window opened from another), else the last pick.
+  const q = new URLSearchParams(location.search);
+  S.server = q.has('server') ? q.get('server') || null : localStorage.getItem('litweb.server');
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
 } catch {}
+history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 translateDom();
@@ -4789,6 +4826,22 @@ document.querySelectorAll('[data-mod]').forEach((k) => {
 });
 $('toggle-sidebar').setAttribute('aria-pressed', String(!$('app').classList.contains('no-sidebar')));
 $('toggle-inspector').setAttribute('aria-pressed', String(!$('app').classList.contains('no-inspector')));
+if (canPopOut) $('pal-new-window').hidden = false;
+// Another window or tab changed a setting they all share. The view, server and panels stay this window's own.
+addEventListener('storage', (e) => {
+  if (e.key === 'litweb.lang' && e.newValue && e.newValue !== lang) location.reload();
+  if (e.key === 'litweb.theme') {
+    if (e.newValue) document.documentElement.dataset.theme = e.newValue;
+    else delete document.documentElement.dataset.theme;
+    applyTheme();
+  }
+  if (e.key === 'litweb.hidden') {
+    try {
+      S.hidden = new Set(JSON.parse(e.newValue || '[]'));
+    } catch {}
+    renderAll();
+  }
+});
 addEventListener('hashchange', () => {
   const d = parseHash();
   if (d && exists(d)) open(d);

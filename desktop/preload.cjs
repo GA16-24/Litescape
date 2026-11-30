@@ -5,7 +5,8 @@ const zoom = () => document.documentElement.style.setProperty('--zoom', webFrame
 addEventListener('DOMContentLoaded', zoom);
 addEventListener('resize', zoom);
 
-// main.js only answers these from the bundled pages (waiting, settings, server), apart from setTheme and setLang, which the viewer sends.
+// main.js only answers these from the bundled pages (waiting, settings, server), apart from setTheme, setLang and
+// openWindow, which the viewer sends.
 contextBridge.exposeInMainWorld('litescape', {
   instances: () => ipcRenderer.invoke('instances'),
   install: (dir) => ipcRenderer.invoke('install', dir),
@@ -27,4 +28,5 @@ contextBridge.exposeInMainWorld('litescape', {
   update: () => ipcRenderer.invoke('update'),
   setTheme: (theme) => ipcRenderer.send('theme', theme),
   setLang: (lang) => ipcRenderer.send('lang', lang),
+  openWindow: (hash) => ipcRenderer.invoke('open-window', hash),
 });

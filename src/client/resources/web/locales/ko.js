@@ -621,4 +621,8 @@ export default {
     '이 서버의 Litescape는 {theirs} 버전으로, 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '이 서버의 Litescape는 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
+  'Open in new window': '새 창에서 열기',
+  "Can't open another window": '창을 더 열 수 없습니다',
+  'Close one first. Each window draws its build on the graphics card.':
+    '먼저 창 하나를 닫으세요. 창마다 그래픽 카드로 건축물을 그립니다.',
 };

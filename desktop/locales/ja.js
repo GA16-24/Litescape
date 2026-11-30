@@ -156,4 +156,6 @@ export default {
   'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
     'Litescape {version} が公開されました。現在のバージョンは {current} です。アプリを更新すると、各インスタンスの MOD も更新されます。',
   'GitHub sent an odd release tag: {tag}': 'GitHub から想定外のリリースタグが返されました：{tag}',
+  'New Window': '新規ウインドウ',
+  'Close Window': 'ウインドウを閉じる',
 };

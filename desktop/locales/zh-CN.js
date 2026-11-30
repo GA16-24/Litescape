@@ -152,4 +152,6 @@ export default {
   'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
     'Litescape {version} 已发布。你当前的版本是 {current}。更新应用也会更新各个实例中的模组。',
   'GitHub sent an odd release tag: {tag}': 'GitHub 返回了异常的版本标签：{tag}',
+  'New Window': '新建窗口',
+  'Close Window': '关闭窗口',
 };

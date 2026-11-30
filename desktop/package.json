@@ -40,7 +40,8 @@
       "settings.js",
       "update.js",
       "waiting.html",
-      "waiting.js"
+      "waiting.js",
+      "windows.js"
     ],
     "extraResources": [
       {

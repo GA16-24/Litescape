@@ -609,4 +609,8 @@ export default {
     '此服务器运行的 Litescape {theirs} 比你的 {mine} 旧。更新它即可使用缺少的功能。',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '此服务器运行的 Litescape 比你的 {mine} 旧。更新它即可使用缺少的功能。',
+  'Open in new window': '在新窗口中打开',
+  "Can't open another window": '无法再打开窗口',
+  'Close one first. Each window draws its build on the graphics card.':
+    '请先关闭一个窗口。每个窗口都会用显卡绘制自己的建筑。',
 };

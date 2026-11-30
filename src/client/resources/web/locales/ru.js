@@ -677,4 +677,8 @@ export default {
     'На этом сервере Litescape {theirs}, старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'На этом сервере Litescape старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
+  'Open in new window': 'Открыть в новом окне',
+  "Can't open another window": 'Нельзя открыть ещё одно окно',
+  'Close one first. Each window draws its build on the graphics card.':
+    'Сначала закройте одно из окон. Каждое окно рисует свою постройку на видеокарте.',
 };

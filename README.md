@@ -34,6 +34,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Contributors.** Who placed how many matching blocks, with their Minecraft face. Buckets, pistons and `/fill` don't count. We checked for cheaters.
 - **Many servers.** The switcher remembers every server you've joined, per Minecraft account.
 - **Shader packs.** Iris and OptiFine packs, rendered in WebGL 2 (see below).
+- **More than one window.** In the app, File > New Window (<kbd>⌘N</kbd>, <kbd>Ctrl+N</kbd> on Windows and Linux) opens another viewer window, so the 3D view can sit on one monitor and the materials or a second build on the other. <kbd>⌘</kbd>-click a view in the sidebar, or pick it in the command palette with <kbd>⌘Enter</kbd>, to open it in its own window. Each window keeps its own view, server and panels. Theme, language and hidden shares apply to all of them. Up to four at once, since each one draws its build on the graphics card.
 - **Viewer things.** Layer slicing, hover to identify a block, click to isolate a material, screenshots, a <kbd>⌘K</kbd> command palette, light and dark themes, and 10 languages.
 
 Type `/litweb` in game, or click the link in chat.

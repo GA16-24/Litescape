@@ -33,6 +33,7 @@ import { viewMenu } from './menu.js';
 import { reloadOnCrash } from './recover.js';
 import { readList, writeList } from './savefile.js';
 import { check, DAY, DOWNLOAD, firstNotice, newer, report } from './update.js';
+import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
 
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
 const PORTS = Array.from({ length: 10 }, (_, i) => 8723 + i);
@@ -115,7 +116,12 @@ if (!app.requestSingleInstanceLock()) app.exit();
 // Windows shows notifications only for the ID the installer gave the Start Menu shortcut (appId in package.json).
 if (process.platform === 'win32') app.setAppUserModelId('dev.ga16.litescape');
 if (app.isPackaged) app.setAsDefaultProtocolClient('litescape');
+// win is the main viewer window: the one whose size is remembered and that a second launch brings forward. If it
+// closes, the oldest other viewer window takes over. viewers maps every viewer window, win too, to its number and the
+// last viewer address it showed.
 let win = null;
+const viewers = new Map();
+let quitting = false;
 function show() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
@@ -155,9 +161,9 @@ function setupTheme() {
     const saved = JSON.parse(fs.readFileSync(THEME(), 'utf8'));
     if (THEMES.includes(saved)) nativeTheme.themeSource = saved;
   } catch {}
-  // Only the main window's page (the viewer) sets it, and only to one of three values.
+  // Only a viewer window's page sets it, and only to one of three values.
   ipcMain.on('theme', (e, theme) => {
-    if (BrowserWindow.fromWebContents(e.sender) !== win) return;
+    if (!viewers.has(BrowserWindow.fromWebContents(e.sender))) return;
     const source = theme === '' ? 'system' : theme; // the viewer stores "follow the system" as ''
     if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
     nativeTheme.themeSource = source;
@@ -179,10 +185,10 @@ async function setupLang() {
     saved = JSON.parse(fs.readFileSync(LANG(), 'utf8'));
   } catch {}
   await use(choose(saved, app.getPreferredSystemLanguages()));
-  // Only the main window's page (the viewer) sets it, and only to one of the viewer's languages. It's saved even when
+  // Only a viewer window's page sets it, and only to one of the viewer's languages. It's saved even when
   // it matches the system's, so a later system change doesn't override the viewer's choice before the viewer loads.
   ipcMain.on('lang', async (e, code) => {
-    if (BrowserWindow.fromWebContents(e.sender) !== win || choose(code, []) !== code || code === saved) return;
+    if (!viewers.has(BrowserWindow.fromWebContents(e.sender)) || choose(code, []) !== code || code === saved) return;
     saved = code;
     if (code !== lang) {
       await use(code);
@@ -207,7 +213,7 @@ function handle(channel, fn) {
   });
 }
 
-function setupInstaller(win) {
+function setupInstaller() {
   const mods = bundledMods(MOD_DIR);
   // New instances get the newest Minecraft version the app has a jar for.
   const newest = mcBases(mods).at(-1);
@@ -351,7 +357,7 @@ let settingsWin = null;
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = new BrowserWindow({
-    parent: win,
+    ...(win && { parent: win }),
     width: 600,
     height: 460,
     title: t('Settings'),
@@ -363,7 +369,8 @@ function openSettings() {
   settingsWin.loadFile('settings.html');
 }
 
-// The main window reopens at its last size and place, and maximized if it was. Other windows keep their fixed sizes.
+// The main window reopens at its last size and place, and maximized if it was. Other viewer windows aren't reopened,
+// and the bundled windows keep their fixed sizes.
 // window.json holds only this, so an unreadable or half-written file just means the default 1440×900 next launch.
 const BOUNDS = () => path.join(app.getPath('userData'), 'window.json');
 function savedBounds() {
@@ -381,7 +388,8 @@ function keepBounds(w) {
   const save = () => {
     clearTimeout(timer);
     // Fullscreen isn't a size to reopen at. A minimized window has no reliable state, so it writes the last one seen.
-    if (w.isDestroyed() || w.isFullScreen()) return;
+    // Only the main window's: another viewer window starts saving once it takes over.
+    if (w !== win || w.isDestroyed() || w.isFullScreen()) return;
     const bounds = state() ?? last;
     if (!bounds) return;
     try {
@@ -463,6 +471,17 @@ function setupMenu() {
   const testServer = { label: t('Test Server…'), accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
   const farmTest = { label: t('Farm Test…'), accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
   const updates = { label: t('Check for Updates…'), click: () => checkForUpdates() };
+  const newWindow = {
+    label: t('New Window'),
+    accelerator: 'CmdOrCtrl+N',
+    enabled: viewers.size < VIEWERS,
+    // On the view of the viewer window in front, or of the main window if another window is.
+    click: () => {
+      const focused = BrowserWindow.getFocusedWindow();
+      const from = viewers.has(focused) ? focused : win;
+      openViewer(from?.webContents.getURL(), from);
+    },
+  };
   const first = mac
     ? {
         label: app.name,
@@ -486,6 +505,8 @@ function setupMenu() {
     : {
         label: t('File'),
         submenu: [
+          newWindow,
+          SEP,
           settings,
           farmTest,
           testServer,
@@ -493,6 +514,7 @@ function setupMenu() {
           process.platform === 'win32' ? role('quit', 'Exit') : role('quit', 'Quit'),
         ],
       };
+  const file = mac && { label: t('File'), submenu: [newWindow, SEP, role('close', 'Close Window')] };
   const edit = {
     ...role('editMenu', 'Edit'),
     submenu: [
@@ -532,6 +554,20 @@ function setupMenu() {
       role('minimize', 'Minimize'),
       role('zoom', 'Zoom'),
       ...(mac ? [SEP, role('front', 'Bring All to Front')] : [role('close', 'Close')]),
+      // macOS lists every window here by itself. Elsewhere the viewer windows are listed by title.
+      ...(mac
+        ? []
+        : [
+            SEP,
+            ...[...viewers.keys()].map((w) => ({
+              label: w.getTitle(),
+              click: () => {
+                if (w.isDestroyed()) return;
+                if (w.isMinimized()) w.restore();
+                w.focus();
+              },
+            })),
+          ]),
     ],
   };
   // Issue forms prefill text fields from the query parameter named after their id in bug_report.yml.
@@ -546,58 +582,106 @@ function setupMenu() {
       ...(process.platform === 'darwin' ? [] : [SEP, updates]),
     ],
   };
-  Menu.setApplicationMenu(Menu.buildFromTemplate([first, edit, viewMenu(process.platform, role), windowMenu, help]));
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([first, file, edit, viewMenu(process.platform, role), windowMenu, help].filter(Boolean)),
+  );
 }
 
-app.whenReady().then(async () => {
-  let current = null;
-  setupTheme();
-  await setupLang();
-  const saved = savedBounds();
-  // Bounds on a monitor that's gone (or garbage) fall back to the default size, placed by the OS.
-  const onScreen = fits(saved, screen.getAllDisplays());
-  win = new BrowserWindow({
+// The viewer's address while the game runs, or null while every viewer window shows the waiting page.
+let current = null;
+
+// Shows the viewer while the game runs and the waiting page otherwise, back on the view it had if the game comes
+// back on the same port. The hash holds the view and the query the server (app.js), so each window keeps its own.
+function follow(w) {
+  const v = viewers.get(w);
+  const at = w.webContents.getURL();
+  if (/^https?:/.test(at)) v.last = at;
+  const url = resume(v.last, current);
+  (url ? w.loadURL(url) : w.loadFile('waiting.html')).catch(() => {});
+}
+
+/** Opens a viewer window on `at`, a viewer address, placed just off `from`. Null once VIEWERS are open. */
+function openViewer(at = null, from = null) {
+  if (viewers.size >= VIEWERS) return null;
+  const n = freeNumber(new Set([...viewers.values()].map((v) => v.n)));
+  // The main window opens at its saved bounds. Bounds on a monitor that's gone (or garbage) fall back to the default
+  // size, placed by the OS. Another window opens a little below and right of the one it came from.
+  const saved = win ? null : savedBounds();
+  const near = from && !from.isDestroyed() && from.getNormalBounds();
+  const w = new BrowserWindow({
     width: 1440,
     height: 900,
-    ...(onScreen && { x: saved.x, y: saved.y, width: saved.width, height: saved.height }),
-    title: 'Litescape',
+    ...(fits(saved, screen.getAllDisplays()) && { x: saved.x, y: saved.y, width: saved.width, height: saved.height }),
+    ...(near && { x: near.x + 28, y: near.y + 28, width: near.width, height: near.height }),
+    title: windowTitle('Litescape', n),
     backgroundColor: '#171a21',
     ...(process.platform === 'darwin' && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 } }),
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs') },
   });
-  if (saved?.maximized === true) win.maximize();
-  keepBounds(win);
-  setupInstaller(win);
-  setupMenu();
-  setupUpdates();
-  if (process.platform === 'darwin') win.webContents.on('dom-ready', () => win.webContents.insertCSS(MAC_CHROME));
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  viewers.set(w, { n, last: at });
+  win ??= w;
+  if (saved?.maximized === true) w.maximize();
+  keepBounds(w);
+  if (process.platform === 'darwin') w.webContents.on('dom-ready', () => w.webContents.insertCSS(MAC_CHROME));
+  w.on('page-title-updated', (e, title) => {
+    e.preventDefault();
+    w.setTitle(windowTitle(title, n));
+    if (process.platform !== 'darwin') setupMenu(); // the Window menu lists the titles
+  });
+  w.on('closed', () => {
+    viewers.delete(w);
+    // Quitting closes every window: the main window's bounds are saved by then, and no other window takes over.
+    if (win === w) win = quitting ? null : (viewers.keys().next().value ?? null);
+    setupMenu();
+  });
+  w.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
+  w.webContents.on('will-navigate', (e, url) => {
     // The data: page is recover.js's error page, whose Try again goes back to the waiting page too.
-    if ((current && url.startsWith(current)) || win.webContents.getURL().startsWith('data:')) return;
+    if ((current && url.startsWith(current)) || w.webContents.getURL().startsWith('data:')) return;
     e.preventDefault();
     openOutside(url);
   });
+  follow(w);
+  setupMenu(); // New Window turns off at the cap, and the Window menu lists the new window
+  return w;
+}
 
-  // Shows the viewer while the game runs and the waiting page otherwise, following it if it restarts on another port.
+app.whenReady().then(async () => {
+  setupTheme();
+  await setupLang();
+  openViewer();
+  setupInstaller();
+  setupUpdates();
+  // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
+  // only open its own address with another hash, which a new window could load anyway. False at the cap.
+  ipcMain.handle('open-window', (e, hash) => {
+    const from = BrowserWindow.fromWebContents(e.sender);
+    const url = e.senderFrame?.url;
+    if (!viewers.has(from) || !current || !url?.startsWith(current) || typeof hash !== 'string') return false;
+    const at = new URL(url);
+    at.hash = hash;
+    return !!openViewer(at.href, from);
+  });
+
+  // Follows the game if it restarts on another port.
   const tick = async () => {
     const url = current && (await alive(current)) ? current : await findViewer();
     if (url !== current) {
       current = url;
-      await (url ? win.loadURL(url) : win.loadFile('waiting.html')).catch(() => {});
+      for (const w of viewers.keys()) follow(w);
     }
-    if (!win.isDestroyed()) setTimeout(tick, 2000);
+    setTimeout(tick, 2000);
   };
-  win.loadFile('waiting.html');
   tick();
 });
 
 app.on('window-all-closed', () => app.quit());
 // Quitting saves and stops the test server first, so its world isn't cut off mid-write.
 app.on('before-quit', (e) => {
+  quitting = true;
   if (!server.running) return;
   e.preventDefault();
   server.stop().then(() => app.quit());

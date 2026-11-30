@@ -156,4 +156,6 @@ export default {
   'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
     'Litescape {version} 출시. 현재 버전은 {current}입니다. 앱을 업데이트하면 인스턴스의 모드도 함께 업데이트됩니다.',
   'GitHub sent an odd release tag: {tag}': 'GitHub에서 알 수 없는 릴리스 태그를 보냈습니다: {tag}',
+  'New Window': '새 창',
+  'Close Window': '창 닫기',
 };

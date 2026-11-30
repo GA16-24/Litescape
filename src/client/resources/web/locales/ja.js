@@ -625,4 +625,8 @@ export default {
     'このサーバーの Litescape は {theirs} で、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'このサーバーの Litescape は、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
+  'Open in new window': '新しいウインドウで開く',
+  "Can't open another window": 'これ以上ウインドウを開けません',
+  'Close one first. Each window draws its build on the graphics card.':
+    '先にどれかを閉じてください。ウインドウごとにグラフィックボードで建築を描画します。',
 };
