@@ -31,6 +31,7 @@ import {
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
 import { viewMenu } from './menu.js';
 import { reloadOnCrash } from './recover.js';
+import { readList, writeList } from './savefile.js';
 import { check, DAY, DOWNLOAD, firstNotice, newer, report } from './update.js';
 
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
@@ -133,16 +134,17 @@ const MOD_DIR = app.isPackaged
   : path.join(import.meta.dirname, '../build/libs');
 const FOLDERS = () => path.join(app.getPath('userData'), 'folders.json');
 
+// A file that can't be read or moved aside lists no folders, and saveFolders() won't write over it.
 function folders() {
   try {
-    return JSON.parse(fs.readFileSync(FOLDERS(), 'utf8'));
+    return readList(FOLDERS());
   } catch {
     return [];
   }
 }
-function saveFolders(list) {
-  fs.mkdirSync(path.dirname(FOLDERS()), { recursive: true });
-  fs.writeFileSync(FOLDERS(), JSON.stringify(list));
+/** change: the saved list to the new one. Rereads the file, so it throws rather than save over one it can't read. */
+function saveFolders(change) {
+  writeList(FOLDERS(), change(readList(FOLDERS())));
 }
 
 // Every window and the native chrome follow the viewer's theme. It's saved, so the waiting page opens in the last one.
@@ -262,14 +264,14 @@ function setupInstaller(win) {
       title: t('Choose a Minecraft instance folder'),
       properties: ['openDirectory'],
     });
-    if (!canceled) saveFolders([...new Set([...folders(), filePaths[0]])]);
+    if (!canceled) saveFolders((list) => [...new Set([...list, filePaths[0]])]);
     return list();
   });
   handle('folders', folders);
   handle('version', () => app.getVersion());
   handle('lang', () => lang);
   handle('remove-folder', (dir) => {
-    saveFolders(folders().filter((f) => f !== dir));
+    saveFolders((list) => list.filter((f) => f !== dir));
     return folders();
   });
   setupServer(modFor(mods, newest), mods); // the test server runs the newest Minecraft the app has a jar for

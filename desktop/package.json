@@ -31,6 +31,7 @@
       "localserver.js",
       "menu.js",
       "recover.js",
+      "savefile.js",
       "logo.svg",
       "preload.cjs",
       "server.html",

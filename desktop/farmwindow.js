@@ -10,6 +10,7 @@ import { t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { readLitematic } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
+import { readList, writeList } from './savefile.js';
 
 const SCHEME = 'litescape-app';
 const ORIGIN = `${SCHEME}://viewer`;
@@ -39,9 +40,10 @@ const json = (body, status = 200) =>
  */
 export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside }) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
+  // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
   const opened = () => {
     try {
-      return JSON.parse(fs.readFileSync(OPENED(), 'utf8'));
+      return readList(OPENED());
     } catch {
       return [];
     }
@@ -170,7 +172,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           properties: ['openFile'],
         });
         if (canceled) return json({});
-        fs.writeFileSync(OPENED(), JSON.stringify([...new Set([filePaths[0], ...opened()])].slice(0, 50)));
+        writeList(OPENED(), [...new Set([filePaths[0], ...readList(OPENED())])].slice(0, 50));
         listed.at = 0;
         return json({ id: files().find((f) => f.path === filePaths[0])?.id });
       }
