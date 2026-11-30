@@ -3446,12 +3446,12 @@ async function record(kind) {
   const title = kind === 'turntable' ? t('Recording turntable') : t('Recording build timelapse');
   // Waits a frame at a time until ready(); false once the take is cancelled. Throws if the view changes meanwhile.
   const until = async (ready) => {
-    while (!ready()) {
-      await new Promise(requestAnimationFrame);
+    for (;;) {
       if (me.cancelled) return false;
       if (stale()) throw changed();
+      if (ready()) return true;
+      await new Promise(requestAnimationFrame);
     }
-    return true;
   };
   let video = null;
   try {
