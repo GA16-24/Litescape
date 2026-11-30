@@ -3567,15 +3567,24 @@ function copyMaterials() {
   );
 }
 
-function screenshot() {
-  if (!S.data) return;
+// Renders one frame and reads it back as a PNG. The canvas is copied before resize() redraws it.
+function shotBlob() {
   const shaded = shaderOn();
   if (shaded) renderIris(performance.now());
   else {
     frameCamera(canvas.clientWidth, canvas.clientHeight, 0); // the saved image is centred on the whole canvas
     renderer.render(scene, camera);
   }
-  (shaded ? $('gl-iris') : canvas).toBlob((blob) => {
+  const blob = new Promise((ok, fail) =>
+    (shaded ? $('gl-iris') : canvas).toBlob((b) => (b ? ok(b) : fail(new Error('empty canvas')))),
+  );
+  resize();
+  return blob;
+}
+
+function screenshot() {
+  if (!S.data) return;
+  shotBlob().then((blob) => {
     const a = document.createElement('a');
     const name = (S.data.name || findShared(S.desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
     a.href = URL.createObjectURL(blob);
@@ -3584,7 +3593,20 @@ function screenshot() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast(t('Screenshot saved'), `${name}.png`);
   });
-  resize();
+}
+
+// Browsers without an image clipboard don't offer the copy at all.
+const canCopyImage =
+  typeof ClipboardItem === 'function' &&
+  !!navigator.clipboard?.write &&
+  ClipboardItem.supports?.('image/png') !== false;
+function copyScreenshot() {
+  if (!S.data || !canCopyImage) return;
+  // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': shotBlob() })]).then(
+    () => toast(t('Screenshot copied')),
+    () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
+  );
 }
 
 // Each window or tab keeps its own panels in sessionStorage, which outlives reloads and Minecraft restarting but not
@@ -4620,6 +4642,7 @@ const COMMANDS = () => {
     has && { title: t('Fit to view'), key: 'F', icon: ICON.fit, run: fit },
     has && { title: t('Reload view'), key: 'R', icon: ICON.retry, run: () => open(S.desc, { force: true }) },
     has && { title: t('Save screenshot'), key: 'S', icon: ICON.camera, run: screenshot },
+    has && canCopyImage && { title: t('Copy screenshot'), key: `${SHIFT} S`, icon: ICON.copy, run: copyScreenshot },
     has && VIDEO && { title: t('Record video: turntable'), icon: ICON.video, run: () => record('turntable') },
     has && VIDEO && { title: t('Record video: build timelapse'), icon: ICON.video, run: () => record('timelapse') },
     has && { title: t('Layers: show all'), key: 'L', icon: ICON.layers, run: () => setLayer('all') },
@@ -4889,6 +4912,7 @@ const KEYS = [
       [t('Fit to view'), 'F'],
       [t('Reload view'), 'R'],
       [t('Save screenshot'), 'S'],
+      ...(canCopyImage ? [[t('Copy screenshot'), SHIFT, 'S']] : []),
       [t('Shaders on or off'), 'V'],
       [t('Missing-block ghosts'), 'G'],
     ],
@@ -5064,7 +5088,7 @@ document.addEventListener('keydown', (e) => {
   const act = {
     f: fit,
     r: () => open(S.desc, { force: true }),
-    s: screenshot,
+    s: e.shiftKey ? copyScreenshot : screenshot,
     i: () => toggle('inspector'),
     l: () => setLayer({ all: 'below', below: 'single', single: 'order', order: 'all' }[S.layerMode]),
     g: () => S.status && toggleGhosts(),

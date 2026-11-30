@@ -255,6 +255,7 @@ export default {
   Copied: '복사했어요',
   'The browser blocked clipboard access': '브라우저가 클립보드 접근을 막았어요',
   'Screenshot saved': '스크린샷을 저장했어요',
+  'Screenshot copied': '스크린샷을 복사했어요',
   'Surroundings, captured {when}': '주변(담은 시점: {when})',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
@@ -329,6 +330,7 @@ export default {
   'Fit to view': '화면에 맞추기',
   'Reload view': '보기 새로 고침',
   'Save screenshot': '스크린샷 저장',
+  'Copy screenshot': '스크린샷 복사',
   'Layers: show all': '레이어: 모두 표시',
   'Layers: up to current layer': '레이어: 현재 레이어까지',
   'Layers: single layer': '레이어: 한 레이어만',

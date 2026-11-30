@@ -17,6 +17,7 @@ test('a Latin layout uses the typed letter', () => {
 test('a non-Latin layout falls back to the physical letter key', () => {
   assert.equal(key('а', 'KeyF'), 'f'); // Russian
   assert.equal(key('А', 'KeyF'), 'f'); // Russian with Shift
+  assert.equal(shortcutKey({ key: 'Ы', code: 'KeyS', shiftKey: true }), 's'); // Russian Shift+S copies a screenshot
   assert.equal(key('л', 'KeyK'), 'k'); // Russian, for Cmd/Ctrl+K
   assert.equal(key('ㄹ', 'KeyF'), 'f'); // Korean 2-set
   assert.equal(key('φ', 'KeyF'), 'f'); // Greek

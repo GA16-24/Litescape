@@ -261,6 +261,7 @@ export default {
   Copied: 'Kopiert',
   'The browser blocked clipboard access': 'Der Browser hat den Zugriff auf die Zwischenablage blockiert',
   'Screenshot saved': 'Screenshot gespeichert',
+  'Screenshot copied': 'Screenshot kopiert',
   'Surroundings, captured {when}': 'Umgebung, erfasst: {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Der Grafiktreiber hat die Shader-Ansicht zurückgesetzt. Lade die Seite neu, um Shader wieder zu nutzen.',
@@ -336,6 +337,7 @@ export default {
   'Fit to view': 'Ansicht einpassen',
   'Reload view': 'Ansicht neu laden',
   'Save screenshot': 'Screenshot speichern',
+  'Copy screenshot': 'Screenshot kopieren',
   'Layers: show all': 'Ebenen: alle anzeigen',
   'Layers: up to current layer': 'Ebenen: bis zur aktuellen Ebene',
   'Layers: single layer': 'Ebenen: einzelne Ebene',

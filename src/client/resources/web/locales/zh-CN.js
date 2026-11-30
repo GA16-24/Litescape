@@ -250,6 +250,7 @@ export default {
   Copied: '已复制',
   'The browser blocked clipboard access': '浏览器阻止了剪贴板访问',
   'Screenshot saved': '截图已保存',
+  'Screenshot copied': '截图已复制',
   'Surroundings, captured {when}': '周边环境，{when}捕获',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '显卡驱动重置了光影视图。请重新加载页面以再次使用光影。',
@@ -324,6 +325,7 @@ export default {
   'Fit to view': '适应视图',
   'Reload view': '重新加载视图',
   'Save screenshot': '保存截图',
+  'Copy screenshot': '复制截图',
   'Layers: show all': '图层：显示全部',
   'Layers: up to current layer': '图层：显示到当前层',
   'Layers: single layer': '图层：单层',

@@ -255,6 +255,7 @@ export default {
   Copied: 'コピーしました',
   'The browser blocked clipboard access': 'ブラウザーがクリップボードへのアクセスをブロックしました',
   'Screenshot saved': 'スクリーンショットを保存しました',
+  'Screenshot copied': 'スクリーンショットをコピーしました',
   'Surroundings, captured {when}': '周辺（{when}に取り込み）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
@@ -331,6 +332,7 @@ export default {
   'Fit to view': '全体を表示',
   'Reload view': 'ビューを再読み込み',
   'Save screenshot': 'スクリーンショットを保存',
+  'Copy screenshot': 'スクリーンショットをコピー',
   'Layers: show all': 'レイヤー：すべて表示',
   'Layers: up to current layer': 'レイヤー：現在のレイヤーまで',
   'Layers: single layer': 'レイヤー：単一レイヤー',

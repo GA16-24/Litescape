@@ -286,6 +286,7 @@ export default {
   Copied: 'Скопировано',
   'The browser blocked clipboard access': 'Браузер запретил доступ к буферу обмена',
   'Screenshot saved': 'Скриншот сохранён',
+  'Screenshot copied': 'Скриншот скопирован',
   'Surroundings, captured {when}': 'Окрестности, захвачено: {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
@@ -372,6 +373,7 @@ export default {
   'Fit to view': 'Вписать в окно',
   'Reload view': 'Перезагрузить вид',
   'Save screenshot': 'Сохранить скриншот',
+  'Copy screenshot': 'Копировать скриншот',
   'Layers: show all': 'Слои: показать все',
   'Layers: up to current layer': 'Слои: до текущего слоя',
   'Layers: single layer': 'Слои: один слой',

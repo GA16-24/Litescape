@@ -260,6 +260,7 @@ export default {
   Copied: 'Copiado',
   'The browser blocked clipboard access': 'O navegador bloqueou o acesso à área de transferência',
   'Screenshot saved': 'Captura de tela salva',
+  'Screenshot copied': 'Captura de tela copiada',
   'Surroundings, captured {when}': 'Arredores capturados {when}',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'O driver gráfico reiniciou a visualização de shaders. Recarregue a página para usar shaders de novo.',
@@ -336,6 +337,7 @@ export default {
   'Fit to view': 'Ajustar à tela',
   'Reload view': 'Recarregar visualização',
   'Save screenshot': 'Salvar captura de tela',
+  'Copy screenshot': 'Copiar captura de tela',
   'Layers: show all': 'Camadas: mostrar todas',
   'Layers: up to current layer': 'Camadas: até a camada atual',
   'Layers: single layer': 'Camadas: uma camada só',
