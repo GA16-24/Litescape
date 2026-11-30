@@ -79,6 +79,14 @@ test('File > New Window opens the front viewer window on its view', async () => 
   assert.equal(main.getTitle(), 'Litescape');
 });
 
+test('Windows and Linux list the viewer windows in the Window menu', { skip: process.platform === 'darwin' }, () => {
+  const windowMenu = stub.menu.template.find((m) => m.role === 'windowMenu').submenu;
+  assert.deepEqual(
+    windowMenu.slice(-2).map((i) => i.label),
+    ['Litescape', 'Litescape (2)'],
+  );
+});
+
 test('the viewer opens a view in a new window at its own address, and nothing else can', async () => {
   const [main] = viewers();
   const open = stub.handlers['open-window'];
@@ -138,4 +146,16 @@ test('only the main window saves its bounds; when it closes, the oldest other wi
   stub.focused = null;
   app.emit('second-instance');
   assert.equal(stub.focused, third);
+});
+
+test('a window closing while the app quits does not take over and save its bounds', () => {
+  const file = path.join(stub.userData, 'window.json');
+  const [main] = viewers();
+  item('New Window').click();
+  const [, other] = viewers();
+  app.emit('before-quit', { preventDefault() {} });
+  main.close();
+  fs.rmSync(file);
+  other.close();
+  assert.equal(fs.existsSync(file), false);
 });

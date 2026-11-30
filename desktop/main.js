@@ -555,7 +555,7 @@ function setupMenu() {
       role('zoom', 'Zoom'),
       ...(mac ? [SEP, role('front', 'Bring All to Front')] : [role('close', 'Close')]),
       // macOS lists every window here by itself. Elsewhere the viewer windows are listed by title.
-      ...(mac
+      ...(mac || !viewers.size
         ? []
         : [
             SEP,
@@ -634,8 +634,10 @@ function openViewer(at = null, from = null) {
     if (win === w) win = quitting ? null : (viewers.keys().next().value ?? null);
     setupMenu();
   });
+  // A ⌘/Ctrl-clicked view link (a portal row's) opens in a new viewer window, like a sidebar row. Others, and any link
+  // once the cap is reached, go to the browser as before.
   w.webContents.setWindowOpenHandler(({ url }) => {
-    openOutside(url);
+    if (!(current && url.startsWith(current) && openViewer(url, w))) openOutside(url);
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (e, url) => {

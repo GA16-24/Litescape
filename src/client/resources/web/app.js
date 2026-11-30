@@ -523,7 +523,9 @@ const canPopOut = !!window.litescape?.openWindow;
 const popKey = (e) => canPopOut && (isMac ? e.metaKey : e.ctrlKey);
 async function openInNewWindow(desc) {
   if (!(await window.litescape.openWindow(hashOf(desc))))
-    toast(t("Can't open another window"), t('Close one first. Each window draws its build on the graphics card.'));
+    toast(t("Can't open another window"), t('Close one first. Each window draws its build on the graphics card.'), {
+      icon: ICON.alert,
+    });
 }
 
 async function open(desc, { force = false } = {}) {
@@ -4809,8 +4811,10 @@ try {
   // A window's first load copies the last layout, so another window changing it later leaves this one's alone.
   for (const k of LAYOUT)
     if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, localStorage.getItem(k) ?? '');
-  if (sessionStorage.getItem('litweb.sidebar') === '0' || innerWidth <= 900) toggle('sidebar', false);
-  if (sessionStorage.getItem('litweb.inspector') === '0' || innerWidth <= 900) toggle('inspector', false);
+  // Set directly, not with toggle(): a narrow window hides its panels without making that the next window's default.
+  const hide = (panel) => sessionStorage.getItem(`litweb.${panel}`) === '0' || innerWidth <= 900;
+  $('app').classList.toggle('no-sidebar', hide('sidebar'));
+  $('app').classList.toggle('no-inspector', hide('inspector'));
   if (sessionStorage.getItem('litweb.tab') === 'shaders') SH.tab = 'shaders';
   // The server comes from the address if it names one (a reload, or a window opened from another), else the last pick.
   const q = new URLSearchParams(location.search);
@@ -4841,6 +4845,7 @@ addEventListener('storage', (e) => {
     } catch {}
     renderAll();
   }
+  if ($('settings').open) syncSettings();
 });
 addEventListener('hashchange', () => {
   const d = parseHash();
