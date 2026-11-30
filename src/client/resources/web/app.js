@@ -2,6 +2,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
+import { pretty } from './names.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -333,12 +334,6 @@ function b64(s) {
   return out;
 }
 
-const pretty = (n) =>
-  n
-    .slice(n.indexOf(':') + 1)
-    .split('_')
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(' ');
 const dims = (s) => `${s[0]}×${s[1]}×${s[2]}`;
 const boxSize = (boxes) => {
   const u = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
