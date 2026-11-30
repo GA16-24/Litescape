@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Test tools for web-dev/export-opens.mjs, which opens an exported web page in headless browsers. The web app itself has no npm dependencies.",
+  "devDependencies": {
+    "playwright-core": "1.62.0"
+  }
+}

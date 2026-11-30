@@ -3,9 +3,10 @@
 // ES modules and fetch don't load from file://, so everything goes in the file: index.html with style.css inline,
 // then the modules, the view and the textures it uses, gzipped into one base64 block that boot() below unpacks into
 // blob: URLs. No side effects, so the Node tests can build a page from the repo's files.
+import { pretty } from './names.js';
 import { LANGS } from './translate.js';
 
-export const WARN_BYTES = 20e6; // more than most chat apps and mail servers take
+export const WARN_BYTES = 10e6; // more than most chat apps and mail servers take
 export const MAX_BYTES = 100e6;
 export const SITE = 'https://litescapemc.pages.dev';
 
@@ -59,14 +60,41 @@ export function exportView(view, { name = '', coords = false } = {}) {
     palette = palette.slice(0, view.terrainFrom);
     origin = origin.map((v, k) => v + view.inner[k]);
   }
+  // Only the textures the kept blocks draw: the land's would name what's around the build (ores, sculk, bedrock).
+  const used = new Map();
+  const texOf = (i) => {
+    if (!used.has(i)) used.set(i, used.size);
+    return used.get(i);
+  };
+  palette = palette.map(
+    (e) =>
+      e && { ...e, q: e.q?.map(([t, ...rest]) => [texOf(t), ...rest]), ...(e.f && { f: { ...e.f, t: texOf(e.f.t) } }) },
+  );
+  const tex = [...used.keys()].map((i) => view.tex[i]);
   const at = coords ? origin : [0, 0, 0];
   const contents = {};
   for (const [key, items] of Object.entries(view.contents || {})) {
     const p = key.split(',').map((v, k) => v - origin[k]);
-    if (p.every((v, k) => v >= 0 && v < size[k])) contents[p.map((v, k) => v + at[k]).join(',')] = items;
+    // An item's name can be one a player typed, or a player's ("Alice's Head"), so it's named after its kind.
+    if (p.every((v, k) => v >= 0 && v < size[k]))
+      contents[p.map((v, k) => v + at[k]).join(',')] = items.map(([slot, n, , sprite]) => [
+        slot,
+        n,
+        sprite ? pretty(sprite.slice(sprite.lastIndexOf('/') + 1)) : '',
+        sprite,
+      ]);
   }
-  const out = { type: 'file', id: 'export', name: String(name), source: 'file', origin: at, size, blocks, palette };
-  out.tex = view.tex;
+  const out = {
+    type: 'file',
+    id: 'export',
+    name: String(name),
+    source: 'file',
+    origin: at,
+    size,
+    blocks,
+    palette,
+    tex,
+  };
   if (Object.keys(contents).length) out.contents = contents;
   for (const k of ['spawnRule', 'biomes', 'unknown']) if (view[k] != null) out[k] = view[k];
   return out;
@@ -161,7 +189,7 @@ export async function buildPage({ read, readTex, view, name, notes = '', coords 
     coords,
   };
   const packed = b64encode(await gzip(JSON.stringify(payload)));
-  if (css.includes('</style')) throw new Error('style.css has </style in it');
+  if (/<\/style/i.test(css)) throw new Error('style.css has </style in it');
   let page = swap(html, '<html lang="en">', '<html lang="en" class="exported">');
   page = swap(
     page,

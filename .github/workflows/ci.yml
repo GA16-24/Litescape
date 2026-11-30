@@ -146,8 +146,8 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 8
         run: |
-          npm i --no-save --no-package-lock playwright-core@1.62.0
-          npx playwright-core install --with-deps chromium firefox webkit
+          npm ci --prefix web-dev
+          web-dev/node_modules/.bin/playwright-core install --with-deps chromium firefox webkit
       - name: An exported web page opens from disk in Chromium, Firefox and WebKit
         if: ${{ !cancelled() }}
         timeout-minutes: 5

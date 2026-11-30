@@ -4,9 +4,9 @@
 // change, so a viewer change that breaks exported pages fails there.
 //   node web-dev/export-opens.mjs [--shots <dir>] [browser ...]
 // Browsers: chromium, firefox, webkit (default: all that launch). Needs playwright-core and its browsers:
-//   npm i --no-save playwright-core@1.62.0 && npx playwright-core install chromium firefox webkit
+//   npm ci --prefix web-dev && web-dev/node_modules/.bin/playwright-core install chromium firefox webkit
 // CHROMIUM / FIREFOX / WEBKIT env vars point at other executables of those engines, such as an installed Chrome.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildPage } from '../src/client/resources/web/export.js';
@@ -17,12 +17,18 @@ const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? args.splice(args.indexOf('--shots'), 2)[1] : null;
 const wanted = args.length ? args : ['chromium', 'firefox', 'webkit'];
 
+// A 2×2 grey PNG: black, grey, white and grey.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNo+M/wvwEACQAC/4nBZ9YAAAAASUVORK5CYII=',
+  'base64',
+);
+
 /** An exported page of the website's shared cottage, with its captured surroundings, from the repo's own files. */
 export async function fixturePage(opts = {}) {
   const view = JSON.parse(readFileSync(new URL('view-shared.json', FX), 'utf8'));
   return buildPage({
     read: async (f) => readFileSync(new URL(f, WEB), 'utf8'),
-    readTex: async () => null, // Mojang's textures aren't in the repo; the page draws its stand-in for each
+    readTex: async () => PNG, // Mojang's textures aren't in the repo, so every block gets the same stand-in
     view,
     name: 'Cottage <b>copy</b>',
     notes: 'Hopper line first.',
@@ -32,19 +38,35 @@ export async function fixturePage(opts = {}) {
 }
 
 async function check(name, browserType, executablePath) {
-  const browser = await browserType.launch({ executablePath });
+  // Headless Firefox on a GPU-less Linux runner turns WebGL off unless told otherwise.
+  const browser = await browserType.launch({ executablePath, firefoxUserPrefs: { 'webgl.force-enabled': true } });
   const problems = [];
+  const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
     const page = await fixturePage();
-    const file = join(tmpdir(), `litescape-export-${process.pid}.html`);
+    const file = join(dir, 'Cottage.html');
     writeFileSync(file, page.html);
     for (const scheme of ['dark', 'light']) {
-      const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 800 } });
+      // Light runs in German: the page picks the browser's language from the locales it carries.
+      const locale = scheme === 'light' ? 'de-DE' : 'en-US';
+      const ctx = await browser.newContext({ colorScheme: scheme, locale, viewport: { width: 1280, height: 800 } });
       const p = await ctx.newPage();
       p.on('pageerror', (e) => problems.push(`${scheme}: ${e.message}`));
       p.on('console', (m) => m.type() === 'error' && problems.push(`${scheme}: console: ${m.text()}`));
+      // It opens from disk with nothing to fetch: any request beyond the file itself would fail for whoever gets it.
+      p.on(
+        'request',
+        (r) =>
+          r.url() !== `file://${file}` &&
+          !/^(data|blob):/.test(r.url()) &&
+          problems.push(`${scheme}: loads ${r.url()}`),
+      );
       await p.goto(`file://${file}`);
-      await p.waitForSelector('#inspector .mat', { timeout: 20000 });
+      try {
+        await p.waitForSelector('#inspector .mat', { timeout: 20000 });
+      } catch (e) {
+        throw new Error([e.message.split('\n')[0], ...problems].join('\n  '));
+      }
       await p.waitForFunction(() => document.getElementById('overlay').hidden, null, { timeout: 20000 });
       await p.waitForTimeout(500);
       const shot = await p.locator('#stage').screenshot();
@@ -71,6 +93,7 @@ async function check(name, browserType, executablePath) {
           return !!el && el.offsetParent !== null;
         };
         return {
+          heading: document.querySelector('#inspector h3')?.textContent,
           title: document.title,
           crumbs: document.getElementById('crumbs').textContent,
           notes: document.querySelector('#notes .notes')?.textContent,
@@ -80,10 +103,14 @@ async function check(name, browserType, executablePath) {
           foot: document.getElementById('foot').querySelector('a')?.href,
         };
       });
+      const overview = scheme === 'light' ? 'Übersicht' : 'Overview';
+      if (ui.heading !== overview)
+        problems.push(`${scheme}: the details panel starts with ${JSON.stringify(ui.heading)}, not ${overview}`);
       if (ui.title !== 'Cottage <b>copy</b> · Litescape') problems.push(`title is ${JSON.stringify(ui.title)}`);
       if (ui.crumbs !== 'Cottage <b>copy</b>') problems.push(`the top bar says ${JSON.stringify(ui.crumbs)}`);
       if (ui.notes !== 'Hopper line first.') problems.push("the notes don't show");
-      if (ui.facts.includes('Origin')) problems.push('the overview shows an origin without coordinates');
+      if (ui.facts.some((f) => /Origin|Ursprung/.test(f)))
+        problems.push('the overview shows an origin without coordinates');
       if (ui.tabs) problems.push('the details panel has a Shaders tab');
       if (ui.live.length) problems.push(`shown though they need Minecraft: ${ui.live.join(', ')}`);
       if (!ui.foot?.startsWith('https://')) problems.push('no link to Litescape in the sidebar');
@@ -118,6 +145,7 @@ async function check(name, browserType, executablePath) {
     return { problems, bytes: page.bytes };
   } finally {
     await browser.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 

@@ -3996,9 +3996,23 @@ function renderExport() {
       <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
-    <div class="set-card">${row('export-coords', t('World coordinates'), EXP.coords, EXP.coords ? t('Positions are where the build is in the world.') : t("Off: positions count from the build's corner, so the file doesn't say where it is."))}${
-      EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : ''
-    }</div>
+    ${
+      // A schematic file has no place in a world, so only notes could be switched on.
+      EXP.desc.type === 'file' && !EXP.notes
+        ? ''
+        : `<div class="set-card">${
+            EXP.desc.type === 'file'
+              ? ''
+              : row(
+                  'export-coords',
+                  t('World coordinates'),
+                  EXP.coords,
+                  EXP.coords
+                    ? t('Positions are where the build is in the world.')
+                    : t("Off: positions count from the build's corner, so the file doesn't say where it is."),
+                )
+          }${EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : ''}</div>`
+    }
     <p class="set-note">${t("Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.")}</p>
     ${size}`;
   $('export-save').disabled = !p || p.bytes > MAX_BYTES;
@@ -4015,12 +4029,13 @@ $('export-body').addEventListener('click', (e) => {
 $('export-dialog').addEventListener('close', () => {
   EXP.seq++; // drop a build still on its way
   const p = EXP.page;
+  EXP.raw = EXP.page = null; // up to 100 MB
   if ($('export-dialog').returnValue !== 'save' || !p) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([p.html], { type: 'text/html' }));
   a.download = p.file;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // a save dialog may still be open
   toast(t('Web page saved'), p.file);
 });
 
@@ -4155,6 +4170,7 @@ function pick() {
 /** The /tex/ URL of an item's icon sprite ("minecraft:item/redstone"), or '' when it has none. */
 function itemIcon(sprite) {
   const m = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(sprite || '');
+  if (EXPORT) return m && Object.hasOwn(EXPORT.tex, sprite) ? EXPORT.tex[sprite] : '';
   return m ? `tex/${m[1]}/${m[2]}` : '';
 }
 

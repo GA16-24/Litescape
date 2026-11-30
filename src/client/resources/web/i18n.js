@@ -30,7 +30,8 @@ export const lang = pick();
 let dict = {};
 if (lang !== 'en')
   try {
-    dict = (await import(`./locales/${lang}.js`)).default;
+    // An exported web page (export.js) carries the locales packed, at blob: URLs.
+    dict = (await import(globalThis.litescapeExport?.url(`locales/${lang}.js`) ?? `./locales/${lang}.js`)).default;
   } catch (e) {
     console.warn(`No ${lang} translation, using English`, e);
   }

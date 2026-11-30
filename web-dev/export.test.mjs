@@ -12,9 +12,27 @@ const fixture = (f) => JSON.parse(readFileSync(new URL(f, FX), 'utf8'));
 const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
-// The shared cottage as the server sends it, plus fields a future mod might add that name players and servers.
+// The shared cottage as the server sends it, moved far out so its coordinates are easy to spot (its surroundings'
+// corner at 100023, -64, -200007, the build's at 100031, -63, -199999), with a player's head and a renamed loaf in
+// its chest, plus fields a future mod might add that name players and servers.
+const SHIFT = [100000, 0, -200000];
+const cottage = fixture('view-shared.json');
 const view = {
-  ...fixture('view-shared.json'),
+  ...cottage,
+  origin: cottage.origin.map((v, k) => v + SHIFT[k]),
+  contents: Object.fromEntries(
+    Object.entries(cottage.contents).map(([key, items]) => [
+      key
+        .split(',')
+        .map((v, k) => +v + SHIFT[k])
+        .join(','),
+      [
+        ...items,
+        [5, 1, "Alice_Mines's Head", 'minecraft:item/player_head'],
+        [6, 1, 'Kestrel base loot', 'minecraft:item/bread'],
+      ],
+    ]),
+  ),
   author: 'Kestrel_Builds',
   owner: ALICE,
   ownerName: 'Alice_Mines',
@@ -27,7 +45,15 @@ const view = {
 /** Everything in the fixtures' state that names a player, a server or a place: none of it may reach a file. */
 function secrets() {
   const st = fixture('state.json');
-  const out = new Set(['Kestrel_Builds', 'Alice_Mines', 'Kestrel SMP', 'kestrel.gg', ALICE, st.player]);
+  const out = new Set([
+    'Kestrel_Builds',
+    'Alice_Mines',
+    'Kestrel SMP',
+    'kestrel.gg',
+    'Kestrel base loot',
+    ALICE,
+    st.player,
+  ]);
   for (const s of [st.server, ...st.servers]) for (const k of ['key', 'name', 'address']) if (s?.[k]) out.add(s[k]);
   for (const s of [...st.shared, ...st.servers.flatMap((s) => s.shared)]) {
     for (const k of ['owner', 'ownerName', 'author']) if (s[k]) out.add(s[k]);
@@ -62,11 +88,18 @@ test('an export has no world coordinates, player names or server details by defa
     assert.ok(!text.includes(s), `the export's data has ${s}`);
     assert.ok(!shell.includes(s) || source.includes(s), `the page has ${s}`);
   }
-  // The build's corner is at 31, -63, 1 and its surroundings' at 23, -64, -7. Positions count from 0, 0, 0 instead.
+  // Positions count from 0, 0, 0 at the build's corner; no X or Z of the world is left anywhere.
   assert.deepEqual(data.view.origin, [0, 0, 0]);
   assert.deepEqual(Object.keys(data.view.contents).sort(), ['6,3,6', '7,3,12']);
-  for (const where of ['31,-63,1', '23,-64,-7', '38,-60,13', '37,-60,7', '[31,-63,1]', '[23,-64,-7]'])
-    assert.ok(!text.includes(where), `the export has the world position ${where}`);
+  assert.ok(
+    !/100\d\d\d|199\d\d\d|200\d\d\d/.test(text),
+    `the export has a world X or Z: ${text.match(/.{40}(100|199|200)\d\d\d.{20}/)}`,
+  );
+  // Items are named after their kind, since a name can be one a player typed or a player's own.
+  assert.deepEqual(
+    data.view.contents['7,3,12'].map((i) => i[2]),
+    ['Redstone', 'Stick', 'Player Head', 'Bread'],
+  );
   // Only fields someone decided are safe to send.
   assert.deepEqual(Object.keys(data.view).sort(), [
     'biomes',
@@ -92,29 +125,44 @@ test('captured surroundings stay out: the export is the build alone', async () =
   assert.deepEqual(data.view.size, [20, 14, 19]);
   assert.equal(data.view.terrainFrom, undefined);
   assert.equal(data.view.palette.length, view.terrainFrom);
-  const blocks = new Uint16Array(Buffer.from(data.view.blocks, 'base64').buffer.slice(0));
+  const blocks = new Uint16Array(Uint8Array.from(Buffer.from(data.view.blocks, 'base64')).buffer);
   assert.equal(blocks.length, 20 * 14 * 19);
   assert.ok(blocks.every((b) => b < view.terrainFrom));
-  // Only the textures the build draws, not the land's.
-  const used = new Set(data.view.palette.flatMap((e) => [...(e?.q || []).map((q) => q[0]), ...(e?.f ? [e.f.t] : [])]));
-  const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
+  // Only the textures the build draws, not the land's: not even their names.
+  const texOf = (e) => [...(e?.q || []).map((q) => q[0]), ...(e?.f ? [e.f.t] : [])];
+  const used = new Set(data.view.palette.flatMap(texOf));
   assert.deepEqual(
-    Object.keys(data.tex).sort(),
-    [...new Set([...[...used].map((i) => view.tex[i].id), ...items])].sort(),
+    [...used].sort((a, b) => a - b),
+    [...data.view.tex.keys()],
   );
+  const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
+  assert.deepEqual(Object.keys(data.tex).sort(), [...new Set([...data.view.tex.map((t) => t.id), ...items])].sort());
+  const build = new Set(
+    view.palette
+      .slice(0, view.terrainFrom)
+      .flatMap(texOf)
+      .map((i) => view.tex[i].id),
+  );
+  const land = view.palette
+    .slice(view.terrainFrom)
+    .flatMap(texOf)
+    .map((i) => view.tex[i].id);
+  const landOnly = land.filter((id) => !build.has(id));
+  assert.ok(landOnly.length, 'the fixture has land-only textures');
+  for (const id of landOnly) assert.ok(!JSON.stringify(data).includes(id), `the export names ${id}`);
 });
 
 test('world coordinates and notes go in only when the player turns them on', async () => {
   const { data } = await exportOf({ coords: true, notes: 'Hopper line first.' });
-  assert.deepEqual(data.view.origin, [31, -63, 1]);
-  assert.deepEqual(Object.keys(data.view.contents).sort(), ['37,-60,7', '38,-60,13']);
+  assert.deepEqual(data.view.origin, [100031, -63, -199999]);
+  assert.deepEqual(Object.keys(data.view.contents).sort(), ['100037,-60,-199993', '100038,-60,-199987']);
   assert.equal(data.notes, 'Hopper line first.');
   assert.equal(data.coords, true);
 });
 
 test("a build's name can't add markup to the page", async () => {
   const name = '</title><script>alert(1)</script><img src=x onerror=alert(2)>';
-  const { page, data } = await exportOf({ name });
+  const { page, data } = await exportOf({ name, notes: name });
   assert.equal(page.html.match(/<script\b/g).length, 2); // the packed data and the script that unpacks it
   assert.ok(!/<img\b/.test(page.html));
   assert.ok(page.html.includes('<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;'));
