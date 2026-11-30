@@ -42,7 +42,7 @@ async function check(name, browserType, executablePath) {
   // uses Mesa's software GL, which it would otherwise refuse.
   const browser = await browserType.launch({
     executablePath,
-    headless: !(name === 'firefox' && process.platform === 'linux' && process.env.DISPLAY),
+    headless: !(name === 'firefox' && process.platform === 'linux' && process.env.CI && process.env.DISPLAY),
     firefoxUserPrefs: { 'webgl.force-enabled': true },
   });
   const problems = [];
@@ -106,6 +106,7 @@ async function check(name, browserType, executablePath) {
           tabs: !!document.querySelector('#inspector [role=tab]'),
           live: ['act-shaders', 'act-export', 'conn'].filter(shown),
           foot: document.getElementById('foot').querySelector('a')?.href,
+          keys: document.getElementById('set-keys').textContent,
         };
       });
       const overview = scheme === 'light' ? 'Übersicht' : 'Overview';
@@ -119,6 +120,9 @@ async function check(name, browserType, executablePath) {
       if (ui.tabs) problems.push('the details panel has a Shaders tab');
       if (ui.live.length) problems.push(`shown though they need Minecraft: ${ui.live.join(', ')}`);
       if (!ui.foot?.startsWith('https://')) problems.push('no link to Litescape in the sidebar');
+      // Shaders, build progress and moving between views need Minecraft or more than one view.
+      if (scheme === 'dark' && /Shaders|ghosts|Next problem|between views/.test(ui.keys))
+        problems.push(`the shortcut list has keys that do nothing here: ${ui.keys}`);
       if (shots) {
         mkdirSync(shots, { recursive: true });
         await p.screenshot({ path: join(shots, `${name}-${scheme}.png`) });

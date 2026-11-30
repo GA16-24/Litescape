@@ -5238,10 +5238,14 @@ const KEYS = [
     ],
   ],
 ]
-  // An exported page has no shaders or build progress, so their keys do nothing there.
+  // An exported page has no shaders, no build progress and one view, so these keys do nothing there.
   .map(([group, rows]) => [
     group,
-    rows.filter(([, ...keys]) => !EXPORT || !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
+    rows.filter(
+      ([label, ...keys]) =>
+        !EXPORT ||
+        (label !== t('Back or forward between views') && !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
+    ),
   ])
   .filter(([, rows]) => rows.length);
 $('set-keys').innerHTML = KEYS.map(
