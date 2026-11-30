@@ -812,8 +812,11 @@ button {
 }
 .hint {
   position: absolute;
-  left: 62px;
-  bottom: 24px;
+  left: 54px;
+  bottom: 22px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--scene); /* it sits on the canvas, so blocks behind it can't drop its contrast */
   color: var(--faint);
   font-size: 12px;
   pointer-events: none;
@@ -1989,7 +1992,7 @@ a.ready.portal:focus-visible {
   height: 12px;
 }
 button.chip:hover {
-  filter: brightness(1.15);
+  border-color: currentColor; /* a brightness filter would lighten the text under 4.5:1 in the light theme */
 }
 
 .tabs {

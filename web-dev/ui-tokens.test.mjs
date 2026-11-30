@@ -123,7 +123,9 @@ for (const [name, t] of Object.entries({ dark, light })) {
         ['warn', '--state'],
         ['live', '--ok'],
       ]) {
-        const pct = raw.match(new RegExp(`\\.chip\\.${chip} \\{[^}]*var\\(${tok}\\) (\\d+)%`))[1];
+        const pct = raw.match(
+          new RegExp(`\\.chip\\.${chip} \\{[^}]*background: color-mix\\(in srgb, var\\(${tok}\\) (\\d+)%`),
+        )[1];
         check(`.chip.${chip} on ${base}`, rgba(t[tok]), over([...rgba(t[tok]).slice(0, 3), pct / 100], bg));
       }
     }
