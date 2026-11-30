@@ -173,11 +173,15 @@ public final class Phone {
 		if (dot < 0 || !given.substring(0, dot).equals(s.id)) return deny(ex, 401, "Scan the QR code in Litescape's Settings on your computer");
 		if (!MessageDigest.isEqual(given.substring(dot + 1).getBytes(StandardCharsets.US_ASCII), s.secret)) {
 			int n = s.wrong.incrementAndGet();
-			deny(ex, 403, "Wrong pairing code");
-			if (n >= MAX_WRONG) synchronized (Phone.class) {
-				if (session != s) return false;
-				LitWeb.LOG.warn("Phone access turned off after {} wrong pairing codes, the last from {}", n, from.getHostAddress());
-				off("guesses");
+			try {
+				deny(ex, 403, "Wrong pairing code");
+			} finally { // a guesser who drops the connection before the reply still counts
+				if (n >= MAX_WRONG) synchronized (Phone.class) {
+					if (session == s) {
+						LitWeb.LOG.warn("Phone access turned off after {} wrong pairing codes, the last from {}", n, from.getHostAddress());
+						off("guesses");
+					}
+				}
 			}
 			return false;
 		}
