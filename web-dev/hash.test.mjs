@@ -28,6 +28,14 @@ test('a view names its type and id', () => {
   assert.equal(hashOf({ type: 'selection' }), '#/selection');
 });
 
+test("a BuildPrint placement's id stays one part of the hash, the way the browser keeps it", () => {
+  const id = 'buildprint:minecraft:overworld/My Farm@[10, 64, -20]#2';
+  const hash = hashOf({ type: 'placement', id });
+  assert.equal(hash.split('/').length, 3);
+  assert.equal(new URL(`http://x/${hash}`).hash, hash); // so the same view's hash matches and adds no entry
+  assert.equal(decodeURIComponent(hash.split('/')[2]), id);
+});
+
 test('the first view replaces the empty entry, and each picked view adds one', () => {
   const b = browser();
   showHash('#/shared/a', false, b);

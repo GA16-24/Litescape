@@ -21,7 +21,8 @@ export function addBackForward(contents, platform = process.platform) {
   let page = null;
   contents.on('did-navigate', (_e, url) => {
     const now = url.split('#')[0];
-    if (now !== page) contents.navigationHistory.clear(); // a reload of the same page keeps its views
+    // A reload of the same page keeps its views. recover.js's data: error page keeps the page that died, for Try again.
+    if (now !== page && !now.startsWith('data:')) contents.navigationHistory.clear();
     page = now;
   });
   contents.on('dom-ready', () => {

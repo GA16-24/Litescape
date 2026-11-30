@@ -87,3 +87,13 @@ test('a different page starts a fresh history; a view change or a reload keeps i
   c.emit('did-navigate', 'file:///app/waiting.html');
   assert.equal(c.cleared, 4);
 });
+
+test("recover.js's error page keeps the page that died, so its Try again can go back to it", () => {
+  const c = contents();
+  addBackForward(c, 'darwin');
+  c.emit('did-navigate', 'http://127.0.0.1:8723/#/shared/a');
+  c.emit('did-navigate', 'data:text/html;charset=utf-8,stopped');
+  assert.equal(c.cleared, 1);
+  c.emit('did-navigate', 'http://127.0.0.1:8723/#/shared/a'); // Try again: the error page drops out of Forward
+  assert.equal(c.cleared, 2);
+});

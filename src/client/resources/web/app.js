@@ -538,7 +538,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   const changedView = key !== keyOf(S.desc);
   S.desc = desc;
   S.focus = at && { key, at };
-  showHash(hashOf(desc), !replace);
+  showHash(hashOf(desc), changedView && !replace);
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
     // Picking in the view belongs to the view it started in
@@ -1061,7 +1061,13 @@ function parseHash(hash = location.hash) {
   const [, type, id, pos] = hash.split('/');
   const at = pos?.split(',').map(Number);
   if (!['selection', 'placement', 'shared', 'file'].includes(type)) return null;
-  return { type, id: id || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
+  let raw;
+  try {
+    raw = id && decodeURIComponent(id);
+  } catch {
+    return null; // a hand-edited hash with a broken escape
+  }
+  return { type, id: raw || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
 }
 
 function clearScene() {
@@ -4570,7 +4576,7 @@ const KEYS = [
       [t('Sidebar'), MOD, 'B'],
       [t('Details panel'), 'I'],
       // The browser's own keys; the desktop app adds the same ones.
-      [t('Back or forward between views'), ...(isMac ? [MOD, '[', ']'] : ['Alt', '←', '→'])],
+      [t('Back or forward between views'), ...(isMac ? [`${MOD} [`, `${MOD} ]`] : ['Alt ←', 'Alt →'])],
     ],
   ],
   [
@@ -4871,10 +4877,9 @@ addEventListener('hashchange', () => {
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href^="#/"]');
   if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // keep new-tab clicks
-  const d = parseHash(a.getAttribute('href'));
-  if (!d || !exists(d)) return;
   e.preventDefault();
-  open(d);
+  const d = parseHash(a.getAttribute('href'));
+  if (d && exists(d)) open(d);
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && S.desc && S.desc.type !== 'selection') pollStatus(true);
