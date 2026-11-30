@@ -475,6 +475,8 @@ export default {
   Drag: 'Перетаскивание',
   Pan: 'Сдвиг',
   'Right-drag': 'Перетаскивание правой кнопкой',
+  'Back or forward between views': 'Назад или вперёд между видами',
+  'Side buttons': 'Боковые кнопки',
   Zoom: 'Масштаб',
   Scroll: 'Колёсико',
   '{n} views are hidden from the sidebar, across your servers.': {

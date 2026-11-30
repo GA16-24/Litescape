@@ -424,6 +424,8 @@ export default {
   Drag: '拖动',
   Pan: '平移',
   'Right-drag': '右键拖动',
+  'Back or forward between views': '在视图间后退或前进',
+  'Side buttons': '侧键',
   Zoom: '缩放',
   Scroll: '滚轮',
   '{n} views are hidden from the sidebar, across your servers.': {

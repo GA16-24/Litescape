@@ -440,6 +440,8 @@ export default {
   Drag: 'Ziehen',
   Pan: 'Verschieben',
   'Right-drag': 'Mit rechter Maustaste ziehen',
+  'Back or forward between views': 'Zwischen Ansichten zurück oder vor',
+  'Side buttons': 'Seitentasten',
   Zoom: 'Zoomen',
   Scroll: 'Mausrad',
   '{n} views are hidden from the sidebar, across your servers.': {

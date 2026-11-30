@@ -440,6 +440,8 @@ export default {
   Drag: 'Arrastar',
   Pan: 'Mover',
   'Right-drag': 'Arrastar com o botão direito',
+  'Back or forward between views': 'Voltar ou avançar entre visualizações',
+  'Side buttons': 'Botões laterais',
   Zoom: 'Zoom',
   Scroll: 'Rolagem',
   '{n} views are hidden from the sidebar, across your servers.': {

@@ -21,6 +21,7 @@
     "appId": "dev.ga16.litescape",
     "files": [
       "main.js",
+      "backforward.js",
       "bounds.js",
       "farm.js",
       "farmwindow.js",

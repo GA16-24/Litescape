@@ -431,6 +431,8 @@ export default {
   Drag: '드래그',
   Pan: '이동',
   'Right-drag': '오른쪽 드래그',
+  'Back or forward between views': '보기 간 뒤로 또는 앞으로',
+  'Side buttons': '측면 버튼',
   Zoom: '확대/축소',
   Scroll: '스크롤',
   '{n} views are hidden from the sidebar, across your servers.': {

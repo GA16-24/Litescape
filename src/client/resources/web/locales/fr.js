@@ -439,6 +439,8 @@ export default {
   Drag: 'Glisser',
   Pan: 'Déplacer',
   'Right-drag': 'Glisser avec le bouton droit',
+  'Back or forward between views': 'Revenir ou avancer entre les vues',
+  'Side buttons': 'Boutons latéraux',
   Zoom: 'Zoomer',
   Scroll: 'Molette',
   '{n} views are hidden from the sidebar, across your servers.': {

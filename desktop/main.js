@@ -12,6 +12,7 @@ import {
   screen,
   shell,
 } from 'electron';
+import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
@@ -90,8 +91,10 @@ if (!app.isPackaged && !app.commandLine.getSwitchValue('user-data-dir')) {
 // a window that is still open, so a blank Settings or Test Server window would stay blank.
 // Electron shows no right-click menu on its own. This one covers every window; it stays empty off fields,
 // selections and links, and the viewer's canvas cancels contextmenu anyway, so right-drag still pans.
+// Back and Forward cover the viewer in the main and Farm Test windows; the other windows have one page, so they do nothing.
 app.on('browser-window-created', (_, w) => {
   reloadOnCrash(w.webContents);
+  addBackForward(w.webContents);
   w.webContents.on('context-menu', (_, p) => {
     const f = p.editFlags;
     const items = p.isEditable

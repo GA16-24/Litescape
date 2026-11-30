@@ -434,6 +434,8 @@ export default {
   Drag: 'ドラッグ',
   Pan: '移動',
   'Right-drag': '右ドラッグ',
+  'Back or forward between views': 'ビュー間で戻る・進む',
+  'Side buttons': 'サイドボタン',
   Zoom: 'ズーム',
   Scroll: 'スクロール',
   '{n} views are hidden from the sidebar, across your servers.': {
