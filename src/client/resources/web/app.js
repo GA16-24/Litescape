@@ -242,7 +242,9 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyThem
 
 let needsRender = true;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
+let take = null; // the video being recorded, which draws at its own size: { cancelled }
 function resize() {
+  if (take) return; // e.g. the details card growing with a status poll; the take resizes when it ends
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
   const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
@@ -3410,10 +3412,9 @@ function keepLayout(key, value) {
 // ---- video: a turntable or a build timelapse of the 3D view, never the panels around it
 
 const VIDEO = videoType(); // '' where this browser can't record a canvas, and the commands stay hidden
-let take = null; // the video being recorded: { cancelled }
 const meshWaits = []; // called once the mesh shows the view as it is now
 const nextMesh = () => new Promise((r) => meshWaits.push(r));
-$('act-record').hidden = !VIDEO;
+$('act-record').hidden = !VIDEO || !HTMLElement.prototype.showPopover; // the palette still has the commands
 
 /** Records a turntable (one turn around the build) or a timelapse of Order mode's stages, then downloads it. */
 async function record(kind) {
@@ -3470,6 +3471,7 @@ async function record(kind) {
     const t0 = performance.now();
     let i = 0;
     for (const [step, frames] of shots) {
+      if (video.full) break;
       if (step >= 0) {
         setStep(step);
         await nextMesh();

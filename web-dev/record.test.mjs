@@ -115,6 +115,9 @@ test('a WebM file gets its duration, and nothing else moves', () => {
   assert.equal(Buffer.from(out['4d80']).toString(), 'Chrome', 'the other fields survive');
   assert.deepEqual(fixed.subarray(end), CHROME.subarray(info(CHROME).end), 'Tracks follows Info as before');
   assert.equal(withDuration(fixed, 5000), fixed, 'a file that has a duration keeps it');
+  const sized = CHROME.slice();
+  sized.set([0x01, 0, 0, 0, 0, 0, 0x10, 0], 0x28); // a Segment that states its size would be cut short by 11 bytes
+  assert.equal(withDuration(sized, 1000), sized, 'a Segment of known size is left alone');
   const junk = Uint8Array.from([1, 2, 3]);
   assert.equal(withDuration(junk, 1000), junk, "a file it can't read comes back as it was");
 });

@@ -104,8 +104,9 @@ export function recordCanvas(canvas, type) {
       const done = new Promise((r) => {
         rec.onstop = r;
       });
-      rec.resume(); // the last frame lasts as long as the others, and the encoder catches up
-      await new Promise((r) => setTimeout(r, 1000 / FPS));
+      // Running on lets the encoder finish the last frames; the duration written below ends the video on time
+      rec.resume();
+      await new Promise((r) => setTimeout(r, 250));
       rec.stop();
       await done;
       writer?.close().catch(() => {});
@@ -140,11 +141,15 @@ function vint(buf, at) {
 
 /**
  * Chrome and Firefox write WebM without a duration, so players can't show its length or seek in it. This adds the
- * duration to the file's Info element. Anything it doesn't recognise comes back unchanged.
+ * duration to the file's Info element. A file of any other shape comes back unchanged.
  */
 export function withDuration(buf, ms) {
+  // Growing Info only works when the Segment around it says "size unknown", as live recorders write it
+  const seg = find(buf, [0x18, 0x53, 0x80, 0x67], 0, Math.min(buf.length, 128));
+  const segSize = seg < 0 ? null : vint(buf, seg + 4);
+  if (!segSize || segSize[0] !== 2 ** (7 * segSize[1]) - 1) return buf;
   const INFO = [0x15, 0x49, 0xa9, 0x66];
-  const at = find(buf, INFO, 0, Math.min(buf.length, 256));
+  const at = find(buf, INFO, seg + 4 + segSize[1], Math.min(buf.length, 256));
   const size = at < 0 ? null : vint(buf, at + 4);
   if (!size) return buf;
   const [n, len] = size;
