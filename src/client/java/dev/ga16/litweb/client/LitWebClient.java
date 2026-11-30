@@ -49,6 +49,7 @@ public final class LitWebClient implements ClientModInitializer {
 		}
 		WebServer.start();
 		if (WebServer.port == 0) return;
+		Phone.startup();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> WebServer.stop());
 		ClientPlayNetworking.registerGlobalReceiver(Reply.TYPE, (reply, ctx) -> Bridge.onReply(reply));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {

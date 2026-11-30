@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import dev.ga16.litweb.SaveFile;
 import dev.ga16.litweb.Volume;
 import dev.ga16.litweb.client.LitWebClient;
+import dev.ga16.litweb.client.Phone;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
@@ -16,10 +17,14 @@ import fi.dy.masa.litematica.selection.AreaSelection;
 import fi.dy.masa.litematica.util.PositionUtils;
 import fi.dy.masa.litematica.selection.Box;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 //? if >=1.21.4 {
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -148,6 +154,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(block(sel, "minecraft:light_blue_stained_glass").getAsJsonArray("q").get(0).getAsJsonArray().get(3).getAsInt() == 2
 					&& block(sel, "minecraft:water").getAsJsonObject("f").get("l").getAsInt() == 2
 					&& block(sel, "minecraft:poppy").getAsJsonArray("q").get(0).getAsJsonArray().get(3).getAsInt() == 1, "render layers in the palette");
+				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());
 				// From the server world, as Litematica does in singleplayer: the client never gets chest and hopper contents.
@@ -815,6 +822,132 @@ public class EndToEndTest implements FabricClientGameTest {
 		JsonObject off = json(call(ctx, "POST", "/api/shaders/load", "{\"pack\":\"litweb-test\",\"options\":{\"SHADOWS\":\"false\",\"STRENGTH\":\"2.0\"}}"));
 		check(!off.getAsJsonObject("programs").has("composite"), "program.composite.enabled follows the option");
 		check(off.getAsJsonObject("programs").getAsJsonObject("gbuffers_terrain").get("fs").getAsString().contains("2.0"), "option value reaches the shader");
+	}
+
+	/**
+	 * Phone access (#163), attacked the way another device on the network could: off, nothing changes and nothing
+	 * listens; on, every request needs the pairing secret, the Host and Origin must be the phone page's own, and a
+	 * paired device can only read.
+	 */
+	private static void phoneAccess(ClientGameTestContext ctx) throws IOException {
+		attack(Stream.of("192.168.1.20", "10.0.0.7", "172.16.4.2", "172.31.255.1", "169.254.10.1", "fe80::1", "fd12:3456::1").allMatch(EndToEndTest::local)
+			&& Stream.of("8.8.8.8", "100.64.0.1", "100.67.38.41", "172.32.0.1", "11.0.0.1", "::ffff:8.8.8.8", "2001:db8::1", "127.0.0.1").noneMatch(EndToEndTest::local),
+			"a phone listener answers only private and link-local addresses");
+		int port = URI.create(LitWebClient.url()).getPort();
+		InetAddress loopback = InetAddress.getLoopbackAddress();
+		String self = "127.0.0.1:" + port;
+		// Off (the default): the computer's own listener is as strict as before, and nothing listens on the network.
+		attack(!json(call(ctx, "GET", "/api/phone")).get("on").getAsBoolean(), "phone access starts off");
+		attack(raw(ctx, loopback, port, "GET", "/api/state", "evil.example:" + port, null, null).code == 403, "a forged Host is refused on the computer's listener");
+		attack(raw(ctx, loopback, port, "POST", "/api/phone?on=true", self, "http://evil.example", null).code == 403, "another site can't turn phone access on");
+		attack(!json(call(ctx, "GET", "/api/phone")).get("on").getAsBoolean(), "still off after the cross-site attempt");
+		InetAddress lan = Phone.lanAddress();
+		if (lan == null) {
+			check(System.getenv("CI") == null, "CI runners have a private network address to test phone access on");
+			return; // a computer with no local network; nothing more to attack
+		}
+		attack(raw(ctx, lan, port, "GET", "/api/state", lan.getHostAddress() + ":" + port, null, null).code == -1, "nothing listens on the network while it's off");
+
+		JsonObject on = json(call(ctx, "POST", "/api/phone?on=true"));
+		String host = on.get("address").getAsString(), link = on.get("url").getAsString();
+		InetAddress addr = InetAddress.getByName(host.substring(0, host.lastIndexOf(':')));
+		int lanPort = Integer.parseInt(host.substring(host.lastIndexOf(':') + 1));
+		String pair = link.substring(link.indexOf("?pair=") + 6), id = pair.substring(0, pair.indexOf('.'));
+		attack(pair.length() - id.length() - 1 >= 22, "the pairing secret has at least 128 bits: " + (pair.length() - id.length() - 1) + " base64 characters");
+		Path log = FabricLoader.getInstance().getGameDir().resolve("logs/latest.log");
+		attack(Files.notExists(log) || !Files.readString(log).contains(pair.substring(id.length() + 1)), "the secret isn't in the log");
+		String cookie = "litescape=" + pair;
+		// No secret, an old pairing, a wrong secret: nothing.
+		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, null).code == 401, "no secret, no page");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, null).code == 401, "no secret, no state");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, "litescape=00000000." + pair.substring(id.length() + 1)).code == 401, "a pairing from before isn't accepted");
+		Raw wrong = raw(ctx, addr, lanPort, "GET", "/?pair=" + id + ".AAAA", host, null, null);
+		attack(wrong.code == 403 && !wrong.head.toLowerCase(java.util.Locale.ROOT).contains("set-cookie"), "a wrong secret in the link pairs nothing");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, "litescape=" + id + ".AAAA").code == 403, "a wrong secret in the cookie reads nothing");
+		// Pairing: the link's secret becomes an HttpOnly, SameSite=Strict cookie and leaves the address bar.
+		Raw paired = raw(ctx, addr, lanPort, "GET", "/?pair=" + pair, host, null, null);
+		String set = paired.head.toLowerCase(java.util.Locale.ROOT);
+		attack(paired.code == 303 && set.contains("set-cookie: " + cookie.toLowerCase(java.util.Locale.ROOT) + ";") && set.contains("httponly") && set.contains("samesite=strict")
+			&& set.contains("\nlocation: /\r"), "pairing sets an HttpOnly, SameSite=Strict cookie and drops the secret from the link");
+		// A paired device reads.
+		Raw state = raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie);
+		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean(), "a paired device reads the state, marked as a phone");
+		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
+		// DNS rebinding and cross-site requests still fail with a valid cookie.
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, "http://evil.example", cookie).code == 403, "a foreign Origin is refused on the phone listener");
+		// A paired device can't change anything, see the shader packs or the pairing.
+		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/load?id=x", "POST /api/unload?id=x",
+			"POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
+			"GET /api/share?id=x", "GET /api/shaders", "GET /api/shaders/featured", "POST /api/shaders/install?slug=x", "POST /api/shaders/settings",
+			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state")) {
+			String[] mp = w.split(" ");
+			attack(raw(ctx, addr, lanPort, mp[0], mp[1], host, "http://" + host, cookie).code == 403, "a paired device is refused " + w);
+		}
+		JsonObject seen = json(call(ctx, "GET", "/api/phone"));
+		attack(seen.getAsJsonArray("devices").toString().contains("\"" + addr.getHostAddress() + "\""), "Settings lists the paired device: " + seen.get("devices"));
+		attack(!Files.exists(FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on")), "access doesn't stay on after a restart unless asked");
+
+		// Turned off mid-session: the listener closes at once; turned on again, the old pairing is worthless.
+		attack(!json(call(ctx, "POST", "/api/phone?on=false")).get("on").getAsBoolean(), "phone access turns off");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie).code == -1, "a paired device loses access the moment it's turned off");
+		JsonObject again = json(call(ctx, "POST", "/api/phone?on=true&keep=true"));
+		String host2 = again.get("address").getAsString();
+		int port2 = Integer.parseInt(host2.substring(host2.lastIndexOf(':') + 1));
+		attack(!again.get("url").getAsString().contains(pair), "a new secret each time it's turned on");
+		attack(raw(ctx, addr, port2, "GET", "/api/state", host2, null, cookie).code == 401, "the old cookie doesn't work after turning it on again");
+		attack(Files.exists(FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on")), "keep on is saved when asked");
+		// Wrong guesses turn it off.
+		String id2 = again.get("url").getAsString().replaceAll(".*\\?pair=([0-9a-f]+)\\..*", "$1");
+		for (int i = 0; i < 10; i++) raw(ctx, addr, port2, "GET", "/api/state", host2, null, "litescape=" + id2 + ".guess" + i);
+		JsonObject locked = json(call(ctx, "GET", "/api/phone"));
+		attack(!locked.get("on").getAsBoolean() && "guesses".equals(locked.get("stopped").getAsString()), "ten wrong guesses turn phone access off: " + locked);
+		attack(raw(ctx, addr, port2, "GET", "/api/state", host2, null, null).code == -1, "and the listener is closed");
+		attack(!Files.exists(FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on")), "turning off forgets keep on");
+	}
+
+	/** check(), and print it, so a run shows which attacks were tried. */
+	private static void attack(boolean ok, String what) {
+		check(ok, what);
+		System.out.println("Phone access check passed: " + what);
+	}
+
+	private static boolean local(String ip) {
+		try {
+			return Phone.localNetwork(InetAddress.getByName(ip));
+		} catch (IOException e) {
+			throw new IllegalArgumentException(ip, e);
+		}
+	}
+
+	/** A response read off the wire; code -1 when nothing accepted the connection. */
+	private record Raw(int code, String head, String body) {}
+
+	/** One HTTP request written by hand, so the test can send any Host, Origin and Cookie, as another device could. */
+	private static Raw raw(ClientGameTestContext ctx, InetAddress addr, int port, String method, String path, String host, String origin, String cookie) {
+		CompletableFuture<Raw> f = CompletableFuture.supplyAsync(() -> {
+			try (Socket s = new Socket()) {
+				try {
+					s.connect(new InetSocketAddress(addr, port), 3000);
+				} catch (IOException e) {
+					return new Raw(-1, "", "");
+				}
+				s.setSoTimeout(60_000);
+				String req = method + " " + path + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n"
+					+ (origin == null ? "" : "Origin: " + origin + "\r\n") + (cookie == null ? "" : "Cookie: " + cookie + "\r\n")
+					+ (method.equals("POST") || method.equals("PUT") ? "Content-Length: 2\r\n\r\n{}" : "\r\n");
+				s.getOutputStream().write(req.getBytes(StandardCharsets.UTF_8));
+				String all = new String(s.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+				int split = all.indexOf("\r\n\r\n");
+				return new Raw(Integer.parseInt(all.substring(9, 12)), split < 0 ? all : all.substring(0, split), split < 0 ? "" : all.substring(split + 4));
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		ctx.waitFor(mc -> f.isDone(), 2400);
+		return f.join();
 	}
 
 	private static JsonObject json(String s) {

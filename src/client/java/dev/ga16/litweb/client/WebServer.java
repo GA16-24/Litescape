@@ -41,12 +41,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
-/** Local HTTP server for the web app. Binds to loopback only. */
+/** Local HTTP server for the web app. Binds to loopback; Phone adds a read-only listener on the local network when turned on. */
 final class WebServer {
 	static final int CLIENT_READ_MAX = 4_194_304;
 	private static final Minecraft mc = Minecraft.getInstance();
 	static int port;
-	private static @Nullable HttpServer server;
+	static @Nullable HttpServer server;
 	/** null until the server has answered a region read; reset on disconnect. */
 	static volatile @Nullable Boolean regionRead;
 
@@ -99,6 +99,7 @@ final class WebServer {
 
 	/** The dispatcher thread is not a daemon, so the game can't exit until this runs. */
 	static void stop() {
+		Phone.stop();
 		if (server != null) server.stop(0);
 	}
 
@@ -106,23 +107,40 @@ final class WebServer {
 		return "http://127.0.0.1:" + port + "/";
 	}
 
-	private static void handle(HttpExchange ex) throws IOException {
+	static void handle(HttpExchange ex) throws IOException {
 		try (ex) {
-			String host = ex.getRequestHeaders().getFirst("Host");
-			String origin = ex.getRequestHeaders().getFirst("Origin");
-			// Blocks DNS rebinding (Host) and cross-site POSTs (Origin) from other web pages.
-			if (host == null || !(host.equals("127.0.0.1:" + port) || host.equals("localhost:" + port))
-				|| origin != null && !(origin.equals("http://127.0.0.1:" + port) || origin.equals("http://localhost:" + port))) {
-				send(ex, 403, "text/plain", "Forbidden".getBytes(StandardCharsets.UTF_8));
-				return;
-			}
-			if (ex.getRequestHeaders().containsKey("X-Litescape-App")) LitWebClient.appSeen();
 			String path = ex.getRequestURI().getPath();
 			Map<String, String> q = query(ex.getRequestURI().getRawQuery());
+			boolean phone = Phone.isPhone(ex);
+			if (phone) {
+				if (!Phone.admit(ex, path, q.get("pair"))) return;
+			} else {
+				String host = ex.getRequestHeaders().getFirst("Host");
+				String origin = ex.getRequestHeaders().getFirst("Origin");
+				// Blocks DNS rebinding (Host) and cross-site POSTs (Origin) from other web pages.
+				if (host == null || !(host.equals("127.0.0.1:" + port) || host.equals("localhost:" + port))
+					|| origin != null && !(origin.equals("http://127.0.0.1:" + port) || origin.equals("http://localhost:" + port))) {
+					send(ex, 403, "text/plain", "Forbidden".getBytes(StandardCharsets.UTF_8));
+					return;
+				}
+				if (ex.getRequestHeaders().containsKey("X-Litescape-App")) LitWebClient.appSeen();
+			}
 			boolean post = ex.getRequestMethod().equals("POST");
 			try {
 				switch (path) {
-					case "/api/state" -> json(ex, 200, onClient(WebServer::state));
+					case "/api/state" -> {
+						JsonObject o = onClient(WebServer::state);
+						if (phone) o.addProperty("phone", true); // the page hides what a paired device can't do
+						json(ex, 200, o);
+					}
+					case "/api/phone" -> {
+						// Phone access is turned on and off only from this computer; Phone.admit never lets this route through.
+						if (post) {
+							if (!"true".equals(q.get("on"))) Phone.off(null);
+							else if (!Phone.on("true".equals(q.get("keep")))) throw new HttpError(409, "This computer isn't on a local network");
+						}
+						json(ex, 200, Phone.json());
+					}
 					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", "")));
 					case "/api/share" -> {
