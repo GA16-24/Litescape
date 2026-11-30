@@ -3437,7 +3437,7 @@ async function record(kind) {
   $('rec').hidden = false;
   $('rec-cancel').focus();
   const label = (text, p) => {
-    $('rec-label').textContent = text;
+    if ($('rec-label').textContent !== text) $('rec-label').textContent = text; // it's a live region
     $('rec-bar').setAttribute('aria-valuenow', String(Math.round(p * 100)));
     $('rec-bar').firstElementChild.style.width = `${p * 100}%`;
   };
