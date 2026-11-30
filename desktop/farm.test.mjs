@@ -39,7 +39,7 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     tex: [{ id: 'minecraft:block/stone' }],
     states: Object.fromEntries(
       keys.map((k) => {
-        const [n, p = ''] = k.replace(']', '').split('[');
+        const [n, p = ''] = k.replaceAll(']', '').split('[');
         return [k, n === 'minecraft:air' ? { n, p, air: true } : { n, p, air: false, q: [[0, 1]] }];
       }),
     ),
