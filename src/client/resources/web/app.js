@@ -14,6 +14,7 @@ holdImeKeys(window);
 const $ = (id) => document.getElementById(id);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Ctrl';
+const SHIFT = isMac ? '⇧' : 'Shift';
 const STATUS = {
   1: { key: 'ok', label: t('Placed correctly'), color: 'var(--ok)' },
   2: { key: 'missing', label: t('Still missing'), color: 'var(--missing)' },
@@ -241,7 +242,7 @@ function applyTheme() {
   scene.background = new THREE.Color(cssVar('--scene'));
   const light = scene.background.getHSL({}).l > 0.5;
   cursor.material.color.set(light ? 0x111111 : 0xffffff);
-  walkBox.material.color.set(light ? 0x111111 : 0xffffff);
+  syncWalkBox(); // its color comes from the theme's status colors
   if (boxLines) boxLines.material.color.set(cssVar('--accent'));
   if (farmMarks.children.length) renderFarmMarks();
   if (gridHelper) setGridColors();
@@ -567,7 +568,6 @@ async function open(desc, { force = false } = {}) {
     S.filter = 'all';
     S.layerMode = 'all';
     S.walk = null;
-    walkBox.visible = false;
     S.data = null;
     S.vis = null; // never show the previous view's blocks under the new name
     hlUniform.value = -1;
@@ -859,7 +859,9 @@ function walkIndex() {
   const [sx, sy, sz] = d.size;
   const [x, y, z] = w.map((v, a) => v - d.origin[a]);
   if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
-  return (y * sz + z) * sx + x;
+  const i = (y * sz + z) * sx + x;
+  const e = d.palette[d.blocks16[i]];
+  return e && !e.air && !e.t ? i : -1; // a reload can move the build off the block
 }
 
 /** View index `i` as [x, y, z] in the view. */
@@ -884,10 +886,19 @@ function walk(dir) {
   if ((S.layerMode === 'below' && y > S.layerY) || (S.layerMode === 'single' && y !== S.layerY)) setLayer(null, y);
   if (S.layerMode === 'order') walkStage();
   syncWalkBox();
+  S.pendingFit = false; // a filter picked just before mustn't frame the whole build over it
   S.focus = { key: keyOf(S.desc), at: S.walk };
   focusBlock();
   renderInspector();
-  $('announce').textContent = walkSay(i);
+  say(walkSay(i));
+}
+
+/** Reads `text` out through the live region, even when it's the same as last time. */
+function say(text) {
+  $('announce').textContent = '';
+  requestAnimationFrame(() => {
+    $('announce').textContent = text;
+  });
 }
 
 /** In Order mode, moves the stage forward until the block the walk is on shows; or once the order is worked out. */
@@ -902,25 +913,34 @@ function walkStage() {
 
 function syncWalkBox() {
   const i = walkIndex();
-  const show = i >= 0 && walkList().length > 0; // once everything's fixed there's nothing to mark
-  if (show) walkBox.position.set(...cell(i).map((v) => v + 0.5));
-  if (walkBox.visible !== show) walkBox.visible = show;
+  const st = i < 0 ? 0 : S.status?.[i];
+  const show = i >= 0 && !!st && !(st === 1 && !walkList().length); // once everything's fixed there's nothing to mark
+  if (show) {
+    walkBox.position.set(...cell(i).map((v) => v + 0.5));
+    walkBox.material.color.set(cssVar(`--${STATUS[st].key}`)); // green once fixed
+  }
+  walkBox.visible = show;
   needsRender = true;
 }
 
 /** After a status update: the block the walk is on may be fixed now, or the last one may be. */
 function walkFollow(wasProblem) {
+  syncWalkBox(); // hides the box too if a reload moved the view off the block
   const i = walkIndex();
   if (i < 0) return;
-  syncWalkBox();
   const st = S.status[i];
   if (wasProblem && !isProblem(st))
-    $('announce').textContent = !walkList().length
-      ? t('All problems fixed')
-      : st === 1
-        ? t('Fixed')
-        : (STATUS[st]?.label ?? ''); // broken out, say, and not replaced yet
+    say(st !== 1 ? (STATUS[st]?.label ?? '') : walkList().length ? t('Fixed') : t('All problems fixed')); // st 2: broken out, not replaced yet
 }
+
+/** A block's properties as the hover card and the walk show them. */
+const propsText = (e) =>
+  e.p
+    ? e.p
+        .split(',')
+        .filter((x) => !x.startsWith('waterlogged=false'))
+        .join('  ')
+    : '';
 
 /** What the walk is on as one sentence, for screen readers. */
 function walkSay(i) {
@@ -930,18 +950,20 @@ function walkSay(i) {
     t('Problem {n} of {total}', { n: seek(list, i) + 1, total: list.length }),
     STATUS[S.status[i]].label,
     t('Should be {block}', { block: pretty(e.n) }),
+    S.status[i] !== 3 && propsText(e),
     S.walk.join(', '),
-  ].join('. ');
+  ]
+    .filter(Boolean)
+    .join('. ');
 }
 
 /** The walk under the filters: where it is, what's wrong there and Previous / Next. Empty without problems. */
 function walkHtml() {
   const list = walkList(),
     i = walkIndex();
-  if (!list.length)
-    return i < 0
-      ? ''
-      : `<div class="ready ok" id="walk-done" tabindex="-1">${ICON.check}<span>${t('All problems fixed')}</span></div>`;
+  if (!list.length && i < 0) return '';
+  if (!list.length && S.status[i] === 1)
+    return `<div class="ready ok" id="walk-done" tabindex="-1">${ICON.check}<span>${t('All problems fixed')}</span></div>`;
   const k = i < 0 ? -1 : seek(list, i);
   const here = k >= 0 && list[k] === i;
   const pos = here
@@ -952,12 +974,7 @@ function walkHtml() {
     const d = S.data,
       e = d.palette[d.blocks16[i]],
       st = S.status[i];
-    const props = e.p
-      ? e.p
-          .split(',')
-          .filter((x) => !x.startsWith('waterlogged=false'))
-          .join('  ')
-      : '';
+    const props = propsText(e);
     card = `<div class="walk-card">
       <div class="walk-kind">${
         st === 1
@@ -966,14 +983,14 @@ function walkHtml() {
             ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
             : ''
       }</div>
-      <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16">${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</div>
+      <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
       <div class="walk-at num">${S.walk.join(', ')}</div>
     </div>`;
   }
   return `<div class="walk" role="group" aria-label="${t('Problems')}">
     <div class="walk-nav">
-      <button type="button" class="icon-btn sm" id="walk-prev" data-walk="-1" aria-label="${t('Previous problem')}" data-tip="${t('Previous problem')}" data-key="Shift+N">${ICON.back}</button>
+      <button type="button" class="icon-btn sm" id="walk-prev" data-walk="-1" aria-label="${t('Previous problem')}" data-tip="${t('Previous problem')}" data-key="${SHIFT}+N">${ICON.back}</button>
       <span class="walk-pos num">${pos}</span>
       <button type="button" class="icon-btn sm" id="walk-next" data-walk="1" aria-label="${t('Next problem')}" data-tip="${t('Next problem')}" data-key="N">${ICON.chevron}</button>
     </div>${card}</div>`;
@@ -1232,6 +1249,7 @@ function clearScene() {
   meshes.length = 0;
   clearFarmMarks();
   cursor.visible = false;
+  walkBox.visible = false;
   needsRender = true;
 }
 
@@ -3678,12 +3696,7 @@ function pick() {
   needsRender = true;
   const st = S.status ? S.status[hit.i] : 0;
   const card = $('hover');
-  const props = e.p
-    ? e.p
-        .split(',')
-        .filter((x) => !x.startsWith('waterlogged=false'))
-        .join('  ')
-    : '';
+  const props = propsText(e);
   card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(pretty(e.n))}</div>
     ${props && !S.farmPick ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
@@ -4459,7 +4472,7 @@ const COMMANDS = () => {
     st &&
       walkList().length > 0 && {
         title: t('Previous problem'),
-        key: 'Shift N',
+        key: `${SHIFT} N`,
         icon: ICON.alert,
         run: () => walk(-1),
       },
@@ -4734,7 +4747,7 @@ const KEYS = [
       [t('Show remaining blocks'), '2'],
       [t('Show problems only'), '3'],
       [t('Next problem'), 'N'],
-      [t('Previous problem'), 'Shift', 'N'],
+      [t('Previous problem'), SHIFT, 'N'],
     ],
   ],
   [
