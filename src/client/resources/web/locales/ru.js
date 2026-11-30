@@ -734,8 +734,8 @@ export default {
   'QR code for pairing a phone': 'QR-код для подключения телефона',
   'Phone or tablet': 'Телефон или планшет',
   'Phone and tablet access': 'Доступ с телефона и планшета',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    'Телефон или планшет в вашей сети Wi-Fi может открыть этот просмотрщик, чтобы следить за материалами и прогрессом постройки. Он может смотреть, но ничего не может изменить.',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    'Телефон или планшет в вашей сети Wi-Fi может открыть этот просмотрщик, чтобы следить за материалами и прогрессом постройки. Он видит то же, что показывает просмотрщик здесь, включая схемы, которыми с вами поделились, серверы, на которых вы были, и кто сейчас в сети, но ничего не может изменить.',
   'Keep on when Minecraft restarts': 'Не выключать при перезапуске Minecraft',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'Иначе доступ выключается при каждом запуске Minecraft. В любом случае после каждого перезапуска телефоны сканируют новый код.',

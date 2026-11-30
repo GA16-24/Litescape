@@ -693,8 +693,8 @@ export default {
   'QR code for pairing a phone': 'QR-Code zum Koppeln eines Handys',
   'Phone or tablet': 'Handy oder Tablet',
   'Phone and tablet access': 'Zugriff für Handy und Tablet',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    'Ein Handy oder Tablet in deinem WLAN kann diesen Viewer öffnen und Materialien und Baufortschritt verfolgen. Es kann zusehen, aber nichts ändern.',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    'Ein Handy oder Tablet in deinem WLAN kann diesen Viewer öffnen und Materialien und Baufortschritt verfolgen. Es sieht, was der Viewer hier zeigt, auch die mit dir geteilten Schematics, die Server, auf denen du warst, und wer online ist, kann aber nichts ändern.',
   'Keep on when Minecraft restarts': 'Beim Neustart von Minecraft eingeschaltet lassen',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'Sonst schaltet sich der Zugriff bei jedem Start von Minecraft aus. Nach jedem Neustart scannen Handys so oder so einen neuen Code.',

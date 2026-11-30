@@ -678,8 +678,8 @@ export default {
   'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
   'Phone or tablet': '휴대폰 또는 태블릿',
   'Phone and tablet access': '휴대폰 및 태블릿 접근',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    '같은 Wi-Fi에 있는 휴대폰이나 태블릿에서 이 뷰어를 열어 재료와 건설 진행 상황을 확인할 수 있습니다. 볼 수만 있고 아무것도 바꿀 수 없습니다.',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    '같은 Wi-Fi에 있는 휴대폰이나 태블릿에서 이 뷰어를 열어 재료와 건설 진행 상황을 확인할 수 있습니다. 나와 공유된 설계도, 접속했던 서버, 접속 중인 플레이어 등 여기 뷰어에 보이는 내용을 볼 수 있지만 아무것도 바꿀 수 없습니다.',
   'Keep on when Minecraft restarts': 'Minecraft를 다시 시작해도 켜 두기',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     '끄면 Minecraft를 시작할 때마다 접근이 꺼집니다. 어느 쪽이든 다시 시작할 때마다 휴대폰에서 새 코드를 스캔합니다.',

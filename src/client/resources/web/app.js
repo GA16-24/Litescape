@@ -1172,7 +1172,7 @@ async function pollState() {
     else if (!S.data) showOffline();
     renderAll();
   }
-  if ($('settings').open) syncPhone(); // devices' last-seen times
+  if ($('settings').open && !readOnly) syncPhone(); // devices' last-seen times
   setTimeout(pollState, 1000);
 }
 
@@ -5146,11 +5146,15 @@ function settingsPage(page) {
 let phone = null; // the last /api/phone; null where there is none (a phone, the desktop app's own viewer, the demo)
 let qrFor = '';
 async function syncPhone(change) {
+  // One change at a time, so a quick second click can't turn access back on after Off.
+  if (change) $('set-phone').disabled = $('set-phone-keep').disabled = true;
   try {
     phone = await api(`api/phone${change ? `?${change}` : ''}`, change ? { method: 'POST' } : undefined);
   } catch (err) {
     if (change) toast(t("Couldn't change phone access"), err.message, { error: true });
     else phone = null;
+  } finally {
+    if (change) $('set-phone').disabled = $('set-phone-keep').disabled = false;
   }
   renderPhone();
 }

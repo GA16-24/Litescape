@@ -666,8 +666,8 @@ export default {
   'QR code for pairing a phone': '用于配对手机的二维码',
   'Phone or tablet': '手机或平板',
   'Phone and tablet access': '手机和平板访问',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    '同一 Wi-Fi 下的手机或平板可以打开这个查看器，查看材料和建造进度。它只能查看，不能更改任何内容。',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    '同一 Wi-Fi 下的手机或平板可以打开这个查看器，查看材料和建造进度。它能看到查看器在这里显示的内容，包括别人分享给你的投影、你加入过的服务器和在线的玩家，但不能更改任何内容。',
   'Keep on when Minecraft restarts': 'Minecraft 重启后保持开启',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     '否则每次启动 Minecraft 时访问都会关闭。无论哪种情况，每次重启后手机都要扫描新的二维码。',

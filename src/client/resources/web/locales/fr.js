@@ -694,8 +694,8 @@ export default {
   'QR code for pairing a phone': 'Code QR pour associer un téléphone',
   'Phone or tablet': 'Téléphone ou tablette',
   'Phone and tablet access': 'Accès depuis un téléphone ou une tablette',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    'Un téléphone ou une tablette sur ton Wi-Fi peut ouvrir ce visualiseur pour suivre les matériaux et la progression de la construction. Il peut regarder, mais rien modifier.',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    'Un téléphone ou une tablette sur ton Wi-Fi peut ouvrir ce visualiseur pour suivre les matériaux et la progression de la construction. Il voit ce que le visualiseur montre ici, y compris les schémas partagés avec toi, les serveurs où tu es allé et qui est en ligne, mais il ne peut rien modifier.',
   'Keep on when Minecraft restarts': 'Garder activé au redémarrage de Minecraft',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'Sinon, l’accès se coupe à chaque démarrage de Minecraft. Dans tous les cas, les téléphones scannent un nouveau code après chaque redémarrage.',

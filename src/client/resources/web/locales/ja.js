@@ -682,8 +682,8 @@ export default {
   'QR code for pairing a phone': 'スマホをペアリングするための QR コード',
   'Phone or tablet': 'スマホまたはタブレット',
   'Phone and tablet access': 'スマホとタブレットからのアクセス',
-  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It can look, but it can't change anything.":
-    '同じ Wi-Fi にあるスマホやタブレットからこのビューアーを開き、資材と建築の進捗を確認できます。閲覧はできますが、変更はできません。',
+  "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
+    '同じ Wi-Fi にあるスマホやタブレットからこのビューアーを開き、資材と建築の進捗を確認できます。共有された設計図、参加したサーバー、オンラインのプレイヤーなど、ここでビューアーに表示される内容が見えますが、何も変更できません。',
   'Keep on when Minecraft restarts': 'Minecraft の再起動後もオンのままにする',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'オフの場合、Minecraft を起動するたびにアクセスはオフになります。どちらの場合も、再起動のたびにスマホで新しいコードをスキャンします。',

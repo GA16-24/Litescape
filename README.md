@@ -134,7 +134,7 @@ Phone and tablet access is the one exception. It stays off until you turn it on 
 
 - A second listener opens on your computer's local network address, like `192.168.1.20`, and nowhere else. It only answers devices with a private or link-local address that ask for that exact address.
 - Every request needs the pairing code from the QR code. It's 256 random bits and changes each time you turn access on. After the scan the phone keeps it in a cookie that page scripts can't read. Ten wrong codes turn access off.
-- A paired device can only look at views, build progress, materials and textures. It can't share or unshare, answer share requests, load into Litematica, edit notes or access, or touch shader packs or settings. The mod refuses those requests itself; the page also hides the buttons.
+- A paired device sees what the viewer shows on your computer: your selection, placements and the schematics shared with you, their build progress, materials and chest contents, your player name, the servers you've joined with their addresses, and who's online. It can't share or unshare, answer share requests, load into Litematica, edit notes or access, or touch shader packs or settings. The mod refuses those requests itself; the page also hides the buttons.
 - It's plain HTTP, so it isn't encrypted. Anyone on the same network who can capture traffic, such as on café, school or other shared Wi-Fi, can read the pairing code and see what the phone sees until you turn access off. Turn it on only on a network you trust. Anyone who sees the QR code can pair too.
 - Turning it off in Settings closes the listener at once. Your computer may ask whether Java can accept incoming connections; allow it on private networks.
 
