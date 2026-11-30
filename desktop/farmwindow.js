@@ -222,6 +222,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       backgroundColor: '#171a21',
       webPreferences: { partition: PARTITION },
     });
+    farmWin.on('page-title-updated', (e) => e.preventDefault()); // the viewer names its view; this window stays "Farm Test"
     farmWin.webContents.setWindowOpenHandler(({ url }) => {
       openOutside(url);
       return { action: 'deny' };

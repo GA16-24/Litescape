@@ -8,3 +8,6 @@ export const pretty = (n) =>
     .filter(Boolean)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(' ') || n;
+
+/** The tab and window title: "(2) Main base · Litescape" with two share requests waiting, "Litescape" with no view open. */
+export const pageTitle = (name, waiting) => `${waiting ? `(${waiting}) ` : ''}${name ? `${name} · ` : ''}Litescape`;

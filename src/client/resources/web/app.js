@@ -2,7 +2,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
-import { pretty } from './names.js';
+import { pageTitle, pretty } from './names.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -359,6 +359,8 @@ const findShared = (id) => sharedList().find((s) => s.id === id);
 const answerOf = (s) => S.answering.get(s.id) || s.answer;
 const isHidden = (s) => (s.answer ? answerOf(s) === 'denied' : S.hidden.has(`${viewServer()}:${s.id}`));
 const isPending = (s) => !s.mine && s.access !== 'private' && answerOf(s) === 'pending';
+// The share requests the sidebar lists, waiting for an answer.
+const requests = () => (isLive() && !S.api.app ? sharedList().filter(isPending) : []);
 function setHidden(id, on) {
   S.hidden[on ? 'add' : 'delete'](`${viewServer()}:${id}`);
   try {
@@ -1197,12 +1199,13 @@ function renderNav() {
   const a = S.api;
   const nav = $('nav');
   renderServer();
+  renderTitle();
   if (!a?.app && !a?.inWorld && !a?.servers?.length) {
     nav.innerHTML = '';
     lastNav = null;
     return;
   }
-  $('toggle-sidebar').classList.toggle('dot', isLive() && sharedList().some(isPending)); // shows while the sidebar is closed
+  $('toggle-sidebar').classList.toggle('dot', requests().length > 0); // shows while the sidebar is closed
   const h = a.app
     ? filesNavHtml(a)
     : isLive()
@@ -1283,7 +1286,7 @@ function sharedNavHtml() {
 }
 
 function requestsNavHtml() {
-  const pending = sharedList().filter(isPending);
+  const pending = requests();
   if (!pending.length) return '';
   let h = `<div class="nav-section"><div class="nav-head">${t('Share requests')}<span class="count">${pending.length}</span></div>`;
   for (const s of pending)
@@ -1530,6 +1533,20 @@ function renderFoot() {
     <div class="foot-line">${ICON.server}<span>${server}</span></div>${note ? `<p class="foot-note">${esc(note)}</p>` : ''}`;
 }
 
+/** The open view's name as the breadcrumb shows it, or undefined once it's gone. */
+const viewName = (d) =>
+  d.type === 'selection'
+    ? S.api.selection?.name
+    : d.type === 'placement'
+      ? S.api.placements?.find((p) => p.id === d.id)?.name
+      : d.type === 'file'
+        ? S.api.files?.find((f) => f.id === d.id)?.name
+        : findShared(d.id)?.name;
+
+function renderTitle() {
+  document.title = pageTitle(S.desc && S.api ? viewName(S.desc) : '', requests().length);
+}
+
 let lastChips = null;
 function renderTop() {
   const d = S.desc,
@@ -1541,17 +1558,11 @@ function renderTop() {
       d.type === 'shared'
         ? esc(serverInfo()?.name || t('Shared'))
         : t({ selection: 'Selection', placement: 'Your placements', file: 'Schematic files' }[d.type]);
-    const name =
-      d.type === 'selection'
-        ? a.selection?.name
-        : d.type === 'placement'
-          ? a.placements?.find((p) => p.id === d.id)?.name
-          : d.type === 'file'
-            ? a.files?.find((f) => f.id === d.id)?.name
-            : findShared(d.id)?.name;
+    const name = viewName(d);
     crumbs = `<span class="muted">${group}</span>${name ? `<span class="sep">/</span><strong>${esc(name)}</strong>` : ''}`;
   }
   $('crumbs').innerHTML = crumbs;
+  renderTitle();
   let chips = '';
   if (data && d) {
     chips += `<span class="chip num">${dims(data.inner ? data.inner.slice(3) : data.size)}</span>`;
