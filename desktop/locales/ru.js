@@ -3,7 +3,7 @@ export default {
   'Click to see what it made in the Farm Test window.': 'Нажмите, чтобы увидеть выход фермы в окне «Тест фермы».',
   '{name}: farm test failed': '{name}: тест фермы не удался',
   'Open a schematic': 'Открыть схему',
-  'Litematica schematics': 'Схемы Litematica',
+  Schematics: 'Схемы',
   'Farm Test': 'Тест фермы',
   '{from} to {to}': '{from}–{to}',
   Folder: 'Папка',
@@ -168,7 +168,8 @@ export default {
     'Litescape не может прочитать этот файл. Проверьте, что он ещё существует и что у вас есть право его открыть.',
   "This file is damaged, or it isn't a schematic": 'Этот файл повреждён или не является схемой',
   'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
-  'Litescape opens Litematica schematics (.litematic).': 'Litescape открывает схемы Litematica (.litematic).',
+  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
+    'Litescape открывает схемы Litematica (.litematic) и WorldEdit (.schem).',
   "Couldn't open {name}": 'Не удалось открыть {name}',
   "Couldn't open some of the files": 'Не удалось открыть некоторые файлы',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

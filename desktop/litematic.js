@@ -1,4 +1,5 @@
-// Reads Litematica's .litematic schematic files: gzipped NBT with one or more regions of packed block states.
+// Reads schematic files, all gzipped NBT: Litematica's .litematic (regions of packed block states) and WorldEdit's
+// Sponge .schem, versions 2 and 3 (a palette of block state strings and varint-packed block data).
 // Every file is untrusted: it may come from a download, so nothing in it is believed before it's checked.
 
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
 /**
  * Parses gzipped NBT into plain values: compounds become objects, lists arrays, longs BigInts and long arrays
- * BigInt64Arrays. A field named in `skipped` that isn't itself a compound is checked but left out. Throws DAMAGED for
+ * BigInt64Arrays. A list or int array field named in `skipped` is checked but left out. Throws DAMAGED for
  * anything malformed or truncated and TOO_LARGE past the caps above.
  */
 export function readNbt(gz, skipped = new Set()) {
@@ -95,8 +96,9 @@ export function readNbt(gz, skipped = new Set()) {
           const o = Object.create(null); // so a "__proto__" tag is a field like any other, and compound() can tell
           for (let t = read(1); t !== 0; t = read(1)) {
             const k = str();
-            // Never a compound: Litematica's regions are compounds named by the player, who may call one "Entities".
-            const skip = t !== 10 && skipped.has(k);
+            // Only lists and int arrays, which is what the skipped fields are: a region (a compound named by the
+            // player) or a block property (a string) may share a name with one.
+            const skip = (t === 9 || t === 11) && skipped.has(k);
             room(1, t, !skip);
             if (skip) pass(t);
             else o[k] = read(t);
@@ -179,7 +181,8 @@ export function readSchematic(file) {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw new Error(DAMAGED);
     if (st.size > MAX_FILE) throw new Error(TOO_LARGE);
-    return readLitematic(fs.readFileSync(fd));
+    const root = readNbt(fs.readFileSync(fd), SKIP);
+    return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
   } finally {
     fs.closeSync(fd);
   }
@@ -197,8 +200,9 @@ export function stateKey(s) {
   return list.length ? `${blockId(s)}[${list.join(',')}]` : blockId(s);
 }
 
-// What a .litematic holds besides its blocks: often most of a storage build's tags, none of which the app uses.
-const LITEMATIC_SKIP = new Set([
+// What a schematic holds besides its blocks: often most of a storage build's tags, none of which the app uses.
+const SKIP = new Set([
+  'BlockEntities',
   'TileEntities',
   'Entities',
   'PendingBlockTicks',
@@ -211,8 +215,9 @@ const LITEMATIC_SKIP = new Set([
  * has them ({ Name, Properties } or, from Minecraft 26.3, { id, properties }) so the game can upgrade them,
  * blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air. Regions are merged; where they overlap, later ones win.
  */
-export function readLitematic(gz) {
-  const root = readNbt(gz, LITEMATIC_SKIP);
+export const readLitematic = (gz) => litematicOf(readNbt(gz, SKIP));
+
+function litematicOf(root) {
   if (!compound(root.Regions)) throw new Error(DAMAGED);
   let volume = 0;
   const regions = Object.values(root.Regions).map((r) => {
@@ -249,30 +254,13 @@ export function readLitematic(gz) {
   const total = size[0] * size[1] * size[2];
   if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
   const blocks = new Uint16Array(total);
-  const palette = [{ id: 'minecraft:air' }];
-  const index = new Map([['minecraft:air', 0]]);
+  const { palette, add } = paletteBuilder();
   for (const {
     r,
     size: [rx, ry, rz],
     min,
   } of regions) {
-    const ids = r.BlockStatePalette.map((s) => {
-      const key = stateKey(s);
-      if (!index.has(key)) {
-        // The farm test's server (Volume) numbers block states with signed shorts.
-        if (palette.length === 32768) throw new Error(TOO_MANY_KINDS);
-        index.set(key, palette.length);
-        // Only the id and properties, under the names the file uses: other tags (a long, a byte array) would break
-        // the test server's JSON.
-        const props = s.properties ?? s.Properties;
-        palette.push(
-          s.id !== undefined
-            ? { id: s.id, ...(props && { properties: props }) }
-            : { Name: s.Name, ...(props && { Properties: props }) },
-        );
-      }
-      return index.get(key);
-    });
+    const ids = r.BlockStatePalette.map(add);
     // Litematica packs entries back to back, so one can span two longs.
     const bits = BigInt(Math.max(2, 32 - Math.clz32(r.BlockStatePalette.length - 1)));
     const mask = (1n << bits) - 1n;
@@ -290,12 +278,97 @@ export function readLitematic(gz) {
           if (id) blocks[((y + min[1] - lo[1]) * size[2] + z + min[2] - lo[2]) * size[0] + x + min[0] - lo[0]] = id;
         }
   }
-  return {
-    name: typeof root.Metadata?.Name === 'string' ? root.Metadata.Name : '',
-    author: typeof root.Metadata?.Author === 'string' ? root.Metadata.Author : '',
-    dataVersion: Number.isInteger(root.MinecraftDataVersion) ? root.MinecraftDataVersion : 0,
-    size,
-    palette,
-    blocks,
+  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks };
+}
+
+/** Name and author if they're strings, and the data version if it's an int, so the view's JSON never meets a BigInt. */
+const metadata = (m, dataVersion) => ({
+  name: typeof m?.Name === 'string' ? m.Name : '',
+  author: typeof m?.Author === 'string' ? m.Author : '',
+  dataVersion: Number.isInteger(dataVersion) ? dataVersion : 0,
+});
+
+/**
+ * The palette every reader builds: entry 0 is air, then one entry per state key. add(state) returns the state's index.
+ * Entries keep only the id and properties, under the names the file uses, so the game can upgrade them; other tags (a
+ * long, a byte array) would break the test server's JSON.
+ */
+function paletteBuilder() {
+  const palette = [{ id: 'minecraft:air' }];
+  const index = new Map([['minecraft:air', 0]]);
+  const add = (s) => {
+    const key = stateKey(s);
+    if (!index.has(key)) {
+      // The farm test's server (Volume) numbers block states with signed shorts.
+      if (palette.length === 32768) throw new Error(TOO_MANY_KINDS);
+      index.set(key, palette.length);
+      const props = s.properties ?? s.Properties;
+      palette.push(
+        s.id !== undefined
+          ? { id: s.id, ...(props && { properties: props }) }
+          : { Name: s.Name, ...(props && { Properties: props }) },
+      );
+    }
+    return index.get(key);
   };
+  return { palette, add };
+}
+
+/** "minecraft:lever[face=floor,powered=false]" as { Name, Properties }, or null if it isn't one. */
+function parseState(text) {
+  const m = /^([^[\],=]+)(?:\[([^[\]]*)\])?$/.exec(text);
+  if (!m) return null;
+  const Properties = Object.create(null);
+  for (const kv of m[2] ? m[2].split(',') : []) {
+    const [k, v, extra] = kv.split('=');
+    if (!k || v === undefined || extra !== undefined) return null;
+    Properties[k] = v;
+  }
+  return { Name: m[1], ...(m[2] && { Properties }) };
+}
+
+export const readSponge = (gz) => spongeOf(readNbt(gz, SKIP));
+
+/**
+ * A Sponge schematic (WorldEdit's .schem), version 2 or 3, as readLitematic returns one. Version 3 puts everything
+ * under a Schematic compound and the palette and data under Blocks; version 2 has them at the top as Palette and
+ * BlockData. Blocks are indexed (y * length + z) * width + x, like the viewer, one varint per block.
+ */
+function spongeOf(root) {
+  const s = compound(root.Schematic) ? root.Schematic : root;
+  const v3 = s.Version === 3;
+  if (!v3 && s.Version !== 2) throw new Error(DAMAGED);
+  const { Palette: pal, Data: data } = v3
+    ? compound(s.Blocks)
+      ? s.Blocks
+      : {}
+    : { Palette: s.Palette, Data: s.BlockData };
+  // Shorts, which go up to 65,535, so read unsigned.
+  const size = [s.Width, s.Height, s.Length].map((v) => (Number.isInteger(v) ? v & 0xffff : 0));
+  if (!size.every((v) => v >= 1) || !compound(pal) || !Buffer.isBuffer(data)) throw new Error(DAMAGED);
+  const total = size[0] * size[1] * size[2];
+  if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+  const { palette, add } = paletteBuilder();
+  // The file's index for each state, which must be a whole number below the palette's length.
+  const entries = Object.entries(pal);
+  const ids = new Array(entries.length);
+  for (const [text, i] of entries) {
+    const state = parseState(text);
+    if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
+    ids[i] = add(state);
+  }
+  const blocks = new Uint16Array(total);
+  let p = 0;
+  for (let n = 0; n < total; n++) {
+    let v = 0;
+    for (let shift = 0; ; shift += 7) {
+      if (p >= data.length || shift > 28) throw new Error(DAMAGED);
+      const b = data[p++];
+      v |= (b & 0x7f) << shift;
+      if (!(b & 0x80)) break;
+    }
+    if (ids[v] === undefined) throw new Error(DAMAGED);
+    blocks[n] = ids[v];
+  }
+  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks };
 }

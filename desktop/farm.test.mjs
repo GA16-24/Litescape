@@ -253,9 +253,11 @@ test('a file the player opened stays listed however many newer files the folders
     fs.writeFileSync(old, '');
     fs.utimesSync(old, 1, 1);
     for (let i = 0; i < 501; i++) fs.writeFileSync(path.join(dir, `${i}.litematic`), '');
+    fs.writeFileSync(path.join(dir, 'tower.schem'), '');
     fs.writeFileSync(path.join(dir, 'notes.txt'), '');
     const files = schematicFiles([dir], [old, path.join(dir, 'gone.litematic')]);
     assert.equal(files.length, 501);
+    assert.ok(files.some((f) => f.name === 'tower.schem'));
     assert.equal(files.at(-1).path, old);
     assert.equal(files.at(-1).name, 'old');
   } finally {

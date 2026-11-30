@@ -3,7 +3,7 @@ export default {
   'Click to see what it made in the Farm Test window.': '클릭하면 농장 테스트 창에서 결과를 볼 수 있습니다.',
   '{name}: farm test failed': '{name}: 농장 테스트 실패',
   'Open a schematic': '설계도 열기',
-  'Litematica schematics': 'Litematica 설계도',
+  Schematics: '설계도',
   'Farm Test': '농장 테스트',
   '{from} to {to}': '{from}~{to}',
   Folder: '폴더',
@@ -162,7 +162,8 @@ export default {
     'Litescape가 이 파일을 읽을 수 없습니다. 파일이 아직 있는지, 열 권한이 있는지 확인하세요.',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
-  'Litescape opens Litematica schematics (.litematic).': 'Litescape는 Litematica 설계도(.litematic)를 엽니다.',
+  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
+    'Litescape는 Litematica(.litematic)와 WorldEdit(.schem) 설계도를 엽니다.',
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
   "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

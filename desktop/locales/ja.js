@@ -3,7 +3,7 @@ export default {
   'Click to see what it made in the Farm Test window.': 'クリックすると、装置テストのウインドウで成果を確認できます。',
   '{name}: farm test failed': '{name}：装置テストに失敗しました',
   'Open a schematic': '設計図を開く',
-  'Litematica schematics': 'Litematica 設計図',
+  Schematics: '設計図',
   'Farm Test': '装置テスト',
   '{from} to {to}': '{from}～{to}',
   Folder: 'フォルダー',
@@ -162,7 +162,8 @@ export default {
     'Litescape はこのファイルを読み込めません。ファイルがまだあるか、開く権限があるか確認してください。',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
-  'Litescape opens Litematica schematics (.litematic).': 'Litescape は Litematica の設計図 (.litematic) を開きます。',
+  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
+    'Litescape は Litematica (.litematic) と WorldEdit (.schem) の設計図を開きます。',
   "Couldn't open {name}": '{name} を開けませんでした',
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

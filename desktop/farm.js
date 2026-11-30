@@ -30,7 +30,7 @@ export function blockTable(dir) {
 }
 
 /** The schematic files the app opens. */
-export const SCHEMATIC = /\.litematic$/i;
+export const SCHEMATIC = /\.(litematic|schem)$/i;
 
 /**
  * Every .litematic under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of
@@ -42,7 +42,8 @@ export function schematicFiles(dirs, extra = []) {
     try {
       const st = fs.statSync(file);
       const id = crypto.createHash('sha1').update(file).digest('hex').slice(0, 16);
-      found.set(id, { id, name: path.basename(file).replace(SCHEMATIC, ''), path: file, modified: st.mtimeMs });
+      // Only Litematica's extension is dropped, so "Farm" and "Farm.schem" stay apart in the list.
+      found.set(id, { id, name: path.basename(file).replace(/\.litematic$/i, ''), path: file, modified: st.mtimeMs });
     } catch {}
   };
   const walk = (dir, depth) => {

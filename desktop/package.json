@@ -67,6 +67,14 @@
         "description": "Litematica schematic",
         "mimeType": "application/x-litematic",
         "role": "Viewer"
+      },
+      {
+        "ext": "schem",
+        "name": "WorldEdit schematic",
+        "description": "WorldEdit schematic",
+        "mimeType": "application/x-sponge-schematic",
+        "role": "Viewer",
+        "rank": "Alternate"
       }
     ],
     "protocols": [

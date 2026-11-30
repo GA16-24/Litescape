@@ -6,7 +6,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
-import { DAMAGED, readLitematic, readNbt, readSchematic, stateKey, TOO_LARGE, TOO_MANY_BLOCKS } from './litematic.js';
+import {
+  DAMAGED,
+  readLitematic,
+  readNbt,
+  readSchematic,
+  readSponge,
+  stateKey,
+  TOO_LARGE,
+  TOO_MANY_BLOCKS,
+} from './litematic.js';
+
+/** A short tag, which Sponge uses for a schematic's width, height and length. */
+class Short {
+  constructor(n) {
+    this.n = n;
+  }
+}
+const short = (n) => new Short(n);
 
 /**
  * A small NBT writer: objects are compounds, arrays lists, numbers ints, bigints longs, strings strings, Buffers byte
@@ -27,24 +44,30 @@ function nbt(root) {
     parts.push(b);
   };
   const type = (v) =>
-    typeof v === 'string'
-      ? 8
-      : typeof v === 'number'
-        ? 3
-        : typeof v === 'bigint'
-          ? 4
-          : v instanceof BigInt64Array
-            ? 12
-            : Buffer.isBuffer(v)
-              ? 7
-              : Array.isArray(v)
-                ? 9
-                : 10;
+    v instanceof Short
+      ? 2
+      : typeof v === 'string'
+        ? 8
+        : typeof v === 'number'
+          ? 3
+          : typeof v === 'bigint'
+            ? 4
+            : v instanceof BigInt64Array
+              ? 12
+              : Buffer.isBuffer(v)
+                ? 7
+                : Array.isArray(v)
+                  ? 9
+                  : 10;
   const body = (v) => {
     const t = type(v);
     if (t === 8) s(v);
     else if (t === 3) i32(v);
-    else if (t === 4) {
+    else if (t === 2) {
+      const b = Buffer.alloc(2);
+      b.writeInt16BE(v.n);
+      parts.push(b);
+    } else if (t === 4) {
       const b = Buffer.alloc(8);
       b.writeBigInt64BE(v);
       parts.push(b);
@@ -210,7 +233,11 @@ test('a region with sizes that are not whole numbers or too few packed longs is 
     ...r,
   });
   assert.equal(readLitematic(region({})).blocks.filter(Boolean).length, 8);
-  // A region the player named like a field the reader skips is still a region.
+  // A region, or a block property, named like a field the reader skips is still read.
+  const prop = readLitematic(
+    region({ BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'mod:thing', Properties: { Entities: '3' } }] }),
+  );
+  assert.equal(stateKey(prop.palette[1]), 'mod:thing[Entities=3]');
   const named = readLitematic(nbt({ Regions: { Entities: region.data({ Entities: [{ id: 'minecraft:pig' }] }) } }));
   assert.equal(named.blocks.filter(Boolean).length, 8);
   assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2 } })), { message: DAMAGED });
@@ -281,6 +308,134 @@ test('readSchematic checks the size before reading and reads only regular files'
       assert.throws(() => readSchematic(pipe), { message: DAMAGED });
     }
     assert.throws(() => readSchematic(path.join(dir, 'gone.litematic')), { code: 'ENOENT' });
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+/** Sponge's block data: one varint per block. */
+const varints = (values) => {
+  const out = [];
+  for (let v of values) {
+    while (v >= 0x80) {
+      out.push((v & 0x7f) | 0x80);
+      v >>>= 7;
+    }
+    out.push(v);
+  }
+  return Buffer.from(out);
+};
+
+test('reads Sponge schematics version 3, with the version-3 wrapper and Blocks compound', () => {
+  // 3 wide, 2 high, 2 long: x fastest, then z, then y, like the viewer.
+  const data = [0, 1, 2, 1, 1, 1, 2, 2, 2, 0, 0, 1];
+  const file = nbt({
+    Schematic: {
+      Version: 3,
+      DataVersion: 3953,
+      Width: short(3),
+      Height: short(2),
+      Length: short(2),
+      Offset: [0, 0, 0],
+      Metadata: { Name: 'Lever test', Author: 'Steve' },
+      Blocks: {
+        Palette: {
+          'minecraft:air': 0,
+          'minecraft:stone': 1,
+          'minecraft:lever[face=floor,facing=east,powered=false]': 2,
+        },
+        Data: varints(data),
+        BlockEntities: [{ Id: 'minecraft:chest', Pos: [0, 0, 0] }],
+      },
+    },
+  });
+  const s = readSponge(file);
+  assert.deepEqual([s.name, s.author, s.dataVersion, s.size], ['Lever test', 'Steve', 3953, [3, 2, 2]]);
+  const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 2 + z) * 3 + x]]);
+  assert.equal(at(0, 0, 0), 'minecraft:air');
+  assert.equal(at(1, 0, 0), 'minecraft:stone');
+  assert.equal(at(2, 0, 0), 'minecraft:lever[face=floor,facing=east,powered=false]');
+  assert.equal(at(2, 1, 1), 'minecraft:stone');
+  assert.equal(s.blocks.filter((b) => b === 0).length, 3); // the file's air is the palette's entry 0
+  // The farm test's server upgrades entries named like the game's own NBT.
+  assert.equal(
+    JSON.stringify(s.palette[2]),
+    '{"Name":"minecraft:lever","Properties":{"face":"floor","facing":"east","powered":"false"}}',
+  );
+});
+
+test('reads Sponge schematics version 2, with palette indexes past 127 taking two varint bytes', () => {
+  const Palette = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`minecraft:block_${i}`, i]));
+  // Width 40,000 is stored as a negative short; Sponge reads it unsigned.
+  const data = Array.from({ length: 40_000 }, (_, i) => i % 200);
+  const s = readSponge(
+    nbt({
+      Version: 2,
+      DataVersion: 2586,
+      Width: short(-25_536),
+      Height: short(1),
+      Length: short(1),
+      Palette,
+      BlockData: varints(data),
+    }),
+  );
+  assert.deepEqual(s.size, [40_000, 1, 1]);
+  assert.equal(stateKey(s.palette[s.blocks[199]]), 'minecraft:block_199');
+  assert.equal(stateKey(s.palette[s.blocks[328]]), 'minecraft:block_128');
+  assert.equal(s.name, '');
+});
+
+test('a Sponge schematic with a bad version, size, palette or block data is damaged, not guessed at', () => {
+  const v2 = (over) =>
+    nbt({
+      Version: 2,
+      DataVersion: 2586,
+      Width: short(2),
+      Height: short(1),
+      Length: short(1),
+      Palette: { 'minecraft:air': 0, 'minecraft:stone': 1 },
+      BlockData: varints([1, 0]),
+      ...over,
+    });
+  assert.equal(readSponge(v2({})).blocks[0], 1);
+  for (const [why, over] of [
+    ['version 1', { Version: 1 }],
+    ['no version', { Version: 'two' }],
+    ['a side of 0', { Width: short(0) }],
+    ['data cut short', { BlockData: varints([1]) }],
+    ['an index the palette lacks', { BlockData: varints([1, 2]) }],
+    ['a varint past 5 bytes', { BlockData: Buffer.from([0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0]) }],
+    ['data as a string', { BlockData: 'nope' }],
+    ['an index past the palette', { Palette: { 'minecraft:air': 0, 'minecraft:stone': 7 } }],
+    ['a negative index', { Palette: { 'minecraft:air': 0, 'minecraft:stone': -1 } }],
+    ['a long index', { Palette: { 'minecraft:air': 0, 'minecraft:stone': 1n } }],
+    ['a property without a value', { Palette: { 'minecraft:air': 0, 'minecraft:lever[powered]': 1 } }],
+    ['an unclosed bracket', { Palette: { 'minecraft:air': 0, 'minecraft:lever[powered=true': 1 } }],
+  ])
+    assert.throws(() => readSponge(v2(over)), { message: DAMAGED }, why);
+  assert.throws(() => readSponge(v2({ Width: short(300), Height: short(300), Length: short(300) })), {
+    message: TOO_MANY_BLOCKS,
+  });
+});
+
+test('readSchematic tells a Sponge file from a Litematica one by what is inside, not its name', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    const file = path.join(dir, 'tower.schem');
+    fs.writeFileSync(
+      file,
+      nbt({
+        Schematic: {
+          Version: 3,
+          DataVersion: 3953,
+          Width: short(1),
+          Height: short(2),
+          Length: short(1),
+          Blocks: { Palette: { 'minecraft:stone': 0 }, Data: varints([0, 0]) },
+        },
+      }),
+    );
+    assert.deepEqual(readSchematic(file).size, [1, 2, 1]);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }

@@ -3,7 +3,7 @@ export default {
   'Click to see what it made in the Farm Test window.': '点击即可在农场测试窗口中查看产出。',
   '{name}: farm test failed': '{name}：农场测试失败',
   'Open a schematic': '打开投影',
-  'Litematica schematics': 'Litematica 投影',
+  Schematics: '投影',
   'Farm Test': '农场测试',
   '{from} to {to}': '{from} 至 {to}',
   Folder: '文件夹',
@@ -158,7 +158,8 @@ export default {
     'Litescape 无法读取此文件。请检查它是否还在，以及你是否有权限打开它。',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
-  'Litescape opens Litematica schematics (.litematic).': 'Litescape 可以打开 Litematica 投影 (.litematic)。',
+  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
+    'Litescape 可以打开 Litematica (.litematic) 和 WorldEdit (.schem) 投影。',
   "Couldn't open {name}": '无法打开 {name}',
   "Couldn't open some of the files": '有些文件无法打开',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

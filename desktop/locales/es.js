@@ -4,7 +4,7 @@ export default {
     'Haz clic para ver lo que produjo en la ventana Prueba de granja.',
   '{name}: farm test failed': '{name}: la prueba de granja falló',
   'Open a schematic': 'Abrir un esquema',
-  'Litematica schematics': 'Esquemas de Litematica',
+  Schematics: 'Esquemas',
   'Farm Test': 'Prueba de granja',
   '{from} to {to}': '{from} a {to}',
   Folder: 'Carpeta',
@@ -165,7 +165,8 @@ export default {
     'Litescape no puede leer este archivo. Comprueba que todavía existe y que tienes permiso para abrirlo.',
   "This file is damaged, or it isn't a schematic": 'Este archivo está dañado o no es un esquema',
   'This file is too large to open': 'Este archivo es demasiado grande para abrirlo',
-  'Litescape opens Litematica schematics (.litematic).': 'Litescape abre esquemas de Litematica (.litematic).',
+  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
+    'Litescape abre esquemas de Litematica (.litematic) y de WorldEdit (.schem).',
   "Couldn't open {name}": 'No se pudo abrir {name}',
   "Couldn't open some of the files": 'No se pudieron abrir algunos de los archivos',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

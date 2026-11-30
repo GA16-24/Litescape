@@ -65,7 +65,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       listed = {
         at: Date.now(),
         files: schematicFiles(
-          instanceDirs().map((d) => path.join(d, 'schematics')),
+          // Litematica's folder, and WorldEdit's for .schem files.
+          instanceDirs().flatMap((d) => [
+            path.join(d, 'schematics'),
+            path.join(d, 'config', 'worldedit', 'schematics'),
+          ]),
           opened(),
         ),
       };
@@ -178,7 +182,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (!post) return json({ error: 'Use POST' }, 405);
         const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
           title: t('Open a schematic'),
-          filters: [{ name: t('Litematica schematics'), extensions: ['litematic'] }],
+          filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem'] }],
           properties: ['openFile'],
         });
         return json({ id: canceled ? undefined : openFiles(filePaths, false) });
@@ -274,7 +278,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const failed = [];
     for (const p of new Set(paths)) {
       try {
-        if (!SCHEMATIC.test(p)) throw new Error(t('Litescape opens Litematica schematics (.litematic).'));
+        if (!SCHEMATIC.test(p))
+          throw new Error(t('Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.'));
         readSchematic(p);
         ok.push(p);
       } catch (e) {
