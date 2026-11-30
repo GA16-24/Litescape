@@ -3,6 +3,8 @@
 // Simulates a build in progress so the live-progress UI can be checked without Minecraft.
 //   node web-dev/serve.mjs [port] [fixturesDir]
 // PROBLEMS=<n> turns n placed blocks into problems for the problem walk; /dev?fix=<k> fixes the walk's k-th one.
+// Events for notifications, on demand: /dev?event=request (&n=10 for a burst), /dev?event=update (Alice updates her
+// Item Sorter), /dev?event=done (the build is fully placed) and /dev?event=dip (one block goes missing again).
 // /api/shaders/* goes to the Java shader API (./gradlew :26.3:shaderDev, port 8195) since that needs glslang.
 
 import { readFile } from 'node:fs/promises';
@@ -31,6 +33,9 @@ const parts = await json('parts.json').catch(() => null);
 
 const seeded = +process.env.PROBLEMS || 0;
 const fixed = new Set(); // block indices /dev?fix= fixed
+let progress = ''; // '' advances with time, 'done' is all placed, 'dip' all but one block
+const requests = []; // share requests added with /dev?event=request
+let sorterUpdated = 0; // when /dev?event=update last updated Alice's Item Sorter
 
 // Live progress: every 2 s, mark the lowest still-missing blocks as placed.
 async function status(file) {
@@ -52,12 +57,13 @@ async function status(file) {
   }
   for (const i of fixed) st[i] = 1;
   const steps = Math.floor((Date.now() - started) / 2000);
-  let budget = steps * 25;
+  let budget = progress ? Infinity : steps * 25;
   for (let i = 0; i < st.length && budget > 0; i++)
-    if (st[i] === 2) {
+    if (st[i] === 2 || (progress && st[i] > 1)) {
       st[i] = 1;
       budget--;
     }
+  if (progress === 'dip') st[st.indexOf(1)] = 2;
   const counts = [0, 0, 0, 0, 0, 0, 0];
   for (const b of st) counts[b]++;
   counts[0] = 0;
@@ -109,6 +115,7 @@ function withContributors(st) {
     mine: false,
     manage: false,
     access: 'everyone',
+    ...(sorterUpdated && { updated: sorterUpdated }),
     notes:
       'About 2,800 items an hour with two hoppers per slice.\n\nBuild order: the hopper line first, then the comparators, then the item frames.\nTurn it on: give each filter hopper 18 of its item in the first slot and one renamed stick in each of the other four, then connect the input chest.',
   };
@@ -140,6 +147,7 @@ function withContributors(st) {
       })),
       { ...theirs, answer: answers.get(theirs.id) || 'accepted' },
       { ...request, answer: answers.get(LIGHTHOUSE) || 'pending' },
+      ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
     ].map((s) => ({ ...s, inGame: inGame.has(s.id) })),
     placements: st.placements.map((p) => ({ ...p, author: p.author || 'Kestrel_Builds' })),
     ...servers(st),
@@ -227,6 +235,24 @@ createServer(async (req, res) => {
       if (i != null) fixed.add(i);
       return send(200, { fixed: i ?? null, left: list.length - (i != null) });
     }
+    if (url.pathname === '/dev' && url.searchParams.has('event')) {
+      const event = url.searchParams.get('event');
+      if (event === 'request') {
+        const names = ['Iron Farm', 'Sugar Cane Farm', 'Wool Farm', 'Witch Hut', 'Bamboo Farm', 'Gold Farm'];
+        for (let i = 0, n = +(url.searchParams.get('n') || 1); i < n; i++)
+          requests.push({
+            id: `a7d0c3a2-5555-4000-8000-${String(requests.length).padStart(12, '0')}`,
+            name: `${names[requests.length % names.length]} ${requests.length + 1}`,
+            owner: BOB,
+            ownerName: 'bob',
+            origin: [31 + 20 * (requests.length % 4), -63, 61],
+            updated: Date.now(),
+          });
+      } else if (event === 'update') sorterUpdated = Date.now();
+      else if (event === 'done' || event === 'dip') progress = event;
+      else return send(400, { error: `Unknown event ${event}` });
+      return send(200, { event });
+    }
     if (url.pathname === '/dev') {
       mode = url.searchParams.get('mode') || 'full';
       olderVersion = url.searchParams.get('version') || undefined;
@@ -278,8 +304,10 @@ createServer(async (req, res) => {
         if (url.searchParams.get('linked') !== 'false') links.add(pair);
         return send(200, {});
       }
-      case '/api/status':
-        return send(200, await status(`status-${url.searchParams.get('type')}.json`));
+      case '/api/status': {
+        const { counts, status: st } = await status(`status-${url.searchParams.get('type')}.json`);
+        return send(200, url.searchParams.has('counts') ? { counts } : { counts, status: st });
+      }
       case '/api/access': {
         const chunks = [];
         for await (const c of req) chunks.push(c);

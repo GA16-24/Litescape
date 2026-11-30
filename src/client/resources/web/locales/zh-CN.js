@@ -636,4 +636,20 @@ export default {
   'Should be {block}': '应为 {block}',
   'Next problem': '下一个问题',
   'Previous problem': '上一个问题',
+  Notifications: '通知',
+  'Notify me about': '通知我',
+  'Someone wants to share a schematic with you.': '有人想与你共享投影时。',
+  'Updated schematics': '更新的投影',
+  'The owner of a schematic you accepted updates its copy.': '你接受的投影被其所有者更新副本时。',
+  'Finished builds': '完成的建筑',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    '你打开的建筑全部放置完成时。在后台时，Litescape 每 30 秒检查一次进度。',
+  "This browser can't show notifications.": '此浏览器无法显示通知。',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    '你的浏览器阻止了此页面的通知。请在网站设置中允许，然后再打开一项。',
+  "They show only while you're in another window. Click one to open that view.":
+    '仅在你使用其他窗口时显示。点击通知即可打开对应视图。',
+  'Build finished': '建筑已完成',
+  'Shared schematics updated': '共享的投影已更新',
+  '{name} updated a shared schematic': '{name} 更新了一个共享的投影',
 };

@@ -661,4 +661,20 @@ export default {
   'Should be {block}': 'Debería ser {block}',
   'Next problem': 'Siguiente problema',
   'Previous problem': 'Problema anterior',
+  Notifications: 'Notificaciones',
+  'Notify me about': 'Avisarme de',
+  'Someone wants to share a schematic with you.': 'Alguien quiere compartir un esquema contigo.',
+  'Updated schematics': 'Esquemas actualizados',
+  'The owner of a schematic you accepted updates its copy.': 'El dueño de un esquema que aceptaste actualiza su copia.',
+  'Finished builds': 'Construcciones terminadas',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    'La construcción que tienes abierta está colocada por completo. En segundo plano, Litescape revisa su progreso cada 30 segundos.',
+  "This browser can't show notifications.": 'Este navegador no puede mostrar notificaciones.',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    'Tu navegador bloquea las notificaciones de esta página. Permítelas en la configuración del sitio y luego activa una.',
+  "They show only while you're in another window. Click one to open that view.":
+    'Solo aparecen mientras estás en otra ventana. Haz clic en una para abrir esa vista.',
+  'Build finished': 'Construcción terminada',
+  'Shared schematics updated': 'Esquemas compartidos actualizados',
+  '{name} updated a shared schematic': '{name} actualizó un esquema compartido',
 };

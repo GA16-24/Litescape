@@ -652,4 +652,20 @@ export default {
   'Should be {block}': '正しくは {block}',
   'Next problem': '次の問題',
   'Previous problem': '前の問題',
+  Notifications: '通知',
+  'Notify me about': '通知する内容',
+  'Someone wants to share a schematic with you.': '誰かが設計図を共有しようとしたとき。',
+  'Updated schematics': '更新された設計図',
+  'The owner of a schematic you accepted updates its copy.': '承認した設計図の所有者がコピーを更新したとき。',
+  'Finished builds': '完成した建築',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    '開いている建築がすべて配置されたとき。バックグラウンドでは、Litescape は 30 秒ごとに進捗を確認します。',
+  "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    'ブラウザがこのページの通知をブロックしています。サイトの設定で許可してから、もう一度オンにしてください。',
+  "They show only while you're in another window. Click one to open that view.":
+    'ほかのウィンドウを使っているときだけ表示されます。クリックするとそのビューを開きます。',
+  'Build finished': '建築が完成しました',
+  'Shared schematics updated': '共有の設計図が更新されました',
+  '{name} updated a shared schematic': '{name} さんが共有の設計図を更新しました',
 };

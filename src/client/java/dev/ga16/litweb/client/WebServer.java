@@ -142,7 +142,7 @@ final class WebServer {
 						json(ex, 200, Phone.json());
 					}
 					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", "")));
-					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", "")));
+					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts")));
 					case "/api/share" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						json(ex, 200, share(q.getOrDefault("id", ""), margin(q), q.get("at")));
@@ -448,7 +448,8 @@ final class WebServer {
 		return out;
 	}
 
-	private static JsonObject status(String type, String id) throws Exception {
+	/** countsOnly: leave out the per-block status, for a page in the background that only watches for 100%. */
+	private static JsonObject status(String type, String id, boolean countsOnly) throws Exception {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st;
 		switch (type) {
@@ -472,7 +473,7 @@ final class WebServer {
 		}
 		JsonObject out = new JsonObject();
 		out.add("counts", ints(counts));
-		out.addProperty("status", Base64.getEncoder().encodeToString(st));
+		if (!countsOnly) out.addProperty("status", Base64.getEncoder().encodeToString(st));
 		return out;
 	}
 

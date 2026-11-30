@@ -28,6 +28,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Cross-dimension farms.** Connect the parts of a farm that live in different dimensions, like a gold farm on the Nether roof and its storage in the Overworld. The Portals panel shows where every portal really leads, by the game's own rules, and flags the ones that would send your items somewhere else.
 - **Sharing.** Click Share and other players with the mod can follow along. It's opt-in per placement. Only the owner or an op can unshare. Share a placement over one of your own shares and the two become one, so nobody sees the same spot listed twice.
 - **Share requests.** Someone shares with you, you Accept or Deny. The server remembers. You can hide it again later.
+- **Notifications.** While you're in Minecraft, a system notification says when a share request arrives, when the owner updates a schematic you accepted, or when the build you have open is finished. Click one to jump to that view. On in the app, off in a browser until you turn them on in Settings → Notifications.
 - **Access control.** Everyone, only the players you pick, or only you (the default). The server enforces it.
 - **Load in Litematica.** One click drops a shared schematic into your game at its coordinates, chests and hoppers included.
 - **Surroundings.** Snapshot the land 8, 16 or 32 blocks around the build so it doesn't float in the void. Greyed out by default.
@@ -130,7 +131,7 @@ The web server binds to `127.0.0.1` and rejects any `Host` or `Origin` that isn'
 
 The server switcher keeps copies of what you opened in `~/.litescape/<your player UUID>/`. Other accounts on the computer can't see them. A copy is deleted once it's unshared or you lose access and you next visit that server. Removing someone's access doesn't un-download what they already have.
 
-The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. The desktop app asks GitHub for its newest release when it opens, at most once a day, so it can tell you an update is out. It never downloads the update itself. Nothing else leaves your computer.
+The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. The desktop app asks GitHub for its newest release when it opens, at most once a day, so it can tell you an update is out. It never downloads the update itself. Notifications are made on your computer from what the page already has, and shown by your browser or operating system. Nothing else leaves your computer.
 
 ## Limits
 

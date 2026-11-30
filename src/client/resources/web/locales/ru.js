@@ -704,4 +704,20 @@ export default {
   'Should be {block}': 'Должно быть: {block}',
   'Next problem': 'Следующая ошибка',
   'Previous problem': 'Предыдущая ошибка',
+  Notifications: 'Уведомления',
+  'Notify me about': 'Уведомлять о',
+  'Someone wants to share a schematic with you.': 'Кто-то хочет поделиться с вами схемой.',
+  'Updated schematics': 'Обновлённые схемы',
+  'The owner of a schematic you accepted updates its copy.': 'Владелец принятой вами схемы обновляет её копию.',
+  'Finished builds': 'Готовые постройки',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    'Открытая постройка полностью размещена. В фоне Litescape проверяет прогресс каждые 30 секунд.',
+  "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    'Браузер блокирует уведомления этой страницы. Разрешите их в настройках сайта, затем включите нужное.',
+  "They show only while you're in another window. Click one to open that view.":
+    'Они появляются, только пока вы в другом окне. Нажмите на уведомление, чтобы открыть этот вид.',
+  'Build finished': 'Постройка готова',
+  'Shared schematics updated': 'Опубликованные схемы обновлены',
+  '{name} updated a shared schematic': '{name}: опубликованная схема обновлена',
 };

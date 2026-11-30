@@ -4,6 +4,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { pageTitle, pretty } from './names.js';
+import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { mergesWith } from './shares.js';
@@ -124,6 +125,7 @@ const S = {
   margin: new Map(), // placement id -> surroundings picked before sharing
   at: new Map(), // placement id -> [x, y, z] typed to move it to when sharing
   announced: new Set(), // share requests already announced with a toast
+  seenServers: new Set(), // servers whose share list this page has looked at, for notifications
   answering: new Map(), // shared id -> accepted | denied, until the polled state shows the server has it
   hidden: new Set(), // "server:sharedId" hidden in this browser, for servers from before share requests
   showHidden: false,
@@ -1010,17 +1012,23 @@ async function pollStatus(now) {
   clearTimeout(statusTimer);
   const d = S.desc;
   if (!d || d.type === 'selection' || !S.data || !isLive()) return; // a saved copy has no world to compare with
-  if (!now && document.hidden) {
+  // A hidden page skips it, or with finished-build notifications on asks slowly for the counts alone.
+  const how = now
+    ? 'full'
+    : statusPoll({ hidden: document.hidden, watch: wants('done'), now: Date.now(), last: S.statusAt });
+  if (how === 'wait') {
     statusTimer = setTimeout(pollStatus, 2000);
     return;
   }
   const key = keyOf(d);
   try {
-    const r = await api(`api/status?type=${d.type}&id=${encodeURIComponent(d.id)}`);
+    const r = await api(
+      `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}`,
+    );
     if (keyOf(S.desc) !== key || !S.data) return;
     {
-      const changed = r.status !== S.statusSig;
-      S.statusSig = r.status;
+      const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
+      if (changed) S.statusSig = r.status;
       S.counts = r.counts;
       S.statusAt = Date.now();
       S.statusErr = null;
@@ -1033,7 +1041,10 @@ async function pollStatus(now) {
         walkFollow(wasSt);
       }
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
-      S.pct.set(key, total ? r.counts[1] / total : 0);
+      const pct = total ? r.counts[1] / total : 0;
+      const server = S.api.server?.key || '';
+      tell(doneEvent(server, key, viewName(d), S.pct.get(key), pct));
+      S.pct.set(key, pct);
       if (!pressing()) renderInspector();
       renderNav();
       renderTop();
@@ -1141,6 +1152,7 @@ async function pollState() {
     if (!wasConnected && S.data) remesh();
     onState();
     announceRequests();
+    noticeShares();
   } catch {
     S.connected = false;
     if (!S.data) showOffline();
@@ -1521,6 +1533,68 @@ function announceRequests() {
       action: t('Review'),
       run: () => open({ type: 'shared', id: fresh[0].id }),
     });
+}
+
+// ---- system notifications, for while the player is in Minecraft (notify.js decides what's new)
+
+const NOTIFY = 'Notification' in window;
+let notifyOn = {}; // kind -> on; a kind not set yet is on in the desktop app and off in a browser
+try {
+  notifyOn = JSON.parse(localStorage.getItem('litweb.notify')) || {};
+} catch {}
+const switchedOn = (kind) => notifyOn[kind] ?? !!window.litescape;
+const wants = (kind) => NOTIFY && Notification.permission === 'granted' && switchedOn(kind);
+let toldHere = {}; // "already told" when this browser won't store it
+const shown = new Set(); // open notifications, kept so their click handlers stay alive
+
+/** Share requests and updates in the live server's list. The page's first look at a server only records them. */
+function noticeShares() {
+  const a = S.api;
+  const server = a.inWorld && a.server?.key;
+  if (!server || !a.shared) return;
+  const quiet = !S.seenServers.has(server);
+  S.seenServers.add(server);
+  tell(shareEvents(server, a.shared, isPending), quiet);
+}
+
+/**
+ * Records events as told for every viewer page of this browser or app, so a reload or a second window doesn't tell
+ * them again (the lock keeps two pages from both claiming one), then notifies about the new ones if nobody's looking.
+ */
+async function tell(events, quiet = false) {
+  if (!events.length) return;
+  const record = () => {
+    const told = { ...toldHere }; // what this page told stays told even if storage fails to save it
+    try {
+      const saved = JSON.parse(localStorage.getItem('litweb.told'));
+      if (saved && typeof saved === 'object') Object.assign(told, saved);
+    } catch {}
+    const before = JSON.stringify(told);
+    const fresh = claim(told, events, Date.now(), quiet);
+    toldHere = told;
+    if (JSON.stringify(told) !== before)
+      try {
+        localStorage.setItem('litweb.told', JSON.stringify(told));
+      } catch {}
+    return fresh;
+  };
+  const fresh = (navigator.locks ? await navigator.locks.request('litweb.told', record) : record()).filter((e) =>
+    wants(e.kind),
+  );
+  if (!fresh.length || (!document.hidden && document.hasFocus())) return; // looking: the page itself shows it
+  for (const m of messages(fresh, t))
+    try {
+      const n = new Notification(m.title, { body: m.body, tag: m.tag, lang });
+      shown.add(n);
+      n.onclose = () => shown.delete(n);
+      n.onclick = () => {
+        n.close();
+        window.focus();
+        window.litescape?.focus?.(); // the app raises its window; a page can't bring it in front of Minecraft
+        const [type, ...id] = m.open.split(':');
+        open({ type, id: id.join(':') || undefined });
+      };
+    } catch {} // Chrome on Android only shows them from a service worker
 }
 
 /** Who can see a shared schematic, counting a change that's still on its way to the server. */
@@ -4960,6 +5034,17 @@ function syncSettings() {
   $('set-unhide').disabled = !n;
   $('set-shaders').disabled = $('app').classList.contains('idle'); // no view open, so no details panel
   $('set-version').textContent = S.api?.version || '';
+  const perm = NOTIFY ? Notification.permission : 'none';
+  for (const sw of document.querySelectorAll('[data-notify]')) {
+    sw.setAttribute('aria-checked', String(wants(sw.dataset.notify)));
+    sw.disabled = !NOTIFY;
+  }
+  $('set-notify-note').textContent =
+    perm === 'none'
+      ? t("This browser can't show notifications.")
+      : perm === 'denied'
+        ? t('Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.')
+        : t("They show only while you're in another window. Click one to open that view.");
 }
 function settingsPage(page) {
   for (const b of $('settings').querySelectorAll('.set-nav [data-page]')) {
@@ -5006,6 +5091,19 @@ $('set-unhide').addEventListener('click', () => {
   $('settings').querySelector('[aria-current="page"]').focus(); // the button it was on is disabled now
   toast(t('Hidden views are back'), t('They show in the sidebar again.'));
 });
+for (const sw of document.querySelectorAll('[data-notify]'))
+  sw.addEventListener('click', async () => {
+    const kind = sw.dataset.notify;
+    const on = !wants(kind);
+    // The browser asks the player the first time; a refusal leaves the switch off and the note says why.
+    if (on && Notification.permission !== 'granted') await Notification.requestPermission();
+    if (on && Notification.permission !== 'granted') return syncSettings();
+    notifyOn[kind] = on;
+    try {
+      localStorage.setItem('litweb.notify', JSON.stringify(notifyOn));
+    } catch {}
+    syncSettings();
+  });
 $('set-shaders').addEventListener('click', () => {
   $('settings').close();
   openShaderTab();
@@ -5193,6 +5291,7 @@ try {
 history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
+if (window.litescape && NOTIFY && Notification.permission === 'default') Notification.requestPermission(); // the app grants it without asking
 translateDom();
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;

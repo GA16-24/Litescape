@@ -648,4 +648,20 @@ export default {
   'Should be {block}': '원래 블록: {block}',
   'Next problem': '다음 문제',
   'Previous problem': '이전 문제',
+  Notifications: '알림',
+  'Notify me about': '알림 받을 항목',
+  'Someone wants to share a schematic with you.': '누군가 설계도를 공유하려고 할 때.',
+  'Updated schematics': '업데이트된 설계도',
+  'The owner of a schematic you accepted updates its copy.': '수락한 설계도의 주인이 사본을 업데이트할 때.',
+  'Finished builds': '완성된 건축물',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    '열어 둔 건축물이 모두 배치되었을 때. 백그라운드에서는 Litescape가 30초마다 진행 상황을 확인해요.',
+  "This browser can't show notifications.": '이 브라우저는 알림을 표시할 수 없어요.',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    '브라우저가 이 페이지의 알림을 차단하고 있어요. 사이트 설정에서 허용한 뒤 다시 켜 주세요.',
+  "They show only while you're in another window. Click one to open that view.":
+    '다른 창을 쓰고 있을 때만 표시돼요. 클릭하면 해당 보기를 열어요.',
+  'Build finished': '건축 완료',
+  'Shared schematics updated': '공유 설계도가 업데이트됐어요',
+  '{name} updated a shared schematic': '{name} 님이 공유 설계도를 업데이트했어요',
 };

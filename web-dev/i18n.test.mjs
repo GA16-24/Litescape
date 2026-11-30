@@ -72,7 +72,12 @@ const SERVER = [
   'Agree to the Minecraft EULA first',
 ];
 
-const KEYS = new Set([...sourceKeys(read('app.js')), ...htmlKeys(read('index.html')), ...SERVER]);
+const KEYS = new Set([
+  ...sourceKeys(read('app.js')),
+  ...sourceKeys(read('notify.js')),
+  ...htmlKeys(read('index.html')),
+  ...SERVER,
+]);
 for (const k of ['Litescape', 'Enter', 'Esc']) KEYS.delete(k); // names, and keys on the keyboard
 
 const shape = (s) =>

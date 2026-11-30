@@ -134,6 +134,16 @@ function show() {
   win.focus();
 }
 app.on('second-instance', show);
+// The viewer shows its own notifications (the web Notification API). A click on one raises the window that showed it,
+// which a page can't do by itself when Minecraft is in front.
+ipcMain.on('focus', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  if (process.platform === 'darwin') app.focus({ steal: true }); // elsewhere focus() is enough
+  w.focus();
+});
 app.on('open-url', (e) => {
   e.preventDefault();
   show();

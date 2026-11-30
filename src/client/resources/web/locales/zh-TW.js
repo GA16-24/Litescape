@@ -635,4 +635,20 @@ export default {
   'Should be {block}': '應為 {block}',
   'Next problem': '下一個問題',
   'Previous problem': '上一個問題',
+  Notifications: '通知',
+  'Notify me about': '通知我',
+  'Someone wants to share a schematic with you.': '有人想與你分享投影時。',
+  'Updated schematics': '更新的投影',
+  'The owner of a schematic you accepted updates its copy.': '你接受的投影被擁有者更新副本時。',
+  'Finished builds': '完成的建築',
+  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
+    '你開啟的建築全部放置完成時。在背景中，Litescape 每 30 秒檢查一次進度。',
+  "This browser can't show notifications.": '此瀏覽器無法顯示通知。',
+  'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
+    '你的瀏覽器封鎖了此頁面的通知。請在網站設定中允許，然後再開啟一項。',
+  "They show only while you're in another window. Click one to open that view.":
+    '僅在你使用其他視窗時顯示。點擊通知即可開啟對應的檢視。',
+  'Build finished': '建築已完成',
+  'Shared schematics updated': '分享的投影已更新',
+  '{name} updated a shared schematic': '{name} 更新了一個分享的投影',
 };
