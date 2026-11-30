@@ -12,8 +12,8 @@ const touch = css.match(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/)?.[1] ?? '
 
 // classes on elements a finger presses
 const controls = new Set();
-for (const m of (read('app.js') + read('index.html')).matchAll(/<(?:button|summary|a|select)\b[^>]*?class="([^"$]*)"/g))
-  for (const c of m[1].split(/\s+/)) controls.add(c);
+for (const m of (read('app.js') + read('index.html')).matchAll(/<(?:button|summary|a|select)\b[^>]*?class="([^"]*)"/g))
+  for (const c of m[1].replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)) controls.add(c);
 
 test('controls under 24×24 get a hit area on touch screens', () => {
   const missing = new Set();

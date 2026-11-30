@@ -1638,6 +1638,9 @@ a.ready.portal:focus-visible {
   .chips {
     padding-block: 1px; /* room for the chips' hit areas inside its overflow clip */
   }
+  nav.sh-crumbs {
+    row-gap: 4px; /* wrapped crumbs' hit areas would overlap at 2px */
+  }
   input[type="range"] {
     min-width: 24px;
     min-height: 24px;
