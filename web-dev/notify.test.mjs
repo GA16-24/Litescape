@@ -93,11 +93,29 @@ test('100% is told once: not when the view opens finished, not again after a dip
   assert.deepEqual([m.title, m.body, m.open], ['Build finished', 'Cottage', 'placement:p']);
 });
 
-test('old records go once they leave the list; listed ones stay however old', () => {
+test('records stay while seen, and a claim for one kind keeps the others', () => {
   const day = 86400e3;
-  const told = { 'request:srv:gone': 0, 'request:srv:a': 0, 'update:srv:a:1': 0 };
-  claim(told, shareEvents('srv', [share('a', 'pending')], isPending), 31 * day, false);
-  assert.deepEqual(Object.keys(told).sort(), ['request:srv:a', 'update:srv:a:1']);
+  const told = {};
+  poll(told, [share('a', 'accepted', 5)], true, 0);
+  poll(told, [share('a', 'accepted', 5)], false, 20 * day); // still in the list
+  // a finished-build claim, which lists no shares, mustn't drop the share's record
+  claim(told, doneEvent('srv', 'placement:p', 'Cottage', 0.5, 1), 40 * day, false);
+  assert.deepEqual(poll(told, [share('a', 'accepted', 5)], false, 45 * day), []);
+  // unseen for 30 days: forgotten
+  claim(told, [], 76 * day, false);
+  assert.deepEqual(Object.keys(told), []);
+});
+
+test("an operator's private share that opens up is still a request", () => {
+  const told = {};
+  const ops = (s) => s.answer === 'pending' && s.access !== 'private';
+  claim(told, shareEvents('srv', [share('p', 'pending', 1, { access: 'private' })], ops), 0, true);
+  assert.deepEqual(
+    claim(told, shareEvents('srv', [share('p', 'pending', 1, { access: 'everyone' })], ops), 1, false).map(
+      (e) => e.kind,
+    ),
+    ['request'],
+  );
 });
 
 test('a visible page polls in full; a hidden one only for counts, slowly, and only while watching for 100%', () => {

@@ -281,6 +281,7 @@ final class WebServer {
 		o.addProperty("player", mc.player.getName().getString());
 		o.addProperty("dim", level.dimension().identifier().toString());
 		o.addProperty("serverMod", Bridge.serverMod());
+		o.addProperty("listed", Bridge.listed); // the page's notifications take the first real list as already known
 		JsonObject older = Bridge.olderServer();
 		if (older != null) o.add("olderServer", older);
 		o.addProperty("litematica", Schematics.LITEMATICA); // shared schematics load into Litematica

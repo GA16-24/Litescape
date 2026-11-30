@@ -29,6 +29,8 @@ final class Bridge {
 	private static final AtomicInteger nextReq = new AtomicInteger(1);
 	/** Shared-schematic list JSON as last pushed by the server; "[]" when there is no server mod. */
 	static volatile String sharedJson = "[]";
+	/** Whether the server's list has arrived since joining; until then sharedJson is only the empty placeholder. */
+	static volatile boolean listed;
 	/** {capture, maxMargin}: whether this player may capture surroundings when sharing; null if the server doesn't say. */
 	static volatile @org.jspecify.annotations.Nullable String terrainJson;
 	/** The server's Litescape version from its config reply: null until it answers, "" when it is too old to say (0.3.2 or older). */
@@ -105,11 +107,13 @@ final class Bridge {
 	/** Client thread (replies complete there). */
 	private static void setShared(String json) {
 		sharedJson = json;
+		listed = true;
 		Servers.remember(json);
 	}
 
 	static void reset() {
 		sharedJson = "[]";
+		listed = false;
 		terrainJson = null;
 		pending.values().forEach(p -> p.future.completeExceptionally(new IllegalStateException("Disconnected")));
 		pending.clear();

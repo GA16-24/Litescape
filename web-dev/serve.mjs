@@ -149,6 +149,7 @@ function withContributors(st) {
       { ...request, answer: answers.get(LIGHTHOUSE) || 'pending' },
       ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
     ].map((s) => ({ ...s, inGame: inGame.has(s.id) })),
+    listed: true,
     placements: st.placements.map((p) => ({ ...p, author: p.author || 'Kestrel_Builds' })),
     ...servers(st),
   };

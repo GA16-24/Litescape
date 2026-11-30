@@ -1152,6 +1152,7 @@ async function pollState() {
     if (!wasConnected && S.data) remesh();
     onState();
     announceRequests();
+    stampLooking();
     noticeShares();
   } catch {
     S.connected = false;
@@ -1546,12 +1547,33 @@ const switchedOn = (kind) => notifyOn[kind] ?? !!window.litescape;
 const wants = (kind) => NOTIFY && Notification.permission === 'granted' && switchedOn(kind);
 let toldHere = {}; // "already told" when this browser won't store it
 const shown = new Set(); // open notifications, kept so their click handlers stay alive
+const PAGE = Math.random().toString(36).slice(2); // this page among the viewer pages open in this browser or app
+const looking = () => !document.hidden && document.hasFocus();
+
+/** While the player looks at this page, other viewer pages leave notifying to it, since it shows the toast. */
+function stampLooking() {
+  try {
+    if (looking()) localStorage.setItem('litweb.looking', JSON.stringify({ page: PAGE, at: Date.now() }));
+    else if (JSON.parse(localStorage.getItem('litweb.looking'))?.page === PAGE)
+      localStorage.removeItem('litweb.looking');
+  } catch {}
+}
+function lookedAtElsewhere() {
+  try {
+    const l = JSON.parse(localStorage.getItem('litweb.looking'));
+    return !!l && l.page !== PAGE && Date.now() - l.at < 3000; // a page that closed without saying so expires
+  } catch {
+    return false;
+  }
+}
+for (const ev of ['focus', 'blur']) addEventListener(ev, stampLooking);
+document.addEventListener('visibilitychange', stampLooking);
 
 /** Share requests and updates in the live server's list. The page's first look at a server only records them. */
 function noticeShares() {
   const a = S.api;
   const server = a.inWorld && a.server?.key;
-  if (!server || !a.shared) return;
+  if (!server || !a.listed) return; // until the server's list arrives, the state holds an empty placeholder
   const quiet = !S.seenServers.has(server);
   S.seenServers.add(server);
   tell(shareEvents(server, a.shared, isPending), quiet);
@@ -1581,7 +1603,7 @@ async function tell(events, quiet = false) {
   const fresh = (navigator.locks ? await navigator.locks.request('litweb.told', record) : record()).filter((e) =>
     wants(e.kind),
   );
-  if (!fresh.length || (!document.hidden && document.hasFocus())) return; // looking: the page itself shows it
+  if (!fresh.length || looking() || lookedAtElsewhere()) return; // looking: the page itself shows it
   for (const m of messages(fresh, t))
     try {
       const n = new Notification(m.title, { body: m.body, tag: m.tag, lang });
