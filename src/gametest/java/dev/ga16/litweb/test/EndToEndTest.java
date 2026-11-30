@@ -181,7 +181,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(vp.has("biomes") && !vp.getAsJsonArray("biomes").isEmpty(), "biomes under the placement: " + vp.get("biomes"));
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
-				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
+				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				JsonObject st = json(save("status-placement.json", call(ctx, "GET", "/api/status?type=placement&id=" + placement)));
 				JsonArray c = st.getAsJsonArray("counts");
 				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2, "placement status counts " + c);
