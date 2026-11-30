@@ -504,6 +504,7 @@ orderWorker.onmessage = (e) => {
   S.step = S.jump ? firstToDo() : Math.min(S.step, d.build.values.length);
   S.jump = false;
   if (S.layerMode !== 'order') return;
+  if (d.walkStage) walkStage();
   renderLayers();
   remesh();
 };
@@ -881,16 +882,22 @@ function walk(dir) {
     remesh();
   }
   if ((S.layerMode === 'below' && y > S.layerY) || (S.layerMode === 'single' && y !== S.layerY)) setLayer(null, y);
-  if (S.layerMode === 'order' && d.build) {
-    const k = d.build.order.indexOf(i); // blocks the game places by itself aren't in the order: they show last
-    const stage = k < 0 ? d.build.values.length : seek(d.build.starts, k + 1) - 1;
-    if (stage > S.step) setStep(stage);
-  }
+  if (S.layerMode === 'order') walkStage();
   syncWalkBox();
   S.focus = { key: keyOf(S.desc), at: S.walk };
   focusBlock();
   renderInspector();
   $('announce').textContent = walkSay(i);
+}
+
+/** In Order mode, moves the stage forward until the block the walk is on shows; or once the order is worked out. */
+function walkStage() {
+  const d = S.data;
+  d.walkStage = !d.build;
+  if (!d.build) return steps(); // the order worker calls back here when it's done
+  const k = d.build.order.indexOf(walkIndex()); // blocks the game places by itself aren't in the order: they show last
+  const stage = k < 0 ? d.build.values.length : seek(d.build.starts, k + 1) - 1;
+  if (stage > S.step) setStep(stage);
 }
 
 function syncWalkBox() {
