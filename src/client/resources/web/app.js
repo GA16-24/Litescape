@@ -1366,7 +1366,7 @@ function emptyHtml(kind) {
     return `<div class="empty">
     <div class="empty-icon">${ICON.placement}</div>
     <h2>${t('No schematic files yet')}</h2>
-    <p>${t("Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.")}</p>
+    <p>${t("Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.")}</p>
     <div class="btn-row"><button class="btn primary" data-open-file>${t('Open file…')}</button></div></div>`;
   if (kind === 'world')
     return `<div class="empty">
@@ -5465,9 +5465,14 @@ addEventListener('storage', (e) => {
 });
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
-addEventListener('popstate', () => {
+addEventListener('popstate', async () => {
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
+  // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.
+  if (d?.type === 'file' && S.api && !exists(d)) {
+    S.api = await api('api/state').catch(() => S.api);
+    onState();
+  }
   if (d && exists(d)) open(d, { replace: true });
   else if (S.desc) showHash(hashOf(S.desc), false); // another server's view, or one that's gone: name the open one
 });

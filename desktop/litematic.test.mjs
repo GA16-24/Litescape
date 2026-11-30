@@ -1,10 +1,17 @@
 // Run with: node --test desktop/litematic.test.mjs
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
-import { readLitematic, stateKey } from './litematic.js';
+import { DAMAGED, readLitematic, readNbt, readSchematic, stateKey, TOO_LARGE, TOO_MANY_BLOCKS } from './litematic.js';
 
-/** A small NBT writer: objects are compounds, arrays lists of compounds, numbers ints, strings strings, BigInt64Array long arrays. */
+/**
+ * A small NBT writer: objects are compounds, arrays lists, numbers ints, bigints longs, strings strings, Buffers byte
+ * arrays and BigInt64Arrays long arrays.
+ */
 function nbt(root) {
   const parts = [];
   const u8 = (n) => parts.push(Buffer.from([n]));
@@ -20,12 +27,31 @@ function nbt(root) {
     parts.push(b);
   };
   const type = (v) =>
-    typeof v === 'string' ? 8 : typeof v === 'number' ? 3 : v instanceof BigInt64Array ? 12 : Array.isArray(v) ? 9 : 10;
+    typeof v === 'string'
+      ? 8
+      : typeof v === 'number'
+        ? 3
+        : typeof v === 'bigint'
+          ? 4
+          : v instanceof BigInt64Array
+            ? 12
+            : Buffer.isBuffer(v)
+              ? 7
+              : Array.isArray(v)
+                ? 9
+                : 10;
   const body = (v) => {
     const t = type(v);
     if (t === 8) s(v);
     else if (t === 3) i32(v);
-    else if (t === 12) {
+    else if (t === 4) {
+      const b = Buffer.alloc(8);
+      b.writeBigInt64BE(v);
+      parts.push(b);
+    } else if (t === 7) {
+      i32(v.length);
+      parts.push(v);
+    } else if (t === 12) {
       i32(v.length);
       for (const x of v) {
         const b = Buffer.alloc(8);
@@ -125,6 +151,137 @@ test('reads and merges regions, including packed entries that span longs and neg
 });
 
 test('rejects files that are not schematics', () => {
-  assert.throws(() => readLitematic(nbt({ Data: {} })), /isn't a Litematica schematic/);
-  assert.throws(() => readLitematic(zlib.gzipSync(Buffer.from('hello'))), /Not an NBT file/);
+  assert.throws(() => readLitematic(nbt({ Data: {} })), { message: DAMAGED });
+  assert.throws(() => readLitematic(nbt({ Regions: {} })), { message: DAMAGED });
+  assert.throws(() => readLitematic(zlib.gzipSync(Buffer.from('hello'))), { message: DAMAGED });
+  assert.throws(() => readLitematic(Buffer.from('PNG and not gzip at all')), { message: DAMAGED });
+});
+
+/** A gzipped root compound holding one tag: its type byte, an empty name, then `payload` as given, unchecked. */
+const raw = (type, ...payload) => zlib.gzipSync(Buffer.from([10, 0, 0, type, 0, 0, ...payload.flat()]));
+const int = (n) => [...new Uint8Array(new Int32Array([n]).buffer)].reverse();
+
+test('NBT that is cut short, lies about its lengths or nests without end is damaged, not allocated', () => {
+  const whole = zlib.gunzipSync(nbt({ Regions: { a: { Size: { x: 1, y: 1, z: 1 } } } }));
+  for (const n of [1, 3, 10, whole.length - 1])
+    assert.throws(() => readNbt(zlib.gzipSync(whole.subarray(0, n))), { message: DAMAGED }, `cut to ${n} bytes`);
+  assert.throws(() => readNbt(nbt({ a: 1 }).subarray(0, 20)), { message: DAMAGED }, 'gzip stream cut short');
+  // Lengths far past the end of the file: a list of 2³¹-1 ints, a long array of 2³¹-1, a byte array of -1.
+  assert.throws(() => readNbt(raw(9, 3, int(0x7fffffff))), { message: DAMAGED });
+  assert.throws(() => readNbt(raw(12, int(0x7fffffff))), { message: DAMAGED });
+  assert.throws(() => readNbt(raw(7, int(-1))), { message: DAMAGED });
+  assert.throws(() => readNbt(raw(99)), { message: DAMAGED }, 'unknown tag type');
+  // 600 lists inside each other, past Minecraft's 512.
+  const deep = Array.from({ length: 600 }, () => [9, 9, ...int(1)]).flat();
+  assert.throws(() => readNbt(raw(9, 9, int(1), deep)), { message: DAMAGED });
+});
+
+test('NBT keeps at most 2 million values, so a small file cannot take all memory', () => {
+  // A list of n bytes gzips to a few kB; each byte would become a value.
+  const bytes = (n) =>
+    zlib.gzipSync(Buffer.concat([Buffer.from([10, 0, 0, 9, 0, 0, 1, ...int(n)]), Buffer.alloc(n + 1)]));
+  assert.equal(readNbt(bytes(1_999_990))[''].length, 1_999_990);
+  assert.throws(() => readNbt(bytes(2_000_001)), { message: TOO_LARGE });
+  // A long array's longs share one typed array, so a 256×256×256 build's 4 million don't count.
+  const longs = Buffer.concat([Buffer.from([10, 0, 0, 12, 0, 0, ...int(4_194_304)]), Buffer.alloc(4_194_304 * 8 + 1)]);
+  assert.equal(readNbt(zlib.gzipSync(longs))[''].length, 4_194_304);
+});
+
+test('fields the reader skips are checked but not kept, so a storage build with millions of item tags opens', () => {
+  // A list of 8 million empty compounds named TileEntities, beside the root's other fields.
+  const list = (name, n) =>
+    Buffer.concat([Buffer.from([10, 0, 0, 9, 0, name.length, ...Buffer.from(name), 10, ...int(n)]), Buffer.alloc(n)]);
+  const file = (name, n) => zlib.gzipSync(Buffer.concat([list(name, n), Buffer.from([8, 0, 1, 0x61, 0, 1, 0x62, 0])]));
+  const skip = new Set(['TileEntities']);
+  assert.deepEqual({ ...readNbt(file('TileEntities', 8_000_000), skip) }, { a: 'b' });
+  assert.throws(() => readNbt(file('Other', 8_000_000), skip), { message: TOO_LARGE });
+  // Skipped data must still be whole, and walking it is capped too.
+  assert.throws(() => readNbt(zlib.gzipSync(list('TileEntities', 5).subarray(0, -2)), skip), { message: DAMAGED });
+  assert.throws(() => readNbt(file('TileEntities', 65_000_000), skip), { message: TOO_LARGE });
+});
+
+test('a region with sizes that are not whole numbers or too few packed longs is damaged', () => {
+  const region = (r) => nbt({ Regions: { a: region.data(r) } });
+  region.data = (r) => ({
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 2, y: 2, z: 2 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:stone' }],
+    BlockStates: pack([1, 1, 1, 1, 1, 1, 1, 1], 2),
+    ...r,
+  });
+  assert.equal(readLitematic(region({})).blocks.filter(Boolean).length, 8);
+  // A region the player named like a field the reader skips is still a region.
+  const named = readLitematic(nbt({ Regions: { Entities: region.data({ Entities: [{ id: 'minecraft:pig' }] }) } }));
+  assert.equal(named.blocks.filter(Boolean).length, 8);
+  assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2 } })), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2, z: 'two' } })), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2, z: 1000 } })), { message: DAMAGED });
+  // A side of 0 makes the region hold nothing, but walking its other two sides would take forever.
+  assert.throws(() => readLitematic(region({ Size: { x: 0, y: 2147483647, z: 2147483647 } })), { message: DAMAGED });
+  // A corner stored as a long instead of an int.
+  const raw = zlib.gunzipSync(region({}));
+  const at = raw.indexOf(Buffer.from([3, 0, 1, 0x78, 0, 0, 0, 0])); // Position's int tag x = 0
+  assert.ok(at > 0);
+  const asLong = Buffer.concat([raw.subarray(0, at), Buffer.from([4, 0, 1, 0x78, 0, 0, 0, 0]), raw.subarray(at + 4)]);
+  assert.throws(() => readLitematic(zlib.gzipSync(asLong)), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ BlockStatePalette: [] })), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ BlockStatePalette: [{ Name: 7 }] })), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ BlockStates: 'none' })), { message: DAMAGED });
+  // A byte array where a compound belongs would otherwise be read as one field per byte.
+  const bytes = Buffer.alloc(1000);
+  assert.throws(() => readLitematic(region({ BlockStatePalette: [{ Name: 'minecraft:stone', Properties: bytes }] })), {
+    message: DAMAGED,
+  });
+  assert.throws(
+    () => readLitematic(region({ BlockStatePalette: [{ Name: 'minecraft:lever', Properties: { face: 1 } }] })),
+    { message: DAMAGED },
+  );
+  assert.throws(() => readLitematic(nbt({ Regions: bytes })), { message: DAMAGED });
+  assert.throws(() => readLitematic(region({ Size: bytes })), { message: DAMAGED });
+  // Metadata of the wrong type is left out, so the view's JSON never meets a BigInt.
+  const odd = readLitematic(nbt({ MinecraftDataVersion: 5n, Metadata: { Name: 1n }, Regions: { a: region.data({}) } }));
+  assert.deepEqual([odd.name, odd.dataVersion], ['', 0]);
+  // Only the id and properties of each palette entry go on, so the test server's JSON never meets a long.
+  const extra = readLitematic(
+    region({ BlockStatePalette: [{ Name: 'minecraft:stone', Properties: { lit: 'false' }, Extra: 5n }] }),
+  );
+  assert.equal(JSON.stringify(extra.palette[1]), '{"Name":"minecraft:stone","Properties":{"lit":"false"}}');
+  // "__proto__" is an ordinary field, not the object's prototype.
+  assert.equal(readNbt(nbt({ ['__proto__']: { Regions: 1 } })).Regions, undefined);
+  // Two small regions 300 blocks apart span more than the viewer can draw.
+  const far = (x) => ({
+    Position: { x, y: x, z: x },
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:stone' }],
+    BlockStates: pack([0], 2),
+  });
+  assert.throws(() => readLitematic(nbt({ Regions: { a: far(0), b: far(300) } })), { message: TOO_MANY_BLOCKS });
+  // Overlapping regions can't add up past the limit either.
+  const big = {
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 256, y: 256, z: 200 },
+    BlockStatePalette: [{ Name: 'minecraft:stone' }],
+    BlockStates: new BigInt64Array((256 * 256 * 200 * 2) / 64),
+  };
+  assert.throws(() => readLitematic(nbt({ Regions: { a: big, b: big } })), { message: TOO_MANY_BLOCKS });
+});
+
+test('readSchematic checks the size before reading and reads only regular files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    const big = path.join(dir, 'big.litematic');
+    fs.writeFileSync(big, '');
+    fs.truncateSync(big, 300 * 2 ** 20); // sparse, so the test writes nothing
+    assert.throws(() => readSchematic(big), { message: TOO_LARGE });
+    assert.throws(() => readSchematic(dir), { message: DAMAGED });
+    if (process.platform !== 'win32') {
+      // Opening a named pipe would wait for a writer forever.
+      const pipe = path.join(dir, 'pipe.litematic');
+      execFileSync('mkfifo', [pipe]);
+      assert.throws(() => readSchematic(pipe), { message: DAMAGED });
+    }
+    assert.throws(() => readSchematic(path.join(dir, 'gone.litematic')), { code: 'ENOENT' });
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
 });

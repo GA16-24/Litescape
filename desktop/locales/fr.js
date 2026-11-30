@@ -161,4 +161,15 @@ export default {
   'GitHub sent an odd release tag: {tag}': 'GitHub a envoyé une étiquette de version inattendue : {tag}',
   'New Window': 'Nouvelle fenêtre',
   'Close Window': 'Fermer la fenêtre',
+  "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
+    "Litescape ne peut pas lire ce fichier. Vérifie qu'il existe encore et que tu as le droit de l'ouvrir.",
+  "This file is damaged, or it isn't a schematic": "Ce fichier est endommagé, ou ce n'est pas une schématique",
+  'This file is too large to open': 'Ce fichier est trop volumineux pour être ouvert',
+  'Litescape opens Litematica schematics (.litematic).': 'Litescape ouvre les schématiques Litematica (.litematic).',
+  "Couldn't open {name}": "Impossible d'ouvrir {name}",
+  "Couldn't open some of the files": "Impossible d'ouvrir certains des fichiers",
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    'Cette schématique dépasse 16 777 216 blocs, le maximum que Litescape peut afficher',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    'Cette schématique compte plus de 32 768 sortes de blocs, le maximum que Litescape peut afficher',
 };

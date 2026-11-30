@@ -158,4 +158,15 @@ export default {
   'GitHub sent an odd release tag: {tag}': 'GitHub에서 알 수 없는 릴리스 태그를 보냈습니다: {tag}',
   'New Window': '새 창',
   'Close Window': '창 닫기',
+  "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
+    'Litescape가 이 파일을 읽을 수 없습니다. 파일이 아직 있는지, 열 권한이 있는지 확인하세요.',
+  "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
+  'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
+  'Litescape opens Litematica schematics (.litematic).': 'Litescape는 Litematica 설계도(.litematic)를 엽니다.',
+  "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
+  "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
 };

@@ -1,7 +1,11 @@
 // Run with: node --test desktop/farm.test.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
-import { farmNotice, farmRunning, jobOf, keepAwake, viewOf } from './farm.js';
+import { pathToFileURL } from 'node:url';
+import { argFiles, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -84,6 +88,9 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
       ['minecraft:cobblestone_wall', 'east=low,north=none,south=none,up=true,waterlogged=false,west=none', 1],
     ],
   );
+  // An id that is also a name on every object is an unknown block, not Object's own property.
+  const odd = viewOf({ ...s, palette: [{ id: 'minecraft:air' }, { Name: 'constructor' }] }, table, 'f1');
+  assert.deepEqual(odd.unknown, ['constructor']);
   // A table saved before the mod listed defaults: a missing property still lands on false.
   delete table.defaults;
   assert.equal(viewOf(s, table, 'f1').palette[3].p, 'distance=1,persistent=true,waterlogged=false');
@@ -213,4 +220,46 @@ test('a new farm test started over a running one keeps the one blocker', () => {
   assert.equal(t.taken, 1);
   t.to({ state: 'done' });
   assert.equal(t.held.size, 0);
+});
+
+test('a launch names files by path, relative path or file:// URL; switches, folders and links are skipped', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    const a = path.join(dir, 'a farm.litematic');
+    const b = path.join(dir, 'b.png');
+    for (const f of [a, b]) fs.writeFileSync(f, '');
+    const argv = [
+      '/Apps/Litescape',
+      '.',
+      '--user-data-dir=/x',
+      'a farm.litematic',
+      pathToFileURL(b).href,
+      'litescape://open',
+      'gone.litematic',
+    ];
+    // b.png still counts: the app says it can't open it rather than ignoring it.
+    assert.deepEqual(argFiles(argv, dir), [a, b]);
+    assert.deepEqual(argFiles(['/Apps/Litescape'], dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('a file the player opened stays listed however many newer files the folders hold', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    const old = path.join(elsewhere, 'old.LITEMATIC');
+    fs.writeFileSync(old, '');
+    fs.utimesSync(old, 1, 1);
+    for (let i = 0; i < 501; i++) fs.writeFileSync(path.join(dir, `${i}.litematic`), '');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), '');
+    const files = schematicFiles([dir], [old, path.join(dir, 'gone.litematic')]);
+    assert.equal(files.length, 501);
+    assert.equal(files.at(-1).path, old);
+    assert.equal(files.at(-1).name, 'old');
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+    fs.rmSync(elsewhere, { recursive: true });
+  }
 });

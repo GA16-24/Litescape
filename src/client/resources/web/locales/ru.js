@@ -625,8 +625,8 @@ export default {
   'Schematic files': 'Файлы схем',
   'Open file…': 'Открыть файл…',
   'No schematic files yet': 'Пока нет файлов схем',
-  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.":
-    'Здесь появляются схемы из папки Litematica в каждой вашей сборке Minecraft, а также любой открытый вами файл .litematic.',
+  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.":
+    'Здесь появляются схемы из папки Litematica в каждой вашей сборке Minecraft, а также любой файл схемы, который вы откроете или перетащите в это окно.',
   "Couldn't open the file": 'Не удалось открыть файл',
   'Unknown blocks': 'Неизвестные блоки',
   'Not set, so no mobs spawn.': 'Не задано, поэтому мобы не появляются.',
@@ -750,4 +750,10 @@ export default {
   "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
     'Компьютер может спросить, разрешить ли Java принимать входящие подключения. Разрешите это для частных сетей, иначе телефон не сможет подключиться.',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
+  "This file is damaged, or it isn't a schematic": 'Этот файл повреждён или не является схемой',
+  'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    'В этой схеме больше 16 777 216 блоков — это предел, который может показать Litescape',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    'В этой схеме больше 32 768 видов блоков — это предел, который может показать Litescape',
 };

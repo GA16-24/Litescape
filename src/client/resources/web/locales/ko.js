@@ -577,8 +577,8 @@ export default {
   'Schematic files': '설계도 파일',
   'Open file…': '파일 열기…',
   'No schematic files yet': '아직 설계도 파일이 없습니다',
-  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.":
-    '각 Minecraft 인스턴스의 Litematica 폴더에 있는 설계도와, 직접 연 .litematic 파일이 여기에 표시됩니다.',
+  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.":
+    '각 Minecraft 인스턴스의 Litematica 폴더에 있는 설계도와, 직접 열거나 이 창에 끌어다 놓은 설계도 파일이 여기에 표시됩니다.',
   "Couldn't open the file": '파일을 열 수 없습니다',
   'Unknown blocks': '알 수 없는 블록',
   'Not set, so no mobs spawn.': '설정하지 않아 몹이 스폰되지 않습니다.',
@@ -694,4 +694,10 @@ export default {
   "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
     '컴퓨터가 Java의 들어오는 연결을 허용할지 물을 수 있습니다. 개인 네트워크에서 허용해야 휴대폰이 연결할 수 있습니다.',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
+  "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
+  'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
 };

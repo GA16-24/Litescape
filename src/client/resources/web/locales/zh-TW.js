@@ -565,8 +565,8 @@ export default {
   'Schematic files': '投影檔案',
   'Open file…': '開啟檔案…',
   'No schematic files yet': '還沒有投影檔案',
-  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.":
-    '每個 Minecraft 實例的 Litematica 資料夾中的投影都會顯示在這裡，你開啟的 .litematic 檔案也是。',
+  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.":
+    '每個 Minecraft 實例的 Litematica 資料夾中的投影都會顯示在這裡，你開啟或拖到此視窗的投影檔案也是。',
   "Couldn't open the file": '無法開啟檔案',
   'Unknown blocks': '未知方塊',
   'Not set, so no mobs spawn.': '未設定，因此不會生成生物。',
@@ -681,4 +681,10 @@ export default {
   "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
     '你的電腦可能會詢問是否允許 Java 接受傳入連線。請在私人網路上允許，否則手機無法連線。',
   "This computer isn't on a local network": '這台電腦不在區域網路中',
+  "This file is damaged, or it isn't a schematic": '此檔案已損壞，或者不是投影',
+  'This file is too large to open': '此檔案太大，無法開啟',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    '此投影超過 16,777,216 個方塊，這是 Litescape 能顯示的上限',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    '此投影有超過 32,768 種方塊，這是 Litescape 能顯示的上限',
 };

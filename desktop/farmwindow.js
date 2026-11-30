@@ -4,11 +4,21 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Notification, powerSaveBlocker, protocol, session } from 'electron';
-import { blocksDir, blockTable, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
+import { app, BrowserWindow, dialog, ipcMain, Notification, powerSaveBlocker, protocol, session } from 'electron';
+import {
+  blocksDir,
+  blockTable,
+  farmNotice,
+  farmRunning,
+  jobOf,
+  keepAwake,
+  SCHEMATIC,
+  schematicFiles,
+  viewOf,
+} from './farm.js';
 import { t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
-import { readLitematic } from './litematic.js';
+import { DAMAGED, readSchematic, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
 import { readList, writeList } from './savefile.js';
 
@@ -109,7 +119,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const s = readLitematic(fs.readFileSync(file.path));
+    const s = readSchematic(file.path);
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
@@ -153,7 +163,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
         const t = table();
         if (!t) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
-        const s = readLitematic(fs.readFileSync(file.path));
+        const s = readSchematic(file.path);
         return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified });
       }
       case '/api/farm':
@@ -171,10 +181,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           filters: [{ name: t('Litematica schematics'), extensions: ['litematic'] }],
           properties: ['openFile'],
         });
-        if (canceled) return json({});
-        writeList(OPENED(), [...new Set([filePaths[0], ...readList(OPENED())])].slice(0, 50));
-        listed.at = 0;
-        return json({ id: files().find((f) => f.path === filePaths[0])?.id });
+        return json({ id: canceled ? undefined : openFiles(filePaths, false) });
       }
       default:
         return json({ error: 'Not available in the app' }, 404);
@@ -210,9 +217,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
 
-  function openFarm() {
+  /** Shows the window, on the file with that id if one is given (the viewer's #/file/<id>, see parseHash in app.js). */
+  function openFarm(id) {
+    const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
     if (farmWin && !farmWin.isDestroyed()) {
       if (farmWin.isMinimized()) farmWin.restore();
+      if (hash) farmWin.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
       return farmWin.focus();
     }
     farmWin = new BrowserWindow({
@@ -239,7 +249,70 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       farmWin = null;
       awake();
     });
-    farmWin.loadURL(`${ORIGIN}/index.html`);
+    farmWin.loadURL(`${ORIGIN}/index.html${hash}`);
   }
-  return openFarm;
+
+  /** A reader's error as the player should read it. Its own messages are listed so the i18n test finds them. */
+  const reason = (e) =>
+    /^E[A-Z]+$/.test(e.code)
+      ? t("Litescape can't read this file. Check that it still exists and that you're allowed to open it.")
+      : ({
+          [DAMAGED]: t("This file is damaged, or it isn't a schematic"),
+          [TOO_LARGE]: t('This file is too large to open'),
+          [TOO_MANY_BLOCKS]: t('This schematic is larger than 16,777,216 blocks, the most Litescape can show'),
+          [TOO_MANY_KINDS]: t('This schematic has more than 32,768 kinds of blocks, the most Litescape can show'),
+        }[e.message] ?? e.message);
+
+  /**
+   * Adds the files to the list and shows the first one that reads, from Open file…, the OS (double-click, Open With,
+   * the Dock) or a drop. Each is read once first, so one that can't be read gets a dialog instead of a broken view.
+   * The files are only read: never moved, renamed or written. Returns the shown file's id. show: false leaves the
+   * window alone, for Open file…, whose page opens the file itself.
+   */
+  function openFiles(paths, show = true) {
+    const ok = [];
+    const failed = [];
+    for (const p of new Set(paths)) {
+      try {
+        if (!SCHEMATIC.test(p)) throw new Error(t('Litescape opens Litematica schematics (.litematic).'));
+        readSchematic(p);
+        ok.push(p);
+      } catch (e) {
+        failed.push([p, reason(e)]);
+      }
+    }
+    let id;
+    if (ok.length)
+      try {
+        writeList(OPENED(), [...new Set([...ok, ...readList(OPENED())])].slice(0, 50));
+        listed.at = 0;
+        id = files().find((f) => f.path === ok[0])?.id;
+      } catch (e) {
+        failed.push(...ok.map((p) => [p, e.message]));
+      }
+    if (id && show) openFarm(id);
+    if (failed.length) {
+      const name = (p) => path.basename(p);
+      const box = {
+        type: 'warning',
+        message:
+          failed.length === 1
+            ? t("Couldn't open {name}", { name: name(failed[0][0]) })
+            : t("Couldn't open some of the files"),
+        detail: failed.length === 1 ? failed[0][1] : failed.map(([p, why]) => `${name(p)}: ${why}`).join('\n'),
+      };
+      const parent = BrowserWindow.getFocusedWindow();
+      (parent ? dialog.showMessageBox(parent, box) : dialog.showMessageBox(box)).catch(() => {});
+    }
+    return id;
+  }
+
+  // A file dropped on any of the app's windows opens here: drop.cjs runs in every page of both sessions and sends the
+  // paths of a real drop only, so no page can name a file the player didn't drop.
+  for (const s of [session.defaultSession, session.fromPartition(PARTITION)])
+    s.registerPreloadScript({ type: 'frame', filePath: path.join(import.meta.dirname, 'drop.cjs') });
+  ipcMain.on('open-files', (_e, paths) => {
+    if (Array.isArray(paths) && paths.every((p) => typeof p === 'string')) openFiles(paths);
+  });
+  return { openFarm, openFiles };
 }

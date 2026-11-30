@@ -154,4 +154,15 @@ export default {
   'GitHub sent an odd release tag: {tag}': 'GitHub 返回了异常的版本标签：{tag}',
   'New Window': '新建窗口',
   'Close Window': '关闭窗口',
+  "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
+    'Litescape 无法读取此文件。请检查它是否还在，以及你是否有权限打开它。',
+  "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
+  'This file is too large to open': '此文件太大，无法打开',
+  'Litescape opens Litematica schematics (.litematic).': 'Litescape 可以打开 Litematica 投影 (.litematic)。',
+  "Couldn't open {name}": '无法打开 {name}',
+  "Couldn't open some of the files": '有些文件无法打开',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    '此投影超过 16,777,216 个方块，这是 Litescape 能显示的上限',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    '此投影有超过 32,768 种方块，这是 Litescape 能显示的上限',
 };

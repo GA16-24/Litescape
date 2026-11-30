@@ -14,6 +14,7 @@ import {
 } from 'electron';
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
+import { argFiles } from './farm.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
 import {
@@ -133,7 +134,25 @@ function show() {
   win.show();
   win.focus();
 }
-app.on('second-instance', show);
+// Schematic files the OS hands the app: double-clicked, picked with Open With, or dropped on its Dock icon or program
+// file. macOS sends open-file, even before the app is ready; Windows and Linux put them in the arguments of a launch,
+// and a second launch passes its arguments here. They wait in `pending` until the Farm Test window can open them.
+// A run from source (`electron .`) has the app's own path after the program's, so that one isn't a file to open.
+const launchFiles = (argv, cwd) => argFiles(process.defaultApp ? argv.slice(1) : argv, cwd);
+let pending = launchFiles(process.argv, process.cwd());
+let openFiles = (paths) => pending.push(...paths);
+app.on('second-instance', (_e, argv, cwd) => {
+  const files = launchFiles(argv, cwd);
+  if (files.length) openFiles(files);
+  else show();
+});
+// macOS sends one open-file per file, all at once, so they're gathered into one call: one dialog for any that fail.
+const opening = [];
+app.on('open-file', (e, file) => {
+  e.preventDefault();
+  if (!opening.length) setTimeout(() => openFiles(opening.splice(0)));
+  opening.push(file);
+});
 // The viewer shows its own notifications (the web Notification API). A click on one raises the window that showed it,
 // which a page can't do by itself when Minecraft is in front.
 ipcMain.on('focus', (e) => {
@@ -330,7 +349,11 @@ function setupServer(mod, mods) {
       dirs = { at: Date.now(), list: scan(defaultRoots(), folders(), mods).map((i) => i.dir) };
     return dirs.list;
   };
-  openFarm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
+  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
+  openFarm = () => farm.openFarm();
+  openFiles = farm.openFiles;
+  if (pending.length) openFiles(pending);
+  pending = [];
   handle('open-farm', openFarm);
   handle('open-server', openServer);
   handle('server', () => ({

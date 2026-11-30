@@ -112,4 +112,5 @@ export const clipboard = { writeText() {} };
 export const Notification = { isSupported: () => false };
 export const powerSaveBlocker = { start: () => 0, stop() {} };
 export const protocol = { registerSchemesAsPrivileged() {} };
-export const session = { fromPartition: () => ({ protocol: { handle() {} } }) };
+const fakeSession = () => ({ protocol: { handle() {} }, registerPreloadScript() {} });
+export const session = { defaultSession: fakeSession(), fromPartition: fakeSession };

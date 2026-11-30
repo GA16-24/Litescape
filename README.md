@@ -55,6 +55,8 @@ On Windows, run the `.exe` from the [releases page](https://github.com/GA16-24/h
 
 The app reads the Minecraft Launcher, Prism, the Modrinth App and CurseForge. Click Install next to an instance, then start the game from it. Install pulls Fabric API, MaLiLib and Litematica if they're missing. It works on Fabric with Minecraft 1.21.1 to 26.3 and installs the jar built for that version. "Create Litescape instance" makes a launcher profile with everything in it; close the Minecraft Launcher first or it may overwrite the profile.
 
+The app opens schematic files too. Double-click a `.litematic`, pick Litescape under "Open With", or drop one or more files on any of the app's windows or its Dock icon, and the file opens in the viewer. The app only reads them; it never moves or changes your files.
+
 The macOS build isn't notarized yet. The cask clears the quarantine flag. If you use the `.dmg`, allow it under System Settings → Privacy & Security.
 
 ### Without the app
@@ -87,7 +89,7 @@ Without the server part, the client reads whatever chunks it has loaded and tell
 
 ## Farm test
 
-Click **Test a farm** on the app's waiting screen, or use the app menu (<kbd>⌘⇧F</kbd>). The window lists the `.litematic` files in each instance's `schematics` folder, and **Open file…** adds any other. Pick one and the Farm test panel asks for:
+Click **Test a farm** on the app's waiting screen, or use the app menu (<kbd>⌘⇧F</kbd>). The window lists the `.litematic` files in each instance's `schematics` folder. **Open file…**, double-clicking a file or dropping one on the window adds any other. Pick one and the Farm test panel asks for:
 
 - **AFK spot.** Click Choose in 3D, then the block you'd stand on. A stand-in player waits there so mobs spawn and despawn like they would around you. Leave it empty for farms that don't need you nearby. If something is in the way, the app marks it red and names it.
 - **Levers and buttons.** Click Choose in 3D, then each one to use. The test pulls or presses each once, after the farm is built.
@@ -145,6 +147,7 @@ The Shaders tab asks Modrinth for icons and download counts, and downloads the p
 ## Limits
 
 - Views max out at 16,777,216 blocks (256×256×256). World reads max out at 4,194,304 because they run on the game thread, so big schematics get small margins.
+- The app opens Litematica `.litematic` files up to 256 MB.
 - Chests and signs show as outline boxes.
 - Biome tint is sampled once at the center.
 - The selection view refreshes when the selection changes or on <kbd>R</kbd>, not on edits inside it.

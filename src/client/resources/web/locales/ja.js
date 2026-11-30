@@ -581,8 +581,8 @@ export default {
   'Schematic files': '設計図ファイル',
   'Open file…': 'ファイルを開く…',
   'No schematic files yet': '設計図ファイルはまだありません',
-  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.":
-    '各 Minecraft インスタンスの Litematica フォルダにある設計図と、開いた .litematic ファイルがここに表示されます。',
+  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.":
+    '各 Minecraft インスタンスの Litematica フォルダにある設計図と、開いたりこのウィンドウにドロップしたりした設計図ファイルがここに表示されます。',
   "Couldn't open the file": 'ファイルを開けませんでした',
   'Unknown blocks': '不明なブロック',
   'Not set, so no mobs spawn.': '未設定のため、モブは湧きません。',
@@ -698,4 +698,10 @@ export default {
   "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
     'パソコンが Java の受信接続を許可するか尋ねることがあります。プライベートネットワークで許可しないと、スマホから接続できません。',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
+  "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
+  'This file is too large to open': 'このファイルは大きすぎて開けません',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    'この設計図は 16,777,216 ブロックを超えています。Litescape が表示できる上限です',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
 };

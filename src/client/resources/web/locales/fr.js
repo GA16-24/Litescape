@@ -591,8 +591,8 @@ export default {
   'Schematic files': 'Fichiers de schématiques',
   'Open file…': 'Ouvrir un fichier…',
   'No schematic files yet': 'Aucun fichier de schématique pour le moment',
-  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any .litematic file you open.":
-    "Les schématiques du dossier Litematica de chacune de tes instances Minecraft s'affichent ici, tout comme chaque fichier .litematic que tu ouvres.",
+  "Schematics in Litematica's folder in each of your Minecraft instances show up here, and so does any schematic file you open or drop on this window.":
+    "Les schématiques du dossier Litematica de chacune de tes instances Minecraft s'affichent ici, tout comme chaque fichier de schématique que tu ouvres ou déposes sur cette fenêtre.",
   "Couldn't open the file": "Impossible d'ouvrir le fichier",
   'Unknown blocks': 'Blocs inconnus',
   'Not set, so no mobs spawn.': "Non défini, donc aucune créature n'apparaît.",
@@ -710,4 +710,10 @@ export default {
   "Your computer may ask whether Java can accept incoming connections. Allow it on private networks, or the phone can't connect.":
     'Ton ordinateur peut demander si Java peut accepter les connexions entrantes. Autorise-le sur les réseaux privés, sinon le téléphone ne pourra pas se connecter.',
   "This computer isn't on a local network": 'Cet ordinateur n’est sur aucun réseau local',
+  "This file is damaged, or it isn't a schematic": "Ce fichier est endommagé, ou ce n'est pas une schématique",
+  'This file is too large to open': 'Ce fichier est trop volumineux pour être ouvert',
+  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
+    'Cette schématique dépasse 16 777 216 blocs, le maximum que Litescape peut afficher',
+  'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
+    'Cette schématique compte plus de 32 768 sortes de blocs, le maximum que Litescape peut afficher',
 };

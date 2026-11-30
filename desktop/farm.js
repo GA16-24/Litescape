@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { t } from './i18n.js';
 import { blockId, stateKey } from './litematic.js';
@@ -28,14 +29,20 @@ export function blockTable(dir) {
   return cached;
 }
 
-/** Every .litematic under the folders, newest first, as { id, name, path, modified }. */
+/** The schematic files the app opens. */
+export const SCHEMATIC = /\.litematic$/i;
+
+/**
+ * Every .litematic under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of
+ * `extra` (files the player opened) that still exists, so a file they just opened is never cut from the list.
+ */
 export function schematicFiles(dirs, extra = []) {
   const found = new Map();
   const add = (file) => {
     try {
       const st = fs.statSync(file);
       const id = crypto.createHash('sha1').update(file).digest('hex').slice(0, 16);
-      found.set(id, { id, name: path.basename(file, '.litematic'), path: file, modified: st.mtimeMs });
+      found.set(id, { id, name: path.basename(file).replace(SCHEMATIC, ''), path: file, modified: st.mtimeMs });
     } catch {}
   };
   const walk = (dir, depth) => {
@@ -46,12 +53,33 @@ export function schematicFiles(dirs, extra = []) {
     for (const e of entries) {
       const p = path.join(dir, e.name);
       if (e.isDirectory() && depth < 4) walk(p, depth + 1);
-      else if (e.isFile() && e.name.endsWith('.litematic')) add(p);
+      else if (e.isFile() && SCHEMATIC.test(e.name)) add(p);
     }
   };
+  const newest = () => [...found.values()].sort((a, b) => b.modified - a.modified);
   for (const dir of new Set(dirs)) walk(dir, 0);
+  const walked = newest().slice(0, 500);
+  found.clear();
+  for (const f of walked) found.set(f.id, f);
   for (const f of extra) add(f);
-  return [...found.values()].sort((a, b) => b.modified - a.modified).slice(0, 500);
+  return newest();
+}
+
+/**
+ * The files a launch names in its arguments (`argv` as process.argv or second-instance gives it): paths, relative to
+ * `cwd` or absolute, or the file:// URLs a Linux file manager passes for %U. Skips switches, the app's own folder in
+ * `electron .` and litescape:// links, since only existing files count.
+ */
+export function argFiles(argv, cwd) {
+  return argv.slice(1).flatMap((a) => {
+    if (a.startsWith('-')) return [];
+    try {
+      const p = a.startsWith('file:') ? fileURLToPath(a) : path.resolve(cwd, a);
+      return fs.statSync(p).isFile() ? [p] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** The schematic's bottom goes at Y 64 in the test world, lower if it wouldn't fit under the build limit. */
@@ -114,7 +142,9 @@ export function viewOf(s, table, id) {
   };
   const unknown = new Set();
   const palette = s.palette.map((st) => {
-    const e = table.states[stateKey(st)] ?? closest(table, st);
+    const key = stateKey(st);
+    // hasOwn: an id like "constructor" would otherwise find Object's own properties.
+    const e = (Object.hasOwn(table.states, key) ? table.states[key] : null) ?? closest(table, st);
     if (!e) {
       const n = blockId(st);
       unknown.add(n);

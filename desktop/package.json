@@ -23,6 +23,7 @@
       "main.js",
       "backforward.js",
       "bounds.js",
+      "drop.cjs",
       "farm.js",
       "farmwindow.js",
       "i18n.js",
@@ -59,6 +60,15 @@
       }
     ],
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "fileAssociations": [
+      {
+        "ext": "litematic",
+        "name": "Litematica schematic",
+        "description": "Litematica schematic",
+        "mimeType": "application/x-litematic",
+        "role": "Viewer"
+      }
+    ],
     "protocols": [
       {
         "name": "Litescape",

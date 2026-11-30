@@ -154,14 +154,14 @@ test('only the main window saves its bounds; when it closes, the oldest other wi
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).x, second.getNormalBounds().x);
   // A second launch brings the main window forward: now the third.
   stub.focused = null;
-  app.emit('second-instance');
+  app.emit('second-instance', {}, [process.execPath], os.tmpdir()); // Electron always passes argv and cwd
   assert.equal(stub.focused, third);
 });
 
 test('a second launch with every viewer window closed opens one', () => {
   viewers()[0].close();
   assert.equal(viewers().length, 0);
-  app.emit('second-instance');
+  app.emit('second-instance', {}, [process.execPath], os.tmpdir()); // Electron always passes argv and cwd
   assert.equal(viewers().length, 1);
 });
 
