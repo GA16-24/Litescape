@@ -30,15 +30,15 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * How every block looks, saved for the desktop app so it can show schematic files while Minecraft is closed:
  * ~/.litescape/blocks/&lt;version&gt;/states.json.gz holds the viewer's palette entry for each block state, keyed
- * "minecraft:lever[face=floor,facing=east,powered=false]", and tex/ holds their textures. Written again when the mod
- * version or the resource packs change.
+ * "minecraft:lever[face=floor,facing=east,powered=false]", and "defaults" each block's default properties; tex/ holds their
+ * textures. Written again when the mod version or the resource packs change.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 2;
+	private static final int FORMAT = 3;
 
 	private static String saved = "";
 	private static List<BlockState> states = List.of();
@@ -75,10 +75,14 @@ final class BlockTable {
 		}
 		JsonObject list = out.has("states") ? out.getAsJsonObject("states") : new JsonObject();
 		out.add("states", list);
+		JsonObject defaults = out.has("defaults") ? out.getAsJsonObject("defaults") : new JsonObject();
+		out.add("defaults", defaults);
 		for (int end = Math.min(states.size(), next + PER_TICK); next < end; next++) {
-			JsonObject e = models.block(states.get(next));
-			String p = e.get("p").getAsString();
-			list.add(e.get("n").getAsString() + (p.isEmpty() ? "" : "[" + p + "]"), e);
+			BlockState s = states.get(next);
+			JsonObject e = models.block(s);
+			String n = e.get("n").getAsString(), p = e.get("p").getAsString();
+			list.add(n + (p.isEmpty() ? "" : "[" + p + "]"), e);
+			if (s == s.getBlock().defaultBlockState()) defaults.addProperty(n, p);
 		}
 		if (next < states.size()) return;
 		out.add("tex", models.tex());

@@ -57,7 +57,50 @@ export function schematicFiles(dirs, extra = []) {
 /** The schematic's bottom goes at Y 64 in the test world, lower if it wouldn't fit under the build limit. */
 export const originOf = (size) => [0, Math.max(-64, Math.min(64, 320 - size[1])), 0];
 
-/** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't know stay invisible. */
+// Blocks renamed since 1.13 (the DataFixer's renames, only those whose old id no longer exists).
+const RENAMED = {
+  'minecraft:grass_path': 'minecraft:dirt_path', // 1.17
+  'minecraft:grass': 'minecraft:short_grass', // 1.20.3
+  'minecraft:chain': 'minecraft:iron_chain', // 1.21.9
+};
+const WALL_SIDE = { true: 'low', false: 'none' }; // walls before 1.16 had boolean sides
+
+const props = (p) => Object.fromEntries(p ? p.split(',').map((kv) => kv.split('=')) : []);
+const byBlock = new WeakMap();
+
+/**
+ * The table's state closest to one saved by an older Minecraft: the most properties in common, then the most of the block's
+ * defaults, so a property added since takes its default and a value that's gone falls back to it. Null for unknown blocks.
+ */
+function closest(table, st) {
+  if (!byBlock.has(table)) {
+    const m = new Map();
+    for (const e of Object.values(table.states)) {
+      if (!m.has(e.n)) m.set(e.n, []);
+      m.get(e.n).push([e, props(e.p)]);
+    }
+    byBlock.set(table, m);
+  }
+  const blocks = byBlock.get(table);
+  let n = blockId(st);
+  if (!blocks.has(n)) n = RENAMED[n];
+  const states = blocks.get(n);
+  if (!states) return null;
+  const want = { ...(st.properties ?? st.Properties) };
+  if (n.endsWith('_wall')) for (const k of ['north', 'east', 'south', 'west']) want[k] = WALL_SIDE[want[k]] ?? want[k];
+  const def = props(table.defaults?.[n]);
+  let best = null;
+  let bestScore = -1;
+  for (const [e, p] of states) {
+    let score = 0;
+    // A table saved before the mod listed defaults has none; false is the usual default (waterlogged, powered, …).
+    for (const k in p) score += (p[k] === want[k]) * 100 + (p[k] === (def[k] ?? 'false'));
+    if (score > bestScore) [best, bestScore] = [e, score];
+  }
+  return best;
+}
+
+/** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
 export function viewOf(s, table, id) {
   const used = new Map();
   const tex = [];
@@ -70,7 +113,7 @@ export function viewOf(s, table, id) {
   };
   const unknown = new Set();
   const palette = s.palette.map((st) => {
-    const e = table.states[stateKey(st)];
+    const e = table.states[stateKey(st)] ?? closest(table, st);
     if (!e) {
       const n = blockId(st);
       unknown.add(n);

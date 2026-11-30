@@ -351,19 +351,23 @@ public class EndToEndTest implements FabricClientGameTest {
 			//? if >=26.3 {
 			// The desktop app draws schematic files from the block table the mod saves from the menus.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
-			// A table from an older build lacks "collides"; wait for this build's to replace it.
-			JsonObject states = null;
-			for (int i = 0; i < 60 && (states == null || !states.getAsJsonObject("minecraft:stone").has("collides")); i++, ctx.waitTicks(20)) {
+			// A table from an older build lacks "defaults"; wait for this build's to replace it.
+			JsonObject saved = null;
+			for (int i = 0; i < 60 && (saved == null || !saved.has("defaults")); i++, ctx.waitTicks(20)) {
 				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("states.json.gz")))) {
-					states = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("states");
+					saved = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
 				} catch (IOException e) {
-					states = null; // not written yet, or being replaced
+					saved = null; // not written yet, or being replaced
 				}
 			}
+			JsonObject states = saved == null ? null : saved.getAsJsonObject("states");
 			JsonObject lever = states == null ? null : states.getAsJsonObject("minecraft:lever[face=floor,facing=east,powered=false]");
 			check(lever != null && !lever.getAsJsonArray("q").isEmpty() && !lever.get("collides").getAsBoolean()
 				&& states.getAsJsonObject("minecraft:stone").get("collides").getAsBoolean() && Files.exists(table.resolve("tex/minecraft/block/lever.png")),
 				"block table for the desktop app, with what a player can stand in");
+			// Old schematics' states missing a property are drawn in the block's default state.
+			String leaf = saved.has("defaults") ? saved.getAsJsonObject("defaults").get("minecraft:oak_leaves").getAsString() : null;
+			check("distance=7,persistent=false,waterlogged=false".equals(leaf), "block table lists each block's default state: " + leaf);
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
