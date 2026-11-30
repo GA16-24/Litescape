@@ -4867,8 +4867,10 @@ addEventListener('storage', (e) => {
   }
   if ($('settings').open) syncSettings();
 });
-// Back, Forward or an edited address. The browser already moved, so this adds no entry of its own.
-addEventListener('hashchange', () => {
+// Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
+// skips entries whose query differs, from before a server switch.
+addEventListener('popstate', () => {
+  history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   if (d && exists(d)) open(d, { replace: true });
   else if (S.desc) showHash(hashOf(S.desc), false); // another server's view, or one that's gone: name the open one

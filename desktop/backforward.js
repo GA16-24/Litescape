@@ -20,7 +20,7 @@ export function backForward(platform, win = window) {
 export function addBackForward(contents, platform = process.platform) {
   let page = null;
   contents.on('did-navigate', (_e, url) => {
-    const now = url.split('#')[0];
+    const now = url.split(/[?#]/)[0]; // the query is the viewer's own server pick, which a reload keeps
     // A reload of the same page keeps its views. recover.js's data: error page keeps the page that died, for Try again.
     if (now !== page && !now.startsWith('data:')) contents.navigationHistory.clear();
     page = now;

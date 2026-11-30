@@ -81,7 +81,7 @@ test('a different page starts a fresh history; a view change or a reload keeps i
   c.emit('did-navigate', 'file:///app/waiting.html');
   c.emit('did-navigate', 'http://127.0.0.1:8723/');
   assert.equal(c.cleared, 2);
-  c.emit('did-navigate', 'http://127.0.0.1:8723/#/shared/a'); // the page reloaded on a view
+  c.emit('did-navigate', 'http://127.0.0.1:8723/?server=k#/shared/a'); // reloaded after picking another server
   assert.equal(c.cleared, 2);
   c.emit('did-navigate', 'http://127.0.0.1:8724/'); // the game restarted on another port
   c.emit('did-navigate', 'file:///app/waiting.html');
