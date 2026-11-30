@@ -906,8 +906,13 @@ function walkFollow(wasProblem) {
   const i = walkIndex();
   if (i < 0) return;
   syncWalkBox();
-  if (wasProblem && !isProblem(S.status[i]))
-    $('announce').textContent = walkList().length ? t('Fixed') : t('All problems fixed');
+  const st = S.status[i];
+  if (wasProblem && !isProblem(st))
+    $('announce').textContent = !walkList().length
+      ? t('All problems fixed')
+      : st === 1
+        ? t('Fixed')
+        : (STATUS[st]?.label ?? ''); // broken out, say, and not replaced yet
 }
 
 /** What the walk is on as one sentence, for screen readers. */
@@ -948,9 +953,11 @@ function walkHtml() {
       : '';
     card = `<div class="walk-card">
       <div class="walk-kind">${
-        isProblem(st)
-          ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
-          : `${ICON.check}${t('Fixed')}`
+        st === 1
+          ? `${ICON.check}${t('Fixed')}`
+          : STATUS[st]
+            ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
+            : ''
       }</div>
       <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16">${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
