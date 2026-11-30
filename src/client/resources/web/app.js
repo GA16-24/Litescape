@@ -7,7 +7,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
-import { isProblem, problems, seek, stepFrom } from './walk.js';
+import { problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
 
@@ -923,14 +923,13 @@ function syncWalkBox() {
   needsRender = true;
 }
 
-/** After a status update: the block the walk is on may be fixed now, or the last one may be. */
-function walkFollow(wasProblem) {
+/** After a status update: say what the block the walk is on became, such as missing once broken out, then fixed. */
+function walkFollow(wasSt) {
   syncWalkBox(); // hides the box too if a reload moved the view off the block
   const i = walkIndex();
-  if (i < 0) return;
-  const st = S.status[i];
-  if (wasProblem && !isProblem(st))
-    say(st !== 1 ? (STATUS[st]?.label ?? '') : walkList().length ? t('Fixed') : t('All problems fixed')); // st 2: broken out, not replaced yet
+  const st = i < 0 ? 0 : S.status[i];
+  if (wasSt && st && st !== wasSt)
+    say(st !== 1 ? STATUS[st].label : walkList().length ? t('Fixed') : t('All problems fixed'));
 }
 
 /** A block's properties as the hover card and the walk show them. */
@@ -1021,11 +1020,11 @@ async function pollStatus(now) {
       S.statusErr = null;
       if (changed) {
         const was = walkIndex();
-        const wasProblem = was >= 0 && !!S.status && isProblem(S.status[was]);
+        const wasSt = was >= 0 ? S.status?.[was] : 0;
         S.status = withSurroundings(b64(r.status));
         countMaterials();
         remesh();
-        walkFollow(wasProblem);
+        walkFollow(wasSt);
       }
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
       S.pct.set(key, total ? r.counts[1] / total : 0);
