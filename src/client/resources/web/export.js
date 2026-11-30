@@ -75,12 +75,13 @@ export function exportView(view, { name = '', coords = false } = {}) {
   const contents = {};
   for (const [key, items] of Object.entries(view.contents || {})) {
     const p = key.split(',').map((v, k) => v - origin[k]);
-    // An item's name can be one a player typed, or a player's ("Alice's Head"), so it's named after its kind.
+    // An item's name can be one a player typed, or a player's ("Alice's Head"), so it's named after its item id. Views
+    // from before the mod sent ids fall back to the icon's name, which for block items is a texture's ("Oak Planks").
     if (p.every((v, k) => v >= 0 && v < size[k]))
-      contents[p.map((v, k) => v + at[k]).join(',')] = items.map(([slot, n, , sprite]) => [
+      contents[p.map((v, k) => v + at[k]).join(',')] = items.map(([slot, n, , sprite, id]) => [
         slot,
         n,
-        sprite ? pretty(sprite.slice(sprite.lastIndexOf('/') + 1)) : '',
+        id ? pretty(id) : sprite ? pretty(sprite.slice(sprite.lastIndexOf('/') + 1)) : '',
         sprite,
       ]);
   }

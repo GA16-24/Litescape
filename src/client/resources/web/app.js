@@ -3987,6 +3987,19 @@ function renderExport() {
           ? ` · ${t("Most chat apps and mail servers won't take a file this big.")}`
           : ''
     }</p>`;
+  // A schematic file has no place in a world, so it has no coordinates to switch on.
+  const switches =
+    (EXP.desc.type === 'file'
+      ? ''
+      : row(
+          'export-coords',
+          t('World coordinates'),
+          EXP.coords,
+          EXP.coords
+            ? t('Positions are where the build is in the world.')
+            : t("Off: positions count from the build's corner, so the file doesn't say where it is."),
+        )) +
+    (EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : '');
   const focused = document.activeElement?.id;
   $('export-body').innerHTML =
     `<p>${t('One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.')}</p>
@@ -3996,23 +4009,7 @@ function renderExport() {
       <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
-    ${
-      // A schematic file has no place in a world, so only notes could be switched on.
-      EXP.desc.type === 'file' && !EXP.notes
-        ? ''
-        : `<div class="set-card">${
-            EXP.desc.type === 'file'
-              ? ''
-              : row(
-                  'export-coords',
-                  t('World coordinates'),
-                  EXP.coords,
-                  EXP.coords
-                    ? t('Positions are where the build is in the world.')
-                    : t("Off: positions count from the build's corner, so the file doesn't say where it is."),
-                )
-          }${EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : ''}</div>`
-    }
+    ${switches ? `<div class="set-card">${switches}</div>` : ''}
     <p class="set-note">${t("Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.")}</p>
     ${size}`;
   $('export-save').disabled = !p || p.bytes > MAX_BYTES;

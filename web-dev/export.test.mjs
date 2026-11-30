@@ -13,7 +13,7 @@ const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
 // The shared cottage as the server sends it, moved far out so its coordinates are easy to spot (its surroundings'
-// corner at 100023, -64, -200007, the build's at 100031, -63, -199999), with a player's head and a renamed loaf in
+// corner at 100023, -64, -200007, the build's at 100031, -63, -199999), with a player's head, a renamed loaf and name tag, and oak stairs in
 // its chest, plus fields a future mod might add that name players and servers.
 const SHIFT = [100000, 0, -200000];
 const cottage = fixture('view-shared.json');
@@ -30,6 +30,8 @@ const view = {
         ...items,
         [5, 1, "Alice_Mines's Head", 'minecraft:item/player_head'],
         [6, 1, 'Kestrel base loot', 'minecraft:item/bread'],
+        [7, 3, 'Oak Stairs', 'minecraft:block/oak_planks', 'minecraft:oak_stairs'],
+        [8, 1, 'Kestrel_Builds', 'minecraft:item/name_tag', 'minecraft:name_tag'],
       ],
     ]),
   ),
@@ -98,7 +100,7 @@ test('an export has no world coordinates, player names or server details by defa
   // Items are named after their kind, since a name can be one a player typed or a player's own.
   assert.deepEqual(
     data.view.contents['7,3,12'].map((i) => i[2]),
-    ['Redstone', 'Stick', 'Player Head', 'Bread'],
+    ['Redstone', 'Stick', 'Player Head', 'Bread', 'Oak Stairs', 'Name Tag'],
   );
   // Only fields someone decided are safe to send.
   assert.deepEqual(Object.keys(data.view).sort(), [

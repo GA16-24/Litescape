@@ -31,6 +31,7 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -190,6 +191,8 @@ final class Lit {
 					item.add(stack.getCount());
 					item.add(stack.getHoverName().getString());
 					item.add(icon(stack));
+					// The hover name can be one a player typed; an exported web page names the item by its id instead.
+					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
 				}
 				if (items.isEmpty()) continue;
