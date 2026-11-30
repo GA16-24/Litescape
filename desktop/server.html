@@ -42,7 +42,9 @@
   input[type=text] { flex: 1; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
     background: var(--card); color: var(--text); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
   #error { color: var(--danger); }
-  #error:empty, [hidden] { display: none; }
+  #error:empty { display: none; }
+  /* biome-ignore lint/complexity/noImportantStyles: must beat class display rules such as .load's grid */
+  [hidden] { display: none !important; }
   .load { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .load > div { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
   .load strong { display: block; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
