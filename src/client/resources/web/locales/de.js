@@ -639,4 +639,11 @@ export default {
   "Can't open another window": 'Kein weiteres Fenster möglich',
   'Close one first. Each window draws its build on the graphics card.':
     'Schließe zuerst ein Fenster. Jedes zeichnet seinen Bau mit der Grafikkarte.',
+  'Problem {n} of {total}': 'Problem {n} von {total}',
+  '{n} problems': { one: '{n} Problem', other: '{n} Probleme' },
+  Fixed: 'Behoben',
+  'All problems fixed': 'Alle Probleme behoben',
+  'Should be {block}': 'Soll sein: {block}',
+  'Next problem': 'Nächstes Problem',
+  'Previous problem': 'Vorheriges Problem',
 };

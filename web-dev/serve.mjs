@@ -2,6 +2,7 @@
 // recorded by `./gradlew :26.3:runClientGameTest` (versions/26.3/build/run/clientGameTest/litweb-fixtures).
 // Simulates a build in progress so the live-progress UI can be checked without Minecraft.
 //   node web-dev/serve.mjs [port] [fixturesDir]
+// PROBLEMS=<n> turns n placed blocks into problems for the problem walk; /dev?fix=<k> fixes the walk's k-th one.
 // /api/shaders/* goes to the Java shader API (./gradlew :26.3:shaderDev, port 8195) since that needs glslang.
 
 import { readFile } from 'node:fs/promises';
@@ -28,10 +29,28 @@ const state = await json('state-3.json');
 // The game test's two-dimension farm: which recorded ids were its Overworld and Nether parts. Older fixtures lack it.
 const parts = await json('parts.json').catch(() => null);
 
+const seeded = +process.env.PROBLEMS || 0;
+const fixed = new Set(); // block indices /dev?fix= fixed
+
 // Live progress: every 2 s, mark the lowest still-missing blocks as placed.
 async function status(file) {
   const s = await json(file);
   const st = Buffer.from(s.status, 'base64');
+  if (seeded) {
+    // Not in the ground, with a kind that fits the block: redstone setting, state for blocks with any, else block.
+    const v = await json('view-placement.json');
+    const raw = Buffer.from(v.blocks, 'base64');
+    const blocks = new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+    const placed = [];
+    for (let i = 0; i < st.length; i++)
+      if (st[i] === 1 && !/:(dirt|grass_block|stone)$/.test(v.palette[blocks[i]]?.n)) placed.push(i);
+    const every = Math.max(1, Math.floor(placed.length / seeded));
+    for (let k = 0; k < seeded && k * every < placed.length; k++) {
+      const e = v.palette[blocks[placed[k * every]]];
+      st[placed[k * every]] = !e?.p ? 3 : /redstone|repeater|comparator|observer|piston|hopper|lever/.test(e.n) ? 6 : 4;
+    }
+  }
+  for (const i of fixed) st[i] = 1;
   const steps = Math.floor((Date.now() - started) / 2000);
   let budget = steps * 25;
   for (let i = 0; i < st.length && budget > 0; i++)
@@ -201,6 +220,13 @@ createServer(async (req, res) => {
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   try {
+    if (url.pathname === '/dev' && url.searchParams.has('fix')) {
+      const st = Buffer.from((await status('status-placement.json')).status, 'base64');
+      const list = [...st.keys()].filter((i) => st[i] === 3 || st[i] === 4 || st[i] === 6);
+      const i = list[+url.searchParams.get('fix') - 1];
+      if (i != null) fixed.add(i);
+      return send(200, { fixed: i ?? null, left: list.length - (i != null) });
+    }
     if (url.pathname === '/dev') {
       mode = url.searchParams.get('mode') || 'full';
       olderVersion = url.searchParams.get('version') || undefined;

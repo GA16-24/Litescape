@@ -21,7 +21,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 ## What you get
 
 - **A real 3D view.** Select an area in Litematica and it shows up at `http://127.0.0.1:8723/` with your resource pack's textures.
-- **Build progress.** Correct blocks look normal, missing ones are ghosts, wrong blocks are red, wrong orientation is amber, and redstone set up wrong (a backwards observer, a repeater on the wrong delay) is purple so it doesn't hide among cosmetic mistakes. "88 left" updates every 2 seconds.
+- **Build progress.** Correct blocks look normal, missing ones are ghosts, wrong blocks are red, wrong orientation is amber, and redstone set up wrong (a backwards observer, a repeater on the wrong delay) is purple so it doesn't hide among cosmetic mistakes. "88 left" updates every 2 seconds. Press <kbd>N</kbd> to fly to the next wrong block and see what should be there.
 - **Build order.** The Order layer mode walks a schematic in survival order, one stage at a time, with the materials for each stage. Water waits for what holds it, and lava goes last so nobody makes obsidian by accident. It doesn't plan scaffolding or walking routes.
 - **Farm test.** In the app, open a schematic file, click the AFK spot and the levers to pull, and press Run. A test server in the background fast-forwards the farm and tells you its items per hour and how many milliseconds it adds to every tick. Minecraft can stay closed. See [Farm test](#farm-test).
 - **Mob spawning.** A panel marks every block in view the dimension's farm mob could spawn on: a zombie in the Overworld, a zombified piglin in the Nether (torches don't stop those) and an enderman in the End. Handy for spawnproofing a farm. It only sees as far as the view, and it's off while a shader pack is on.
@@ -155,7 +155,7 @@ node --test desktop/*.test.mjs
 
 A desktop app run from source keeps its instance folders, opened schematics and test server in its own `Litescape Dev` app data folder (`~/Library/Application Support/Litescape Dev` on macOS), so it never touches the installed app's. `npm start -- --user-data-dir=<dir>` uses `<dir>` instead.
 
-`/dev?mode=offline|noworld|empty|full` switches the dev page between states. The web app is plain ES modules with vendored three.js r170. No build step.
+`/dev?mode=offline|noworld|empty|full` switches the dev page between states. `PROBLEMS=40 node web-dev/serve.mjs` turns 40 placed blocks into problems, and `/dev?fix=3` fixes the third one, for checking the problem walk. The web app is plain ES modules with vendored three.js r170. No build step.
 
 To release the desktop app, bump `version` in `desktop/package.json`, merge, and push a `desktop-v<version>` tag. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
 

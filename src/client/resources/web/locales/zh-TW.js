@@ -612,4 +612,11 @@ export default {
   "Can't open another window": '無法再開啟視窗',
   'Close one first. Each window draws its build on the graphics card.':
     '請先關閉一個視窗。每個視窗都會用顯示卡繪製自己的建築。',
+  'Problem {n} of {total}': '問題 {n} / {total}',
+  '{n} problems': '{n} 個問題',
+  Fixed: '已修正',
+  'All problems fixed': '所有問題都已修正',
+  'Should be {block}': '應為 {block}',
+  'Next problem': '下一個問題',
+  'Previous problem': '上一個問題',
 };

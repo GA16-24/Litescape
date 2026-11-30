@@ -681,4 +681,11 @@ export default {
   "Can't open another window": 'Нельзя открыть ещё одно окно',
   'Close one first. Each window draws its build on the graphics card.':
     'Сначала закройте одно из окон. Каждое окно рисует свою постройку на видеокарте.',
+  'Problem {n} of {total}': 'Ошибка {n} из {total}',
+  '{n} problems': { one: '{n} ошибка', few: '{n} ошибки', many: '{n} ошибок', other: '{n} ошибки' },
+  Fixed: 'Исправлено',
+  'All problems fixed': 'Все ошибки исправлены',
+  'Should be {block}': 'Должно быть: {block}',
+  'Next problem': 'Следующая ошибка',
+  'Previous problem': 'Предыдущая ошибка',
 };

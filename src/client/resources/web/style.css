@@ -1034,6 +1034,59 @@ button {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The problem walk: Previous, where it is, Next, then the block it's on */
+.walk {
+  margin: 0 0 10px;
+}
+.walk-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.walk-pos {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+}
+.walk-card {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.walk-kind,
+.walk-block {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.walk-kind .sw {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.walk-kind .i {
+  color: var(--ok);
+}
+.walk-block img {
+  image-rendering: pixelated;
+  flex: none;
+}
+.walk-block b {
+  font-weight: 500;
+}
+.walk-props {
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 .updated {
   color: var(--muted);
   font-size: 12px;

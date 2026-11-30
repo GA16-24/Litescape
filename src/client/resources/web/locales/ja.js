@@ -629,4 +629,11 @@ export default {
   "Can't open another window": 'これ以上ウインドウを開けません',
   'Close one first. Each window draws its build on the graphics card.':
     '先にどれかを閉じてください。ウインドウごとにグラフィックボードで建築を描画します。',
+  'Problem {n} of {total}': '問題 {n} / {total}',
+  '{n} problems': '問題 {n} 件',
+  Fixed: '修正済み',
+  'All problems fixed': 'すべての問題を修正しました',
+  'Should be {block}': '正しくは {block}',
+  'Next problem': '次の問題',
+  'Previous problem': '前の問題',
 };

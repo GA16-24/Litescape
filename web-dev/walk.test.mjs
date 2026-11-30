@@ -1,0 +1,79 @@
+// node --test web-dev/walk.test.mjs — the problem walk's order, and how Next and Previous follow live status.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { problems, stepFrom } from '../src/client/resources/web/walk.js';
+
+const [sx, sy, sz] = [4, 3, 4];
+const at = (x, y, z) => (y * sz + z) * sx + x;
+/** A status volume from "x,y,z" -> status; everything else is placed correctly. */
+function vol(cells) {
+  const st = new Uint8Array(sx * sy * sz).fill(1);
+  for (const [pos, s] of Object.entries(cells)) st[at(...pos.split(',').map(Number))] = s;
+  return st;
+}
+
+test('walks wrong, wrong-state and redstone blocks, bottom layer first, then row by row', () => {
+  const st = vol({ '3,2,0': 3, '0,0,3': 4, '2,0,0': 6, '1,1,1': 3, '0,0,0': 2, '1,0,0': 5 });
+  assert.deepEqual([...problems(st)], [at(2, 0, 0), at(0, 0, 3), at(1, 1, 1), at(3, 2, 0)]);
+});
+
+test('missing and not-loaded blocks stay out of the walk', () => {
+  assert.equal(problems(vol({ '0,0,0': 2, '1,0,0': 5, '2,0,0': 0 })).length, 0);
+});
+
+test('Next and Previous step in order and wrap at the ends', () => {
+  const list = problems(vol({ '0,0,0': 3, '0,1,0': 3, '0,2,0': 3 }));
+  const [a, b, c] = list;
+  assert.equal(stepFrom(list, -1, 1), a, 'Next starts at the first');
+  assert.equal(stepFrom(list, -1, -1), c, 'Previous starts at the last');
+  assert.equal(stepFrom(list, a, 1), b);
+  assert.equal(stepFrom(list, c, 1), a);
+  assert.equal(stepFrom(list, a, -1), c);
+  assert.equal(stepFrom(list, b, -1), a);
+});
+
+test('fixing the block the walk is on keeps its place', () => {
+  const before = vol({ '0,0,0': 3, '0,1,0': 4, '0,2,0': 6 });
+  const cur = at(0, 1, 0);
+  const after = problems(vol({ '0,0,0': 3, '0,2,0': 6 })); // the player fixed the middle one
+  assert.equal(problems(before).length, 3);
+  assert.equal(stepFrom(after, cur, 1), at(0, 2, 0), 'Next goes to the one after it, not back to the start');
+  assert.equal(stepFrom(after, cur, -1), at(0, 0, 0), 'Previous goes to the one before it');
+});
+
+test('a fixed block earlier in the walk does not move the one the walk is on', () => {
+  const cur = at(0, 2, 0);
+  const after = problems(vol({ '0,1,0': 4, '0,2,0': 6, '3,2,3': 3 }));
+  assert.equal(stepFrom(after, cur, 1), at(3, 2, 3));
+  assert.equal(stepFrom(after, cur, -1), at(0, 1, 0));
+});
+
+test('a new problem shows up in its place in the order', () => {
+  const cur = at(0, 1, 0);
+  const after = problems(vol({ '0,0,0': 3, '0,1,0': 3, '2,1,0': 4, '0,2,0': 3 }));
+  assert.equal(stepFrom(after, cur, 1), at(2, 1, 0));
+});
+
+test('nothing left: there is nowhere to go', () => {
+  const list = problems(vol({}));
+  assert.equal(stepFrom(list, -1, 1), -1);
+  assert.equal(stepFrom(list, at(1, 1, 1), -1), -1);
+});
+
+test('a 256³ view with 100,000 problems is listed and stepped through quickly', () => {
+  const n = 256 ** 3;
+  const st = new Uint8Array(n).fill(1);
+  for (let k = 0; k < 100_000; k++) st[(k * 167_773) % n] = 3 + (k % 2);
+  let t0 = performance.now();
+  const list = problems(st);
+  const listMs = performance.now() - t0;
+  assert.equal(list.length, 100_000);
+  t0 = performance.now();
+  let cur = -1;
+  for (let k = 0; k < 100_000; k++) cur = stepFrom(list, cur, 1);
+  const stepMs = performance.now() - t0;
+  assert.equal(cur, list[list.length - 1]);
+  // Generous bounds for slow CI runners; locally it's about 40 ms and 10 ms.
+  assert.ok(listMs < 1000, `listing took ${listMs.toFixed(0)} ms`);
+  assert.ok(stepMs < 500, `100,000 steps took ${stepMs.toFixed(0)} ms`);
+});

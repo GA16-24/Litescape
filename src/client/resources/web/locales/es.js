@@ -638,4 +638,11 @@ export default {
   "Can't open another window": 'No se puede abrir otra ventana',
   'Close one first. Each window draws its build on the graphics card.':
     'Cierra una primero. Cada ventana dibuja su construcción con la tarjeta gráfica.',
+  'Problem {n} of {total}': 'Problema {n} de {total}',
+  '{n} problems': { one: '{n} problema', other: '{n} problemas' },
+  Fixed: 'Corregido',
+  'All problems fixed': 'Todos los problemas corregidos',
+  'Should be {block}': 'Debería ser {block}',
+  'Next problem': 'Siguiente problema',
+  'Previous problem': 'Problema anterior',
 };

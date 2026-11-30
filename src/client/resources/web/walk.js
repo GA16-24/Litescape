@@ -1,0 +1,41 @@
+// The problem walk: Next and Previous through blocks that are placed but wrong. Missing blocks stay with the
+// Remaining filter and Order mode. A view index runs x, then z, then y, so index order is bottom layer first, then
+// row by row: the walk keeps that order however the status changes.
+
+/** Wrong block, wrong orientation or state, wrong redstone setting: the statuses the Problems filter shows. */
+export const isProblem = (s) => s === 3 || s === 4 || s === 6;
+
+/** View indices of the problem blocks in `status`, lowest first. */
+export function problems(status) {
+  let n = 0;
+  for (let i = 0; i < status.length; i++) n += isProblem(status[i]);
+  const out = new Uint32Array(n);
+  for (let i = 0, k = 0; k < n; i++) if (isProblem(status[i])) out[k++] = i;
+  return out;
+}
+
+/** The position of the first problem at or after view index `i`; `list.length` when none is. */
+export function seek(list, i) {
+  let lo = 0,
+    hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (list[mid] < i) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * The view index Next (`dir` 1) or Previous (-1) goes to from `cur`, the block the walk is on (-1 before it starts).
+ * A fixed `cur` has dropped out of `list`, so Next goes to the one after where it was. Wraps at the ends; -1 when
+ * nothing is left.
+ */
+export function stepFrom(list, cur, dir) {
+  const n = list.length;
+  if (!n) return -1;
+  if (cur < 0) return list[dir > 0 ? 0 : n - 1];
+  const k = seek(list, cur);
+  const j = dir > 0 ? (list[k] === cur ? k + 1 : k) : k - 1;
+  return list[(j + n) % n];
+}

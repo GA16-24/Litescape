@@ -44,6 +44,7 @@ const EN = {
   '{n} shulkers': { one: '{n} shulker', other: '{n} shulkers' },
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },
   '{n} materials': { one: '{n} material', other: '{n} materials' },
+  '{n} problems': { one: '{n} problem', other: '{n} problems' },
   'Filter {n} materials': { one: 'Filter {n} material', other: 'Filter {n} materials' },
   'Search {n} settings': { one: 'Search {n} setting', other: 'Search {n} settings' },
   '{n} views are hidden from the sidebar, across your servers.': {

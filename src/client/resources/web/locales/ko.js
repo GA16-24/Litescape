@@ -625,4 +625,11 @@ export default {
   "Can't open another window": '창을 더 열 수 없습니다',
   'Close one first. Each window draws its build on the graphics card.':
     '먼저 창 하나를 닫으세요. 창마다 그래픽 카드로 건축물을 그립니다.',
+  'Problem {n} of {total}': '문제 {n} / {total}',
+  '{n} problems': { other: '문제 {n}개' },
+  Fixed: '고쳐짐',
+  'All problems fixed': '모든 문제를 고쳤어요',
+  'Should be {block}': '원래 블록: {block}',
+  'Next problem': '다음 문제',
+  'Previous problem': '이전 문제',
 };

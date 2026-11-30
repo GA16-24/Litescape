@@ -639,4 +639,11 @@ export default {
   "Can't open another window": 'Não é possível abrir outra janela',
   'Close one first. Each window draws its build on the graphics card.':
     'Feche uma antes. Cada janela desenha sua construção na placa de vídeo.',
+  'Problem {n} of {total}': 'Problema {n} de {total}',
+  '{n} problems': { one: '{n} problema', other: '{n} problemas' },
+  Fixed: 'Corrigido',
+  'All problems fixed': 'Todos os problemas corrigidos',
+  'Should be {block}': 'Deveria ser {block}',
+  'Next problem': 'Próximo problema',
+  'Previous problem': 'Problema anterior',
 };

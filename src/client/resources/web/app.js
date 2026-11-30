@@ -7,6 +7,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
+import { isProblem, problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
 
@@ -125,6 +126,7 @@ const S = {
   portals: new Map(), // shared id -> {list} or {err} from the server's portal check, or {busy}
   linkPick: '', // the schematic picked in Connected parts to connect next
   focus: null, // {key, at}: the block a portal row's link asked the next view to look at
+  walk: null, // [x, y, z] in the world: the problem block Next or Previous last went to
   farm: {}, // the farm test's last status, from the Litescape app's test server
   farmFor: '', // the view the farm settings below belong to
   farmFlip: new Set(), // "x,y,z" of levers and buttons the next farm test uses
@@ -176,6 +178,15 @@ const nextBox = new THREE.LineSegments(
 nextBox.visible = false;
 nextBox.renderOrder = 10;
 scene.add(nextBox);
+// The problem the walk is on: bigger than the hover cursor, and drawn through the blocks in front of it.
+const walkBox = new THREE.LineSegments(
+  cursor.geometry,
+  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false }),
+);
+walkBox.scale.setScalar(1.15);
+walkBox.visible = false;
+walkBox.renderOrder = 10;
+scene.add(walkBox);
 // Blocks mobs can spawn on: a magenta square on top of each, apart from the build status colors.
 const spawnMarks = new THREE.Mesh(
   new THREE.BufferGeometry(),
@@ -230,6 +241,7 @@ function applyTheme() {
   scene.background = new THREE.Color(cssVar('--scene'));
   const light = scene.background.getHSL({}).l > 0.5;
   cursor.material.color.set(light ? 0x111111 : 0xffffff);
+  walkBox.material.color.set(light ? 0x111111 : 0xffffff);
   if (boxLines) boxLines.material.color.set(cssVar('--accent'));
   if (farmMarks.children.length) renderFarmMarks();
   if (gridHelper) setGridColors();
@@ -553,6 +565,8 @@ async function open(desc, { force = false } = {}) {
     S.iso = -1;
     S.filter = 'all';
     S.layerMode = 'all';
+    S.walk = null;
+    walkBox.visible = false;
     S.data = null;
     S.vis = null; // never show the previous view's blocks under the new name
     hlUniform.value = -1;
@@ -823,6 +837,134 @@ function focusBlock() {
   needsRender = true;
 }
 
+// ---------------------------------------------------------------- problem walk
+
+let walkFor = null,
+  walkCache = new Uint32Array(0);
+/** The view's problem blocks in walk order, worked out once per status update. */
+function walkList() {
+  if (walkFor !== S.status) {
+    walkFor = S.status;
+    walkCache = S.status ? problems(S.status) : new Uint32Array(0);
+  }
+  return walkCache;
+}
+
+/** The view index of the block the walk is on, or -1. Kept as world coordinates, so a reload can't shift it. */
+function walkIndex() {
+  const d = S.data,
+    w = S.walk;
+  if (!d || !w) return -1;
+  const [sx, sy, sz] = d.size;
+  const [x, y, z] = w.map((v, a) => v - d.origin[a]);
+  if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
+  return (y * sz + z) * sx + x;
+}
+
+/** View index `i` as [x, y, z] in the view. */
+function cell(i) {
+  const [sx, , sz] = S.data.size;
+  return [i % sx, Math.floor(i / (sx * sz)), Math.floor(i / sx) % sz];
+}
+
+/** Next (`dir` 1) or Previous (-1) problem: the camera turns to it, the box marks it and screen readers hear it. */
+function walk(dir) {
+  if (!S.status) return;
+  const i = stepFrom(walkList(), walkIndex(), dir);
+  if (i < 0) return; // nothing left to fix; the panel says so
+  const d = S.data;
+  const [x, y, z] = cell(i);
+  S.walk = [d.origin[0] + x, d.origin[1] + y, d.origin[2] + z];
+  // A problem behind the layer slice, a later Order stage or another isolated material still gets shown.
+  if (S.iso >= 0 && d.palette[d.blocks16[i]].mid !== S.iso) {
+    S.iso = -1;
+    remesh();
+  }
+  if ((S.layerMode === 'below' && y > S.layerY) || (S.layerMode === 'single' && y !== S.layerY)) setLayer(null, y);
+  if (S.layerMode === 'order' && d.build) {
+    const k = d.build.order.indexOf(i); // blocks the game places by itself aren't in the order: they show last
+    const stage = k < 0 ? d.build.values.length : seek(d.build.starts, k + 1) - 1;
+    if (stage > S.step) setStep(stage);
+  }
+  syncWalkBox();
+  S.focus = { key: keyOf(S.desc), at: S.walk };
+  focusBlock();
+  renderInspector();
+  $('announce').textContent = walkSay(i);
+}
+
+function syncWalkBox() {
+  const i = walkIndex();
+  const show = i >= 0 && walkList().length > 0; // once everything's fixed there's nothing to mark
+  if (show) walkBox.position.set(...cell(i).map((v) => v + 0.5));
+  if (walkBox.visible !== show) walkBox.visible = show;
+  needsRender = true;
+}
+
+/** After a status update: the block the walk is on may be fixed now, or the last one may be. */
+function walkFollow(wasProblem) {
+  const i = walkIndex();
+  if (i < 0) return;
+  syncWalkBox();
+  if (wasProblem && !isProblem(S.status[i]))
+    $('announce').textContent = walkList().length ? t('Fixed') : t('All problems fixed');
+}
+
+/** What the walk is on as one sentence, for screen readers. */
+function walkSay(i) {
+  const list = walkList();
+  const e = S.data.palette[S.data.blocks16[i]];
+  return [
+    t('Problem {n} of {total}', { n: seek(list, i) + 1, total: list.length }),
+    STATUS[S.status[i]].label,
+    t('Should be {block}', { block: pretty(e.n) }),
+    S.walk.join(', '),
+  ].join('. ');
+}
+
+/** The walk under the filters: where it is, what's wrong there and Previous / Next. Empty without problems. */
+function walkHtml() {
+  const list = walkList(),
+    i = walkIndex();
+  if (!list.length)
+    return i < 0
+      ? ''
+      : `<div class="ready ok" id="walk-done" tabindex="-1">${ICON.check}<span>${t('All problems fixed')}</span></div>`;
+  const k = i < 0 ? -1 : seek(list, i);
+  const here = k >= 0 && list[k] === i;
+  const pos = here
+    ? t('Problem {n} of {total}', { n: k + 1, total: list.length })
+    : t('{n} problems', { n: list.length });
+  let card = '';
+  if (i >= 0) {
+    const d = S.data,
+      e = d.palette[d.blocks16[i]],
+      st = S.status[i];
+    const props = e.p
+      ? e.p
+          .split(',')
+          .filter((x) => !x.startsWith('waterlogged=false'))
+          .join('  ')
+      : '';
+    card = `<div class="walk-card">
+      <div class="walk-kind">${
+        isProblem(st)
+          ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
+          : `${ICON.check}${t('Fixed')}`
+      }</div>
+      <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16">${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</div>
+      ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
+      <div class="walk-at num">${S.walk.join(', ')}</div>
+    </div>`;
+  }
+  return `<div class="walk" role="group" aria-label="${t('Problems')}">
+    <div class="walk-nav">
+      <button type="button" class="icon-btn sm" id="walk-prev" data-walk="-1" aria-label="${t('Previous problem')}" data-tip="${t('Previous problem')}" data-key="Shift+N">${ICON.back}</button>
+      <span class="walk-pos num">${pos}</span>
+      <button type="button" class="icon-btn sm" id="walk-next" data-walk="1" aria-label="${t('Next problem')}" data-tip="${t('Next problem')}" data-key="N">${ICON.chevron}</button>
+    </div>${card}</div>`;
+}
+
 // ---------------------------------------------------------------- status (build progress)
 
 let statusTimer = 0;
@@ -847,9 +989,12 @@ async function pollStatus(now) {
       S.statusAt = Date.now();
       S.statusErr = null;
       if (changed) {
+        const was = walkIndex();
+        const wasProblem = was >= 0 && !!S.status && isProblem(S.status[was]);
         S.status = withSurroundings(b64(r.status));
         countMaterials();
         remesh();
+        walkFollow(wasProblem);
       }
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
       S.pct.set(key, total ? r.counts[1] / total : 0);
@@ -1699,6 +1844,7 @@ function renderInspector() {
             `<button type="button" role="radio" aria-checked="${S.filter === k}" data-filter="${k}" data-tip="${tip}" data-key="${key}">${l}</button>`,
         )
         .join('')}</div>
+      ${S.status ? walkHtml() : ''}
       <div class="sh-field"><span>${t('Show missing blocks as ghosts')}</span><button type="button" class="switch" role="switch" id="ghosts" aria-checked="${S.ghosts}" aria-label="${t('Show missing blocks as ghosts')}" data-tip="${t('Ghosts')}" data-key="G"></button></div>
       <div class="updated" id="updated-at">${S.statusErr ? `<span style="color:var(--danger)">${esc(S.statusErr)}</span>` : updatedText(ago)}</div>
     </section>`;
@@ -1800,6 +1946,7 @@ function renderInspector() {
     ? [document.activeElement.id, document.activeElement.selectionStart]
     : null;
   const farmFocus = farmFocusOf(document.activeElement);
+  const walkFocus = /^walk-(prev|next|done)$/.test(document.activeElement?.id) && document.activeElement.id;
   if (h !== lastInspector) {
     el.innerHTML = lastInspector = h;
     el.scrollTop = scrollTop;
@@ -1823,6 +1970,8 @@ function renderInspector() {
     $(atFocus[0]).setSelectionRange(atFocus[1], atFocus[1]);
   }
   if (farmFocus && document.activeElement === document.body) el.querySelector(farmFocus)?.focus();
+  // Next re-renders its own button; once the last problem is fixed, the message takes the focus
+  if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
   const f = $('mat-filter');
   if (f && document.activeElement?.id !== 'mat-filter' && S.matFocus) {
     f.focus();
@@ -3034,6 +3183,8 @@ $('inspector').addEventListener('click', (e) => {
   if (filter) return setFilter(filter);
   const legend = t.closest('[data-legend]')?.dataset.legend;
   if (legend) return setFilter(legend === '1' ? 'all' : legend === '2' ? 'remaining' : 'problems');
+  const w = t.closest('[data-walk]')?.dataset.walk;
+  if (w) return walk(+w);
   const mat = t.closest('[data-mat]');
   if (mat) return isolate(+mat.dataset.mat);
   const sn = t.closest('[data-share-now]');
@@ -4290,6 +4441,14 @@ const COMMANDS = () => {
     st && { title: t('Show all blocks'), key: '1', icon: ICON.filter, run: () => setFilter('all') },
     st && { title: t('Show remaining blocks'), key: '2', icon: ICON.filter, run: () => setFilter('remaining') },
     st && { title: t('Show problems only'), key: '3', icon: ICON.filter, run: () => setFilter('problems') },
+    st && walkList().length > 0 && { title: t('Next problem'), key: 'N', icon: ICON.alert, run: () => walk(1) },
+    st &&
+      walkList().length > 0 && {
+        title: t('Previous problem'),
+        key: 'Shift N',
+        icon: ICON.alert,
+        run: () => walk(-1),
+      },
     st && {
       title: t(S.ghosts ? 'Hide missing-block ghosts' : 'Show missing-block ghosts'),
       key: 'G',
@@ -4560,6 +4719,8 @@ const KEYS = [
       [t('Show all blocks'), '1'],
       [t('Show remaining blocks'), '2'],
       [t('Show problems only'), '3'],
+      [t('Next problem'), 'N'],
+      [t('Previous problem'), 'Shift', 'N'],
     ],
   ],
   [
@@ -4715,6 +4876,7 @@ document.addEventListener('keydown', (e) => {
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
+    n: () => walk(e.shiftKey ? -1 : 1),
     ArrowUp: () =>
       S.layerMode === 'order'
         ? setStep(S.step + 1)
