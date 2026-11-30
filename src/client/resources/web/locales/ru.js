@@ -710,8 +710,8 @@ export default {
   'Updated schematics': 'Обновлённые схемы',
   'The owner of a schematic you accepted updates its copy.': 'Владелец принятой вами схемы обновляет её копию.',
   'Finished builds': 'Готовые постройки',
-  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
-    'Открытая постройка полностью размещена. В фоне Litescape проверяет прогресс каждые 30 секунд.',
+  'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':
+    'Открытая постройка полностью размещена. В фоне Litescape проверяет прогресс примерно каждые 30 секунд.',
   "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
     'Браузер блокирует уведомления этой страницы. Разрешите их в настройках сайта, затем включите нужное.',

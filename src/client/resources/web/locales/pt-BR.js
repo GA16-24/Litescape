@@ -669,8 +669,8 @@ export default {
   'The owner of a schematic you accepted updates its copy.':
     'O dono de um esquemático que você aceitou atualiza a cópia.',
   'Finished builds': 'Construções concluídas',
-  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
-    'A construção aberta está totalmente colocada. Em segundo plano, o Litescape confere o progresso a cada 30 segundos.',
+  'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':
+    'A construção aberta está totalmente colocada. Em segundo plano, o Litescape confere o progresso a cada 30 segundos, aproximadamente.',
   "This browser can't show notifications.": 'Este navegador não consegue mostrar notificações.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
     'Seu navegador bloqueia as notificações desta página. Permita nas configurações do site e depois ative uma.',

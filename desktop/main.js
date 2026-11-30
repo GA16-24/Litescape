@@ -138,7 +138,7 @@ app.on('second-instance', show);
 // which a page can't do by itself when Minecraft is in front.
 ipcMain.on('focus', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!w) return;
+  if (!viewers.has(w)) return;
   if (w.isMinimized()) w.restore();
   w.show();
   if (process.platform === 'darwin') app.focus({ steal: true }); // elsewhere focus() is enough

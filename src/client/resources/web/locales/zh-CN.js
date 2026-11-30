@@ -642,8 +642,8 @@ export default {
   'Updated schematics': '更新的投影',
   'The owner of a schematic you accepted updates its copy.': '你接受的投影被其所有者更新副本时。',
   'Finished builds': '完成的建筑',
-  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
-    '你打开的建筑全部放置完成时。在后台时，Litescape 每 30 秒检查一次进度。',
+  'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':
+    '你打开的建筑全部放置完成时。在后台时，Litescape 大约每 30 秒检查一次进度。',
   "This browser can't show notifications.": '此浏览器无法显示通知。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
     '你的浏览器阻止了此页面的通知。请在网站设置中允许，然后再打开一项。',

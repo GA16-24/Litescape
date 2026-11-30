@@ -1614,7 +1614,7 @@ async function tell(events, quiet = false) {
         window.focus();
         window.litescape?.focus?.(); // the app raises its window; a page can't bring it in front of Minecraft
         const [type, ...id] = m.open.split(':');
-        if (S.server && S.api.inWorld) resetView(null); // browsing another server's saved list: back to the live one
+        if (m.server !== viewServer()) resetView(m.server); // the server it came from, live or by now a saved copy
         open({ type, id: id.join(':') || undefined });
       };
     } catch {} // Chrome on Android only shows them from a service worker
@@ -5336,6 +5336,10 @@ addEventListener('storage', (e) => {
     } catch {}
     renderAll();
   }
+  if (e.key === 'litweb.notify')
+    try {
+      notifyOn = JSON.parse(e.newValue) || {}; // a switch turned off in one window stops notifications from all
+    } catch {}
   if ($('settings').open) syncSettings();
 });
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it

@@ -658,8 +658,8 @@ export default {
   'Updated schematics': '更新された設計図',
   'The owner of a schematic you accepted updates its copy.': '承認した設計図の所有者がコピーを更新したとき。',
   'Finished builds': '完成した建築',
-  'The build you have open is fully placed. In the background, Litescape checks its progress every 30 seconds.':
-    '開いている建築がすべて配置されたとき。バックグラウンドでは、Litescape は 30 秒ごとに進捗を確認します。',
+  'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':
+    '開いている建築がすべて配置されたとき。バックグラウンドでは、Litescape は 約 30 秒ごとに進捗を確認します。',
   "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
     'ブラウザがこのページの通知をブロックしています。サイトの設定で許可してから、もう一度オンにしてください。',

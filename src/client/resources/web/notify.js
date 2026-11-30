@@ -16,15 +16,24 @@ export function shareEvents(server, shares, isPending) {
     .filter((s) => !s.mine)
     .flatMap((s) => [
       // only while pending: an operator sees a share while it's private, and it becomes a request when it opens up
-      ...(isPending(s) ? [{ kind: 'request', key: `request:${server}:${s.id}`, share: s, tell: true }] : []),
-      { kind: 'update', key: `update:${server}:${s.id}:${s.updated}`, share: s, tell: s.answer === 'accepted' },
+      ...(isPending(s) ? [{ kind: 'request', key: `request:${server}:${s.id}`, server, share: s, tell: true }] : []),
+      { kind: 'update', key: `update:${server}:${s.id}:${s.updated}`, server, share: s, tell: s.answer === 'accepted' },
     ]);
 }
 
 /** A build's progress went to 100%. Its first known progress (just opened, or the page just loaded) is only remembered. */
 export const doneEvent = (server, key, name, before, pct) =>
   pct === 1
-    ? [{ kind: 'done', key: `done:${server}:${key}`, name, view: key, tell: before !== undefined && before < 1 }]
+    ? [
+        {
+          kind: 'done',
+          key: `done:${server}:${key}`,
+          server,
+          name,
+          view: key,
+          tell: before !== undefined && before < 1,
+        },
+      ]
     : [];
 
 /**
@@ -49,7 +58,7 @@ export function clip(s, n = 48) {
   return c.length > n ? `${c.slice(0, n - 1).join('')}…` : c.join('');
 }
 
-/** One notification per kind: a single event by name, several as one summary. `open` is the view a click opens. */
+/** One notification per kind: a single event by name, several as one summary. A click opens `open` on `server`. */
 export function messages(events, t) {
   const out = [];
   for (const kind of ['request', 'update', 'done']) {
@@ -68,7 +77,7 @@ export function messages(events, t) {
           name: clip(first.share.ownerName, 24),
         },
       );
-    out.push({ title, body: names, tag: first.key, open });
+    out.push({ title, body: names, tag: first.key, open, server: first.server });
   }
   return out;
 }

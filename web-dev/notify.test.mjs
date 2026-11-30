@@ -64,6 +64,7 @@ test('ten requests at once make one summary', () => {
   assert.ok(m[0].body.startsWith('Build r0, Build r1'));
   assert.ok([...m[0].body].length <= 120);
   assert.equal(m[0].open, 'shared:r0');
+  assert.equal(m[0].server, 'srv'); // a click opens it on the server it came from
 });
 
 test('one request says who and which build, kept short and on one line', () => {
