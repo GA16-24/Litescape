@@ -203,6 +203,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				boolean red = false;
 				for (JsonElement q : block(sel, "minecraft:red_wall_banner").getAsJsonArray("q")) red |= q.getAsJsonArray().get(2).getAsInt() == 0xB02E26;
 				check(red && block(sel, "minecraft:white_banner").getAsJsonArray("q").size() > 6, "banners drawn with red cloth: " + block(sel, "minecraft:red_wall_banner"));
+				JsonArray box = block(sel, "minecraft:light_blue_shulker_box").getAsJsonArray("q");
+				String boxTex = sel.getAsJsonArray("tex").get(box.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
+				check(box.size() == 12 && boxTex.equals("minecraft:entity/shulker/shulker_light_blue"), "shulker box: " + box.size() + " quads in " + boxTex);
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());
