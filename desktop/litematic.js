@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { blockEntityOf } from './blockentities.js';
 
 // The readers' messages for the player. The app's dialog and the viewer's api() translate them, so keep them in step
 // with reason() in farmwindow.js and SERVER in web-dev/i18n.test.mjs.
@@ -236,8 +237,8 @@ export function stateKey(s) {
   return list.length ? `${blockId(s)}[${list.join(',')}]` : blockId(s);
 }
 
-// What a schematic holds besides its blocks and entities: often most of a storage build's tags, none of which the app uses.
-const SKIP = new Set(['BlockEntities', 'TileEntities', 'PendingBlockTicks', 'PendingFluidTicks', 'PreviewImageData']);
+// What a schematic holds besides its blocks, block entities and entities, none of which the app uses.
+const SKIP = new Set(['PendingBlockTicks', 'PendingFluidTicks', 'PreviewImageData']);
 
 const ITEM_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 const SLOTS = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand', 'body', 'saddle'];
@@ -291,8 +292,12 @@ export function entityOf(e) {
   return out;
 }
 
-// Entity lists: Litematica's per region, Sponge's and a structure's at the top.
-const ENTITIES = { Entities: entityOf, entities: entityOf };
+// Entity lists: Litematica's per region, Sponge's and a structure's at the top. Block entities keep only what the viewer
+// draws (blockEntityOf), so a storage build's millions of item tags aren't kept.
+const ENTITIES = { Entities: entityOf, entities: entityOf, TileEntities: blockEntityOf, BlockEntities: blockEntityOf };
+/** The list's block entities, with positions moved by `by`. */
+const blockEntitiesOf = (list, by = [0, 0, 0]) =>
+  (Array.isArray(list) ? list.filter(Boolean) : []).map((e) => ({ ...e, pos: e.pos.map((v, k) => v + by[k]) }));
 /** The list's entities, with positions moved by `by` (Litematica's are from their region's corner). */
 const entitiesOf = (list, by = [0, 0, 0]) =>
   (Array.isArray(list) ? list.filter(Boolean) : []).map((e) =>
@@ -372,7 +377,14 @@ function litematicOf(root) {
       ['x', 'y', 'z'].map((k, i) => g.r.Position[k] - lo[i]),
     ),
   );
-  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities };
+  // A block entity's x, y, z count from its region's corner, like its blocks.
+  const blockEntities = regions.flatMap((g) =>
+    blockEntitiesOf(
+      g.r.TileEntities,
+      g.min.map((v, i) => v - lo[i]),
+    ),
+  );
+  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities, blockEntities };
 }
 
 /** Name and author if they're strings, and the data version if it's an int, so the view's JSON never meets a BigInt. */
@@ -471,7 +483,8 @@ function spongeOf(root) {
     s.Entities,
     off.map((v) => -v),
   );
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities };
+  const blockEntities = blockEntitiesOf(v3 ? s.Blocks?.BlockEntities : s.BlockEntities);
+  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities, blockEntities };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name. */
@@ -487,7 +500,7 @@ export function parse(gz) {
  * Vanilla writes fields in hash order, so the list may come before the size and palette it refers to.
  */
 function structureBlocks() {
-  const list = { raw: new Int32Array(0), count: 0 };
+  const list = { raw: new Int32Array(0), count: 0, blockEntities: [] };
   list.start = (n, t, left) => {
     // Each block is listed once, so more entries than the viewer can draw is too many.
     if (n > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
@@ -496,6 +509,7 @@ function structureBlocks() {
     if ((n && t !== 10) || n * 24 > left) throw new Error(DAMAGED);
     list.raw = new Int32Array(n * 4);
     list.count = 0;
+    list.blockEntities = [];
     return (b) => {
       const { pos, state } = b;
       if (!Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isInteger) || !Number.isInteger(state))
@@ -503,6 +517,8 @@ function structureBlocks() {
       list.raw.set(pos, list.count * 4);
       list.raw[list.count * 4 + 3] = state;
       list.count++;
+      const e = b.nbt && blockEntityOf({ ...b.nbt, x: pos[0], y: pos[1], z: pos[2] });
+      if (e) list.blockEntities.push(e);
     };
   };
   return list;
@@ -512,7 +528,7 @@ function structureBlocks() {
  * A vanilla structure as readLitematic returns one, plus `palettes`: how many it has (shipwrecks carry one per variant;
  * the first is drawn). Positions the list leaves out are structure void, which places nothing, so they stay air.
  */
-function structureOf(root, { raw, count }) {
+function structureOf(root, { raw, count, blockEntities }) {
   const size = root.size;
   if (size.length !== 3 || !size.every((v) => Number.isInteger(v) && v >= 1)) throw new Error(DAMAGED);
   const [sx, sy, sz] = size;
@@ -531,5 +547,13 @@ function structureOf(root, { raw, count }) {
     blocks[(y * sz + z) * sx + x] = ids[state];
   }
   const entities = entitiesOf(root.entities);
-  return { ...metadata(undefined, root.DataVersion), size, palette, blocks, palettes: palettes.length, entities };
+  return {
+    ...metadata(undefined, root.DataVersion),
+    size,
+    palette,
+    blocks,
+    palettes: palettes.length,
+    entities,
+    blockEntities,
+  };
 }

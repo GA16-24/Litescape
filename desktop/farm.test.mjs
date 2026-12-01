@@ -105,6 +105,16 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     art: paintings['minecraft:kebab'],
   });
   assert.equal(viewOf({ ...s, entities: [painting] }, table, 'f1').entities[0].art, undefined);
+  // Sign text and banner layers are keyed by world position, like the mod's; a file with none adds neither key.
+  const sign = [[0, -1, [['Hi', -1, 0]], [], [], []], null];
+  const banner = [[0, 'minecraft:entity/banner/cross', 0xb02e26]];
+  const blockEntities = [
+    { pos: [1, 0, 0], sign },
+    { pos: [0, 0, 1], layers: banner },
+  ];
+  const be = viewOf({ ...s, entities: [], blockEntities }, table, 'f1');
+  assert.deepEqual([be.signs, be.layers], [{ '1,64,0': sign }, { '0,64,1': banner }]);
+  assert.ok(!('signs' in v) && !('layers' in v));
   // An id that is also a name on every object is an unknown block, not Object's own property.
   const odd = viewOf({ ...s, palette: [{ id: 'minecraft:air' }, { Name: 'constructor' }] }, table, 'f1');
   assert.deepEqual(odd.unknown, ['constructor']);

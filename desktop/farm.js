@@ -179,12 +179,25 @@ export function viewOf(s, table, id) {
       return { ...e, ...(art && { art }), ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }) };
     }),
     icons: iconsOf(s.entities, table),
+    ...blockEntityExtras(s.blockEntities, origin),
     blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
     palette,
     tex,
     biomes: [],
     unknown: [...unknown],
   };
+}
+
+/** The view's "signs" and "layers" from the file's block entities, keyed by world position like the mod's. */
+function blockEntityExtras(list = [], origin) {
+  const signs = {},
+    layers = {};
+  for (const { pos, sign, layers: l } of list) {
+    const key = pos.map((v, k) => v + origin[k]).join(',');
+    if (sign) signs[key] = sign;
+    if (l) layers[key] = l;
+  }
+  return { ...(Object.keys(signs).length && { signs }), ...(Object.keys(layers).length && { layers }) };
 }
 
 /** The icon sprite of each item id the entities name, from the block table's items (older tables have none). */

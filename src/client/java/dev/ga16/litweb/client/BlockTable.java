@@ -44,7 +44,7 @@ final class BlockTable {
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 6;
+	private static final int FORMAT = 7;
 
 	private static String saved = "";
 	private static List<BlockState> states = List.of();
@@ -124,6 +124,11 @@ final class BlockTable {
 			for (JsonElement t : table.getAsJsonArray("tex")) sprites.add(t.getAsJsonObject().get("id").getAsString());
 			for (var e : table.getAsJsonObject("items").entrySet()) if (!e.getValue().getAsString().isEmpty()) sprites.add(e.getValue().getAsString());
 			for (var e : table.getAsJsonObject("paintings").entrySet()) sprites.add(e.getValue().getAsJsonArray().get(0).getAsString());
+			// Textures only block entities draw, which no block state names: sign letters, banner patterns, pot sherds.
+			sprites.add("minecraft:font/ascii");
+			for (String dir : List.of("textures/entity/banner", "textures/entity/decorated_pot"))
+				for (Identifier f : mc.getResourceManager().listResources(dir, f -> f.getPath().endsWith(".png")).keySet())
+					sprites.add(f.withPath(p -> p.substring("textures/".length(), p.length() - ".png".length())).toString());
 			for (String sprite : sprites) {
 				Identifier id = Identifier.parse(sprite);
 				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));
