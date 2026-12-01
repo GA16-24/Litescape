@@ -150,7 +150,7 @@ The Shaders tab asks Modrinth for icons and download counts, and downloads the p
 ## Limits
 
 - Views max out at 16,777,216 blocks (256×256×256). World reads max out at 4,194,304 because they run on the game thread, so big schematics get small margins.
-- The app opens Litematica `.litematic`, WorldEdit/Sponge `.schem` (Sponge versions 2 and 3) and structure `.nbt` files up to 256 MB. A structure with several palettes, like a shipwreck's variants, shows the first. Old MCEdit `.schematic` files with numeric block ids don't open.
+- The app opens Litematica `.litematic`, WorldEdit/Sponge `.schem` (Sponge versions 2 and 3) and structure `.nbt` files up to 256 MB. A structure with several palettes, like a shipwreck's variants, shows the first. A structure lists each of its blocks, so it tops out at about 10 million listed blocks, air included when the structure block saved it. Old MCEdit `.schematic` files with numeric block ids don't open.
 - Chests and signs show as outline boxes.
 - Biome tint is sampled once at the center.
 - The selection view refreshes when the selection changes or on <kbd>R</kbd>, not on edits inside it.

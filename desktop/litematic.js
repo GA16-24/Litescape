@@ -29,8 +29,8 @@ const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 /**
  * Parses gzipped NBT into plain values: compounds become objects, lists arrays, longs BigInts and long arrays
  * BigInt64Arrays. A list or int array field named in `skipped` is checked but left out. A list field of the root
- * named in `streamed` is handed over one element at a time instead: streamed[name](length, type) returns a function
- * that gets each element, which is let go once handed over. Throws DAMAGED for anything malformed or truncated and
+ * named in `streamed` is handed over one element at a time instead: streamed[name](length, type, bytes left) returns a
+ * function that gets each element, which is let go once handed over. Throws DAMAGED for anything malformed or truncated and
  * TOO_LARGE past the caps above, or the error a streamed function throws if it's TOO_MANY_BLOCKS.
  */
 export function readNbt(gz, skipped = new Set(), streamed = {}) {
@@ -134,7 +134,7 @@ export function readNbt(gz, skipped = new Set(), streamed = {}) {
     const t = read(1);
     const n = read(3);
     room(n, t, false);
-    const each = start(n, t);
+    const each = start(n, t, b.length - p);
     nested(() => {
       for (let i = 0; i < n; i++) {
         const kept = tags;
@@ -398,17 +398,12 @@ function spongeOf(root) {
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name. */
-function parse(gz) {
+export function parse(gz) {
   const list = structureBlocks();
   const root = readNbt(gz, SKIP, { blocks: list.start });
   if (Array.isArray(root.size)) return structureOf(root, list);
   return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
 }
-
-export const readStructure = (gz) => {
-  const list = structureBlocks();
-  return structureOf(readNbt(gz, SKIP, { blocks: list.start }), list);
-};
 
 /**
  * A structure file's blocks list, kept as x, y, z and palette index per entry rather than one object each, so a
@@ -417,10 +412,12 @@ export const readStructure = (gz) => {
  */
 function structureBlocks() {
   const list = { raw: new Int32Array(0), count: 0 };
-  list.start = (n, t) => {
+  list.start = (n, t, left) => {
     // Each block is listed once, so more entries than the viewer can draw is too many.
     if (n > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
-    if (n && t !== 10) throw new Error(DAMAGED);
+    // An entry takes at least 24 bytes (pos, three bytes, state, their names and the end), so the 16 bytes each gets
+    // here are never more than the file itself.
+    if ((n && t !== 10) || n * 24 > left) throw new Error(DAMAGED);
     list.raw = new Int32Array(n * 4);
     list.count = 0;
     return (b) => {

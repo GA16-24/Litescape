@@ -8,11 +8,11 @@ import { test } from 'node:test';
 import zlib from 'node:zlib';
 import {
   DAMAGED,
+  parse,
   readLitematic,
   readNbt,
   readSchematic,
   readSponge,
-  readStructure,
   stateKey,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
@@ -465,7 +465,7 @@ const structure = (over) => {
 };
 
 test('reads vanilla structure files; positions the list leaves out are structure void and stay empty', () => {
-  const s = readStructure(structure({}));
+  const s = parse(structure({}));
   assert.deepEqual([s.size, s.dataVersion, s.palettes, s.name], [[3, 2, 1], 3953, 1, '']);
   const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 1 + z) * 3 + x]]);
   assert.equal(at(0, 0, 0), 'minecraft:stone');
@@ -479,7 +479,7 @@ test('a structure with several palettes draws the first and says how many there 
     [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }, { Name: 'minecraft:chest' }],
     [{ Name: 'minecraft:air' }, { Name: 'minecraft:spruce_planks' }, { Name: 'minecraft:chest' }],
   ];
-  const s = readStructure(structure({ palette: undefined, palettes: variants }));
+  const s = parse(structure({ palette: undefined, palettes: variants }));
   assert.equal(s.palettes, 2);
   assert.equal(stateKey(s.palette[s.blocks[0]]), 'minecraft:oak_planks');
 });
@@ -490,14 +490,14 @@ test('a structure with Create-sized block lists reads without keeping an object 
   const blocks = [];
   for (let y = 0; y < sy; y++)
     for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) blocks.push({ pos: [x, y, z], state: (x + y + z) % 2 });
-  const s = readStructure(
+  const s = parse(
     nbt({ size: [sx, sy, sz], palette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:stone' }], blocks }),
   );
   assert.equal(s.blocks.filter(Boolean).length, 200_000);
 });
 
 test('a structure with a bad size, palette, position or index is damaged, not guessed at', () => {
-  assert.equal(readStructure(structure({})).blocks.length, 6);
+  assert.equal(parse(structure({})).blocks.length, 6);
   const bad = (blocks) => ({ blocks });
   for (const [why, over] of [
     ['a size of two', { size: [3, 2] }],
@@ -513,15 +513,22 @@ test('a structure with a bad size, palette, position or index is damaged, not gu
     ['a long index', bad([{ pos: [0, 0, 0], state: 1n }])],
     ['blocks that are numbers', bad([1, 2, 3])],
   ])
-    assert.throws(() => readStructure(structure(over)), { message: DAMAGED }, why);
-  assert.throws(() => readStructure(structure({ size: [300, 300, 300] })), { message: TOO_MANY_BLOCKS });
+    assert.throws(() => parse(structure(over)), { message: DAMAGED }, why);
+  assert.throws(() => parse(structure({ size: [300, 300, 300] })), { message: TOO_MANY_BLOCKS });
   // A list longer than the viewer can draw is refused before anything is set aside for it.
   const many = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),
     Buffer.from(new Uint8Array(new Int32Array([16_777_217]).buffer).reverse()),
     Buffer.alloc(16_777_217 + 1),
   ]);
-  assert.throws(() => readStructure(zlib.gzipSync(many)), { message: TOO_MANY_BLOCKS });
+  assert.throws(() => parse(zlib.gzipSync(many)), { message: TOO_MANY_BLOCKS });
+  // A list of a million empty compounds is too short to hold a million blocks, so nothing is set aside for them.
+  const empty = Buffer.concat([
+    Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),
+    Buffer.from(new Uint8Array(new Int32Array([1_000_000]).buffer).reverse()),
+    Buffer.alloc(1_000_000 + 1),
+  ]);
+  assert.throws(() => parse(zlib.gzipSync(empty)), { message: DAMAGED });
 });
 
 test('readSchematic reads a structure file too', () => {
