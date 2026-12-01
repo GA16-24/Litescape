@@ -2163,9 +2163,11 @@ function renderInspector() {
     : null;
   const farmFocus = farmFocusOf(document.activeElement);
   const tick = document.activeElement?.dataset?.tick;
-  // A ticked row that "Hide what I have" removes hands the focus to the row after it.
+  // A ticked row that "Hide what I have" removes hands the focus to a neighbour.
+  const row = tick && document.activeElement.closest('.mat-row');
+  const near = (r) => r?.querySelector('.mat-tick')?.dataset.tick;
   const tickFocus = tick
-    ? [tick, document.activeElement.closest('.mat-row').nextElementSibling?.querySelector('.mat-tick')?.dataset.tick]
+    ? [tick, near(row.nextElementSibling), near(row.previousElementSibling)]
         .filter(Boolean)
         .map((n) => `[data-tick="${CSS.escape(n)}"]`)
     : document.activeElement?.id === 'mat-hide' && ['#mat-hide'];
@@ -2197,7 +2199,7 @@ function renderInspector() {
     tickFocus
       .map((sel) => el.querySelector(sel))
       .find(Boolean)
-      ?.focus();
+      ?.focus({ preventScroll: true }); // the ticked row sinks; the list stays where it was
   // Next re-renders its own button; once the last problem is fixed, the message takes the focus
   if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
   const f = $('mat-filter');

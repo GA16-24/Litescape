@@ -1331,6 +1331,7 @@ a.ready.portal:focus-visible {
 }
 .mat .m-sub {
   display: block;
+  white-space: normal;
   color: var(--faint);
   font-size: 11px;
 }
