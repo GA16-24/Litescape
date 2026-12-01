@@ -1,6 +1,8 @@
 package dev.ga16.litweb.client;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DynamicOps;
 import dev.ga16.litweb.Volume;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -34,10 +37,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.DyeColor;
@@ -334,17 +341,32 @@ final class Lit {
 		return out;
 	}
 
-	/**
-	 * A sign's front text as [text color, outline color or -1, line 1, ..., line 4], colored as SignRenderer draws
-	 * it with the outline glowing text gets; null when the block entity has no front text or it is blank.
-	 */
+	/** A sign's text as [front, back] (see side()), or null when both sides are blank. */
 	private static @Nullable JsonArray sign(CompoundTag entity, DynamicOps<Tag> ops) {
-		if (!entity.contains("front_text")) return null;
+		JsonArray out = new JsonArray();
+		out.add(side(entity, "front_text", ops));
+		out.add(side(entity, "back_text", ops));
+		return out.get(0).isJsonNull() && out.get(1).isJsonNull() ? null : out;
+	}
+
+	/**
+	 * One side as [text color, outline color or -1, 4 lines], colored as SignRenderer draws it. A line is [[text, color or
+	 * -1, style bits: bold 1, italic 2, underlined 4, struck 8, obfuscated 16], ...]; obfuscated text goes as "?"s.
+	 */
+	private static JsonElement side(CompoundTag entity, String key, DynamicOps<Tag> ops) {
+		if (!(entity.get(key) instanceof CompoundTag tag)) return JsonNull.INSTANCE;
+		// shortcut: Litematica's NBT converter drops the plain lines it finds beside a styled one; the styled lines still show.
+		if (tag.get("messages") instanceof ListTag lines && lines.size() < 4) {
+			ListTag padded = lines.copy();
+			for (int k = lines.size(); k < 4; k++) padded.add(StringTag.valueOf(""));
+			tag = tag.copy();
+			tag.put("messages", padded);
+		}
 		//? if >=26.3 {
-		SignText text = SignText.CODEC.parse(ops, entity.get("front_text")).result().orElse(null);
+		SignText text = SignText.CODEC.parse(ops, tag).result().orElse(null);
 		//?} else
-		//SignText text = SignText.DIRECT_CODEC.parse(ops, entity.get("front_text")).result().orElse(null);
-		if (text == null) return null;
+		//SignText text = SignText.DIRECT_CODEC.parse(ops, tag).result().orElse(null);
+		if (text == null) return JsonNull.INSTANCE;
 		int color = text.getColor().getTextColor();
 		boolean glow = text.hasGlowingText();
 		int dark = glow && text.getColor() == DyeColor.BLACK ? 0xF0EBCC
@@ -355,13 +377,23 @@ final class Lit {
 		boolean blank = true, filtered = Minecraft.getInstance().isTextFilteringEnabled(); // the text the game shows this player
 		for (int i = 0; i < 4; i++) {
 			//? if >=26.3 {
-			String line = text.getMessages(filtered).get(i).getString();
+			Component message = text.getMessages(filtered).get(i);
 			//?} else
-			//String line = text.getMessages(filtered)[i].getString();
-			blank &= line.isBlank();
+			//Component message = text.getMessages(filtered)[i];
+			JsonArray line = new JsonArray();
+			message.visit((style, part) -> {
+				if (part.isEmpty()) return Optional.empty();
+				JsonArray seg = new JsonArray();
+				seg.add(style.isObfuscated() ? "?".repeat(part.codePointCount(0, part.length())) : part);
+				seg.add(style.getColor() == null ? -1 : style.getColor().getValue());
+				seg.add((style.isBold() ? 1 : 0) | (style.isItalic() ? 2 : 0) | (style.isUnderlined() ? 4 : 0) | (style.isStrikethrough() ? 8 : 0) | (style.isObfuscated() ? 16 : 0));
+				line.add(seg);
+				return Optional.empty();
+			}, Style.EMPTY);
+			blank &= message.getString().isBlank();
 			out.add(line);
 		}
-		return blank ? null : out;
+		return blank ? JsonNull.INSTANCE : out;
 	}
 
 	/** Shared schematics loaded into Litematica live here as <shared id>.litematic, so they survive a restart like any other. */

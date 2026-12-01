@@ -1,4 +1,4 @@
-// Sign text: every sign's front text painted once into one canvas, and one mesh of quads on the visible signs, so a
+// Sign text: both sides of every sign painted once into one canvas, and one mesh of quads on the visible signs, so a
 // build with hundreds of signs costs one draw call. Letters come from the game's font sheet, the rest from the browser.
 
 const PX = 2; // canvas pixels per font pixel
@@ -24,81 +24,118 @@ function advances(sheet) {
   return out;
 }
 
-/** A line in white on its own canvas: font sheet letters where it has them, the browser's font for everything else. */
-function paintLine(g, text, sheet, adv, x0, y0) {
-  const cw = sheet ? sheet.width / 16 : 0,
-    ch = sheet ? sheet.height / 16 : 0;
+const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+const BOLD = 1,
+  ITALIC = 2,
+  UNDERLINE = 4,
+  STRIKE = 8,
+  OBFUSCATED = 16;
+
+/** The font sheet in one color, made once per color. */
+function tinter(sheet) {
+  const made = new Map();
+  return (color) => {
+    if (!sheet) return null;
+    if (!made.has(color)) {
+      const c = document.createElement('canvas');
+      c.width = sheet.width;
+      c.height = sheet.height;
+      const g = c.getContext('2d');
+      g.drawImage(sheet, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = hex(color);
+      g.fillRect(0, 0, c.width, c.height);
+      made.set(color, c);
+    }
+    return made.get(color);
+  };
+}
+
+/**
+ * Draws one line, [[text, color or -1, style], ...], centred at x0 with its top at y0 (font pixels), as the game's Font
+ * does: sheet letters where it has them, the browser's font for the rest, bold drawn twice, italic sheared.
+ */
+function paintLine(g, line, base, x0, y0, sheet, adv, tinted, only) {
   g.font = `${8 * PX}px sans-serif`;
   g.textBaseline = 'top';
-  g.fillStyle = '#fff';
-  const width = [...text].reduce((w, c) => w + (adv?.get(c.codePointAt(0)) ?? g.measureText(c).width / PX + 1), 0);
-  let x = x0 - width / 2;
-  for (const c of text) {
-    const code = c.codePointAt(0);
-    if (adv?.has(code)) {
-      g.drawImage(sheet, (code % 16) * cw, Math.floor(code / 16) * ch, cw, ch, x * PX, y0 * PX, 8 * PX, 8 * PX);
-      x += adv.get(code);
-    } else {
-      g.fillText(c, x * PX, y0 * PX);
-      x += g.measureText(c).width / PX + 1;
+  const glyphs = [];
+  let seed = line.reduce((a, [t]) => a * 31 + t.length, 7); // the same letters for the outline's passes
+  for (const [text, color, style] of line)
+    for (const ch of text) {
+      let code = ch.codePointAt(0);
+      if (style & OBFUSCATED && adv) {
+        // Random letters of the same width, like the game's obfuscated text, so the hidden text isn't shown.
+        const same = [...adv.keys()].filter((k) => k > 32 && adv.get(k) === (adv.get(code) ?? 6));
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        if (same.length) code = same[seed % same.length];
+      }
+      const w = (adv?.get(code) ?? g.measureText(String.fromCodePoint(code)).width / PX + 1) + (style & BOLD ? 1 : 0);
+      glyphs.push([code, only ?? (color >= 0 ? color : base), style, w]);
     }
+  let x = x0 - glyphs.reduce((a, c) => a + c[3], 0) / 2;
+  const cw = sheet ? sheet.width / 16 : 0,
+    ch = sheet ? sheet.height / 16 : 0;
+  for (const [code, color, style, w] of glyphs) {
+    for (const dx of style & BOLD ? [0, 1] : [0]) {
+      g.save();
+      g.translate((x + dx) * PX, (y0 + 8) * PX);
+      if (style & ITALIC) g.transform(1, 0, -0.125, 1, 0, 0); // the top leans one pixel right per 8
+      if (adv?.has(code))
+        g.drawImage(tinted(color), (code % 16) * cw, Math.floor(code / 16) * ch, cw, ch, 0, -8 * PX, 8 * PX, 8 * PX);
+      else {
+        g.fillStyle = hex(color);
+        g.fillText(String.fromCodePoint(code), 0, -8 * PX);
+      }
+      g.restore();
+    }
+    g.fillStyle = hex(color);
+    if (style & UNDERLINE) g.fillRect((x - 1) * PX, (y0 + 8) * PX, (w + 1) * PX, PX);
+    if (style & STRIKE) g.fillRect((x - 1) * PX, (y0 + 3.5) * PX, (w + 1) * PX, PX);
+    x += w;
   }
 }
 
-const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
-
-/** One sign's text, [color, outline or -1, 4 lines], on a w × 4·line font-pixel canvas the way SignRenderer lays it out. */
-function paintSign(sign, w, line, sheet, adv) {
-  const [color, outline, ...lines] = sign;
-  const mask = document.createElement('canvas');
-  mask.width = w * PX;
-  mask.height = 4 * line * PX;
-  const m = mask.getContext('2d');
-  m.imageSmoothingEnabled = false;
-  lines.forEach((text, k) => {
-    paintLine(m, text, sheet, adv, w / 2, k * line);
-  });
-  const tinted = (c) => {
-    const t = document.createElement('canvas');
-    t.width = mask.width;
-    t.height = mask.height;
-    const g = t.getContext('2d');
-    g.drawImage(mask, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = hex(c);
-    g.fillRect(0, 0, t.width, t.height);
-    return t;
-  };
+/** One side, [color, outline or -1, 4 lines], on a w × 4·line font-pixel canvas the way SignRenderer lays it out. */
+function paintSide(side, w, line, sheet, adv, tinted) {
+  const [color, outline, ...lines] = side;
   const out = document.createElement('canvas');
-  out.width = mask.width;
-  out.height = mask.height;
+  out.width = w * PX;
+  out.height = 4 * line * PX;
   const g = out.getContext('2d');
-  if (outline >= 0) {
-    const o = tinted(outline);
+  g.imageSmoothingEnabled = false;
+  if (outline >= 0)
     for (const [dx, dy] of [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])))
-      if (dx || dy) g.drawImage(o, dx * PX, dy * PX);
-  }
-  g.drawImage(tinted(color), 0, 0);
+      if (dx || dy)
+        lines.forEach((l, k) => {
+          paintLine(g, l, color, w / 2 + dx, k * line + dy, sheet, adv, tinted, outline);
+        });
+  lines.forEach((l, k) => {
+    paintLine(g, l, color, w / 2, k * line, sheet, adv, tinted);
+  });
   return out;
 }
 
 /**
- * The view's sign text on one canvas. Returns { canvas, slots } where slots maps a block index to its text's
- * [u0, v0, u1, v1] (v from the canvas top), or null when the view has no signs with text.
+ * The view's sign text on one canvas. Returns { canvas, slots } where slots maps a block index to its front's and back's
+ * [u0, v0, u1, v1] (v from the canvas top) or null each, or null when the view has no signs with text.
  */
 export function signAtlas(data, sheet) {
   if (!data.signs) return null;
   const adv = sheet ? advances(sheet) : null;
+  const tinted = tinter(sheet);
   const [sx, , sz] = data.size;
   const painted = new Map(); // same text, colors and size -> its rect in px
-  const wanted = [];
+  const wanted = []; // [block index, side 0 or 1, key, side's text, width, line height]
   for (const [key, sign] of Object.entries(data.signs)) {
     const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
     if (!(x >= 0 && y >= 0 && z >= 0 && x < sx && y < data.size[1] && z < sz)) continue;
     const i = (y * sz + z) * sx + x;
     const e = data.palette[data.blocks16[i]];
     if (!e?.sign) continue;
-    wanted.push([i, JSON.stringify([sign, e.sign[12], e.sign[13]]), sign, e.sign[12], e.sign[13]]);
+    const [w, line] = [e.sign[24], e.sign[25]];
+    sign.forEach((side, k) => {
+      if (side) wanted.push([i, k, JSON.stringify([side, w, line]), side, w, line]);
+    });
   }
   if (!wanted.length) return null;
   const canvas = document.createElement('canvas');
@@ -106,15 +143,15 @@ export function signAtlas(data, sheet) {
   let x = 0,
     y = 0,
     row = 0;
-  for (const [, key, sign, w, line] of wanted) {
+  for (const [, , key, side, w, line] of wanted) {
     if (painted.has(key)) continue;
     const pw = w * PX,
       ph = 4 * line * PX;
     if (x + pw > WIDTH) [x, y, row] = [0, y + row, 0];
-    // shortcut: text past a 2048×4096 canvas (about 550 different signs) isn't drawn; page it if builds need more.
+    // shortcut: text past a 2048×4096 canvas (about 550 different sides) isn't drawn; page it if builds need more.
     if (y + ph > MAX_HEIGHT) break;
     painted.set(key, [x, y, pw, ph]);
-    pages.push([x, y, paintSign(sign, w, line, sheet, adv)]);
+    pages.push([x, y, paintSide(side, w, line, sheet, adv, tinted)]);
     x += pw;
     row = Math.max(row, ph);
   }
@@ -123,9 +160,11 @@ export function signAtlas(data, sheet) {
   const g = canvas.getContext('2d');
   for (const [px, py, c] of pages) g.drawImage(c, px, py);
   const slots = new Map();
-  for (const [i, key] of wanted) {
+  for (const [i, k, key] of wanted) {
     const r = painted.get(key);
-    if (r) slots.set(i, [r[0] / WIDTH, r[1] / canvas.height, (r[0] + r[2]) / WIDTH, (r[1] + r[3]) / canvas.height]);
+    if (!r) continue;
+    if (!slots.has(i)) slots.set(i, [null, null]);
+    slots.get(i)[k] = [r[0] / WIDTH, r[1] / canvas.height, (r[0] + r[2]) / WIDTH, (r[1] + r[3]) / canvas.height];
   }
   return { canvas, slots };
 }
@@ -137,19 +176,24 @@ export function signQuads(data, slots, vis) {
     uv = [],
     pid = [],
     idx = [];
-  for (const [i, [u0, v0, u1, v1]] of slots) {
+  for (const [i, sides] of slots) {
     if (vis[i] !== 1) continue;
     const e = data.palette[data.blocks16[i]],
       c = e.sign;
     const x = i % sx,
       z = Math.floor(i / sx) % sz,
       y = Math.floor(i / (sx * sz));
-    const n = pos.length / 3;
-    for (let k = 0; k < 4; k++) pos.push(x + c[k * 3], y + c[k * 3 + 1], z + c[k * 3 + 2]);
-    // Corners run top left, bottom left, bottom right, top right; uv's v counts up from the canvas bottom.
-    uv.push(u0, 1 - v0, u0, 1 - v1, u1, 1 - v1, u1, 1 - v0);
-    pid.push(e.mid, e.mid, e.mid, e.mid); // its material, so highlighting another one dims the text with its sign
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    sides.forEach((r, side) => {
+      if (!r) return;
+      const [u0, v0, u1, v1] = r;
+      const n = pos.length / 3;
+      for (let k = 0; k < 4; k++)
+        pos.push(x + c[side * 12 + k * 3], y + c[side * 12 + k * 3 + 1], z + c[side * 12 + k * 3 + 2]);
+      // Corners run top left, bottom left, bottom right, top right; uv's v counts up from the canvas bottom.
+      uv.push(u0, 1 - v0, u0, 1 - v1, u1, 1 - v1, u1, 1 - v0);
+      pid.push(e.mid, e.mid, e.mid, e.mid); // its material, so highlighting another one dims the text with its sign
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    });
   }
   if (!idx.length) return null;
   return {

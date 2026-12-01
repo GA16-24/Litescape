@@ -62,7 +62,7 @@ const view = {
     },
   },
   // Sign text is written by players, so it stays out like a renamed item.
-  signs: { '100038,-60,-199998': [0, -1, 'Kestrel base loot', 'Alice_Mines', '', ''] },
+  signs: { '100038,-60,-199998': [[0, -1, [['Kestrel base loot', -1, 0]], [['Alice_Mines', -1, 0]], [], []], null] },
   author: 'Kestrel_Builds',
   owner: ALICE,
   ownerName: 'Alice_Mines',

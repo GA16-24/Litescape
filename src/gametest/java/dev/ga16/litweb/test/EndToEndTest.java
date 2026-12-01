@@ -240,10 +240,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
 				// Sign text comes with the placement's block entities; the copy's standing sign is 30 blocks east too.
-				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[0,-1,\"Litescape\",\"sign text\",\"\",\"\"]")
-					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 14
+				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[[0,-1,[[\"Litescape\",-1,0]],[[\"sign text\",-1,0]],[],[]],[0,-1,[[\"Back\",16733525,1]],[],[],[]]]")
+					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 26
 					// Glowing lime text is drawn in lime's text color (0xBFFF00) with an outline of 0.4 times that (0x4C6600).
-					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[12582656,5006848,\"\",\"Glowing\",\"\",\"\"]"), "sign text in the placement view: " + vp.get("signs"));
+					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[[12582656,5006848,[],[[\"Glowing\",-1,0]],[],[]],null]"), "sign text in the placement view: " + vp.get("signs"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -840,16 +840,18 @@ public class EndToEndTest implements FabricClientGameTest {
 		//? if >=1.21.5 {
 		String text = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:[\"\",\"Glowing\",\"\",\"\"]}}";
+		String both = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]},back_text:{messages:[{text:\"Back\",color:\"red\",bold:true},{text:\"\"},{text:\"\"},{text:\"\"}]}}";
 		//?} else {
 		/*String text = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:['\"\"','\"Glowing\"','\"\"','\"\"']}}";
+		String both = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']},back_text:{messages:['{\"text\":\"Back\",\"color\":\"red\",\"bold\":true}','\"\"','\"\"','\"\"']}}";
 		*///?}
 		// Behind the cottage and facing away from it, a row of the blocks the game draws with block-entity renderers instead of block models.
 		String[] special = {
 			"setblock 1 -60 2 chest[facing=north]", "setblock 2 -60 2 chest[facing=north,type=left]", "setblock 3 -60 2 chest[facing=north,type=right]",
 			"setblock 4 -60 2 trapped_chest[facing=north]", "setblock 5 -60 2 ender_chest[facing=north]",
 			"setblock 6 -60 3 red_bed[part=foot,facing=north]", "setblock 6 -60 2 red_bed[part=head,facing=north]",
-			"setblock 7 -60 2 oak_sign[rotation=8]" + text,
+			"setblock 7 -60 2 oak_sign[rotation=8]" + both,
 			"setblock 8 -60 3 stone", "setblock 8 -60 2 oak_wall_sign[facing=north]" + text,
 			"setblock 9 -59 2 oak_planks", "setblock 9 -60 2 oak_hanging_sign[rotation=8]" + text,
 			"setblock 10 -60 2 white_banner[rotation=8]{patterns:[{pattern:\"minecraft:cross\",color:\"red\"}]}",

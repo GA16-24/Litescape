@@ -209,27 +209,30 @@ final class Special {
 	}
 
 	/**
-	 * Where a sign's four lines of front text go: corners x, y, z from the top left, counterclockwise, then the width and
-	 * line height in font pixels. Null for blocks that aren't signs.
+	 * Where a sign's four lines of text go: corners x, y, z of the front's rectangle from its top left, counterclockwise,
+	 * then the back's, then the width and line height in font pixels. Null for blocks that aren't signs.
 	 */
 	static float @Nullable [] signText(BlockState state) {
 		if (!(state.getBlock() instanceof SignBlock sign)) return null;
 		boolean hanging = hanging(sign);
-		PoseStack pose = signPose(state, sign);
 		// SignBlockEntity's and HangingSignBlockEntity's line height and width, and the renderers' text offset and scale.
 		float line = hanging ? 9F : 10F, half = hanging ? 30F : 45F, scale = 0.015625F * (hanging ? 0.9F : 0.6666667F);
-		pose.translate(0F, hanging ? -0.32F : 0.33333334F, hanging ? 0.073F : 0.046666667F);
-		pose.scale(scale, -scale, scale);
-		Matrix4f m = pose.last().pose();
-		float[] out = new float[14];
-		out[12] = 2 * half;
-		out[13] = line;
+		float[] out = new float[26];
+		out[24] = 2 * half;
+		out[25] = line;
 		float[][] corners = {{-half, -2 * line}, {-half, 2 * line}, {half, 2 * line}, {half, -2 * line}};
-		for (int k = 0; k < 4; k++) {
-			Vector3f v = m.transformPosition(corners[k][0], corners[k][1], 0F, new Vector3f());
-			out[k * 3] = v.x;
-			out[k * 3 + 1] = v.y;
-			out[k * 3 + 2] = v.z;
+		for (int side = 0; side < 2; side++) {
+			PoseStack pose = signPose(state, sign);
+			if (side == 1) pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(180F))); // the back faces the other way
+			pose.translate(0F, hanging ? -0.32F : 0.33333334F, hanging ? 0.073F : 0.046666667F);
+			pose.scale(scale, -scale, scale);
+			Matrix4f m = pose.last().pose();
+			for (int k = 0; k < 4; k++) {
+				Vector3f v = m.transformPosition(corners[k][0], corners[k][1], 0F, new Vector3f());
+				out[side * 12 + k * 3] = v.x;
+				out[side * 12 + k * 3 + 1] = v.y;
+				out[side * 12 + k * 3 + 2] = v.z;
+			}
 		}
 		return out;
 	}
