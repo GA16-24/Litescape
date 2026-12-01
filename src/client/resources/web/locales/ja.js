@@ -655,6 +655,7 @@ export default {
   'Should be {block}': '正しくは {block}',
   'Next problem': '次の問題',
   'Previous problem': '前の問題',
+  'Close problem': '問題を閉じる',
   Notifications: '通知',
   'Notify me about': '通知する内容',
   'Someone wants to share a schematic with you.': '誰かが設計図を共有しようとしたとき。',

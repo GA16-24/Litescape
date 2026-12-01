@@ -665,6 +665,7 @@ export default {
   'Should be {block}': 'Deveria ser {block}',
   'Next problem': 'Próximo problema',
   'Previous problem': 'Problema anterior',
+  'Close problem': 'Fechar problema',
   Notifications: 'Notificações',
   'Notify me about': 'Avisar sobre',
   'Someone wants to share a schematic with you.': 'Alguém quer compartilhar um esquemático com você.',

@@ -1031,6 +1031,14 @@ function walk(dir) {
   say(walkSay(i));
 }
 
+/** Closes the walk's card and box; Next starts again from the first problem. */
+function unwalk() {
+  S.walk = null;
+  syncWalkBox();
+  renderInspector();
+  $('walk-next')?.focus();
+}
+
 /** Reads `text` out through the live region, even when it's the same as last time. */
 function say(text) {
   $('announce').textContent = '';
@@ -1121,7 +1129,7 @@ function walkHtml() {
           : STATUS[st]
             ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
             : ''
-      }</div>
+      }<button type="button" class="icon-btn sm walk-close" aria-label="${t('Close problem')}" data-tip="${t('Close problem')}" data-key="Esc">${ICON.x}</button></div>
       <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
       ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(pretty(placed)) })}</div>` : ''}
@@ -3728,6 +3736,7 @@ $('inspector').addEventListener('click', (e) => {
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
   const w = t.closest('[data-walk]')?.dataset.walk;
   if (w) return walk(+w);
+  if (t.closest('.walk-close')) return unwalk();
   const mode = t.closest('[data-mat-mode]')?.dataset.matMode;
   if (mode) {
     S.matMode = mode;
@@ -5892,6 +5901,7 @@ document.addEventListener('keydown', (e) => {
       renderInspector();
       return;
     }
+    if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
       renderInspector();

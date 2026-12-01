@@ -638,6 +638,7 @@ export default {
   'Should be {block}': '應為 {block}',
   'Next problem': '下一個問題',
   'Previous problem': '上一個問題',
+  'Close problem': '關閉問題',
   Notifications: '通知',
   'Notify me about': '通知我',
   'Someone wants to share a schematic with you.': '有人想與你分享投影時。',

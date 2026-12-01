@@ -651,6 +651,7 @@ export default {
   'Should be {block}': '원래 블록: {block}',
   'Next problem': '다음 문제',
   'Previous problem': '이전 문제',
+  'Close problem': '문제 닫기',
   Notifications: '알림',
   'Notify me about': '알림 받을 항목',
   'Someone wants to share a schematic with you.': '누군가 설계도를 공유하려고 할 때.',

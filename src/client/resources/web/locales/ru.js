@@ -707,6 +707,7 @@ export default {
   'Should be {block}': 'Должно быть: {block}',
   'Next problem': 'Следующая ошибка',
   'Previous problem': 'Предыдущая ошибка',
+  'Close problem': 'Закрыть ошибку',
   Notifications: 'Уведомления',
   'Notify me about': 'Уведомлять о',
   'Someone wants to share a schematic with you.': 'Кто-то хочет поделиться с вами схемой.',

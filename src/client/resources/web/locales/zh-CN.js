@@ -639,6 +639,7 @@ export default {
   'Should be {block}': '应为 {block}',
   'Next problem': '下一个问题',
   'Previous problem': '上一个问题',
+  'Close problem': '关闭问题',
   Notifications: '通知',
   'Notify me about': '通知我',
   'Someone wants to share a schematic with you.': '有人想与你共享投影时。',
