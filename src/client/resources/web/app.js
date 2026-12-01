@@ -1,3 +1,4 @@
+import { shelves } from './atlas.js';
 import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
@@ -330,18 +331,15 @@ function loadImage(id) {
 
 async function buildAtlas(tex) {
   const imgs = await Promise.all(tex.map((t) => loadImage(t.id)));
-  const cell = Math.max(16, ...tex.map((t) => Math.max(t.w, t.h)));
-  const cols = Math.max(1, Math.ceil(Math.sqrt(tex.length)));
-  const rows = Math.max(1, Math.ceil(tex.length / cols));
+  const at = shelves(tex);
   const c = document.createElement('canvas');
-  c.width = cols * cell;
-  c.height = rows * cell;
+  c.width = at.width;
+  c.height = at.height;
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const rects = new Float32Array(tex.length * 4);
   tex.forEach((t, i) => {
-    const x = (i % cols) * cell,
-      y = Math.floor(i / cols) * cell;
+    const [x, y] = at.pos[i];
     const img = imgs[i];
     if (img)
       g.drawImage(img, 0, 0, t.w, t.h, x, y, t.w, t.h); // first frame of animated strips

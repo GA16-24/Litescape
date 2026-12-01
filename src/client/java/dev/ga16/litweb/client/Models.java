@@ -342,15 +342,20 @@ final class Models {
 		return texture(s.contents().name().toString(), () -> new int[] {s.contents().width(), s.contents().height()});
 	}
 
-	/** An entity texture, which is in no atlas: its size comes from the PNG header. */
+	/**
+	 * An entity texture by id, sized from its PNG header since each line reaches its sprite differently. Animated strips
+	 * stack square frames, so a strip taller than wide counts as its first frame.
+	 */
 	private int texture(Identifier id) {
 		return texture(id.toString(), () -> {
 			try (InputStream in = mc.getResourceManager().open(id.withPath(p -> "textures/" + p + ".png"))) {
 				ByteBuffer b = ByteBuffer.wrap(in.readNBytes(24));
-				return new int[] {b.getInt(16), b.getInt(20)};
+				int w = b.getInt(16), h = b.getInt(20);
+				if (b.getInt(12) == 0x49484452 && w > 0 && w <= 4096 && h > 0) return new int[] {w, Math.min(w, h)}; // "IHDR"
 			} catch (IOException | RuntimeException e) {
-				return new int[] {64, 64}; // the viewer draws its missing-texture pattern
+				// the size below; the viewer draws its missing-texture pattern if the file can't be read at all
 			}
+			return new int[] {64, 64};
 		});
 	}
 

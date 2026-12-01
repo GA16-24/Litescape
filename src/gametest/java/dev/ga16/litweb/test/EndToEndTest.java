@@ -169,6 +169,20 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonArray chest = block(sel, "minecraft:ender_chest").getAsJsonArray("q");
 				String chestTex = sel.getAsJsonArray("tex").get(chest.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
 				check(chest.size() == 18 && chestTex.equals("minecraft:entity/chest/ender"), "ender chest quads: " + chest.size() + " in " + chestTex);
+				// Upright, in its block, and facing north as placed: only the lock reaches the block's north edge.
+				float minZ = 1;
+				for (JsonElement q : chest) for (int k = 0; k < 4; k++) {
+					JsonArray a = q.getAsJsonArray();
+					float x = a.get(5 + k * 5).getAsFloat(), y = a.get(6 + k * 5).getAsFloat(), z = a.get(7 + k * 5).getAsFloat();
+					minZ = Math.min(minZ, z);
+					check(x > 0.06F && x < 0.94F && z > -0.01F && z < 0.94F && y > -0.01F && y < 0.94F, "ender chest vertex inside its block: " + q);
+				}
+				check(minZ < 0.01F, "ender chest lock on its north side: " + minZ);
+				String leftTex = "";
+				for (JsonElement e : sel.getAsJsonArray("palette"))
+					if (e.isJsonObject() && e.getAsJsonObject().get("n").getAsString().equals("minecraft:chest") && e.getAsJsonObject().get("p").getAsString().contains("type=left"))
+						leftTex = sel.getAsJsonArray("tex").get(e.getAsJsonObject().getAsJsonArray("q").get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
+				check(leftTex.equals("minecraft:entity/chest/normal_left"), "left half of a double chest: " + leftTex);
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());

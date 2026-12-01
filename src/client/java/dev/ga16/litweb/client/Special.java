@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -27,9 +28,15 @@ final class Special {
 
 	private Special() {}
 
+	/** Empty for blocks Special doesn't know, including modded ones, which may share a vanilla class but not its renderer. */
 	static List<Quad> quads(BlockState state) {
 		List<Quad> out = new ArrayList<>();
-		if (state.getBlock() instanceof AbstractChestBlock<?>) chest(state, out);
+		if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft")) return out;
+		try {
+			if (state.getBlock() instanceof AbstractChestBlock<?>) chest(state, out);
+		} catch (RuntimeException e) {
+			out.clear(); // a missing model layer keeps the box rather than failing the whole table
+		}
 		return out;
 	}
 
@@ -62,7 +69,7 @@ final class Special {
 		Capture c = new Capture();
 		Minecraft.getInstance().getEntityModels().bakeLayer(layer).render(pose, c, 0, 0);
 		for (int q = 0; q + 20 <= c.n; q += 20) {
-			float[] v = java.util.Arrays.copyOfRange(c.v, q, q + 20);
+			float[] v = Arrays.copyOfRange(c.v, q, q + 20);
 			out.add(new Quad(texture, v, face(v)));
 		}
 	}
@@ -84,7 +91,7 @@ final class Special {
 
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
-			if (n + 5 > v.length) v = java.util.Arrays.copyOf(v, v.length * 2);
+			if (n + 5 > v.length) v = Arrays.copyOf(v, v.length * 2);
 			v[n++] = x;
 			v[n++] = y;
 			v[n++] = z;
