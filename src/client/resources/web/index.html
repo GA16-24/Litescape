@@ -102,6 +102,17 @@
             <button type="button" role="radio" aria-checked="false" data-mode="single">Layer</button>
             <button type="button" role="radio" aria-checked="false" data-mode="order" data-tip="Survival build order, one stage at a time">Order</button>
           </div>
+          <div class="seg" role="radiogroup" aria-label="Camera" id="cam-mode">
+            <button type="button" role="radio" aria-checked="true" data-cam="">Perspective</button>
+            <button type="button" role="radio" aria-checked="false" data-cam="on" data-tip="No perspective, for reading the build like a plan">Blueprint</button>
+          </div>
+          <div class="seg" role="radiogroup" aria-label="Blueprint side" id="cam-preset" hidden>
+            <button type="button" role="radio" aria-checked="false" data-preset="top">Top</button>
+            <button type="button" role="radio" aria-checked="false" data-preset="front" data-tip="From the south">Front</button>
+            <button type="button" role="radio" aria-checked="false" data-preset="back" data-tip="From the north">Back</button>
+            <button type="button" role="radio" aria-checked="false" data-preset="left" data-tip="From the west">Left</button>
+            <button type="button" role="radio" aria-checked="false" data-preset="right" data-tip="From the east">Right</button>
+          </div>
           <!-- biome-ignore-end lint/a11y/useSemanticElements: see above -->
           <div class="layer-slider" id="layer-slider-wrap">
             <output id="layer-value"></output>
