@@ -16,8 +16,16 @@ test('a line in each format the game has saved: JSON before 1.21.5, a string or 
   assert.deepEqual(segments(''), []);
 });
 
-test('obfuscated text never shows its letters', () => {
-  assert.deepEqual(segments({ text: 'secret', obfuscated: true }), [['??????', -1, 16]]);
+test('obfuscated text never shows its letters, set by a style or an old § code', () => {
+  assert.deepEqual(segments({ text: 'two words', obfuscated: true }), [['??? ?????', -1, 16]]);
+  assert.deepEqual(segments('§kAB§r ok'), [
+    ['??', -1, 16],
+    [' ok', -1, 0],
+  ]);
+  assert.deepEqual(segments('§c§lRed bold§9blue'), [
+    ['Red bold', 0xff5555, 1],
+    ['blue', 0x5555ff, 0],
+  ]);
 });
 
 test('a sign: both sides, colored as the game colors them', () => {

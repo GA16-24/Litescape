@@ -44,6 +44,15 @@ const CHAT = {
   white: 0xffffff,
 };
 const STYLES = ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated']; // style bits 1, 2, 4, 8, 16
+// "§" codes: 0 to f set a color and clear the styles, as in the game; k to o add a style.
+const CODES = {
+  ...Object.fromEntries(Object.keys(CHAT).map((name, n) => [n.toString(16), () => ({ color: name })])),
+  k: (st) => ({ ...st, obfuscated: true }),
+  l: (st) => ({ ...st, bold: true }),
+  m: (st) => ({ ...st, strikethrough: true }),
+  n: (st) => ({ ...st, underlined: true }),
+  o: (st) => ({ ...st, italic: true }),
+};
 
 /**
  * A block entity from any of the three formats as { pos, sign, layers }, or null when it has none of them. Litematica
@@ -88,7 +97,7 @@ function side(s) {
 
 /**
  * A line as [[text, color or -1, style bits], ...]: a plain string, JSON text (before 1.21.5) or a component compound.
- * Obfuscated text becomes "?"s, as the mod sends it.
+ * Obfuscated letters become "?"s, as the mod sends them.
  */
 export function segments(line) {
   const out = [];
@@ -99,13 +108,18 @@ export function segments(line) {
         try {
           return walk(JSON.parse(c), style, 1);
         } catch {}
-      const text = [...c].slice(0, 256);
-      if (text.length)
-        out.push([
-          style.obfuscated ? '?'.repeat(text.length) : text.join(''),
-          colorOf(style.color),
-          STYLES.reduce((bits, k, n) => bits | (style[k] ? 1 << n : 0), 0),
-        ]);
+      // Old "§" codes inside the text set the color or a style; §r goes back to the text's own style.
+      let st = style;
+      for (const part of c.slice(0, 1024).split(/(§.)/u)) {
+        const code = /^§(.)$/u.exec(part)?.[1]?.toLowerCase();
+        if (code !== undefined) {
+          st = code === 'r' ? style : (CODES[code]?.(st) ?? st);
+          continue;
+        }
+        if (!part) continue;
+        const text = st.obfuscated ? [...part].map((ch) => (ch === ' ' ? ch : '?')).join('') : part;
+        out.push([text, colorOf(st.color), STYLES.reduce((bits, k, n) => bits | (st[k] ? 1 << n : 0), 0)]);
+      }
       return;
     }
     if (Array.isArray(c)) {
