@@ -22,6 +22,7 @@
   --wrong: #fb414a;
   --state: #fbbf24;
   --redstone: #d66bff;
+  --subst: #38bdf8;
   --unknown: #525252;
   /* the farm test's marks in the view and their badges in the panel */
   --farm-afk: var(--ok);
@@ -71,6 +72,7 @@
     --wrong: #ef4444;
     --state: #b45309;
     --redstone: #a21caf;
+    --subst: #0369a1;
     --unknown: #a1a1aa;
     --danger: #dc2626;
     --scene: #fcfcfc;
@@ -101,6 +103,7 @@
   --wrong: #ef4444;
   --state: #b45309;
   --redstone: #a21caf;
+  --subst: #0369a1;
   --unknown: #a1a1aa;
   --danger: #dc2626;
   --scene: #fcfcfc;
@@ -1077,6 +1080,15 @@ button {
 }
 .walk-block b {
   font-weight: 500;
+}
+.walk-card .btn {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  margin-top: 4px;
+  white-space: normal;
+  text-align: left;
 }
 .walk-props {
   font-family: var(--mono);

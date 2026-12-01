@@ -759,4 +759,16 @@ export default {
   'From the east': '동쪽에서',
   'Entity item': '엔티티 아이템',
   'Entity item, not checked': '엔티티 아이템, 확인 안 함',
+  Substituted: '대체됨',
+  'Placed: {block}': '설치됨: {block}',
+  'Accept {placed} for {block} in this build': '이 건축에서 {block} 대신 {placed} 허용',
+  'Accepted substitutes': '허용된 대체 블록',
+  'for {block}': '{block} 대신',
+  'Stop accepting': '허용 중지',
+  'Stop accepting {placed} for {block}': '{block} 대신 {placed} 허용 중지',
+  'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
+    '이 공유를 보는 모든 사람에게 완성으로 셉니다. 레드스톤 부품은 항상 정확히 확인합니다.',
+  'Count as built in this placement. Redstone parts are always checked exactly.':
+    '이 배치에서 완성으로 셉니다. 레드스톤 부품은 항상 정확히 확인합니다.',
+  "Couldn't change the accepted blocks": '허용된 블록을 바꾸지 못했습니다',
 };

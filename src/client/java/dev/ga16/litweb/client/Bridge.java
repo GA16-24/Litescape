@@ -56,7 +56,7 @@ final class Bridge {
 	}
 
 	/** blob is the encoded Volume followed by placementLen bytes of Litematica placement. */
-	static synchronized CompletableFuture<byte[]> upload(String key, String name, String author, int margin, int placementLen, byte[] blob) {
+	static synchronized CompletableFuture<byte[]> upload(String key, String name, String author, int margin, int placementLen, byte[] blob, JsonObject substitutes) {
 		CompletableFuture<byte[]> result = uploadChain.handle((r, e) -> null).thenCompose(ignored -> {
 			int req = nextReq.getAndIncrement();
 			Pending p = new Pending(new CompletableFuture<>(), new ByteArrayOutputStream());
@@ -74,6 +74,7 @@ final class Bridge {
 					meta.addProperty("author", author);
 					meta.addProperty("margin", margin);
 					meta.addProperty("placement", placementLen);
+					if (!substitutes.isEmpty()) meta.add("substitutes", substitutes);
 					meta.addProperty("part", i);
 					meta.addProperty("parts", parts);
 					byte[] chunk = Arrays.copyOfRange(blob, i * Net.UP_PART, Math.min(blob.length, (i + 1) * Net.UP_PART));

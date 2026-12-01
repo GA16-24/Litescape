@@ -2,6 +2,9 @@
 // Remaining filter and Order mode. A view index runs x, then z, then y, so index order is bottom layer first, then
 // row by row: the walk keeps that order however the status changes.
 
+/** Placed correctly, or with a block the build accepts in its place. */
+export const built = (s) => s === 1 || s === 7;
+
 /** Wrong block, wrong orientation or state, wrong redstone setting: the statuses the Problems filter shows. */
 export const isProblem = (s) => s === 3 || s === 4 || s === 6;
 

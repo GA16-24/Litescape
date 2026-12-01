@@ -13,7 +13,7 @@ import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoTyp
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
-import { problems, seek, stepFrom } from './walk.js';
+import { built, problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
 
@@ -33,6 +33,7 @@ const STATUS = {
   4: { key: 'state', label: t('Wrong orientation or state'), color: 'var(--state)' },
   5: { key: 'unknown', label: t('Not loaded on the server'), color: 'var(--unknown)' },
   6: { key: 'redstone', label: t('Wrong redstone setting'), color: 'var(--redstone)' },
+  7: { key: 'subst', label: t('Substituted'), color: 'var(--subst)' },
 };
 
 // Blocks a farm needs right before it's switched on: redstone parts and containers.
@@ -599,6 +600,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.farmRefused = '';
     S.farmHot = null;
     S.status = null;
+    S.placed = null;
     S.counts = null;
     S.statusSig = '';
     S.iso = -1;
@@ -972,7 +974,7 @@ function walkStage() {
 function syncWalkBox() {
   const i = walkIndex();
   const st = i < 0 ? 0 : S.status?.[i];
-  const show = i >= 0 && !!st && !(st === 1 && !walkList().length); // once everything's fixed there's nothing to mark
+  const show = i >= 0 && !!st && !(built(st) && !walkList().length); // once everything's fixed there's nothing to mark
   if (show) {
     walkBox.position.set(...cell(i).map((v) => v + 0.5));
     walkBox.material.color.set(cssVar(`--${STATUS[st].key}`)); // green once fixed
@@ -987,7 +989,7 @@ function walkFollow(wasSt) {
   const i = walkIndex();
   const st = i < 0 ? 0 : S.status[i];
   if (wasSt && st && st !== wasSt)
-    say(st !== 1 ? STATUS[st].label : walkList().length ? t('Fixed') : t('All problems fixed'));
+    say(!built(st) ? STATUS[st].label : walkList().length ? t('Fixed') : t('All problems fixed'));
 }
 
 /** A block's properties as the hover card and the walk show them. */
@@ -1019,7 +1021,7 @@ function walkHtml() {
   const list = walkList(),
     i = walkIndex();
   if (!list.length && i < 0) return '';
-  if (!list.length && S.status[i] === 1)
+  if (!list.length && built(S.status[i]))
     return `<div class="ready ok" id="walk-done" tabindex="-1">${ICON.check}<span>${t('All problems fixed')}</span></div>`;
   const k = i < 0 ? -1 : seek(list, i);
   const here = k >= 0 && list[k] === i;
@@ -1032,9 +1034,11 @@ function walkHtml() {
       e = d.palette[d.blocks16[i]],
       st = S.status[i];
     const props = propsText(e);
+    const placed = placedAt(i),
+      subs = subsOf(S.desc);
     card = `<div class="walk-card">
       <div class="walk-kind">${
-        st === 1
+        built(st)
           ? `${ICON.check}${t('Fixed')}`
           : STATUS[st]
             ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
@@ -1042,7 +1046,13 @@ function walkHtml() {
       }</div>
       <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
+      ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(pretty(placed)) })}</div>` : ''}
       <div class="walk-at num">${S.walk.join(', ')}</div>
+      ${
+        st === 3 && placed && subs?.manage
+          ? `<button type="button" class="btn" data-accept="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(pretty(placed)), block: esc(pretty(e.n)) })}</button>`
+          : ''
+      }
     </div>`;
   }
   return `<div class="walk" role="group" aria-label="${t('Problems')}">
@@ -1051,6 +1061,66 @@ function walkHtml() {
       <span class="walk-pos num">${pos}</span>
       <button type="button" class="icon-btn sm" id="walk-next" data-walk="1" aria-label="${t('Next problem')}" data-tip="${t('Next problem')}" data-key="N">${ICON.chevron}</button>
     </div>${card}</div>`;
+}
+
+/** The open build's substitutions ({schematic block: [blocks built in its place]}) and whether this player may change them. */
+function subsOf(d) {
+  if (d?.type === 'placement') {
+    const p = S.api?.placements?.find((x) => x.id === d.id);
+    return p && { subs: p.substitutes || {}, manage: !readOnly && isLive() };
+  }
+  const s = d?.type === 'shared' && findShared(d.id);
+  return s ? { subs: s.substitutes || {}, manage: !!s.manage && !readOnly && isLive() } : null;
+}
+
+/** The block the world has at view index `i`, from the last status, where that block is wrong or a substitute. */
+function placedAt(i) {
+  const d = S.data;
+  if (!S.placed || !d) return undefined;
+  if (!d.inner) return S.placed[i];
+  const [dx, dy, dz, ix, iy, iz] = d.inner;
+  const [x, y, z] = cell(i).map((v, a) => v - [dx, dy, dz][a]);
+  return x < 0 || y < 0 || z < 0 || x >= ix || y >= iy || z >= iz ? undefined : S.placed[(y * iz + z) * ix + x];
+}
+
+/** The build's substitutions, each with a remove button for whoever may change them. Nothing while there are none. */
+function substitutesHtml() {
+  const s = subsOf(S.desc);
+  const pairs = Object.entries(s?.subs || {}).flatMap(([want, uses]) => uses.map((use) => [want, use]));
+  if (!pairs.length) return '';
+  let h = `<section class="panel" id="substitutes"><div class="panel-head"><h3>${t('Accepted substitutes')}</h3><span class="row-meta num">${fmt.format(S.counts?.[7] || 0)}</span></div>`;
+  for (const [want, use] of pairs)
+    h += `<div class="row"><span class="row-main"><span class="row-title">${esc(pretty(use))}</span><span class="row-sub">${t('for {block}', { block: esc(pretty(want)) })}</span></span>
+      ${s.manage ? `<button type="button" class="row-action" data-unsubstitute="${esc(use)}" data-for="${esc(want)}" data-tip="${t('Stop accepting')}" aria-label="${t('Stop accepting {placed} for {block}', { placed: esc(pretty(use)), block: esc(pretty(want)) })}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.x}</button>` : ''}</div>`;
+  return `${h}<p class="updated" style="margin:0 0 12px">${t(S.desc.type === 'shared' ? 'Count as built for everyone who sees this share. Redstone parts are always checked exactly.' : 'Count as built in this placement. Redstone parts are always checked exactly.')}</p></section>`;
+}
+
+/** Accepts `use` where the schematic has `want` in the open build (or stops accepting it), then checks the build again. */
+async function substitute(want, use, on) {
+  const d = S.desc,
+    cur = subsOf(d);
+  if (!cur?.manage || S.busy.has('subs')) return;
+  const subs = structuredClone(cur.subs);
+  const uses = (subs[want] || []).filter((x) => x !== use);
+  if (on) uses.push(use);
+  if (uses.length) subs[want] = uses;
+  else delete subs[want];
+  S.busy.add('subs');
+  renderInspector();
+  try {
+    await api('api/substitutes', {
+      method: 'POST',
+      body: JSON.stringify({ type: d.type, id: d.id, substitutes: subs }),
+    });
+    S.api = await api('api/state'); // a share's list was pushed before the reply
+    onState();
+    if (keyOf(S.desc) === keyOf(d)) await pollStatus(true);
+  } catch (err) {
+    toast(t("Couldn't change the accepted blocks"), err.message, { error: true });
+  } finally {
+    S.busy.delete('subs');
+    renderInspector();
+  }
 }
 
 let statusTimer = 0;
@@ -1078,6 +1148,7 @@ async function pollStatus(now) {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
       if (changed) S.statusSig = r.status;
       S.counts = r.counts;
+      if (r.status !== undefined) S.placed = r.placed || null;
       S.statusAt = Date.now();
       S.statusErr = null;
       if (changed) {
@@ -1089,7 +1160,7 @@ async function pollStatus(now) {
         walkFollow(wasSt);
       }
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
-      const pct = total ? r.counts[1] / total : 0;
+      const pct = total ? (r.counts[1] + (r.counts[7] || 0)) / total : 0;
       const server = S.api.server?.key || '';
       tell(doneEvent(server, key, viewName(d), S.pct.get(key), pct));
       S.pct.set(key, pct);
@@ -1134,10 +1205,10 @@ function countMaterials() {
     if (!e || e.air || e.t) continue;
     const m = d.mats[e.mid];
     m.total++;
-    if (st && st[i] === 1) m.ok++;
+    if (st && built(st[i])) m.ok++;
     if (e.act) {
       d.act++;
-      d.actBad += st?.[i] !== 1; // missing, wrong and not-loaded all mean it isn't safe yet
+      d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
     }
   }
   d.notLoaded = 0;
@@ -1851,6 +1922,7 @@ function resetView(key) {
   S.data = null;
   S.loadingKey = null;
   S.status = null;
+  S.placed = null;
   S.counts = null;
   S.access = null;
   clearScene();
@@ -2049,13 +2121,13 @@ function renderInspector() {
 
   if (S.counts) {
     const c = S.counts;
-    const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6];
-    const pct = total ? (100 * c[1]) / total : 0;
+    const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0);
+    const pct = total ? (100 * (c[1] + (c[7] || 0))) / total : 0;
     const ago = Math.max(0, Math.round((Date.now() - S.statusAt) / 1000));
-    h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1])} / ${fmt.format(total)}</span></div>
+    h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1] + (c[7] || 0))} / ${fmt.format(total)}</span></div>
       <div class="big-pct"><strong class="num">${pct >= 99.95 && pct < 100 ? '99.9' : pct.toFixed(pct === 100 || pct === 0 ? 0 : 1)}%</strong><span>${t(pct === 100 ? 'Complete' : 'placed')}</span></div>
-      <div class="stack">${[1, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
-      <div class="legend">${[1, 2, 6, 3, 4, 5]
+      <div class="stack">${[1, 7, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
+      <div class="legend">${[1, 7, 2, 6, 3, 4, 5]
         .filter((k) => c[k] || k <= 2)
         .map(
           (k) =>
@@ -2088,6 +2160,7 @@ function renderInspector() {
       <div class="sh-field"><span>${t('Show missing blocks as ghosts')}</span><button type="button" class="switch" role="switch" id="ghosts" aria-checked="${S.ghosts}" aria-label="${t('Show missing blocks as ghosts')}" data-tip="${t('Ghosts')}" data-key="G"></button></div>
       <div class="updated" id="updated-at">${S.statusErr ? `<span style="color:var(--danger)">${esc(S.statusErr)}</span>` : updatedText(ago)}</div>
     </section>`;
+    h += substitutesHtml();
   } else if (d.type !== 'selection' && d.type !== 'file') {
     const why = !isLive()
       ? t("Build progress shows while you're on {server}.", { server: esc(serverInfo()?.name || t('its server')) })
@@ -3508,7 +3581,11 @@ $('inspector').addEventListener('click', (e) => {
   const filter = t.closest('[data-filter]')?.dataset.filter;
   if (filter) return setFilter(filter);
   const legend = t.closest('[data-legend]')?.dataset.legend;
-  if (legend) return setFilter(legend === '1' ? 'all' : legend === '2' ? 'remaining' : 'problems');
+  if (legend) return setFilter(legend === '1' || legend === '7' ? 'all' : legend === '2' ? 'remaining' : 'problems');
+  const acc = t.closest('[data-accept]');
+  if (acc) return substitute(acc.dataset.for, acc.dataset.accept, true);
+  const un = t.closest('[data-unsubstitute]');
+  if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
   const w = t.closest('[data-walk]')?.dataset.walk;
   if (w) return walk(+w);
   const mat = t.closest('[data-mat]');
@@ -4320,7 +4397,8 @@ function pick() {
     ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.farmPick ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
     ${itemsHtml(d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`])}
-    ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}`;
+    ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
+    ${(st === 3 || st === 7) && placedAt(hit.i) ? `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(placedAt(hit.i))) })}</div>` : ''}`;
   card.hidden = false;
   const r = $('stage').getBoundingClientRect();
   const x = lastMouse.clientX - r.left,

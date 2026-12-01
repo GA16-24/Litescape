@@ -1,6 +1,6 @@
 // The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures the way
 // web-dev/serve.mjs does it.
-// Stateless: progress loops on the clock, and edits made in the demo (access, notes, shares) aren't kept.
+// Stateless: progress loops on the clock, and edits made in the demo (access, notes, substitutes, shares) aren't kept.
 import state from './fixtures/state.json';
 import statusPlacement from './fixtures/status-placement.json';
 import statusShared from './fixtures/status-shared.json';
@@ -28,7 +28,7 @@ function status(s) {
       st[i] = 1;
       budget--;
     }
-  const counts = [0, 0, 0, 0, 0, 0, 0];
+  const counts = [0, 0, 0, 0, 0, 0, 0, 0];
   for (const b of st) counts[b]++;
   counts[0] = 0;
   return { counts, status: btoa(String.fromCharCode(...st)) };
@@ -155,6 +155,7 @@ export default {
       case 'access':
       case 'link':
       case 'notes':
+      case 'substitutes':
       case 'load':
       case 'unload':
       case 'answer':

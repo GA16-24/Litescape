@@ -35,8 +35,10 @@ import org.jspecify.annotations.Nullable;
 public final class Volume {
 	public static final int MAX_VOLUME = 16_777_216;
 	/** Per-voxel build status codes, shared with the web app. */
-	public static final byte NONE = 0, OK = 1, MISSING = 2, WRONG_BLOCK = 3, WRONG_STATE = 4, UNKNOWN = 5, WRONG_REDSTONE = 6;
-	public static final int STATUSES = 7;
+	public static final byte NONE = 0, OK = 1, MISSING = 2, WRONG_BLOCK = 3, WRONG_STATE = 4, UNKNOWN = 5, WRONG_REDSTONE = 6, SUBSTITUTED = 7;
+	public static final int STATUSES = 8;
+	/** Substitution pairs one build can hold; the whole list travels with every share list push. */
+	public static final int MAX_SUBSTITUTES = 64;
 	/** On a redstone component, these decide what it does. Power, lit and extended don't: the circuit sets those. */
 	private static final Set<Property<?>> REDSTONE = Set.of(BlockStateProperties.FACING, BlockStateProperties.HORIZONTAL_FACING,
 		BlockStateProperties.FACING_HOPPER, BlockStateProperties.DELAY, BlockStateProperties.MODE_COMPARATOR, BlockStateProperties.ATTACH_FACE,
@@ -114,7 +116,7 @@ public final class Volume {
 	 * Compares this (a schematic) against the world. Returns one status byte per voxel;
 	 * counts[code] receives the number of voxels with each status.
 	 */
-	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts) {
+	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts, Map<Block, Set<Block>> subs) {
 		byte[] out = new byte[blocks.length];
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0, i = 0; y < sy; y++)
@@ -123,8 +125,10 @@ public final class Volume {
 					BlockState want = palette.get(blocks[i]);
 					if (want == null || want.isAir()) continue;
 					BlockState have = world.apply(pos.set(x0 + x, y0 + y, z0 + z));
+					boolean sub = have != null && subs.getOrDefault(want.getBlock(), Set.of()).contains(have.getBlock());
 					byte s = have == null ? UNKNOWN
 						: have == want ? OK
+						: sub ? agrees(want, have) ? SUBSTITUTED : WRONG_STATE
 						: have.isAir() || have.canBeReplaced() && !have.is(want.getBlock()) ? MISSING
 						: have.is(want.getBlock()) ? redstone(want, have) ? WRONG_REDSTONE : WRONG_STATE : WRONG_BLOCK;
 					out[i] = s;
@@ -135,11 +139,74 @@ public final class Volume {
 
 	/** Whether two states of the same block differ in a way that breaks a redstone machine, like an observer facing the wrong way. */
 	private static boolean redstone(BlockState want, BlockState have) {
-		Block b = want.getBlock();
-		if (!(want.isSignalSource() || b instanceof HopperBlock || b instanceof PistonBaseBlock || b instanceof DispenserBlock
-			|| b instanceof CrafterBlock || b instanceof BaseRailBlock)) return false;
+		if (!component(want)) return false;
 		for (Property<?> p : REDSTONE) if (want.hasProperty(p) && !want.getValue(p).equals(have.getValue(p))) return true;
 		return false;
+	}
+
+	/** The blocks whose state diff can be WRONG_REDSTONE. No substitution may involve one, so purple can't be accepted away. */
+	public static boolean component(BlockState s) {
+		Block b = s.getBlock();
+		return s.isSignalSource() || b instanceof HopperBlock || b instanceof PistonBaseBlock || b instanceof DispenserBlock
+			|| b instanceof CrafterBlock || b instanceof BaseRailBlock;
+	}
+
+	/** Whether the properties both blocks have agree, as when a stone brick stair stands in for a cobblestone one. */
+	static boolean agrees(BlockState want, BlockState have) {
+		for (Property<?> p : have.getProperties()) {
+			Property<?> q = want.getBlock().getStateDefinition().getProperty(p.getName());
+			if (q != null && !value(want, q).equals(value(have, p))) return false;
+		}
+		return true;
+	}
+
+	private static <T extends Comparable<T>> String value(BlockState s, Property<T> p) {
+		return p.getName(s.getValue(p));
+	}
+
+	/** Whether a build may accept `use` where its schematic has `want`, both block ids. Throws with the reason when it may not. */
+	public static void checkSubstitute(String want, String use) {
+		Block a = block(want), b = block(use);
+		if (a == null || b == null) throw new IllegalArgumentException("Unknown block " + (a == null ? want : use));
+		if (a == b) throw new IllegalArgumentException("A block can't substitute for itself");
+		if (component(a.defaultBlockState()) || component(b.defaultBlockState()))
+			throw new IllegalArgumentException("Redstone parts can't be substituted");
+	}
+
+	/** The pairs in `subs` (schematic block id -> ids the build may use instead) as blocks; ids this game doesn't know drop out. */
+	public static Map<Block, Set<Block>> blocks(@Nullable Map<String, List<String>> subs) {
+		Map<Block, Set<Block>> out = new HashMap<>();
+		if (subs == null) return out;
+		subs.forEach((want, uses) -> {
+			Block a = block(want);
+			for (String use : uses) {
+				Block b = block(use);
+				if (a != null && b != null) out.computeIfAbsent(a, k -> new java.util.HashSet<>()).add(b);
+			}
+		});
+		return out;
+	}
+
+	/** {"minecraft:stone": ["minecraft:cobblestone"]} from a player, checked pair by pair; throws with the reason on a bad one. */
+	public static Map<String, List<String>> substitutes(com.google.gson.JsonObject o) {
+		Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+		int n = 0;
+		for (var e : o.entrySet()) {
+			List<String> uses = new ArrayList<>();
+			for (var u : e.getValue().getAsJsonArray()) {
+				checkSubstitute(e.getKey(), u.getAsString());
+				if (uses.contains(u.getAsString())) continue;
+				uses.add(u.getAsString());
+				if (++n > MAX_SUBSTITUTES) throw new IllegalArgumentException("A build can have at most " + MAX_SUBSTITUTES + " substitutions");
+			}
+			if (!uses.isEmpty()) out.put(e.getKey(), uses);
+		}
+		return out;
+	}
+
+	private static @Nullable Block block(String id) {
+		BlockState s = id.matches("[a-z0-9_.-]+:[a-z0-9_./-]+") ? parse(id) : null;
+		return s == null || s.isAir() ? null : s.getBlock();
 	}
 
 	/**

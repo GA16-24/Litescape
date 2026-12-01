@@ -44,10 +44,26 @@ let progress = ''; // '' advances with time, 'done' is all placed, 'dip' all but
 const requests = []; // share requests added with /dev?event=request
 let sorterUpdated = 0; // when /dev?event=update last updated Alice's Item Sorter
 
-// Live progress: every 2 s, mark the lowest still-missing blocks as placed.
-async function status(file) {
+const substitutes = new Map(); // build id -> the list /api/substitutes last saved; the fixtures' own until then
+
+// Live progress: every 2 s, mark the lowest still-missing blocks as placed. `subs` re-judges the wrong and substituted
+// blocks the fixture recorded what was placed at, after the page changed what the build accepts.
+async function status(file, subs) {
   const s = await json(file);
   const st = Buffer.from(s.status, 'base64');
+  if (subs && s.placed) {
+    const v = await json(file.replace('status-', 'view-'));
+    const raw = Buffer.from(v.blocks, 'base64');
+    const blocks = new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+    const [sx, , sz] = v.size;
+    const [dx, dy, dz, ix, , iz] = v.inner || [0, 0, 0, sx, 0, sz];
+    for (const [k, use] of Object.entries(s.placed)) {
+      const i = +k;
+      const want =
+        v.palette[blocks[((((i / (ix * iz)) | 0) + dy) * sz + (((i / ix) | 0) % iz) + dz) * sx + (i % ix) + dx]].n;
+      st[i] = subs[want]?.includes(use) ? 7 : 3;
+    }
+  }
   if (seeded) {
     // Not in the ground, with a kind that fits the block: redstone setting, state for blocks with any, else block.
     const v = await json('view-placement.json');
@@ -71,10 +87,10 @@ async function status(file) {
       budget--;
     }
   if (progress === 'dip') st[st.indexOf(1)] = 2;
-  const counts = [0, 0, 0, 0, 0, 0, 0];
+  const counts = [0, 0, 0, 0, 0, 0, 0, 0];
   for (const b of st) counts[b]++;
   counts[0] = 0;
-  return { counts, status: st.toString('base64') };
+  return { counts, status: st.toString('base64'), placed: s.placed };
 }
 
 async function proxyShaders(req, res, send) {
@@ -150,6 +166,7 @@ function withContributors(st) {
         answer: 'pending',
         ...access.get(s.id),
         ...notes.get(s.id),
+        ...(substitutes.has(s.id) && { substitutes: substitutes.get(s.id) }),
         links: linksOf(s.id),
       })),
       { ...theirs, answer: answers.get(theirs.id) || 'accepted' },
@@ -157,7 +174,11 @@ function withContributors(st) {
       ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
     ].map((s) => ({ ...s, inGame: inGame.has(s.id) })),
     listed: true,
-    placements: st.placements.map((p) => ({ ...p, author: p.author || 'Kestrel_Builds' })),
+    placements: st.placements.map((p) => ({
+      ...p,
+      author: p.author || 'Kestrel_Builds',
+      ...(substitutes.has(p.id) && { substitutes: substitutes.get(p.id) }),
+    })),
     ...servers(st),
   };
 }
@@ -326,8 +347,21 @@ createServer(async (req, res) => {
         return send(200, {});
       }
       case '/api/status': {
-        const { counts, status: st } = await status(`status-${url.searchParams.get('type')}.json`);
-        return send(200, url.searchParams.has('counts') ? { counts } : { counts, status: st });
+        const subs = substitutes.get(url.searchParams.get('id'));
+        const { counts, status: st, placed } = await status(`status-${url.searchParams.get('type')}.json`, subs);
+        return send(200, url.searchParams.has('counts') ? { counts } : { counts, status: st, placed });
+      }
+      case '/api/substitutes': {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const b = JSON.parse(Buffer.concat(chunks));
+        if (
+          Object.keys(b.substitutes).some((k) => /repeater|comparator|observer|piston|hopper|dispenser|dropper/.test(k))
+        )
+          return send(500, { error: "Redstone parts can't be substituted" });
+        await new Promise((r) => setTimeout(r, 300));
+        substitutes.set(b.id, b.substitutes);
+        return send(200, {});
       }
       case '/api/access': {
         const chunks = [];

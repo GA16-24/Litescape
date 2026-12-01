@@ -219,6 +219,26 @@ final class WebServer {
 						await(Bridge.request("answer", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
+					case "/api/substitutes" -> {
+						if (!post) throw new HttpError(405, "Use POST");
+						// {type: placement | shared, id, substitutes: {schematic block id: [block ids]}}; replaces the build's list.
+						JsonObject body = JsonParser.parseString(new String(ex.getRequestBody().readNBytes(64 << 10), StandardCharsets.UTF_8)).getAsJsonObject();
+						String id = body.get("id").getAsString();
+						JsonObject subs = body.getAsJsonObject("substitutes");
+						if (body.get("type").getAsString().equals("shared")) {
+							JsonObject arg = new JsonObject();
+							arg.addProperty("id", id);
+							arg.add("substitutes", subs);
+							await(Bridge.request("substitutes", arg.toString(), new byte[0]));
+						} else {
+							try {
+								saveLocalSubstitutes(id, GSON.toJsonTree(Volume.substitutes(subs)).getAsJsonObject());
+							} catch (IllegalArgumentException | IllegalStateException e) {
+								throw new HttpError(400, e.getMessage());
+							}
+						}
+						json(ex, 200, new JsonObject());
+					}
 					case "/api/unshare" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						await(Bridge.request("delete", q.getOrDefault("id", ""), new byte[0]));
@@ -345,6 +365,7 @@ final class WebServer {
 			j.addProperty("author", p.author());
 			if (p.origin() != null) j.add("origin", ints(p.origin()));
 			j.add("boxes", boxes(p.boxes()));
+			j.add("substitutes", localSubstitutes(key));
 			String sharedId = sharedId(uuid, key);
 			if (sharedById.containsKey(sharedId)) j.addProperty("sharedId", sharedId);
 			placements.add(j);
@@ -470,21 +491,42 @@ final class WebServer {
 	private static JsonObject status(String type, String id, boolean countsOnly) throws Exception {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st;
+		JsonObject placed = null;
 		switch (type) {
 			case "placement" -> {
-				st = onClient(() -> {
+				var subs = Volume.blocks(GSON.fromJson(localSubstitutes(id), SUBSTITUTES_TYPE));
+				Object[] r = onClient(() -> {
 					Schematics.Placement p = Schematics.placement(id);
 					if (p == null) return null;
 					ClientLevel level = mc.level;
-					return placementVolume(p).diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts);
+					Volume v = placementVolume(p);
+					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs);
+					return new Object[] {s, countsOnly ? null : placed(s, v.x0, v.y0, v.z0, v.sx, v.sz)};
 				});
-				if (st == null) throw new HttpError(404, "That placement no longer exists");
+				if (r == null) throw new HttpError(404, "That placement no longer exists");
+				st = (byte[]) r[0];
+				placed = (JsonObject) r[1];
 			}
 			case "shared" -> {
-				byte[] blob = await(Bridge.request("status", id, new byte[0]));
+				// Data asks the server for SUBSTITUTED; older servers ignore it. Either way the reply has seven counts, OK including substitutes.
+				byte[] blob = await(Bridge.request("status", id, new byte[] {1}));
 				try (DataInputStream in = new DataInputStream(new InflaterInputStream(new java.io.ByteArrayInputStream(blob)))) {
-					for (int i = 0; i < counts.length; i++) counts[i] = in.readInt();
+					for (int i = 0; i < Volume.SUBSTITUTED; i++) counts[i] = in.readInt();
 					st = in.readAllBytes();
+				}
+				for (byte b : st) if (b == Volume.SUBSTITUTED) counts[Volume.SUBSTITUTED]++;
+				counts[Volume.OK] -= counts[Volume.SUBSTITUTED];
+				if (!countsOnly) {
+					JsonObject s = null;
+					for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray())
+						if (e.getAsJsonObject().get("id").getAsString().equals(id)) s = e.getAsJsonObject();
+					if (s != null) {
+						JsonArray o = s.getAsJsonArray("origin"), size = s.getAsJsonArray("size");
+						String dim = s.get("dim").getAsString();
+						byte[] fst = st;
+						placed = onClient(() -> mc.level == null || !mc.level.dimension().identifier().toString().equals(dim) ? null
+							: placed(fst, o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt(), size.get(0).getAsInt(), size.get(2).getAsInt()));
+					}
 				}
 			}
 			default -> throw new HttpError(400, "Unknown status type");
@@ -492,7 +534,55 @@ final class WebServer {
 		JsonObject out = new JsonObject();
 		out.add("counts", ints(counts));
 		if (!countsOnly) out.addProperty("status", Base64.getEncoder().encodeToString(st));
+		if (placed != null) out.add("placed", placed);
 		return out;
+	}
+
+	/**
+	 * Schematic index -> id of the block the player's world has there, for each wrong or substituted voxel in a loaded chunk,
+	 * so the page can say what is there and offer to accept it. Client thread. shortcut: stops at 2000, raise it if builds with more wrong blocks need it.
+	 */
+	private static JsonObject placed(byte[] st, int x0, int y0, int z0, int sx, int sz) {
+		JsonObject out = new JsonObject();
+		ClientLevel level = mc.level;
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		for (int i = 0, n = 0; i < st.length && n < 2000 && level != null; i++) {
+			if (st[i] != Volume.WRONG_BLOCK && st[i] != Volume.SUBSTITUTED) continue;
+			pos.set(x0 + i % sx, y0 + i / (sx * sz), z0 + i / sx % sz);
+			if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+			out.addProperty(Integer.toString(i), BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
+			n++;
+		}
+		return out;
+	}
+
+	private static final java.nio.file.Path SUBSTITUTES = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("litweb-substitutes.json");
+	private static final java.lang.reflect.Type SUBSTITUTES_TYPE = new com.google.gson.reflect.TypeToken<Map<String, List<String>>>() {}.getType();
+	private static final com.google.gson.Gson GSON = new com.google.gson.Gson();
+	/** Placement id -> the blocks it accepts in place of others, for placements on this computer; shares keep theirs on the server. */
+	private static @Nullable JsonObject localSubs;
+
+	private static synchronized JsonObject localSubstitutes(String id) {
+		if (localSubs == null) {
+			try {
+				JsonObject o = dev.ga16.litweb.SaveFile.read(SUBSTITUTES, json -> JsonParser.parseString(json).getAsJsonObject());
+				localSubs = o == null ? new JsonObject() : o;
+			} catch (IOException e) {
+				return new JsonObject(); // SaveFile logged why; saving reads again and refuses
+			}
+		}
+		return localSubs.has(id) ? localSubs.getAsJsonObject(id).deepCopy() : new JsonObject();
+	}
+
+	private static synchronized void saveLocalSubstitutes(String id, JsonObject subs) throws IOException {
+		JsonObject all = dev.ga16.litweb.SaveFile.read(SUBSTITUTES, json -> JsonParser.parseString(json).getAsJsonObject());
+		if (all == null) all = new JsonObject();
+		if (subs.isEmpty()) all.remove(id);
+		else all.add(id, subs);
+		java.nio.file.Path tmp = SUBSTITUTES.resolveSibling("litweb-substitutes.json.tmp");
+		java.nio.file.Files.writeString(tmp, all.toString());
+		java.nio.file.Files.move(tmp, SUBSTITUTES, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		localSubs = all;
 	}
 
 	/** at: "x,y,z" to move the placement's origin there first, or null to share it where it is. */
@@ -529,7 +619,7 @@ final class WebServer {
 		byte[] vol = ((Volume) r[1]).encode(), placement = (byte[]) r[3];
 		byte[] blob = java.util.Arrays.copyOf(vol, vol.length + placement.length);
 		System.arraycopy(placement, 0, blob, vol.length, placement.length);
-		byte[] id = await(Bridge.upload(key, (String) r[0], (String) r[2], margin, placement.length, blob));
+		byte[] id = await(Bridge.upload(key, (String) r[0], (String) r[2], margin, placement.length, blob, localSubstitutes(key)));
 		JsonObject out = new JsonObject();
 		out.addProperty("id", new String(id, StandardCharsets.UTF_8));
 		return out;

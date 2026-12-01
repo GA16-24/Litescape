@@ -34,6 +34,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -91,6 +92,8 @@ public final class LitWeb implements ModInitializer {
 		public @org.jspecify.annotations.Nullable String notes;
 		/** Ids of the other parts of the same farm, often in another dimension. Both sides list each other. */
 		public List<String> links = new ArrayList<>();
+		/** Schematic block id -> block ids the owner accepts in its place. Only the owner or an operator changes it. */
+		public Map<String, List<String>> substitutes = new LinkedHashMap<>();
 	}
 
 	public static final class Contributor {
@@ -191,6 +194,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.players == null) s.players = new LinkedHashMap<>(); // index.json from before access existed
 				if (s.answers == null) s.answers = new LinkedHashMap<>(); // index.json from before share requests existed
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
+				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
 				shared.put(s.id, s);
 			}
 			index = file;
@@ -285,7 +289,7 @@ public final class LitWeb implements ModInitializer {
 				Shared s = require(player, req.arg());
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
-				send(player, req.req(), "", status(volume(s), level));
+				send(player, req.req(), "", status(volume(s), level, s.substitutes, req.data().length > 0));
 			}
 			case "upload" -> upload(server, player, req);
 			case "access" -> {
@@ -312,6 +316,18 @@ public final class LitWeb implements ModInitializer {
 				String notes = a.get("notes").getAsString().strip();
 				if (notes.length() > MAX_NOTES) throw new IOException("Notes can be at most " + MAX_NOTES + " characters");
 				s.notes = notes.isEmpty() ? null : notes;
+				saveIndexAndBroadcast(server);
+				send(player, req.req(), "", new byte[0]);
+			}
+			case "substitutes" -> {
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				Shared s = require(player, a.get("id").getAsString());
+				if (!canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can change which blocks this build accepts");
+				try {
+					s.substitutes = Volume.substitutes(a.getAsJsonObject("substitutes"));
+				} catch (IllegalArgumentException | IllegalStateException e) {
+					throw new IOException(e.getMessage());
+				}
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
@@ -428,6 +444,19 @@ public final class LitWeb implements ModInitializer {
 			s.answers = keep.answers;
 			s.notes = keep.notes;
 			s.links = new ArrayList<>(keep.links);
+			s.substitutes = new LinkedHashMap<>(keep.substitutes);
+		}
+		if (meta.has("substitutes")) { // the placement's own, added to the share's
+			JsonObject subs = GSON.toJsonTree(s.substitutes).getAsJsonObject();
+			for (var e : meta.getAsJsonObject("substitutes").entrySet()) {
+				if (!subs.has(e.getKey())) subs.add(e.getKey(), new com.google.gson.JsonArray());
+				subs.getAsJsonArray(e.getKey()).addAll(e.getValue().getAsJsonArray());
+			}
+			try {
+				s.substitutes = Volume.substitutes(subs);
+			} catch (IllegalArgumentException | IllegalStateException e) {
+				throw new IOException(e.getMessage());
+			}
 		}
 		boolean whole = true; // whether the uploaded Litematica placement still covers the whole share
 		byte[] bin = data;
@@ -610,8 +639,10 @@ public final class LitWeb implements ModInitializer {
 			} catch (IOException e) {
 				continue;
 			}
-			// The right block counts even if its orientation still needs fixing.
-			if (want == null || want.isAir() || want.getBlock() != placed.getBlock()) continue;
+			// The right block, or one the build accepts in its place, counts even if its orientation still needs fixing.
+			if (want == null || want.isAir() || want.getBlock() != placed.getBlock()
+				&& !s.substitutes.getOrDefault(BuiltInRegistries.BLOCK.getKey(want.getBlock()).toString(), List.of())
+					.contains(BuiltInRegistries.BLOCK.getKey(placed.getBlock()).toString())) continue;
 			java.util.BitSet done = credited.computeIfAbsent(s.id, this::readCredited);
 			int index = (y * s.size[2] + z) * s.size[0] + x;
 			if (done.get(index)) continue;
@@ -665,10 +696,14 @@ public final class LitWeb implements ModInitializer {
 		return v;
 	}
 
-	static byte[] status(Volume v, ServerLevel level) {
+	/** knowsSubstituted: the client asked for SUBSTITUTED; older ones get OK there instead. */
+	static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, boolean knowsSubstituted) {
 		int[] counts = new int[Volume.STATUSES];
-		byte[] st = v.diff(loadedOnly(level), counts);
-		return encodeStatus(counts, st);
+		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs));
+		if (!knowsSubstituted) for (int i = 0; i < st.length; i++) if (st[i] == Volume.SUBSTITUTED) st[i] = Volume.OK;
+		// The reply keeps the seven counts older clients read; a new client counts SUBSTITUTED itself from st.
+		counts[Volume.OK] += counts[Volume.SUBSTITUTED];
+		return encodeStatus(Arrays.copyOf(counts, Volume.SUBSTITUTED), st);
 	}
 
 	/**

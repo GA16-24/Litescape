@@ -1,7 +1,7 @@
 // node --test web-dev/walk.test.mjs — the problem walk's order, and how Next and Previous follow live status.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { problems, stepFrom } from '../src/client/resources/web/walk.js';
+import { built, problems, stepFrom } from '../src/client/resources/web/walk.js';
 
 const [sx, sy, sz] = [4, 3, 4];
 const at = (x, y, z) => (y * sz + z) * sx + x;
@@ -76,4 +76,10 @@ test('a 256³ view with 100,000 problems is listed and stepped through quickly',
   // Generous bounds for slow CI runners; locally it's about 40 ms and 10 ms.
   assert.ok(listMs < 1000, `listing took ${listMs.toFixed(0)} ms`);
   assert.ok(stepMs < 500, `100,000 steps took ${stepMs.toFixed(0)} ms`);
+});
+
+test('an accepted substitute counts as built and is no problem to walk to', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].filter(built), [1, 7]);
+  const st = vol({ '1,0,1': 7, '2,0,1': 3 });
+  assert.deepEqual([...problems(st)], [at(2, 0, 1)]);
 });

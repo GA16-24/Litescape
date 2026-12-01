@@ -744,4 +744,16 @@ export default {
   'From the east': '從東面',
   'Entity item': '實體物品',
   'Entity item, not checked': '實體物品，未檢查',
+  Substituted: '已替代',
+  'Placed: {block}': '已放置：{block}',
+  'Accept {placed} for {block} in this build': '在此建築中接受用 {placed} 代替 {block}',
+  'Accepted substitutes': '已接受的替代方塊',
+  'for {block}': '代替 {block}',
+  'Stop accepting': '不再接受',
+  'Stop accepting {placed} for {block}': '不再接受用 {placed} 代替 {block}',
+  'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
+    '對所有能看到此分享的人都算作已建造。紅石元件一律嚴格檢查。',
+  'Count as built in this placement. Redstone parts are always checked exactly.':
+    '在此放置中算作已建造。紅石元件一律嚴格檢查。',
+  "Couldn't change the accepted blocks": '無法變更已接受的方塊',
 };

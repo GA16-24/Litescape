@@ -763,4 +763,16 @@ export default {
   'From the east': '東から',
   'Entity item': 'エンティティ用アイテム',
   'Entity item, not checked': 'エンティティ用アイテム（未確認）',
+  Substituted: '代替',
+  'Placed: {block}': '設置済み: {block}',
+  'Accept {placed} for {block} in this build': 'この建築で {block} の代わりに {placed} を認める',
+  'Accepted substitutes': '認めた代替ブロック',
+  'for {block}': '{block} の代わり',
+  'Stop accepting': '認めるのをやめる',
+  'Stop accepting {placed} for {block}': '{block} の代わりの {placed} を認めるのをやめる',
+  'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
+    'この共有を見る全員に対して完成として数えます。レッドストーン部品は常に厳密にチェックされます。',
+  'Count as built in this placement. Redstone parts are always checked exactly.':
+    'この配置で完成として数えます。レッドストーン部品は常に厳密にチェックされます。',
+  "Couldn't change the accepted blocks": '認めるブロックを変更できませんでした',
 };

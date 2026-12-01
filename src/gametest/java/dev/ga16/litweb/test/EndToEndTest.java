@@ -217,6 +217,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				sp.getServer().runCommand("setblock 40 -59 14 oak_door[facing=north,half=upper]");
 				sp.getServer().runCommand("setblock 38 -60 13 hopper[facing=east]{Items:[{Slot:0b,id:\"minecraft:redstone\",count:18},{Slot:1b,id:\"minecraft:stick\",count:1}]}");
 				sp.getServer().runCommand("setblock 34 -60 17 repeater[facing=west,delay=3]"); // a repeater on the wrong delay
+				sp.getServer().runCommand("fill 44 -60 7 44 -60 13 birch_planks"); // birch where the east wall has oak, accepted below
 				ctx.waitTicks(10);
 
 				state = json(save("state-2.json", call(ctx, "GET", "/api/state")));
@@ -228,9 +229,15 @@ public class EndToEndTest implements FabricClientGameTest {
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
+				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
+				check(before.get(3).getAsInt() == 8 && before.get(7).getAsInt() == 0, "wrong blocks before accepting birch planks: " + before);
+				substitutes(ctx, placement);
 				JsonObject st = json(save("status-placement.json", call(ctx, "GET", "/api/status?type=placement&id=" + placement)));
 				JsonArray c = st.getAsJsonArray("counts");
-				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2, "placement status counts " + c);
+				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2
+					&& c.get(7).getAsInt() == 7 && c.get(1).getAsInt() == before.get(1).getAsInt(), "placement status counts " + c);
+				String placed = String.valueOf(st.get("placed"));
+				check(placed.contains("\"minecraft:stone\"") && placed.contains("\"minecraft:birch_planks\"") && st.getAsJsonObject("placed").size() == 8, "blocks placed at wrong and substituted spots: " + placed);
 				// A page in the background asks for the counts alone.
 				JsonObject light = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement + "&counts=1"));
 				check(light.get("counts").equals(c) && !light.has("status"), "counts-only status: " + light);
@@ -245,6 +252,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(st3.contains("\"sharedId\":\"" + shared), "shared list push reached the client");
 				check(st3.contains("\"listed\":true"), "the state says the server's list has arrived");
 				check(st3.contains("\"access\":\"private\""), "a new share starts private");
+				String shareSubs = String.valueOf(json(st3).getAsJsonArray("shared").get(0).getAsJsonObject().get("substitutes"));
+				check(shareSubs.equals("{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}"), "the share took the placement's substitute: " + shareSubs);
 				save("state-3.json", st3);
 				JsonObject sv = json(save("view-shared.json", call(ctx, "GET", "/api/view?type=shared&id=" + shared)));
 				collectTextures(sv);
@@ -283,7 +292,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(ctx.computeOnClient(unused -> DataManager.getSchematicPlacementManager().getAllSchematicsPlacements().size()) == 1, "unload removes it from Litematica");
 				check(st3.contains("\"margin\":8") && st3.contains("\"chunksCaptured\""), "shared list carries the capture");
 				JsonObject sst = json(save("status-shared.json", call(ctx, "GET", "/api/status?type=shared&id=" + shared)));
-				check(sst.getAsJsonArray("counts").toString().equals(c.toString()), "server status " + sst.get("counts") + " matches client " + c);
+				check(sst.getAsJsonArray("counts").toString().equals(c.toString()), "server status " + sst.get("counts") + " matches client " + c + ", substitutes included");
 
 				// Access: limit it to one player, see the server store and push it back, keep it on Update copy, refuse junk.
 				String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
@@ -733,6 +742,36 @@ public class EndToEndTest implements FabricClientGameTest {
 		JsonObject sel = json(call(ctx, "GET", "/api/state")).getAsJsonObject("selection");
 		check(sel != null && sel.getAsJsonArray("boxes").toString().equals("[[1,-63,1,4,-60,3]]"), "BuildPrint selection " + sel);
 		check(json(call(ctx, "GET", "/api/view?type=selection")).getAsJsonArray("size").toString().equals("[4,4,3]"), "BuildPrint selection view");
+	}
+
+	/** The diff's rules for substitutes, then accepting birch planks for oak planks in the placement through the page's API. */
+	private static void substitutes(ClientGameTestContext ctx, String placement) {
+		String[] want = {"stone", "stone_stairs[facing=north]", "stone_stairs[facing=north]", "glass"};
+		String[] have = {"cobblestone", "cobblestone_stairs[facing=north,waterlogged=false]", "cobblestone_stairs[facing=south]", "white_stained_glass"};
+		Volume v = new Volume(0, 0, 0, want.length, 1, 1);
+		for (int i = 0; i < want.length; i++) v.blocks[i] = v.idOf(Volume.parse("minecraft:" + want[i]));
+		int[] counts = new int[Volume.STATUSES];
+		byte[] st = v.diff(pos -> Volume.parse("minecraft:" + have[pos.getX()]), counts, Volume.blocks(java.util.Map.of(
+			"minecraft:stone", java.util.List.of("minecraft:cobblestone"), "minecraft:stone_stairs", java.util.List.of("minecraft:cobblestone_stairs"))));
+		check(java.util.Arrays.equals(st, new byte[] {Volume.SUBSTITUTED, Volume.SUBSTITUTED, Volume.WRONG_STATE, Volume.WRONG_BLOCK})
+			&& counts[Volume.SUBSTITUTED] == 2, "diff with substitutes: " + java.util.Arrays.toString(st));
+		for (String[] pair : new String[][] {{"repeater", "comparator"}, {"stone", "observer"}, {"dispenser", "dropper"}, {"stone", "stone"}, {"stone", "no_such_block"}}) {
+			try {
+				Volume.checkSubstitute("minecraft:" + pair[0], "minecraft:" + pair[1]);
+				check(false, "refused " + pair[1] + " for " + pair[0]);
+			} catch (IllegalArgumentException expected) {
+				// a pair the build can't accept
+			}
+		}
+		String refused = "";
+		try {
+			call(ctx, "POST", "/api/substitutes", "{\"type\":\"placement\",\"id\":\"" + placement + "\",\"substitutes\":{\"minecraft:repeater\":[\"minecraft:comparator\"]}}");
+		} catch (AssertionError e) {
+			refused = e.getMessage();
+		}
+		check(refused.contains("Redstone parts can't be substituted"), "the page can't accept redstone away: " + refused);
+		call(ctx, "POST", "/api/substitutes", "{\"type\":\"placement\",\"id\":\"" + placement + "\",\"substitutes\":{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}}");
+		check(call(ctx, "GET", "/api/state").contains("\"substitutes\":{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}"), "the placement lists its substitute");
 	}
 
 	private static void place(ServerPlayer player, Item item, BlockPos on, Direction face) {

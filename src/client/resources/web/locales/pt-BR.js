@@ -775,4 +775,16 @@ export default {
   'From the east': 'Do leste',
   'Entity item': 'Item de entidade',
   'Entity item, not checked': 'Item de entidade, não verificado',
+  Substituted: 'Substituído',
+  'Placed: {block}': 'Colocado: {block}',
+  'Accept {placed} for {block} in this build': 'Aceitar {placed} no lugar de {block} nesta construção',
+  'Accepted substitutes': 'Substitutos aceitos',
+  'for {block}': 'no lugar de {block}',
+  'Stop accepting': 'Deixar de aceitar',
+  'Stop accepting {placed} for {block}': 'Deixar de aceitar {placed} no lugar de {block}',
+  'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
+    'Conta como construído para todos que veem este compartilhamento. Peças de redstone são sempre conferidas exatamente.',
+  'Count as built in this placement. Redstone parts are always checked exactly.':
+    'Conta como construído nesta colocação. Peças de redstone são sempre conferidas exatamente.',
+  "Couldn't change the accepted blocks": 'Não foi possível mudar os blocos aceitos',
 };

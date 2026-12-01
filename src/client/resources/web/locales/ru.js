@@ -821,4 +821,16 @@ export default {
   'From the east': 'С востока',
   'Entity item': 'Предмет для сущности',
   'Entity item, not checked': 'Предмет для сущности, не проверяется',
+  Substituted: 'Заменён',
+  'Placed: {block}': 'Стоит: {block}',
+  'Accept {placed} for {block} in this build': 'Принять {placed} вместо {block} в этой постройке',
+  'Accepted substitutes': 'Принятые замены',
+  'for {block}': 'вместо {block}',
+  'Stop accepting': 'Больше не принимать',
+  'Stop accepting {placed} for {block}': 'Больше не принимать {placed} вместо {block}',
+  'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
+    'Считается построенным для всех, кто видит эту схему. Детали редстоуна всегда проверяются точно.',
+  'Count as built in this placement. Redstone parts are always checked exactly.':
+    'Считается построенным в этом размещении. Детали редстоуна всегда проверяются точно.',
+  "Couldn't change the accepted blocks": 'Не удалось изменить принятые блоки',
 };
