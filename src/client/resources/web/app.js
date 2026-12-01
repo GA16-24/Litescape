@@ -1154,6 +1154,7 @@ function matIcon(m) {
 
 /** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
 let readOnly = false;
+let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
 
 async function pollState() {
   try {
@@ -1167,9 +1168,11 @@ async function pollState() {
       for (const sh of a.shared || []) sh.manage = false;
       if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
-    const invChanged = JSON.stringify(a.inv) !== JSON.stringify(S.api?.inv);
     S.api = a;
-    if (invChanged && S.data && !pressing()) renderInspector();
+    if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
+      shownInv = JSON.stringify(a.inv);
+      renderInspector();
+    }
     for (const sh of a.shared || []) if (S.answering.get(sh.id) === sh.answer) S.answering.delete(sh.id); // the server has it now
     S.connected = true;
     if (!wasConnected && S.data) remesh();
@@ -2115,15 +2118,16 @@ function renderInspector() {
   const q = S.matQuery.toLowerCase();
   const inv = S.api?.inv; // only from the game this page runs in, never in a shared or exported copy
   const ticks = gathered();
+  const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
+  for (const m of data.mats) {
+    m.left = m.total - m.ok;
+    m.have = Math.min(pool[m.item] ?? 0, m.left);
+    if (m.have) pool[m.item] -= m.have;
+    m.need = m.left - m.have;
+    m.got = ticks.has(m.n) || m.need === 0;
+  }
   const mats = data.mats
-    .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)))
-    .map((m) => {
-      m.left = m.total - m.ok;
-      m.need = Math.max(0, m.left - (inv?.[m.item] ?? 0));
-      m.got = ticks.has(m.n) || m.need === 0;
-      return m;
-    })
-    .filter((m) => !S.hideGot || !m.got)
+    .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Materials')}</h3><button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button></div>
     <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length })}" value="${esc(S.matQuery)}"><label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label></div>
@@ -2131,18 +2135,17 @@ function renderInspector() {
       .slice(0, 300)
       .map((m) => {
         const idx = data.mats.indexOf(m);
-        const left = m.left;
-        const done = S.status && left === 0;
+        const done = S.status && m.left === 0;
         const placed = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
         const held =
           inv && !done && m.item !== 'minecraft:air'
-            ? t('have {have}, need {need}', { have: inv[m.item] ?? 0, need: m.need })
+            ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
         const sub = [placed, held].filter(Boolean).join(' · ');
         const count = S.status
           ? done
             ? `<span class="m-done">${ICON.check}</span>`
-            : t('<b class="num">{n}</b> left', { n: left })
+            : t('<b class="num">{n}</b> left', { n: m.left })
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
@@ -2160,9 +2163,12 @@ function renderInspector() {
     : null;
   const farmFocus = farmFocusOf(document.activeElement);
   const tick = document.activeElement?.dataset?.tick;
+  // A ticked row that "Hide what I have" removes hands the focus to the row after it.
   const tickFocus = tick
-    ? `[data-tick="${CSS.escape(tick)}"]`
-    : document.activeElement?.id === 'mat-hide' && '#mat-hide';
+    ? [tick, document.activeElement.closest('.mat-row').nextElementSibling?.querySelector('.mat-tick')?.dataset.tick]
+        .filter(Boolean)
+        .map((n) => `[data-tick="${CSS.escape(n)}"]`)
+    : document.activeElement?.id === 'mat-hide' && ['#mat-hide'];
   const walkFocus = /^walk-(prev|next|done)$/.test(document.activeElement?.id) && document.activeElement.id;
   if (h !== lastInspector) {
     el.innerHTML = lastInspector = h;
@@ -2187,7 +2193,11 @@ function renderInspector() {
     $(atFocus[0]).setSelectionRange(atFocus[1], atFocus[1]);
   }
   if (farmFocus && document.activeElement === document.body) el.querySelector(farmFocus)?.focus();
-  if (tickFocus && document.activeElement === document.body) el.querySelector(tickFocus)?.focus();
+  if (tickFocus && document.activeElement === document.body)
+    tickFocus
+      .map((sel) => el.querySelector(sel))
+      .find(Boolean)
+      ?.focus();
   // Next re-renders its own button; once the last problem is fixed, the message takes the focus
   if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
   const f = $('mat-filter');

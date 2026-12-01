@@ -1300,7 +1300,6 @@ a.ready.portal:focus-visible {
   gap: 6px;
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
 }
 .mat {
   display: grid;
