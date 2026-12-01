@@ -2134,7 +2134,10 @@ function renderInspector() {
         const left = m.left;
         const done = S.status && left === 0;
         const placed = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
-        const held = inv && !done && m.item !== 'minecraft:air' ? t('have {have}, need {need}', { have: inv[m.item] ?? 0, need: m.need }) : '';
+        const held =
+          inv && !done && m.item !== 'minecraft:air'
+            ? t('have {have}, need {need}', { have: inv[m.item] ?? 0, need: m.need })
+            : '';
         const sub = [placed, held].filter(Boolean).join(' · ');
         const count = S.status
           ? done
