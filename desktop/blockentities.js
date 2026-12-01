@@ -144,7 +144,7 @@ export function segments(line, json = false) {
       // Old "§" codes inside the text set the color or a style; §r goes back to the text's own style. A lone § at the
       // end is dropped, as the game drops it.
       let st = style;
-      for (let part of c.replace(/§$/u, '').split(/(§.)/u)) {
+      for (let part of c.slice(0, 1024).replace(/§$/u, '').split(/(§.)/u)) {
         const code = /^§(.)$/u.exec(part)?.[1]?.toLowerCase();
         if (code !== undefined) {
           st = code === 'r' ? style : (CODES[code]?.(st) ?? st);

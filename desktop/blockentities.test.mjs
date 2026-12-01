@@ -28,6 +28,10 @@ test("an untrusted file can't break or fill the view: odd colors, long lines, a 
   assert.equal(blockEntityOf({ x: 0, y: 0, z: 0, patterns: [{ pattern: 'cross', color: 'constructor' }] }).layers[0][2], 0xf9fffe);
   assert.deepEqual(segments('ab§'), [['ab', -1, 0]]);
   assert.equal(segments('x'.repeat(5000))[0][0].length, 96);
+  const long = { front_text: { messages: Array(4).fill('x'.repeat(65_000)) } };
+  const t = performance.now();
+  for (let i = 0; i < 4096; i++) blockEntityOf({ x: 0, y: 0, z: 0, ...long });
+  assert.ok(performance.now() - t < 1000, 'a file of long sign lines reads in under a second');
   assert.equal(segments('§lx§ry'.repeat(500)).reduce((n, [t]) => n + t.length, 0), 96);
   const read = blockEntityReader();
   const sign = { x: 0, y: 0, z: 0, front_text: { messages: ['Hi', '', '', ''] } };
