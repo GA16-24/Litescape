@@ -77,11 +77,12 @@ final class Special {
 		return nx < 0 ? 4 : 5;
 	}
 
-	/** Keeps the position and UV of each vertex ModelPart.render emits; the methods each Minecraft line adds are no-ops. */
+	/** Keeps the position and UV of each vertex ModelPart.render emits; the rest are no-ops. */
 	private static final class Capture implements VertexConsumer {
 		float[] v = new float[400];
 		int n;
 
+		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			if (n + 5 > v.length) v = java.util.Arrays.copyOf(v, v.length * 2);
 			v[n++] = x;
@@ -91,38 +92,50 @@ final class Special {
 			return this;
 		}
 
+		@Override
 		public VertexConsumer setUv(float u, float w) {
 			v[n - 2] = u;
 			v[n - 1] = w;
 			return this;
 		}
 
+		@Override
 		public VertexConsumer setColor(int r, int g, int b, int a) {
 			return this;
 		}
 
+		@Override
 		public VertexConsumer setColor(int argb) {
 			return this;
 		}
 
+		@Override
 		public VertexConsumer setUv1(int u, int w) {
 			return this;
 		}
 
+		@Override
 		public VertexConsumer setUv2(int u, int w) {
 			return this;
 		}
 
+		//? if >=26.3 {
+		@Override
 		public VertexConsumer setUv3(float u, float w) {
 			return this;
 		}
+		//?}
 
+		@Override
 		public VertexConsumer setNormal(float x, float y, float z) {
 			return this;
 		}
 
+		//? if >=1.21.11 {
+		@Override
 		public VertexConsumer setLineWidth(float width) {
 			return this;
 		}
+		//?}
 	}
 }
