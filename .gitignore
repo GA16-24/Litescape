@@ -2,6 +2,7 @@
 
 .gradle/
 build/
+versions/*/logs/
 out/
 classes/
 

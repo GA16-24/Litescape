@@ -684,9 +684,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
-    // Textures only block-entity layers use (banner patterns), sized from their images.
+    // Textures only block-entity layers use (banner patterns, sherds), sized from their images. One that doesn't load
+    // is left out, so its layer is skipped rather than drawn as the missing-texture pattern.
     for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
-      data.tex.push({ id, w: img?.width || 16, h: img?.height || 16 });
+      if (img) data.tex.push({ id, w: img.width, h: img.height });
     const atlas = await buildAtlas(data.tex);
     const font = data.signs ? await loadImage('minecraft:font/ascii') : null;
     if (S.loadingKey !== token) return;

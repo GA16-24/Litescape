@@ -197,12 +197,13 @@ final class Models {
 		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
 		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
 		*///?}
-		// Where each part's quads sit, [[first, count], ...] by part number (parts come in order), for layers drawn over them.
+		// Where each part's quads sit, [[first, count], ...] by part number (each part's quads together), for layers drawn over them.
 		List<int[]> sections = new ArrayList<>();
 		for (Special.Quad q : Special.quads(state, quads.isEmpty())) {
 			if (q.part() >= 0) {
-				if (sections.size() <= q.part()) sections.add(new int[] {quads.size(), 0});
-				sections.get(q.part())[1]++;
+				while (sections.size() <= q.part()) sections.add(new int[] {0, 0});
+				int[] at = sections.get(q.part());
+				if (at[1]++ == 0) at[0] = quads.size();
 			}
 			quads.add(entityQuad(q));
 		}

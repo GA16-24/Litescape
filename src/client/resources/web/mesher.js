@@ -168,6 +168,17 @@ function build(o) {
     return !!ne && (ne.opaque || (np === p && e.selfCull));
   };
 
+  const quadsOf = (q, i, x, y, z, e, p, gi, tintS) => {
+    for (let off = 0; off < q.length; off += 25) {
+      const cull = q[off + 1];
+      if (cull >= 0 && occludes(i, cull, x, y, z, e, p, gi)) continue;
+      const G = gi === 2 ? groups[2] : q[off + 3] === 2 ? groups[1] : groups[0];
+      (iris ? irisColor : shadeColor)(q[off + 2], q[off + 4], tintS, col);
+      if (e.t && o.terrain === 'faded') fade(col);
+      emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, i, e);
+    }
+  };
+
   const fluidQuad = new Float32Array(25);
   for (let i = 0; i < n; i++) {
     const gi = vis[i];
@@ -179,16 +190,9 @@ function build(o) {
       y = (i / layer) | 0;
     const s = st ? st[i] : 0;
     const tintS = STATUS_TINT[s];
-    // The block's own quads, then the layers its block entity adds over them (banner patterns), never culled.
-    for (const q of V.extra?.has(i) ? [e.q, V.extra.get(i)] : [e.q])
-      for (let off = 0; off < q.length; off += 25) {
-        const cull = q[off + 1];
-        if (cull >= 0 && occludes(i, cull, x, y, z, e, p, gi)) continue;
-        const G = gi === 2 ? groups[2] : q[off + 3] === 2 ? groups[1] : groups[0];
-        (iris ? irisColor : shadeColor)(q[off + 2], q[off + 4], tintS, col);
-        if (e.t && o.terrain === 'faded') fade(col);
-        emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, i, e);
-      }
+    quadsOf(e.q, i, x, y, z, e, p, gi, tintS);
+    // The layers its block entity adds over them (banner patterns, sherds), which are never culled.
+    if (V.extra?.has(i)) quadsOf(V.extra.get(i), i, x, y, z, e, p, gi, tintS);
     const f = e.f;
     if (f) {
       const above = y + 1 < sy ? pal[blocks[i + layer]] : null;
