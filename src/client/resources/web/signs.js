@@ -123,7 +123,7 @@ function paintSide(side, w, line, adv, tinted) {
 
 /**
  * The view's sign text on one canvas. Returns { canvas, slots } where slots maps a block index to its front's and back's
- * [u0, v0, u1, v1] (v from the canvas top) or null each, or null when the view has no signs with text.
+ * [u0, v0, u1, v1 (v from the canvas top), glows] or null each, or null when the view has no signs with text.
  */
 export function signAtlas(data, sheet) {
   if (!data.signs) return null;
@@ -166,11 +166,12 @@ export function signAtlas(data, sheet) {
   const g = canvas.getContext('2d');
   for (const [px, py, c] of pages) g.drawImage(c, px, py);
   const slots = new Map();
-  for (const [i, k, key] of wanted) {
+  for (const [i, k, key, side] of wanted) {
     const r = painted.get(key);
     if (!r) continue;
     if (!slots.has(i)) slots.set(i, [null, null]);
-    slots.get(i)[k] = [r[0] / WIDTH, r[1] / canvas.height, (r[0] + r[2]) / WIDTH, (r[1] + r[3]) / canvas.height];
+    const glow = side[1] >= 0; // it has an outline
+    slots.get(i)[k] = [r[0] / WIDTH, r[1] / canvas.height, (r[0] + r[2]) / WIDTH, (r[1] + r[3]) / canvas.height, glow];
   }
   return { canvas, slots };
 }
@@ -186,10 +187,10 @@ export function signQuads(data, slots, tex) {
     const q = [];
     sides.forEach((r, side) => {
       if (!r) return;
-      const [u0, v0, u1, v1] = r;
-      // Cutout, never culled, and shaded as facing up so the text keeps its color. Corners run top left, bottom left,
-      // bottom right, top right, matching the slot's corners (v from the canvas top, as the atlas counts it).
-      q.push(tex, -1, -1, 1, 1);
+      const [u0, v0, u1, v1, glow] = r;
+      // Cutout, never culled (-2 also glows in shader packs, mesher.js), shaded as facing up so it keeps its color.
+      // Corners run top left, bottom left, bottom right, top right, as the slot's (v from the canvas top, like the atlas).
+      q.push(tex, glow ? -2 : -1, -1, 1, 1);
       const uv = [u0, v0, u0, v1, u1, v1, u1, v0];
       for (let k = 0; k < 4; k++)
         q.push(...c.slice(side * 12 + k * 3, side * 12 + k * 3 + 3), uv[k * 2], uv[k * 2 + 1]);

@@ -16,7 +16,7 @@ test('sign text quads, in the palette format, on each side of each sign with tex
       2,
       [
         [0.5, 0, 1, 0.25],
-        [0, 0.25, 0.5, 0.5],
+        [0, 0.25, 0.5, 0.5, true],
       ],
     ],
   ]);
@@ -27,8 +27,9 @@ test('sign text quads, in the palette format, on each side of each sign with tex
     [...q.get(1)].map((v) => +v.toFixed(3)),
     [7, -1, -1, 1, 1, 0.1, 0.9, 0.5, 0, 0, 0.1, 0.6, 0.5, 0, 0.25, 0.9, 0.6, 0.5, 0.5, 0.25, 0.9, 0.9, 0.5, 0.5, 0],
   );
-  // Both sides of the second sign, the back on its own rectangle and slot.
+  // Both sides of the second sign, the back on its own rectangle and slot, and glowing (cull face -2).
   assert.equal(q.get(2).length, 50);
+  assert.deepEqual([q.get(2)[1], q.get(2)[26]], [-1, -2]);
   assert.deepEqual(
     [...q.get(2).slice(30, 35)].map((v) => +v.toFixed(3)),
     [0.9, 0.9, 0.4, 0, 0.25],
