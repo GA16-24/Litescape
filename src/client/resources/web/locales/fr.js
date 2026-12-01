@@ -748,4 +748,8 @@ export default {
   'Showing the first of {n}': 'Affiche la première sur {n}',
   'Filter {n} files': { one: 'Filtrer {n} fichier', other: 'Filtrer {n} fichiers' },
   'No matching files': 'Aucun fichier correspondant',
+  'Hide what I have': 'Masquer ce que j’ai',
+  'have {have}, need {need}': 'j’en ai {have}, il en faut {need}',
+  'Gathered: {name}': 'Récolté : {name}',
+  Gathered: 'Récolté',
 };

@@ -731,4 +731,8 @@ export default {
   'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
   'Filter {n} files': { other: '파일 {n}개 필터' },
   'No matching files': '일치하는 파일 없음',
+  'Hide what I have': '가진 것 숨기기',
+  'have {have}, need {need}': '보유 {have}, 필요 {need}',
+  'Gathered: {name}': '모았음: {name}',
+  Gathered: '모았음',
 };

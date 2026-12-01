@@ -118,6 +118,7 @@ const S = {
   iso: -1,
   hl: -1,
   matQuery: '',
+  hideGot: false,
   fileQuery: '', // the Schematic files filter
   pct: new Map(), // view key -> last known build %
   busy: new Set(), // share/unshare in flight
@@ -633,7 +634,7 @@ function prepare(data, atlas, refit) {
     const [ids, list] = e.t ? [tmids, data.tmats] : [mids, data.mats];
     if (!ids.has(e.n)) {
       ids.set(e.n, list.length);
-      list.push({ n: e.n, name: pretty(e.n), pal: [], icon: null });
+      list.push({ n: e.n, item: e.i || e.n, name: pretty(e.n), pal: [], icon: null });
     }
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
@@ -1166,7 +1167,9 @@ async function pollState() {
       for (const sh of a.shared || []) sh.manage = false;
       if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
+    const invChanged = JSON.stringify(a.inv) !== JSON.stringify(S.api?.inv);
     S.api = a;
+    if (invChanged && S.data && !pressing()) renderInspector();
     for (const sh of a.shared || []) if (S.answering.get(sh.id) === sh.answer) S.answering.delete(sh.id); // the server has it now
     S.connected = true;
     if (!wasConnected && S.data) remesh();
@@ -2110,18 +2113,29 @@ function renderInspector() {
   if (shared) h += contributorsHtml(shared, a.player);
 
   const q = S.matQuery.toLowerCase();
+  const inv = S.api?.inv; // only from the game this page runs in, never in a shared or exported copy
+  const ticks = gathered();
   const mats = data.mats
     .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)))
-    .sort((x, y) => (S.status ? y.total - y.ok - (x.total - x.ok) : 0) || y.total - x.total);
+    .map((m) => {
+      m.left = m.total - m.ok;
+      m.need = Math.max(0, m.left - (inv?.[m.item] ?? 0));
+      m.got = ticks.has(m.n) || m.need === 0;
+      return m;
+    })
+    .filter((m) => !S.hideGot || !m.got)
+    .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Materials')}</h3><button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button></div>
-    <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length })}" value="${esc(S.matQuery)}"></div>
+    <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length })}" value="${esc(S.matQuery)}"><label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label></div>
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
         const idx = data.mats.indexOf(m);
-        const left = m.total - m.ok;
+        const left = m.left;
         const done = S.status && left === 0;
-        const sub = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
+        const placed = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
+        const held = inv && !done ? t('have {have}, need {need}', { have: inv[m.item] ?? 0, need: m.need }) : '';
+        const sub = [placed, held].filter(Boolean).join(' · ');
         const count = S.status
           ? done
             ? `<span class="m-done">${ICON.check}</span>`
@@ -2129,7 +2143,7 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<button type="button" class="mat${done ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button></div>`;
       })
       .join(
         '',
@@ -2142,6 +2156,10 @@ function renderInspector() {
     ? [document.activeElement.id, document.activeElement.selectionStart]
     : null;
   const farmFocus = farmFocusOf(document.activeElement);
+  const tick = document.activeElement?.dataset?.tick;
+  const tickFocus = tick
+    ? `[data-tick="${CSS.escape(tick)}"]`
+    : document.activeElement?.id === 'mat-hide' && '#mat-hide';
   const walkFocus = /^walk-(prev|next|done)$/.test(document.activeElement?.id) && document.activeElement.id;
   if (h !== lastInspector) {
     el.innerHTML = lastInspector = h;
@@ -2166,6 +2184,7 @@ function renderInspector() {
     $(atFocus[0]).setSelectionRange(atFocus[1], atFocus[1]);
   }
   if (farmFocus && document.activeElement === document.body) el.querySelector(farmFocus)?.focus();
+  if (tickFocus && document.activeElement === document.body) el.querySelector(tickFocus)?.focus();
   // Next re-renders its own button; once the last problem is fixed, the message takes the focus
   if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
   const f = $('mat-filter');
@@ -3481,6 +3500,11 @@ $('inspector').addEventListener('mousedown', (e) => {
 });
 $('inspector').addEventListener('change', (e) => {
   if (e.target.id === 'link-pick') S.linkPick = e.target.value;
+  if (e.target.dataset.tick) return setGathered(e.target.dataset.tick, e.target.checked);
+  if (e.target.id === 'mat-hide') {
+    S.hideGot = e.target.checked;
+    return renderInspector();
+  }
   if (e.target.id === 'farm-dim') {
     S.farmDim = e.target.value;
     S.farmBiome = `minecraft:${BIOMES[S.farmDim][0]}`;
@@ -3697,6 +3721,22 @@ async function unshare(sharedId, placementId) {
   } catch (err) {
     toast(t("Couldn't stop sharing"), err.message, { error: true });
   }
+}
+
+/** Materials ticked off as gathered, per schematic, in this browser only. */
+const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
+function gathered() {
+  return new Set(JSON.parse(localStorage.getItem('litweb.gathered') || '{}')[gatheredKey()]);
+}
+function setGathered(n, on) {
+  const all = JSON.parse(localStorage.getItem('litweb.gathered') || '{}');
+  const set = new Set(all[gatheredKey()]);
+  if (on) set.add(n);
+  else set.delete(n);
+  all[gatheredKey()] = [...set];
+  if (!set.size) delete all[gatheredKey()];
+  localStorage.setItem('litweb.gathered', JSON.stringify(all));
+  renderInspector();
 }
 
 function copyMaterials() {

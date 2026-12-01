@@ -735,4 +735,8 @@ export default {
   'Showing the first of {n}': '{n} 個のうち最初のものを表示',
   'Filter {n} files': '{n}個のファイルを絞り込み',
   'No matching files': '一致するファイルはありません',
+  'Hide what I have': '持っている物を隠す',
+  'have {have}, need {need}': '所持 {have}・不足 {need}',
+  'Gathered: {name}': '集めた: {name}',
+  Gathered: '集めた',
 };

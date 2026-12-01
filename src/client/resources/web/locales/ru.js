@@ -793,4 +793,8 @@ export default {
     other: 'Поиск среди {n} файла',
   },
   'No matching files': 'Нет подходящих файлов',
+  'Hide what I have': 'Скрыть то, что есть',
+  'have {have}, need {need}': 'есть {have}, нужно {need}',
+  'Gathered: {name}': 'Собрано: {name}',
+  Gathered: 'Собрано',
 };

@@ -129,6 +129,12 @@ public class EndToEndTest implements FabricClientGameTest {
 				//?} else
 				//sp.getServer().runCommand("gamerule randomTickSpeed 0");
 				buildCottage(sp.getServer());
+				// Held items for the materials list: main inventory, offhand, and a carried shulker box with a sponge only it holds.
+				sp.getServer().runCommand("give @a oak_planks 40");
+				sp.getServer().runCommand("give @a lantern 4");
+				sp.getServer().runCommand("item replace entity @a weapon.offhand with torch 3");
+				sp.getServer().runCommand("give @a shulker_box[container=[{slot:0,item:{id:\"minecraft:glass\",count:64}},"
+					+ "{slot:1,item:{id:\"minecraft:redstone\",count:5}},{slot:2,item:{id:\"minecraft:sponge\",count:1}}]]");
 				ctx.waitTicks(20);
 
 				ctx.runOnClient(mc -> {
@@ -143,6 +149,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(state.getAsJsonObject("selection").get("name").getAsString().equals("Cottage"), "selection name");
 				check(state.get("serverMod").getAsBoolean(), "integrated server runs the mod");
 				check(state.get("version").getAsString().matches("\\d+\\.\\d+\\.\\d+\\+.+"), "mod version like the jar name: " + state.get("version"));
+				JsonObject inv = state.getAsJsonObject("inv");
+				check(inv.get("minecraft:oak_planks").getAsInt() == 40 && inv.get("minecraft:torch").getAsInt() == 3 && inv.get("minecraft:glass").getAsInt() == 64
+					&& inv.get("minecraft:sponge").getAsInt() == 1 && inv.get("minecraft:shulker_box").getAsInt() == 1, "the player's items, shulker box contents included: " + inv);
 
 				JsonObject sel = json(save("view-selection.json", call(ctx, "GET", "/api/view?type=selection")));
 				check(sel.getAsJsonArray("size").toString().equals("[20,14,19]"), "selection size " + sel.get("size"));
@@ -154,6 +163,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(block(sel, "minecraft:light_blue_stained_glass").getAsJsonArray("q").get(0).getAsJsonArray().get(3).getAsInt() == 2
 					&& block(sel, "minecraft:water").getAsJsonObject("f").get("l").getAsInt() == 2
 					&& block(sel, "minecraft:poppy").getAsJsonArray("q").get(0).getAsJsonArray().get(3).getAsInt() == 1, "render layers in the palette");
+				check(block(sel, "minecraft:wall_torch").get("i").getAsString().equals("minecraft:torch") && !block(sel, "minecraft:oak_planks").has("i"),
+					"the palette names the item a block is placed from");
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());
@@ -207,6 +218,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(sv.getAsJsonArray("size").toString().equals("[36,23,35]"), "view with surroundings " + sv.get("size"));
 				check(sv.getAsJsonArray("inner").toString().equals("[8,1,8,20,14,19]"), "schematic inside its surroundings " + sv.get("inner"));
 				check(sv.get("terrainFrom").getAsInt() > 1, "surroundings palette follows the schematic's");
+				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
+					"the inventory never reaches the server's shared copy");
 				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("Redstone Dust"), "hopper contents travel with the share");
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.
@@ -875,7 +888,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			&& set.contains("\nlocation: /\r"), "pairing sets an HttpOnly, SameSite=Strict cookie and drops the secret from the link");
 		// A paired device reads.
 		Raw state = raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie);
-		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean(), "a paired device reads the state, marked as a phone");
+		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean() && json(state.body).has("inv"), "a paired device reads the state, the owner's inventory too, marked as a phone");
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.

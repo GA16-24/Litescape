@@ -747,4 +747,8 @@ export default {
   'Showing the first of {n}': 'Die erste von {n} wird gezeigt',
   'Filter {n} files': { one: '{n} Datei filtern', other: '{n} Dateien filtern' },
   'No matching files': 'Keine passenden Dateien',
+  'Hide what I have': 'Ausblenden, was ich habe',
+  'have {have}, need {need}': '{have} da, {need} fehlen',
+  'Gathered: {name}': 'Gesammelt: {name}',
+  Gathered: 'Gesammelt',
 };

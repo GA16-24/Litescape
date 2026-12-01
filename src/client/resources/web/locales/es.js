@@ -745,4 +745,8 @@ export default {
   'Showing the first of {n}': 'Se muestra la primera de {n}',
   'Filter {n} files': { one: 'Filtrar {n} archivo', other: 'Filtrar {n} archivos' },
   'No matching files': 'Ningún archivo coincide',
+  'Hide what I have': 'Ocultar lo que tengo',
+  'have {have}, need {need}': 'tengo {have}, faltan {need}',
+  'Gathered: {name}': 'Reunido: {name}',
+  Gathered: 'Reunido',
 };

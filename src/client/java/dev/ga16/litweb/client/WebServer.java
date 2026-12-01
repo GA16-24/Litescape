@@ -35,9 +35,12 @@ import java.util.zip.InflaterInputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import org.jspecify.annotations.Nullable;
 
@@ -242,6 +245,17 @@ final class WebServer {
 		}
 	}
 
+	private static void count(ItemStack s, JsonObject inv) {
+		if (s.isEmpty()) return;
+		String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+		inv.addProperty(id, (inv.has(id) ? inv.get(id).getAsInt() : 0) + s.getCount());
+		var box = s.get(DataComponents.CONTAINER);
+		//? if >=26.1 {
+		if (box != null) box.nonEmptyItemCopyStream().forEach(in -> count(in, inv));
+		//?} else
+		//if (box != null) box.nonEmptyStream().forEach(in -> count(in, inv));
+	}
+
 	private static JsonObject state() {
 		JsonObject o = new JsonObject();
 		ClientLevel level = mc.level;
@@ -277,6 +291,11 @@ final class WebServer {
 		o.add("online", online);
 		String uuid = mc.player.getStringUUID();
 		o.addProperty("player", mc.player.getName().getString());
+		// The player's own items; only this computer and its paired phone see them, never the server.
+		JsonObject inv = new JsonObject();
+		var items = mc.player.getInventory();
+		for (int i = 0; i < items.getContainerSize(); i++) count(items.getItem(i), inv);
+		o.add("inv", inv);
 		o.addProperty("dim", level.dimension().identifier().toString());
 		o.addProperty("serverMod", Bridge.serverMod());
 		o.addProperty("listed", Bridge.listed); // the page's notifications take the first real list as already known

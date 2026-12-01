@@ -716,4 +716,8 @@ export default {
   'Showing the first of {n}': '顯示 {n} 個中的第一個',
   'Filter {n} files': '篩選 {n} 個檔案',
   'No matching files': '沒有符合的檔案',
+  'Hide what I have': '隱藏已有的',
+  'have {have}, need {need}': '已有 {have}，還需 {need}',
+  'Gathered: {name}': '已收集：{name}',
+  Gathered: '已收集',
 };

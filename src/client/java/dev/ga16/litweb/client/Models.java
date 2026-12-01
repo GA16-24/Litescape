@@ -137,7 +137,10 @@ final class Models {
 
 	JsonObject block(BlockState state) {
 		JsonObject o = new JsonObject();
-		o.addProperty("n", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+		String n = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+		o.addProperty("n", n);
+		String item = BuiltInRegistries.ITEM.getKey(state.getBlock().asItem()).toString();
+		if (!item.equals(n)) o.addProperty("i", item); // wall_torch is placed from a torch, redstone_wire from redstone
 		StringBuilder props = new StringBuilder();
 		for (Property<?> p : state.getProperties()) {
 			if (!props.isEmpty()) props.append(',');
