@@ -4070,7 +4070,28 @@ canvas.addEventListener('pointerup', (e) => {
   if (block && !block.t) isolate(block.mid);
   else if (S.iso >= 0) isolate(S.iso); // empty space or the surroundings: show everything again
 });
-canvas.addEventListener('wheel', hideHint, { passive: true });
+// The wheel zooms towards the block under the pointer, with the pivot at its depth so the zoom can't pass through it.
+// Over empty sky it zooms towards the middle as before; this runs before OrbitControls' own wheel listener.
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    const hit = voxelAt(e);
+    controls.zoomToCursor = !!hit;
+    if (!hit) return;
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    const depth = new THREE.Vector3(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5).sub(camera.position).dot(fwd);
+    controls.target.copy(camera.position).addScaledVector(fwd, Math.max(depth, 0.05));
+  },
+  { capture: true, passive: true },
+);
+canvas.addEventListener(
+  'wheel',
+  () => {
+    hideHint();
+    controls.zoomToCursor = false; // touch pinch keeps zooming towards the middle
+  },
+  { passive: true },
+);
 
 function voxelAt(e) {
   if (!S.data || !S.vis) return null;
