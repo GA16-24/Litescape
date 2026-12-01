@@ -168,7 +168,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const t = table();
         if (!t) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
         const s = readSchematic(file.path);
-        return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified });
+        // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
+        const palettes = s.palettes > 1 ? s.palettes : undefined;
+        return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified, palettes });
       }
       case '/api/farm':
         return post ? startFarm(q) : json(farmStatus());
@@ -182,7 +184,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (!post) return json({ error: 'Use POST' }, 405);
         const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
           title: t('Open a schematic'),
-          filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem'] }],
+          filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
           properties: ['openFile'],
         });
         return json({ id: canceled ? undefined : openFiles(filePaths, false) });
@@ -279,7 +281,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     for (const p of new Set(paths)) {
       try {
         if (!SCHEMATIC.test(p))
-          throw new Error(t('Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.'));
+          throw new Error(
+            t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'),
+          );
         readSchematic(p);
         ok.push(p);
       } catch (e) {

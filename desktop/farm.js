@@ -30,7 +30,7 @@ export function blockTable(dir) {
 }
 
 /** The schematic files the app opens. */
-export const SCHEMATIC = /\.(litematic|schem)$/i;
+export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 
 /**
  * Every schematic file under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of

@@ -713,4 +713,6 @@ export default {
   'Web page saved': '网页已保存',
   'Export as web page': '导出为网页',
   'Save file': '保存文件',
+  Palettes: '调色板',
+  'Showing the first of {n}': '显示 {n} 个中的第一个',
 };

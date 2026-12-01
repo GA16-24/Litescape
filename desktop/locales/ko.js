@@ -162,8 +162,8 @@ export default {
     'Litescape가 이 파일을 읽을 수 없습니다. 파일이 아직 있는지, 열 권한이 있는지 확인하세요.',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
-  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
-    'Litescape는 Litematica(.litematic)와 WorldEdit(.schem) 설계도를 엽니다.',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape는 Litematica(.litematic), WorldEdit(.schem), 구조물(.nbt) 설계도를 엽니다.',
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
   "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

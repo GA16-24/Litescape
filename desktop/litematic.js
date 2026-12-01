@@ -1,5 +1,6 @@
-// Reads schematic files, all gzipped NBT: Litematica's .litematic (regions of packed block states) and WorldEdit's
-// Sponge .schem, versions 2 and 3 (a palette of block state strings and varint-packed block data).
+// Reads schematic files, all gzipped NBT: Litematica's .litematic (regions of packed block states), WorldEdit's
+// Sponge .schem, versions 2 and 3 (a palette of block state strings and varint-packed block data), and vanilla
+// structure .nbt from structure blocks, datapacks and Create (a palette and a list of blocks with positions).
 // Every file is untrusted: it may come from a download, so nothing in it is believed before it's checked.
 
 import fs from 'node:fs';
@@ -27,10 +28,12 @@ const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
 /**
  * Parses gzipped NBT into plain values: compounds become objects, lists arrays, longs BigInts and long arrays
- * BigInt64Arrays. A list or int array field named in `skipped` is checked but left out. Throws DAMAGED for
- * anything malformed or truncated and TOO_LARGE past the caps above.
+ * BigInt64Arrays. A list or int array field named in `skipped` is checked but left out. A list field of the root
+ * named in `streamed` is handed over one element at a time instead: streamed[name](length, type) returns a function
+ * that gets each element, which is let go once handed over. Throws DAMAGED for anything malformed or truncated and
+ * TOO_LARGE past the caps above, or the error a streamed function throws if it's TOO_MANY_BLOCKS.
  */
-export function readNbt(gz, skipped = new Set()) {
+export function readNbt(gz, skipped = new Set(), streamed = {}) {
   if (gz.length > MAX_FILE) throw new Error(TOO_LARGE);
   let b;
   try {
@@ -96,6 +99,11 @@ export function readNbt(gz, skipped = new Set()) {
           const o = Object.create(null); // so a "__proto__" tag is a field like any other, and compound() can tell
           for (let t = read(1); t !== 0; t = read(1)) {
             const k = str();
+            if (depth === 1 && t === 9 && Object.hasOwn(streamed, k)) {
+              room(1, t, false);
+              stream(streamed[k]);
+              continue;
+            }
             // Only lists and int arrays, which is what the skipped fields are: a region (a compound named by the
             // player) or a block property (a string) may share a name with one.
             const skip = (t === 9 || t === 11) && skipped.has(k);
@@ -120,6 +128,20 @@ export function readNbt(gz, skipped = new Set()) {
       default:
         throw new Error(DAMAGED);
     }
+  };
+  /** Reads a list into start(length, type)'s function, one element at a time; each counts against the cap alone. */
+  const stream = (start) => {
+    const t = read(1);
+    const n = read(3);
+    room(n, t, false);
+    const each = start(n, t);
+    nested(() => {
+      for (let i = 0; i < n; i++) {
+        const kept = tags;
+        each(read(t));
+        tags = kept;
+      }
+    });
   };
   /** Moves past a tag of `type`, checking it the way read() does, without keeping anything. */
   const pass = (type) => {
@@ -158,7 +180,7 @@ export function readNbt(gz, skipped = new Set()) {
     str(); // the root's name
     return read(10);
   } catch (e) {
-    throw e.message === TOO_LARGE ? e : new Error(DAMAGED, { cause: e });
+    throw e.message === TOO_LARGE || e.message === TOO_MANY_BLOCKS ? e : new Error(DAMAGED, { cause: e });
   }
 }
 
@@ -181,8 +203,7 @@ export function readSchematic(file) {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw new Error(DAMAGED);
     if (st.size > MAX_FILE) throw new Error(TOO_LARGE);
-    const root = readNbt(fs.readFileSync(fd), SKIP);
-    return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
+    return parse(fs.readFileSync(fd));
   } finally {
     fs.closeSync(fd);
   }
@@ -202,6 +223,7 @@ export function stateKey(s) {
 
 // What a schematic holds besides its blocks: often most of a storage build's tags, none of which the app uses.
 const SKIP = new Set([
+  'entities',
   'BlockEntities',
   'TileEntities',
   'Entities',
@@ -373,4 +395,68 @@ function spongeOf(root) {
     blocks[n] = ids[v];
   }
   return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks };
+}
+
+/** Any of the three formats, told apart by what's inside rather than the file's name. */
+function parse(gz) {
+  const list = structureBlocks();
+  const root = readNbt(gz, SKIP, { blocks: list.start });
+  if (Array.isArray(root.size)) return structureOf(root, list);
+  return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
+}
+
+export const readStructure = (gz) => {
+  const list = structureBlocks();
+  return structureOf(readNbt(gz, SKIP, { blocks: list.start }), list);
+};
+
+/**
+ * A structure file's blocks list, kept as x, y, z and palette index per entry rather than one object each, so a
+ * Create schematic of millions of blocks fits. Vanilla writes the fields in hash order, so the list may come before
+ * the size and palette it refers to.
+ */
+function structureBlocks() {
+  const list = { raw: new Int32Array(0), count: 0 };
+  list.start = (n, t) => {
+    // Each block is listed once, so more entries than the viewer can draw is too many.
+    if (n > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+    if (n && t !== 10) throw new Error(DAMAGED);
+    list.raw = new Int32Array(n * 4);
+    list.count = 0;
+    return (b) => {
+      const { pos, state } = b;
+      if (!Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isInteger) || !Number.isInteger(state))
+        throw new Error(DAMAGED);
+      list.raw.set(pos, list.count * 4);
+      list.raw[list.count * 4 + 3] = state;
+      list.count++;
+    };
+  };
+  return list;
+}
+
+/**
+ * A vanilla structure file as readLitematic returns one, plus `palettes`: how many palettes it has. Some (shipwrecks,
+ * for example) carry several, one per variant, under `palettes`; the first is drawn. Positions the list leaves out
+ * are structure void, which places nothing, so they stay air.
+ */
+function structureOf(root, { raw, count }) {
+  const size = root.size;
+  if (size.length !== 3 || !size.every((v) => Number.isInteger(v) && v >= 1)) throw new Error(DAMAGED);
+  const [sx, sy, sz] = size;
+  const total = sx * sy * sz;
+  if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+  const palettes = Array.isArray(root.palettes) ? root.palettes : [root.palette];
+  const first = palettes[0];
+  if (!Array.isArray(first) || !first.every(isState)) throw new Error(DAMAGED);
+  const { palette, add } = paletteBuilder();
+  const ids = first.map(add);
+  const blocks = new Uint16Array(total);
+  for (let i = 0; i < count * 4; i += 4) {
+    const [x, y, z, state] = raw.subarray(i, i + 4);
+    if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz || state < 0 || state >= ids.length)
+      throw new Error(DAMAGED);
+    blocks[(y * sz + z) * sx + x] = ids[state];
+  }
+  return { ...metadata(undefined, root.DataVersion), size, palette, blocks, palettes: palettes.length };
 }

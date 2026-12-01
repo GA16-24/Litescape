@@ -743,4 +743,6 @@ export default {
   'Web page saved': 'Webseite gespeichert',
   'Export as web page': 'Als Webseite exportieren',
   'Save file': 'Datei speichern',
+  Palettes: 'Paletten',
+  'Showing the first of {n}': 'Die erste von {n} wird gezeigt',
 };

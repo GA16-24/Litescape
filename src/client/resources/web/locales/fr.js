@@ -744,4 +744,6 @@ export default {
   'Web page saved': 'Page web enregistrée',
   'Export as web page': 'Exporter en page web',
   'Save file': 'Enregistrer le fichier',
+  Palettes: 'Palettes',
+  'Showing the first of {n}': 'Affiche la première sur {n}',
 };

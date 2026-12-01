@@ -727,4 +727,6 @@ export default {
   'Web page saved': '웹 페이지를 저장했습니다',
   'Export as web page': '웹 페이지로 내보내기',
   'Save file': '파일 저장',
+  Palettes: '팔레트',
+  'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
 };

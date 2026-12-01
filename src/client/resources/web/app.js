@@ -2090,6 +2090,7 @@ function renderInspector() {
     facts.push([t('Shared'), new Date(sh.updated).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })]);
   } else if (!a.app) facts.push([t('Dimension'), a.dim.replace('minecraft:', '')]); // selections and placements are in the player's
   if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(pretty).join(', ')]);
+  if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
   if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);

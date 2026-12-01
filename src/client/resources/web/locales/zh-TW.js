@@ -712,4 +712,6 @@ export default {
   'Web page saved': '網頁已儲存',
   'Export as web page': '匯出為網頁',
   'Save file': '儲存檔案',
+  Palettes: '調色盤',
+  'Showing the first of {n}': '顯示 {n} 個中的第一個',
 };

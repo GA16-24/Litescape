@@ -75,6 +75,14 @@
         "mimeType": "application/x-sponge-schematic",
         "role": "Viewer",
         "rank": "Alternate"
+      },
+      {
+        "ext": "nbt",
+        "name": "Minecraft structure",
+        "description": "Minecraft structure",
+        "mimeType": "application/x-minecraft-structure",
+        "role": "Viewer",
+        "rank": "Alternate"
       }
     ],
     "protocols": [

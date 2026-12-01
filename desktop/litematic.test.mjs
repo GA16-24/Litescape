@@ -12,6 +12,7 @@ import {
   readNbt,
   readSchematic,
   readSponge,
+  readStructure,
   stateKey,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
@@ -436,6 +437,99 @@ test('readSchematic tells a Sponge file from a Litematica one by what is inside,
       }),
     );
     assert.deepEqual(readSchematic(file).size, [1, 2, 1]);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+/** A vanilla structure: blocks listed first, as the game's hash order often writes them. */
+const structure = (over) => {
+  const root = {
+    blocks: [
+      { pos: [0, 0, 0], state: 1 },
+      { pos: [2, 0, 0], state: 2, nbt: { id: 'minecraft:chest', Items: [] } },
+      { pos: [1, 1, 0], state: 1 },
+    ],
+    entities: [{ pos: [0, 1, 0], nbt: { id: 'minecraft:pig' } }],
+    size: [3, 2, 1],
+    palette: [
+      { Name: 'minecraft:air' },
+      { Name: 'minecraft:stone' },
+      { Name: 'minecraft:chest', Properties: { facing: 'north', type: 'single', waterlogged: 'false' } },
+    ],
+    DataVersion: 3953,
+    ...over,
+  };
+  for (const k in root) if (root[k] === undefined) delete root[k]; // a field the test leaves out
+  return nbt(root);
+};
+
+test('reads vanilla structure files; positions the list leaves out are structure void and stay empty', () => {
+  const s = readStructure(structure({}));
+  assert.deepEqual([s.size, s.dataVersion, s.palettes, s.name], [[3, 2, 1], 3953, 1, '']);
+  const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 1 + z) * 3 + x]]);
+  assert.equal(at(0, 0, 0), 'minecraft:stone');
+  assert.equal(at(1, 0, 0), 'minecraft:air'); // not listed: structure void
+  assert.equal(at(2, 0, 0), 'minecraft:chest[facing=north,type=single,waterlogged=false]');
+  assert.equal(at(1, 1, 0), 'minecraft:stone');
+});
+
+test('a structure with several palettes draws the first and says how many there are', () => {
+  const variants = [
+    [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }, { Name: 'minecraft:chest' }],
+    [{ Name: 'minecraft:air' }, { Name: 'minecraft:spruce_planks' }, { Name: 'minecraft:chest' }],
+  ];
+  const s = readStructure(structure({ palette: undefined, palettes: variants }));
+  assert.equal(s.palettes, 2);
+  assert.equal(stateKey(s.palette[s.blocks[0]]), 'minecraft:oak_planks');
+});
+
+test('a structure with Create-sized block lists reads without keeping an object per block', () => {
+  // 400,000 blocks would be over 2 million values kept as objects; streamed, each counts alone.
+  const [sx, sy, sz] = [100, 40, 100];
+  const blocks = [];
+  for (let y = 0; y < sy; y++)
+    for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) blocks.push({ pos: [x, y, z], state: (x + y + z) % 2 });
+  const s = readStructure(
+    nbt({ size: [sx, sy, sz], palette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:stone' }], blocks }),
+  );
+  assert.equal(s.blocks.filter(Boolean).length, 200_000);
+});
+
+test('a structure with a bad size, palette, position or index is damaged, not guessed at', () => {
+  assert.equal(readStructure(structure({})).blocks.length, 6);
+  const bad = (blocks) => ({ blocks });
+  for (const [why, over] of [
+    ['a size of two', { size: [3, 2] }],
+    ['a side of 0', { size: [3, 0, 1] }],
+    ['a long size', { size: [3n, 2n, 1n] }],
+    ['no palette', { palette: undefined }],
+    ['an empty palettes list', { palette: undefined, palettes: [] }],
+    ['a palette entry without a name', { palette: [{ Properties: {} }] }],
+    ['a position outside the size', bad([{ pos: [3, 0, 0], state: 0 }])],
+    ['a negative position', bad([{ pos: [-1, 0, 0], state: 0 }])],
+    ['a position of two', bad([{ pos: [0, 0], state: 0 }])],
+    ['an index past the palette', bad([{ pos: [0, 0, 0], state: 3 }])],
+    ['a long index', bad([{ pos: [0, 0, 0], state: 1n }])],
+    ['blocks that are numbers', bad([1, 2, 3])],
+  ])
+    assert.throws(() => readStructure(structure(over)), { message: DAMAGED }, why);
+  assert.throws(() => readStructure(structure({ size: [300, 300, 300] })), { message: TOO_MANY_BLOCKS });
+  // A list longer than the viewer can draw is refused before anything is set aside for it.
+  const many = Buffer.concat([
+    Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),
+    Buffer.from(new Uint8Array(new Int32Array([16_777_217]).buffer).reverse()),
+    Buffer.alloc(16_777_217 + 1),
+  ]);
+  assert.throws(() => readStructure(zlib.gzipSync(many)), { message: TOO_MANY_BLOCKS });
+});
+
+test('readSchematic reads a structure file too', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    const file = path.join(dir, 'hut.nbt');
+    fs.writeFileSync(file, structure({}));
+    assert.deepEqual(readSchematic(file).size, [3, 2, 1]);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }

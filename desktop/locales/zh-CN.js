@@ -158,8 +158,8 @@ export default {
     'Litescape 无法读取此文件。请检查它是否还在，以及你是否有权限打开它。',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
-  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
-    'Litescape 可以打开 Litematica (.litematic) 和 WorldEdit (.schem) 投影。',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape 可以打开 Litematica (.litematic)、WorldEdit (.schem) 和结构 (.nbt) 投影。',
   "Couldn't open {name}": '无法打开 {name}',
   "Couldn't open some of the files": '有些文件无法打开',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

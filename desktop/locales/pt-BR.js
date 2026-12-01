@@ -166,8 +166,8 @@ export default {
     'O Litescape não consegue ler este arquivo. Verifique se ele ainda existe e se você tem permissão para abri-lo.',
   "This file is damaged, or it isn't a schematic": 'Este arquivo está danificado ou não é um esquemático',
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
-  'Litescape opens Litematica (.litematic) and WorldEdit (.schem) schematics.':
-    'O Litescape abre esquemáticos do Litematica (.litematic) e do WorldEdit (.schem).',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'O Litescape abre esquemáticos do Litematica (.litematic), do WorldEdit (.schem) e estruturas (.nbt).',
   "Couldn't open {name}": 'Não foi possível abrir {name}',
   "Couldn't open some of the files": 'Não foi possível abrir alguns dos arquivos',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':

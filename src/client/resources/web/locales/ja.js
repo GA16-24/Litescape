@@ -731,4 +731,6 @@ export default {
   'Web page saved': 'Webページを保存しました',
   'Export as web page': 'Webページとしてエクスポート',
   'Save file': 'ファイルを保存',
+  Palettes: 'パレット',
+  'Showing the first of {n}': '{n} 個のうち最初のものを表示',
 };

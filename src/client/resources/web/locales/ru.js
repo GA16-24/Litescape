@@ -784,4 +784,6 @@ export default {
   'Web page saved': 'Веб-страница сохранена',
   'Export as web page': 'Экспортировать как веб-страницу',
   'Save file': 'Сохранить файл',
+  Palettes: 'Палитры',
+  'Showing the first of {n}': 'Показана первая из {n}',
 };
