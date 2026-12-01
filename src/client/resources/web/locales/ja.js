@@ -775,4 +775,5 @@ export default {
   'Count as built in this placement. Redstone parts are always checked exactly.':
     'この配置で完成として数えます。レッドストーン部品は常に厳密にチェックされます。',
   "Couldn't change the accepted blocks": '認めるブロックを変更できませんでした',
+  "Redstone parts can't be substituted": 'レッドストーン部品は代替できません',
 };

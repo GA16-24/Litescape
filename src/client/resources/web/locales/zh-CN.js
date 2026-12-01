@@ -757,4 +757,5 @@ export default {
   'Count as built in this placement. Redstone parts are always checked exactly.':
     '在此放置中算作已建造。红石元件始终严格检查。',
   "Couldn't change the accepted blocks": '无法更改已接受的方块',
+  "Redstone parts can't be substituted": '红石元件不能替代',
 };

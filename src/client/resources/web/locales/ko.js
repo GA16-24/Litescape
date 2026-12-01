@@ -771,4 +771,5 @@ export default {
   'Count as built in this placement. Redstone parts are always checked exactly.':
     '이 배치에서 완성으로 셉니다. 레드스톤 부품은 항상 정확히 확인합니다.',
   "Couldn't change the accepted blocks": '허용된 블록을 바꾸지 못했습니다',
+  "Redstone parts can't be substituted": '레드스톤 부품은 대체할 수 없습니다',
 };

@@ -785,4 +785,5 @@ export default {
   'Count as built in this placement. Redstone parts are always checked exactly.':
     'Cuenta como construido en esta colocación. Las piezas de redstone siempre se comprueban exactamente.',
   "Couldn't change the accepted blocks": 'No se pudieron cambiar los bloques aceptados',
+  "Redstone parts can't be substituted": 'Las piezas de redstone no se pueden sustituir',
 };

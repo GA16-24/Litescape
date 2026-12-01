@@ -833,4 +833,5 @@ export default {
   'Count as built in this placement. Redstone parts are always checked exactly.':
     'Считается построенным в этом размещении. Детали редстоуна всегда проверяются точно.',
   "Couldn't change the accepted blocks": 'Не удалось изменить принятые блоки',
+  "Redstone parts can't be substituted": 'Детали редстоуна нельзя заменять',
 };
