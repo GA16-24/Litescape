@@ -786,4 +786,11 @@ export default {
   'Save file': 'Сохранить файл',
   Palettes: 'Палитры',
   'Showing the first of {n}': 'Показана первая из {n}',
+  'Filter {n} files': {
+    one: 'Поиск среди {n} файла',
+    few: 'Поиск среди {n} файлов',
+    many: 'Поиск среди {n} файлов',
+    other: 'Поиск среди {n} файла',
+  },
+  'No matching files': 'Нет подходящих файлов',
 };

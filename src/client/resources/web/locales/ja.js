@@ -733,4 +733,6 @@ export default {
   'Save file': 'ファイルを保存',
   Palettes: 'パレット',
   'Showing the first of {n}': '{n} 個のうち最初のものを表示',
+  'Filter {n} files': '{n}個のファイルを絞り込み',
+  'No matching files': '一致するファイルはありません',
 };

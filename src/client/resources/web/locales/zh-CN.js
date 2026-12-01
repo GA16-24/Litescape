@@ -715,4 +715,6 @@ export default {
   'Save file': '保存文件',
   Palettes: '调色板',
   'Showing the first of {n}': '显示 {n} 个中的第一个',
+  'Filter {n} files': '筛选 {n} 个文件',
+  'No matching files': '没有匹配的文件',
 };

@@ -47,6 +47,7 @@ const EN = {
   '{n} materials': { one: '{n} material', other: '{n} materials' },
   '{n} problems': { one: '{n} problem', other: '{n} problems' },
   'Filter {n} materials': { one: 'Filter {n} material', other: 'Filter {n} materials' },
+  'Filter {n} files': { one: 'Filter {n} file', other: 'Filter {n} files' },
   'Search {n} settings': { one: 'Search {n} setting', other: 'Search {n} settings' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} view is hidden from the sidebar, across your servers.',

@@ -743,4 +743,6 @@ export default {
   'Save file': 'Guardar archivo',
   Palettes: 'Paletas',
   'Showing the first of {n}': 'Se muestra la primera de {n}',
+  'Filter {n} files': { one: 'Filtrar {n} archivo', other: 'Filtrar {n} archivos' },
+  'No matching files': 'Ningún archivo coincide',
 };

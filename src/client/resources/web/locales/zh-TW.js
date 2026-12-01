@@ -714,4 +714,6 @@ export default {
   'Save file': '儲存檔案',
   Palettes: '調色盤',
   'Showing the first of {n}': '顯示 {n} 個中的第一個',
+  'Filter {n} files': '篩選 {n} 個檔案',
+  'No matching files': '沒有符合的檔案',
 };

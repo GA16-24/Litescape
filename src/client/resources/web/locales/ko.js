@@ -729,4 +729,6 @@ export default {
   'Save file': '파일 저장',
   Palettes: '팔레트',
   'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
+  'Filter {n} files': { other: '파일 {n}개 필터' },
+  'No matching files': '일치하는 파일 없음',
 };

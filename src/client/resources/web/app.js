@@ -120,6 +120,7 @@ const S = {
   iso: -1,
   hl: -1,
   matQuery: '',
+  fileQuery: '', // the Schematic files filter
   pct: new Map(), // view key -> last known build %
   busy: new Set(), // share/unshare in flight
   server: null, // key of the server picked in the switcher; null follows the one Minecraft is on
@@ -1471,21 +1472,33 @@ function renderNav() {
   if (h !== lastNav) {
     // re-rendering every poll would drop keyboard focus
     const focused = document.activeElement?.closest?.('#nav [data-desc]')?.dataset.desc;
+    const typing = document.activeElement?.id === 'file-filter' ? document.activeElement.selectionStart : -1;
     nav.innerHTML = lastNav = h;
     if (focused) [...nav.querySelectorAll('[data-desc]')].find((r) => r.dataset.desc === focused)?.focus();
+    if (typing >= 0) {
+      $('file-filter')?.focus();
+      $('file-filter')?.setSelectionRange(typing, typing);
+    }
   }
 }
 
-/** The Litescape app's schematic files, newest first. */
+/** The Litescape app's schematic files, newest first, with a filter once there are enough to need one. */
 function filesNavHtml(a) {
   let h = `<div class="nav-section"><div class="nav-head">${t('Schematic files')}<button class="link" id="open-file">${t('Open file…')}</button></div>`;
-  for (const f of a.files)
+  // Instances can hold hundreds of schematics in three formats; a short list doesn't need the box.
+  const long = a.files.length > 10;
+  if (long)
+    h += `<div class="mat-tools"><input class="mat-filter" id="file-filter" type="search" placeholder="${t('Filter {n} files', { n: a.files.length })}" aria-label="${t('Schematic files')}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"></div>`;
+  const q = long ? S.fileQuery.trim().toLowerCase() : '';
+  const files = q ? a.files.filter((f) => f.name.toLowerCase().includes(q)) : a.files;
+  for (const f of files)
     h += rowHtml({
       desc: { type: 'file', id: f.id },
       icon: ICON.placement,
       title: f.name,
       sub: new Date(f.modified).toLocaleDateString(lang, { dateStyle: 'medium' }),
     });
+  if (!files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
   return `${h}</div>`;
 }
 
@@ -3521,6 +3534,11 @@ $('inspector').addEventListener('change', (e) => {
   }
   shaderChange(e.target);
 });
+$('nav').addEventListener('input', (e) => {
+  if (e.target.id !== 'file-filter') return;
+  S.fileQuery = e.target.value;
+  renderNav();
+});
 $('inspector').addEventListener('input', (e) => {
   if (e.target.id === 'mat-filter') {
     S.matQuery = e.target.value;
@@ -5436,7 +5454,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea') && e.key !== 'Escape') return;
   if (mod || e.altKey) return;
   if (k === 'Escape') {
-    if (e.target.id === 'mat-filter') {
+    if (e.target.id === 'mat-filter' || e.target.id === 'file-filter') {
       e.target.blur();
       return;
     }
