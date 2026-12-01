@@ -59,7 +59,7 @@ final class WebServer {
 
 	/**
 	 * terrainFrom: first palette index of the surroundings (-1 = none); inner: the schematic's box inside volume;
-	 * extras: what its chests and hoppers hold and its entities (Lit.extras), when the share came with its Litematica placement.
+	 * extras: its chests' and hoppers' contents, its entities and its signs' text (Lit.extras), when the share came with its placement.
 	 */
 	private record Cached(String key, Volume volume, int terrainFrom, int @Nullable [] inner, @Nullable JsonObject extras) {
 		Cached(String key, Volume volume) {
