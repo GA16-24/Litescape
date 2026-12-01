@@ -772,4 +772,10 @@ export default {
     '이 배치에서 완성으로 셉니다. 레드스톤 부품은 항상 정확히 확인합니다.',
   "Couldn't change the accepted blocks": '허용된 블록을 바꾸지 못했습니다',
   "Redstone parts can't be substituted": '레드스톤 부품은 대체할 수 없습니다',
+  'Count materials as': '자재 계산 방식',
+  'Raw materials': '원재료',
+  'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
+    '원재료는 플레이 중인 서버의 레시피를 사용합니다. 싱글플레이 월드나 Litescape를 실행하는 서버에서 이 건축물을 여세요.',
+  'For the blocks not placed yet.': '아직 놓지 않은 블록 기준입니다.',
+  'Each craft is rounded up. Left over: {items}': '제작할 때마다 올림합니다. 남는 것: {items}',
 };

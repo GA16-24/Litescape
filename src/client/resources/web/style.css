@@ -1236,6 +1236,13 @@ a.ready.portal:focus-visible {
   gap: 6px;
   margin-bottom: 8px;
 }
+.mat-mode {
+  display: flex;
+  margin-bottom: 8px;
+}
+.mat-mode button {
+  flex: 1;
+}
 .mat-filter {
   flex: 1;
   height: 32px;

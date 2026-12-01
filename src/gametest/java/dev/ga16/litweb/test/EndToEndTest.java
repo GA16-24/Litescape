@@ -236,6 +236,13 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
 				check(before.get(3).getAsInt() == 8 && before.get(7).getAsInt() == 0, "wrong blocks before accepting birch planks: " + before);
 				substitutes(ctx, placement);
+				// The server's recipes for raw materials (raw.js): the wall torch asks for torches, stairs come from planks, items have icons.
+				JsonObject rec = vp.getAsJsonObject("recipes");
+				check(rec != null && rec.getAsJsonObject("items").has("minecraft:torch") && !rec.getAsJsonObject("items").has("minecraft:wall_torch"), "recipes are asked for by item: " + vp.get("recipes"));
+				String stairs = String.valueOf(rec.getAsJsonObject("items").get("minecraft:spruce_stairs"));
+				check(!rec.getAsJsonObject("items").getAsJsonObject("minecraft:cobblestone").has("r"), "cobblestone stays raw: " + rec.getAsJsonObject("items").get("minecraft:cobblestone"));
+				check(stairs.contains("[4,[\"minecraft:spruce_planks\"]"), "spruce stairs recipe: " + stairs);
+				check(String.valueOf(rec.getAsJsonObject("items").get("minecraft:iron_ingot")).contains("\"i\":\"minecraft:item/iron_ingot\""), "iron ingot icon: " + rec.getAsJsonObject("items").get("minecraft:iron_ingot"));
 				JsonObject st = json(save("status-placement.json", call(ctx, "GET", "/api/status?type=placement&id=" + placement)));
 				JsonArray c = st.getAsJsonArray("counts");
 				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2
@@ -905,6 +912,10 @@ public class EndToEndTest implements FabricClientGameTest {
 			}
 		}
 		if (view.has("icons")) for (var e : view.getAsJsonObject("icons").entrySet()) if (!e.getValue().getAsString().isEmpty()) textures.add(e.getValue().getAsString());
+		if (view.has("recipes")) for (var e : view.getAsJsonObject("recipes").getAsJsonObject("items").entrySet()) {
+			JsonElement icon = e.getValue().getAsJsonObject().get("i");
+			if (icon != null && !icon.getAsString().isEmpty()) textures.add(icon.getAsString());
+		}
 	}
 
 	private String save(String name, String body) throws IOException {

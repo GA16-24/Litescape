@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.ga16.litweb.LitWeb;
+import dev.ga16.litweb.Net;
 import dev.ga16.litweb.Volume;
 import dev.ga16.litweb.client.shaders.ShaderApi;
 import java.io.ByteArrayOutputStream;
@@ -25,11 +26,14 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.InflaterInputStream;
 import net.minecraft.client.Minecraft;
@@ -475,6 +479,17 @@ final class WebServer {
 		Volume fv = v;
 		String fdim = dim, fspawnDim = spawnDim;
 		int[] in = withTerrain != null && withTerrain.inner() != null ? withTerrain.inner() : new int[] {0, 0, 0, v.sx, v.sy, v.sz};
+		var items = new TreeSet<String>();
+		for (var s : v.palette.subList(0, out.has("terrainFrom") ? out.get("terrainFrom").getAsInt() : v.palette.size()))
+			if (s != null) items.add(BuiltInRegistries.ITEM.getKey(s.getBlock().asItem()).toString());
+		if (out.has("icons")) items.addAll(out.getAsJsonObject("icons").keySet()); // the item ids its entities name
+		ByteArrayOutputStream ids = new ByteArrayOutputStream();
+		try (var z = new DeflaterOutputStream(ids)) {
+			z.write(String.join("\n", items).getBytes(StandardCharsets.UTF_8));
+		}
+		// A request over the packet limit would fail to encode, so a huge modded palette goes without raw materials.
+		var recipes = ids.size() > Net.UP_PART ? CompletableFuture.<byte[]>failedFuture(new IOException("too many items"))
+			: Bridge.request("recipes", "", ids.toByteArray());
 		onClient(() -> {
 			BlockPos center = new BlockPos(fv.x0 + fv.sx / 2, fv.y0 + fv.sy / 2, fv.z0 + fv.sz / 2);
 			String sd = fspawnDim != null || mc.level == null ? fspawnDim : mc.level.dimension().identifier().toString();
@@ -484,6 +499,17 @@ final class WebServer {
 				out.add("biomes", biomes(mc.level, fv.x0 + in[0], fv.y0 + in[1], fv.z0 + in[2], in[3], in[4], in[5]));
 			return null;
 		});
+		try {
+			JsonObject r = JsonParser.parseString(new String(recipes.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8)).getAsJsonObject();
+			onClient(() -> {
+				for (var e : r.getAsJsonObject("items").entrySet())
+					BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).ifPresent(i -> e.getValue().getAsJsonObject().addProperty("i", Models.icon(new ItemStack(i))));
+				return null;
+			});
+			out.add("recipes", r);
+		} catch (Exception e) {
+			// Only servers running Litescape (and singleplayer) send recipes; without them the viewer says why raw materials are off.
+		}
 		return out;
 	}
 

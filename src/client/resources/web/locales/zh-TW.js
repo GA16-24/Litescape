@@ -757,4 +757,10 @@ export default {
     '在此放置中算作已建造。紅石元件一律嚴格檢查。',
   "Couldn't change the accepted blocks": '無法變更已接受的方塊',
   "Redstone parts can't be substituted": '紅石元件不能替代',
+  'Count materials as': '材料計數方式',
+  'Raw materials': '原材料',
+  'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
+    '原材料使用你所在伺服器的配方。請在單人世界或執行 Litescape 的伺服器中開啟此建築。',
+  'For the blocks not placed yet.': '僅計算尚未放置的方塊。',
+  'Each craft is rounded up. Left over: {items}': '每次合成無條件進位。剩餘：{items}',
 };

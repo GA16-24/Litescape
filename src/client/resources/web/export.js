@@ -107,11 +107,11 @@ export function exportView(view, { name = '', coords = false } = {}) {
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
     if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];
   if (entities.length) Object.assign(out, { entities, icons });
-  for (const k of ['spawnRule', 'biomes', 'unknown']) if (view[k] != null) out[k] = view[k];
+  for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }
 
-/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers and entities. */
+/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers, entities and recipes. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -120,6 +120,7 @@ export function texturesOf(view) {
   }
   for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
   for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
+  for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
   ids.delete(undefined);
   ids.delete('');
   return [...ids];

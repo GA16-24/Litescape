@@ -788,4 +788,10 @@ export default {
     'Zählt in dieser Platzierung als gebaut. Redstone-Teile werden immer genau geprüft.',
   "Couldn't change the accepted blocks": 'Die akzeptierten Blöcke konnten nicht geändert werden',
   "Redstone parts can't be substituted": 'Redstone-Teile können nicht ersetzt werden',
+  'Count materials as': 'Materialien zählen als',
+  'Raw materials': 'Rohstoffe',
+  'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
+    'Rohstoffe nutzen die Rezepte des Servers, auf dem du spielst. Öffne diesen Bau in einer Einzelspielerwelt oder auf einem Server mit Litescape.',
+  'For the blocks not placed yet.': 'Für die noch nicht gesetzten Blöcke.',
+  'Each craft is rounded up. Left over: {items}': 'Jedes Herstellen wird aufgerundet. Übrig: {items}',
 };

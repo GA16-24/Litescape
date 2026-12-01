@@ -9,6 +9,7 @@ import { entityItems, pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
+import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { mergesWith } from './shares.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -122,6 +123,7 @@ const S = {
   matQuery: '',
   hideGot: false,
   haveNeed: true, // the "have X, need Y" line under each material; a setting
+  matMode: 'blocks', // the materials list counts blocks or raw materials
   fileQuery: '', // the Schematic files filter
   pct: new Map(), // view key -> last known build %
   busy: new Set(), // share/unshare in flight
@@ -2266,8 +2268,9 @@ function renderInspector() {
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
     })
     .join('');
-  h += `<section class="panel"><div class="panel-head"><h3>${t('Materials')}</h3><button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button></div>
-    <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length + data.emats.length })}" value="${esc(S.matQuery)}"><label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label></div>
+  if (S.matMode === 'raw') h += rawHtml(data, q);
+  else
+    h += `<section class="panel">${matHeadHtml(data.mats.length + data.emats.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>`)}
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
@@ -3341,6 +3344,62 @@ function ago(when) {
 /** "Updated 5s ago" under build progress; `s` is seconds since the last status. */
 const updatedText = (s) => (s < 2 ? t('Updated just now') : t('Updated {n}s ago', { n: s }));
 
+function matHeadHtml(n, extra = '') {
+  return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : `<button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>`}</div>
+    <div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
+      ['blocks', t('Blocks')],
+      ['raw', t('Raw materials')],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button type="button" role="radio" aria-checked="${S.matMode === k}" data-mat-mode="${k}">${l}</button>`,
+      )
+      .join('')}</div>
+    ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
+}
+
+/** The build's blocks as raw materials (raw.js), only those still missing while progress is known; null without recipes. */
+function rawCounts(data) {
+  const rec = data.recipes;
+  if (!rec) return null;
+  const need = new Map();
+  for (const m of data.mats) {
+    const n = S.status ? m.total - m.ok : m.total;
+    const id = m.item === 'minecraft:air' ? m.n : m.item; // water and fire stay as they are
+    if (n) need.set(id, (need.get(id) || 0) + n);
+  }
+  for (const m of data.emats) need.set(m.id, (need.get(m.id) || 0) + m.total); // progress doesn't track entities
+  const { raw, left } = rawMaterials(need, rec.items);
+  const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const r = { raw: sorted(raw), left: sorted(left) };
+  r.note = r.left.length
+    ? t('Each craft is rounded up. Left over: {items}', {
+        items: r.left.map(([id, n]) => `${fmt.format(n)} ${pretty(id)}`).join(', '),
+      })
+    : '';
+  return r;
+}
+
+function rawHtml(data, q) {
+  const r = rawCounts(data);
+  if (!r)
+    return `<section class="panel">${matHeadHtml(null)}<div class="mats-more">${t('Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.')}</div></section>`;
+  const rows = r.raw.filter(([id]) => !q || pretty(id).toLowerCase().includes(q));
+  const icon = (id) => {
+    const m = data.mats.find((m) => m.n === id);
+    const src = m ? matIcon(m) : itemIcon(data.recipes.items[id]?.i);
+    return src ? `<img alt="" src="${src}">` : '<span></span>';
+  };
+  return `<section class="panel">${matHeadHtml(r.raw.length)}<div class="mats">${rows
+    .map(
+      ([id, n]) =>
+        `<div class="mat">${icon(id)}<span class="m-name">${esc(pretty(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
+    )
+    .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
+    S.status ? `<div class="mats-more">${t('For the blocks not placed yet.')}</div>` : ''
+  }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
+}
+
 /** "2 shulkers + 3 stacks + 5" for a block count; a shulker box holds 27 stacks of 64. */
 function stacks(n) {
   if (n < 64) return '';
@@ -3589,6 +3648,14 @@ $('inspector').addEventListener('click', (e) => {
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
   const w = t.closest('[data-walk]')?.dataset.walk;
   if (w) return walk(+w);
+  const mode = t.closest('[data-mat-mode]')?.dataset.matMode;
+  if (mode) {
+    S.matMode = mode;
+    try {
+      localStorage.setItem('litweb.matMode', mode);
+    } catch {}
+    return renderInspector();
+  }
   const mat = t.closest('[data-mat]');
   if (mat) return isolate(+mat.dataset.mat);
   const sn = t.closest('[data-share-now]');
@@ -3940,7 +4007,7 @@ function setGathered(n, on) {
 
 function copyMaterials() {
   const d = S.data;
-  const rows = d.mats
+  let rows = d.mats
     .filter((m) => m.total)
     .sort((a, b) => b.total - a.total)
     .map((m) =>
@@ -3949,7 +4016,9 @@ function copyMaterials() {
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
     )
     .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`));
-  navigator.clipboard.writeText(rows.join('\n')).then(
+  const r = S.matMode === 'raw' && rawCounts(d);
+  if (r) rows = r.raw.map(([id, n]) => `${pretty(id)}\t${n}\t${stacks(n)}`);
+  navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
   );
@@ -5848,6 +5917,7 @@ try {
   const cam = sessionStorage.getItem('litweb.camera');
   if (PRESETS[cam]) setBlueprint(cam, false);
   S.haveNeed = localStorage.getItem('litweb.haveNeed') !== '0';
+  if (localStorage.getItem('litweb.matMode') === 'raw') S.matMode = 'raw';
 } catch {}
 history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');

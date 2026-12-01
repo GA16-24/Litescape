@@ -776,4 +776,10 @@ export default {
     'この配置で完成として数えます。レッドストーン部品は常に厳密にチェックされます。',
   "Couldn't change the accepted blocks": '認めるブロックを変更できませんでした',
   "Redstone parts can't be substituted": 'レッドストーン部品は代替できません',
+  'Count materials as': '資材の数え方',
+  'Raw materials': '原材料',
+  'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
+    '原材料はプレイ中のサーバーのレシピを使います。シングルプレイのワールドか、Litescape を導入したサーバーでこの建築を開いてください。',
+  'For the blocks not placed yet.': 'まだ置いていないブロックの分です。',
+  'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
 };

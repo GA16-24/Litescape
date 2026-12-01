@@ -834,4 +834,10 @@ export default {
     'Считается построенным в этом размещении. Детали редстоуна всегда проверяются точно.',
   "Couldn't change the accepted blocks": 'Не удалось изменить принятые блоки',
   "Redstone parts can't be substituted": 'Детали редстоуна нельзя заменять',
+  'Count materials as': 'Считать материалы как',
+  'Raw materials': 'Сырьё',
+  'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
+    'Сырьё считается по рецептам сервера, на котором вы играете. Откройте эту постройку в одиночном мире или на сервере с Litescape.',
+  'For the blocks not placed yet.': 'Для ещё не поставленных блоков.',
+  'Each craft is rounded up. Left over: {items}': 'Каждый крафт округляется вверх. Остаток: {items}',
 };

@@ -349,6 +349,7 @@ public final class LitWeb implements ModInitializer {
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
+			case "recipes" -> send(player, req.req(), "", Recipes.table(server, serverLevel(player), req.data()));
 			case "portals" -> { // where its portals and its parts' portals lead
 				if (!allowed(player, "shared-progress")) throw new IOException("no-permission");
 				long now = System.currentTimeMillis();
