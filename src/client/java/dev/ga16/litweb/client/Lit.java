@@ -330,7 +330,7 @@ final class Lit {
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
 				}
-				JsonArray sign = sign(entity, ops), layer = patterns(entity);
+				JsonArray sign = sign(entity, ops), layer = layers(entity);
 				if (items.isEmpty() && sign == null && layer == null) continue;
 				BlockPos pos = r.world(sp, rel, e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
 				String at = pos.getX() + "," + pos.getY() + "," + pos.getZ();
@@ -343,21 +343,42 @@ final class Lit {
 	}
 
 	/**
-	 * A banner's patterns as layers over its cloth (Special's part 0): [[0, texture id, tint], ...] in the order the game
-	 * draws them, at most 16 like the game; null for other block entities.
+	 * What a block entity draws over parts of its block's model (Special's parts): a banner's patterns over its cloth,
+	 * a pot's sherds on its sides, as [[part, texture id, tint or -1], ...] in the game's order; null for others.
 	 */
-	private static @Nullable JsonArray patterns(CompoundTag entity) {
+	private static @Nullable JsonArray layers(CompoundTag entity) {
 		JsonArray out = new JsonArray();
 		for (Tag t : compounds(entity, "patterns")) {
 			Identifier id = t instanceof CompoundTag c ? Identifier.tryParse(stringOf(c, "pattern")) : null;
-			if (id == null || out.size() == 16) continue;
-			JsonArray layer = new JsonArray();
-			layer.add(0);
-			layer.add(id.withPrefix("entity/banner/").toString()); // vanilla patterns' textures are named after them
-			layer.add(DyeColor.byName(stringOf((CompoundTag) t, "color"), DyeColor.WHITE).getTextureDiffuseColor() & 0xFFFFFF);
-			out.add(layer);
+			if (id == null || out.size() == 16) continue; // 16 patterns at most, like the game
+			int tint = DyeColor.byName(stringOf((CompoundTag) t, "color"), DyeColor.WHITE).getTextureDiffuseColor() & 0xFFFFFF;
+			out.add(layer(0, id.withPrefix("entity/banner/"), tint)); // vanilla patterns' textures are named after them
+		}
+		// A list of item ids before 26.3, then a map of side to item; either way back, left, right, front.
+		String[] order = {"back", "left", "right", "front"};
+		for (int side = 0; side < 4; side++) {
+			Tag t = entity.get("sherds") instanceof ListTag list ? (side < list.size() ? list.get(side) : null)
+				: entity.get("sherds") instanceof CompoundTag map ? map.get(order[side]) : null;
+			String item = t instanceof CompoundTag c ? stringOf(c, "id") : t == null ? "" : text(t);
+			Identifier id = Identifier.tryParse(item.replace("_pottery_sherd", "_pottery_pattern"));
+			if (id != null && id.getPath().endsWith("_pottery_pattern")) out.add(layer(side, id.withPrefix("entity/decorated_pot/"), -1));
 		}
 		return out.isEmpty() ? null : out;
+	}
+
+	private static String text(Tag t) {
+		//? if >=1.21.5 {
+		return t.asString().orElse("");
+		//?} else
+		//return t.getAsString();
+	}
+
+	private static JsonArray layer(int part, Identifier texture, int tint) {
+		JsonArray a = new JsonArray();
+		a.add(part);
+		a.add(texture.toString());
+		a.add(tint);
+		return a;
 	}
 
 	/** A sign's text as [front, back] (see side()), or null when both sides are blank. */

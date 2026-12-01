@@ -253,7 +253,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[[12582656,5006848,[],[[\"Glowing\",-1,0]],[],[]],null]"), "sign text in the placement view: " + vp.get("signs"));
 				// A banner's patterns come as layers over its cloth: the copy's white banner, 30 blocks east, has a red cross.
 				check(String.valueOf(vp.getAsJsonObject("layers").get("40,-60,2")).equals("[[0,\"minecraft:entity/banner/cross\",11546150]]")
-					&& block(vp, "minecraft:white_banner").getAsJsonArray("parts").size() == 1, "banner pattern layers: " + vp.get("layers"));
+					&& block(vp, "minecraft:white_banner").getAsJsonArray("parts").size() == 1
+					// The pot's sherds on its sides (back, left, right, front): angler on the left, heart on the front.
+					&& String.valueOf(vp.getAsJsonObject("layers").get("47,-60,2")).equals("[[1,\"minecraft:entity/decorated_pot/angler_pottery_pattern\",-1],"
+						+ "[3,\"minecraft:entity/decorated_pot/heart_pottery_pattern\",-1]]")
+					&& block(vp, "minecraft:decorated_pot").getAsJsonArray("parts").size() == 4, "banner and pot layers: " + vp.get("layers"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -857,6 +861,12 @@ public class EndToEndTest implements FabricClientGameTest {
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:['\"\"','\"Glowing\"','\"\"','\"\"']}}";
 		String both = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']},back_text:{messages:['{\"text\":\"Back\",\"color\":\"red\",\"bold\":true}','\"\u00a7kAB\u00a7r ok\"','\"\"','\"\"']}}";
 		*///?}
+		// A pot's sherds on its left and front: a list of back, left, right, front before 26.3, then a map of sides.
+		//? if >=26.3 {
+		String sherds = "{sherds:{left:\"minecraft:angler_pottery_sherd\",front:\"minecraft:heart_pottery_sherd\"}}";
+		//?} else {
+		/*String sherds = "{sherds:[\"minecraft:brick\",\"minecraft:angler_pottery_sherd\",\"minecraft:brick\",\"minecraft:heart_pottery_sherd\"]}";
+		*///?}
 		// Behind the cottage and facing away from it, a row of the blocks the game draws with block-entity renderers instead of block models.
 		String[] special = {
 			"setblock 1 -60 2 chest[facing=north]", "setblock 2 -60 2 chest[facing=north,type=left]", "setblock 3 -60 2 chest[facing=north,type=right]",
@@ -869,7 +879,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 11 -60 3 stone", "setblock 11 -60 2 red_wall_banner[facing=north]",
 			"setblock 12 -60 2 light_blue_shulker_box[facing=up]", "setblock 13 -60 2 skeleton_skull[rotation=8]",
 			"setblock 14 -60 2 player_head[rotation=8]", "setblock 15 -60 2 bell[attachment=floor,facing=north]",
-			"setblock 16 -60 2 conduit[waterlogged=false]", "setblock 17 -60 2 decorated_pot[facing=north]", "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
+			"setblock 16 -60 2 conduit[waterlogged=false]", "setblock 17 -60 2 decorated_pot[facing=north]" + sherds, "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
 			"setblock 19 -60 3 stone", "setblock 19 -60 2 creeper_wall_head[facing=north]",
 		};
 		for (String c : special) s.runCommand(c);

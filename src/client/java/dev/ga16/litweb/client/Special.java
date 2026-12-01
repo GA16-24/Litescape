@@ -47,7 +47,7 @@ import org.jspecify.annotations.Nullable;
 final class Special {
 	/**
 	 * Four vertices of x, y, z, u, v, the face index (Direction order) its shading follows, its tint or -1, and the part
-	 * it belongs to or -1: part 0 is a banner's cloth, which block-entity layers (Lit's "layers") draw over.
+	 * it belongs to or -1, which block-entity layers (Lit's "layers") draw over: a banner's cloth, a pot's sides.
 	 */
 	record Quad(Identifier texture, float[] v, int face, int tint, int part) {}
 
@@ -256,7 +256,13 @@ final class Special {
 		PoseStack pose = new PoseStack();
 		pose.mulPose(new Matrix4f().rotationAround(Axis.YP.rotationDegrees(180F - state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()), 0.5F, 0F, 0.5F));
 		model(ModelLayers.DECORATED_POT_BASE, "entity/decorated_pot/decorated_pot_base", pose, out);
-		model(ModelLayers.DECORATED_POT_SIDES, "entity/decorated_pot/decorated_pot_side", pose, out);
+		ModelPart sides = Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.DECORATED_POT_SIDES);
+		String[] order = {"back", "left", "right", "front"}; // parts 0 to 3, in the order a pot's "sherds" lists them
+		for (int k = 0; k < 4; k++) {
+			List<Quad> side = new ArrayList<>();
+			draw(sides.getChild(order[k]), Identifier.withDefaultNamespace("entity/decorated_pot/decorated_pot_side"), pose, side);
+			for (Quad q : side) out.add(new Quad(q.texture(), q.v(), q.face(), -1, k));
+		}
 	}
 
 	private static void model(ModelLayerLocation layer, String texture, PoseStack pose, List<Quad> out) {
