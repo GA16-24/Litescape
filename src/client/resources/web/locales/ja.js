@@ -784,4 +784,5 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
   'For the blocks not placed yet, plus every entity item.':
     'まだ置いていないブロックと、すべてのエンティティ用アイテムの分です。',
+  "Build progress doesn't check entities": '建築の進捗はエンティティを確認しません',
 };

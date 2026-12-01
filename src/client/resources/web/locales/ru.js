@@ -842,4 +842,5 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'Каждый крафт округляется вверх. Остаток: {items}',
   'For the blocks not placed yet, plus every entity item.':
     'Для ещё не поставленных блоков и всех предметов для сущностей.',
+  "Build progress doesn't check entities": 'Прогресс постройки не проверяет сущности',
 };

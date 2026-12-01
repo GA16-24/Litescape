@@ -25,6 +25,13 @@ class Short {
   }
 }
 const short = (n) => new Short(n);
+/** A double tag, which entity positions are. */
+class Double {
+  constructor(n) {
+    this.n = n;
+  }
+}
+const dbl = (...ns) => ns.map((n) => new Double(n));
 
 /**
  * A small NBT writer: objects are compounds, arrays lists, numbers ints, bigints longs, strings strings, Buffers byte
@@ -47,19 +54,21 @@ function nbt(root) {
   const type = (v) =>
     v instanceof Short
       ? 2
-      : typeof v === 'string'
-        ? 8
-        : typeof v === 'number'
-          ? 3
-          : typeof v === 'bigint'
-            ? 4
-            : v instanceof BigInt64Array
-              ? 12
-              : Buffer.isBuffer(v)
-                ? 7
-                : Array.isArray(v)
-                  ? 9
-                  : 10;
+      : v instanceof Double
+        ? 6
+        : typeof v === 'string'
+          ? 8
+          : typeof v === 'number'
+            ? 3
+            : typeof v === 'bigint'
+              ? 4
+              : v instanceof BigInt64Array
+                ? 12
+                : Buffer.isBuffer(v)
+                  ? 7
+                  : Array.isArray(v)
+                    ? 9
+                    : 10;
   const body = (v) => {
     const t = type(v);
     if (t === 8) s(v);
@@ -67,6 +76,10 @@ function nbt(root) {
     else if (t === 2) {
       const b = Buffer.alloc(2);
       b.writeInt16BE(v.n);
+      parts.push(b);
+    } else if (t === 6) {
+      const b = Buffer.alloc(8);
+      b.writeDoubleBE(v.n);
       parts.push(b);
     } else if (t === 4) {
       const b = Buffer.alloc(8);
@@ -435,14 +448,59 @@ test('reads the entities to count from all three formats, as ids only', () => {
     BlockStatePalette: [{ Name: 'minecraft:air' }],
   };
   const litematic = readLitematic(nbt({ Regions: { a: { ...region, BlockStates: pack([0], 2), Entities: list } } }));
-  assert.deepEqual(litematic.entities, want);
+  const counted = (list) => list.map(({ id, items }) => ({ id, ...(items && { items }) }));
+  assert.deepEqual(counted(litematic.entities), want);
   const blocks = { Palette: { 'minecraft:air': 0 }, Data: varints([0]) };
   const v3 = { Version: 3, Width: short(1), Height: short(1), Length: short(1), Blocks: blocks };
   const sponge = readSponge(
     nbt({ Schematic: { ...v3, Entities: list.map((e) => ({ Id: e.id, Pos: [0, 0, 0], Data: e })) } }),
   );
-  assert.deepEqual(sponge.entities, want);
-  assert.deepEqual(parse(structure({ entities: list.map((nbt) => ({ pos: [0, 0, 0], nbt })) })).entities, want);
+  assert.deepEqual(counted(sponge.entities), want);
+  assert.deepEqual(
+    counted(parse(structure({ entities: list.map((nbt) => ({ pos: [0, 0, 0], nbt })) })).entities),
+    want,
+  );
+});
+
+test('entities keep where they stand, from the block data corner, and which way they face', () => {
+  const frame = { id: 'minecraft:item_frame', Pos: dbl(0.5, 0.5, 0.25), Facing: 3 };
+  const painting = { id: 'minecraft:painting', Pos: dbl(0.5, 0.5, 0.5), facing: 1, variant: 'minecraft:kebab' };
+  const stand = { id: 'minecraft:armor_stand', Health: 20, Pos: dbl(0.5, 0, 0.5), Rotation: [90, 0] };
+  const region = (x, Entities) => ({
+    Position: { x, y: 0, z: 0 },
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }],
+    BlockStates: pack([0], 2),
+    Entities,
+  });
+  // Region b starts 3 blocks east of a, which starts at x -2: the merged blocks start at -2.
+  const s = readLitematic(nbt({ Regions: { a: region(-2, []), b: region(1, [frame, painting, stand]) } }));
+  assert.deepEqual(s.entities, [
+    { id: 'minecraft:item_frame', pos: [3.5, 0.5, 0.25], face: 3 },
+    { id: 'minecraft:painting', pos: [3.5, 0.5, 0.5], face: 4, variant: 'minecraft:kebab' },
+    { id: 'minecraft:armor_stand', pos: [3.5, 0, 0.5], yaw: 90 },
+  ]);
+  const blocks = { Palette: { 'minecraft:air': 0 }, Data: varints([0]) };
+  const v3 = { Version: 3, Width: short(1), Height: short(1), Length: short(1), Blocks: blocks };
+  const sponge = readSponge(
+    nbt({ Schematic: { ...v3, Entities: [{ Id: frame.id, Pos: dbl(0.5, 0.5, 0.25), Data: frame }] } }),
+  );
+  assert.deepEqual(sponge.entities[0].pos, [0.5, 0.5, 0.25]);
+  // Version 2 keeps entities at their world position; its Offset is where the block data's corner was.
+  const v2 = {
+    Version: 2,
+    Width: short(1),
+    Height: short(1),
+    Length: short(1),
+    Palette: blocks.Palette,
+    BlockData: blocks.Data,
+  };
+  const old = readSponge(
+    nbt({ ...v2, Offset: [100, 64, -20], Entities: [{ Id: frame.id, Pos: dbl(100.5, 64.5, -19.75), Facing: 3 }] }),
+  );
+  assert.deepEqual(old.entities[0].pos, [0.5, 0.5, 0.25]);
+  const nbtFile = parse(structure({ entities: [{ pos: dbl(2.5, 1, 0.5), nbt: stand }] }));
+  assert.deepEqual(nbtFile.entities, [{ id: 'minecraft:armor_stand', pos: [2.5, 1, 0.5], yaw: 90 }]);
 });
 
 test('reads Sponge schematics version 2, with palette indexes past 127 taking two varint bytes', () => {

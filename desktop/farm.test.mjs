@@ -94,6 +94,17 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
   const items = { 'minecraft:item_frame': 'minecraft:item/item_frame', 'minecraft:diamond': 'minecraft:item/diamond' };
   assert.deepEqual(viewOf({ ...s, entities }, { ...table, items }, 'f1').icons, items);
   assert.deepEqual(viewOf({ ...s, entities }, table, 'f1').icons, {});
+  // Paintings get their texture and size from the table, and positions move with the view's origin.
+  const painting = { id: 'minecraft:painting', pos: [1.5, 0.5, 0], face: 2, variant: 'minecraft:kebab' };
+  const paintings = { 'minecraft:kebab': ['minecraft:painting/kebab', 1, 1] };
+  const [drawn] = viewOf({ ...s, entities: [painting] }, { ...table, paintings }, 'f1').entities;
+  assert.deepEqual(drawn, {
+    id: 'minecraft:painting',
+    pos: [1.5, 64.5, 0],
+    face: 2,
+    art: paintings['minecraft:kebab'],
+  });
+  assert.equal(viewOf({ ...s, entities: [painting] }, table, 'f1').entities[0].art, undefined);
   // An id that is also a name on every object is an unknown block, not Object's own property.
   const odd = viewOf({ ...s, palette: [{ id: 'minecraft:air' }, { Name: 'constructor' }] }, table, 'f1');
   assert.deepEqual(odd.unknown, ['constructor']);

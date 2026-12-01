@@ -450,9 +450,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			//? if >=26.3 {
 			// The desktop app draws schematic files from the block table the mod saves from the menus.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
-			// A table from an older build lacks "items"; wait for this build's to replace it.
+			// A table from an older build lacks "paintings"; wait for this build's to replace it.
 			JsonObject saved = null;
-			for (int i = 0; i < 60 && (saved == null || !saved.has("items")); i++, ctx.waitTicks(20)) {
+			for (int i = 0; i < 60 && (saved == null || !saved.has("paintings")); i++, ctx.waitTicks(20)) {
 				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("states.json.gz")))) {
 					saved = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
 				} catch (IOException e) {
@@ -469,6 +469,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			check("distance=7,persistent=false,waterlogged=false".equals(leaf), "block table lists each block's default state: " + leaf);
 			String diamond = saved.has("items") ? saved.getAsJsonObject("items").get("minecraft:diamond").getAsString() : null;
 			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
+			String kebab = saved.has("paintings") ? saved.getAsJsonObject("paintings").get("minecraft:kebab").toString() : null;
+			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab) && Files.exists(table.resolve("tex/minecraft/painting/kebab.png")), "block table has painting art: " + kebab);
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
@@ -882,13 +884,27 @@ public class EndToEndTest implements FabricClientGameTest {
 	/** The cottage's entities as ids and item ids, with no mobs and nothing a player named. */
 	private static void checkEntities(JsonObject view) {
 		List<String> ids = new ArrayList<>();
-		for (JsonElement e : view.getAsJsonArray("entities")) ids.add(e.toString());
+		Map<String, JsonObject> byId = new java.util.HashMap<>();
+		for (JsonElement e : view.getAsJsonArray("entities")) {
+			JsonObject o = e.getAsJsonObject().deepCopy();
+			byId.put(o.get("id").getAsString(), e.getAsJsonObject());
+			for (String k : List.of("pos", "face", "yaw", "art")) o.remove(k);
+			ids.add(o.toString());
+		}
 		Collections.sort(ids);
 		check(ids.equals(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
 			"{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:diamond\",1]]}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}")), "entities in the view: " + ids);
 		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
 			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
 		check(!view.toString().contains("Kestrel"), "an entity's name stays out of the view");
+		// The copy is 30 blocks east: the frame hangs on the north wall facing south, the painting on the east wall facing west.
+		check(byId.get("minecraft:painting").get("pos").toString().equals("[43.969,-58.5,12.5]") && byId.get("minecraft:painting").get("face").getAsInt() == 4
+			&& byId.get("minecraft:painting").get("art").toString().equals("[\"minecraft:painting/kebab\",1,1]"), "painting placed: " + byId.get("minecraft:painting"));
+		check(byId.get("minecraft:armor_stand").get("pos").toString().equals("[38.5,-60.0,10.5]") && byId.get("minecraft:armor_stand").get("yaw").getAsInt() == 0,
+			"armor stand placed: " + byId.get("minecraft:armor_stand"));
+		boolean frame = false;
+		for (JsonElement e : view.getAsJsonArray("entities")) frame |= e.toString().contains("\"pos\":[42.5,-58.5,7.031],\"face\":3");
+		check(frame, "item frame placed: " + view.get("entities"));
 	}
 
 	private static boolean spawn(JsonObject view, String block, String flag) {
@@ -931,6 +947,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			JsonElement icon = e.getValue().getAsJsonObject().get("i");
 			if (icon != null && !icon.getAsString().isEmpty()) textures.add(icon.getAsString());
 		}
+		if (view.has("entities")) for (JsonElement e : view.getAsJsonArray("entities")) if (e.getAsJsonObject().has("art")) textures.add(e.getAsJsonObject().getAsJsonArray("art").get(0).getAsString());
 	}
 
 	private String save(String name, String body) throws IOException {

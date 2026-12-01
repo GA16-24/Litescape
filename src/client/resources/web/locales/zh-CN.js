@@ -765,4 +765,5 @@ export default {
   'For the blocks not placed yet.': '仅计算尚未放置的方块。',
   'Each craft is rounded up. Left over: {items}': '每次合成向上取整。剩余：{items}',
   'For the blocks not placed yet, plus every entity item.': '仅计算尚未放置的方块，以及全部实体物品。',
+  "Build progress doesn't check entities": '建造进度不检查实体',
 };

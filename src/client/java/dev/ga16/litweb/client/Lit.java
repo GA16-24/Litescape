@@ -28,8 +28,10 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -37,6 +39,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -44,6 +47,7 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** Everything that touches Litematica. Call on the client thread. */
@@ -179,8 +183,8 @@ final class Lit {
 	}
 
 	/**
-	 * Entities that aren't mobs or dropped items, as [{id, items: [[item id, count], ...]}]. Ids only: entity NBT can
-	 * hold names players typed and UUIDs, which the page, shares and exports must never get.
+	 * Entities that aren't mobs or dropped items, as {id, pos, face or yaw, art for paintings, items: [[item id, count]]}.
+	 * Only these: entity NBT can hold names players typed and UUIDs, which the page, shares and exports must never get.
 	 */
 	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons) {
 		JsonArray out = new JsonArray();
@@ -199,6 +203,23 @@ final class Lit {
 				if (tag.contains("Health") && !id.equals("minecraft:armor_stand")) continue; // a mob
 				JsonObject e = new JsonObject();
 				e.addProperty("id", id);
+				// As SchematicPlacingUtils.placeEntitiesToWorldWithinChunk places them.
+				//? if >=1.21.11 {
+				Vec3 p = PositionUtils.getTransformedPosition(info.posVec(), sp.getMirror(), sp.getRotation());
+				//?} else
+				//Vec3 p = PositionUtils.getTransformedPosition(info.posVec, sp.getMirror(), sp.getRotation());
+				p = PositionUtils.getTransformedPosition(p, r.placement.getMirror(), r.placement.getRotation());
+				JsonArray pos = new JsonArray();
+				pos.add(Math.round((p.x + r.offset.getX()) * 1000) / 1000.0);
+				pos.add(Math.round((p.y + r.offset.getY()) * 1000) / 1000.0);
+				pos.add(Math.round((p.z + r.offset.getZ()) * 1000) / 1000.0);
+				e.add("pos", pos);
+				// An item frame saves its facing in 3D order, a painting in 2D; the rest turn by yaw.
+				Direction face = id.endsWith("item_frame") ? Direction.from3DDataValue(byteOf(tag, "Facing"))
+					: id.equals("minecraft:painting") ? Direction.from2DDataValue(byteOf(tag, "facing")) : null;
+				if (face != null) e.addProperty("face", r.rotation.rotate(r.mirrorSub.mirror(r.mirrorMain.mirror(face))).get3DDataValue());
+				else e.addProperty("yaw", Math.round(yaw(floatAt(tag, "Rotation"), r)));
+				if (face != null && id.equals("minecraft:painting")) art(e, stringOf(tag, "variant"), registries);
 				BuiltInRegistries.ITEM.getOptional(key).ifPresent(item -> iconOf(icons, new ItemStack(item)));
 				JsonArray items = new JsonArray();
 				for (Tag t : held(tag)) {
@@ -214,6 +235,28 @@ final class Lit {
 			}
 		}
 		return out;
+	}
+
+	/** Entity.mirror and Entity.rotate: the yaw after the placement's mirrors and rotation. */
+	private static float yaw(float yaw, Region r) {
+		for (Mirror m : new Mirror[] {r.mirrorMain, r.mirrorSub}) {
+			if (m == Mirror.FRONT_BACK) yaw = -yaw;
+			else if (m == Mirror.LEFT_RIGHT) yaw = 180 - yaw;
+		}
+		return (yaw + r.rotation.ordinal() * 90 + 360 * 4) % 360;
+	}
+
+	/** A painting's texture and size in blocks, as [sprite, width, height]. */
+	private static void art(JsonObject e, String variant, HolderLookup.Provider registries) {
+		Identifier id = Identifier.tryParse(variant);
+		if (id == null) return;
+		registries.lookupOrThrow(Registries.PAINTING_VARIANT).get(ResourceKey.create(Registries.PAINTING_VARIANT, id)).ifPresent(h -> {
+			JsonArray art = new JsonArray();
+			art.add(h.value().assetId().withPrefix("painting/").toString());
+			art.add(h.value().width());
+			art.add(h.value().height());
+			e.add("art", art);
+		});
 	}
 
 	private static String entityId(CompoundTag tag) {
@@ -465,6 +508,14 @@ final class Lit {
 		return tag.getStringOr(key, "");
 		//?} else
 		//return tag.getString(key);
+	}
+
+	/** The first float of a list, such as an entity's yaw in Rotation. */
+	private static float floatAt(CompoundTag tag, String key) {
+		//? if >=1.21.5 {
+		return tag.getListOrEmpty(key).getFloatOr(0, 0f);
+		//?} else
+		//return tag.getList(key, Tag.TAG_FLOAT).getFloat(0);
 	}
 
 	private static byte byteOf(CompoundTag tag, String key) {

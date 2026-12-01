@@ -3,6 +3,7 @@ package dev.ga16.litweb.client;
 // The desktop app runs its test server and reads its block table on the newest Minecraft line only.
 //? if >=26.3 {
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.ga16.litweb.LitWeb;
@@ -25,6 +26,8 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.Item;
@@ -34,14 +37,14 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz maps
- * "minecraft:lever[face=floor,facing=east,powered=false]" to its palette entry, "defaults" to default properties, "items" to icons.
+ * block states to palette entries, plus "defaults", item "items" icons and "paintings" as [sprite, width, height]; tex/ holds textures.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 5;
+	private static final int FORMAT = 6;
 
 	private static String saved = "";
 	private static List<BlockState> states = List.of();
@@ -92,6 +95,15 @@ final class BlockTable {
 		JsonObject items = new JsonObject();
 		for (Item item : BuiltInRegistries.ITEM) items.addProperty(BuiltInRegistries.ITEM.getKey(item).toString(), Models.icon(new ItemStack(item)));
 		out.add("items", items);
+		JsonObject paintings = new JsonObject();
+		VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.PAINTING_VARIANT).listElements().forEach(h -> {
+			JsonArray art = new JsonArray();
+			art.add(h.value().assetId().withPrefix("painting/").toString());
+			art.add(h.value().width());
+			art.add(h.value().height());
+			paintings.add(h.key().identifier().toString(), art);
+		});
+		out.add("paintings", paintings);
 		String key = key(mc);
 		saved = key;
 		JsonObject done = out;
@@ -111,6 +123,7 @@ final class BlockTable {
 			Set<String> sprites = new HashSet<>();
 			for (JsonElement t : table.getAsJsonArray("tex")) sprites.add(t.getAsJsonObject().get("id").getAsString());
 			for (var e : table.getAsJsonObject("items").entrySet()) if (!e.getValue().getAsString().isEmpty()) sprites.add(e.getValue().getAsString());
+			for (var e : table.getAsJsonObject("paintings").entrySet()) sprites.add(e.getValue().getAsJsonArray().get(0).getAsString());
 			for (String sprite : sprites) {
 				Identifier id = Identifier.parse(sprite);
 				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));

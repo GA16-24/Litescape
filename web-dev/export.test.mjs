@@ -36,7 +36,16 @@ const view = {
     ]),
   ),
   // An entity with tags a future mod might send, and an icon for an item no entity holds.
-  entities: [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1, 'Kestrel base loot']], UUID: ALICE }],
+  entities: [
+    {
+      id: 'minecraft:item_frame',
+      items: [['minecraft:diamond', 1, 'Kestrel base loot']],
+      UUID: ALICE,
+      pos: [100043.5, -59.5, -199992.97],
+      face: 3,
+    },
+    { id: 'minecraft:painting', pos: [100044.03, -59.5, -199988.5], face: 5, art: ['minecraft:painting/kebab', 1, 1] },
+  ],
   icons: {
     'minecraft:item_frame': 'minecraft:item/item_frame',
     'minecraft:diamond': 'minecraft:item/diamond',
@@ -121,7 +130,11 @@ test('an export has no world coordinates, player names or server details by defa
     data.view.contents['7,3,12'].map((i) => i[2]),
     ['Redstone', 'Stick', 'Player Head', 'Bread', 'Oak Stairs', 'Name Tag'],
   );
-  assert.deepEqual(data.view.entities, [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]] }]);
+  // Entity positions count from the build's corner too.
+  assert.deepEqual(data.view.entities, [
+    { id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]], pos: [12.5, 3.5, 6.03], face: 3 },
+    { id: 'minecraft:painting', pos: [13.03, 3.5, 10.5], face: 5, art: ['minecraft:painting/kebab', 1, 1] },
+  ]);
   assert.deepEqual(Object.keys(data.view.icons), ['minecraft:item_frame', 'minecraft:diamond']);
   assert.deepEqual(data.view.recipes, view.recipes); // raw materials (raw.js) work offline, icons included
   // Only fields someone decided are safe to send.
@@ -163,7 +176,13 @@ test('captured surroundings stay out: the export is the build alone', async () =
     [...data.view.tex.keys()],
   );
   const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
-  const icons = ['minecraft:item/item_frame', 'minecraft:item/diamond', 'minecraft:item/leather']; // leather: a recipe's
+  // leather: a recipe's
+  const icons = [
+    'minecraft:item/item_frame',
+    'minecraft:item/diamond',
+    'minecraft:item/leather',
+    'minecraft:painting/kebab',
+  ];
   const want = [...data.view.tex.map((t) => t.id), ...items, ...icons];
   assert.deepEqual(Object.keys(data.tex).sort(), [...new Set(want)].sort());
   const build = new Set(

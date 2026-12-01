@@ -779,4 +779,5 @@ export default {
   'For the blocks not placed yet.': '아직 놓지 않은 블록 기준입니다.',
   'Each craft is rounded up. Left over: {items}': '제작할 때마다 올림합니다. 남는 것: {items}',
   'For the blocks not placed yet, plus every entity item.': '아직 놓지 않은 블록과 모든 엔티티 아이템 기준입니다.',
+  "Build progress doesn't check entities": '건축 진행률은 엔티티를 확인하지 않습니다',
 };

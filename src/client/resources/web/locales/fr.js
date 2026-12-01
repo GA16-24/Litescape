@@ -797,4 +797,5 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'Chaque fabrication est arrondie au supérieur. Reste : {items}',
   'For the blocks not placed yet, plus every entity item.':
     "Pour les blocs pas encore posés, plus chaque objet d'entité.",
+  "Build progress doesn't check entities": 'La progression ne vérifie pas les entités',
 };

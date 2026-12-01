@@ -244,8 +244,8 @@ const SLOTS = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand', 'body', '
 const itemId = (id) => (typeof id !== 'string' ? '' : id.includes(':') ? id : `minecraft:${id}`);
 
 /**
- * An entity of the list in any of the three formats as { id, items: [[item id, count], ...] }, or null for mobs, dropped
- * items and anything unreadable. Ids only: entity NBT can hold names players typed and UUIDs, which the viewer never gets.
+ * An entity in any of the three formats as { id, items: [[item id, count]], pos, face or yaw, painting variant }, or
+ * null for mobs, dropped items and anything unreadable. Ids only: entity NBT can hold names players typed and UUIDs, which the viewer never gets.
  */
 export function entityOf(e) {
   if (!compound(e)) return null;
@@ -275,12 +275,29 @@ export function entityOf(e) {
     const item = compound(it) ? itemId(it.id) : '';
     if (ITEM_ID.test(item) && Number.isInteger(n) && n > 0) items.push([item, Math.min(n, 99)]); // the game's cap
   }
-  return { id, ...(items.length && { items }) };
+  const out = { id, ...(items.length && { items }) };
+  const pos = e.pos ?? e.Pos;
+  if (Array.isArray(pos) && pos.length === 3 && pos.every(Number.isFinite)) out.pos = pos;
+  // An item frame saves its facing in 3D order (down, up, north, south, west, east), a painting in 2D (south, west, north, east).
+  const face = id.endsWith('item_frame')
+    ? (tag.Facing ?? 0)
+    : id === 'minecraft:painting'
+      ? ([3, 4, 2, 5][tag.facing ?? tag.Facing] ?? 2)
+      : null;
+  if (face != null) out.face = Number.isInteger(face) && face >= 0 && face < 6 ? face : 2;
+  else if (Array.isArray(tag.Rotation) && Number.isFinite(tag.Rotation[0])) out.yaw = Math.round(tag.Rotation[0]);
+  const variant = itemId(tag.variant ?? tag.Motive);
+  if (id === 'minecraft:painting' && ITEM_ID.test(variant)) out.variant = variant;
+  return out;
 }
 
 // Entity lists: Litematica's per region, Sponge's and a structure's at the top.
 const ENTITIES = { Entities: entityOf, entities: entityOf };
-const entitiesOf = (list) => (Array.isArray(list) ? list.filter(Boolean) : []);
+/** The list's entities, with positions moved by `by` (Litematica's are from their region's corner). */
+const entitiesOf = (list, by = [0, 0, 0]) =>
+  (Array.isArray(list) ? list.filter(Boolean) : []).map((e) =>
+    e.pos ? { ...e, pos: e.pos.map((v, k) => Math.round((v + by[k]) * 1000) / 1000) } : e,
+  );
 
 /**
  * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array, entities }, regions merged (later
@@ -349,7 +366,12 @@ function litematicOf(root) {
           if (id) blocks[((y + min[1] - lo[1]) * size[2] + z + min[2] - lo[2]) * size[0] + x + min[0] - lo[0]] = id;
         }
   }
-  const entities = regions.flatMap((g) => entitiesOf(g.r.Entities));
+  const entities = regions.flatMap((g) =>
+    entitiesOf(
+      g.r.Entities,
+      ['x', 'y', 'z'].map((k, i) => g.r.Position[k] - lo[i]),
+    ),
+  );
   return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities };
 }
 
@@ -442,7 +464,14 @@ function spongeOf(root) {
     if (ids[v] === undefined) throw new Error(DAMAGED);
     blocks[n] = ids[v];
   }
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities: entitiesOf(s.Entities) };
+  // Version 2 entities sit at their world position, so take the Offset off as Litematica does.
+  const off =
+    !v3 && Array.isArray(s.Offset) && s.Offset.length === 3 && s.Offset.every(Number.isInteger) ? s.Offset : [0, 0, 0];
+  const entities = entitiesOf(
+    s.Entities,
+    off.map((v) => -v),
+  );
+  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name. */

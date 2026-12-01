@@ -1,4 +1,5 @@
 import { shelves } from './atlas.js';
+import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
@@ -519,6 +520,7 @@ function remesh() {
     const _d = S.data;
     const [y0, y1] = layerRange();
     const order = S.layerMode === 'order' ? steps() : null;
+    showEntities(y0, y1, S.layerMode === 'order');
     worker.postMessage({
       type: 'mesh',
       seq: ++meshSeq,
@@ -539,6 +541,42 @@ function remesh() {
     });
     setGridY(y0);
   });
+}
+
+let entityMeshes = new THREE.Group();
+const entityTex = new Map();
+function spriteTexture(sprite) {
+  const url = itemIcon(sprite);
+  if (!url) return null;
+  if (!entityTex.has(url)) {
+    const tex = new THREE.TextureLoader().load(url, () => {
+      needsRender = true;
+    });
+    tex.magFilter = tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    entityTex.set(url, tex);
+  }
+  return entityTex.get(url);
+}
+
+/** Entities in the shown layers; build order, an isolated material and the progress filters are about blocks only. */
+function showEntities(y0, y1, order) {
+  const d = S.data;
+  root.remove(entityMeshes);
+  disposeGroup(entityMeshes);
+  const hidden = order || S.iso >= 0 || (S.status && S.filter !== 'all');
+  const keep = (e) => {
+    const y = Math.floor(e.pos[1] - d.origin[1] + 1e-6);
+    return y >= y0 && y <= y1;
+  };
+  entityMeshes = entityGroup(hidden ? [] : d.entities || [], d.origin, {
+    icons: d.icons,
+    texture: spriteTexture,
+    keep,
+  });
+  root.add(entityMeshes);
+  needsRender = true;
 }
 
 function layerRange() {
@@ -4404,6 +4442,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
   const hit = voxelAt(e);
+  if (entityAhead(hit)) return;
   if (farmClick(hit)) return;
   const block = hit && S.data.palette[S.data.blocks16[hit.i]];
   if (block && !block.t) isolate(block.mid);
@@ -4431,6 +4470,12 @@ canvas.addEventListener(
   },
   { passive: true },
 );
+
+/** The entity under the pointer if the ray reaches it before the block voxelAt found; shader packs don't draw entities. */
+function entityAhead(hit) {
+  const ent = S.vis && !shaderOn() && !S.farmPick && pickEntity(entityMeshes, ray); // voxelAt has aimed the ray
+  return ent && beats(ent, hit, ray.ray, S.data.origin) ? ent.e : null;
+}
 
 function voxelAt(e) {
   if (!S.data || !S.vis) return null;
@@ -4481,6 +4526,8 @@ function pick() {
     return;
   }
   const hit = voxelAt(lastMouse);
+  const ent = entityAhead(hit);
+  if (ent) return showEntity(ent);
   if (!hit) {
     hideHover();
     return;
@@ -4488,6 +4535,7 @@ function pick() {
   const d = S.data;
   const e = d.palette[d.blocks16[hit.i]];
   cursor.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+  cursor.scale.setScalar(1);
   cursor.visible = true;
   S.hover = [hit.x, hit.y, hit.z];
   needsRender = true;
@@ -4501,6 +4549,29 @@ function pick() {
     ${itemsHtml(d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`])}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
     ${(st === 3 || st === 7) && placedAt(hit.i) ? `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(placedAt(hit.i))) })}</div>` : ''}`;
+  placeCard(card);
+}
+
+/** Hover for an entity: its kind, a painting's art, where it is and what it holds. */
+function showEntity(e) {
+  const d = S.data;
+  const icon = itemIcon(d.icons?.[e.id]);
+  cursor.position.set(...e.pos.map((v, k) => v - d.origin[k] + (k === 1 && e.face == null ? 0.5 : 0)));
+  cursor.scale.setScalar(0.6);
+  cursor.visible = true;
+  S.hover = null;
+  needsRender = true;
+  const card = $('hover');
+  const items = (e.items || []).map(([id, n]) => [0, n, pretty(id), d.icons?.[id]]);
+  card.innerHTML = `<div class="hc-title">${icon ? `<img alt="" src="${icon}" width="16" height="16" style="image-rendering:pixelated">` : ''}${esc(pretty(e.id))}</div>
+    ${typeof e.art?.[0] === 'string' ? `<div class="hc-sub">${esc(pretty(e.art[0].slice(e.art[0].lastIndexOf('/') + 1)))}</div>` : ''}
+    ${S.farmPick ? '' : `<div class="hc-pos">${e.pos.map(Math.floor).join(', ')}</div>`}
+    ${itemsHtml(items)}
+    ${S.status ? `<div class="hc-status">${t("Build progress doesn't check entities")}</div>` : ''}`;
+  placeCard(card);
+}
+
+function placeCard(card) {
   card.hidden = false;
   const r = $('stage').getBoundingClientRect();
   const x = lastMouse.clientX - r.left,

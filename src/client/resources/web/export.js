@@ -94,14 +94,20 @@ export function exportView(view, { name = '', coords = false } = {}) {
     tex,
   };
   if (Object.keys(contents).length) out.contents = contents;
-  // Entities keep their ids and held item ids, and icons only those ids' sprites.
+  // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites.
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const entities = (view.entities || [])
     .filter((e) => typeof e.id === 'string')
-    .map(({ id, items }) => ({
+    .map(({ id, items, pos, face, yaw, art }) => ({
       id,
       ...(items && {
         items: items.filter(([i, n]) => typeof i === 'string' && Number.isInteger(n)).map(([i, n]) => [i, n]),
       }),
+      ...(pos?.length === 3 &&
+        pos.every(num) && { pos: pos.map((v, k) => Math.round((v - origin[k] + at[k]) * 1000) / 1000) }),
+      ...(Number.isInteger(face) && { face }),
+      ...(num(yaw) && { yaw }),
+      ...(typeof art?.[0] === 'string' && num(art[1]) && num(art[2]) && { art: [art[0], art[1], art[2]] }),
     }));
   const icons = {};
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
@@ -111,7 +117,8 @@ export function exportView(view, { name = '', coords = false } = {}) {
   return out;
 }
 
-/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers, entities and recipes. */
+/** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
+ * entities and recipes, and its paintings' art. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -121,6 +128,7 @@ export function texturesOf(view) {
   for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
   for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
   for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
+  for (const e of view.entities || []) ids.add(e.art?.[0]);
   ids.delete(undefined);
   ids.delete('');
   return [...ids];

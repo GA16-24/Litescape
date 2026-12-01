@@ -165,15 +165,19 @@ export function viewOf(s, table, id) {
     if (e.f) out.f = { ...e.f, t: texOf(e.f.t) };
     return out;
   });
+  const origin = originOf(s.size);
   return {
     type: 'file',
     id,
     name: s.name,
     source: 'file',
-    origin: originOf(s.size),
+    origin,
     size: s.size,
     contents: {},
-    entities: s.entities,
+    entities: s.entities.map(({ variant, ...e }) => {
+      const art = variant && table.paintings && Object.hasOwn(table.paintings, variant) && table.paintings[variant];
+      return { ...e, ...(art && { art }), ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }) };
+    }),
     icons: iconsOf(s.entities, table),
     blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
     palette,
