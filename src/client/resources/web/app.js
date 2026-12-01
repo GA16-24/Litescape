@@ -262,7 +262,9 @@ const materials = [
 ];
 
 // Sign text (signs.js), drawn on the signs' faces just in front of their boards.
-const signMaterial = new THREE.MeshBasicMaterial({ alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1 });
+const signMaterial = withHighlight(
+  new THREE.MeshBasicMaterial({ alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1 }),
+);
 let signTex = null;
 
 function cssVar(name) {
@@ -477,6 +479,7 @@ worker.onmessage = (e) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(q.pos, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2));
+      geo.setAttribute('pid', new THREE.BufferAttribute(q.pid, 1));
       geo.setIndex(new THREE.BufferAttribute(q.idx, 1));
       const m = new THREE.Mesh(geo, signMaterial);
       root.add(m);
@@ -663,9 +666,9 @@ function prepare(data, atlas, refit, font) {
   if (signTex) {
     signTex.magFilter = THREE.NearestFilter;
     signTex.colorSpace = THREE.SRGBColorSpace;
-    signMaterial.map = signTex;
-    signMaterial.needsUpdate = true;
   }
+  signMaterial.map = signTex;
+  signMaterial.needsUpdate = true;
   const mids = new Map(),
     tmids = new Map();
   data.mats = []; // material groups by block id

@@ -130,15 +130,17 @@ export function signAtlas(data, sheet) {
   return { canvas, slots };
 }
 
-/** Quads for the signs that are shown (vis 1), as { pos, uv, idx } arrays for one mesh; null when none are. */
+/** Quads for the signs that are shown (vis 1), as { pos, uv, pid, idx } arrays for one mesh; null when none are. */
 export function signQuads(data, slots, vis) {
   const [sx, , sz] = data.size;
   const pos = [],
     uv = [],
+    pid = [],
     idx = [];
   for (const [i, [u0, v0, u1, v1]] of slots) {
     if (vis[i] !== 1) continue;
-    const c = data.palette[data.blocks16[i]].sign;
+    const e = data.palette[data.blocks16[i]],
+      c = e.sign;
     const x = i % sx,
       z = Math.floor(i / sx) % sz,
       y = Math.floor(i / (sx * sz));
@@ -146,8 +148,14 @@ export function signQuads(data, slots, vis) {
     for (let k = 0; k < 4; k++) pos.push(x + c[k * 3], y + c[k * 3 + 1], z + c[k * 3 + 2]);
     // Corners run top left, bottom left, bottom right, top right; uv's v counts up from the canvas bottom.
     uv.push(u0, 1 - v0, u0, 1 - v1, u1, 1 - v1, u1, 1 - v0);
+    pid.push(e.mid, e.mid, e.mid, e.mid); // its material, so highlighting another one dims the text with its sign
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   if (!idx.length) return null;
-  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx) };
+  return {
+    pos: new Float32Array(pos),
+    uv: new Float32Array(uv),
+    pid: new Float32Array(pid),
+    idx: new Uint32Array(idx),
+  };
 }

@@ -241,7 +241,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
 				// Sign text comes with the placement's block entities; the copy's standing sign is 30 blocks east too.
 				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[0,-1,\"Litescape\",\"sign text\",\"\",\"\"]")
-					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 14, "sign text in the placement view: " + vp.get("signs"));
+					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 14
+					// Glowing lime text is drawn in lime's text color (0xBFFF00) with an outline of 0.4 times that (0x4C6600).
+					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[12582656,5006848,\"\",\"Glowing\",\"\",\"\"]"), "sign text in the placement view: " + vp.get("signs"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
