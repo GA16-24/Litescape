@@ -7,7 +7,7 @@ const MAX_LINES = 4;
 const KEYWORDS = new Set('return typeof case in of new delete void throw else do yield await instanceof'.split(' '));
 const DIRECTIVE = /^\s*(?:biome-ignore|eslint-|@ts-|prettier-ignore|noinspection|@formatter:)/;
 const LICENCE = /^!|@license|\bcopyright\b|SPDX-License-Identifier/i;
-const DIVIDER = /^[-=*#~_/+]{3,}/;
+const DIVIDER = /^[-=*#~_/+]{4,}/;
 const CODE =
   /^(?:(?:(?:const|let|var|final|[A-Z][\w<>[\], ]*)\s+[\w${}[\], ]+=.*|import\s.+|(?:await\s+|return\s+)?[\w$.]+\(.*\)|[\w$.[\]]+\s*=\s*.+);|(?:if|for|while|switch)\s*\(.*\)\s*\{|\}(?:\s*else\s*\{)?)$/;
 

@@ -77,10 +77,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The desktop app's farm test (desktop/localserver.js reads its {@code LITWEB-FARM} and {@code LITWEB-LOAD} console lines). It
- * overwrites the world where the build goes, so it only exists with -Dlitweb.farmServer=true. Server thread, except status() and stopWithApp.
- */
+/** The desktop app's farm test: the app writes litweb-farm/job.json and runs {@code litweb-farm run}, and
+ * desktop/localserver.js reads the {@code LITWEB-FARM} and {@code LITWEB-LOAD} console lines. It overwrites the world
+ * where the build goes, so it only exists with -Dlitweb.farmServer=true. Server thread, except status() and stopWithApp. */
 public final class Farm {
 	public static final String PROPERTY = "litweb.farmServer";
 	/** The app's own process ID, which it passes to its test server so the server saves and stops once the app is gone. */

@@ -35,6 +35,7 @@ test('section dividers and commented-out code fail', () => {
   assert.deepEqual(reasons('// const x = f(y);\n// if (x) {\n// }'), ['1: commented-out code']);
   assert.deepEqual(reasons('\t//return player.serverLevel();', 'java'), ['1: commented-out code']);
   assert.deepEqual(reasons('// Rebuild once it settles: a rebuild mid-press swallows the click.'), []);
+  assert.deepEqual(reasons('// === here, not ==, since 0 must not match'), []);
 });
 
 test('tool directives and Stonecutter version comments are left alone', () => {
