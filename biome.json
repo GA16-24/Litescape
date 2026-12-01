@@ -21,6 +21,9 @@
   "linter": {
     "rules": {
       "preset": "recommended",
+      "nursery": {
+        "noUndeclaredClasses": "error"
+      },
       "suspicious": {
         "noConsole": {
           "level": "error",
@@ -39,6 +42,26 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/client/resources/web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "!../**"],
+                    "message": "The viewer is plain ES modules served as is, with no npm dependency or bundler (CONTRIBUTING.md). Import its own files by relative path, and put third-party code in vendor/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["web-dev/**"],
       "linter": {
