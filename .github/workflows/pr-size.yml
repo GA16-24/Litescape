@@ -26,6 +26,7 @@ jobs:
     steps:
       - name: Count changed lines and set the size label
         run: |
+          set -euo pipefail
           # Test files count only when the PR changes nothing else.
           lines=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
             --jq '.[] | [.additions + .deletions, .filename] | @tsv' |
