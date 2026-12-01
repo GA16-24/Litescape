@@ -1488,7 +1488,7 @@ function filesNavHtml(a) {
   // Instances can hold hundreds of schematics in three formats; a short list doesn't need the box.
   const long = a.files.length > 10;
   if (long)
-    h += `<div class="mat-tools"><input class="mat-filter" id="file-filter" type="search" placeholder="${t('Filter {n} files', { n: a.files.length })}" aria-label="${t('Schematic files')}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"></div>`;
+    h += `<div class="mat-tools"><input class="mat-filter" id="file-filter" placeholder="${t('Filter {n} files', { n: a.files.length })}" aria-label="${t('Filter {n} files', { n: a.files.length })}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"></div>`;
   const q = long ? S.fileQuery.trim().toLowerCase() : '';
   const files = q ? a.files.filter((f) => f.name.toLowerCase().includes(q)) : a.files;
   for (const f of files)
@@ -1498,7 +1498,7 @@ function filesNavHtml(a) {
       title: f.name,
       sub: new Date(f.modified).toLocaleDateString(lang, { dateStyle: 'medium' }),
     });
-  if (!files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
+  if (q && !files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
   return `${h}</div>`;
 }
 
