@@ -206,6 +206,11 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonArray box = block(sel, "minecraft:light_blue_shulker_box").getAsJsonArray("q");
 				String boxTex = sel.getAsJsonArray("tex").get(box.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
 				check(box.size() == 12 && boxTex.equals("minecraft:entity/shulker/shulker_light_blue"), "shulker box: " + box.size() + " quads in " + boxTex);
+				for (String[] h : new String[][] {{"minecraft:skeleton_skull", "skeleton/skeleton"}, {"minecraft:creeper_wall_head", "creeper/creeper"}, {"minecraft:player_head", "player/wide/steve"}}) {
+					JsonArray q = block(sel, h[0]).getAsJsonArray("q");
+					String tex = sel.getAsJsonArray("tex").get(q.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
+					check(tex.equals("minecraft:entity/" + h[1]), h[0] + " in its mob's texture: " + tex);
+				}
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());
@@ -290,9 +295,9 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "19";
+				String entities = "22";
 				//?} else {
-				/*String entities = "23"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "26"; // before 26.2, each half of a bed has a block entity too
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -836,7 +841,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 11 -60 3 stone", "setblock 11 -60 2 red_wall_banner[facing=north]",
 			"setblock 12 -60 2 light_blue_shulker_box[facing=up]", "setblock 13 -60 2 skeleton_skull[rotation=8]",
 			"setblock 14 -60 2 player_head[rotation=8]", "setblock 15 -60 2 bell[attachment=floor,facing=north]",
-			"setblock 16 -60 2 conduit", "setblock 17 -60 2 decorated_pot[facing=north]", "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
+			"setblock 16 -60 2 conduit[waterlogged=false]", "setblock 17 -60 2 decorated_pot[facing=north]", "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
 			"setblock 19 -60 3 stone", "setblock 19 -60 2 creeper_wall_head[facing=north]",
 		};
 		for (String c : special) s.runCommand(c);

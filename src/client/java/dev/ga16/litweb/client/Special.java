@@ -10,11 +10,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.AbstractBannerBlock;
 import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -22,9 +24,11 @@ import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.SkullBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSkullBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -52,6 +56,7 @@ final class Special {
 			else if (b instanceof SignBlock sign) sign(state, sign, out);
 			else if (b instanceof AbstractBannerBlock banner) banner(state, banner, out);
 			else if (b instanceof ShulkerBoxBlock box) shulker(state, box, out);
+			else if (b instanceof AbstractSkullBlock) head(state, out);
 		} catch (RuntimeException e) {
 			out.clear(); // a missing model layer keeps the box rather than failing the whole table
 		}
@@ -158,6 +163,35 @@ final class Special {
 		DyeColor color = box.getColor();
 		String texture = "entity/shulker/shulker" + (color == null ? "" : "_" + color.getSerializedName());
 		draw(model, Identifier.withDefaultNamespace(texture), pose, out);
+	}
+
+	/**
+	 * A mob head or skull, posed as SkullBlockRenderer poses it. Player heads wear the default skin: a player's own would
+	 * name them, and fetching it needs the network.
+	 */
+	private static void head(BlockState state, List<Quad> out) {
+		String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().replace("_wall_", "_");
+		String[] look = switch (id) {
+			case "skeleton_skull" -> new String[] {"skeleton_skull", "skeleton/skeleton"};
+			case "wither_skeleton_skull" -> new String[] {"wither_skeleton_skull", "skeleton/wither_skeleton"};
+			case "zombie_head" -> new String[] {"zombie_head", "zombie/zombie"};
+			case "creeper_head" -> new String[] {"creeper_head", "creeper/creeper"};
+			case "dragon_head" -> new String[] {"dragon_skull", "enderdragon/dragon"};
+			case "piglin_head" -> new String[] {"piglin_head", "piglin/piglin"};
+			case "player_head" -> new String[] {"player_head", "player/wide/steve"};
+			default -> null;
+		};
+		if (look == null) return;
+		boolean wall = state.getBlock() instanceof WallSkullBlock;
+		Direction facing = wall ? state.getValue(WallSkullBlock.FACING) : null;
+		PoseStack pose = new PoseStack();
+		if (facing == null) pose.translate(0.5F, 0F, 0.5F);
+		else pose.translate(0.5F - facing.getStepX() * 0.25F, 0.25F, 0.5F - facing.getStepZ() * 0.25F);
+		pose.scale(-1F, -1F, 1F);
+		float yRot = facing == null ? state.getValue(SkullBlock.ROTATION) * 22.5F : facing.getOpposite().toYRot();
+		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(yRot))); // the head part's yRot; its pivot is on the y axis
+		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(new ModelLayerLocation(Identifier.withDefaultNamespace(look[0]), "main"));
+		draw(model, Identifier.withDefaultNamespace("entity/" + look[1]), pose, out);
 	}
 
 	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
