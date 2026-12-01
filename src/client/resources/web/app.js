@@ -120,6 +120,7 @@ const S = {
   hl: -1,
   matQuery: '',
   hideGot: false,
+  haveNeed: true, // the "have X, need Y" line under each material; a setting
   fileQuery: '', // the Schematic files filter
   pct: new Map(), // view key -> last known build %
   busy: new Set(), // share/unshare in flight
@@ -2175,7 +2176,7 @@ function renderInspector() {
         const done = S.status && m.left === 0;
         const placed = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
         const held =
-          inv && !done && m.item !== 'minecraft:air'
+          inv && S.haveNeed && !done && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
         const sub = [placed, held].filter(Boolean).join(' · ');
@@ -5416,6 +5417,7 @@ function syncSettings() {
   for (const r of document.querySelectorAll('[name=scheme]')) r.checked = r.value === theme;
   const app = $('app').classList;
   $('set-sidebar').setAttribute('aria-checked', String(!app.contains('no-sidebar')));
+  $('set-have-need').setAttribute('aria-checked', String(S.haveNeed));
   $('set-details').setAttribute('aria-checked', String(!app.contains('no-inspector')));
   const n = S.hidden.size;
   $('set-hidden-n').textContent = n
@@ -5528,6 +5530,14 @@ $('set-sidebar').addEventListener('click', () => {
 $('set-details').addEventListener('click', () => {
   toggle('inspector');
   syncSettings();
+});
+$('set-have-need').addEventListener('click', () => {
+  S.haveNeed = !S.haveNeed;
+  try {
+    localStorage.setItem('litweb.haveNeed', S.haveNeed ? '1' : '0');
+  } catch {}
+  syncSettings();
+  renderInspector();
 });
 $('set-unhide').addEventListener('click', () => {
   S.hidden.clear();
@@ -5732,6 +5742,7 @@ try {
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
   const cam = sessionStorage.getItem('litweb.camera');
   if (PRESETS[cam]) setBlueprint(cam, false);
+  S.haveNeed = localStorage.getItem('litweb.haveNeed') !== '0';
 } catch {}
 history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');

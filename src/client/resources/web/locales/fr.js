@@ -750,6 +750,9 @@ export default {
   'No matching files': 'Aucun fichier correspondant',
   'Hide what I have': 'Masquer ce que j’ai',
   'have {have}, need {need}': 'j’en ai {have}, il en faut {need}',
+  'Have and need counts': 'Quantités possédées et manquantes',
+  'Under each material, how many you carry and how many you still need.':
+    'Sous chaque matériau, combien vous en avez sur vous et combien il en manque.',
   'Gathered: {name}': 'Récolté : {name}',
   Gathered: 'Récolté',
   'Blueprint shows the build without shaders.': 'Plan montre la construction sans shaders.',

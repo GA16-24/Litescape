@@ -733,6 +733,9 @@ export default {
   'No matching files': '일치하는 파일 없음',
   'Hide what I have': '가진 것 숨기기',
   'have {have}, need {need}': '보유 {have}, 필요 {need}',
+  'Have and need counts': '보유 및 필요 수량',
+  'Under each material, how many you carry and how many you still need.':
+    '각 재료 아래에 가지고 있는 수와 더 필요한 수를 보여 줍니다.',
   'Gathered: {name}': '모았음: {name}',
   Gathered: '모았음',
   'Blueprint shows the build without shaders.': '설계도 보기는 셰이더 없이 보여 줍니다.',

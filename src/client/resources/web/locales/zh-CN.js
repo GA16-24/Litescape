@@ -719,6 +719,9 @@ export default {
   'No matching files': '没有匹配的文件',
   'Hide what I have': '隐藏已有的',
   'have {have}, need {need}': '已有 {have}，还需 {need}',
+  'Have and need counts': '已有和还需数量',
+  'Under each material, how many you carry and how many you still need.':
+    '在每种材料下方显示你携带的数量和还需的数量。',
   'Gathered: {name}': '已收集：{name}',
   Gathered: '已收集',
   'Blueprint shows the build without shaders.': '蓝图视图不使用光影显示建筑。',

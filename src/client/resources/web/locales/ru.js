@@ -795,6 +795,9 @@ export default {
   'No matching files': 'Нет подходящих файлов',
   'Hide what I have': 'Скрыть то, что есть',
   'have {have}, need {need}': 'есть {have}, нужно {need}',
+  'Have and need counts': 'Есть и нужно',
+  'Under each material, how many you carry and how many you still need.':
+    'Под каждым материалом: сколько у вас с собой и сколько ещё нужно.',
   'Gathered: {name}': 'Собрано: {name}',
   Gathered: 'Собрано',
   'Blueprint shows the build without shaders.': 'Чертёж показывает постройку без шейдеров.',

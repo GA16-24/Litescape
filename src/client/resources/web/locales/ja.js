@@ -737,6 +737,9 @@ export default {
   'No matching files': '一致するファイルはありません',
   'Hide what I have': '持っている物を隠す',
   'have {have}, need {need}': '所持 {have}・不足 {need}',
+  'Have and need counts': '所持数と不足数',
+  'Under each material, how many you carry and how many you still need.':
+    '各素材の下に、持っている数とあと必要な数を表示します。',
   'Gathered: {name}': '集めた: {name}',
   Gathered: '集めた',
   'Blueprint shows the build without shaders.': '設計図ビューはシェーダーなしで表示します。',
