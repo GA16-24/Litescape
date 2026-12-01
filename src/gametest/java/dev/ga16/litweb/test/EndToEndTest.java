@@ -251,6 +251,9 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 26
 					// Glowing lime text is drawn in lime's text color (0xBFFF00) with an outline of 0.4 times that (0x4C6600).
 					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[[12582656,5006848,[],[[\"Glowing\",-1,0]],[],[]],null]"), "sign text in the placement view: " + vp.get("signs"));
+				// A banner's patterns come as layers over its cloth: the copy's white banner, 30 blocks east, has a red cross.
+				check(String.valueOf(vp.getAsJsonObject("layers").get("40,-60,2")).equals("[[0,\"minecraft:entity/banner/cross\",11546150]]")
+					&& block(vp, "minecraft:white_banner").getAsJsonArray("parts").size() == 1, "banner pattern layers: " + vp.get("layers"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -945,6 +948,8 @@ public class EndToEndTest implements FabricClientGameTest {
 	private void collectTextures(JsonObject view) {
 		for (JsonElement t : view.getAsJsonArray("tex")) textures.add(t.getAsJsonObject().get("id").getAsString());
 		if (view.has("signs")) textures.add("minecraft:font/ascii"); // sign text's letters
+		if (view.has("layers")) for (var l : view.getAsJsonObject("layers").entrySet())
+			for (JsonElement layer : l.getValue().getAsJsonArray()) textures.add(layer.getAsJsonArray().get(1).getAsString());
 		// Item icons in container contents, served by /tex/ like block textures.
 		if (view.has("contents")) for (var c : view.getAsJsonObject("contents").entrySet()) {
 			for (JsonElement item : c.getValue().getAsJsonArray()) {

@@ -61,6 +61,8 @@ const view = {
       'minecraft:leather': { u: 9, i: 'minecraft:item/leather' },
     },
   },
+  // A banner's pattern goes in, counted from the build's corner; a field a future mod might add doesn't.
+  layers: { '100040,-60,-199998': [[0, 'minecraft:entity/banner/cross', 11546150, 'Kestrel_Builds']] },
   // Sign text is written by players, so it stays out like a renamed item.
   signs: { '100038,-60,-199998': [[0, -1, [['Kestrel base loot', -1, 0]], [['Alice_Mines', -1, 0]], [], []], null] },
   author: 'Kestrel_Builds',
@@ -137,6 +139,7 @@ test('an export has no world coordinates, player names or server details by defa
   ]);
   assert.deepEqual(Object.keys(data.view.icons), ['minecraft:item_frame', 'minecraft:diamond']);
   assert.deepEqual(data.view.recipes, view.recipes); // raw materials (raw.js) work offline, icons included
+  assert.deepEqual(data.view.layers, { '9,3,1': [[0, 'minecraft:entity/banner/cross', 11546150]] });
   // Only fields someone decided are safe to send.
   assert.deepEqual(Object.keys(data.view).sort(), [
     'biomes',
@@ -145,6 +148,7 @@ test('an export has no world coordinates, player names or server details by defa
     'entities',
     'icons',
     'id',
+    'layers',
     'name',
     'origin',
     'palette',
@@ -176,12 +180,13 @@ test('captured surroundings stay out: the export is the build alone', async () =
     [...data.view.tex.keys()],
   );
   const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
-  // leather: a recipe's
+  // leather: a recipe's; the cross: a banner's pattern
   const icons = [
     'minecraft:item/item_frame',
     'minecraft:item/diamond',
     'minecraft:item/leather',
     'minecraft:painting/kebab',
+    'minecraft:entity/banner/cross',
   ];
   const want = [...data.view.tex.map((t) => t.id), ...items, ...icons];
   assert.deepEqual(Object.keys(data.tex).sort(), [...new Set(want)].sort());

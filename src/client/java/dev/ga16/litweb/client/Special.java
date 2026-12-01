@@ -45,8 +45,11 @@ import org.jspecify.annotations.Nullable;
  * placed in the block, as quads with UVs across the whole entity texture. Must run on the client thread.
  */
 final class Special {
-	/** Four vertices of x, y, z, u, v, the face index (Direction order) its shading follows, and its tint or -1. */
-	record Quad(Identifier texture, float[] v, int face, int tint) {}
+	/**
+	 * Four vertices of x, y, z, u, v, the face index (Direction order) its shading follows, its tint or -1, and the part
+	 * it belongs to or -1: part 0 is a banner's cloth, which block-entity layers (Lit's "layers") draw over.
+	 */
+	record Quad(Identifier texture, float[] v, int face, int tint, int part) {}
 
 	private Special() {}
 
@@ -152,7 +155,7 @@ final class Special {
 		List<Quad> cloth = new ArrayList<>();
 		draw(flag, Identifier.withDefaultNamespace("entity/banner/base"), pose, cloth);
 		int tint = banner.getColor().getTextureDiffuseColor() & 0xFFFFFF;
-		for (Quad q : cloth) out.add(new Quad(q.texture(), q.v(), q.face(), tint));
+		for (Quad q : cloth) out.add(new Quad(q.texture(), q.v(), q.face(), tint, 0));
 	}
 
 	/** A closed shulker box, posed as ShulkerBoxRenderer poses it for its facing. */
@@ -295,7 +298,7 @@ final class Special {
 		model.render(pose, c, 0, 0);
 		for (int q = 0; q + 20 <= c.n; q += 20) {
 			float[] v = Arrays.copyOfRange(c.v, q, q + 20);
-			out.add(new Quad(texture, v, face(v), -1));
+			out.add(new Quad(texture, v, face(v), -1, -1));
 		}
 	}
 

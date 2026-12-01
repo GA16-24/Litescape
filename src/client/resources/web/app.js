@@ -6,6 +6,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
+import { layerQuads, layerTextures } from './layers.js';
 import { containerItems, entityItems, pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -683,6 +684,9 @@ async function open(desc, { force = false, replace = false } = {}) {
     const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
+    // Textures only block-entity layers use (banner patterns), sized from their images.
+    for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
+      data.tex.push({ id, w: img?.width || 16, h: img?.height || 16 });
     const atlas = await buildAtlas(data.tex);
     const font = data.signs ? await loadImage('minecraft:font/ascii') : null;
     if (S.loadingKey !== token) return;
@@ -782,6 +786,7 @@ function prepare(data, atlas, refit, font) {
     pal,
     rects: atlas.rects,
     spawnRule: data.spawnRule,
+    extra: layerQuads(data),
   });
   sendEnt();
   buildHelpers(data);

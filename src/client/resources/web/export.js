@@ -94,6 +94,16 @@ export function exportView(view, { name = '', coords = false } = {}) {
     tex,
   };
   if (Object.keys(contents).length) out.contents = contents;
+  // Banner patterns: which pattern in which dye, nothing a player typed.
+  const layers = {};
+  for (const [key, list] of Object.entries(view.layers || {})) {
+    const p = key.split(',').map((v, k) => v - origin[k]);
+    if (Array.isArray(list) && p.every((v, k) => v >= 0 && v < size[k]))
+      layers[p.map((v, k) => v + at[k]).join(',')] = list
+        .filter(([part, id, tint]) => Number.isInteger(part) && typeof id === 'string' && Number.isInteger(tint))
+        .map(([part, id, tint]) => [part, id, tint]);
+  }
+  if (Object.keys(layers).length) out.layers = layers;
   // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites.
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const entities = (view.entities || [])
@@ -118,7 +128,7 @@ export function exportView(view, { name = '', coords = false } = {}) {
 }
 
 /** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, and its paintings' art. */
+ * entities and recipes, its paintings' art and its banners' patterns. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -129,6 +139,7 @@ export function texturesOf(view) {
   for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
   for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
   for (const e of view.entities || []) ids.add(e.art?.[0]);
+  for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
   ids.delete(undefined);
   ids.delete('');
   return [...ids];

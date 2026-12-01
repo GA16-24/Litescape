@@ -197,7 +197,18 @@ final class Models {
 		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
 		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
 		*///?}
-		for (Special.Quad q : Special.quads(state, quads.isEmpty())) quads.add(entityQuad(q));
+		// Where each part's quads sit, [[first, count], ...] by part number (parts come in order), for layers drawn over them.
+		List<int[]> sections = new ArrayList<>();
+		for (Special.Quad q : Special.quads(state, quads.isEmpty())) {
+			if (q.part() >= 0) {
+				if (sections.size() <= q.part()) sections.add(new int[] {quads.size(), 0});
+				sections.get(q.part())[1]++;
+			}
+			quads.add(entityQuad(q));
+		}
+		JsonArray partsOut = new JsonArray();
+		for (int[] section : sections) partsOut.add(ints(section));
+		if (!partsOut.isEmpty()) o.add("parts", partsOut);
 		FluidState fluid = state.getFluidState();
 		if (quads.isEmpty() && fluid.isEmpty()) boxFallback(state, particle, quads);
 		o.add("q", quads);
@@ -315,6 +326,12 @@ final class Models {
 			a.add(round((u - s.getU0()) / du));
 			a.add(round((w - s.getV0()) / dv));
 		}
+		return a;
+	}
+
+	private static JsonArray ints(int[] v) {
+		JsonArray a = new JsonArray();
+		for (int x : v) a.add(x);
 		return a;
 	}
 

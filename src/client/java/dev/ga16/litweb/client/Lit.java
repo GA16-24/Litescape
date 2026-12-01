@@ -177,14 +177,15 @@ final class Lit {
 		return v;
 	}
 
-	/** "contents", "entities", "icons": the sprite of each item id the entities name, and "signs" (see sign()) if any. */
+	/** "contents", "entities", "icons": the sprite of each item id the entities name; "signs" and "layers" if any. */
 	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();
-		JsonObject icons = new JsonObject(), signs = new JsonObject();
-		out.add("contents", contents(sp, registries, signs));
+		JsonObject icons = new JsonObject(), signs = new JsonObject(), layers = new JsonObject();
+		out.add("contents", contents(sp, registries, signs, layers));
 		out.add("entities", entities(sp, registries, icons));
 		out.add("icons", icons);
 		if (!signs.isEmpty()) out.add("signs", signs);
+		if (!layers.isEmpty()) out.add("layers", layers);
 		return out;
 	}
 
@@ -303,7 +304,7 @@ final class Lit {
 	}
 
 	/** Container contents by world position "x,y,z": [[slot, count, item name, icon sprite], ...] in slot order. */
-	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject signs) {
+	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject signs, JsonObject layers) {
 		JsonObject out = new JsonObject();
 		var ops = registries.createSerializationContext(NbtOps.INSTANCE);
 		BlockPos.MutableBlockPos rel = new BlockPos.MutableBlockPos();
@@ -329,15 +330,34 @@ final class Lit {
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
 				}
-				JsonArray sign = sign(entity, ops);
-				if (items.isEmpty() && sign == null) continue;
+				JsonArray sign = sign(entity, ops), layer = patterns(entity);
+				if (items.isEmpty() && sign == null && layer == null) continue;
 				BlockPos pos = r.world(sp, rel, e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
 				String at = pos.getX() + "," + pos.getY() + "," + pos.getZ();
 				if (!items.isEmpty()) out.add(at, items);
 				if (sign != null) signs.add(at, sign);
+				if (layer != null) layers.add(at, layer);
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * A banner's patterns as layers over its cloth (Special's part 0): [[0, texture id, tint], ...] in the order the game
+	 * draws them, at most 16 like the game; null for other block entities.
+	 */
+	private static @Nullable JsonArray patterns(CompoundTag entity) {
+		JsonArray out = new JsonArray();
+		for (Tag t : compounds(entity, "patterns")) {
+			Identifier id = t instanceof CompoundTag c ? Identifier.tryParse(stringOf(c, "pattern")) : null;
+			if (id == null || out.size() == 16) continue;
+			JsonArray layer = new JsonArray();
+			layer.add(0);
+			layer.add(id.withPrefix("entity/banner/").toString()); // vanilla patterns' textures are named after them
+			layer.add(DyeColor.byName(stringOf((CompoundTag) t, "color"), DyeColor.WHITE).getTextureDiffuseColor() & 0xFFFFFF);
+			out.add(layer);
+		}
+		return out.isEmpty() ? null : out;
 	}
 
 	/** A sign's text as [front, back] (see side()), or null when both sides are blank. */
