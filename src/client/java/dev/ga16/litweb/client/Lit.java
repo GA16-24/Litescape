@@ -354,13 +354,16 @@ final class Lit {
 	 */
 	private static JsonElement side(CompoundTag entity, String key, DynamicOps<Tag> ops) {
 		if (!(entity.get(key) instanceof CompoundTag tag)) return JsonNull.INSTANCE;
-		// shortcut: Litematica's NBT converter keeps only the lines of the first line's NBT type (plain or styled), moved up.
-		if (tag.get("messages") instanceof ListTag lines && lines.size() < 4) {
-			ListTag padded = lines.copy();
-			for (int k = lines.size(); k < 4; k++) padded.add(StringTag.valueOf(""));
-			tag = tag.copy();
-			tag.put("messages", padded);
-		}
+		// shortcut: Litematica's NBT converter keeps only the lines of the first line's NBT type (plain or styled), moved up;
+		// padding back to 4 keeps the side readable. Drop it once malilib keeps mixed lists.
+		for (String list : List.of("messages", "filtered_messages"))
+			if (tag.get(list) instanceof ListTag lines && lines.size() < 4) {
+				ListTag padded = lines.copy();
+				// addTag, not add: before 1.21.5 a list of one tag type refuses a string, and the codec then skips the side.
+				for (int k = lines.size(); k < 4; k++) if (!padded.addTag(k, StringTag.valueOf(""))) break;
+				tag = tag.copy();
+				tag.put(list, padded);
+			}
 		//? if >=26.3 {
 		SignText text = SignText.CODEC.parse(ops, tag).result().orElse(null);
 		//?} else

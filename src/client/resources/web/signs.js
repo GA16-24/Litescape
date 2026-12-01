@@ -73,7 +73,7 @@ function paintLine(g, line, n, base, x0, y0, adv, tinted, only) {
       if (style & OBFUSCATED && adv && code !== 32) {
         // Random letters as wide as the "?"s the mod sends in their place, like the game's obfuscated text.
         const same = [...adv.keys()].filter((k) => k > 32 && adv.get(k) === (adv.get(code) ?? 6));
-        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
         if (same.length) code = same[seed % same.length];
       }
       const w = (adv?.get(code) ?? g.measureText(String.fromCodePoint(code)).width / PX + 1) + (style & BOLD ? 1 : 0);
