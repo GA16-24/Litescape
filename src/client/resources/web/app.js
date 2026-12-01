@@ -1116,11 +1116,13 @@ function matIcon(m) {
   if (m.icon) return m.icon;
   const d = S.data;
   const e = d.palette[m.pal[0]];
+  // The first face up, or for an entity texture (a chest's sheet) the highest one, cropped to its part of the sheet.
+  const sheet = (q) => /:entity\//.test(d.tex[q[0]]?.id);
   let q = null;
-  for (let off = 0; off < (e.q || []).length; off++)
-    if (e.q[off][4] === 1) {
-      q = e.q[off];
-      break;
+  for (const f of e.q || [])
+    if (f[4] === 1 && (!q || (sheet(f) && f[6] > q[6]))) {
+      q = f;
+      if (!sheet(f)) break;
     }
   q = q || e.q?.[0];
   const t = q ? q[0] : e.f ? e.f.t : -1;
@@ -1133,10 +1135,16 @@ function matIcon(m) {
     const r = d.atlas.rects,
       W = d.atlas.canvas.width,
       H = d.atlas.canvas.height;
-    const sx = r[t * 4] * W,
-      sy = r[t * 4 + 1] * H,
-      sw = (r[t * 4 + 2] - r[t * 4]) * W,
-      sh = (r[t * 4 + 3] - r[t * 4 + 1]) * H;
+    const us = q && sheet(q) ? [8, 13, 18, 23].map((j) => q[j]) : [0, 1],
+      vs = q && sheet(q) ? [9, 14, 19, 24].map((j) => q[j]) : [0, 1];
+    const u0 = Math.min(...us),
+      v0 = Math.min(...vs),
+      tw = (r[t * 4 + 2] - r[t * 4]) * W,
+      th = (r[t * 4 + 3] - r[t * 4 + 1]) * H;
+    const sx = r[t * 4] * W + u0 * tw,
+      sy = r[t * 4 + 1] * H + v0 * th,
+      sw = (Math.max(...us) - u0) * tw,
+      sh = (Math.max(...vs) - v0) * th;
     g.drawImage(d.atlas.canvas, sx, sy, sw, sh, 0, 0, 16, 16);
     if (tint >= 0) {
       g.globalCompositeOperation = 'multiply';
