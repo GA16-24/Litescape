@@ -860,7 +860,7 @@ function fit() {
     const e = camera.matrixWorld.elements; // columns 0 and 1: the screen's right and up in the world
     const half = [0, 1, 2].map((k) => (hi[k] - lo[k] + 1) / 2);
     const ext = (col) => half.reduce((s, h, k) => s + Math.abs(e[col * 4 + k]) * h, 0);
-    orthoH = Math.max(ext(1), ext(0) / aspect) * 1.05;
+    orthoH = Math.max(ext(1), ext(0) / aspect) * 1.15;
     camera.zoom = 1;
     resize();
   }
@@ -3362,7 +3362,7 @@ function setStep(n) {
 }
 
 /** Blueprint (an orthographic camera) from `preset`'s side, or the perspective camera for null, at the same place. */
-function setBlueprint(preset) {
+function setBlueprint(preset, keep = true) {
   const was = camera;
   const off = camera.position.clone().sub(controls.target);
   camera = preset ? ortho : persp;
@@ -3381,7 +3381,7 @@ function setBlueprint(preset) {
     camera.position.copy(controls.target).add(new THREE.Vector3(...PRESETS[preset]));
     fit();
   }
-  keepLayout('litweb.camera', preset || '');
+  if (keep) keepLayout('litweb.camera', preset || ''); // a reload restores this window's choice without making it the default
   resize();
   controls.update();
   syncShaderView();
@@ -5725,7 +5725,7 @@ try {
   S.server = q.has('server') ? q.get('server') || null : localStorage.getItem('litweb.server');
   S.hidden = new Set(JSON.parse(localStorage.getItem('litweb.hidden') || '[]'));
   const cam = sessionStorage.getItem('litweb.camera');
-  if (PRESETS[cam]) setBlueprint(cam);
+  if (PRESETS[cam]) setBlueprint(cam, false);
 } catch {}
 history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
