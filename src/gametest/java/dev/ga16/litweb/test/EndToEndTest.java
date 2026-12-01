@@ -304,6 +304,11 @@ public class EndToEndTest implements FabricClientGameTest {
 				String updated = call(ctx, "GET", "/api/state");
 				check(updated.contains("\"access\":\"players\""), "Update copy keeps access");
 				check(updated.contains("\"margin\":8"), "Update copy keeps the surroundings");
+				// The owner drops the share's substitute; Update copy mustn't bring it back from the placement's own list.
+				call(ctx, "POST", "/api/substitutes", "{\"type\":\"shared\",\"id\":\"" + shared + "\",\"substitutes\":{}}");
+				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8");
+				String kept = String.valueOf(json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject().get("substitutes"));
+				check(kept.equals("{}"), "Update copy keeps the share's substitutes: " + kept);
 				// Notes: the owner saves them, every viewer gets them with the list, Update copy keeps them, too long is refused.
 				call(ctx, "POST", "/api/notes", "{\"id\":\"" + shared + "\",\"notes\":\"  Place the water before the trapdoors.\\n\"}");
 				String noted = "";

@@ -446,7 +446,7 @@ public final class LitWeb implements ModInitializer {
 			s.links = new ArrayList<>(keep.links);
 			s.substitutes = new LinkedHashMap<>(keep.substitutes);
 		}
-		if (meta.has("substitutes")) { // the placement's own, added to the share's
+		if (old == null && meta.has("substitutes")) { // a new share takes the placement's list; Update copy keeps the share's
 			JsonObject subs = GSON.toJsonTree(s.substitutes).getAsJsonObject();
 			for (var e : meta.getAsJsonObject("substitutes").entrySet()) {
 				if (!subs.has(e.getKey())) subs.add(e.getKey(), new com.google.gson.JsonArray());

@@ -116,16 +116,15 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
     return top;
   };
   const DIRS = [BELOW, ABOVE, [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
-  const built = (s) => s === 1 || s === 7; // as walk.js has it; this file also runs as a worker
   const ready = (i) => {
-    if (host[i] >= 0) return built(placed[host[i]]);
+    if (host[i] >= 0) return placed[host[i]] === 1;
     const x = i % sx,
       z = ((i / sx) | 0) % sz,
       y = (i / (sx * sz)) | 0;
     if (y === 0) return true; // the bottom layer sits on the ground
     for (const d of DIRS) {
       const j = at(x + d[0], y + d[1], z + d[2]);
-      if (j >= 0 && built(placed[j]) && solidAt(palette[blocks[j]])) return true;
+      if (j >= 0 && placed[j] === 1 && solidAt(palette[blocks[j]])) return true;
     }
     return false;
   };
@@ -136,9 +135,7 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
       y = (i / (sx * sz)) | 0;
     return DIRS.some((d) => {
       const j = at(x + d[0], y + d[1], z + d[2]);
-      return (
-        j >= 0 && !built(placed[j]) && !rules[blocks[j]].skip && phase(j) > phase(i) && solidAt(palette[blocks[j]])
-      );
+      return j >= 0 && placed[j] !== 1 && !rules[blocks[j]].skip && phase(j) > phase(i) && solidAt(palette[blocks[j]]);
     });
   };
   for (const i of cells) if (ready(i)) push(i);
