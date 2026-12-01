@@ -355,7 +355,7 @@ final class Lit {
 	 */
 	private static JsonElement side(CompoundTag entity, String key, DynamicOps<Tag> ops) {
 		if (!(entity.get(key) instanceof CompoundTag tag)) return JsonNull.INSTANCE;
-		// shortcut: Litematica's NBT converter drops the plain lines it finds beside a styled one; the styled lines still show.
+		// shortcut: Litematica's NBT converter keeps only the lines of the first line's NBT type (plain or styled), moved up.
 		if (tag.get("messages") instanceof ListTag lines && lines.size() < 4) {
 			ListTag padded = lines.copy();
 			for (int k = lines.size(); k < 4; k++) padded.add(StringTag.valueOf(""));

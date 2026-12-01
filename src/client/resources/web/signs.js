@@ -31,17 +31,21 @@ const BOLD = 1,
   STRIKE = 8,
   OBFUSCATED = 16;
 
-/** The font sheet in one color, made once per color. */
+/**
+ * The font sheet in one color, at the size glyphs are drawn (16 canvas pixels a glyph, whatever the pack's resolution),
+ * kept for the 32 colors used last: gradient text can have a color per letter.
+ */
 function tinter(sheet) {
   const made = new Map();
   return (color) => {
     if (!sheet) return null;
     if (!made.has(color)) {
+      if (made.size === 32) made.delete(made.keys().next().value);
       const c = document.createElement('canvas');
-      c.width = sheet.width;
-      c.height = sheet.height;
+      c.width = c.height = 16 * 8 * PX;
       const g = c.getContext('2d');
-      g.drawImage(sheet, 0, 0);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(sheet, 0, 0, c.width, c.height);
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = hex(color);
       g.fillRect(0, 0, c.width, c.height);
@@ -55,11 +59,11 @@ function tinter(sheet) {
  * Draws one line, [[text, color or -1, style], ...], centred at x0 with its top at y0 (font pixels), as the game's Font
  * does: sheet letters where it has them, the browser's font for the rest, bold drawn twice, italic sheared.
  */
-function paintLine(g, line, base, x0, y0, sheet, adv, tinted, only) {
+function paintLine(g, line, n, base, x0, y0, adv, tinted, only) {
   g.font = `${8 * PX}px sans-serif`;
   g.textBaseline = 'top';
   const glyphs = [];
-  let seed = line.reduce((a, [t]) => a * 31 + t.length, 7); // the same letters for the outline's passes
+  let seed = line.reduce((a, [t]) => a * 31 + t.length, 7 + n); // per line, and the same for the outline's passes
   for (const [text, color, style] of line)
     for (const ch of text) {
       let code = ch.codePointAt(0);
@@ -73,15 +77,14 @@ function paintLine(g, line, base, x0, y0, sheet, adv, tinted, only) {
       glyphs.push([code, only ?? (color >= 0 ? color : base), style, w]);
     }
   let x = x0 - glyphs.reduce((a, c) => a + c[3], 0) / 2;
-  const cw = sheet ? sheet.width / 16 : 0,
-    ch = sheet ? sheet.height / 16 : 0;
+  const cw = 8 * PX; // a glyph's cell in the tinted sheet
   for (const [code, color, style, w] of glyphs) {
     for (const dx of style & BOLD ? [0, 1] : [0]) {
       g.save();
       g.translate((x + dx) * PX, (y0 + 8) * PX);
-      if (style & ITALIC) g.transform(1, 0, -0.125, 1, 0, 0); // the top leans one pixel right per 8
+      if (style & ITALIC) g.transform(1, 0, -0.25, 1, -PX, 0); // like the game: top a pixel right, bottom a pixel left
       if (adv?.has(code))
-        g.drawImage(tinted(color), (code % 16) * cw, Math.floor(code / 16) * ch, cw, ch, 0, -8 * PX, 8 * PX, 8 * PX);
+        g.drawImage(tinted(color), (code % 16) * cw, Math.floor(code / 16) * cw, cw, cw, 0, -8 * PX, 8 * PX, 8 * PX);
       else {
         g.fillStyle = hex(color);
         g.fillText(String.fromCodePoint(code), 0, -8 * PX);
@@ -96,7 +99,7 @@ function paintLine(g, line, base, x0, y0, sheet, adv, tinted, only) {
 }
 
 /** One side, [color, outline or -1, 4 lines], on a w × 4·line font-pixel canvas the way SignRenderer lays it out. */
-function paintSide(side, w, line, sheet, adv, tinted) {
+function paintSide(side, w, line, adv, tinted) {
   const [color, outline, ...lines] = side;
   const out = document.createElement('canvas');
   out.width = w * PX;
@@ -107,10 +110,10 @@ function paintSide(side, w, line, sheet, adv, tinted) {
     for (const [dx, dy] of [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])))
       if (dx || dy)
         lines.forEach((l, k) => {
-          paintLine(g, l, color, w / 2 + dx, k * line + dy, sheet, adv, tinted, outline);
+          paintLine(g, l, k, color, w / 2 + dx, k * line + dy, adv, tinted, outline);
         });
   lines.forEach((l, k) => {
-    paintLine(g, l, color, w / 2, k * line, sheet, adv, tinted);
+    paintLine(g, l, k, color, w / 2, k * line, adv, tinted);
   });
   return out;
 }
@@ -151,7 +154,7 @@ export function signAtlas(data, sheet) {
     // shortcut: text past a 2048×4096 canvas (about 550 different sides) isn't drawn; page it if builds need more.
     if (y + ph > MAX_HEIGHT) break;
     painted.set(key, [x, y, pw, ph]);
-    pages.push([x, y, paintSide(side, w, line, sheet, adv, tinted)]);
+    pages.push([x, y, paintSide(side, w, line, adv, tinted)]);
     x += pw;
     row = Math.max(row, ph);
   }
