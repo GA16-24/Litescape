@@ -255,7 +255,7 @@ function build(o) {
     const cx = x + (onEdge ? step[0] : 0),
       cy = y + (onEdge ? step[1] : 0),
       cz = z + (onEdge ? step[2] : 0);
-    const L = cull === GLOW ? 0xf0 | (lightAt(cx, cy, cz) & 15) : lightAt(cx, cy, cz); // glowing sign text: full block light
+    const L = cull === GLOW ? 0xff : lightAt(cx, cy, cz); // glowing sign text is full bright, like the game's
     for (let k = 0; k < 4; k++) {
       const px = P(k, 0),
         py = P(k, 1),

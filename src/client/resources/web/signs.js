@@ -1,9 +1,8 @@
 // Sign text: both sides of every sign painted once into one canvas, which goes into the block atlas, and quads the mesher
 // draws with each sign. Letters come from the game's font sheet, the rest from the browser.
 
-const PX = 2; // canvas pixels per font pixel
-const WIDTH = 4096;
-const MAX_HEIGHT = 2048; // so the block atlas it goes into stays within the 4096 pixels phones allow
+const PX = 1; // canvas pixels per font pixel: the game's own, so text far away looks as it does in game
+const WIDTH = 2048;
 
 /** Advance in font pixels of each character the sheet has (32 to 126), measured from its pixels as the game does. */
 function advances(sheet) {
@@ -125,7 +124,7 @@ function paintSide(side, w, line, adv, tinted) {
  * The view's sign text on one canvas. Returns { canvas, slots } where slots maps a block index to its front's and back's
  * [u0, v0, u1, v1 (v from the canvas top), glows] or null each, or null when the view has no signs with text.
  */
-export function signAtlas(data, sheet) {
+export function signAtlas(data, sheet, maxHeight) {
   if (!data.signs) return null;
   const adv = sheet ? advances(sheet) : null;
   const tinted = tinter(sheet);
@@ -154,14 +153,15 @@ export function signAtlas(data, sheet) {
     const pw = w * PX,
       ph = 4 * line * PX;
     if (x + pw > WIDTH) [x, y, row] = [0, y + row, 0];
-    // shortcut: text past a 4096×2048 canvas (about 550 different sides) isn't drawn; page it if builds need more.
-    if (y + ph > MAX_HEIGHT) break;
+    // shortcut: text past maxHeight (what the atlas has room for; 2048 holds ~1,100 sides) isn't drawn; page it if needed.
+    if (y + ph > maxHeight) break;
     painted.set(key, [x, y, pw, ph]);
     pages.push([x, y, paintSide(side, w, line, adv, tinted)]);
     x += pw;
     row = Math.max(row, ph);
   }
-  canvas.width = WIDTH;
+  if (!pages.length) return null; // no room at all
+  canvas.width = Math.max(...pages.map(([px, , c]) => px + c.width));
   canvas.height = y + row;
   const g = canvas.getContext('2d');
   for (const [px, py, c] of pages) g.drawImage(c, px, py);
@@ -171,7 +171,9 @@ export function signAtlas(data, sheet) {
     if (!r) continue;
     if (!slots.has(i)) slots.set(i, [null, null]);
     const glow = side[1] >= 0; // it has an outline
-    slots.get(i)[k] = [r[0] / WIDTH, r[1] / canvas.height, (r[0] + r[2]) / WIDTH, (r[1] + r[3]) / canvas.height, glow];
+    const W = canvas.width,
+      H = canvas.height;
+    slots.get(i)[k] = [r[0] / W, r[1] / H, (r[0] + r[2]) / W, (r[1] + r[3]) / H, glow];
   }
   return { canvas, slots };
 }
@@ -188,7 +190,7 @@ export function signQuads(data, slots, tex) {
     sides.forEach((r, side) => {
       if (!r) return;
       const [u0, v0, u1, v1, glow] = r;
-      // Cutout, never culled (-2 also glows in shader packs, mesher.js), shaded as facing up so it keeps its color.
+      // Cutout, never culled (-2 also glows: GLOW in mesher.js, a classic worker that can't import it), shaded as up.
       // Corners run top left, bottom left, bottom right, top right, as the slot's (v from the canvas top, like the atlas).
       q.push(tex, glow ? -2 : -1, -1, 1, 1);
       const uv = [u0, v0, u0, v1, u1, v1, u1, v0];

@@ -353,11 +353,8 @@ function loadImage(id) {
 function blockEntityQuads(data) {
   const out = layerQuads(data);
   const tex = data.tex.findIndex((t) => t.id === 'litescape:signs');
-  if (data.signSlots && tex >= 0)
-    for (const [i, q] of signQuads(data, data.signSlots, tex)) {
-      const was = out.get(i);
-      out.set(i, was ? Float32Array.from([...was, ...q]) : q);
-    }
+  // A sign has no layers and a banner or pot no text, so the two never share a block.
+  if (data.signSlots && tex >= 0) for (const [i, q] of signQuads(data, data.signSlots, tex)) out.set(i, q);
   return out;
 }
 
@@ -684,7 +681,9 @@ async function open(desc, { force = false, replace = false } = {}) {
       if (img) data.tex.push({ id, w: img.width, h: img.height });
     // Sign text is painted into a canvas that goes into the atlas like a texture (signs.js).
     data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
-    const signs = signAtlas(data, data.signs ? await loadImage('minecraft:font/ascii') : null);
+    // The text gets the room the GPU's largest texture has left once the blocks' textures are packed beside it.
+    const room = renderer.capabilities.maxTextureSize - shelves([...data.tex, { w: 2048, h: 0 }]).height;
+    const signs = signAtlas(data, data.signs ? await loadImage('minecraft:font/ascii') : null, Math.min(2048, room));
     if (signs)
       data.tex.push({ id: 'litescape:signs', w: signs.canvas.width, h: signs.canvas.height, img: signs.canvas });
     data.signSlots = signs?.slots;
