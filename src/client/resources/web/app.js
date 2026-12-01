@@ -286,12 +286,19 @@ function resize() {
 }
 /** Centres the view in the part of the stage left of the card, so the build doesn't hide behind it. */
 function frameCamera(w, h, cut) {
-  const a = (w + cut) / h;
-  Object.assign(ortho, { left: -orthoH * a, right: orthoH * a, top: orthoH, bottom: -orthoH });
-  persp.aspect = a;
-  for (const c of [persp, ortho]) {
-    if (cut) c.setViewOffset(w + cut, h, cut, 0, w, h);
-    else c.clearViewOffset(); // this updates the projection too
+  // Blueprint's frustum is just the canvas, not a view offset: OrbitControls pans it by width / canvas width.
+  Object.assign(ortho, {
+    left: (orthoH * (cut - w)) / h,
+    right: (orthoH * (w + cut)) / h,
+    top: orthoH,
+    bottom: -orthoH,
+  });
+  ortho.updateProjectionMatrix();
+  if (cut) persp.setViewOffset(w + cut, h, cut, 0, w, h);
+  else {
+    persp.clearViewOffset();
+    persp.aspect = w / h;
+    persp.updateProjectionMatrix();
   }
 }
 new ResizeObserver(resize).observe($('stage'));
@@ -3361,16 +3368,13 @@ function setStep(n) {
   remesh();
 }
 
-/** Blueprint (an orthographic camera) from `preset`'s side, or the perspective camera for null, at the same place. */
+/** Blueprint (an orthographic camera) framed from `preset`'s side, or for null the perspective camera at its angle and size. */
 function setBlueprint(preset, keep = true) {
   const was = camera;
   const off = camera.position.clone().sub(controls.target);
   camera = preset ? ortho : persp;
   if (camera !== was) {
-    if (preset) {
-      orthoH = Math.max(off.length() * TAN, 1);
-      ortho.zoom = 1;
-    } else off.setLength(orthoH / ortho.zoom / TAN);
+    if (!preset) off.setLength(orthoH / ortho.zoom / TAN);
     camera.position.copy(controls.target).add(off);
     camera.quaternion.copy(was.quaternion);
     controls.object = camera;
