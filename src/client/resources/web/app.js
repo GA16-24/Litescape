@@ -286,14 +286,10 @@ function resize() {
 }
 /** Centres the view in the part of the stage left of the card, so the build doesn't hide behind it. */
 function frameCamera(w, h, cut) {
-  // Blueprint's frustum is just the canvas, not a view offset: OrbitControls pans it by width / canvas width.
-  Object.assign(ortho, {
-    left: (orthoH * (cut - w)) / h,
-    right: (orthoH * (w + cut)) / h,
-    top: orthoH,
-    bottom: -orthoH,
-  });
-  ortho.updateProjectionMatrix();
+  // Blueprint's frustum is the canvas's width so OrbitControls pans it at pointer speed. The shift for the card is a
+  // view offset, which three scales with zoom, so the orbit centre stays mid-view however far it zooms.
+  Object.assign(ortho, { left: (-orthoH * w) / h, right: (orthoH * w) / h, top: orthoH, bottom: -orthoH });
+  ortho.setViewOffset(w, h, cut / 2, 0, w, h);
   if (cut) persp.setViewOffset(w + cut, h, cut, 0, w, h);
   else {
     persp.clearViewOffset();
