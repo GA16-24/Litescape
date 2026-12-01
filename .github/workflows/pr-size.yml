@@ -1,0 +1,43 @@
+name: PR size
+
+# pull_request_target so fork PRs get a token that can label. This job never checks out or runs PR code:
+# it reads the file list from the API and sets one label.
+on: # zizmor: ignore[dangerous-triggers]
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label PR size
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Count changed lines and set the size label
+        run: |
+          # Test files count only when the PR changes nothing else.
+          lines=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | [.additions + .deletions, .filename] | @tsv' |
+            awk -F'\t' '{ all += $1; if ($2 !~ /\.test\.|^src\/gametest\//) code += $1 } END { print (code ? code : all) + 0 }')
+          if [ "$lines" -lt 10 ]; then size=XS
+          elif [ "$lines" -lt 30 ]; then size=S
+          elif [ "$lines" -lt 100 ]; then size=M
+          elif [ "$lines" -lt 500 ]; then size=L
+          elif [ "$lines" -lt 1000 ]; then size=XL
+          else size=XXL; fi
+          echo "#$PR: $lines changed lines -> size:$size"
+          for old in $(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name | select(startswith("size:"))'); do
+            [ "$old" = "size:$size" ] || gh api -X DELETE "repos/$REPO/issues/$PR/labels/$old" --silent
+          done
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=size:$size" --silent

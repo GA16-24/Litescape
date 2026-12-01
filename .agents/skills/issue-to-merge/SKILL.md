@@ -86,8 +86,28 @@ Stay with the PR until it is ready to merge:
 - Every review comment has an answer. Check each bot finding against the code before acting on it. Fix the real ones, and reply with a reason before resolving the rest.
 - The branch merges cleanly. Rebase on `main` only when GitHub shows a conflict or a check fails because of something on `main`, then wait for green again. Being behind `main` is fine: the ruleset doesn't require an up-to-date branch, and every push restarts the full CI matrix, so rebasing each time `main` moves stops several open PRs from ever merging.
 - The PR stays the size of the fix. Put extra cleanup or a second bug in its own PR.
+- A large PR has passed a council review (below).
 
 Judge checks by the latest push only, since older runs are stale. Review threads stay open until someone answers or resolves them, whenever they were posted. Don't post "still working on it" comments.
+
+### Council review for large PRs
+
+A workflow labels every PR with its size, counted in changed lines (additions plus deletions). Test files count only when the PR changes nothing else.
+
+| Label      | Changed lines | Council review |
+| ---------- | ------------- | -------------- |
+| `size:XS`  | 0-9           | no             |
+| `size:S`   | 10-29         | no             |
+| `size:M`   | 30-99         | no             |
+| `size:L`   | 100-499       | yes            |
+| `size:XL`  | 500-999       | yes            |
+| `size:XXL` | 1,000+        | yes            |
+
+A PR labelled `size:L` or larger does not merge until a council has reviewed it: several reviewers read the whole change independently, each from a different angle (correctness, simplicity and scope, integration and risk), and each scores it out of 10. Fix what they find and review again until every reviewer gives 9 or higher in the same round. Put the final scores in the PR description under `## Council review`.
+
+Agents acting for the maintainer run the `council` skill themselves once CI is green. The label can change with a push, so check it again after the last one. A contributor without a council says the PR is ready, and the maintainer runs the review.
+
+Don't split a change into smaller PRs to stay under `size:L`. Split only where each part stands on its own.
 
 A PR that stays red or conflicting for 14 days with no reply gets closed.
 
@@ -99,10 +119,10 @@ Right before merging, fetch and check the PR again:
 
 ```sh
 git fetch origin
-gh pr view <n> --json mergeStateStatus,reviewDecision,statusCheckRollup
+gh pr view <n> --json mergeStateStatus,reviewDecision,statusCheckRollup,labels
 ```
 
-Merge only when checks are green on the latest commit and the state is `CLEAN` or `BEHIND`. If it is `DIRTY`, rebase (or ask the author to), push, and wait for green again. Don't rebase a `BEHIND` branch just before merging.
+Merge only when checks are green on the latest commit, the state is `CLEAN` or `BEHIND`, and a PR labelled `size:L` or larger shows a council review with every score at 9 or higher. If it is `DIRTY`, rebase (or ask the author to), push, and wait for green again. Don't rebase a `BEHIND` branch just before merging.
 
 ```sh
 gh pr merge <n> --squash --delete-branch
