@@ -794,4 +794,6 @@ export default {
     'Rohstoffe nutzen die Rezepte des Servers, auf dem du spielst. Öffne diesen Bau in einer Einzelspielerwelt oder auf einem Server mit Litescape.',
   'For the blocks not placed yet.': 'Für die noch nicht gesetzten Blöcke.',
   'Each craft is rounded up. Left over: {items}': 'Jedes Herstellen wird aufgerundet. Übrig: {items}',
+  'For the blocks not placed yet, plus every entity item.':
+    'Für die noch nicht gesetzten Blöcke, dazu jedes Item für Entitäten.',
 };

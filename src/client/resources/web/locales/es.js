@@ -792,4 +792,6 @@ export default {
     'Las materias primas usan las recetas del servidor en el que juegas. Abre esta construcción en un mundo de un jugador o en un servidor con Litescape.',
   'For the blocks not placed yet.': 'Para los bloques que faltan por colocar.',
   'Each craft is rounded up. Left over: {items}': 'Cada fabricación se redondea hacia arriba. Sobra: {items}',
+  'For the blocks not placed yet, plus every entity item.':
+    'Para los bloques que faltan por colocar, más cada objeto de entidad.',
 };

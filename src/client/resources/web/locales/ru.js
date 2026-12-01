@@ -840,4 +840,6 @@ export default {
     'Сырьё считается по рецептам сервера, на котором вы играете. Откройте эту постройку в одиночном мире или на сервере с Litescape.',
   'For the blocks not placed yet.': 'Для ещё не поставленных блоков.',
   'Each craft is rounded up. Left over: {items}': 'Каждый крафт округляется вверх. Остаток: {items}',
+  'For the blocks not placed yet, plus every entity item.':
+    'Для ещё не поставленных блоков и всех предметов для сущностей.',
 };

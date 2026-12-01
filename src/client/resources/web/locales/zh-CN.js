@@ -764,4 +764,5 @@ export default {
     '原材料使用你所在服务器的配方。请在单人世界或运行 Litescape 的服务器中打开此建筑。',
   'For the blocks not placed yet.': '仅计算尚未放置的方块。',
   'Each craft is rounded up. Left over: {items}': '每次合成向上取整。剩余：{items}',
+  'For the blocks not placed yet, plus every entity item.': '仅计算尚未放置的方块，以及全部实体物品。',
 };

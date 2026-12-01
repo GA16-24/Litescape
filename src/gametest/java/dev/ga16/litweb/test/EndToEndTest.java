@@ -241,6 +241,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(rec != null && rec.getAsJsonObject("items").has("minecraft:torch") && !rec.getAsJsonObject("items").has("minecraft:wall_torch"), "recipes are asked for by item: " + vp.get("recipes"));
 				String stairs = String.valueOf(rec.getAsJsonObject("items").get("minecraft:spruce_stairs"));
 				check(!rec.getAsJsonObject("items").getAsJsonObject("minecraft:cobblestone").has("r"), "cobblestone stays raw: " + rec.getAsJsonObject("items").get("minecraft:cobblestone"));
+				check(rec.getAsJsonObject("items").has("minecraft:item_frame"), "recipes cover the items entities name: " + rec.getAsJsonObject("items").keySet());
 				check(stairs.contains("[4,[\"minecraft:spruce_planks\"]"), "spruce stairs recipe: " + stairs);
 				check(String.valueOf(rec.getAsJsonObject("items").get("minecraft:iron_ingot")).contains("\"i\":\"minecraft:item/iron_ingot\""), "iron ingot icon: " + rec.getAsJsonObject("items").get("minecraft:iron_ingot"));
 				JsonObject st = json(save("status-placement.json", call(ctx, "GET", "/api/status?type=placement&id=" + placement)));

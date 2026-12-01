@@ -16,8 +16,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 //? if >=1.21.4
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-//? if >=1.21.4
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.model.geom.builders.UVPair;
 //? if >=26.1 {
 import net.minecraft.client.color.block.BlockTintSource;
@@ -50,8 +48,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 //? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
 //?}

@@ -42,6 +42,16 @@ const view = {
     'minecraft:diamond': 'minecraft:item/diamond',
     'minecraft:name_tag': 'Kestrel_Builds',
   },
+  recipes: {
+    items: {
+      'minecraft:item_frame': {
+        r: [[1, ['minecraft:stick'], ['minecraft:leather']]],
+        u: 0,
+        i: 'minecraft:item/item_frame',
+      },
+      'minecraft:leather': { u: 9, i: 'minecraft:item/leather' },
+    },
+  },
   author: 'Kestrel_Builds',
   owner: ALICE,
   ownerName: 'Alice_Mines',
@@ -111,6 +121,7 @@ test('an export has no world coordinates, player names or server details by defa
   );
   assert.deepEqual(data.view.entities, [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]] }]);
   assert.deepEqual(Object.keys(data.view.icons), ['minecraft:item_frame', 'minecraft:diamond']);
+  assert.deepEqual(data.view.recipes, view.recipes); // raw materials (raw.js) work offline, icons included
   // Only fields someone decided are safe to send.
   assert.deepEqual(Object.keys(data.view).sort(), [
     'biomes',
@@ -122,6 +133,7 @@ test('an export has no world coordinates, player names or server details by defa
     'name',
     'origin',
     'palette',
+    'recipes',
     'size',
     'source',
     'spawnRule',
@@ -149,7 +161,7 @@ test('captured surroundings stay out: the export is the build alone', async () =
     [...data.view.tex.keys()],
   );
   const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
-  const icons = ['minecraft:item/item_frame', 'minecraft:item/diamond'];
+  const icons = ['minecraft:item/item_frame', 'minecraft:item/diamond', 'minecraft:item/leather']; // leather: a recipe's
   const want = [...data.view.tex.map((t) => t.id), ...items, ...icons];
   assert.deepEqual(Object.keys(data.tex).sort(), [...new Set(want)].sort());
   const build = new Set(

@@ -782,4 +782,6 @@ export default {
     '原材料はプレイ中のサーバーのレシピを使います。シングルプレイのワールドか、Litescape を導入したサーバーでこの建築を開いてください。',
   'For the blocks not placed yet.': 'まだ置いていないブロックの分です。',
   'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
+  'For the blocks not placed yet, plus every entity item.':
+    'まだ置いていないブロックと、すべてのエンティティ用アイテムの分です。',
 };

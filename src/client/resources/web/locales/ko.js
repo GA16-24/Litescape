@@ -778,4 +778,5 @@ export default {
     '원재료는 플레이 중인 서버의 레시피를 사용합니다. 싱글플레이 월드나 Litescape를 실행하는 서버에서 이 건축물을 여세요.',
   'For the blocks not placed yet.': '아직 놓지 않은 블록 기준입니다.',
   'Each craft is rounded up. Left over: {items}': '제작할 때마다 올림합니다. 남는 것: {items}',
+  'For the blocks not placed yet, plus every entity item.': '아직 놓지 않은 블록과 모든 엔티티 아이템 기준입니다.',
 };

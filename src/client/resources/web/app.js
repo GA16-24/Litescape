@@ -3358,7 +3358,7 @@ function matHeadHtml(n, extra = '') {
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
-/** The build's blocks as raw materials (raw.js), only those still missing while progress is known; null without recipes. */
+/** The build's blocks (only those still missing while progress is known) and entity items as raw materials; null without recipes. */
 function rawCounts(data) {
   const rec = data.recipes;
   if (!rec) return null;
@@ -3396,7 +3396,9 @@ function rawHtml(data, q) {
         `<div class="mat">${icon(id)}<span class="m-name">${esc(pretty(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
     )
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
-    S.status ? `<div class="mats-more">${t('For the blocks not placed yet.')}</div>` : ''
+    S.status
+      ? `<div class="mats-more">${t(data.emats.length ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
+      : ''
   }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
 }
 
