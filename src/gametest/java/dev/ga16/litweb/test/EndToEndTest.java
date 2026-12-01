@@ -211,6 +211,12 @@ public class EndToEndTest implements FabricClientGameTest {
 					String tex = sel.getAsJsonArray("tex").get(q.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
 					check(tex.equals("minecraft:entity/" + h[1]), h[0] + " in its mob's texture: " + tex);
 				}
+				// A bell's body, a conduit's shell and a decorated pot come from their model layers.
+				for (String[] m : new String[][] {{"minecraft:bell", "bell/bell_body"}, {"minecraft:conduit", "conduit/base"}, {"minecraft:decorated_pot", "decorated_pot/decorated_pot_side"}}) {
+					List<String> texs = new ArrayList<>();
+					for (JsonElement q : block(sel, m[0]).getAsJsonArray("q")) texs.add(sel.getAsJsonArray("tex").get(q.getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString());
+					check(texs.contains("minecraft:entity/" + m[1]), m[0] + " drawn from its model: " + texs);
+				}
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());

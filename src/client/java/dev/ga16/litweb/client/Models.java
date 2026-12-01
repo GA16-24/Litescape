@@ -197,7 +197,7 @@ final class Models {
 		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
 		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
 		*///?}
-		if (quads.isEmpty()) for (Special.Quad q : Special.quads(state)) quads.add(entityQuad(q));
+		for (Special.Quad q : Special.quads(state, quads.isEmpty())) quads.add(entityQuad(q));
 		FluidState fluid = state.getFluidState();
 		if (quads.isEmpty() && fluid.isEmpty()) boxFallback(state, particle, quads);
 		o.add("q", quads);

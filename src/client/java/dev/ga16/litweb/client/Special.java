@@ -19,9 +19,12 @@ import net.minecraft.world.level.block.AbstractChestBlock;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ConduitBlock;
+import net.minecraft.world.level.block.DecoratedPotBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.SkullBlock;
@@ -48,17 +51,25 @@ final class Special {
 	private Special() {}
 
 	/** Empty for blocks Special doesn't know, including modded ones, which may share a vanilla class but not its renderer. */
-	static List<Quad> quads(BlockState state) {
+	static List<Quad> quads(BlockState state, boolean bare) {
 		List<Quad> out = new ArrayList<>();
 		if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft")) return out;
 		Block b = state.getBlock();
 		try {
-			if (b instanceof AbstractChestBlock<?>) chest(state, out);
+			// A bell's block model is its frame; the bell itself always comes from its model layer.
+			if (b instanceof BellBlock) model(ModelLayers.BELL, "entity/bell/bell_body", new PoseStack(), out);
+			else if (!bare) return out;
+			else if (b instanceof AbstractChestBlock<?>) chest(state, out);
 			else if (b instanceof BedBlock bed) bed(state, bed, out);
 			else if (b instanceof SignBlock sign) sign(state, sign, out);
 			else if (b instanceof AbstractBannerBlock banner) banner(state, banner, out);
 			else if (b instanceof ShulkerBoxBlock box) shulker(state, box, out);
 			else if (b instanceof AbstractSkullBlock) head(state, out);
+			else if (b instanceof ConduitBlock) {
+				PoseStack pose = new PoseStack(); // the closed shell an inactive conduit shows
+				pose.translate(0.5F, 0.5F, 0.5F);
+				model(ModelLayers.CONDUIT_SHELL, "entity/conduit/base", pose, out);
+			} else if (b instanceof DecoratedPotBlock) pot(state, out);
 		} catch (RuntimeException e) {
 			out.clear(); // a missing model layer keeps the box rather than failing the whole table
 		}
@@ -232,6 +243,18 @@ final class Special {
 			out[k * 3 + 2] = v.z;
 		}
 		return out;
+	}
+
+	/** A decorated pot with plain sides, turned to its facing as DecoratedPotRenderer turns it. */
+	private static void pot(BlockState state, List<Quad> out) {
+		PoseStack pose = new PoseStack();
+		pose.mulPose(new Matrix4f().rotationAround(Axis.YP.rotationDegrees(180F - state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()), 0.5F, 0F, 0.5F));
+		model(ModelLayers.DECORATED_POT_BASE, "entity/decorated_pot/decorated_pot_base", pose, out);
+		model(ModelLayers.DECORATED_POT_SIDES, "entity/decorated_pot/decorated_pot_side", pose, out);
+	}
+
+	private static void model(ModelLayerLocation layer, String texture, PoseStack pose, List<Quad> out) {
+		draw(Minecraft.getInstance().getEntityModels().bakeLayer(layer), Identifier.withDefaultNamespace(texture), pose, out);
 	}
 
 	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
