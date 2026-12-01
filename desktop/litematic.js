@@ -298,7 +298,7 @@ export function entityOf(e) {
 const lists = (be) => ({ Entities: entityOf, entities: entityOf, TileEntities: be, BlockEntities: be });
 /** The list's block entities, with positions moved by `by`. */
 const blockEntitiesOf = (list, by = [0, 0, 0]) =>
-  (Array.isArray(list) ? list.filter(Boolean) : []).map((e) => ({ ...e, pos: e.pos.map((v, k) => v + by[k]) }));
+  (Array.isArray(list) ? list.filter((e) => e?.pos) : []).map((e) => ({ ...e, pos: e.pos.map((v, k) => v + by[k]) }));
 /** The list's entities, with positions moved by `by` (Litematica's are from their region's corner). */
 const entitiesOf = (list, by = [0, 0, 0]) =>
   (Array.isArray(list) ? list.filter(Boolean) : []).map((e) =>

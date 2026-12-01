@@ -539,6 +539,11 @@ test('block entities keep their place in all three formats, and a chest keeps no
     }),
   );
   assert.deepEqual(at(v3), [[[0, 0, 0], 'v3']]);
+  // A list of something else where block entities go draws none of them, rather than failing to open.
+  assert.deepEqual(
+    readSponge(nbt({ Schematic: { Version: 3, ...size, Blocks: { ...blocks, BlockEntities: [1, 2] } } })).blockEntities,
+    [],
+  );
   const v2 = readSponge(
     nbt({
       Version: 2,

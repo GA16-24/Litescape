@@ -17,10 +17,7 @@ test('a line in each format the game has saved: JSON before 1.21.5, a string or 
   assert.deepEqual(segments({ text: 'Back', color: '#3366ff', underlined: 1 }), [['Back', 0x3366ff, 4]]);
   assert.deepEqual(segments({ '': 'wrapped' }), [['wrapped', -1, 0]]); // a mixed list's plain line
   assert.deepEqual(segments(''), []);
-  assert.deepEqual(segments('[1, true]', true), [
-    ['1', -1, 0],
-    ['true', -1, 0],
-  ]); // as the game's JSON reader shows them
+  assert.deepEqual(segments('[1, true]', true), [['1true', -1, 0]]); // as the game's JSON reader shows them, joined
 });
 
 test('a side is JSON only when every line is, so text typed after 1.21.5 stays as typed', () => {
@@ -41,14 +38,15 @@ test("an untrusted file can't break or fill the view: odd colors, long lines, a 
   const t = performance.now();
   for (let i = 0; i < 4096; i++) blockEntityOf({ x: 0, y: 0, z: 0, ...long });
   assert.ok(performance.now() - t < 1000, 'a file of long sign lines reads in under a second');
-  assert.equal(
-    segments('§lx§ry'.repeat(500)).reduce((n, [t]) => n + t.length, 0),
-    96,
-  );
+  assert.equal(segments('§lx§ry'.repeat(500)).length, 32);
   const read = blockEntityReader();
   const sign = { x: 0, y: 0, z: 0, front_text: { messages: ['Hi', '', '', ''] } };
   const kept = Array.from({ length: 5000 }, () => read(sign)).filter(Boolean);
-  assert.equal(kept.length, 4096);
+  assert.equal(kept.length, 2048);
+  // A banner shows its first 16 valid patterns, as the game counts them.
+  const bad = Array(10).fill({ pattern: 'not an id!' });
+  const patterns = [...bad, ...Array(20).fill({ pattern: 'cross' })];
+  assert.equal(blockEntityOf({ x: 0, y: 0, z: 0, patterns }).layers.length, 16);
 });
 
 test('obfuscated text never shows its letters, set by a style or an old § code', () => {

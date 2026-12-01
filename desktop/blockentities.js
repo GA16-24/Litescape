@@ -60,10 +60,11 @@ const CODES = {
 
 // A file keeps at most this many signs and banners or pots, more than the viewer's text canvas holds, so one with
 // millions of them can't fill the app's memory.
-const MAX_SIGNS = 4096,
+const MAX_SIGNS = 2048,
   MAX_LAYERED = 16384;
-// Characters a line keeps: a sign shows 90 font pixels of it, and the narrowest letter takes 2.
-const MAX_LINE = 96;
+// Characters and differently styled runs a line keeps: a sign shows 90 font pixels of it, the narrowest letter takes 2.
+const MAX_LINE = 96,
+  MAX_RUNS = 32;
 
 /** blockEntityOf for one file, which keeps its first MAX_SIGNS signs and MAX_LAYERED banners and pots. */
 export function blockEntityReader() {
@@ -137,7 +138,7 @@ export function segments(line, json = false) {
   const out = [];
   let left = MAX_LINE;
   const walk = (c, style, depth) => {
-    if (depth > 16 || out.length >= 64 || left <= 0) return;
+    if (depth > 16 || out.length >= MAX_RUNS || left <= 0) return;
     if (typeof c === 'number' || typeof c === 'boolean') c = String(c); // as the game's JSON reader shows them
     if (typeof c === 'string') {
       if (depth === 0 && json) return walk(JSON.parse(c), style, 1);
@@ -152,9 +153,15 @@ export function segments(line, json = false) {
         }
         part = [...part].slice(0, left).join('');
         if (!part) continue;
-        left -= [...part].length;
         const text = st.obfuscated ? [...part].map((ch) => (ch === ' ' ? ch : '?')).join('') : part;
-        out.push([text, colorOf(st.color), STYLES.reduce((bits, k, n) => bits | (st[k] ? 1 << n : 0), 0)]);
+        const color = colorOf(st.color),
+          bits = STYLES.reduce((b, k, n) => b | (st[k] ? 1 << n : 0), 0);
+        // Runs in the same style join, as Lit.segment joins them.
+        const last = out.at(-1);
+        if (last?.[1] === color && last[2] === bits) last[0] += text;
+        else if (out.length < MAX_RUNS) out.push([text, color, bits]);
+        else break;
+        left -= [...part].length;
       }
       return;
     }
@@ -183,7 +190,8 @@ function colorOf(c) {
 /** A banner's patterns over its cloth (part 0) and a pot's sherds on its sides (back, left, right, front: parts 0 to 3). */
 function layersOf(tag) {
   const out = [];
-  for (const p of Array.isArray(tag.patterns) ? tag.patterns.slice(0, 16) : []) {
+  for (const p of Array.isArray(tag.patterns) ? tag.patterns : []) {
+    if (out.length === 16) break; // the game's most, counted as it counts them: valid ones
     const id = compound(p) ? idOf(p.pattern) : '';
     if (ID.test(id)) out.push([0, id.replace(':', ':entity/banner/'), DYES[p.color]?.[0] ?? DYES.white[0]]);
   }
