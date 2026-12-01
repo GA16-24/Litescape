@@ -12,8 +12,9 @@ test('comment markers inside strings, templates and regex literals are not comme
     'const t = `/* no ${x.map((y) => { return `// ${y}`; })} */`; // yes 1',
     'const r = /\\/\\/[/*]/g.test(a) / 2; /* yes 2 */',
     'if (x) return /* yes 3 */ /[//]/;',
+    'x = a++ / b; // yes 4',
   ].join('\n');
-  assert.deepEqual(texts(src), ['yes 1', 'yes 2', 'yes 3']);
+  assert.deepEqual(texts(src), ['yes 1', 'yes 2', 'yes 3', 'yes 4']);
   assert.deepEqual(texts('String s = """\n  // no\n  """; char c = \'/\'; // yes', 'java'), ['yes']);
   assert.deepEqual(texts('a { background: url(//x.png); } /* yes */', 'css'), ['yes']);
 });

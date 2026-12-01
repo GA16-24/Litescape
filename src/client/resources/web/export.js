@@ -37,9 +37,9 @@ function b64encode(bytes) {
   return btoa(s);
 }
 
-// The parts of a view (an api/view answer) that go in an export. An allow-list, so a field the mod adds later stays
-// out until someone decides it's safe to send. Captured surroundings are cropped off: the shape of the land can
-// locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner.
+/** The parts of a view (an api/view answer) that go in an export. An allow-list, so a field the mod adds later stays
+ * out until someone decides it's safe to send. Captured surroundings are cropped off: the shape of the land can
+ * locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner. */
 export function exportView(view, { name = '', coords = false } = {}) {
   let { size, blocks, palette, origin } = view;
   if (view.inner) {

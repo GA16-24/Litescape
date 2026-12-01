@@ -222,10 +222,9 @@ export function jobOf(s, id, q) {
   };
 }
 
-/**
- * The desktop notification for a finished or failed farm test, else null; `show` is false while the window has focus.
- * A failure without its message is the first of two lines the mod prints (Farm.finish), so it waits for the second.
- */
+/** The desktop notification for a finished or failed farm test, else null (the player stopped it or a new test
+ * replaced it); `show` is false while the window has focus. A failure without its message is the first of the two
+ * lines the mod prints (Farm.finish), so it waits for the second. */
 export function farmNotice(status, name, focused) {
   const show = !focused;
   if (status.state === 'done')

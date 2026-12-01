@@ -54,9 +54,9 @@ export function rule(e) {
   return { phase: NEEDS_WATER.test(n) ? 3 : ACTIVATE.test(n) ? 1 : 0, host: host || null, gravity };
 }
 
-// Orders the blocks of a volume indexed (y * sz + z) * sx + x, grouped in stages. Returns
-// {order: cell indices in build order, flags: per entry of order, starts: where each stage begins in order, plus its end,
-//  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per cell, -1 when not placed by hand}.
+/** Orders the blocks of a volume indexed (y * sz + z) * sx + x, grouped in stages. Returns
+ * {order: cell indices in build order, flags: per entry of order, starts: where each stage begins in order, plus its end,
+ *  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per cell, -1 when not placed by hand}. */
 export function buildOrder({ sx, sy, sz, blocks, palette }) {
   const n = sx * sy * sz;
   const rules = palette.map(rule);

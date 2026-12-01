@@ -7,11 +7,11 @@ const MAX_LINES = 4;
 const KEYWORDS = new Set('return typeof case in of new delete void throw else do yield await instanceof'.split(' '));
 const DIRECTIVE = /^\s*(?:biome-ignore|eslint-|@ts-|prettier-ignore|noinspection|@formatter:)/;
 const LICENCE = /^!|@license|\bcopyright\b|SPDX-License-Identifier/i;
-const DIVIDER = /^[-=*#~_/+]{3,}|[-=*#~_]{3,}$/;
+const DIVIDER = /^[-=*#~_/+]{3,}/;
 const CODE =
   /^(?:(?:(?:const|let|var|final|[A-Z][\w<>[\], ]*)\s+[\w${}[\], ]+=.*|import\s.+|(?:await\s+|return\s+)?[\w$.]+\(.*\)|[\w$.[\]]+\s*=\s*.+);|(?:if|for|while|switch)\s*\(.*\)\s*\{|\}(?:\s*else\s*\{)?)$/;
 
-export const langOf = (file) => ({ js: 'js', mjs: 'js', java: 'java', css: 'css' })[file.split('.').pop()];
+const langOf = (file) => ({ js: 'js', mjs: 'js', java: 'java', css: 'css' })[file.split('.').pop()];
 
 // A tokenizer just good enough to tell comments from strings, template literals and regex literals.
 export function comments(src, lang) {
@@ -77,7 +77,7 @@ export function comments(src, lang) {
       }
       if (c === '{' && braces.length) braces[braces.length - 1]++;
       if (c === '}' && braces.length) braces[braces.length - 1]--;
-      regexOk = c !== ')' && c !== ']';
+      regexOk = c !== ')' && c !== ']' && !('+-'.includes(c) && src[i - 1] === c);
       i++;
     }
   }
@@ -99,7 +99,7 @@ function stonecutter(c, src, lineStart) {
 }
 
 // Comments with the 1-based lines they span. `//` lines on their own, one under the other at one indent, are one comment.
-export function blocks(src, lang) {
+function blocks(src, lang) {
   const lineStart = (o) => src.lastIndexOf('\n', o) + 1;
   const lineOf = (o) => src.slice(0, o).split('\n').length;
   const groups = [];

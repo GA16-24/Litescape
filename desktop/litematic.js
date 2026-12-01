@@ -26,10 +26,10 @@ const MAX_DEPTH = 512; // Minecraft's own limit
 // The fewest bytes each tag type's payload takes, so a list's length is checked against what's left before allocating.
 const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
-// Parses gzipped NBT into plain values (longs as BigInts, long arrays as BigInt64Arrays). A list or int array field in
-// `skipped` is checked but left out. A root list field in `streamed` goes one element at a time to the function that
-// streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or truncated, TOO_LARGE past
-// the caps above, or a streamed function's TOO_MANY_BLOCKS.
+/** Parses gzipped NBT into plain values (longs as BigInts, long arrays as BigInt64Arrays). A list or int array field in
+ * `skipped` is checked but left out. A root list field in `streamed` goes one element at a time to the function that
+ * streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or truncated, TOO_LARGE past
+ * the caps above, or a streamed function's TOO_MANY_BLOCKS. */
 export function readNbt(gz, skipped = new Set(), streamed = {}) {
   if (gz.length > MAX_FILE) throw new Error(TOO_LARGE);
   let b;

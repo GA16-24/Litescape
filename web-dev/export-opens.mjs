@@ -1,5 +1,5 @@
 // Opens an exported page of the website's fixtures from disk (file://, no server) in headless browsers and checks it
-// works without Minecraft. Needs playwright-core and its browsers (npm ci --prefix web-dev; ci.yml installs them).
+// works without Minecraft. Needs npm ci --prefix web-dev && web-dev/node_modules/.bin/playwright-core install
 //   node web-dev/export-opens.mjs [--shots <dir>] [chromium|firefox|webkit ...]   (default: all that launch)
 // CHROMIUM / FIREFOX / WEBKIT env vars point at other executables of those engines, such as an installed Chrome.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

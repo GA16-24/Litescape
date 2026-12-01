@@ -36,9 +36,9 @@ export const doneEvent = (server, key, name, before, pct) =>
       ]
     : [];
 
-// Records `events` in `told` (key -> when last seen, at most a day out, shared by every viewer page and kept across
-// reloads) and returns the new ones to tell. A `quiet` pass, the page's first look at a server, only records. Keys
-// unseen for KEEP go, so a server left that long is told about again unless the page reloaded in between.
+/** Records `events` in `told` (key -> when last seen, at most a day out, shared by every viewer page and kept across
+ * reloads) and returns the new ones to tell. A `quiet` pass, the page's first look at a server, only records. Keys
+ * unseen for KEEP go, so a server left that long is told about again unless the page reloaded in between. */
 export function claim(told, events, now, quiet) {
   const fresh = events.filter((e) => !Object.hasOwn(told, e.key));
   for (const e of events) if (!Object.hasOwn(told, e.key) || now - told[e.key] > DAY) told[e.key] = now;
