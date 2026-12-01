@@ -2,6 +2,7 @@ package dev.ga16.litweb.client;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 import dev.ga16.litweb.Volume;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.data.SchematicHolder;
@@ -25,6 +26,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,10 +37,12 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -163,13 +167,14 @@ final class Lit {
 		return v;
 	}
 
-	/** "contents", "entities", and "icons": the sprite of each item id the entities name. */
+	/** "contents", "entities", "icons": the sprite of each item id the entities name, and "signs" (see sign()) if any. */
 	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();
-		JsonObject icons = new JsonObject();
-		out.add("contents", contents(sp, registries));
+		JsonObject icons = new JsonObject(), signs = new JsonObject();
+		out.add("contents", contents(sp, registries, signs));
 		out.add("entities", entities(sp, registries, icons));
 		out.add("icons", icons);
+		if (!signs.isEmpty()) out.add("signs", signs);
 		return out;
 	}
 
@@ -249,7 +254,7 @@ final class Lit {
 	}
 
 	/** Container contents by world position "x,y,z": [[slot, count, item name, icon sprite], ...] in slot order. */
-	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries) {
+	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject signs) {
 		JsonObject out = new JsonObject();
 		var ops = registries.createSerializationContext(NbtOps.INSTANCE);
 		BlockPos.MutableBlockPos rel = new BlockPos.MutableBlockPos();
@@ -275,12 +280,45 @@ final class Lit {
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
 				}
-				if (items.isEmpty()) continue;
+				JsonArray sign = sign(entity, ops);
+				if (items.isEmpty() && sign == null) continue;
 				BlockPos pos = r.world(sp, rel, e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
-				out.add(pos.getX() + "," + pos.getY() + "," + pos.getZ(), items);
+				String at = pos.getX() + "," + pos.getY() + "," + pos.getZ();
+				if (!items.isEmpty()) out.add(at, items);
+				if (sign != null) signs.add(at, sign);
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * A sign's front text as [text color, outline color or -1, line 1, ..., line 4], colored as SignRenderer draws
+	 * it with the outline glowing text gets; null when the block entity has no front text or it is blank.
+	 */
+	private static @Nullable JsonArray sign(CompoundTag entity, DynamicOps<Tag> ops) {
+		if (!entity.contains("front_text")) return null;
+		//? if >=26.3 {
+		SignText text = SignText.CODEC.parse(ops, entity.get("front_text")).result().orElse(null);
+		//?} else
+		//SignText text = SignText.DIRECT_CODEC.parse(ops, entity.get("front_text")).result().orElse(null);
+		if (text == null) return null;
+		int color = text.getColor().getTextColor();
+		boolean glow = text.hasGlowingText();
+		int dark = glow && text.getColor() == DyeColor.BLACK ? 0xF0EBCC
+			: (int) (((color >> 16) & 255) * 0.4) << 16 | (int) (((color >> 8) & 255) * 0.4) << 8 | (int) ((color & 255) * 0.4);
+		JsonArray out = new JsonArray();
+		out.add(glow ? color & 0xFFFFFF : dark);
+		out.add(glow ? dark : -1);
+		boolean blank = true, filtered = Minecraft.getInstance().isTextFilteringEnabled(); // the text the game shows this player
+		for (int i = 0; i < 4; i++) {
+			//? if >=26.3 {
+			String line = text.getMessages(filtered).get(i).getString();
+			//?} else
+			//String line = text.getMessages(filtered)[i].getString();
+			blank &= line.isBlank();
+			out.add(line);
+		}
+		return blank ? null : out;
 	}
 
 	/** Shared schematics loaded into Litematica live here as <shared id>.litematic, so they survive a restart like any other. */

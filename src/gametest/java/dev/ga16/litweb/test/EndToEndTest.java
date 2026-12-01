@@ -239,6 +239,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(vp.has("biomes") && !vp.getAsJsonArray("biomes").isEmpty(), "biomes under the placement: " + vp.get("biomes"));
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
+				// Sign text comes with the placement's block entities; the copy's standing sign is 30 blocks east too.
+				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[0,-1,\"Litescape\",\"sign text\",\"\",\"\"]")
+					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 14, "sign text in the placement view: " + vp.get("signs"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -913,6 +916,7 @@ public class EndToEndTest implements FabricClientGameTest {
 
 	private void collectTextures(JsonObject view) {
 		for (JsonElement t : view.getAsJsonArray("tex")) textures.add(t.getAsJsonObject().get("id").getAsString());
+		if (view.has("signs")) textures.add("minecraft:font/ascii"); // sign text's letters
 		// Item icons in container contents, served by /tex/ like block textures.
 		if (view.has("contents")) for (var c : view.getAsJsonObject("contents").entrySet()) {
 			for (JsonElement item : c.getValue().getAsJsonArray()) {

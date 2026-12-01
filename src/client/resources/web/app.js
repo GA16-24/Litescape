@@ -12,6 +12,7 @@ import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { mergesWith } from './shares.js';
+import { signAtlas, signQuads } from './signs.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { built, problems, seek, stepFrom } from './walk.js';
@@ -260,6 +261,10 @@ const materials = [
   ),
 ];
 
+// Sign text (signs.js), drawn on the signs' faces just in front of their boards.
+const signMaterial = new THREE.MeshBasicMaterial({ alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1 });
+let signTex = null;
+
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
@@ -466,7 +471,17 @@ worker.onmessage = (e) => {
   }
   SH.meshReady = e.data.iris;
   if (e.data.iris) iris.setMesh(e.data.groups);
-  else
+  else {
+    const q = S.data?.signSlots && signQuads(S.data, S.data.signSlots, e.data.vis);
+    if (q) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(q.pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(q.idx, 1));
+      const m = new THREE.Mesh(geo, signMaterial);
+      root.add(m);
+      meshes.push(m);
+    }
     e.data.groups.forEach((g, i) => {
       if (!g.idx.length) return;
       const geo = new THREE.BufferGeometry();
@@ -480,6 +495,7 @@ worker.onmessage = (e) => {
       root.add(m);
       meshes.push(m);
     });
+  }
   needsRender = true;
   syncShaderView();
   if (S.pendingFit) {
@@ -627,9 +643,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
     const atlas = await buildAtlas(data.tex);
+    const font = data.signs ? await loadImage('minecraft:font/ascii') : null;
     if (S.loadingKey !== token) return;
     setLoadingText(t('Building mesh…'));
-    prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
+    prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size), font);
     if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
   } catch (err) {
     if (S.loadingKey !== token) return;
@@ -637,8 +654,18 @@ async function open(desc, { force = false, replace = false } = {}) {
   }
 }
 
-function prepare(data, atlas, refit) {
+function prepare(data, atlas, refit, font) {
   data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
+  signTex?.dispose();
+  const signs = signAtlas(data, font);
+  data.signSlots = signs?.slots;
+  signTex = signs && new THREE.CanvasTexture(signs.canvas);
+  if (signTex) {
+    signTex.magFilter = THREE.NearestFilter;
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    signMaterial.map = signTex;
+    signMaterial.needsUpdate = true;
+  }
   const mids = new Map(),
     tmids = new Map();
   data.mats = []; // material groups by block id

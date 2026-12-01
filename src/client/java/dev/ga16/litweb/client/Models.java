@@ -201,6 +201,12 @@ final class Models {
 		FluidState fluid = state.getFluidState();
 		if (quads.isEmpty() && fluid.isEmpty()) boxFallback(state, particle, quads);
 		o.add("q", quads);
+		float[] text = Special.signText(state);
+		if (text != null) {
+			JsonArray a = new JsonArray();
+			for (float f : text) a.add(round(f));
+			o.add("sign", a);
+		}
 
 		if (!fluid.isEmpty()) {
 			JsonObject f = new JsonObject();

@@ -34,6 +34,8 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Blocks the game draws with a block-entity renderer instead of a block model: the model layer that renderer draws,
@@ -85,12 +87,8 @@ final class Special {
 	private static void sign(BlockState state, SignBlock sign, List<Quad> out) {
 		Block b = state.getBlock();
 		Identifier wood = Identifier.parse(SignBlock.getWoodType(b).name());
-		boolean hanging = b instanceof CeilingHangingSignBlock || b instanceof WallHangingSignBlock;
-		PoseStack pose = new PoseStack();
-		pose.translate(0.5F, hanging ? 0.9375F : 0.5F, 0.5F);
-		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-sign.getYRotationDegrees(state))));
-		if (hanging) pose.translate(0F, -0.3125F, 0F);
-		else if (!(b instanceof StandingSignBlock)) pose.translate(0F, -0.3125F, -0.4375F);
+		boolean hanging = hanging(b);
+		PoseStack pose = signPose(state, sign);
 		float scale = hanging ? 1F : 0.6666667F;
 		pose.scale(scale, -scale, -scale);
 		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(signLayer(state, wood, hanging));
@@ -192,6 +190,48 @@ final class Special {
 		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(yRot))); // the head part's yRot; its pivot is on the y axis
 		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(new ModelLayerLocation(Identifier.withDefaultNamespace(look[0]), "main"));
 		draw(model, Identifier.withDefaultNamespace("entity/" + look[1]), pose, out);
+	}
+
+	private static boolean hanging(Block b) {
+		return b instanceof CeilingHangingSignBlock || b instanceof WallHangingSignBlock;
+	}
+
+	/** Where SignRenderer and HangingSignRenderer place a sign, before they scale its model or its text. */
+	private static PoseStack signPose(BlockState state, SignBlock sign) {
+		Block b = state.getBlock();
+		boolean hanging = hanging(b);
+		PoseStack pose = new PoseStack();
+		pose.translate(0.5F, hanging ? 0.9375F : 0.5F, 0.5F);
+		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-sign.getYRotationDegrees(state))));
+		if (hanging) pose.translate(0F, -0.3125F, 0F);
+		else if (!(b instanceof StandingSignBlock)) pose.translate(0F, -0.3125F, -0.4375F);
+		return pose;
+	}
+
+	/**
+	 * Where a sign's four lines of front text go: corners x, y, z from the top left, counterclockwise, then the width and
+	 * line height in font pixels. Null for blocks that aren't signs.
+	 */
+	static float @Nullable [] signText(BlockState state) {
+		if (!(state.getBlock() instanceof SignBlock sign)) return null;
+		boolean hanging = hanging(sign);
+		PoseStack pose = signPose(state, sign);
+		// SignBlockEntity's and HangingSignBlockEntity's line height and width, and the renderers' text offset and scale.
+		float line = hanging ? 9F : 10F, half = hanging ? 30F : 45F, scale = 0.015625F * (hanging ? 0.9F : 0.6666667F);
+		pose.translate(0F, hanging ? -0.32F : 0.33333334F, hanging ? 0.073F : 0.046666667F);
+		pose.scale(scale, -scale, scale);
+		Matrix4f m = pose.last().pose();
+		float[] out = new float[14];
+		out[12] = 2 * half;
+		out[13] = line;
+		float[][] corners = {{-half, -2 * line}, {-half, 2 * line}, {half, 2 * line}, {half, -2 * line}};
+		for (int k = 0; k < 4; k++) {
+			Vector3f v = m.transformPosition(corners[k][0], corners[k][1], 0F, new Vector3f());
+			out[k * 3] = v.x;
+			out[k * 3 + 1] = v.y;
+			out[k * 3 + 2] = v.z;
+		}
+		return out;
 	}
 
 	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
