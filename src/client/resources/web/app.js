@@ -1070,7 +1070,8 @@ function subsOf(d) {
     return p && { subs: p.substitutes || {}, manage: !readOnly && isLive() };
   }
   const s = d?.type === 'shared' && findShared(d.id);
-  return s ? { subs: s.substitutes || {}, manage: !!s.manage && !readOnly && isLive() } : null;
+  // servers without substitutes leave the field out and would refuse a change
+  return s ? { subs: s.substitutes || {}, manage: !!s.manage && 'substitutes' in s && !readOnly && isLive() } : null;
 }
 
 /** The block the world has at view index `i`, from the last status, where that block is wrong or a substitute. */
