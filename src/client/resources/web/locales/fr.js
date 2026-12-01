@@ -798,4 +798,6 @@ export default {
   'For the blocks not placed yet, plus every entity item.':
     "Pour les blocs pas encore posés, plus chaque objet d'entité.",
   "Build progress doesn't check entities": 'La progression ne vérifie pas les entités',
+  'In containers': 'Dans des conteneurs',
+  'In containers, not checked': 'Dans des conteneurs, non vérifié',
 };

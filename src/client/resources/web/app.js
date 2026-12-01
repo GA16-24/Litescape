@@ -6,7 +6,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
-import { entityItems, pageTitle, pretty } from './names.js';
+import { containerItems, entityItems, pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
@@ -728,6 +728,14 @@ function prepare(data, atlas, refit, font) {
     name: pretty(id),
     total,
     sprite: data.icons?.[id],
+  }));
+  // What the schematic's chests, barrels and hoppers hold, for filling them once built.
+  data.cmats = containerItems(data.contents).map(([id, total, sprite, name]) => ({
+    id,
+    name,
+    total,
+    sprite,
+    box: true,
   }));
   data.atlas = atlas;
   S.data = data;
@@ -2317,28 +2325,30 @@ function renderInspector() {
   const mats = data.mats
     .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
-  for (const m of data.emats) {
+  const extra = [...data.emats, ...data.cmats];
+  for (const m of extra) {
     m.have = Math.min(pool[m.id] ?? 0, m.total);
     if (m.have) pool[m.id] -= m.have;
     m.need = m.total - m.have;
     m.got = ticks.has(m.id) || m.need === 0;
   }
-  const emats = data.emats
+  const emats = extra
     .filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
-    .sort((x, y) => x.got - y.got || y.total - x.total);
-  // Build progress doesn't match entities in the world, so their rows never say how many are placed.
+    .sort((x, y) => x.got - y.got || !!x.box - !!y.box || y.total - x.total);
+  // Build progress doesn't match entities or container contents in the world, so their rows never say how many are placed.
   const esub = t(S.status ? 'Entity item, not checked' : 'Entity item');
+  const csub = t(S.status ? 'In containers, not checked' : 'In containers');
   const entityRows = emats
     .map((m) => {
       const icon = itemIcon(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
-      const sub = [esub, held].filter(Boolean).join(' · ');
+      const sub = [m.box ? csub : esub, held].filter(Boolean).join(' · ');
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
     })
     .join('');
   if (S.matMode === 'raw') h += rawHtml(data, q);
   else
-    h += `<section class="panel">${matHeadHtml(data.mats.length + data.emats.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>`)}
+    h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>`)}
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
@@ -4085,7 +4095,10 @@ function copyMaterials() {
         ? `${m.name}\t${t('{n} left', { n: m.total - m.ok })}\t${m.ok}/${m.total}`
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
     )
-    .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`));
+    .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`))
+    .concat(
+      d.cmats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'In containers, not checked' : 'In containers')}`),
+    );
   const r = S.matMode === 'raw' && rawCounts(d);
   if (r) rows = r.raw.map(([id, n]) => `${pretty(id)}\t${n}\t${stacks(n)}`);
   navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(

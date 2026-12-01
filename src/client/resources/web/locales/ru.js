@@ -843,4 +843,6 @@ export default {
   'For the blocks not placed yet, plus every entity item.':
     'Для ещё не поставленных блоков и всех предметов для сущностей.',
   "Build progress doesn't check entities": 'Прогресс постройки не проверяет сущности',
+  'In containers': 'В контейнерах',
+  'In containers, not checked': 'В контейнерах, не проверяется',
 };

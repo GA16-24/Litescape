@@ -1,7 +1,7 @@
 // node --test web-dev/names.test.mjs — checks the display names made from block ids.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entityItems, pageTitle, pretty } from '../src/client/resources/web/names.js';
+import { containerItems, entityItems, pageTitle, pretty } from '../src/client/resources/web/names.js';
 
 test('an id becomes title-case words', () => {
   assert.equal(pretty('minecraft:oak_log'), 'Oak Log');
@@ -62,4 +62,22 @@ test('entities count as the item that places them plus what they hold; others co
     ['minecraft:bamboo_chest_raft', 1],
   ]);
   assert.deepEqual(entityItems(), []);
+});
+
+test('container contents add up by item across containers, by name in an exported page that has no ids', () => {
+  const contents = {
+    '1,2,3': [
+      [0, 18, 'Redstone Dust', 'minecraft:item/redstone', 'minecraft:redstone'],
+      [1, 1, 'Stick', 'minecraft:item/stick', 'minecraft:stick'],
+    ],
+    '4,5,6': [[0, 46, 'Kestrel loot', 'minecraft:item/redstone', 'minecraft:redstone']],
+  };
+  assert.deepEqual(containerItems(contents), [
+    ['minecraft:redstone', 64, 'minecraft:item/redstone', 'Redstone'],
+    ['minecraft:stick', 1, 'minecraft:item/stick', 'Stick'],
+  ]);
+  assert.deepEqual(containerItems({ '0,0,0': [[0, 12, 'Bread', 'minecraft:item/bread']] }), [
+    ['Bread', 12, 'minecraft:item/bread', 'Bread'],
+  ]);
+  assert.deepEqual(containerItems(), []);
 });

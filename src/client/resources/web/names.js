@@ -27,3 +27,16 @@ export function entityItems(entities = []) {
   }
   return [...n].sort((a, b) => b[1] - a[1]);
 }
+
+/** What a view's containers hold, most first, as [[id, count, icon sprite, name], ...]. An exported page's items have no
+ * id, only a name made from it, so those count by name. */
+export function containerItems(contents = {}) {
+  const n = new Map();
+  for (const items of Object.values(contents))
+    for (const [, k, name, sprite, id] of items) {
+      const key = id || name;
+      const was = n.get(key);
+      n.set(key, [key, (was?.[1] || 0) + k, was?.[2] || sprite, id ? pretty(id) : name]);
+    }
+  return [...n.values()].sort((a, b) => b[1] - a[1]);
+}

@@ -765,4 +765,6 @@ export default {
   'Each craft is rounded up. Left over: {items}': '每次合成無條件進位。剩餘：{items}',
   'For the blocks not placed yet, plus every entity item.': '僅計算尚未放置的方塊，以及全部實體物品。',
   "Build progress doesn't check entities": '建造進度不檢查實體',
+  'In containers': '容器內',
+  'In containers, not checked': '容器內，未檢查',
 };
