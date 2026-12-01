@@ -349,9 +349,10 @@ final class Lit {
 	private static @Nullable JsonArray layers(CompoundTag entity) {
 		JsonArray out = new JsonArray();
 		for (Tag t : compounds(entity, "patterns")) {
-			Identifier id = t instanceof CompoundTag c ? Identifier.tryParse(stringOf(c, "pattern")) : null;
-			if (id == null || out.size() == 16) continue; // 16 patterns at most, like the game
-			int tint = DyeColor.byName(stringOf((CompoundTag) t, "color"), DyeColor.WHITE).getTextureDiffuseColor() & 0xFFFFFF;
+			if (!(t instanceof CompoundTag c) || out.size() == 16) continue; // 16 patterns at most, like the game
+			Identifier id = Identifier.tryParse(stringOf(c, "pattern"));
+			if (id == null) continue;
+			int tint = DyeColor.byName(stringOf(c, "color"), DyeColor.WHITE).getTextureDiffuseColor() & 0xFFFFFF;
 			out.add(layer(0, id.withPrefix("entity/banner/"), tint)); // vanilla patterns' textures are named after them
 		}
 		// A list of item ids before 26.3, then a map of side to item; either way back, left, right, front.

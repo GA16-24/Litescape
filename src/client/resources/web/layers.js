@@ -25,7 +25,7 @@ export function layerQuads(data) {
     const quads = [];
     list.forEach(([part, id, tint], n) => {
       const [first, count] = e?.parts?.[part] ?? [0, 0];
-      if (!index.has(id)) return;
+      if (!index.has(id) || !e?.q) return; // a layer left over on air (its block broken in Litematica) draws nothing
       for (const src of e.q.slice(first, first + count)) {
         const q = src.slice();
         q[0] = index.get(id);

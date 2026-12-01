@@ -98,10 +98,10 @@ export function exportView(view, { name = '', coords = false } = {}) {
   const layers = {};
   for (const [key, list] of Object.entries(view.layers || {})) {
     const p = key.split(',').map((v, k) => v - origin[k]);
-    if (Array.isArray(list) && p.every((v, k) => v >= 0 && v < size[k]))
-      layers[p.map((v, k) => v + at[k]).join(',')] = list
-        .filter(([part, id, tint]) => Number.isInteger(part) && typeof id === 'string' && Number.isInteger(tint))
-        .map(([part, id, tint]) => [part, id, tint]);
+    const kept = (Array.isArray(list) ? list : [])
+      .filter(([part, id, tint]) => Number.isInteger(part) && typeof id === 'string' && Number.isInteger(tint))
+      .map(([part, id, tint]) => [part, id, tint]);
+    if (kept.length && p.every((v, k) => v >= 0 && v < size[k])) layers[p.map((v, k) => v + at[k]).join(',')] = kept;
   }
   if (Object.keys(layers).length) out.layers = layers;
   // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites.

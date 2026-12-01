@@ -29,10 +29,13 @@ test('patterns go over the cloth only, in their dye, each a little further out',
   assert.ok(q[7] > 0.5 && q[32] > q[7], `z ${q[7]}, ${q[32]}`);
 });
 
-test('a layer whose texture is missing, or a block without that part, adds nothing', () => {
+test('a layer whose texture is missing, or a block without that part or any model, adds nothing', () => {
   const v = view();
   assert.equal(layerQuads(v).size, 0);
   v.palette[1].parts = undefined;
   v.tex.push({ id: 'minecraft:entity/banner/cross' });
+  assert.equal(layerQuads(v).size, 0);
+  // A banner broken in Litematica's schematic edit mode leaves its block entity, and so its layers, over air.
+  v.blocks16 = Uint16Array.of(0);
   assert.equal(layerQuads(v).size, 0);
 });
