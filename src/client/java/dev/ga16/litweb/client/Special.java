@@ -9,11 +9,19 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import org.joml.Matrix4f;
@@ -32,8 +40,11 @@ final class Special {
 	static List<Quad> quads(BlockState state) {
 		List<Quad> out = new ArrayList<>();
 		if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft")) return out;
+		Block b = state.getBlock();
 		try {
-			if (state.getBlock() instanceof AbstractChestBlock<?>) chest(state, out);
+			if (b instanceof AbstractChestBlock<?>) chest(state, out);
+			else if (b instanceof BedBlock bed) bed(state, bed, out);
+			else if (b instanceof SignBlock sign) sign(state, sign, out);
 		} catch (RuntimeException e) {
 			out.clear(); // a missing model layer keeps the box rather than failing the whole table
 		}
@@ -46,7 +57,55 @@ final class Special {
 		String half = type == ChestType.LEFT ? "_left" : type == ChestType.RIGHT ? "_right" : "";
 		PoseStack pose = new PoseStack();
 		turn(pose, state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot());
-		draw(layer, Identifier.withDefaultNamespace("entity/chest/" + chestTexture(state) + half), pose, out);
+		draw(Minecraft.getInstance().getEntityModels().bakeLayer(layer), Identifier.withDefaultNamespace("entity/chest/" + chestTexture(state) + half), pose, out);
+	}
+
+	private static void bed(BlockState state, BedBlock bed, List<Quad> out) {
+		float yRot = state.getValue(BedBlock.FACING).toYRot();
+		PoseStack pose = new PoseStack();
+		pose.mulPose(new Matrix4f().translation(0F, 0.5625F, 0F).rotate(Axis.XP.rotationDegrees(90F))
+			.rotateAround(Axis.ZP.rotationDegrees(180F + yRot), 0.5F, 0.5F, 0.5F));
+		String part = state.getValue(BedBlock.PART) == BedPart.HEAD ? "bed_head" : "bed_foot"; // not in ModelLayers from 26.2
+		draw(Minecraft.getInstance().getEntityModels().bakeLayer(new ModelLayerLocation(Identifier.withDefaultNamespace(part), "main")), Identifier.withDefaultNamespace("entity/bed/" + bed.getColor().getSerializedName()), pose, out);
+	}
+
+	/** Standing, wall and hanging signs, posed as SignRenderer and HangingSignRenderer pose them. */
+	private static void sign(BlockState state, SignBlock sign, List<Quad> out) {
+		Block b = state.getBlock();
+		Identifier wood = Identifier.parse(SignBlock.getWoodType(b).name());
+		boolean hanging = b instanceof CeilingHangingSignBlock || b instanceof WallHangingSignBlock;
+		PoseStack pose = new PoseStack();
+		pose.translate(0.5F, hanging ? 0.9375F : 0.5F, 0.5F);
+		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-sign.getYRotationDegrees(state))));
+		if (hanging) pose.translate(0F, -0.3125F, 0F);
+		else if (!(b instanceof StandingSignBlock)) pose.translate(0F, -0.3125F, -0.4375F);
+		float scale = hanging ? 1F : 0.6666667F;
+		pose.scale(scale, -scale, -scale);
+		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(signLayer(state, wood, hanging));
+		//? if <1.21.2 {
+		/*if (hanging) {
+			boolean ceiling = b instanceof CeilingHangingSignBlock, attached = ceiling && state.getValue(BlockStateProperties.ATTACHED);
+			model.getChild("plank").visible = !ceiling;
+			model.getChild("normalChains").visible = !attached;
+			model.getChild("vChains").visible = attached;
+		} else model.getChild("stick").visible = b instanceof StandingSignBlock;
+		*///?}
+		String texture = "entity/signs/" + (hanging ? "hanging/" : "") + wood.getPath();
+		draw(model, Identifier.fromNamespaceAndPath(wood.getNamespace(), texture), pose, out);
+	}
+
+	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
+	private static ModelLayerLocation signLayer(BlockState state, Identifier wood, boolean hanging) {
+		Block b = state.getBlock();
+		String name = wood.getPath();
+		//? if >=1.21.4 {
+		if (hanging) name += b instanceof WallHangingSignBlock ? "/wall" : state.getValue(BlockStateProperties.ATTACHED) ? "/ceiling_middle" : "/ceiling";
+		//?}
+		//? if >=1.21.2 {
+		String kind = hanging ? "hanging_sign/" : b instanceof StandingSignBlock ? "sign/standing/" : "sign/wall/";
+		//?} else
+		//String kind = hanging ? "hanging_sign/" : "sign/";
+		return new ModelLayerLocation(Identifier.fromNamespaceAndPath(wood.getNamespace(), kind + name), "main");
 	}
 
 	/** The texture ChestRenderer picks: normal, trapped, ender, or copper_exposed for (waxed_)exposed_copper_chest. */
@@ -65,9 +124,9 @@ final class Special {
 		pose.mulPose(new Matrix4f().rotationAround(Axis.YP.rotationDegrees(-yRot), 0.5F, 0.5F, 0.5F));
 	}
 
-	private static void draw(ModelLayerLocation layer, Identifier texture, PoseStack pose, List<Quad> out) {
+	private static void draw(ModelPart model, Identifier texture, PoseStack pose, List<Quad> out) {
 		Capture c = new Capture();
-		Minecraft.getInstance().getEntityModels().bakeLayer(layer).render(pose, c, 0, 0);
+		model.render(pose, c, 0, 0);
 		for (int q = 0; q + 20 <= c.n; q += 20) {
 			float[] v = Arrays.copyOfRange(c.v, q, q + 20);
 			out.add(new Quad(texture, v, face(v)));
