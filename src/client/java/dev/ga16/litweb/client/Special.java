@@ -12,13 +12,16 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.AbstractBannerBlock;
 import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.level.block.BannerBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -31,8 +34,8 @@ import org.joml.Matrix4f;
  * placed in the block, as quads with UVs across the whole entity texture. Must run on the client thread.
  */
 final class Special {
-	/** Four vertices of x, y, z, u, v, and the face index (Direction order) its shading follows. */
-	record Quad(Identifier texture, float[] v, int face) {}
+	/** Four vertices of x, y, z, u, v, the face index (Direction order) its shading follows, and its tint or -1. */
+	record Quad(Identifier texture, float[] v, int face, int tint) {}
 
 	private Special() {}
 
@@ -45,6 +48,7 @@ final class Special {
 			if (b instanceof AbstractChestBlock<?>) chest(state, out);
 			else if (b instanceof BedBlock bed) bed(state, bed, out);
 			else if (b instanceof SignBlock sign) sign(state, sign, out);
+			else if (b instanceof AbstractBannerBlock banner) banner(state, banner, out);
 		} catch (RuntimeException e) {
 			out.clear(); // a missing model layer keeps the box rather than failing the whole table
 		}
@@ -96,6 +100,44 @@ final class Special {
 		draw(model, Identifier.fromNamespaceAndPath(wood.getNamespace(), texture), pose, out);
 	}
 
+	/**
+	 * A banner in its base color, posed as BannerRenderer poses it with the flag at rest. Patterns are block-entity data,
+	 * which block states don't carry.
+	 */
+	private static void banner(BlockState state, AbstractBannerBlock banner, List<Quad> out) {
+		boolean wall = banner instanceof WallBannerBlock;
+		float yRot = wall ? state.getValue(WallBannerBlock.FACING).toYRot() : state.getValue(BannerBlock.ROTATION) * 22.5F;
+		PoseStack pose = new PoseStack();
+		var models = Minecraft.getInstance().getEntityModels();
+		//? if >=1.21.4 {
+		pose.translate(0.5F, 0F, 0.5F);
+		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-yRot)));
+		pose.scale(0.6666667F, -0.6666667F, -0.6666667F);
+		String name = wall ? "wall_banner" : "standing_banner";
+		ModelPart body = models.bakeLayer(new ModelLayerLocation(Identifier.withDefaultNamespace(name), "main"));
+		ModelPart flag = models.bakeLayer(new ModelLayerLocation(Identifier.withDefaultNamespace(name), "flag"));
+		//?} else {
+		/*pose.translate(0.5F, wall ? -0.16666667F : 0.5F, 0.5F);
+		pose.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-yRot)));
+		if (wall) pose.translate(0F, -0.3125F, -0.4375F);
+		pose.scale(0.6666667F, -0.6666667F, -0.6666667F);
+		ModelPart body = models.bakeLayer(ModelLayers.BANNER), flag = models.bakeLayer(ModelLayers.BANNER);
+		body.getChild("pole").visible = !wall;
+		body.getChild("flag").visible = false;
+		flag.getChild("pole").visible = flag.getChild("bar").visible = false;
+		flag.getChild("flag").y = -32F;
+		*///?}
+		flag.getChild("flag").xRot = -0.0025F * (float) Math.PI; // BannerRenderer's sway at its middle
+		//? if >=26.1 {
+		draw(body, Identifier.withDefaultNamespace("entity/banner/banner_base"), pose, out);
+		//?} else
+		//draw(body, Identifier.withDefaultNamespace("entity/banner_base"), pose, out);
+		List<Quad> cloth = new ArrayList<>();
+		draw(flag, Identifier.withDefaultNamespace("entity/banner/base"), pose, cloth);
+		int tint = banner.getColor().getTextureDiffuseColor() & 0xFFFFFF;
+		for (Quad q : cloth) out.add(new Quad(q.texture(), q.v(), q.face(), tint));
+	}
+
 	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
 	private static ModelLayerLocation signLayer(BlockState state, Identifier wood, boolean hanging) {
 		Block b = state.getBlock();
@@ -131,7 +173,7 @@ final class Special {
 		model.render(pose, c, 0, 0);
 		for (int q = 0; q + 20 <= c.n; q += 20) {
 			float[] v = Arrays.copyOfRange(c.v, q, q + 20);
-			out.add(new Quad(texture, v, face(v)));
+			out.add(new Quad(texture, v, face(v), -1));
 		}
 	}
 

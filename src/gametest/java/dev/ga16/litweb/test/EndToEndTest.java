@@ -198,6 +198,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				// Beds and signs have block models from 26.2 and model layers before; either way they're more than one box.
 				for (String b : List.of("minecraft:red_bed", "minecraft:oak_sign", "minecraft:oak_hanging_sign"))
 					check(block(sel, b).getAsJsonArray("q").size() > 6, b + " is more than a box: " + block(sel, b).getAsJsonArray("q").size());
+				// A banner's cloth is tinted with its dye: red is 0xB02E26.
+				boolean red = false;
+				for (JsonElement q : block(sel, "minecraft:red_wall_banner").getAsJsonArray("q")) red |= q.getAsJsonArray().get(2).getAsInt() == 0xB02E26;
+				check(red && block(sel, "minecraft:white_banner").getAsJsonArray("q").size() > 6, "banners drawn with red cloth: " + block(sel, "minecraft:red_wall_banner"));
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());

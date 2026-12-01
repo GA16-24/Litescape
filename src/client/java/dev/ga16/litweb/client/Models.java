@@ -226,7 +226,7 @@ final class Models {
 	}
 
 	private JsonArray entityQuad(Special.Quad q) {
-		JsonArray a = header(texture(q.texture()), -1, -1, 1, Direction.from3DDataValue(q.face()));
+		JsonArray a = header(texture(q.texture()), -1, q.tint(), 1, Direction.from3DDataValue(q.face()));
 		for (float f : q.v()) a.add(round(f));
 		return a;
 	}
