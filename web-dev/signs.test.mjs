@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { signQuads } from '../src/client/resources/web/signs.js';
 
-test('sign text quads go on shown signs, at their block, with their slot', () => {
+test('sign text quads, in the palette format, on each side of each sign with text', () => {
   // The front's corners, then the back's (facing the other way), then width and line height.
   const sign = [
     0.1, 0.9, 0.5, 0.1, 0.6, 0.5, 0.9, 0.6, 0.5, 0.9, 0.9, 0.5, 0.9, 0.9, 0.4, 0.9, 0.6, 0.4, 0.1, 0.6, 0.4, 0.1, 0.9,
@@ -20,20 +20,17 @@ test('sign text quads go on shown signs, at their block, with their slot', () =>
       ],
     ],
   ]);
-  const q = signQuads(data, slots, Uint8Array.of(0, 1, 2, 0)); // block 2 is a ghost: no text
-  assert.deepEqual([...q.idx], [0, 1, 2, 0, 2, 3]);
+  const q = signQuads(data, slots, 7);
+  assert.deepEqual([...q.keys()], [1, 2]);
+  // Texture 7, never culled, untinted, cutout, shaded as facing up; then x, y, z (in the block), u, v per corner.
   assert.deepEqual(
-    [...q.pos.slice(0, 3)].map((v) => +v.toFixed(3)),
-    [1.1, 0.9, 0.5],
+    [...q.get(1)].map((v) => +v.toFixed(3)),
+    [7, -1, -1, 1, 1, 0.1, 0.9, 0.5, 0, 0, 0.1, 0.6, 0.5, 0, 0.25, 0.9, 0.6, 0.5, 0.5, 0.25, 0.9, 0.9, 0.5, 0.5, 0],
   );
-  assert.deepEqual([...q.uv], [0, 1, 0, 0.75, 0.5, 0.75, 0.5, 1]);
-  assert.deepEqual([...q.pid], [3, 3, 3, 3]);
-  assert.equal(signQuads(data, slots, Uint8Array.of(0, 0, 0, 0)), null);
-  // Both sides of a shown sign, the back on its own rectangle.
-  const both = signQuads(data, slots, Uint8Array.of(0, 0, 1, 0));
-  assert.deepEqual([...both.idx], [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  // Both sides of the second sign, the back on its own rectangle and slot.
+  assert.equal(q.get(2).length, 50);
   assert.deepEqual(
-    [...both.pos.slice(12, 15)].map((v) => +v.toFixed(3)),
-    [0.9, 0.9, 1.4],
+    [...q.get(2).slice(30, 35)].map((v) => +v.toFixed(3)),
+    [0.9, 0.9, 0.4, 0, 0.25],
   );
 });
