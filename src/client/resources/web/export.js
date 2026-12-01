@@ -94,11 +94,24 @@ export function exportView(view, { name = '', coords = false } = {}) {
     tex,
   };
   if (Object.keys(contents).length) out.contents = contents;
+  // Entities keep their ids and held item ids, and icons only those ids' sprites.
+  const entities = (view.entities || [])
+    .filter((e) => typeof e.id === 'string')
+    .map(({ id, items }) => ({
+      id,
+      ...(items && {
+        items: items.filter(([i, n]) => typeof i === 'string' && Number.isInteger(n)).map(([i, n]) => [i, n]),
+      }),
+    }));
+  const icons = {};
+  for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
+    if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];
+  if (entities.length) Object.assign(out, { entities, icons });
   for (const k of ['spawnRule', 'biomes', 'unknown']) if (view[k] != null) out[k] = view[k];
   return out;
 }
 
-/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers. */
+/** The texture ids the exported view draws: its blocks' faces and fluids, and the icons of items in its containers and entities. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -106,6 +119,7 @@ export function texturesOf(view) {
     if (e?.f) ids.add(view.tex[e.f.t]?.id);
   }
   for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
+  for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
   ids.delete(undefined);
   ids.delete('');
   return [...ids];

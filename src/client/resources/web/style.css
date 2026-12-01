@@ -1314,6 +1314,9 @@ a.ready.portal:focus-visible {
 .mat:hover {
   background: var(--hover);
 }
+.mat.ent:hover {
+  background: none; /* entity rows don't isolate anything */
+}
 .mat[aria-pressed="true"] {
   background: var(--accent-soft);
 }

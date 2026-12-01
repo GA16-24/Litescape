@@ -5,7 +5,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
-import { pageTitle, pretty } from './names.js';
+import { entityItems, pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
@@ -651,6 +651,12 @@ function prepare(data, atlas, refit) {
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
+  data.emats = entityItems(data.entities).map(([id, total]) => ({
+    id,
+    name: pretty(id),
+    total,
+    sprite: data.icons?.[id],
+  }));
   data.atlas = atlas;
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
@@ -2167,8 +2173,27 @@ function renderInspector() {
   const mats = data.mats
     .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
+  for (const m of data.emats) {
+    m.have = Math.min(pool[m.id] ?? 0, m.total);
+    if (m.have) pool[m.id] -= m.have;
+    m.need = m.total - m.have;
+    m.got = ticks.has(m.id) || m.need === 0;
+  }
+  const emats = data.emats
+    .filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
+    .sort((x, y) => x.got - y.got || y.total - x.total);
+  // Build progress doesn't match entities in the world, so their rows never say how many are placed.
+  const esub = t(S.status ? 'Entity item, not checked' : 'Entity item');
+  const entityRows = emats
+    .map((m) => {
+      const icon = itemIcon(m.sprite);
+      const held = inv ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
+      const sub = [esub, held].filter(Boolean).join(' · ');
+      return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
+    })
+    .join('');
   h += `<section class="panel"><div class="panel-head"><h3>${t('Materials')}</h3><button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button></div>
-    <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length })}" value="${esc(S.matQuery)}"><label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label></div>
+    <div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n: data.mats.length + data.emats.length })}" value="${esc(S.matQuery)}"><label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label></div>
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
@@ -2191,7 +2216,7 @@ function renderInspector() {
       })
       .join(
         '',
-      )}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
+      )}${entityRows}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
 
   const typing = document.activeElement?.id === 'access-add' ? document.activeElement.selectionStart : -1;
   const noteEl = document.activeElement?.id === 'notes-edit' ? document.activeElement : null;
@@ -3844,7 +3869,8 @@ function copyMaterials() {
       S.status
         ? `${m.name}\t${t('{n} left', { n: m.total - m.ok })}\t${m.ok}/${m.total}`
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
-    );
+    )
+    .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`));
   navigator.clipboard.writeText(rows.join('\n')).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),

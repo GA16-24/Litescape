@@ -35,6 +35,13 @@ const view = {
       ],
     ]),
   ),
+  // An entity with tags a future mod might send, and an icon for an item no entity holds.
+  entities: [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1, 'Kestrel base loot']], UUID: ALICE }],
+  icons: {
+    'minecraft:item_frame': 'minecraft:item/item_frame',
+    'minecraft:diamond': 'minecraft:item/diamond',
+    'minecraft:name_tag': 'Kestrel_Builds',
+  },
   author: 'Kestrel_Builds',
   owner: ALICE,
   ownerName: 'Alice_Mines',
@@ -102,11 +109,15 @@ test('an export has no world coordinates, player names or server details by defa
     data.view.contents['7,3,12'].map((i) => i[2]),
     ['Redstone', 'Stick', 'Player Head', 'Bread', 'Oak Stairs', 'Name Tag'],
   );
+  assert.deepEqual(data.view.entities, [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]] }]);
+  assert.deepEqual(Object.keys(data.view.icons), ['minecraft:item_frame', 'minecraft:diamond']);
   // Only fields someone decided are safe to send.
   assert.deepEqual(Object.keys(data.view).sort(), [
     'biomes',
     'blocks',
     'contents',
+    'entities',
+    'icons',
     'id',
     'name',
     'origin',
@@ -138,7 +149,9 @@ test('captured surroundings stay out: the export is the build alone', async () =
     [...data.view.tex.keys()],
   );
   const items = Object.values(data.view.contents).flatMap((list) => list.map((i) => i[3]));
-  assert.deepEqual(Object.keys(data.tex).sort(), [...new Set([...data.view.tex.map((t) => t.id), ...items])].sort());
+  const icons = ['minecraft:item/item_frame', 'minecraft:item/diamond'];
+  const want = [...data.view.tex.map((t) => t.id), ...items, ...icons];
+  assert.deepEqual(Object.keys(data.tex).sort(), [...new Set(want)].sort());
   const build = new Set(
     view.palette
       .slice(0, view.terrainFrom)

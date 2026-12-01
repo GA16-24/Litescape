@@ -742,4 +742,6 @@ export default {
   'From the north': '從北面',
   'From the west': '從西面',
   'From the east': '從東面',
+  'Entity item': '實體物品',
+  'Entity item, not checked': '實體物品，未檢查',
 };

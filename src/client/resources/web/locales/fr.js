@@ -774,4 +774,6 @@ export default {
   'From the north': 'Depuis le nord',
   'From the west': "Depuis l'ouest",
   'From the east': "Depuis l'est",
+  'Entity item': "Objet d'entité",
+  'Entity item, not checked': "Objet d'entité, non vérifié",
 };

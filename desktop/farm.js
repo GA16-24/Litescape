@@ -173,12 +173,22 @@ export function viewOf(s, table, id) {
     origin: originOf(s.size),
     size: s.size,
     contents: {},
+    entities: s.entities,
+    icons: iconsOf(s.entities, table),
     blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
     palette,
     tex,
     biomes: [],
     unknown: [...unknown],
   };
+}
+
+/** The icon sprite of each item id the entities name, from the block table's items (older tables have none). */
+function iconsOf(entities, table) {
+  const icons = {};
+  for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([item]) => item)]))
+    if (table.items && Object.hasOwn(table.items, id)) icons[id] = table.items[id];
+  return icons;
 }
 
 const DIMENSIONS = ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'];

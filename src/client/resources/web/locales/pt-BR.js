@@ -773,4 +773,6 @@ export default {
   'From the north': 'Do norte',
   'From the west': 'Do oeste',
   'From the east': 'Do leste',
+  'Entity item': 'Item de entidade',
+  'Entity item, not checked': 'Item de entidade, não verificado',
 };

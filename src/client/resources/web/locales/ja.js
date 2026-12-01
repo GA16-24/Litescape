@@ -761,4 +761,6 @@ export default {
   'From the north': '北から',
   'From the west': '西から',
   'From the east': '東から',
+  'Entity item': 'エンティティ用アイテム',
+  'Entity item, not checked': 'エンティティ用アイテム（未確認）',
 };

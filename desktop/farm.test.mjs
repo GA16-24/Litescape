@@ -72,6 +72,7 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     size: [7, 1, 1],
     palette: [{ id: 'minecraft:air' }, ...old],
     blocks: new Uint16Array([1, 2, 3, 4, 5, 6, 7]),
+    entities: [],
   };
   const v = viewOf(s, table, 'f1');
   assert.deepEqual(v.unknown, ['create:cogwheel']);
@@ -88,6 +89,11 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
       ['minecraft:cobblestone_wall', 'east=low,north=none,south=none,up=true,waterlogged=false,west=none', 1],
     ],
   );
+  // Entity items get their icons from the table's items; a table saved before it listed them gives none.
+  const entities = [{ id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]] }, { id: 'minecraft:marker' }];
+  const items = { 'minecraft:item_frame': 'minecraft:item/item_frame', 'minecraft:diamond': 'minecraft:item/diamond' };
+  assert.deepEqual(viewOf({ ...s, entities }, { ...table, items }, 'f1').icons, items);
+  assert.deepEqual(viewOf({ ...s, entities }, table, 'f1').icons, {});
   // An id that is also a name on every object is an unknown block, not Object's own property.
   const odd = viewOf({ ...s, palette: [{ id: 'minecraft:air' }, { Name: 'constructor' }] }, table, 'f1');
   assert.deepEqual(odd.unknown, ['constructor']);

@@ -365,6 +365,86 @@ test('reads Sponge schematics version 3, with the version-3 wrapper and Blocks c
   );
 });
 
+test('reads the entities to count from all three formats, as ids only', () => {
+  const frame = {
+    id: 'minecraft:item_frame',
+    Item: { id: 'minecraft:diamond', count: 1 },
+    CustomName: 'Alex',
+    UUID: [1, 2, 3, 4],
+  };
+  // Before 1.21.5 an armor stand kept its gear in two lists of four and two; 1.20.5 renamed Count to count.
+  const oldStand = {
+    id: 'minecraft:armor_stand',
+    Health: 20,
+    ArmorItems: [{}, {}, {}, { id: 'iron_helmet', Count: 1 }],
+    HandItems: [{ id: 'minecraft:torch', Count: 3 }, {}],
+  };
+  const stand = {
+    id: 'minecraft:armor_stand',
+    Health: 20,
+    equipment: { head: { id: 'minecraft:iron_helmet', count: 1 } },
+  };
+  const junk = Object.fromEntries(
+    Array.from({ length: 1000 }, (_, i) => [`x${i}`, { id: 'minecraft:stone', count: 1 }]),
+  );
+  const skipped = [
+    { id: 'minecraft:pig', Health: 10, CustomName: 'Alex' },
+    { id: 'minecraft:item', Item: { id: 'minecraft:stone', count: 1 } },
+    { id: 7 },
+  ];
+  const want = [
+    { id: 'minecraft:item_frame', items: [['minecraft:diamond', 1]] },
+    {
+      id: 'minecraft:armor_stand',
+      items: [
+        ['minecraft:iron_helmet', 1],
+        ['minecraft:torch', 3],
+      ],
+    },
+    { id: 'minecraft:armor_stand', items: [['minecraft:iron_helmet', 1]] },
+    { id: 'minecraft:bamboo_chest_raft' },
+    { id: 'minecraft:spruce_boat' },
+    { id: 'minecraft:oak_boat' },
+    {
+      id: 'minecraft:armor_stand',
+      items: [
+        ['minecraft:stick', 1],
+        ['minecraft:stick', 1],
+      ],
+    },
+  ];
+  const list = [
+    frame,
+    oldStand,
+    stand,
+    ...skipped,
+    { id: 'minecraft:chest_boat', Type: 'bamboo' },
+    { id: 'minecraft:boat', Type: 'spruce' },
+    { id: 'minecraft:boat' },
+    // Only the real slots count, so a crafted entity can't keep thousands of items past readNbt's cap.
+    {
+      id: 'minecraft:armor_stand',
+      Health: 20,
+      equipment: junk,
+      HandItems: Array(5).fill({ id: 'minecraft:stick', count: 1 }),
+    },
+  ];
+  const region = {
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }],
+  };
+  const litematic = readLitematic(nbt({ Regions: { a: { ...region, BlockStates: pack([0], 2), Entities: list } } }));
+  assert.deepEqual(litematic.entities, want);
+  const blocks = { Palette: { 'minecraft:air': 0 }, Data: varints([0]) };
+  const v3 = { Version: 3, Width: short(1), Height: short(1), Length: short(1), Blocks: blocks };
+  const sponge = readSponge(
+    nbt({ Schematic: { ...v3, Entities: list.map((e) => ({ Id: e.id, Pos: [0, 0, 0], Data: e })) } }),
+  );
+  assert.deepEqual(sponge.entities, want);
+  assert.deepEqual(parse(structure({ entities: list.map((nbt) => ({ pos: [0, 0, 0], nbt })) })).entities, want);
+});
+
 test('reads Sponge schematics version 2, with palette indexes past 127 taking two varint bytes', () => {
   const Palette = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`minecraft:block_${i}`, i]));
   // Width 40,000 is stored as a negative short; Sponge reads it unsigned.

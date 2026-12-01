@@ -15,28 +15,33 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz maps
- * "minecraft:lever[face=floor,facing=east,powered=false]" to its palette entry, "defaults" to each block's default properties; tex/ holds textures.
+ * "minecraft:lever[face=floor,facing=east,powered=false]" to its palette entry, "defaults" to default properties, "items" to icons.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 4;
+	private static final int FORMAT = 5;
 
 	private static String saved = "";
 	private static List<BlockState> states = List.of();
@@ -84,6 +89,9 @@ final class BlockTable {
 		}
 		if (next < states.size()) return;
 		out.add("tex", models.tex());
+		JsonObject items = new JsonObject();
+		for (Item item : BuiltInRegistries.ITEM) items.addProperty(BuiltInRegistries.ITEM.getKey(item).toString(), Models.icon(new ItemStack(item)));
+		out.add("items", items);
 		String key = key(mc);
 		saved = key;
 		JsonObject done = out;
@@ -100,8 +108,11 @@ final class BlockTable {
 			try (Writer w = new java.io.OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(tmp.resolve("states.json.gz"))), StandardCharsets.UTF_8)) {
 				w.write(table.toString());
 			}
-			for (JsonElement t : table.getAsJsonArray("tex")) {
-				Identifier id = Identifier.parse(t.getAsJsonObject().get("id").getAsString());
+			Set<String> sprites = new HashSet<>();
+			for (JsonElement t : table.getAsJsonArray("tex")) sprites.add(t.getAsJsonObject().get("id").getAsString());
+			for (var e : table.getAsJsonObject("items").entrySet()) if (!e.getValue().getAsString().isEmpty()) sprites.add(e.getValue().getAsString());
+			for (String sprite : sprites) {
+				Identifier id = Identifier.parse(sprite);
 				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));
 				if (res.isEmpty()) continue;
 				Path file = tmp.resolve("tex").resolve(id.getNamespace()).resolve(id.getPath() + ".png");

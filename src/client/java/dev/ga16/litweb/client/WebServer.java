@@ -55,9 +55,9 @@ final class WebServer {
 
 	/**
 	 * terrainFrom: first palette index of the surroundings (-1 = none); inner: the schematic's box inside volume;
-	 * contents: what its chests and hoppers hold, when the share came with its Litematica placement.
+	 * extras: what its chests and hoppers hold and its entities (Lit.extras), when the share came with its Litematica placement.
 	 */
-	private record Cached(String key, Volume volume, int terrainFrom, int @Nullable [] inner, @Nullable JsonObject contents) {
+	private record Cached(String key, Volume volume, int terrainFrom, int @Nullable [] inner, @Nullable JsonObject extras) {
 		Cached(String key, Volume volume) {
 			this(key, volume, -1, null, null);
 		}
@@ -376,7 +376,7 @@ final class WebServer {
 	private static JsonObject view(String type, String id, String serverKey) throws Exception {
 		Volume v;
 		Cached withTerrain = null;
-		JsonObject contents = null;
+		JsonObject extras = null;
 		String source, name;
 		String dim = null; // the view's dimension when it may not be the player's; "" for another server's world
 		String spawnDim = null; // the dimension mob spawning is judged for; null = the player's
@@ -406,12 +406,12 @@ final class WebServer {
 				source = "placement";
 				Object[] r = onClient(() -> {
 					Schematics.Placement p = Schematics.placement(id);
-					return p == null ? null : new Object[] {p.name(), placementVolume(p), Schematics.LITEMATICA ? Lit.contents(id, mc.level.registryAccess()) : null};
+					return p == null ? null : new Object[] {p.name(), placementVolume(p), Schematics.LITEMATICA ? Lit.extras(id, mc.level.registryAccess()) : null};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				name = (String) r[0];
 				v = (Volume) r[1];
-				contents = (JsonObject) r[2];
+				extras = (JsonObject) r[2];
 			}
 			case "shared" -> {
 				source = "shared";
@@ -420,7 +420,7 @@ final class WebServer {
 				if (serverKey.isEmpty() || cur != null && cur.key().equals(serverKey)) {
 					withTerrain = sharedVolume(id, cur);
 					v = withTerrain.volume();
-					contents = withTerrain.contents();
+					extras = withTerrain.extras();
 					dim = "";
 					for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray())
 						if (e.getAsJsonObject().get("id").getAsString().equals(id)) dim = e.getAsJsonObject().get("dim").getAsString();
@@ -447,7 +447,7 @@ final class WebServer {
 			out.addProperty("terrainFrom", withTerrain.terrainFrom());
 			out.add("inner", ints(withTerrain.inner()));
 		}
-		if (contents != null) out.add("contents", contents);
+		if (extras != null) for (var e : extras.entrySet()) out.add(e.getKey(), e.getValue());
 		ByteBuffer buf = ByteBuffer.allocate(v.blocks.length * 2).order(ByteOrder.LITTLE_ENDIAN);
 		buf.asShortBuffer().put(v.blocks);
 		out.addProperty("blocks", Base64.getEncoder().encodeToString(buf.array()));
@@ -579,16 +579,16 @@ final class WebServer {
 			if (hasPlacement && Schematics.LITEMATICA) {
 				try {
 					byte[] placement = await(Bridge.request("placement", id, new byte[0]));
-					JsonObject contents = onClient(() -> {
+					JsonObject extras = onClient(() -> {
 						try {
-							return Lit.sharedContents(placement, mc.level.registryAccess());
+							return Lit.sharedExtras(placement, mc.level.registryAccess());
 						} catch (IOException e) {
 							throw new IllegalStateException(e.getMessage(), e);
 						}
 					});
-					c = new Cached(c.key, c.volume, c.terrainFrom, c.inner, contents);
+					c = new Cached(c.key, c.volume, c.terrainFrom, c.inner, extras);
 				} catch (Exception e) {
-					LitWeb.LOG.debug("No container contents for shared {}", id, e); // the blocks still show without them
+					LitWeb.LOG.debug("No container contents or entities for shared {}", id, e); // the blocks still show without them
 				}
 			}
 			sharedCache = c;

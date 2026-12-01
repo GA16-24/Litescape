@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -211,6 +212,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
+				checkEntities(vp);
 				JsonObject st = json(save("status-placement.json", call(ctx, "GET", "/api/status?type=placement&id=" + placement)));
 				JsonArray c = st.getAsJsonArray("counts");
 				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2, "placement status counts " + c);
@@ -239,6 +241,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
 					"the inventory never reaches the server's shared copy");
 				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("Redstone Dust"), "hopper contents travel with the share");
+				checkEntities(sv);
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.
 				call(ctx, "POST", "/api/load?id=" + shared);
@@ -393,9 +396,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			//? if >=26.3 {
 			// The desktop app draws schematic files from the block table the mod saves from the menus.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
-			// A table from an older build lacks "defaults"; wait for this build's to replace it.
+			// A table from an older build lacks "items"; wait for this build's to replace it.
 			JsonObject saved = null;
-			for (int i = 0; i < 60 && (saved == null || !saved.has("defaults")); i++, ctx.waitTicks(20)) {
+			for (int i = 0; i < 60 && (saved == null || !saved.has("items")); i++, ctx.waitTicks(20)) {
 				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("states.json.gz")))) {
 					saved = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
 				} catch (IOException e) {
@@ -410,6 +413,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			// Old schematics' states missing a property are drawn in the block's default state.
 			String leaf = saved.has("defaults") ? saved.getAsJsonObject("defaults").get("minecraft:oak_leaves").getAsString() : null;
 			check("distance=7,persistent=false,waterlogged=false".equals(leaf), "block table lists each block's default state: " + leaf);
+			String diamond = saved.has("items") ? saved.getAsJsonObject("items").get("minecraft:diamond").getAsString() : null;
+			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
@@ -779,6 +784,27 @@ public class EndToEndTest implements FabricClientGameTest {
 			}
 		}
 		s.runCommand("fill 5 -51 10 15 -51 10 spruce_slab");
+		// Entities the materials list counts; the armor stand's name must never reach the page.
+		s.runCommand("summon item_frame 12 -59 7 {Facing:3b,Item:{id:\"minecraft:diamond\",count:1}}");
+		s.runCommand("summon item_frame 13 -59 7 {Facing:3b}");
+		s.runCommand("summon painting 13 -59 12 {facing:1b,variant:\"minecraft:kebab\"}");
+		s.runCommand("summon chest_minecart 16 -60 10");
+		//? if >=1.21.5 {
+		s.runCommand("summon armor_stand 8.5 -60 10.5 {CustomName:\"Kestrel\",equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}");
+		//?} else
+		//s.runCommand("summon armor_stand 8.5 -60 10.5 {CustomName:'\"Kestrel\"',ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}");
+	}
+
+	/** The cottage's entities as ids and item ids, with no mobs and nothing a player named. */
+	private static void checkEntities(JsonObject view) {
+		List<String> ids = new ArrayList<>();
+		for (JsonElement e : view.getAsJsonArray("entities")) ids.add(e.toString());
+		Collections.sort(ids);
+		check(ids.equals(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
+			"{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:diamond\",1]]}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}")), "entities in the view: " + ids);
+		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
+			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
+		check(!view.toString().contains("Kestrel"), "an entity's name stays out of the view");
 	}
 
 	private static boolean spawn(JsonObject view, String block, String flag) {
@@ -815,6 +841,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				if (!icon.isEmpty()) textures.add(icon);
 			}
 		}
+		if (view.has("icons")) for (var e : view.getAsJsonObject("icons").entrySet()) if (!e.getValue().getAsString().isEmpty()) textures.add(e.getValue().getAsString());
 	}
 
 	private String save(String name, String body) throws IOException {

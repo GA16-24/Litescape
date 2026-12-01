@@ -1,7 +1,7 @@
 // node --test web-dev/names.test.mjs — checks the display names made from block ids.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageTitle, pretty } from '../src/client/resources/web/names.js';
+import { entityItems, pageTitle, pretty } from '../src/client/resources/web/names.js';
 
 test('an id becomes title-case words', () => {
   assert.equal(pretty('minecraft:oak_log'), 'Oak Log');
@@ -31,4 +31,35 @@ test('waiting share requests come first, in brackets', () => {
 
 test('a view name is kept as text', () => {
   assert.equal(pageTitle('<b>Tower</b> & co', 0), '<b>Tower</b> & co · Litescape');
+});
+
+test('entities count as the item that places them plus what they hold; others count nothing', () => {
+  const frame = (item) => ({ id: 'minecraft:item_frame', items: [[item, 1]] });
+  const entities = [
+    frame('minecraft:diamond'),
+    frame('minecraft:diamond'),
+    frame('minecraft:stick'),
+    {
+      id: 'minecraft:armor_stand',
+      items: [
+        ['minecraft:iron_helmet', 1],
+        ['minecraft:torch', 3],
+      ],
+    },
+    { id: 'minecraft:chest_minecart' },
+    { id: 'minecraft:bamboo_chest_raft' },
+    { id: 'minecraft:item_display', items: [['minecraft:diamond', 1]] },
+    { id: 'minecraft:arrow' },
+  ];
+  assert.deepEqual(entityItems(entities), [
+    ['minecraft:item_frame', 3],
+    ['minecraft:torch', 3],
+    ['minecraft:diamond', 2],
+    ['minecraft:stick', 1],
+    ['minecraft:armor_stand', 1],
+    ['minecraft:iron_helmet', 1],
+    ['minecraft:chest_minecart', 1],
+    ['minecraft:bamboo_chest_raft', 1],
+  ]);
+  assert.deepEqual(entityItems(), []);
 });

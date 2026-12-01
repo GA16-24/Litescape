@@ -757,4 +757,6 @@ export default {
   'From the north': '북쪽에서',
   'From the west': '서쪽에서',
   'From the east': '동쪽에서',
+  'Entity item': '엔티티 아이템',
+  'Entity item, not checked': '엔티티 아이템, 확인 안 함',
 };

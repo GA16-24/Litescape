@@ -26,11 +26,11 @@ const MAX_DEPTH = 512; // Minecraft's own limit
 // The fewest bytes each tag type's payload takes, so a list's length is checked against what's left before allocating.
 const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
-/** Parses gzipped NBT into plain values (longs as BigInts, long arrays as BigInt64Arrays). A list or int array field in
- * `skipped` is checked but left out. A root list field in `streamed` goes one element at a time to the function that
- * streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or truncated, TOO_LARGE past
- * the caps above, or a streamed function's TOO_MANY_BLOCKS. */
-export function readNbt(gz, skipped = new Set(), streamed = {}) {
+/** Parses gzipped NBT into plain values (longs and long arrays as BigInts). A list or int array in `skipped` is checked
+ * but left out; a list in `mapped` holds mapped[name](each element), one tag apiece; a root list in `streamed` goes an
+ * element at a time to what streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or
+ * truncated, TOO_LARGE past the caps above, or a streamed function's TOO_MANY_BLOCKS. */
+export function readNbt(gz, skipped = new Set(), streamed = {}, mapped = {}) {
   if (gz.length > MAX_FILE) throw new Error(TOO_LARGE);
   let b;
   try {
@@ -101,6 +101,11 @@ export function readNbt(gz, skipped = new Set(), streamed = {}) {
               stream(streamed[k]);
               continue;
             }
+            if (t === 9 && Object.hasOwn(mapped, k)) {
+              room(1, t, false);
+              o[k] = list(mapped[k]);
+              continue;
+            }
             // Only lists and int arrays, which is what the skipped fields are: a region (a compound named by the
             // player) or a block property (a string) may share a name with one.
             const skip = (t === 9 || t === 11) && skipped.has(k);
@@ -139,6 +144,19 @@ export function readNbt(gz, skipped = new Set(), streamed = {}) {
         tags = kept;
       }
     });
+  };
+  const list = (fn) => {
+    const t = read(1);
+    const n = read(3);
+    room(n, t, false);
+    return nested(() =>
+      Array.from({ length: n }, () => {
+        const kept = tags;
+        const v = fn(read(t));
+        tags = kept + 1;
+        return v;
+      }),
+    );
   };
   /** Moves past a tag of `type`, checking it the way read() does, without keeping anything. */
   const pass = (type) => {
@@ -218,22 +236,57 @@ export function stateKey(s) {
   return list.length ? `${blockId(s)}[${list.join(',')}]` : blockId(s);
 }
 
-// What a schematic holds besides its blocks: often most of a storage build's tags, none of which the app uses.
-const SKIP = new Set([
-  'entities',
-  'BlockEntities',
-  'TileEntities',
-  'Entities',
-  'PendingBlockTicks',
-  'PendingFluidTicks',
-  'PreviewImageData',
-]);
+// What a schematic holds besides its blocks and entities: often most of a storage build's tags, none of which the app uses.
+const SKIP = new Set(['BlockEntities', 'TileEntities', 'PendingBlockTicks', 'PendingFluidTicks', 'PreviewImageData']);
+
+const ITEM_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+const SLOTS = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand', 'body', 'saddle'];
+const itemId = (id) => (typeof id !== 'string' ? '' : id.includes(':') ? id : `minecraft:${id}`);
 
 /**
- * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array }, regions merged (later ones win),
- * blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air.
+ * An entity of the list in any of the three formats as { id, items: [[item id, count], ...] }, or null for mobs, dropped
+ * items and anything unreadable. Ids only: entity NBT can hold names players typed and UUIDs, which the viewer never gets.
  */
-export const readLitematic = (gz) => litematicOf(readNbt(gz, SKIP));
+export function entityOf(e) {
+  if (!compound(e)) return null;
+  // Sponge 3 keeps the entity's own tags under Data, a structure file under nbt.
+  const tag = compound(e.nbt) ? e.nbt : compound(e.Data) ? e.Data : e;
+  let id = itemId(e.Id ?? tag.id);
+  if (!ITEM_ID.test(id) || id === 'minecraft:item' || id === 'minecraft:experience_orb') return null;
+  if (tag.Health !== undefined && id !== 'minecraft:armor_stand') return null; // a mob
+  // One boat entity with a Type until 1.21.2 (none is oak); named like later versions, after its item.
+  if (id === 'minecraft:boat' || id === 'minecraft:chest_boat') {
+    const wood = typeof tag.Type === 'string' && /^[a-z_]+$/.test(tag.Type) ? tag.Type : 'oak';
+    const chest = id === 'minecraft:chest_boat' ? '_chest' : '';
+    id = `minecraft:${wood}${chest}${wood === 'bamboo' ? '_raft' : '_boat'}`;
+  }
+  // An item frame's item and an armor stand's gear, which 1.21.5 moved from two lists into "equipment". Only the
+  // real slots, so a crafted entity can't list millions of items past readNbt's cap.
+  const equipment = compound(tag.equipment) ? tag.equipment : {};
+  const held = [tag.Item, ...SLOTS.map((k) => equipment[k])];
+  for (const [k, n] of [
+    ['ArmorItems', 4],
+    ['HandItems', 2],
+  ])
+    if (Array.isArray(tag[k])) held.push(...tag[k].slice(0, n));
+  const items = [];
+  for (const it of held) {
+    const n = compound(it) ? (it.count ?? it.Count ?? 1) : 0;
+    const item = compound(it) ? itemId(it.id) : '';
+    if (ITEM_ID.test(item) && Number.isInteger(n) && n > 0) items.push([item, Math.min(n, 99)]); // the game's cap
+  }
+  return { id, ...(items.length && { items }) };
+}
+
+// Entity lists: Litematica's per region, Sponge's and a structure's at the top.
+const ENTITIES = { Entities: entityOf, entities: entityOf };
+const entitiesOf = (list) => (Array.isArray(list) ? list.filter(Boolean) : []);
+
+/**
+ * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array, entities }, regions merged (later
+ * ones win), blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air, entities as entityOf gives them.
+ */
+export const readLitematic = (gz) => litematicOf(readNbt(gz, SKIP, {}, ENTITIES));
 
 function litematicOf(root) {
   if (!compound(root.Regions)) throw new Error(DAMAGED);
@@ -296,7 +349,8 @@ function litematicOf(root) {
           if (id) blocks[((y + min[1] - lo[1]) * size[2] + z + min[2] - lo[2]) * size[0] + x + min[0] - lo[0]] = id;
         }
   }
-  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks };
+  const entities = regions.flatMap((g) => entitiesOf(g.r.Entities));
+  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities };
 }
 
 /** Name and author if they're strings, and the data version if it's an int, so the view's JSON never meets a BigInt. */
@@ -344,7 +398,7 @@ function parseState(text) {
   return { Name: m[1], ...(m[2] && { Properties }) };
 }
 
-export const readSponge = (gz) => spongeOf(readNbt(gz, SKIP));
+export const readSponge = (gz) => spongeOf(readNbt(gz, SKIP, {}, ENTITIES));
 
 /**
  * A Sponge .schem as readLitematic returns one. Version 3 nests everything under Schematic, palette and data under
@@ -388,13 +442,13 @@ function spongeOf(root) {
     if (ids[v] === undefined) throw new Error(DAMAGED);
     blocks[n] = ids[v];
   }
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks };
+  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities: entitiesOf(s.Entities) };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name. */
 export function parse(gz) {
   const list = structureBlocks();
-  const root = readNbt(gz, SKIP, { blocks: list.start });
+  const root = readNbt(gz, SKIP, { blocks: list.start }, ENTITIES);
   if (Array.isArray(root.size)) return structureOf(root, list);
   return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
 }
@@ -447,5 +501,6 @@ function structureOf(root, { raw, count }) {
       throw new Error(DAMAGED);
     blocks[(y * sz + z) * sx + x] = ids[state];
   }
-  return { ...metadata(undefined, root.DataVersion), size, palette, blocks, palettes: palettes.length };
+  const entities = entitiesOf(root.entities);
+  return { ...metadata(undefined, root.DataVersion), size, palette, blocks, palettes: palettes.length, entities };
 }

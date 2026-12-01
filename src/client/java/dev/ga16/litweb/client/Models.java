@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+//? if >=1.21.4
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.model.geom.builders.UVPair;
 //? if >=26.1 {
@@ -49,6 +51,8 @@ import net.minecraft.world.entity.EntityType;
 //? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
 //?}
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Blocks;
@@ -373,5 +377,30 @@ final class Models {
 
 	private static float round(float f) {
 		return Math.round(f * 10000f) / 10000f;
+	}
+
+	/**
+	 * The sprite the item's GUI model draws, such as "minecraft:item/redstone", for /tex/; "" when it has none.
+	 * shortcut: block items get their particle texture and tinted items (potions, dyed armor) lose the tint; render real GUI icons if that bothers anyone.
+	 */
+	static String icon(ItemStack stack) {
+		Minecraft mc = Minecraft.getInstance();
+		//? if >=1.21.4 {
+		ItemStackRenderState state = new ItemStackRenderState();
+		//?}
+		//? if >=26.1 {
+		mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
+		var material = state.pickParticleMaterial(RandomSource.create(0));
+		TextureAtlasSprite sprite = material == null ? null : material.sprite();
+		//?} elif >=1.21.5 {
+		/*mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
+		TextureAtlasSprite sprite = state.pickParticleIcon(RandomSource.create(0));
+		*///?} elif >=1.21.4 {
+		/*mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, false, mc.level, null, 0);
+		TextureAtlasSprite sprite = state.pickParticleIcon(RandomSource.create(0));
+		*///?} else {
+		/*TextureAtlasSprite sprite = mc.getItemRenderer().getModel(stack, mc.level, null, 0).getParticleIcon();
+		*///?}
+		return sprite == null ? "" : sprite.contents().name().toString();
 	}
 }

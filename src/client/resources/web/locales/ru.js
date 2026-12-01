@@ -819,4 +819,6 @@ export default {
   'From the north': 'С севера',
   'From the west': 'С запада',
   'From the east': 'С востока',
+  'Entity item': 'Предмет для сущности',
+  'Entity item, not checked': 'Предмет для сущности, не проверяется',
 };

@@ -25,10 +25,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.client.Minecraft;
-//? if >=1.21.4
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,8 +34,7 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -77,10 +72,10 @@ final class Lit {
 		return null;
 	}
 
-	/** What the placement's chests and hoppers hold, or null when it isn't a Litematica placement. */
-	static @Nullable JsonObject contents(String id, HolderLookup.Provider registries) {
+	/** What the viewer shows besides blocks (see extras below), or null when it isn't a Litematica placement. */
+	static @Nullable JsonObject extras(String id, HolderLookup.Provider registries) {
 		SchematicPlacement p = find(id);
-		return p == null ? null : contents(p, registries);
+		return p == null ? null : extras(p, registries);
 	}
 
 	/** Moves the placement's origin; returns why it couldn't, or null once it's there. */
@@ -168,6 +163,91 @@ final class Lit {
 		return v;
 	}
 
+	/** "contents", "entities", and "icons": the sprite of each item id the entities name. */
+	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
+		JsonObject out = new JsonObject();
+		JsonObject icons = new JsonObject();
+		out.add("contents", contents(sp, registries));
+		out.add("entities", entities(sp, registries, icons));
+		out.add("icons", icons);
+		return out;
+	}
+
+	/**
+	 * Entities that aren't mobs or dropped items, as [{id, items: [[item id, count], ...]}]. Ids only: entity NBT can
+	 * hold names players typed and UUIDs, which the page, shares and exports must never get.
+	 */
+	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons) {
+		JsonArray out = new JsonArray();
+		var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+		for (Region r : regions(sp)) {
+			var list = sp.getSchematic().getEntityListForRegion(r.name);
+			if (list == null) continue;
+			for (var info : list) {
+				//? if >=1.21.11 {
+				CompoundTag tag = DataConverterNbt.toVanillaCompound(info.nbt());
+				//?} else
+				//CompoundTag tag = info.nbt;
+				Identifier key = Identifier.tryParse(entityId(tag));
+				String id = key == null ? "" : key.toString();
+				if (id.isEmpty() || id.equals("minecraft:item") || id.equals("minecraft:experience_orb")) continue;
+				if (tag.contains("Health") && !id.equals("minecraft:armor_stand")) continue; // a mob
+				JsonObject e = new JsonObject();
+				e.addProperty("id", id);
+				BuiltInRegistries.ITEM.getOptional(key).ifPresent(item -> iconOf(icons, new ItemStack(item)));
+				JsonArray items = new JsonArray();
+				for (Tag t : held(tag)) {
+					ItemStack stack = t instanceof CompoundTag c ? ItemStack.CODEC.parse(ops, c).result().orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+					if (stack.isEmpty()) continue;
+					JsonArray item = new JsonArray();
+					item.add(iconOf(icons, stack));
+					item.add(stack.getCount());
+					items.add(item);
+				}
+				if (!items.isEmpty()) e.add("items", items);
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	private static String entityId(CompoundTag tag) {
+		String id = stringOf(tag, "id");
+		//? if <1.21.2 {
+		/*// One boat entity with a Type until 1.21.2 (none is oak); named like later versions, after its item.
+		if (id.equals("minecraft:boat") || id.equals("minecraft:chest_boat")) {
+			String wood = stringOf(tag, "Type").isEmpty() ? "oak" : stringOf(tag, "Type");
+			return "minecraft:" + wood + (id.endsWith("chest_boat") ? "_chest" : "") + (wood.equals("bamboo") ? "_raft" : "_boat");
+		}
+		*///?}
+		return id;
+	}
+
+	/** What an item frame holds and an armor stand wears and holds; 1.21.5 moved the armor stand's into "equipment". Only the real slots. */
+	private static List<Tag> held(CompoundTag tag) {
+		List<Tag> out = new ArrayList<>();
+		out.add(compound(tag, "Item"));
+		CompoundTag equipment = compound(tag, "equipment");
+		for (String k : List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "body", "saddle")) out.add(compound(equipment, k));
+		addFirst(out, compounds(tag, "ArmorItems"), 4);
+		addFirst(out, compounds(tag, "HandItems"), 2);
+		return out;
+	}
+
+	private static void addFirst(List<Tag> out, Iterable<Tag> list, int n) {
+		for (Tag t : list) {
+			if (n-- == 0) return;
+			out.add(t);
+		}
+	}
+
+	/** The stack's item id, after noting its icon. */
+	private static String iconOf(JsonObject icons, ItemStack stack) {
+		String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+		if (!icons.has(id)) icons.addProperty(id, Models.icon(stack));
+		return id;
+	}
+
 	/** Container contents by world position "x,y,z": [[slot, count, item name, icon sprite], ...] in slot order. */
 	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();
@@ -190,7 +270,7 @@ final class Lit {
 					item.add(byteOf(tag, "Slot"));
 					item.add(stack.getCount());
 					item.add(stack.getHoverName().getString());
-					item.add(icon(stack));
+					item.add(Models.icon(stack));
 					// The hover name can be one a player typed; an exported web page names the item by its id instead.
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
@@ -201,31 +281,6 @@ final class Lit {
 			}
 		}
 		return out;
-	}
-
-	/**
-	 * The sprite the item's GUI model draws, such as "minecraft:item/redstone", for /tex/; "" when it has none.
-	 * shortcut: block items get their particle texture and tinted items (potions, dyed armor) lose the tint; render real GUI icons if that bothers anyone.
-	 */
-	private static String icon(ItemStack stack) {
-		Minecraft mc = Minecraft.getInstance();
-		//? if >=1.21.4 {
-		ItemStackRenderState state = new ItemStackRenderState();
-		//?}
-		//? if >=26.1 {
-		mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
-		var material = state.pickParticleMaterial(RandomSource.create(0));
-		TextureAtlasSprite sprite = material == null ? null : material.sprite();
-		//?} elif >=1.21.5 {
-		/*mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
-		TextureAtlasSprite sprite = state.pickParticleIcon(RandomSource.create(0));
-		*///?} elif >=1.21.4 {
-		/*mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, false, mc.level, null, 0);
-		TextureAtlasSprite sprite = state.pickParticleIcon(RandomSource.create(0));
-		*///?} else {
-		/*TextureAtlasSprite sprite = mc.getItemRenderer().getModel(stack, mc.level, null, 0).getParticleIcon();
-		*///?}
-		return sprite == null ? "" : sprite.contents().name().toString();
 	}
 
 	/** Shared schematics loaded into Litematica live here as <shared id>.litematic, so they survive a restart like any other. */
@@ -313,9 +368,9 @@ final class Lit {
 		}
 	}
 
-	/** Container contents of a shared placement downloaded from the server. */
-	static JsonObject sharedContents(byte[] blob, HolderLookup.Provider registries) throws IOException {
-		return contents(readPlacement(blob), registries);
+	/** The extras of a shared placement downloaded from the server. */
+	static JsonObject sharedExtras(byte[] blob, HolderLookup.Provider registries) throws IOException {
+		return extras(readPlacement(blob), registries);
 	}
 
 	static void unloadShared(String sharedId) {
@@ -365,6 +420,13 @@ final class Lit {
 		return tag.getIntOr(key, 0);
 		//?} else
 		//return tag.getInt(key);
+	}
+
+	private static String stringOf(CompoundTag tag, String key) {
+		//? if >=1.21.5 {
+		return tag.getStringOr(key, "");
+		//?} else
+		//return tag.getString(key);
 	}
 
 	private static byte byteOf(CompoundTag tag, String key) {

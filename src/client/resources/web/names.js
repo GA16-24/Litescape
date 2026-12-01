@@ -1,4 +1,4 @@
-// Readable names made from ids: blocks, items, biomes and dimensions.
+// Readable names made from ids: blocks, items, biomes and dimensions, and the items a schematic's entities need.
 
 /** "minecraft:oak_log" -> "Oak Log". Empty words ("mod:pipe_", "mod:a__b") are skipped, since ids may have them. */
 export const pretty = (n) =>
@@ -11,3 +11,19 @@ export const pretty = (n) =>
 
 /** The tab and window title: "(2) Main base · Litescape" with two share requests waiting, "Litescape" with no view open. */
 export const pageTitle = (name, waiting) => `${waiting ? `(${waiting}) ` : ''}${name ? `${name} · ` : ''}Litescape`;
+
+// Entities placed with an item of the same id; markers, displays and the like need none.
+const PLACED =
+  /^minecraft:((glow_)?item_frame|painting|armor_stand|((chest|hopper|tnt|furnace|command_block)_)?minecart|end_crystal|\w+_(boat|raft))$/;
+
+/** The items a view's entities need, most first: each placed entity's own item and what it holds, as [[id, count], ...]. */
+export function entityItems(entities = []) {
+  const n = new Map();
+  const add = (id, k) => n.set(id, (n.get(id) || 0) + k);
+  for (const e of entities) {
+    if (!PLACED.test(e.id)) continue;
+    add(e.id, 1);
+    for (const [id, k] of e.items || []) add(id, k);
+  }
+  return [...n].sort((a, b) => b[1] - a[1]);
+}
