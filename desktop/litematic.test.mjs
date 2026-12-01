@@ -515,7 +515,12 @@ test('block entities keep their place in all three formats, and a chest keeps no
   });
   // Region b's negative size puts its corner at x 1, 2 east of a's at -1; its block entities count from that corner.
   const lit = readLitematic(
-    nbt({ Regions: { a: region(-1, 1, [{ x: 0, y: 0, z: 0, ...sign('a') }]), b: region(2, -2, [{ x: 1, y: 0, z: 0, ...sign('b') }]) } }),
+    nbt({
+      Regions: {
+        a: region(-1, 1, [{ x: 0, y: 0, z: 0, ...sign('a') }]),
+        b: region(2, -2, [{ x: 1, y: 0, z: 0, ...sign('b') }]),
+      },
+    }),
   );
   assert.deepEqual(at(lit), [
     [[0, 0, 0], 'a'],
@@ -525,11 +530,24 @@ test('block entities keep their place in all three formats, and a chest keeps no
   const size = { Width: short(1), Height: short(1), Length: short(1) };
   const chest = { Id: 'minecraft:chest', Pos: [0, 0, 0], Items: [{ id: 'minecraft:stone', Count: 1 }] };
   const v3 = readSponge(
-    nbt({ Schematic: { Version: 3, ...size, Blocks: { ...blocks, BlockEntities: [chest, { Pos: [0, 0, 0], Data: sign('v3') }] } } }),
+    nbt({
+      Schematic: {
+        Version: 3,
+        ...size,
+        Blocks: { ...blocks, BlockEntities: [chest, { Pos: [0, 0, 0], Data: sign('v3') }] },
+      },
+    }),
   );
   assert.deepEqual(at(v3), [[[0, 0, 0], 'v3']]);
   const v2 = readSponge(
-    nbt({ Version: 2, ...size, Offset: [100, 64, -20], Palette: blocks.Palette, BlockData: blocks.Data, BlockEntities: [{ Pos: [0, 0, 0], ...sign('v2') }] }),
+    nbt({
+      Version: 2,
+      ...size,
+      Offset: [100, 64, -20],
+      Palette: blocks.Palette,
+      BlockData: blocks.Data,
+      BlockEntities: [{ Pos: [0, 0, 0], ...sign('v2') }],
+    }),
   );
   assert.deepEqual(at(v2), [[[0, 0, 0], 'v2']]); // Pos counts from the block data's corner, whatever the Offset
   const blocksList = [{ pos: [2, 0, 0], state: 1, nbt: { id: 'minecraft:oak_sign', ...sign('nbt') } }];
