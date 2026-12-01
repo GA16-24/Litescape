@@ -82,14 +82,16 @@ final class Special {
 		float scale = hanging ? 1F : 0.6666667F;
 		pose.scale(scale, -scale, -scale);
 		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(signLayer(state, wood, hanging));
-		//? if <1.21.2 {
+		//? if <1.21.4 {
 		/*if (hanging) {
 			boolean ceiling = b instanceof CeilingHangingSignBlock, attached = ceiling && state.getValue(BlockStateProperties.ATTACHED);
 			model.getChild("plank").visible = !ceiling;
 			model.getChild("normalChains").visible = !attached;
 			model.getChild("vChains").visible = attached;
-		} else model.getChild("stick").visible = b instanceof StandingSignBlock;
+		}
 		*///?}
+		//? if <1.21.2
+		//if (!hanging) model.getChild("stick").visible = b instanceof StandingSignBlock;
 		String texture = "entity/signs/" + (hanging ? "hanging/" : "") + wood.getPath();
 		draw(model, Identifier.fromNamespaceAndPath(wood.getNamespace(), texture), pose, out);
 	}
