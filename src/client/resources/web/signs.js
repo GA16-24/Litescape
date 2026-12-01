@@ -31,7 +31,7 @@ const BOLD = 1,
   OBFUSCATED = 16;
 
 /**
- * The font sheet in one color, at the size glyphs are drawn (16 canvas pixels a glyph, whatever the pack's resolution),
+ * The font sheet in one color, at the size glyphs are drawn (8 canvas pixels a glyph, whatever the pack's resolution),
  * kept for the 32 colors used last: gradient text can have a color per letter.
  */
 function tinter(sheet) {
@@ -95,19 +95,22 @@ function paintLine(g, line, n, base, x0, y0, adv, tinted, only) {
     }
     g.fillStyle = hex(color);
     if (style & UNDERLINE) g.fillRect((x - 1) * PX, (y0 + 8) * PX, (w + 1) * PX, PX);
-    if (style & STRIKE) g.fillRect((x - 1) * PX, (y0 + 3.5) * PX, (w + 1) * PX, PX);
+    // The game's bar is at 3.5 to 4.5, which a 1-pixel canvas can only draw from 4 (a scaled one exactly).
+    const strike = Math.round((y0 + 3.5) * g.getTransform().a) / g.getTransform().a;
+    if (style & STRIKE) g.fillRect((x - 1) * PX, strike * PX, (w + 1) * PX, PX);
     x += w;
   }
 }
 
 /** One side, [color, outline or -1, 4 lines], on a w × 4·line font-pixel canvas the way SignRenderer lays it out. */
-function paintSide(side, w, line, adv, tinted) {
+function paintSide(side, w, line, adv, tinted, scale) {
   const [color, outline, ...lines] = side;
   const out = document.createElement('canvas');
-  out.width = w * PX;
-  out.height = 4 * line * PX;
+  out.width = w * PX * scale;
+  out.height = 4 * line * PX * scale;
   const g = out.getContext('2d');
   g.imageSmoothingEnabled = false;
+  g.scale(scale, scale);
   if (outline >= 0)
     for (const [dx, dy] of [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])))
       if (dx || dy)
@@ -143,24 +146,29 @@ export function signAtlas(data, sheet, maxHeight) {
     });
   }
   if (!wanted.length) return null;
-  const canvas = document.createElement('canvas');
+  // The browser's font is drawn for what the sheet lacks (accents, CJK); its strokes need twice the pixels, as the game
+  // draws those from a 16-pixel font.
+  const scaleOf = (side) =>
+    side.slice(2).some((l) => l.some(([t]) => [...t].some((c) => !adv?.has(c.codePointAt(0))))) ? 2 : 1;
   const pages = [];
   let x = 0,
     y = 0,
     row = 0;
   for (const [, , key, side, w, line] of wanted) {
     if (painted.has(key)) continue;
-    const pw = w * PX,
-      ph = 4 * line * PX;
+    const scale = scaleOf(side);
+    const pw = w * PX * scale,
+      ph = 4 * line * PX * scale;
     if (x + pw > WIDTH) [x, y, row] = [0, y + row, 0];
     // shortcut: text past maxHeight (what the atlas has room for; 2048 holds ~1,100 sides) isn't drawn; page it if needed.
     if (y + ph > maxHeight) break;
     painted.set(key, [x, y, pw, ph]);
-    pages.push([x, y, paintSide(side, w, line, adv, tinted)]);
+    pages.push([x, y, paintSide(side, w, line, adv, tinted, scale)]);
     x += pw;
     row = Math.max(row, ph);
   }
   if (!pages.length) return null; // no room at all
+  const canvas = document.createElement('canvas');
   canvas.width = Math.max(...pages.map(([px, , c]) => px + c.width));
   canvas.height = y + row;
   const g = canvas.getContext('2d');

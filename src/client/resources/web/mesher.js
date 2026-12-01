@@ -193,7 +193,7 @@ function build(o) {
     const s = st ? st[i] : 0;
     const tintS = STATUS_TINT[s];
     quadsOf(e.q, i, x, y, z, e, p, gi, tintS);
-    // The layers its block entity adds over them (banner patterns, sherds), which are never culled.
+    // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
     if (V.extra?.has(i)) quadsOf(V.extra.get(i), i, x, y, z, e, p, gi, tintS);
     const f = e.f;
     if (f) {
