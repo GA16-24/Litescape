@@ -523,17 +523,18 @@ export class Iris {
         this.noise = t;
       });
     for (const [k, v] of Object.entries(props)) {
-      let m = /^texture\.(\w+)\.(\w+)$/.exec(k);
-      if (m && m[1] !== 'noise')
+      // Each match gets its own const: the callbacks run after the loop moves on.
+      const stage = /^texture\.(\w+)\.(\w+)$/.exec(k);
+      if (stage && stage[1] !== 'noise')
         want(v.trim().split(/\s+/)[0], (t) => {
-          this.customTex[m[1]] ??= {};
-          this.customTex[m[1]][m[2]] = t;
+          this.customTex[stage[1]] ??= {};
+          this.customTex[stage[1]][stage[2]] = t;
         });
-      m = /^customTexture\.(\w+)$/.exec(k);
-      if (m)
+      const any = /^customTexture\.(\w+)$/.exec(k);
+      if (any)
         want(v.trim().split(/\s+/)[0], (t) => {
           this.customTex.any ??= {};
-          this.customTex.any[m[1]] = t;
+          this.customTex.any[any[1]] = t;
         });
     }
     return true;
