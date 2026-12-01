@@ -2187,7 +2187,7 @@ function renderInspector() {
   const entityRows = emats
     .map((m) => {
       const icon = itemIcon(m.sprite);
-      const held = inv ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
+      const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
       const sub = [esub, held].filter(Boolean).join(' · ');
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
     })
