@@ -12,6 +12,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.AbstractBannerBlock;
 import net.minecraft.world.level.block.AbstractChestBlock;
 import net.minecraft.world.level.block.BannerBlock;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallBannerBlock;
@@ -49,6 +51,7 @@ final class Special {
 			else if (b instanceof BedBlock bed) bed(state, bed, out);
 			else if (b instanceof SignBlock sign) sign(state, sign, out);
 			else if (b instanceof AbstractBannerBlock banner) banner(state, banner, out);
+			else if (b instanceof ShulkerBoxBlock box) shulker(state, box, out);
 		} catch (RuntimeException e) {
 			out.clear(); // a missing model layer keeps the box rather than failing the whole table
 		}
@@ -136,6 +139,25 @@ final class Special {
 		draw(flag, Identifier.withDefaultNamespace("entity/banner/base"), pose, cloth);
 		int tint = banner.getColor().getTextureDiffuseColor() & 0xFFFFFF;
 		for (Quad q : cloth) out.add(new Quad(q.texture(), q.v(), q.face(), tint));
+	}
+
+	/** A closed shulker box, posed as ShulkerBoxRenderer poses it for its facing. */
+	private static void shulker(BlockState state, ShulkerBoxBlock box, List<Quad> out) {
+		PoseStack pose = new PoseStack();
+		pose.translate(0.5F, 0.5F, 0.5F);
+		pose.scale(0.9995F, 0.9995F, 0.9995F);
+		pose.mulPose(new Matrix4f().rotation(state.getValue(ShulkerBoxBlock.FACING).getRotation()));
+		pose.scale(1F, -1F, -1F);
+		pose.translate(0F, -1F, 0F);
+		//? if >=1.21.2 {
+		ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.SHULKER_BOX);
+		//?} else {
+		/*ModelPart model = Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.SHULKER);
+		model.getChild("head").visible = false; // the shulker inside, which a box doesn't draw
+		*///?}
+		DyeColor color = box.getColor();
+		String texture = "entity/shulker/shulker" + (color == null ? "" : "_" + color.getSerializedName());
+		draw(model, Identifier.withDefaultNamespace(texture), pose, out);
 	}
 
 	/** ModelLayers' names for each sign, built here since their factories' signatures change between lines. */
