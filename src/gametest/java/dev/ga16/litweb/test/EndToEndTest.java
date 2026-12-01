@@ -239,8 +239,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(vp.has("biomes") && !vp.getAsJsonArray("biomes").isEmpty(), "biomes under the placement: " + vp.get("biomes"));
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
 				String hopper = String.valueOf(vp.getAsJsonObject("contents").get("38,-60,13"));
-				// Sign text comes with the placement's block entities; the copy's standing sign is 30 blocks east too.
-				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[[0,-1,[[\"Litescape\",-1,0]],[[\"sign text\",-1,0]],[],[]],[0,-1,[[\"Back\",16733525,1]],[],[],[]]]")
+				// Sign text comes with the placement's block entities; the copy's standing sign is 30 blocks east too. Its back
+				// has an old "§k" code: those letters leave the game as "?"s, as the game hides them.
+				check(String.valueOf(vp.getAsJsonObject("signs").get("37,-60,2")).equals("[[0,-1,[[\"Litescape\",-1,0]],[[\"sign text\",-1,0]],[],[]],[0,-1,[[\"Back\",16733525,1]],[[\"??\",-1,16],[\" ok\",-1,0]],[],[]]]")
 					&& block(vp, "minecraft:oak_sign").getAsJsonArray("sign").size() == 26
 					// Glowing lime text is drawn in lime's text color (0xBFFF00) with an outline of 0.4 times that (0x4C6600).
 					&& String.valueOf(vp.getAsJsonObject("signs").get("48,-60,2")).equals("[[12582656,5006848,[],[[\"Glowing\",-1,0]],[],[]],null]"), "sign text in the placement view: " + vp.get("signs"));
@@ -840,11 +841,12 @@ public class EndToEndTest implements FabricClientGameTest {
 		//? if >=1.21.5 {
 		String text = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:[\"\",\"Glowing\",\"\",\"\"]}}";
-		String both = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]},back_text:{messages:[{text:\"Back\",color:\"red\",bold:true},{text:\"\"},{text:\"\"},{text:\"\"}]}}";
+		// Every back line styled: Litematica keeps only lines of the first one's NBT type, and plain ones save as strings.
+		String both = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]},back_text:{messages:[{text:\"Back\",color:\"red\",bold:true},{text:\"\u00a7kAB\u00a7r ok\",italic:false},{text:\"\"},{text:\"\"}]}}";
 		//?} else {
 		/*String text = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:['\"\"','\"Glowing\"','\"\"','\"\"']}}";
-		String both = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']},back_text:{messages:['{\"text\":\"Back\",\"color\":\"red\",\"bold\":true}','\"\"','\"\"','\"\"']}}";
+		String both = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']},back_text:{messages:['{\"text\":\"Back\",\"color\":\"red\",\"bold\":true}','\"\u00a7kAB\u00a7r ok\"','\"\"','\"\"']}}";
 		*///?}
 		// Behind the cottage and facing away from it, a row of the blocks the game draws with block-entity renderers instead of block models.
 		String[] special = {

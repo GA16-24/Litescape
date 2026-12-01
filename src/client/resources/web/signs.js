@@ -39,7 +39,10 @@ function tinter(sheet) {
   const made = new Map();
   return (color) => {
     if (!sheet) return null;
-    if (!made.has(color)) {
+    const kept = made.get(color);
+    made.delete(color); // back to the end of the Map's order, so the oldest is the least recently used
+    if (kept) made.set(color, kept);
+    else {
       if (made.size === 32) made.delete(made.keys().next().value);
       const c = document.createElement('canvas');
       c.width = c.height = 16 * 8 * PX;
@@ -63,12 +66,12 @@ function paintLine(g, line, n, base, x0, y0, adv, tinted, only) {
   g.font = `${8 * PX}px sans-serif`;
   g.textBaseline = 'top';
   const glyphs = [];
-  let seed = line.reduce((a, [t]) => a * 31 + t.length, 7 + n); // per line, and the same for the outline's passes
+  let seed = line.reduce((a, [t]) => (a * 31 + t.length) % 0x7fffffff, 7 + n); // per line, the same for its outline
   for (const [text, color, style] of line)
     for (const ch of text) {
       let code = ch.codePointAt(0);
-      if (style & OBFUSCATED && adv) {
-        // Random letters of the same width, like the game's obfuscated text, so the hidden text isn't shown.
+      if (style & OBFUSCATED && adv && code !== 32) {
+        // Random letters as wide as the "?"s the mod sends in their place, like the game's obfuscated text.
         const same = [...adv.keys()].filter((k) => k > 32 && adv.get(k) === (adv.get(code) ?? 6));
         seed = (seed * 1103515245 + 12345) & 0x7fffffff;
         if (same.length) code = same[seed % same.length];

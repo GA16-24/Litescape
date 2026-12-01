@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -351,7 +350,7 @@ final class Lit {
 
 	/**
 	 * One side as [text color, outline color or -1, 4 lines], colored as SignRenderer draws it. A line is [[text, color or
-	 * -1, style bits: bold 1, italic 2, underlined 4, struck 8, obfuscated 16], ...]; obfuscated text goes as "?"s.
+	 * -1, style bits: bold 1, italic 2, underlined 4, struck 8, obfuscated 16], ...]; obfuscated letters go as "?"s.
 	 */
 	private static JsonElement side(CompoundTag entity, String key, DynamicOps<Tag> ops) {
 		if (!(entity.get(key) instanceof CompoundTag tag)) return JsonNull.INSTANCE;
@@ -381,19 +380,30 @@ final class Lit {
 			//?} else
 			//Component message = text.getMessages(filtered)[i];
 			JsonArray line = new JsonArray();
-			message.visit((style, part) -> {
-				if (part.isEmpty()) return Optional.empty();
-				JsonArray seg = new JsonArray();
-				seg.add(style.isObfuscated() ? "?".repeat(part.codePointCount(0, part.length())) : part);
-				seg.add(style.getColor() == null ? -1 : style.getColor().getValue());
-				seg.add((style.isBold() ? 1 : 0) | (style.isItalic() ? 2 : 0) | (style.isUnderlined() ? 4 : 0) | (style.isStrikethrough() ? 8 : 0) | (style.isObfuscated() ? 16 : 0));
-				line.add(seg);
-				return Optional.empty();
-			}, Style.EMPTY);
+			StringBuilder run = new StringBuilder();
+			Style[] at = {null};
+			// Letter by letter as the game draws them, which also applies old "§" codes inside the text.
+			message.getVisualOrderText().accept((index, style, cp) -> {
+				if (at[0] != null && !style.equals(at[0])) segment(line, run, at[0]);
+				at[0] = style;
+				run.appendCodePoint(style.isObfuscated() && cp != ' ' ? '?' : cp);
+				return true;
+			});
+			if (at[0] != null) segment(line, run, at[0]);
 			blank &= message.getString().isBlank();
 			out.add(line);
 		}
 		return blank ? JsonNull.INSTANCE : out;
+	}
+
+	/** Adds the run of letters as [text, color or -1, style bits] and empties it. */
+	private static void segment(JsonArray line, StringBuilder run, Style style) {
+		JsonArray seg = new JsonArray();
+		seg.add(run.toString());
+		seg.add(style.getColor() == null ? -1 : style.getColor().getValue());
+		seg.add((style.isBold() ? 1 : 0) | (style.isItalic() ? 2 : 0) | (style.isUnderlined() ? 4 : 0) | (style.isStrikethrough() ? 8 : 0) | (style.isObfuscated() ? 16 : 0));
+		line.add(seg);
+		run.setLength(0);
 	}
 
 	/** Shared schematics loaded into Litematica live here as <shared id>.litematic, so they survive a restart like any other. */
