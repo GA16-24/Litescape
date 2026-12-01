@@ -134,6 +134,8 @@ The merge closes the PR. Check that the issue closed too. If the PR didn't link 
 gh issue close <issue> --reason completed --comment "Fixed in #<n>."
 ```
 
+An agent that takes an issue works on it until the issue is closed. If the issue has a task list, a merged PR ticks every box before the agent stops, even when the brief that started it named fewer items. Shipping part of it and ending with a list of what is still open is not done. Stop early only for a real blocker or a decision that belongs to the maintainer. Then write on the issue what you tried and why you are blocked, and move each remaining box to its own issue so none is left without an owner.
+
 A PR that won't be merged gets closed with the reason, so the author knows why:
 
 ```sh
