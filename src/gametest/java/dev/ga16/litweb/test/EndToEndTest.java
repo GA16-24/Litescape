@@ -165,6 +165,10 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& block(sel, "minecraft:poppy").getAsJsonArray("q").get(0).getAsJsonArray().get(3).getAsInt() == 1, "render layers in the palette");
 				check(block(sel, "minecraft:wall_torch").get("i").getAsString().equals("minecraft:torch") && !block(sel, "minecraft:oak_planks").has("i"),
 					"the palette names the item a block is placed from");
+				// A chest is its model layer (body, lid and lock) in its entity texture, not a box in the particle texture.
+				JsonArray chest = block(sel, "minecraft:ender_chest").getAsJsonArray("q");
+				String chestTex = sel.getAsJsonArray("tex").get(chest.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
+				check(chest.size() == 18 && chestTex.equals("minecraft:entity/chest/ender"), "ender chest quads: " + chest.size() + " in " + chestTex);
 				phoneAccess(ctx);
 
 				AreaSelection area = ctx.computeOnClient(unused -> DataManager.getSelectionManager().getCurrentSelection());
@@ -238,11 +242,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "4";
+				String entities = "19";
 				//?} else {
-				/*String entities = "6"; // before 26.2, each half of the bed has a block entity too
+				/*String entities = "23"; // before 26.2, each half of a bed has a block entity too
 				*///?}
-				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the chest, furnace, hopper and comparator: " + loaded);
+				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
 				check(ctx.computeOnClient(unused -> DataManager.getSchematicPlacementManager().getAllSchematicsPlacements().size()) == 1, "unload removes it from Litematica");
 				check(st3.contains("\"margin\":8") && st3.contains("\"chunksCaptured\""), "shared list carries the capture");
@@ -728,6 +732,29 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 4 -60 14 comparator[facing=west]", "setblock 5 -60 14 sticky_piston[facing=up]",
 		};
 		for (String c : cmds) s.runCommand(c);
+		//? if >=1.21.5 {
+		String text = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]}}";
+		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:[\"\",\"Glowing\",\"\",\"\"]}}";
+		//?} else {
+		/*String text = "{front_text:{messages:['\"Litescape\"','\"sign text\"','\"\"','\"\"']}}";
+		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:['\"\"','\"Glowing\"','\"\"','\"\"']}}";
+		*///?}
+		// Behind the cottage and facing away from it, a row of the blocks the game draws with block-entity renderers instead of block models.
+		String[] special = {
+			"setblock 1 -60 2 chest[facing=north]", "setblock 2 -60 2 chest[facing=north,type=left]", "setblock 3 -60 2 chest[facing=north,type=right]",
+			"setblock 4 -60 2 trapped_chest[facing=north]", "setblock 5 -60 2 ender_chest[facing=north]",
+			"setblock 6 -60 3 red_bed[part=foot,facing=north]", "setblock 6 -60 2 red_bed[part=head,facing=north]",
+			"setblock 7 -60 2 oak_sign[rotation=8]" + text,
+			"setblock 8 -60 3 stone", "setblock 8 -60 2 oak_wall_sign[facing=north]" + text,
+			"setblock 9 -59 2 oak_planks", "setblock 9 -60 2 oak_hanging_sign[rotation=8]" + text,
+			"setblock 10 -60 2 white_banner[rotation=8]{patterns:[{pattern:\"minecraft:cross\",color:\"red\"}]}",
+			"setblock 11 -60 3 stone", "setblock 11 -60 2 red_wall_banner[facing=north]",
+			"setblock 12 -60 2 light_blue_shulker_box[facing=up]", "setblock 13 -60 2 skeleton_skull[rotation=8]",
+			"setblock 14 -60 2 player_head[rotation=8]", "setblock 15 -60 2 bell[attachment=floor,facing=north]",
+			"setblock 16 -60 2 conduit", "setblock 17 -60 2 decorated_pot[facing=north]", "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
+			"setblock 19 -60 3 stone", "setblock 19 -60 2 creeper_wall_head[facing=north]",
+		};
+		for (String c : special) s.runCommand(c);
 		for (int i = 0; i < 5; i++) {
 			int y = -56 + i;
 			s.runCommand("fill 5 " + y + " " + (5 + i) + " 15 " + y + " " + (5 + i) + " spruce_stairs[facing=south]");

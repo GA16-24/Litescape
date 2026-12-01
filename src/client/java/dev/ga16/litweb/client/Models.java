@@ -3,10 +3,14 @@ package dev.ga16.litweb.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -67,7 +71,7 @@ final class Models {
 	private final @Nullable ClientLevel level;
 	private final BlockPos tintPos;
 	private final SpawnRule spawn;
-	private final Map<TextureAtlasSprite, Integer> textures = new HashMap<>();
+	private final Map<String, Integer> textures = new HashMap<>();
 	private final JsonArray tex = new JsonArray();
 
 	Models(@Nullable ClientLevel level, BlockPos tintPos, SpawnRule spawn) {
@@ -189,6 +193,7 @@ final class Models {
 		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
 		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
 		*///?}
+		if (quads.isEmpty()) for (Special.Quad q : Special.quads(state)) quads.add(entityQuad(q));
 		FluidState fluid = state.getFluidState();
 		if (quads.isEmpty() && fluid.isEmpty()) boxFallback(state, particle, quads);
 		o.add("q", quads);
@@ -220,7 +225,13 @@ final class Models {
 		return p.getName(state.getValue(p));
 	}
 
-	/** Blocks drawn by special renderers (chests, signs, beds...) get their outline box in the particle texture. */
+	private JsonArray entityQuad(Special.Quad q) {
+		JsonArray a = header(texture(q.texture()), -1, -1, 1, Direction.from3DDataValue(q.face()));
+		for (float f : q.v()) a.add(round(f));
+		return a;
+	}
+
+	/** Blocks drawn by special renderers that Special doesn't know yet get their outline box in the particle texture. */
 	private void boxFallback(BlockState state, TextureAtlasSprite particle, JsonArray quads) {
 		VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
 		if (shape.isEmpty()) return;
@@ -328,11 +339,28 @@ final class Models {
 	*///?}
 
 	private int texture(TextureAtlasSprite s) {
-		return textures.computeIfAbsent(s, k -> {
+		return texture(s.contents().name().toString(), () -> new int[] {s.contents().width(), s.contents().height()});
+	}
+
+	/** An entity texture, which is in no atlas: its size comes from the PNG header. */
+	private int texture(Identifier id) {
+		return texture(id.toString(), () -> {
+			try (InputStream in = mc.getResourceManager().open(id.withPath(p -> "textures/" + p + ".png"))) {
+				ByteBuffer b = ByteBuffer.wrap(in.readNBytes(24));
+				return new int[] {b.getInt(16), b.getInt(20)};
+			} catch (IOException | RuntimeException e) {
+				return new int[] {64, 64}; // the viewer draws its missing-texture pattern
+			}
+		});
+	}
+
+	private int texture(String id, Supplier<int[]> size) {
+		return textures.computeIfAbsent(id, k -> {
+			int[] wh = size.get();
 			JsonObject t = new JsonObject();
-			t.addProperty("id", k.contents().name().toString());
-			t.addProperty("w", k.contents().width());
-			t.addProperty("h", k.contents().height());
+			t.addProperty("id", k);
+			t.addProperty("w", wh[0]);
+			t.addProperty("h", wh[1]);
 			tex.add(t);
 			return tex.size() - 1;
 		});
