@@ -1,8 +1,7 @@
-// Survival build order: the sequence to place a schematic's blocks in without flying, in stages.
-// Bottom-up, every block after something it can be placed against, attached blocks after the block
-// they hang on, then parts that can fire when placed, then water sources once the blocks under and around them
-// are in, then plants that need water, then lava last: water flowing onto a lava source turns it into obsidian.
-// A stage is the blocks of one kind at one height, which can go down in one go.
+// Survival build order, in stages of one kind of block at one height. Bottom-up, every block after something it can
+// be placed against, attached blocks after the block they hang on, then parts that can fire when placed, then water
+// sources once the blocks under and around them are in, then plants that need water, then lava last: water flowing
+// onto a lava source turns it into obsidian.
 
 /** Flags per block, for the card that says what to watch out for. */
 export const ACTIVATES = 1; // observers, pistons, redstone: can fire as soon as they're placed
@@ -55,11 +54,9 @@ export function rule(e) {
   return { phase: NEEDS_WATER.test(n) ? 3 : ACTIVATE.test(n) ? 1 : 0, host: host || null, gravity };
 }
 
-/**
- * Orders the blocks of a volume indexed (y * sz + z) * sx + x, grouped in stages. Returns
- * {order: cell indices in build order, flags: per entry of order, starts: where each stage begins in order, plus its end,
- *  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per cell, -1 when not placed by hand}.
- */
+// Orders the blocks of a volume indexed (y * sz + z) * sx + x, grouped in stages. Returns
+// {order: cell indices in build order, flags: per entry of order, starts: where each stage begins in order, plus its end,
+//  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per cell, -1 when not placed by hand}.
 export function buildOrder({ sx, sy, sz, blocks, palette }) {
   const n = sx * sy * sz;
   const rules = palette.map(rule);

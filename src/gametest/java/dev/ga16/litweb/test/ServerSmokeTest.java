@@ -7,9 +7,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * With -Dlitweb.serverSmokeTest=true, checks that the dedicated server starts with the mod and stops, leaving a marker the
- * build checks. On the line the desktop app runs its test server on, the build passes the app's flags with -Dlitweb.appPid
- * set to a process that isn't an ancestor, as after the app died, so the mod must stop the server itself (Farm.java).
+ * With -Dlitweb.serverSmokeTest=true, checks the dedicated server starts with the mod and stops, leaving a marker the build checks.
+ * On the desktop app's line, -Dlitweb.appPid names a non-ancestor, as after the app died, so the mod must stop the server (Farm.java).
  */
 public class ServerSmokeTest implements DedicatedServerModInitializer {
 	private static boolean started;

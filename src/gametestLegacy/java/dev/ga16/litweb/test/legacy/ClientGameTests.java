@@ -26,9 +26,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The part of Fabric's client game test API that EndToEndTest uses, for Minecraft before 1.21.4, whose Fabric API
- * doesn't have it. The test runs on its own thread and reaches the game through the client and server task queues.
- * Worlds are made the way Fabric's TestWorldBuilder makes them, so the test sees the same flat world on every version.
+ * The part of Fabric's client game test API that EndToEndTest uses, for Minecraft before 1.21.4. The test runs on its own thread
+ * via the client and server task queues; worlds are made as Fabric's TestWorldBuilder makes them, so every version sees one flat world.
  */
 public final class ClientGameTests {
 	private static final Logger LOG = LoggerFactory.getLogger("litweb-gametest");

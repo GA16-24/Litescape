@@ -14,7 +14,7 @@ import { blockId, stateKey } from './litematic.js';
 export const blocksDir = (mc, home = os.homedir()) => path.join(home, '.litescape', 'blocks', mc);
 
 let cached = null;
-/** The block table for Minecraft `mc`, or null until the game has run once with the mod. Reloaded when the game rewrites it. */
+/** The block table in `dir` (blocksDir), or null until the game has run once with the mod. Reloaded when the game rewrites it. */
 export function blockTable(dir) {
   let key;
   try {
@@ -29,7 +29,6 @@ export function blockTable(dir) {
   return cached;
 }
 
-/** The schematic files the app opens. */
 export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 
 /**
@@ -67,9 +66,8 @@ export function schematicFiles(dirs, extra = []) {
 }
 
 /**
- * The files a launch names in its arguments (`argv` as process.argv or second-instance gives it): paths, relative to
- * `cwd` or absolute, or the file:// URLs a Linux file manager passes for %U. Skips switches, the app's own folder in
- * `electron .` and litescape:// links, since only existing files count.
+ * Files named in a launch's argv: paths relative to `cwd` or absolute, or file:// URLs a Linux file manager passes for
+ * %U. Only existing files count, which drops switches, `electron .`'s own folder and litescape:// links.
  */
 export function argFiles(argv, cwd) {
   return argv.slice(1).flatMap((a) => {
@@ -225,10 +223,8 @@ export function jobOf(s, id, q) {
 }
 
 /**
- * The desktop notification for a farm test's latest status, or null unless it finished or failed. `show` is false while
- * the player is looking at the Farm Test window. A failure without its message is the first of the two lines the mod
- * prints for it (Farm.finish), so it waits for the second. A stopped test gets none: the player stopped it, or a new
- * test replaced it (Farm.start).
+ * The desktop notification for a finished or failed farm test, else null; `show` is false while the window has focus.
+ * A failure without its message is the first of two lines the mod prints (Farm.finish), so it waits for the second.
  */
 export function farmNotice(status, name, focused) {
   const show = !focused;
@@ -254,9 +250,8 @@ export const farmRunning = (status, server, sentTo) =>
   LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
 
 /**
- * Keeps the computer from sleeping while live() is true, through `blocker` (Electron's powerSaveBlocker). The returned
- * sync() takes or lets go of it; call it when a test may have started or ended, and on a timer for the endings only the
- * server knows about. The display may still turn off.
+ * Keeps the computer (not the display) awake while live() is true, through Electron's powerSaveBlocker. Call the
+ * returned sync() when a test may have started or ended, and on a timer for the endings only the server knows about.
  */
 export function keepAwake(blocker, live) {
   let id = null;

@@ -9,9 +9,8 @@ const stamp = (d = new Date()) =>
   `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
 /**
- * The paths saved in file, or [] if there is none. A file that exists but can't be read or isn't a list of paths is
- * renamed to <name>.unreadable-<time> and also gives [], so the next save starts a new file next to it. Throws if it
- * can't be moved aside either; the caller must then not save.
+ * The paths saved in file, or []. One that can't be read or isn't a list of paths is renamed to
+ * <name>.unreadable-<time> and also gives []. Throws if it can't be moved aside either; the caller must then not save.
  */
 export function readList(file) {
   try {

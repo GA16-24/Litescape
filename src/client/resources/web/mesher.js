@@ -221,8 +221,6 @@ function build(o) {
     }),
   };
 
-  // ---- shader-pack vertex data ----
-
   function irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, i, e) {
     const P = (k, c) => q[off + 5 + k * 5 + c];
     // Normal from the first triangle; tangent along +u.
@@ -375,12 +373,10 @@ function spread(L, queue, qh, qt, opaque) {
   }
 }
 
-/**
- * Floor blocks the view's mob could spawn on: it can stand on the block, fits in the cells above, and the cell it
- * stands in has no more block light than the mob's rule allows (0 for a zombie, any for a zombified piglin). The game
- * picks the mob and the light limit for the view's dimension. Worked out over every block, shown or not, once per load.
- * shortcut: light from blocks outside the view is missed; fine for a perimeter check.
- */
+// Floor blocks the view's mob (picked by the game for the dimension) could spawn on: it can stand on the block, fits
+// in the cells above, and the cell it stands in has no more block light than the mob's rule allows (0 for a zombie,
+// any for a zombified piglin). Worked out over every block, shown or not, once per load.
+// shortcut: light from blocks outside the view is missed; fine for a perimeter check.
 function spawnable() {
   if (V.spawn) return V.spawn;
   const { sx, sy, sz, blocks, pal } = V;

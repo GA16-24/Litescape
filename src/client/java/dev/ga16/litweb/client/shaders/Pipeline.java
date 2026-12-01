@@ -73,7 +73,6 @@ public final class Pipeline {
 		JsonObject locked = lockPinned(opts, macros, propsCpp);
 		String world = hasFolder(pack, "world0") ? "world0/" : "";
 
-		// Which programs exist and are enabled.
 		List<String> names = new ArrayList<>(GBUFFERS);
 		for (String p : PASSES) {
 			names.add(p);

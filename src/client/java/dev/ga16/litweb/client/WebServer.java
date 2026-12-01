@@ -242,8 +242,6 @@ final class WebServer {
 		}
 	}
 
-	// ---- API ----
-
 	private static JsonObject state() {
 		JsonObject o = new JsonObject();
 		ClientLevel level = mc.level;
@@ -589,8 +587,6 @@ final class WebServer {
 		}
 	}
 
-	// ---- player skins, for contributor faces ----
-
 	private static final Map<UUID, byte[]> skins = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final java.net.http.HttpClient skinHttp = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
 
@@ -646,8 +642,6 @@ final class WebServer {
 		}
 	}
 
-	// ---- static files and textures ----
-
 	private static void texture(HttpExchange ex, String path) throws IOException {
 		// /tex/<namespace>/<path> where the sprite id is <namespace>:<path>
 		int slash = path.indexOf('/');
@@ -674,8 +668,6 @@ final class WebServer {
 			send(ex, 200, type, in.readAllBytes());
 		}
 	}
-
-	// ---- helpers ----
 
 	private static final class HttpError extends IOException {
 		private static final long serialVersionUID = 1L;

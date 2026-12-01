@@ -31,8 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Phone and tablet access: a second listener on this computer's private network address, off until the player turns
- * it on from the computer. Every request on it needs the pairing secret, and it can only read (see the issue's threat
- * model, #163).
+ * it on from the computer. Every request on it needs the pairing secret, and it can only read.
  */
 public final class Phone {
 	/** Wrong pairing secrets before access turns itself off. */

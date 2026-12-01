@@ -27,8 +27,6 @@ test('a window goes back to its view only on the same address', () => {
   assert.equal(resume(at, null), null);
 });
 
-// ---- main.js
-
 const VIEWER = 'http://127.0.0.1:8723/';
 let serving = false; // whether the stub game answers on 8723
 globalThis.fetch = async (url) => ({ ok: serving && String(url).startsWith(VIEWER), json: async () => ({}) });

@@ -25,8 +25,7 @@ const ALIAS = {
 };
 const DEFAULT_BLEND = ['SRC_ALPHA', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'];
 
-// ---------------------------------------------------------------- small matrix kit (column-major)
-
+// Matrices are column-major, as GL takes them.
 const M = {
   id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
   mul(a, b) {
@@ -148,8 +147,6 @@ function celestialAngle(t) {
   return (d * 2 + e) / 3;
 }
 
-// ---------------------------------------------------------------- built-in programs
-
 const FALLBACK_VS = `#version 300 es
 in vec4 iris_Vertex; in vec4 iris_Color; in vec4 iris_MultiTexCoord0; in vec4 iris_MultiTexCoord1;
 uniform mat4 iris_ModelViewMatrix, iris_ProjectionMatrix;
@@ -181,8 +178,6 @@ void main() {
   if (testDepth > 0.5 && gl_FragCoord.z > d + 1e-5) discard;
   o = color;
 }`;
-
-// ---------------------------------------------------------------- renderer
 
 export class Iris {
   constructor(canvas) {
@@ -227,8 +222,6 @@ export class Iris {
       this.onLost?.();
     });
   }
-
-  // ---- resources
 
   buffer(data, target = this.gl.ARRAY_BUFFER) {
     const gl = this.gl,
@@ -347,8 +340,6 @@ export class Iris {
     return s;
   }
 
-  // ---- programs
-
   link(name, vs, fs) {
     return this.finish(this.start(name, vs, fs));
   }
@@ -423,7 +414,6 @@ export class Iris {
     return prog;
   }
 
-  /** Loads a compiled pack from /api/shaders/load. Returns the programs that failed, with reasons. */
   /**
    * Compiles a pack from /api/shaders/load and swaps it in once every program is ready; the old pack keeps
    * rendering meanwhile. Returns false (and discards the work) if isCurrent() says a newer request won.
@@ -499,7 +489,6 @@ export class Iris {
     this.U = {};
     this.frame = 0;
 
-    // Buffer settings.
     this.formats = {};
     for (const [k, v] of Object.entries(pack.buffers?.format || {})) this.formats[ALIAS[k] || k] = v;
     this.clear = {};
@@ -673,8 +662,6 @@ export class Iris {
     return v;
   }
 
-  // ---- render targets
-
   freeTargets() {
     const gl = this.gl;
     for (const t of this.ct || []) for (const x of t?.tex || []) gl.deleteTexture(x);
@@ -752,8 +739,6 @@ export class Iris {
     gl.drawBuffers(colors.length ? colors.map((c, i) => (c ? gl.COLOR_ATTACHMENT0 + i : gl.NONE)) : [gl.NONE]);
     return f;
   }
-
-  // ---- uniforms
 
   frameUniforms(f) {
     const U = this.U;
@@ -1052,8 +1037,6 @@ export class Iris {
       });
     }
   }
-
-  // ---- the frame
 
   /**
    * f: { view (three's matrixWorldInverse), fov, aspect, cam, target (local coords), origin, radius,
@@ -1401,8 +1384,6 @@ export class Iris {
     gl.disable(gl.BLEND);
   }
 }
-
-// ---------------------------------------------------------------- helpers
 
 function firstError(log) {
   const lines = (log || '')

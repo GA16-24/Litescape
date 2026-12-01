@@ -17,9 +17,8 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * Desktop pack GLSL to WebGL2 GLSL ES 3.00. Compatibility-profile built-ins are rewritten to plain
- * inputs and uniforms first, then glslang (shaderc) compiles to SPIR-V, which takes care of implicit
- * conversions and overloads, and SPIRV-Cross (spvc) writes it back out as ES. Both ship with Minecraft.
+ * Desktop pack GLSL to WebGL2 GLSL ES 3.00: compatibility built-ins become plain inputs and uniforms, glslang (shaderc) compiles to
+ * SPIR-V, which settles implicit conversions and overloads, and SPIRV-Cross (spvc) writes ES back out. Both ship with Minecraft.
  */
 public final class Translator {
 	public static final class Failure extends Exception {
@@ -178,8 +177,6 @@ public final class Translator {
 	private static void decl(List<String> head, String src, String type, String... names) {
 		for (String n : names) if (Pattern.compile("\\b" + n + "\\b").matcher(src).find()) head.add(type + " " + n + ";");
 	}
-
-	// ---- shaderc + spvc ----
 
 	private static final ThreadLocal<long[]> COMPILER = ThreadLocal.withInitial(() -> {
 		long c = shaderc_compiler_initialize();

@@ -16,9 +16,8 @@ public final class SaveFile {
 	private static final Logger LOG = LoggerFactory.getLogger("litweb");
 
 	/**
-	 * The parsed file, or null if there is none. A file that exists but can't be read or parsed is moved aside to
-	 * {@code <name>.unreadable-<time>} and also gives null, so the next save starts a new file instead of replacing it.
-	 * Throws if it can't be moved either, after logging why; the caller must then not save over it.
+	 * The parsed file, or null if there is none. One that can't be read or parsed is moved aside to {@code <name>.unreadable-<time>}
+	 * and also gives null, so the next save doesn't replace it. Throws, after logging why, if it can't be moved; then don't save over it.
 	 */
 	public static <T> @Nullable T read(Path path, Function<String, T> parse) throws IOException {
 		Path file = path.toAbsolutePath().normalize(); // the server's world path reads "./world/./litweb"

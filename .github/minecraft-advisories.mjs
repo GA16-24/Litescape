@@ -1,8 +1,7 @@
-// Writes .github/dependency-review.yml: the advisories in the libraries Minecraft itself ships, for every Minecraft
-// version a test.<version> line in versions/*/gradle.properties names. The mod compiles and runs against those
-// libraries, players' games ship them, and the mod bundles none of them, so Dependency review allows these and still
-// checks everything the mod adds. Run it after adding a Minecraft version: node .github/minecraft-advisories.mjs
-// Needs the GitHub CLI, signed in, for the advisory database.
+// Writes .github/dependency-review.yml: the advisories in the libraries Minecraft itself ships, for every version a
+// test.<version> line in versions/*/gradle.properties names. Players' games ship them and the mod bundles none, so
+// Dependency review allows these and still checks everything the mod adds. Run it after adding a Minecraft version
+// (needs the GitHub CLI, signed in): node .github/minecraft-advisories.mjs
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

@@ -1,10 +1,6 @@
-// Builds an exported web page from the website's fixtures with export.js, opens it from disk (file://, no server) in
-// headless browsers and checks that it works: the build draws, the materials list fills in, hovering names a block
-// at a position relative to the build, Order mode steps, and nothing that needs Minecraft shows. CI runs it on every
-// change, so a viewer change that breaks exported pages fails there.
-//   node web-dev/export-opens.mjs [--shots <dir>] [browser ...]
-// Browsers: chromium, firefox, webkit (default: all that launch). Needs playwright-core and its browsers:
-//   npm ci --prefix web-dev && web-dev/node_modules/.bin/playwright-core install chromium firefox webkit
+// Opens an exported page of the website's fixtures from disk (file://, no server) in headless browsers and checks it
+// works without Minecraft. Needs playwright-core and its browsers (npm ci --prefix web-dev; ci.yml installs them).
+//   node web-dev/export-opens.mjs [--shots <dir>] [chromium|firefox|webkit ...]   (default: all that launch)
 // CHROMIUM / FIREFOX / WEBKIT env vars point at other executables of those engines, such as an installed Chrome.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +13,7 @@ const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? args.splice(args.indexOf('--shots'), 2)[1] : null;
 const wanted = args.length ? args : ['chromium', 'firefox', 'webkit'];
 
-// A 2×2 grey PNG: black, grey, white and grey.
+// A 2×2 greyscale PNG: black, grey, white and grey.
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNo+M/wvwEACQAC/4nBZ9YAAAAASUVORK5CYII=',
   'base64',

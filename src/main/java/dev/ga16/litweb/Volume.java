@@ -143,9 +143,8 @@ public final class Volume {
 	}
 
 	/**
-	 * This schematic set into the terrain captured around it. The palette holds the schematic's states first and
-	 * the terrain's from index schematic.palette.size() on, duplicates and all, so the viewer can tell them apart.
-	 * Returns null when the terrain doesn't contain the schematic or the palettes don't fit together.
+	 * This schematic set into the terrain captured around it; null if the terrain doesn't hold it or the palettes don't fit.
+	 * The palette holds its states, then the terrain's from index schematic.palette.size() on, duplicates and all, so the viewer can tell them apart.
 	 */
 	public static @Nullable Volume around(Volume s, Volume t) {
 		int dx = s.x0 - t.x0, dy = s.y0 - t.y0, dz = s.z0 - t.z0, off = s.palette.size();

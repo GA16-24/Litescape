@@ -28,8 +28,7 @@ export function seek(list, i) {
 
 /**
  * The view index Next (`dir` 1) or Previous (-1) goes to from `cur`, the block the walk is on (-1 before it starts).
- * A fixed `cur` has dropped out of `list`, so Next goes to the one after where it was. Wraps at the ends; -1 when
- * nothing is left.
+ * A fixed `cur` has dropped out of `list`, so Next goes to the one after where it was. Wraps; -1 when none is left.
  */
 export function stepFrom(list, cur, dir) {
   const n = list.length;

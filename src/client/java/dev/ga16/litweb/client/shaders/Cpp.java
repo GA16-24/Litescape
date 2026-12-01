@@ -11,9 +11,8 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The subset of the C preprocessor that shader packs rely on before the GLSL compiler sees the code:
- * conditionals, #define/#undef and macro expansion inside #if. Unlike glslang's preprocessor it keeps
- * comments, because packs put directives like RENDERTARGETS and buffer formats in them.
+ * The subset of the C preprocessor that shader packs rely on: conditionals, #define/#undef and macro expansion inside #if.
+ * Unlike glslang's preprocessor it keeps comments, because packs put directives like RENDERTARGETS and buffer formats in them.
  */
 public final class Cpp {
 	/** One source line and where it came from, for error messages. */
@@ -185,8 +184,6 @@ public final class Cpp {
 		while (i < s.length() && (Character.isLetterOrDigit(s.charAt(i)) || s.charAt(i) == '_')) i++;
 		return s.substring(0, i);
 	}
-
-	// ---- #if expressions ----
 
 	public boolean eval(String expr) {
 		try {

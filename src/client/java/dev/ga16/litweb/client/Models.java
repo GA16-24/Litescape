@@ -58,9 +58,8 @@ import org.jspecify.annotations.Nullable;
 import org.joml.Vector3fc;
 
 /**
- * Turns palette block states into the geometry the web app meshes: the baked model quads
- * with UVs relative to each sprite, so the browser can rebuild its own texture atlas.
- * Must run on the client thread.
+ * Turns palette block states into the geometry the web app meshes: the baked model quads with UVs relative to each
+ * sprite, so the browser can rebuild its own texture atlas. Must run on the client thread.
  */
 final class Models {
 	private final Minecraft mc = Minecraft.getInstance();

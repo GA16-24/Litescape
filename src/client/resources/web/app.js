@@ -95,8 +95,6 @@ const ICON = {
     '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="11" rx="2"/><path d="M16 5H5a2 2 0 0 0-2 2v8"/></svg>',
 };
 
-// ---------------------------------------------------------------- app state
-
 const S = {
   api: null, // last /api/state
   connected: null,
@@ -160,8 +158,6 @@ const S = {
   farmAgree: false,
   farmError: '', // why the last Run didn't start
 };
-
-// ---------------------------------------------------------------- three.js
 
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -311,8 +307,6 @@ function frame(now) {
   const az = controls.getAzimuthalAngle();
   $('compass').firstElementChild.style.transform = `translateX(-50%) rotate(${az}rad)`;
 }
-
-// ---------------------------------------------------------------- data loading
 
 const texCache = new Map(); // id -> Promise<HTMLImageElement|null>
 function loadImage(id) {
@@ -867,8 +861,6 @@ function focusBlock() {
   needsRender = true;
 }
 
-// ---------------------------------------------------------------- problem walk
-
 let walkFor = null,
   walkCache = new Uint32Array(0);
 /** The view's problem blocks in walk order, worked out once per status update. */
@@ -1024,8 +1016,6 @@ function walkHtml() {
     </div>${card}</div>`;
 }
 
-// ---------------------------------------------------------------- status (build progress)
-
 let statusTimer = 0;
 // A rebuild mid-press swallows the click; polls skip it and the next one catches up.
 const pressing = () => !!$('inspector').querySelector(':active');
@@ -1160,8 +1150,6 @@ function matIcon(m) {
   m.icon = c.toDataURL();
   return m.icon;
 }
-
-// ---------------------------------------------------------------- state polling
 
 /** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
 let readOnly = false;
@@ -1311,8 +1299,6 @@ function clearScene() {
   needsRender = true;
 }
 
-// ---------------------------------------------------------------- overlays
-
 function showOverlay(html, translucent = false) {
   const o = $('overlay');
   o.innerHTML = html;
@@ -1413,8 +1399,6 @@ function emptyHtml(kind) {
       <li><span>${t('The area appears here in 3D and updates while you adjust it.')}</span></li>
     </ol></div>`;
 }
-
-// ---------------------------------------------------------------- rendering UI
 
 function renderAll() {
   renderConn();
@@ -1593,8 +1577,6 @@ function announceRequests() {
     });
 }
 
-// ---- system notifications, for while the player is in Minecraft (notify.js decides what's new)
-
 const NOTIFY = 'Notification' in window;
 let notifyOn = {}; // kind -> on; a kind not set yet is on in the desktop app and off in a browser
 try {
@@ -1735,8 +1717,6 @@ function liveNavHtml(a) {
   }
   return `${h}</div>`;
 }
-
-// ---------------------------------------------------------------- server switcher
 
 /** The connected server first, then the rest by last visit. */
 function serverList() {
@@ -2195,8 +2175,6 @@ function renderInspector() {
   }
 }
 
-// ---------------------------------------------------------------- connected parts
-
 /** A dimension's name; dimensions from mods and datapacks keep their id. */
 const dimName = (d) =>
   d === 'minecraft:overworld'
@@ -2334,8 +2312,6 @@ async function link(id, other, linked) {
   }
 }
 
-// ---------------------------------------------------------------- designer notes
-
 /** What the designer wants builders to know. The owner and operators edit it; everyone who can see it reads it. */
 function notesHtml(sh) {
   const head = `<section class="panel" id="notes"><div class="panel-head"><h3>${t('Notes')}</h3>`;
@@ -2369,8 +2345,6 @@ async function saveNotes(id) {
     renderInspector();
   }
 }
-
-// ---------------------------------------------------------------- position and loading in game
 
 /** The X, Y and Z typed for a placement, or its origin when nothing was typed. */
 function atOf(pl) {
@@ -2428,8 +2402,6 @@ async function loadInGame(id, unload) {
     renderInspector();
   }
 }
-
-// ---------------------------------------------------------------- surroundings (terrain captured around a share)
 
 const MARGINS = [0, 8, 16, 32, 64];
 const READ_MAX = 4_194_304; // LitWeb.SERVER_READ_MAX
@@ -3306,8 +3278,6 @@ function renderStep() {
       .join('')}`;
 }
 
-// ---------------------------------------------------------------- interaction
-
 function setLayer(mode, y) {
   if (!S.data) return;
   const top = S.data.size[1] - 1;
@@ -3804,8 +3774,7 @@ function keepLayout(key, value) {
   } catch {}
 }
 
-// ---- video: a turntable or a build timelapse of the 3D view, never the panels around it
-
+// Video records the 3D view only, never the panels around it.
 const VIDEO = videoType(); // '' where this browser can't record a canvas, and the commands stay hidden
 let meshesShown = 0; // counts meshes that show the view as it was when they arrived
 $('act-record').hidden = !VIDEO || !HTMLElement.prototype.showPopover; // the palette still has the commands
@@ -3948,8 +3917,6 @@ $('rec-menu').addEventListener('click', (e) => {
   record(kind);
 });
 
-// ---------------------------------------------------------------- export as web page
-
 const EXP = { seq: 0, raw: null, page: null, error: '', coords: false, withNotes: false, notes: '' };
 
 const sizeText = (bytes) =>
@@ -4074,8 +4041,7 @@ $('act-export').addEventListener('click', openExport);
 $('act-shaders').addEventListener('click', () => setShaderEnabled(!SH.settings.enabled));
 $('open-palette').addEventListener('click', () => openPalette(''));
 
-// ---- picking: walk the voxel grid along the mouse ray (fast, no triangle raycast)
-
+// Picking walks the voxel grid along the mouse ray, which is much faster than a triangle raycast.
 const ndc = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 let pickQueued = false,
@@ -4221,8 +4187,6 @@ function hideHint() {
     } catch {}
   }
 }
-
-// ---------------------------------------------------------------- shaders (Iris packs in WebGL2)
 
 const SH = {
   list: null, // /api/shaders: installed packs, saved settings, featured packs
@@ -4536,8 +4500,6 @@ function setShaderScene(changes) {
   if ('scale' in changes) renderIris.last = 0;
   renderInspector();
 }
-
-// ---- pack settings: labels, screens and profiles from the pack's own files
 
 const stripFmt = (s) => String(s).replace(/§./g, '').trim();
 const L = (key, fallback) => (SH.lang[key] != null && SH.lang[key] !== '' ? stripFmt(SH.lang[key]) : fallback);
@@ -4929,8 +4891,6 @@ function shaderInput(t) {
   }
 }
 
-// ---------------------------------------------------------------- command palette
-
 const COMMANDS = () => {
   const has = !!S.data,
     st = !!S.status;
@@ -5203,7 +5163,6 @@ function cycleTheme() {
   const theme = document.documentElement.dataset.theme;
   setTheme(theme === 'light' ? 'dark' : theme === 'dark' ? '' : 'light');
 }
-// ---------------------------------------------------------------- settings
 
 // Keys stay as they are on the keyboard; labels are translated.
 const KEYS = [
@@ -5317,7 +5276,6 @@ function settingsPage(page) {
   for (const sec of $('set-body').children) sec.hidden = sec.dataset.page !== page;
   $('set-body').scrollTop = 0;
 }
-// ---------------------------------------------------------------- phone access (Phone.java)
 
 let phone = null; // the last /api/phone; null where there is none (a phone, the desktop app's own viewer, the demo)
 let qrFor = '';
@@ -5429,8 +5387,6 @@ $('set-shaders').addEventListener('click', () => {
   openShaderTab();
 });
 
-// ---------------------------------------------------------------- keyboard
-
 document.addEventListener('keydown', (e) => {
   if (take) {
     // Keys would change the view mid-take; Esc cancels it
@@ -5507,8 +5463,6 @@ document.addEventListener('keydown', (e) => {
     act();
   }
 });
-
-// ---------------------------------------------------------------- toasts & tooltips
 
 function toast(title, body, opts = {}) {
   const el = document.createElement('div');
@@ -5588,8 +5542,6 @@ document.addEventListener('mousedown', () => {
   clearTimeout(tipTimer);
   $('tooltip').hidden = true;
 });
-
-// ---------------------------------------------------------------- boot
 
 try {
   const theme = localStorage.getItem('litweb.theme');

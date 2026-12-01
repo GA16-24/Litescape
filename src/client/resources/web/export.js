@@ -1,8 +1,7 @@
-// Export as web page: one .html file that shows a view in this viewer with no Minecraft, server or network.
-// The page runs these same files (app.js, the mesher, the build order, three.js), so it can't drift from the viewer.
+// Export as web page: one .html file that runs these same viewer files with no Minecraft, server or network.
 // ES modules and fetch don't load from file://, so everything goes in the file: index.html with style.css inline,
-// then the modules, the view and the textures it uses, gzipped into one base64 block that boot() below unpacks into
-// blob: URLs. No side effects, so the Node tests can build a page from the repo's files.
+// then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
+// No side effects, so the Node tests can build a page from the repo's files.
 import { pretty } from './names.js';
 import { LANGS } from './translate.js';
 
@@ -38,11 +37,9 @@ function b64encode(bytes) {
   return btoa(s);
 }
 
-/**
- * The parts of a view (an api/view answer) that go in an export. An allow-list, so a field the mod adds later stays
- * out until someone decides it's safe to send. Captured surroundings are cropped off: the shape of the land can
- * locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner.
- */
+// The parts of a view (an api/view answer) that go in an export. An allow-list, so a field the mod adds later stays
+// out until someone decides it's safe to send. Captured surroundings are cropped off: the shape of the land can
+// locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner.
 export function exportView(view, { name = '', coords = false } = {}) {
   let { size, blocks, palette, origin } = view;
   if (view.inner) {

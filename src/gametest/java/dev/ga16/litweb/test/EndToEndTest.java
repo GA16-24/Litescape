@@ -77,7 +77,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			// Region sizes in a shared placement come from another player; a product that wraps must still count as too large.
 			check(Volume.blocks(1 << 30, 1 << 30, 16) == Long.MAX_VALUE && Volume.blocks(Integer.MIN_VALUE, -1, 1) == 1L << 31
 				&& Volume.blocks(-19, 14, 20) == 5320, "region size overflow");
-			// A save file the mod can't read is moved aside and kept, not read as empty and saved over (#139). Root reads anything, so skip as root.
+			// A save file the mod can't read is moved aside and kept, not read as empty and saved over. Root reads anything, so skip as root.
 			Path saves = Files.createTempDirectory("litweb-saves");
 			Path unreadable = Files.writeString(saves.resolve("index.json"), "[\"kept\"]");
 			if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
@@ -115,7 +115,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			Path old = FabricLoader.getInstance().getConfigDir().resolve("litweb-servers");
 			Files.createDirectories(old.resolve("old"));
 			Files.writeString(old.resolve("old").resolve("kept.bin"), "");
-			// A remembered server list cut off mid-write, which must be kept aside rather than replaced on the next save (#139).
+			// A remembered server list cut off mid-write, which must be kept aside rather than replaced on the next save.
 			String badServers = "{\"server:play.example.org\":{\"name\":\"Play\",\"address\":\"play.example.org\",\"seen\":1764400000000,\"shared\":\"[";
 			Files.writeString(old.resolve("servers.json"), badServers);
 			// The farm test's server watches a live "app" here, this game's parent process, as the desktop app's test server
@@ -421,9 +421,8 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * A farm in two dimensions: a lit Nether portal in the Overworld and its partner in the Nether, each shared from
-	 * its own dimension and connected. The server says where each portal leads, and each part is judged for the mob
-	 * that spawns in its dimension.
+	 * A farm in two dimensions: a lit Nether portal in the Overworld and its partner in the Nether, each shared from its own
+	 * dimension and connected. The server says where each portal leads, and each part is judged for its dimension's mob.
 	 */
 	private void crossDimension(ClientGameTestContext ctx, TestSingleplayerContext sp) throws IOException {
 		TestServerContext s = sp.getServer();
@@ -479,7 +478,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		rule = json(call(ctx, "GET", "/api/view?type=shared&id=" + overworld)).getAsJsonObject("spawnRule");
 		check(rule.get("id").getAsString().equals("minecraft:zombie") && rule.get("light").getAsInt() == 0, "Overworld spawn rule " + rule);
 
-		// Sharing over your own share folds it in (#75): one entry, its connection moved over, nothing listed twice.
+		// Sharing over your own share folds it in: one entry, its connection moved over, nothing listed twice.
 		String wider = sharePart(ctx, s, "Nether hub, wider", new BlockPos(7, 70, 2), new BlockPos(10, 74, 3), Level.NETHER);
 		st = json(save("state-merged.json", call(ctx, "GET", "/api/state")));
 		check(shared(st, nether) == null && links(st, wider).equals(List.of(overworld)) && links(st, overworld).equals(List.of(wider)),
@@ -545,9 +544,8 @@ public class EndToEndTest implements FabricClientGameTest {
 
 	//? if >=26.3 {
 	/**
-	 * The farm test the desktop app runs on its test server (Farm.java): a tiny farm whose lever makes the piston pop the
-	 * pumpkin into the hopper and on to the chest; a furnace fed from chests kept full; then a dark stone box where mobs spawn around a stand-in. The game test
-	 * runs the server at 20 ticks a second, so the runs are short; the app's test server fast-forwards them.
+	 * The desktop app's farm test (Farm.java): a lever-and-piston pumpkin farm, a furnace fed from chests kept full, then a dark
+	 * stone box where mobs spawn around a stand-in. The game test runs at 20 ticks a second, so the runs are short.
 	 */
 	private void farmTest(ClientGameTestContext ctx, TestSingleplayerContext sp) throws IOException {
 		// x, y, z inside a 3×3×3 box at 60 -60 0; everything else is air
@@ -829,9 +827,8 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * Phone access (#163), attacked the way another device on the network could: off, nothing changes and nothing
-	 * listens; on, every request needs the pairing secret, the Host and Origin must be the phone page's own, and a
-	 * paired device can only read.
+	 * Phone access, attacked the way another device on the network could: off, nothing changes and nothing listens; on, every
+	 * request needs the pairing secret, the Host and Origin must be the phone page's own, and a paired device can only read.
 	 */
 	private static void phoneAccess(ClientGameTestContext ctx) throws IOException {
 		attack(Stream.of("192.168.1.20", "10.0.0.7", "172.16.4.2", "172.31.255.1", "169.254.10.1", "fe80::1", "fd12:3456::1").allMatch(EndToEndTest::local)

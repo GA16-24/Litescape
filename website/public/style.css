@@ -148,7 +148,6 @@ p {
   --c: var(--redstone);
 }
 
-/* Nav */
 .nav {
   position: sticky;
   top: 0;
@@ -201,7 +200,6 @@ nav a:hover {
   gap: 6px;
 }
 
-/* Hero */
 .hero {
   text-align: center;
   padding: 44px 0 32px;
@@ -318,7 +316,6 @@ h1 {
   color: var(--ok);
 }
 
-/* Live demo */
 .demo {
   padding-bottom: 24px;
 }
@@ -452,7 +449,6 @@ h1 {
   max-width: 560px;
 }
 
-/* Sections */
 .section,
 .row,
 .more {

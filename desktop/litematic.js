@@ -26,13 +26,10 @@ const MAX_DEPTH = 512; // Minecraft's own limit
 // The fewest bytes each tag type's payload takes, so a list's length is checked against what's left before allocating.
 const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
-/**
- * Parses gzipped NBT into plain values: compounds become objects, lists arrays, longs BigInts and long arrays
- * BigInt64Arrays. A list or int array field named in `skipped` is checked but left out. A list field of the root
- * named in `streamed` is handed over one element at a time instead: streamed[name](length, type, bytes left) returns a
- * function that gets each element, which is let go once handed over. Throws DAMAGED for anything malformed or truncated and
- * TOO_LARGE past the caps above, or the error a streamed function throws if it's TOO_MANY_BLOCKS.
- */
+// Parses gzipped NBT into plain values (longs as BigInts, long arrays as BigInt64Arrays). A list or int array field in
+// `skipped` is checked but left out. A root list field in `streamed` goes one element at a time to the function that
+// streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or truncated, TOO_LARGE past
+// the caps above, or a streamed function's TOO_MANY_BLOCKS.
 export function readNbt(gz, skipped = new Set(), streamed = {}) {
   if (gz.length > MAX_FILE) throw new Error(TOO_LARGE);
   let b;
@@ -233,9 +230,8 @@ const SKIP = new Set([
 ]);
 
 /**
- * A .litematic file as one box: { name, author, dataVersion, size, palette, blocks: Uint16Array }, palette entries as the file
- * has them ({ Name, Properties } or, from Minecraft 26.3, { id, properties }) so the game can upgrade them,
- * blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air. Regions are merged; where they overlap, later ones win.
+ * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array }, regions merged (later ones win),
+ * blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air.
  */
 export const readLitematic = (gz) => litematicOf(readNbt(gz, SKIP));
 
@@ -311,9 +307,8 @@ const metadata = (m, dataVersion) => ({
 });
 
 /**
- * The palette every reader builds: entry 0 is air, then one entry per state key. add(state) returns the state's index.
- * Entries keep only the id and properties, under the names the file uses, so the game can upgrade them; other tags (a
- * long, a byte array) would break the test server's JSON.
+ * The palette every reader builds: air, then one entry per state key; add(state) returns its index. Entries keep only
+ * id and properties, named as in the file so the game can upgrade them; other tags would break the test server's JSON.
  */
 function paletteBuilder() {
   const palette = [{ id: 'minecraft:air' }];
@@ -352,9 +347,8 @@ function parseState(text) {
 export const readSponge = (gz) => spongeOf(readNbt(gz, SKIP));
 
 /**
- * A Sponge schematic (WorldEdit's .schem), version 2 or 3, as readLitematic returns one. Version 3 puts everything
- * under a Schematic compound and the palette and data under Blocks; version 2 has them at the top as Palette and
- * BlockData. Blocks are indexed (y * length + z) * width + x, like the viewer, one varint per block.
+ * A Sponge .schem as readLitematic returns one. Version 3 nests everything under Schematic, palette and data under
+ * Blocks; version 2 has Palette and BlockData at the top. One varint per block, indexed (y * length + z) * width + x.
  */
 function spongeOf(root) {
   const s = compound(root.Schematic) ? root.Schematic : root;
@@ -406,9 +400,8 @@ export function parse(gz) {
 }
 
 /**
- * A structure file's blocks list, kept as x, y, z and palette index per entry rather than one object each, so a
- * Create schematic of millions of blocks fits. Vanilla writes the fields in hash order, so the list may come before
- * the size and palette it refers to.
+ * A structure file's blocks list, packed as x, y, z, palette index so a Create schematic of millions of blocks fits.
+ * Vanilla writes fields in hash order, so the list may come before the size and palette it refers to.
  */
 function structureBlocks() {
   const list = { raw: new Int32Array(0), count: 0 };
@@ -433,9 +426,8 @@ function structureBlocks() {
 }
 
 /**
- * A vanilla structure file as readLitematic returns one, plus `palettes`: how many palettes it has. Some (shipwrecks,
- * for example) carry several, one per variant, under `palettes`; the first is drawn. Positions the list leaves out
- * are structure void, which places nothing, so they stay air.
+ * A vanilla structure as readLitematic returns one, plus `palettes`: how many it has (shipwrecks carry one per variant;
+ * the first is drawn). Positions the list leaves out are structure void, which places nothing, so they stay air.
  */
 function structureOf(root, { raw, count }) {
   const size = root.size;

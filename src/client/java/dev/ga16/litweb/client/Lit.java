@@ -228,8 +228,6 @@ final class Lit {
 		return sprite == null ? "" : sprite.contents().name().toString();
 	}
 
-	// ---- shared placements: the placement with its schematic (block entities included), as compressed NBT ----
-
 	/** Shared schematics loaded into Litematica live here as <shared id>.litematic, so they survive a restart like any other. */
 	private static Path sharedDir() {
 		//? if >=1.21.5 {
@@ -340,8 +338,7 @@ final class Lit {
 		return name.endsWith(LitematicaSchematic.FILE_EXTENSION) ? name.substring(0, name.length() - LitematicaSchematic.FILE_EXTENSION.length()) : null;
 	}
 
-	// ---- NBT reads, named the same on every version: 1.21.5 renamed these and added defaults ----
-
+	// NBT reads, named the same on every version: 1.21.5 renamed these and added defaults.
 	private static CompoundTag compound(CompoundTag tag, String key) {
 		//? if >=1.21.5 {
 		return tag.getCompoundOrEmpty(key);

@@ -141,6 +141,9 @@ jobs:
       - name: Node tests
         if: ${{ !cancelled() }} # report test results even when Biome already failed
         run: node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' '.github/*.test.mjs'
+      - name: Comments (four lines at most, no section dividers or commented-out code)
+        if: ${{ !cancelled() }}
+        run: node .github/comments.mjs
       # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
       - name: Install headless browsers
         if: ${{ !cancelled() }}

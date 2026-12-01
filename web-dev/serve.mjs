@@ -1,10 +1,6 @@
-// Dev server for the web app: serves src/client/resources/web plus the API from fixtures
-// recorded by `./gradlew :26.3:runClientGameTest` (versions/26.3/build/run/clientGameTest/litweb-fixtures).
-// Simulates a build in progress so the live-progress UI can be checked without Minecraft.
-//   node web-dev/serve.mjs [port] [fixturesDir]
-// PROBLEMS=<n> turns n placed blocks into problems for the problem walk; /dev?fix=<k> fixes the walk's k-th one.
-// Events for notifications, on demand: /dev?event=request (&n=10 for a burst), /dev?event=update (Alice updates her
-// Item Sorter), /dev?event=done (the build is fully placed) and /dev?event=dip (one block goes missing again).
+// Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no
+// Minecraft needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes
+// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event.
 // /api/shaders/* goes to the Java shader API (./gradlew :26.3:shaderDev, port 8195) since that needs glslang.
 
 import { readFile } from 'node:fs/promises';
@@ -174,7 +170,6 @@ const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
 const BOB = '5c2e7a10-0000-4000-8000-000000000b0b';
 const LIGHTHOUSE = 'a7d0c3a2-1111-4000-8000-00000000beef';
 const NETHER_HUB = 'a7d0c3a2-4444-4000-8000-00000000beef';
-// Connected parts, as "idA|idB"; the cottage starts connected to its Nether half.
 /** The id, then every part connected to it. */
 const partsOf = (id) => [
   id,
@@ -183,6 +178,7 @@ const partsOf = (id) => [
     .filter((p) => p.includes(id))
     .map((p) => p.find((x) => x !== id)),
 ];
+// Connected parts, as "idA|idB"; the cottage starts connected to its Nether half.
 const links = new Set(parts ? [`${state.shared[0]?.id}|${NETHER_HUB}`] : []);
 // Share requests answered in the page, by shared id.
 const answers = new Map();

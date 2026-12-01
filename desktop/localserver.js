@@ -148,9 +148,8 @@ export function acceptEula(dir) {
 }
 
 /**
- * One server process. `onChange` fires with { state } on each state change, { line } for each log line, and { farm } or
- * { load } for the farm test's progress and the server's load, which the mod reports as LITWEB-FARM and LITWEB-LOAD lines.
- * Those two reports are also emitted as 'farm' and 'load' events.
+ * One server process. `onChange` gets { state } on each change, { line } per log line, and { farm } or { load } from
+ * the mod's LITWEB-FARM and LITWEB-LOAD lines, which are also emitted as 'farm' and 'load' events.
  */
 export class LocalServer extends EventEmitter {
   state = 'stopped'; // stopped, installing, starting, running, stopping

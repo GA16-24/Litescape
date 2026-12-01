@@ -270,10 +270,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         }[e.message] ?? e.message);
 
   /**
-   * Adds the files to the list and shows the first one that reads, from Open file…, the OS (double-click, Open With,
-   * the Dock) or a drop. Each is read once first, so one that can't be read gets a dialog instead of a broken view.
-   * The files are only read: never moved, renamed or written. Returns the shown file's id. show: false leaves the
-   * window alone, for Open file…, whose page opens the file itself.
+   * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
+   * Files are never moved or written. show: false is for Open file…, whose page opens the file. Returns the shown id.
    */
   function openFiles(paths, show = true) {
     const ok = [];

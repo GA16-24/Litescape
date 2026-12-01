@@ -61,11 +61,10 @@ async function findViewer() {
   return null;
 }
 
-// macOS: the traffic lights sit in the viewer's top row, like T3 Code, so that row drags the window.
-// Selectors beat style.css on specificity, since Electron puts this sheet before it in the cascade.
-// Zooming out scales CSS pixels but not the traffic lights, so the row and inset never drop below their 100% size in
-// window points (--zoom comes from preload.cjs). The sidebar grows by what the inset gains (style.css's 264px and
-// 288px minus 84px), so the brand still fits, and the panels placed under the row move down with it.
+// macOS: the traffic lights sit in the viewer's top row, so that row drags the window. Selectors beat style.css on
+// specificity, since Electron puts this sheet first. Zooming out doesn't scale the traffic lights, so the row and inset
+// never drop below their 100% size (--zoom from preload.cjs). The sidebar grows by what the inset gains (style.css's
+// 264px and 288px minus 84px), so the brand still fits.
 const MAC_CHROME = `
   :root { --mac-inset: max(84px, 84px / var(--zoom, 1)); --mac-bar: max(52px, 52px / var(--zoom, 1)); }
   .app .brand, .app .topbar { -webkit-app-region: drag; height: var(--mac-bar); box-sizing: border-box; }
@@ -88,11 +87,10 @@ if (!app.isPackaged && !app.commandLine.getSwitchValue('user-data-dir')) {
   app.setPath('userData', `${app.getPath('userData')} Dev`);
 }
 
-// Every window reloads by itself if its page process dies. The small bundled windows too: their menu item only focuses
-// a window that is still open, so a blank Settings or Test Server window would stay blank.
-// Electron shows no right-click menu on its own. This one covers every window; it stays empty off fields,
-// selections and links, and the viewer's canvas cancels contextmenu anyway, so right-drag still pans.
-// Back and Forward cover the viewer in the main and Farm Test windows; the other windows have one page, so they do nothing.
+// Every window reloads if its page process dies, the bundled ones too: their menu item only focuses a window still
+// open, so a blank one would stay blank. Electron has no right-click menu of its own; this one stays empty off fields,
+// selections and links, and the viewer's canvas cancels contextmenu anyway, so right-drag still pans. Back and Forward
+// do nothing in one-page windows.
 app.on('browser-window-created', (_, w) => {
   reloadOnCrash(w.webContents);
   addBackForward(w.webContents);
@@ -676,7 +674,7 @@ function openViewer(at = null, from = null) {
     setupMenu();
   });
   // A ⌘/Ctrl-clicked view link (a portal row's) opens in a new viewer window, like a sidebar row. Others, and any link
-  // once the cap is reached, go to the browser as before.
+  // once the cap is reached, go to the browser.
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (!(current && url.startsWith(current) && openViewer(url, w))) openOutside(url);
     return { action: 'deny' };

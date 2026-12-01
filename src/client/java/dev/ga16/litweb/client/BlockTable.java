@@ -28,10 +28,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * How every block looks, saved for the desktop app so it can show schematic files while Minecraft is closed:
- * ~/.litescape/blocks/&lt;version&gt;/states.json.gz holds the viewer's palette entry for each block state, keyed
- * "minecraft:lever[face=floor,facing=east,powered=false]", and "defaults" each block's default properties; tex/ holds their
- * textures. Written again when the mod version or the resource packs change.
+ * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz maps
+ * "minecraft:lever[face=floor,facing=east,powered=false]" to its palette entry, "defaults" to each block's default properties; tex/ holds textures.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());

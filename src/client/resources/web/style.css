@@ -164,7 +164,6 @@ button {
   background: var(--surface);
 }
 
-/* ---------- layout ---------- */
 .app {
   position: relative;
   display: grid;
@@ -183,7 +182,6 @@ button {
   display: none;
 }
 
-/* ---------- sidebar ---------- */
 /* biome-ignore lint/style/noDescendingSpecificity: rules are grouped by component, not by specificity */
 .sidebar {
   position: relative;
@@ -439,7 +437,6 @@ button {
   margin-bottom: 8px;
 }
 
-/* ---------- main ---------- */
 .main {
   display: flex;
   flex-direction: column;
@@ -905,7 +902,6 @@ button {
   color: var(--state);
 }
 
-/* ---------- inspector ---------- */
 /* T3's floating details card: under the topbar, over the scene; the camera keeps the build in the uncovered part */
 /* biome-ignore lint/style/noDescendingSpecificity: rules are grouped by component, not by specificity */
 .inspector {
@@ -1351,7 +1347,7 @@ a.ready.portal:focus-visible {
   padding: 4px 6px;
 }
 
-/* ---------- settings (laid out like T3 Code's settings dialog) ---------- */
+/* Laid out like T3 Code's settings dialog */
 .settings[open] {
   display: grid;
   grid-template: "nav head" 48px "nav body" 1fr / 240px 1fr;
@@ -1734,7 +1730,6 @@ a.ready.portal:focus-visible {
   }
 }
 
-/* ---------- palette ---------- */
 .palette-backdrop {
   position: fixed;
   inset: 0;
@@ -1859,7 +1854,6 @@ a.ready.portal:focus-visible {
   color: var(--faint);
 }
 
-/* ---------- toasts / tooltip ---------- */
 .toasts {
   position: fixed;
   right: 16px;
@@ -2037,7 +2031,6 @@ a.ready.portal:focus-visible {
   line-height: 16px;
 }
 
-/* ---------- shaders ---------- */
 #gl-iris {
   position: absolute;
   inset: 0;
@@ -2624,7 +2617,6 @@ details.more:not([open]) > summary {
   }
 }
 
-/* ---------- server switcher ---------- */
 .server-pick {
   padding: 0 10px 6px;
 }
@@ -2749,7 +2741,6 @@ details.more:not([open]) > summary {
   height: 14px;
 }
 
-/* ---------- access ---------- */
 .access-opts {
   display: grid;
   gap: 2px;
@@ -2969,7 +2960,6 @@ details.more:not([open]) > summary {
   background: var(--accent-soft);
 }
 
-/* ---------- video recording ---------- */
 .rec-menu {
   display: none; /* a browser without popovers would show it in the top bar */
   position: fixed;
@@ -3062,7 +3052,6 @@ details.more:not([open]) > summary {
   }
 }
 
-/* Export as web page */
 .export h3 {
   margin: 4px 0 8px;
   font-size: 13px;

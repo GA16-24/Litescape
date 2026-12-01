@@ -78,12 +78,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The farm test, on the Litescape app's own test server (desktop/localserver.js). The app writes a job to
- * litweb-farm/job.json and runs {@code litweb-farm run}: this pastes the build, puts a stand-in player at its AFK spot,
- * pulls the chosen levers and buttons, fast-forwards with the game's own sprint and counts what the build's containers
- * gained. Progress goes to the console as {@code LITWEB-FARM {json}} lines, and server load as {@code LITWEB-LOAD {json}}.
- * It overwrites the world where the build goes, so it only exists on servers started with -Dlitweb.farmServer=true.
- * Everything here runs on the server thread except {@link #status()} and the app watcher ({@link #stopWithApp}).
+ * The desktop app's farm test (desktop/localserver.js reads its {@code LITWEB-FARM} and {@code LITWEB-LOAD} console lines). It
+ * overwrites the world where the build goes, so it only exists with -Dlitweb.farmServer=true. Server thread, except status() and stopWithApp.
  */
 public final class Farm {
 	public static final String PROPERTY = "litweb.farmServer";

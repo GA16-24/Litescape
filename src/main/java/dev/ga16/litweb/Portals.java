@@ -33,11 +33,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where the Nether and End portals in shared schematics send the items and mobs that go through them, worked out
- * the way the game does it: NetherPortalBlock and PortalForcer.findClosestPortalPosition for Nether portals,
- * EndPortalBlock for End portals. The other side's portals come from the game's portal index, which it keeps on disk,
- * plus the portals the connected parts plan to build. The game's own search would load every chunk in range first,
- * so this repeats its rule over the index instead and never loads a chunk.
+ * Where portals in shared schematics send what goes through, by the game's rules (NetherPortalBlock, PortalForcer.findClosestPortalPosition,
+ * EndPortalBlock). The game's search loads every chunk in range, so this repeats it over the on-disk portal index plus planned portals instead.
  */
 final class Portals {
 	/** More portal blocks than this in one schematic and the rest are left out. */
@@ -53,9 +50,8 @@ final class Portals {
 	private Portals() {}
 
 	/**
-	 * One entry per portal in the parts, in part order, at most MAX_PORTALS. Server thread. Without everywhere, the
-	 * world's portals only count in loaded chunks, like the build progress: the index on disk would show anyone where
-	 * other players' portals are.
+	 * One entry per portal in the parts, in part order, at most MAX_PORTALS. Server thread. Without everywhere, only portals in
+	 * loaded chunks count, like the build progress: the index on disk would show anyone where other players' portals are.
 	 */
 	static JsonArray check(MinecraftServer server, List<Shared> parts, Map<String, Volume> volumes, boolean everywhere) {
 		Map<String, List<Portal>> portals = new HashMap<>(); // each part scanned once: a schematic can hold millions of blocks
