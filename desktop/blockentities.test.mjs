@@ -2,11 +2,11 @@
 // shapes the mod sends.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockEntityOf, segments } from './blockentities.js';
+import { blockEntityOf, blockEntityReader, segments } from './blockentities.js';
 
 test('a line in each format the game has saved: JSON before 1.21.5, a string or a component after', () => {
-  assert.deepEqual(segments('"Hi"'), [['Hi', -1, 0]]);
-  assert.deepEqual(segments('{"text":"Shop","color":"gold","bold":true,"extra":[{"text":" open","italic":true}]}'), [
+  assert.deepEqual(segments('"Hi"', true), [['Hi', -1, 0]]);
+  assert.deepEqual(segments('{"text":"Shop","color":"gold","bold":true,"extra":[{"text":" open","italic":true}]}', true), [
     ['Shop', 0xffaa00, 1],
     [' open', 0xffaa00, 3],
   ]);
@@ -14,6 +14,25 @@ test('a line in each format the game has saved: JSON before 1.21.5, a string or 
   assert.deepEqual(segments({ text: 'Back', color: '#3366ff', underlined: 1 }), [['Back', 0x3366ff, 4]]);
   assert.deepEqual(segments({ '': 'wrapped' }), [['wrapped', -1, 0]]); // a mixed list's plain line
   assert.deepEqual(segments(''), []);
+  assert.deepEqual(segments('[1, true]', true), [['1', -1, 0], ['true', -1, 0]]); // as the game's JSON reader shows them
+});
+
+test('a side is JSON only when every line is, so text typed after 1.21.5 stays as typed', () => {
+  const line = (messages) => blockEntityOf({ x: 0, y: 0, z: 0, front_text: { messages } }).sign[0].slice(2, 4);
+  assert.deepEqual(line(['"Home"', '[1]', '', '']), [[['"Home"', -1, 0]], [['[1]', -1, 0]]]);
+  assert.deepEqual(line(['"Home"', '[1]', '""', '""']), [[['Home', -1, 0]], [['1', -1, 0]]]);
+});
+
+test("an untrusted file can't break or fill the view: odd colors, long lines, a lone §, millions of signs", () => {
+  assert.deepEqual(segments({ text: 'x', color: 'toString' }), [['x', -1, 0]]);
+  assert.equal(blockEntityOf({ x: 0, y: 0, z: 0, patterns: [{ pattern: 'cross', color: 'constructor' }] }).layers[0][2], 0xf9fffe);
+  assert.deepEqual(segments('ab§'), [['ab', -1, 0]]);
+  assert.equal(segments('x'.repeat(5000))[0][0].length, 96);
+  assert.equal(segments('§lx§ry'.repeat(500)).reduce((n, [t]) => n + t.length, 0), 96);
+  const read = blockEntityReader();
+  const sign = { x: 0, y: 0, z: 0, front_text: { messages: ['Hi', '', '', ''] } };
+  const kept = Array.from({ length: 5000 }, () => read(sign)).filter(Boolean);
+  assert.equal(kept.length, 4096);
 });
 
 test('obfuscated text never shows its letters, set by a style or an old § code', () => {

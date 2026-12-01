@@ -5,8 +5,10 @@ const compound = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 const idOf = (v) => (typeof v !== 'string' ? '' : v.includes(':') ? v : `minecraft:${v}`);
 
-// DyeColor's texture diffuse color (a banner layer's tint) and text color (a sign's), by name.
+// DyeColor's texture diffuse color (a banner layer's tint) and text color (a sign's), by name. The tables have no
+// prototype, so a name like "constructor" finds nothing.
 const DYES = {
+  __proto__: null,
   white: [0xf9fffe, 0xffffff],
   orange: [0xf9801d, 0xff681f],
   magenta: [0xc74ebd, 0xff00ff],
@@ -26,6 +28,7 @@ const DYES = {
 };
 // Text component colors by name (ChatFormatting).
 const CHAT = {
+  __proto__: null,
   black: 0x000000,
   dark_blue: 0x0000aa,
   dark_green: 0x00aa00,
@@ -46,6 +49,7 @@ const CHAT = {
 const STYLES = ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated']; // style bits 1, 2, 4, 8, 16
 // "§" codes: 0 to f set a color and clear the styles, as in the game; k to o add a style.
 const CODES = {
+  __proto__: null,
   ...Object.fromEntries(Object.keys(CHAT).map((name, n) => [n.toString(16), () => ({ color: name })])),
   k: (st) => ({ ...st, obfuscated: true }),
   l: (st) => ({ ...st, bold: true }),
@@ -54,17 +58,36 @@ const CODES = {
   o: (st) => ({ ...st, italic: true }),
 };
 
+// A file keeps at most this many signs and banners or pots, more than the viewer's text canvas holds, so one with
+// millions of them can't fill the app's memory.
+const MAX_SIGNS = 4096,
+  MAX_LAYERED = 16384;
+// Characters a line keeps: a sign shows 90 font pixels of it, and the narrowest letter takes 2.
+const MAX_LINE = 96;
+
+/** blockEntityOf for one file, which keeps its first MAX_SIGNS signs and MAX_LAYERED banners and pots. */
+export function blockEntityReader() {
+  let signs = 0,
+    layered = 0;
+  return (e) => {
+    const out = blockEntityOf(e, signs < MAX_SIGNS, layered < MAX_LAYERED);
+    if (out?.sign) signs++;
+    if (out?.layers) layered++;
+    return out;
+  };
+}
+
 /**
  * A block entity from any of the three formats as { pos, sign, layers }, or null when it has none of them. Litematica
  * lists x, y, z beside the tags; Sponge a Pos with the tags at the top (version 2) or under Data (version 3).
  */
-export function blockEntityOf(e) {
+export function blockEntityOf(e, withSign = true, withLayers = true) {
   if (!compound(e)) return null;
   const tag = compound(e.Data) ? e.Data : e;
   const pos = Array.isArray(e.Pos) ? [...e.Pos] : [e.x, e.y, e.z];
   if (pos.length !== 3 || !pos.every(Number.isInteger)) return null;
-  const sign = signOf(tag),
-    layers = layersOf(tag);
+  const sign = withSign && signOf(tag),
+    layers = withLayers && layersOf(tag);
   return sign || layers ? { pos, ...(sign && { sign }), ...(layers && { layers }) } : null;
 }
 
@@ -90,33 +113,46 @@ function side(s) {
     glow && color === 0
       ? 0xf0ebcc
       : [16, 8, 0].reduce((c, sh) => c | (Math.trunc(((color >> sh) & 255) * 0.4) << sh), 0);
-  const lines = [0, 1, 2, 3].map((i) => segments(s.messages[i]));
+  // Before 1.21.5 every line is JSON text; after, a line typed as "[1]" is those three letters, and an empty one isn't JSON.
+  const json = s.messages.every((m) => typeof m === 'string' && isJson(m));
+  const lines = [0, 1, 2, 3].map((i) => segments(s.messages[i], json));
   if (lines.every((l) => l.every(([text]) => !text.trim()))) return null;
   return [glow ? color : dark, glow ? dark : -1, ...lines];
 }
 
+function isJson(s) {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * A line as [[text, color or -1, style bits], ...]: a plain string, JSON text (before 1.21.5) or a component compound.
- * Obfuscated letters become "?"s, as the mod sends them.
+ * A line as [[text, color or -1, style bits], ...]: a plain string, JSON text (before 1.21.5, when `json`) or a
+ * component compound. Obfuscated letters become "?"s, as the mod sends them.
  */
-export function segments(line) {
+export function segments(line, json = false) {
   const out = [];
+  let left = MAX_LINE;
   const walk = (c, style, depth) => {
-    if (depth > 16 || out.length >= 64) return;
+    if (depth > 16 || out.length >= 64 || left <= 0) return;
+    if (typeof c === 'number' || typeof c === 'boolean') c = String(c); // as the game's JSON reader shows them
     if (typeof c === 'string') {
-      if (depth === 0 && /^\s*["{[]/.test(c))
-        try {
-          return walk(JSON.parse(c), style, 1);
-        } catch {}
-      // Old "§" codes inside the text set the color or a style; §r goes back to the text's own style.
+      if (depth === 0 && json) return walk(JSON.parse(c), style, 1);
+      // Old "§" codes inside the text set the color or a style; §r goes back to the text's own style. A lone § at the
+      // end is dropped, as the game drops it.
       let st = style;
-      for (const part of c.slice(0, 1024).split(/(§.)/u)) {
+      for (let part of c.replace(/§$/u, '').split(/(§.)/u)) {
         const code = /^§(.)$/u.exec(part)?.[1]?.toLowerCase();
         if (code !== undefined) {
           st = code === 'r' ? style : (CODES[code]?.(st) ?? st);
           continue;
         }
+        part = [...part].slice(0, left).join('');
         if (!part) continue;
+        left -= [...part].length;
         const text = st.obfuscated ? [...part].map((ch) => (ch === ' ' ? ch : '?')).join('') : part;
         out.push([text, colorOf(st.color), STYLES.reduce((bits, k, n) => bits | (st[k] ? 1 << n : 0), 0)]);
       }

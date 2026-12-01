@@ -503,6 +503,40 @@ test('entities keep where they stand, from the block data corner, and which way 
   assert.deepEqual(nbtFile.entities, [{ id: 'minecraft:armor_stand', pos: [2.5, 1, 0.5], yaw: 90 }]);
 });
 
+test('block entities keep their place in all three formats, and a chest keeps none of its items', () => {
+  const sign = (text) => ({ front_text: { messages: [text, '', '', ''] } });
+  const at = (s) => s.blockEntities.map((e) => [e.pos, e.sign[0][2][0][0]]);
+  const region = (x, size, TileEntities) => ({
+    Position: { x, y: 0, z: 0 },
+    Size: { x: size, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }],
+    BlockStates: pack([0, 0], 2),
+    TileEntities,
+  });
+  // Region b's negative size puts its corner at x 1, 2 east of a's at -1; its block entities count from that corner.
+  const lit = readLitematic(
+    nbt({ Regions: { a: region(-1, 1, [{ x: 0, y: 0, z: 0, ...sign('a') }]), b: region(2, -2, [{ x: 1, y: 0, z: 0, ...sign('b') }]) } }),
+  );
+  assert.deepEqual(at(lit), [
+    [[0, 0, 0], 'a'],
+    [[3, 0, 0], 'b'],
+  ]);
+  const blocks = { Palette: { 'minecraft:air': 0 }, Data: varints([0]) };
+  const size = { Width: short(1), Height: short(1), Length: short(1) };
+  const chest = { Id: 'minecraft:chest', Pos: [0, 0, 0], Items: [{ id: 'minecraft:stone', Count: 1 }] };
+  const v3 = readSponge(
+    nbt({ Schematic: { Version: 3, ...size, Blocks: { ...blocks, BlockEntities: [chest, { Pos: [0, 0, 0], Data: sign('v3') }] } } }),
+  );
+  assert.deepEqual(at(v3), [[[0, 0, 0], 'v3']]);
+  const v2 = readSponge(
+    nbt({ Version: 2, ...size, Offset: [100, 64, -20], Palette: blocks.Palette, BlockData: blocks.Data, BlockEntities: [{ Pos: [0, 0, 0], ...sign('v2') }] }),
+  );
+  assert.deepEqual(at(v2), [[[0, 0, 0], 'v2']]); // Pos counts from the block data's corner, whatever the Offset
+  const blocksList = [{ pos: [2, 0, 0], state: 1, nbt: { id: 'minecraft:oak_sign', ...sign('nbt') } }];
+  assert.deepEqual(at(parse(structure({ blocks: blocksList }))), [[[2, 0, 0], 'nbt']]);
+  assert.deepEqual(parse(structure({})).blockEntities, []); // the chest
+});
+
 test('reads Sponge schematics version 2, with palette indexes past 127 taking two varint bytes', () => {
   const Palette = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`minecraft:block_${i}`, i]));
   // Width 40,000 is stored as a negative short; Sponge reads it unsigned.
