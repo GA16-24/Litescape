@@ -4,25 +4,30 @@
 import state from './fixtures/state.json';
 import statusPlacement from './fixtures/status-placement.json';
 import statusShared from './fixtures/status-shared.json';
+import statusSorter from './fixtures/status-sorter.json';
 import viewPlacement from './fixtures/view-placement.json';
 import viewSelection from './fixtures/view-selection.json';
 import viewShared from './fixtures/view-shared.json';
+import viewSorter from './fixtures/view-sorter.json';
 
 const views = { selection: viewSelection, placement: viewPlacement, shared: viewShared };
 const statuses = { placement: statusPlacement, shared: statusShared };
 const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
 const BOB = '5c2e7a10-0000-4000-8000-000000000b0b';
 const LIGHTHOUSE = 'a7d0c3a2-1111-4000-8000-00000000beef';
+const SORTER = 'a7d0c3a2-3333-4000-8000-00000000beef';
 const CYCLE = 56; // 2 s steps: about 100 s to finish the roof, 10 s to admire it, then it starts over
 const PER_STEP = 6;
-const MISSING = [...atob(statusShared.status)].filter((c) => c === '\x02').length;
+const missing = (s) => [...atob(s.status)].filter((c) => c === '\x02').length;
+const MISSING = missing(statusShared);
+const SORTER_MISSING = missing(statusSorter);
 
 const step = () => Math.floor(Date.now() / 2000) % CYCLE;
 
 // Every 2 s, mark a few of the lowest still-missing blocks as placed.
-function status(s) {
+function status(s, perStep = PER_STEP) {
   const st = Uint8Array.from(atob(s.status), (c) => c.charCodeAt(0));
-  let budget = step() * PER_STEP;
+  let budget = Math.floor(step() * perStep);
   for (let i = 0; i < st.length && budget > 0; i++)
     if (st[i] === 2) {
       st[i] = 1;
@@ -53,19 +58,32 @@ function demoState() {
       [BOB]: { name: 'bob', placed: 7 + Math.round(placed / 3), last: now - 400_000 },
     },
   }));
-  const theirs = {
+  const alices = {
     ...shared[0],
-    id: 'a7d0c3a2-3333-4000-8000-00000000beef',
-    name: 'Item Sorter',
-    origin: [61, -63, 1], // copies the cottage share; put it beside the cottage, not on top of it
     owner: ALICE,
     ownerName: 'Alice_Mines',
     mine: false,
     manage: false,
     access: 'everyone',
+  };
+  const theirs = {
+    ...alices,
+    id: SORTER,
+    name: 'Item Sorter',
+    origin: viewSorter.origin,
+    size: viewSorter.size,
+    margin: 0,
+    contributors: {
+      [ALICE]: {
+        name: 'Alice_Mines',
+        placed: 31 + Math.min(Math.floor(step() / 3), SORTER_MISSING),
+        last: now - 20_000,
+      },
+      [BOB]: { name: 'bob', placed: 6, last: now - 400_000 },
+    },
     answer: 'accepted',
     notes:
-      'About 2,800 items an hour with two hoppers per slice.\n\nBuild order: the hopper line first, then the comparators, then the item frames.',
+      'About 2,800 items an hour with two hoppers per slice.\n\nBuild order: the redstone underneath first, then the chests and hoppers, then the hopper line on top.',
   };
   const here = { key: 'server:kestrel.gg', name: 'Kestrel SMP', address: 'kestrel.gg' };
   const s0 = state.shared[0];
@@ -75,7 +93,8 @@ function demoState() {
     shared: [
       ...shared,
       theirs,
-      { ...theirs, id: LIGHTHOUSE, name: 'Harbor Lighthouse', origin: [31, -63, 31], answer: 'pending' },
+      // Copies the cottage share; put it beside the cottage, not on top of it.
+      { ...alices, id: LIGHTHOUSE, name: 'Harbor Lighthouse', origin: [31, -63, 31], answer: 'pending' },
     ],
     placements: state.placements.map((p) => ({ ...p, author: 'Kestrel_Builds' })),
     server: here,
@@ -135,13 +154,14 @@ export default {
       case 'state':
         return json(demoState());
       case 'view': {
-        const v = views[url.searchParams.get('type')];
+        const v = url.searchParams.get('id') === SORTER ? viewSorter : views[url.searchParams.get('type')];
         // Of the remembered server's schematics, only the lighthouse was opened there before.
         if (!v || (url.searchParams.get('server') && !url.searchParams.get('id')?.includes('1111')))
           return json({ error: 'not-saved' }, 404);
         return json(v);
       }
       case 'status': {
+        if (url.searchParams.get('id') === SORTER) return json(status(statusSorter, 1 / 3));
         const s = statuses[url.searchParams.get('type')];
         return s ? json(status(s)) : json({ error: 'Unknown type' }, 404);
       }

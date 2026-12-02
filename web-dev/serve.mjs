@@ -37,6 +37,8 @@ const phoneJson = () =>
 const state = await json('state-3.json');
 // The game test's two-dimension farm: which recorded ids were its Overworld and Nether parts. Older fixtures lack it.
 const parts = await json('parts.json').catch(() => null);
+// Alice's Item Sorter, which the game test also builds. Older fixtures lack it, and the cottage stands in.
+const sorter = await json('view-sorter.json').catch(() => null);
 
 const seeded = +process.env.PROBLEMS || 0;
 const fixed = new Set(); // block indices /dev?fix= fixed
@@ -132,7 +134,7 @@ function withContributors(st) {
   // Someone else's share on this server, so Load in Litematica has something to load.
   const theirs = {
     ...shared[0],
-    id: 'a7d0c3a2-3333-4000-8000-00000000beef',
+    id: SORTER,
     name: 'Item Sorter',
     origin: [61, -63, 1], // copies the cottage share; put it beside the cottage, not on top of it
     owner: ALICE,
@@ -142,7 +144,7 @@ function withContributors(st) {
     access: 'everyone',
     ...(sorterUpdated && { updated: sorterUpdated }),
     notes:
-      'About 2,800 items an hour with two hoppers per slice.\n\nBuild order: the hopper line first, then the comparators, then the item frames.\nTurn it on: give each filter hopper 18 of its item in the first slot and one renamed stick in each of the other four, then connect the input chest.',
+      'About 2,800 items an hour with two hoppers per slice.\n\nBuild order: the redstone underneath first, then the chests and hoppers, then the hopper line on top.\nTurn it on: give each filter hopper 18 of its item in the first slot and one renamed stick in each of the other four, then connect the input chest.',
   };
   // Alice also asks to share her lighthouse, so the page shows a share request until you answer it.
   const request = { ...theirs, id: LIGHTHOUSE, name: 'Harbor Lighthouse', origin: [31, -63, 31] };
@@ -171,7 +173,11 @@ function withContributors(st) {
         ...(substitutes.has(s.id) && { substitutes: substitutes.get(s.id) }),
         links: linksOf(s.id),
       })),
-      { ...theirs, answer: answers.get(theirs.id) || 'accepted' },
+      {
+        ...theirs,
+        ...(sorter && { origin: sorter.origin, size: sorter.size, margin: 0 }),
+        answer: answers.get(theirs.id) || 'accepted',
+      },
       ...copies(shared[0], st.player),
       { ...request, answer: answers.get(LIGHTHOUSE) || 'pending' },
       ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
@@ -218,6 +224,7 @@ const inGame = new Set(); // shared ids loaded in Litematica from the page
 const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
 const BOB = '5c2e7a10-0000-4000-8000-000000000b0b';
 const LIGHTHOUSE = 'a7d0c3a2-1111-4000-8000-00000000beef';
+const SORTER = 'a7d0c3a2-3333-4000-8000-00000000beef';
 const NETHER_HUB = 'a7d0c3a2-4444-4000-8000-00000000beef';
 /** The id, then every part connected to it. */
 const partsOf = (id) => [
@@ -357,6 +364,7 @@ createServer(async (req, res) => {
         if (url.searchParams.get('server') && !url.searchParams.get('id').includes('1111'))
           return send(404, { error: 'not-saved' });
         if (url.searchParams.get('id') === NETHER_HUB) return send(200, await json('view-nether.json'));
+        if (url.searchParams.get('id') === SORTER && sorter) return send(200, sorter);
         return send(200, await json(`view-${url.searchParams.get('type')}.json`));
       }
       case '/api/portals': {
@@ -379,7 +387,8 @@ createServer(async (req, res) => {
       }
       case '/api/status': {
         const subs = substitutes.get(url.searchParams.get('id'));
-        const { counts, status: st, placed } = await status(`status-${url.searchParams.get('type')}.json`, subs);
+        const file = url.searchParams.get('id') === SORTER && sorter ? 'sorter' : url.searchParams.get('type');
+        const { counts, status: st, placed } = await status(`status-${file}.json`, subs);
         return send(200, url.searchParams.has('counts') ? { counts } : { counts, status: st, placed });
       }
       case '/api/substitutes': {

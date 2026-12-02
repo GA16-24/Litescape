@@ -458,6 +458,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(gone.getAsJsonArray("shared").isEmpty() && gone.getAsJsonArray("placements").size() == 2, "unshared load listed as a placement: " + gone.get("placements"));
 				call(ctx, "POST", "/api/unload?id=" + shared);
 
+				itemSorter(ctx, sp.getServer());
 				buildPrint(ctx, sp);
 				shaderPack(ctx);
 				ctx.takeScreenshot("litweb-scene");
@@ -610,6 +611,47 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(alone.get("lands").getAsString().equals("new") && alone.get("at").toString().equals("[7,-59,2]"), "no portal in range: the game builds one " + alone);
 		call(ctx, "POST", "/api/unshare?id=" + overworld);
 		// The test ends in the Nether: the world closes next, and a trip back can outlast the wait on a slow runner.
+	}
+
+	/**
+	 * A three-slice hopper sorter, shared and recorded for the demo's other-player share, then partly taken down so its
+	 * status shows progress. Each filter hopper stays locked: its comparator's signal of 1 dies one dust short of the torch.
+	 */
+	private void itemSorter(ClientGameTestContext ctx, TestServerContext s) throws IOException {
+		s.runCommand("fill 1 -60 27 6 -60 28 stone");
+		String[] items = {"iron_ingot", "gold_ingot", "redstone"};
+		for (int i = 0; i < 3; i++) {
+			int x = 2 + 2 * i;
+			String item = "id:\"minecraft:" + items[i] + "\"";
+			for (String c : new String[] {"setblock %d -61 26 stone", "setblock %d -60 26 redstone_wire", "setblock %d -60 24 stone",
+				"setblock %d -60 25 redstone_wall_torch[facing=south]", "setblock %d -59 28 chest[facing=south]{Items:[{Slot:0b," + item + ",count:64}]}",
+				"setblock %d -59 27 hopper[facing=south]", "setblock %d -59 26 stone", "setblock %d -59 25 glass", "setblock %d -59 24 redstone_wire",
+				"setblock %d -58 27 hopper[facing=north]{Items:[{Slot:0b," + item + ",count:18},{Slot:1b,id:\"minecraft:stick\",count:1},"
+					+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
+				"setblock %d -58 26 comparator[facing=south]", "setblock %d -58 25 redstone_wire",
+				"summon item_frame %d -59 29 {Facing:3b,Item:{" + item + ",count:1}}"})
+				s.runCommand(c.formatted(x));
+		}
+		s.runCommand("fill 2 -57 27 6 -57 27 hopper[facing=west]");
+		s.runCommand("setblock 1 -57 27 chest[facing=east]");
+		s.runCommand("setblock 6 -56 27 chest[facing=south]");
+		ctx.waitTicks(20);
+		String id = sharePart(ctx, s, "Item Sorter", new BlockPos(1, -61, 24), new BlockPos(6, -56, 29), Level.OVERWORLD);
+		JsonObject view = json(save("view-sorter.json", call(ctx, "GET", "/api/view?type=shared&id=" + id)));
+		collectTextures(view);
+		saveTextures(ctx);
+		check(view.getAsJsonArray("size").toString().equals("[6,6,6]") && view.getAsJsonArray("entities").size() == 3, "sorter view: " + view.get("size") + " " + view.get("entities"));
+		check(String.valueOf(view.getAsJsonObject("contents").get("2,-58,27")).contains("[0,18,\"Iron Ingot\""), "filter hopper kept its items: " + view.get("contents"));
+		// Only blocks whose removal changes no neighbor's state, so the status has missing blocks and nothing wrong.
+		for (String c : new String[] {"fill 1 -57 27 6 -56 27 air", "fill 1 -60 28 6 -60 28 air", "setblock 1 -60 27 air", "setblock 3 -60 27 air", "setblock 5 -60 27 air"})
+			s.runCommand(c);
+		String st = "";
+		JsonArray c = null;
+		for (int i = 0; i < 20 && (c == null || c.get(2).getAsInt() != 16); i++, ctx.waitTicks(20)) // the server answers status at most every 750 ms
+			c = json(st = call(ctx, "GET", "/api/status?type=shared&id=" + id)).getAsJsonArray("counts");
+		check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() == 16 && c.get(3).getAsInt() == 0 && c.get(4).getAsInt() == 0, "sorter partly built: " + c);
+		save("status-sorter.json", st);
+		call(ctx, "POST", "/api/unshare?id=" + id);
 	}
 
 	/** Shares the blocks between two corners as a placement, from the dimension the player is in now. */
