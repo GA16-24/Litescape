@@ -263,16 +263,22 @@ public final class Volume {
 		Map<@Nullable BlockState, Integer> order = new HashMap<>();
 		int[] canon = new int[palette.size()];
 		Arrays.fill(canon, -1);
-		ByteBuffer ids = ByteBuffer.allocate(blocks.length * 2);
 		for (short b : blocks) {
 			int i = b & 0xFFFF;
 			if (canon[i] < 0) canon[i] = order.computeIfAbsent(palette.get(i), s -> {
 				d.update(((s == null ? "?" : BlockStateParser.serialize(s)) + "\n").getBytes(StandardCharsets.UTF_8));
 				return order.size();
 			});
-			ids.putShort((short) canon[i]);
 		}
-		d.update(ids.array());
+		ByteBuffer ids = ByteBuffer.allocate(8192);
+		for (short b : blocks) {
+			if (!ids.hasRemaining()) {
+				d.update(ids.array());
+				ids.clear();
+			}
+			ids.putShort((short) canon[b & 0xFFFF]);
+		}
+		d.update(ids.array(), 0, ids.position());
 		return HexFormat.of().formatHex(d.digest(), 0, 16);
 	}
 

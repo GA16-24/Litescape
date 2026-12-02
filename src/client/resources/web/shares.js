@@ -44,6 +44,6 @@ export function primary(group, answerOf = (s) => s.answer) {
 export const byOwner = (group) =>
   [...group].sort((a, b) => !!b.mine - !!a.mine || a.ownerName.localeCompare(b.ownerName) || (a.id < b.id ? -1 : 1));
 
-/** Two names, then "+n" for the rest; `list` joins names the reader's way. */
-export const ownerLabel = (names, list) =>
-  names.length > 2 ? `${list(names.slice(0, 2))} +${names.length - 2}` : list(names);
+/** Two names, then "+n" for the rest. */
+export const ownerLabel = (names) =>
+  names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');

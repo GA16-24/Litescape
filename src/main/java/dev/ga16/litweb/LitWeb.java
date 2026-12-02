@@ -190,6 +190,7 @@ public final class LitWeb implements ModInitializer {
 			Files.createDirectories(dir);
 			Path file = dir.resolve("index.json");
 			List<Shared> list = SaveFile.read(file, json -> GSON.fromJson(json, new TypeToken<List<Shared>>() {}.getType()));
+			boolean hashed = false;
 			if (list != null) for (Shared s : list) {
 				if (s == null) continue; // a trailing comma left by a hand edit
 				if (s.contributors == null) s.contributors = new LinkedHashMap<>(); // index.json from before contributors existed
@@ -200,6 +201,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
 					try {
 						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
+						hashed = true;
 					} catch (IOException | IllegalArgumentException e) {
 						LOG.warn("Could not read the blocks of shared schematic {}", s.id, e);
 					}
@@ -207,6 +209,7 @@ public final class LitWeb implements ModInitializer {
 				shared.put(s.id, s);
 			}
 			index = file;
+			if (hashed) saveIndexAndBroadcast(server); // so the next start doesn't read every schematic again
 		} catch (IOException e) {
 			LOG.error("Could not load the shared schematics, so changes to them won't be saved until the server restarts", e);
 		}

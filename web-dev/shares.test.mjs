@@ -107,7 +107,6 @@ test('the row opens yours, else the oldest you accepted, else the oldest', () =>
 });
 
 test('owners: you first, two names, then +n; a group of two names both; one left is just that one', () => {
-  const list = (n) => n.join(', ');
   const names = (g) => byOwner(g).map((s) => (s.mine ? 'You' : s.ownerName));
   const five = [
     copy('d', 'dave'),
@@ -117,11 +116,11 @@ test('owners: you first, two names, then +n; a group of two names both; one left
     copy('c', 'carol'),
   ];
   assert.deepEqual(names(five), ['You', 'Alice_Mines', 'bob', 'carol', 'dave']);
-  assert.equal(ownerLabel(names(five), list), 'You, Alice_Mines +3');
-  assert.equal(ownerLabel(names(five.slice(0, 2)), list), 'bob, dave');
-  assert.equal(ownerLabel(names(five.slice(0, 1)), list), 'dave');
+  assert.equal(ownerLabel(names(five)), 'You, Alice_Mines +3');
+  assert.equal(ownerLabel(names(five.slice(0, 2))), 'bob, dave');
+  assert.equal(ownerLabel(names(five.slice(0, 1))), 'dave');
   assert.equal(
-    ownerLabel(names([copy('a', 'Alice_Mines'), copy('b', 'bob'), copy('c', 'carol')]), list),
+    ownerLabel(names([copy('a', 'Alice_Mines'), copy('b', 'bob'), copy('c', 'carol')])),
     'Alice_Mines, bob +1',
   );
 });

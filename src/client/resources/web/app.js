@@ -145,7 +145,7 @@ const S = {
   answering: new Map(), // shared id -> accepted | denied, until the polled state shows the server has it
   hidden: new Set(), // "server:sharedId" hidden in this browser, for servers from before share requests
   showHidden: false,
-  expanded: new Set(), // groupKey of the share groups opened in the sidebar
+  expanded: new Map(), // groupKey -> whether the player opened (true) or closed (false) that share group in the sidebar
   notes: new Map(), // shared id -> notes typed but not saved yet
   portals: new Map(), // shared id -> {list} or {err} from the server's portal check, or {busy}
   linkPick: '', // the schematic picked in Connected parts to connect next
@@ -1627,10 +1627,9 @@ function renderConn() {
         : '';
 }
 
-function rowHtml({ desc, icon, title, sub, meta = '', action = '', pct }) {
-  const cur = keyOf(desc) === keyOf(S.desc);
+function rowHtml({ desc, icon, title, sub, meta = '', action = '', pct, current = keyOf(desc) === keyOf(S.desc) }) {
   const bar = pct == null ? '' : `<span class="mini-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></span>`;
-  return `<div class="row" role="button" tabindex="0" data-desc='${esc(JSON.stringify(desc))}' aria-current="${cur}">
+  return `<div class="row" role="button" tabindex="0" data-desc='${esc(JSON.stringify(desc))}' aria-current="${current}">
     <span class="row-icon">${icon}</span>
     <span class="row-main"><span class="row-title">${esc(title)}</span>${sub ? `<span class="row-sub">${sub}</span>` : ''}${bar}</span>
     ${meta ? `<span class="row-meta">${meta}</span>` : ''}${action}</div>`;
@@ -1656,11 +1655,16 @@ function renderNav() {
         ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
         : savedNoteHtml() + sharedNavHtml();
   if (h !== lastNav) {
-    // re-rendering every poll would drop keyboard focus
-    const focused = document.activeElement?.closest?.('#nav [data-desc]')?.dataset.desc;
+    // re-rendering every poll would drop keyboard focus; a share can be listed twice, so remember which one
+    const toggle = document.activeElement?.closest?.('#nav [data-expand]')?.dataset.expand;
+    const row = document.activeElement?.closest?.('#nav [data-desc]');
+    const focused = row?.dataset.desc;
+    const same = () => [...nav.querySelectorAll('[data-desc]')].filter((r) => r.dataset.desc === focused);
+    const nth = row ? same().indexOf(row) : -1;
     const typing = document.activeElement?.id === 'file-filter' ? document.activeElement.selectionStart : -1;
     nav.innerHTML = lastNav = h;
-    if (focused) [...nav.querySelectorAll('[data-desc]')].find((r) => r.dataset.desc === focused)?.focus();
+    if (toggle) [...nav.querySelectorAll('[data-expand]')].find((b) => b.dataset.expand === toggle)?.focus();
+    else if (focused) (same()[nth] || same()[0])?.focus();
     if (typing >= 0) {
       $('file-filter')?.focus();
       $('file-filter')?.setSelectionRange(typing, typing);
@@ -1754,20 +1758,21 @@ function groupRowHtml(g) {
   const key = groupKey(p);
   const members = byOwner(g);
   const names = members.map((s) => (s.mine ? t('You') : s.ownerName));
-  const short = ownerLabel(names, (n) => new Intl.ListFormat(lang, { style: 'short', type: 'unit' }).format(n));
-  const pending = g.filter(isPending).length;
+  const asking = (s) => isLive() && isPending(s);
+  const pending = g.filter(asking).length;
   const asks = t('{n} share requests', { n: pending });
   const label = t('{n} shares at this spot', { n: g.length });
   const picked = g.find((s) => S.desc?.type === 'shared' && S.desc.id === s.id);
-  const open = S.expanded.has(key) || (picked && picked !== p);
+  const open = S.expanded.get(key) ?? (!!picked && picked !== p);
   let h = rowHtml({
     desc: { type: 'shared', id: p.id },
     icon: ICON.shared,
     title: p.name,
-    sub: `<span aria-hidden="true">${esc(short)}</span><span class="sr-only">${esc(new Intl.ListFormat(lang).format(names))}</span> · ${dims(p.size)}${dimNote(p)}`,
+    sub: `<span aria-hidden="true">${esc(ownerLabel(names))}</span><span class="sr-only">${esc(new Intl.ListFormat(lang).format(names))}</span> · ${dims(p.size)}${dimNote(p)}`,
     meta: `${accessBadge(p)}${pending ? `<span class="count" role="img" aria-label="${esc(asks)}" data-tip="${esc(asks)}">${pending}</span>` : ''}`,
     action: `<button type="button" class="row-action group-toggle" data-expand="${esc(key)}" aria-expanded="${!!open}" aria-label="${esc(label)}" data-tip="${esc(label)}">${ICON.chevron}${g.length}</button>`,
     pct: isLive() ? S.pct.get(`shared:${p.id}`) : null,
+    current: !open && !!picked,
   });
   if (!open) return h;
   h += `<div class="group-members" role="group" aria-label="${esc(label)}">`;
@@ -1777,7 +1782,7 @@ function groupRowHtml(g) {
       icon: ICON.user,
       title: s.mine ? t('You') : s.ownerName,
       sub: esc(s.name),
-      meta: isPending(s) ? `<span class="chip ask">${t('Share request')}</span>` : accessBadge(s),
+      meta: asking(s) ? `<span class="chip ask">${t('Share request')}</span>` : accessBadge(s),
       action: shareAction(s),
     });
   return `${h}</div>`;
@@ -3723,9 +3728,8 @@ $('nav').addEventListener('click', (e) => {
   if (expand) {
     e.stopPropagation();
     const key = expand.dataset.expand;
-    S.expanded[S.expanded.has(key) ? 'delete' : 'add'](key);
+    S.expanded.set(key, expand.getAttribute('aria-expanded') !== 'true');
     renderNav();
-    [...$('nav').querySelectorAll('[data-expand]')].find((b) => b.dataset.expand === key)?.focus();
     return;
   }
   if (e.target.closest('[data-show-hidden]')) {
