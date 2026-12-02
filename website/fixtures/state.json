@@ -1,6 +1,6 @@
 {
   "inWorld": true,
-  "version": "0.3.2+26.3",
+  "version": "0.4.0+26.3",
   "servers": [
     {
       "key": "world:/saves/litweb-test",
