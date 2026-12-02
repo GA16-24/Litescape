@@ -66,7 +66,7 @@ dependencies {
 	add mod('clientCompileOnly'), "maven.modrinth:buildprint:${project.buildprint_version}"
 	add mod('gametestImplementation'), "maven.modrinth:buildprint:${project.buildprint_version}"
 	// Minecraft ships JSpecify's annotations from 1.21.11 on; the code uses them on every version.
-	if (sc.current.parsed < '1.21.11') compileOnly 'org.jspecify:jspecify:1.0.0'
+	if (sc.current.parsed < '1.21.11') compileOnly 'org.jspecify:jspecify:1.0.1'
 	// The shaders tab translates packs with LWJGL's shaderc and spvc, which Minecraft ships only from 26.2 on.
 	// Before that, the jar carries them, built for this Minecraft's LWJGL and every platform Minecraft runs on.
 	def lwjgl = findProperty('bundled_lwjgl')
