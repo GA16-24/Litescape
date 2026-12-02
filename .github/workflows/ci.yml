@@ -13,6 +13,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # A PR is docs-only when every path it adds, changes or deletes is on this allow-list. Anything else is code,
+      # and so is a push, a merge group or a diff git can't read. HEAD is the PR's merge commit, HEAD^1 the base.
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ] && files=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$files" ] &&
+            ! grep -vqE '^([^/]+\.md|\.github/[^/]+\.md|\.github/ISSUE_TEMPLATE/[^/]+|\.agents/.+|docs/.+|LICENSE)$' <<<"$files"; then
+            code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   versions:
     name: List Minecraft versions
     runs-on: ubuntu-24.04
@@ -36,7 +62,8 @@ jobs:
 
   minecraft:
     name: Minecraft ${{ matrix.minecraft }}
-    needs: versions
+    needs: [changes, versions]
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -83,6 +110,8 @@ jobs:
 
   stonecutter:
     name: Version comments switch cleanly
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -108,9 +137,9 @@ jobs:
           done
 
   gradle:
-    # The required check: passes only when every Minecraft version above passed.
+    # The required check: passes only when every Minecraft version above passed, or a docs-only PR skipped them.
     name: Build, lint (-Werror) and client game test
-    needs: minecraft
+    needs: [changes, minecraft]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -118,10 +147,13 @@ jobs:
     steps:
       - env:
           RESULT: ${{ needs.minecraft.result }}
-        run: test "$RESULT" = success
+          CODE: ${{ needs.changes.outputs.code }}
+        run: test "$RESULT" = success || { test "$RESULT" = skipped && test "$CODE" = false; }
 
   web:
     name: Web lint, format and tests
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -147,7 +179,7 @@ jobs:
       # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
       - name: Install headless browsers
         id: browsers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
         timeout-minutes: 12
         run: |
           npm ci --prefix web-dev
@@ -203,8 +235,9 @@ jobs:
 
   dependency-submission:
     name: Submit Gradle dependency graph
+    needs: changes
     # Fork PRs get a read-only token, so only pushes and same-repo PRs (incl. Dependabot) can submit.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -221,9 +254,9 @@ jobs:
 
   dependency-review:
     name: Dependency review
-    needs: dependency-submission
+    needs: [changes, dependency-submission]
     # Like code scanning, dependency review needs paid GitHub Code Security on private repos.
-    if: ${{ !cancelled() && !failure() && github.event_name == 'pull_request' && !github.event.repository.private }}
+    if: ${{ !cancelled() && needs.dependency-submission.result != 'failure' && github.event_name == 'pull_request' && !github.event.repository.private && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
