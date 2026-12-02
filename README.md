@@ -1,5 +1,7 @@
 <h1 align="center">Litescape</h1>
 
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center">Litematica, but in a browser tab, and your friends can watch you build.</p>
 
 <p align="center"><a href="https://litescapemc.pages.dev">litescapemc.pages.dev</a> has a live demo of the viewer.</p>
