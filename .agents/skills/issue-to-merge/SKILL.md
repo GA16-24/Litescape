@@ -6,7 +6,7 @@ description: The route every change in this repo takes, from issue to triage to 
 
 # Issue to merge
 
-Every change goes through five steps:
+Every change goes through these five steps:
 
 1. Open an issue.
 2. The maintainer triages it.
