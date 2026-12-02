@@ -614,8 +614,8 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/**
-	 * A three-slice hopper sorter, shared and recorded for the demo's other-player share, then partly taken down so its
-	 * status shows progress. Each filter hopper stays locked: its comparator's signal of 1 dies one dust short of the torch.
+	 * A three-slice hopper sorter for the demo's other-player share, recorded, then partly taken down to show progress.
+	 * The torch under each output hopper locks it until a 19th item lifts the comparator's 1 past the second dust.
 	 */
 	private void itemSorter(ClientGameTestContext ctx, TestServerContext s) throws IOException {
 		s.runCommand("fill 1 -60 27 6 -60 28 stone");
@@ -623,9 +623,9 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (int i = 0; i < 3; i++) {
 			int x = 2 + 2 * i;
 			String item = "id:\"minecraft:" + items[i] + "\"";
-			for (String c : new String[] {"setblock %d -61 26 stone", "setblock %d -60 26 redstone_wire", "setblock %d -60 24 stone",
-				"setblock %d -60 25 redstone_wall_torch[facing=south]", "setblock %d -59 28 chest[facing=south]{Items:[{Slot:0b," + item + ",count:64}]}",
-				"setblock %d -59 27 hopper[facing=south]", "setblock %d -59 26 stone", "setblock %d -59 25 glass", "setblock %d -59 24 redstone_wire",
+			for (String c : new String[] {"setblock %d -60 24 stone", "setblock %d -60 26 stone", "setblock %d -60 25 repeater[facing=north]",
+				"setblock %d -60 27 redstone_wall_torch[facing=south]", "setblock %d -59 28 chest[facing=south]{Items:[{Slot:0b," + item + ",count:64}]}",
+				"setblock %d -59 27 hopper[facing=south]", "setblock %d -59 26 stone", "setblock %d -59 25 stone", "setblock %d -59 24 redstone_wire",
 				"setblock %d -58 27 hopper[facing=north]{Items:[{Slot:0b," + item + ",count:18},{Slot:1b,id:\"minecraft:stick\",count:1},"
 					+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
 				"setblock %d -58 26 comparator[facing=south]", "setblock %d -58 25 redstone_wire",
@@ -649,8 +649,19 @@ public class EndToEndTest implements FabricClientGameTest {
 		JsonArray c = null;
 		for (int i = 0; i < 20 && (c == null || c.get(2).getAsInt() != 16); i++, ctx.waitTicks(20)) // the server answers status at most every 750 ms
 			c = json(st = call(ctx, "GET", "/api/status?type=shared&id=" + id)).getAsJsonArray("counts");
-		check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() == 16 && c.get(3).getAsInt() == 0 && c.get(4).getAsInt() == 0, "sorter partly built: " + c);
+		check(c.get(1).getAsInt() > 0 && c.toString().endsWith(",16,0,0,0,0,0]"), "sorter partly built: " + c);
 		save("status-sorter.json", st);
+		// It sorts: a 19th iron ingot leaves the filter hopper for the output hopper or chest below it.
+		s.runOnServer(server -> {
+			if (server.overworld().getBlockEntity(new BlockPos(2, -58, 27)) instanceof net.minecraft.world.Container h) {
+				h.setItem(0, new ItemStack(Items.IRON_INGOT, 19));
+				h.setChanged(); // the comparator reads it on this update, which /item replace doesn't send
+			}
+		});
+		ctx.waitTicks(40);
+		int[] iron = s.computeOnServer(server -> java.util.stream.IntStream.of(-58, -59).map(y -> server.overworld().getBlockEntity(new BlockPos(2, y, 27)) instanceof net.minecraft.world.Container h ? h.getItem(0).getCount() : -1).toArray());
+		int below = s.computeOnServer(server -> server.overworld().getBlockEntity(new BlockPos(2, -59, 28)) instanceof net.minecraft.world.Container h ? h.countItem(Items.IRON_INGOT) : -1);
+		check(iron[0] == 18 && (iron[1] == 1 || below == 65), "the sorter moved the extra ingot: filter " + iron[0] + ", output hopper " + iron[1] + ", chest " + below);
 		call(ctx, "POST", "/api/unshare?id=" + id);
 	}
 
