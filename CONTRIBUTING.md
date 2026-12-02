@@ -85,7 +85,7 @@ node .github/comments.mjs
 
 `npx @biomejs/biome@2.6.6 check --write .` fixes most Biome findings for you.
 
-A docs-only PR, one that changes nothing but markdown at the root or in `.github/`, files in `.github/ISSUE_TEMPLATE/`, `.agents/` or `docs/`, and `LICENSE`, skips the Minecraft builds and game tests, the Stonecutter switch, dependency review and the browser export test. The secret scan, workflow lint, Biome, Node tests and comment check still run.
+A docs-only PR, one that changes nothing but markdown at the root or in `.github/`, files in `.github/ISSUE_TEMPLATE/`, `.agents/` or `docs/`, and `LICENSE`, skips the Minecraft builds and game tests, the Stonecutter switch, dependency review, the browser export test and the CodeQL Java analysis. `.github/docs-only.sh` holds the list. The secret scan, workflow lint, Biome, Node tests and comment check still run.
 
 For the web dev server, shader dev server and fixtures, see the Development section of the [README](README.md#development). You can work on the web viewer without starting Minecraft.
 
