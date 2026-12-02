@@ -15,7 +15,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/viewer-dark.png">
-  <img alt="一个大概建了 80% 的小屋投影放置。已放置的方块正常渲染，没建完的屋顶显示为半透明的幽灵方块，侧边栏显示建造进度和谁能看到这个共享投影。" src="docs/images/viewer-light.png">
+  <img alt="一个大概建了 80% 的小屋投影放置。已放置的方块正常渲染，没建完的屋顶显示为半透明的幽灵方块，侧边栏显示建造进度和剩下的问题。" src="docs/images/viewer-light.png">
 </picture>
 
 Litescape 是一个支持 Minecraft 1.21.1 到 26.3 的 Fabric 模组。它可以把你的 Litematica 选区和投影放置（还有 [BuildPrint](https://modrinth.com/mod/buildprint) 建筑）变成 3D 模型显示在浏览器标签页里。在装了这个模组的服务器上共享一个投影放置，大家就能一起围观屋顶迟迟没封顶的样子了。
