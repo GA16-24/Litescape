@@ -650,6 +650,8 @@ export default {
     '先にどれかを閉じてください。ウインドウごとにグラフィックボードで建築を描画します。',
   'Problem {n} of {total}': '問題 {n} / {total}',
   '{n} problems': '問題 {n} 件',
+  '{n} shares at this spot': 'この場所の共有 {n} 件',
+  '{n} share requests': '共有リクエスト {n} 件',
   Fixed: '修正済み',
   'All problems fixed': 'すべての問題を修正しました',
   'Should be {block}': '正しくは {block}',

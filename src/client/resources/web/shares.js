@@ -1,4 +1,4 @@
-// Which of your shares a new share folds into. Mirrors the server's rule in LitWeb.upload, so the viewer can ask first.
+// Which of your shares a new share folds into, mirroring the server's rule in LitWeb.upload, and which shares the list groups.
 
 // Either corner can come first (a rotated or mirrored sub-region), as Volume.union allows.
 const union = (boxes) =>
@@ -23,3 +23,27 @@ export function mergesWith(boxes, shares) {
   }
   return over;
 }
+
+/** Shares of the same build at the same spot get the same key; the server's hash covers the blocks. */
+export const groupKey = (s) => (s.hash ? `${s.dim} ${s.origin} ${s.size} ${s.hash}` : `id ${s.id}`);
+
+/** `shares` in groups of the same build at the same spot, each group where its first share was. Display only. */
+export function groupShares(shares) {
+  const groups = new Map();
+  for (const s of shares) groups.set(groupKey(s), [...(groups.get(groupKey(s)) || []), s]);
+  return [...groups.values()];
+}
+
+/** The share a group's row opens: yours, else the oldest you accepted, else the oldest. */
+export function primary(group, answerOf = (s) => s.answer) {
+  const rank = (s) => (s.mine ? 0 : answerOf(s) === 'accepted' ? 1 : 2);
+  return [...group].sort((a, b) => rank(a) - rank(b) || a.updated - b.updated || (a.id < b.id ? -1 : 1))[0];
+}
+
+/** A group's shares by owner, yours first. */
+export const byOwner = (group) =>
+  [...group].sort((a, b) => !!b.mine - !!a.mine || a.ownerName.localeCompare(b.ownerName) || (a.id < b.id ? -1 : 1));
+
+/** Two names, then "+n" for the rest; `list` joins names the reader's way. */
+export const ownerLabel = (names, list) =>
+  names.length > 2 ? `${list(names.slice(0, 2))} +${names.length - 2}` : list(names);

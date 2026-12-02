@@ -660,6 +660,8 @@ export default {
     'Feche uma antes. Cada janela desenha sua construção na placa de vídeo.',
   'Problem {n} of {total}': 'Problema {n} de {total}',
   '{n} problems': { one: '{n} problema', other: '{n} problemas' },
+  '{n} shares at this spot': { one: '{n} compartilhamento neste local', other: '{n} compartilhamentos neste local' },
+  '{n} share requests': { one: '{n} pedido de compartilhamento', other: '{n} pedidos de compartilhamento' },
   Fixed: 'Corrigido',
   'All problems fixed': 'Todos os problemas corrigidos',
   'Should be {block}': 'Deveria ser {block}',

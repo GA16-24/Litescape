@@ -1,7 +1,8 @@
-// node --test web-dev/shares.test.mjs — checks which shares a new share would merge with, as the server decides it.
+// node --test web-dev/shares.test.mjs — which shares a new share would merge with, as the server decides it, and
+// which shares the sidebar groups as the same build at the same spot.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergesWith } from '../src/client/resources/web/shares.js';
+import { byOwner, groupShares, mergesWith, ownerLabel, primary } from '../src/client/resources/web/shares.js';
 
 const share = (name, origin, size) => ({ name, origin, size });
 const names = (l) => l.map((s) => s.name);
@@ -39,4 +40,95 @@ test('the box is the union of every region', () => {
     ),
     ['between'],
   );
+});
+
+const copy = (id, ownerName, more = {}) => ({
+  id,
+  ownerName,
+  name: 'Cottage',
+  dim: 'minecraft:overworld',
+  origin: [31, -63, 1],
+  size: [20, 14, 19],
+  hash: 'c0ffee',
+  updated: 100,
+  answer: 'accepted',
+  ...more,
+});
+const ids = (groups) => groups.map((g) => g.map((s) => s.id).sort()).sort();
+
+test('the same build at the same spot groups, whatever the names and however many share it', () => {
+  const list = [
+    copy('you', 'Kestrel', { mine: true, name: 'My cottage' }),
+    copy('alice', 'Alice_Mines', { updated: 50 }),
+    copy('bob', 'bob', { answer: 'pending', updated: 10 }),
+    copy('carol', 'carol', { answer: 'denied' }),
+    copy('dave', 'dave', { updated: 5 }),
+    copy('moved', 'eve', { origin: [32, -63, 1] }),
+    copy('nether', 'eve', { dim: 'minecraft:the_nether' }),
+    copy('bigger', 'eve', { size: [21, 14, 19] }),
+    copy('other blocks', 'eve', { hash: 'beef' }),
+    copy('old server', 'eve', { hash: undefined }),
+    copy('old server too', 'eve', { hash: undefined }),
+  ];
+  const want = [
+    ['alice', 'bob', 'carol', 'dave', 'you'],
+    ['bigger'],
+    ['moved'],
+    ['nether'],
+    ['old server'],
+    ['old server too'],
+    ['other blocks'],
+  ];
+  assert.deepEqual(ids(groupShares(list)), want);
+  assert.deepEqual(ids(groupShares([...list].reverse())), want, 'the groups do not depend on the order of the list');
+});
+
+test('the row opens yours, else the oldest you accepted, else the oldest', () => {
+  const g = [
+    copy('alice', 'Alice_Mines', { updated: 50 }),
+    copy('bob', 'bob', { answer: 'pending', updated: 10 }),
+    copy('dave', 'dave', { updated: 20 }),
+  ];
+  for (const order of [g, [...g].reverse()]) {
+    assert.equal(primary([...order, copy('you', 'Kestrel', { mine: true, updated: 999 })]).id, 'you');
+    assert.equal(primary(order).id, 'dave');
+    assert.equal(primary(order.filter((s) => s.id !== 'dave')).id, 'alice');
+  }
+  assert.equal(
+    primary([copy('a', 'a', { answer: 'pending', updated: 9 }), copy('b', 'b', { answer: 'denied', updated: 3 })]).id,
+    'b',
+  );
+  // An answer on its way to the server counts before the list shows it.
+  const sent = (s) => (s.id === 'bob' ? 'accepted' : s.answer);
+  assert.equal(
+    primary([copy('bob', 'bob', { answer: 'pending', updated: 10 }), copy('x', 'x', { answer: 'pending' })], sent).id,
+    'bob',
+  );
+});
+
+test('owners: you first, two names, then +n; a group of two names both; one left is just that one', () => {
+  const list = (n) => n.join(', ');
+  const names = (g) => byOwner(g).map((s) => (s.mine ? 'You' : s.ownerName));
+  const five = [
+    copy('d', 'dave'),
+    copy('b', 'bob'),
+    copy('y', 'Kestrel', { mine: true }),
+    copy('a', 'Alice_Mines'),
+    copy('c', 'carol'),
+  ];
+  assert.deepEqual(names(five), ['You', 'Alice_Mines', 'bob', 'carol', 'dave']);
+  assert.equal(ownerLabel(names(five), list), 'You, Alice_Mines +3');
+  assert.equal(ownerLabel(names(five.slice(0, 2)), list), 'bob, dave');
+  assert.equal(ownerLabel(names(five.slice(0, 1)), list), 'dave');
+  assert.equal(
+    ownerLabel(names([copy('a', 'Alice_Mines'), copy('b', 'bob'), copy('c', 'carol')]), list),
+    'Alice_Mines, bob +1',
+  );
+});
+
+test('a share that changes leaves its group, and a group of one is a plain share again', () => {
+  const g = [copy('alice', 'Alice_Mines'), copy('bob', 'bob')];
+  assert.deepEqual(ids(groupShares(g)), [['alice', 'bob']]);
+  assert.deepEqual(ids(groupShares([g[0], { ...g[1], hash: 'updated' }])), [['alice'], ['bob']]);
+  assert.deepEqual(ids(groupShares([g[0]])), [['alice']]);
 });

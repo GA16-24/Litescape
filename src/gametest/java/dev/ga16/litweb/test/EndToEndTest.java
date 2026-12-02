@@ -373,6 +373,8 @@ public class EndToEndTest implements FabricClientGameTest {
 					moved = json(call(ctx, "GET", "/api/state"));
 				check(moved.getAsJsonArray("placements").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"), "placement moved: " + moved.get("placements"));
 				check(moved.getAsJsonArray("shared").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"), "shared copy followed the move");
+				String hash = String.valueOf(json(st3).getAsJsonArray("shared").get(0).getAsJsonObject().get("hash"));
+				check(hash.length() == 34 && hash.equals(String.valueOf(moved.getAsJsonArray("shared").get(0).getAsJsonObject().get("hash"))), "the same blocks keep their hash wherever they're shared: " + hash);
 				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8&at=31,-63,1");
 				call(ctx, "POST", "/api/capture?id=" + shared + "&margin=0");
 				String bare = "";

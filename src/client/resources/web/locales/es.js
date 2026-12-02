@@ -659,6 +659,8 @@ export default {
     'Cierra una primero. Cada ventana dibuja su construcción con la tarjeta gráfica.',
   'Problem {n} of {total}': 'Problema {n} de {total}',
   '{n} problems': { one: '{n} problema', other: '{n} problemas' },
+  '{n} shares at this spot': { one: '{n} compartido en este lugar', other: '{n} compartidos en este lugar' },
+  '{n} share requests': { one: '{n} solicitud para compartir', other: '{n} solicitudes para compartir' },
   Fixed: 'Corregido',
   'All problems fixed': 'Todos los problemas corregidos',
   'Should be {block}': 'Debería ser {block}',

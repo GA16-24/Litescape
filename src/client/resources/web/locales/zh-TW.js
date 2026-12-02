@@ -633,6 +633,8 @@ export default {
     '請先關閉一個視窗。每個視窗都會用顯示卡繪製自己的建築。',
   'Problem {n} of {total}': '問題 {n} / {total}',
   '{n} problems': '{n} 個問題',
+  '{n} shares at this spot': '此處有 {n} 個分享',
+  '{n} share requests': '{n} 個分享請求',
   Fixed: '已修正',
   'All problems fixed': '所有問題都已修正',
   'Should be {block}': '應為 {block}',

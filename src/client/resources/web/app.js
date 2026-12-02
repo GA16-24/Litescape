@@ -13,7 +13,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
-import { mergesWith } from './shares.js';
+import { byOwner, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -145,6 +145,7 @@ const S = {
   answering: new Map(), // shared id -> accepted | denied, until the polled state shows the server has it
   hidden: new Set(), // "server:sharedId" hidden in this browser, for servers from before share requests
   showHidden: false,
+  expanded: new Set(), // groupKey of the share groups opened in the sidebar
   notes: new Map(), // shared id -> notes typed but not saved yet
   portals: new Map(), // shared id -> {list} or {err} from the server's portal check, or {busy}
   linkPick: '', // the schematic picked in Connected parts to connect next
@@ -1721,22 +1722,64 @@ function sharedNavHtml() {
         ? t('Nothing shared yet. Share one of your placements so others can follow it.')
         : t('Nothing was shared with you here on your last visit.')
     }</div>`;
-  for (const s of sharedList()) {
-    const hid = isHidden(s);
-    if ((hid && !S.showHidden) || (live && isPending(s))) continue;
+  for (const g of groupShares(sharedList().filter((s) => S.showHidden || !isHidden(s)))) {
+    if (live && g.every(isPending)) continue; // listed under Share requests
+    h += g.length > 1 ? groupRowHtml(g) : shareRowHtml(g[0]);
+  }
+  return `${h}</div>`;
+}
+
+const dimNote = (s) =>
+  isLive() && s.dim !== S.api.dim ? ` · ${esc(s.dim.replace('minecraft:', '').replace('the_', ''))}` : '';
+function shareAction(s) {
+  const hid = isHidden(s);
+  return s.mine || (s.answer && (!isLive() || readOnly))
+    ? ''
+    : `<button class="row-action" ${s.answer ? `data-answer="${esc(s.id)}" data-accept="${hid}"` : `data-hide="${esc(s.id)}"`} data-tip="${hid ? t('Show it in your list again') : t('Hide it from your list')}">${hid ? `${ICON.eye}${t('Unhide')}` : `${ICON.eyeOff}${t('Hide')}`}</button>`;
+}
+const shareRowHtml = (s) =>
+  rowHtml({
+    desc: { type: 'shared', id: s.id },
+    icon: ICON.shared,
+    title: s.name,
+    sub: `${s.mine ? t('You') : esc(s.ownerName)} · ${dims(s.size)}${dimNote(s)}`,
+    meta: accessBadge(s),
+    action: shareAction(s),
+    pct: isLive() ? S.pct.get(`shared:${s.id}`) : null,
+  });
+
+/** One row for the same build shared at one spot by several players. It opens to a row per share, each with its own actions. */
+function groupRowHtml(g) {
+  const p = primary(g, answerOf);
+  const key = groupKey(p);
+  const members = byOwner(g);
+  const names = members.map((s) => (s.mine ? t('You') : s.ownerName));
+  const short = ownerLabel(names, (n) => new Intl.ListFormat(lang, { style: 'short', type: 'unit' }).format(n));
+  const pending = g.filter(isPending).length;
+  const asks = t('{n} share requests', { n: pending });
+  const label = t('{n} shares at this spot', { n: g.length });
+  const picked = g.find((s) => S.desc?.type === 'shared' && S.desc.id === s.id);
+  const open = S.expanded.has(key) || (picked && picked !== p);
+  let h = rowHtml({
+    desc: { type: 'shared', id: p.id },
+    icon: ICON.shared,
+    title: p.name,
+    sub: `<span aria-hidden="true">${esc(short)}</span><span class="sr-only">${esc(new Intl.ListFormat(lang).format(names))}</span> · ${dims(p.size)}${dimNote(p)}`,
+    meta: `${accessBadge(p)}${pending ? `<span class="count" role="img" aria-label="${esc(asks)}" data-tip="${esc(asks)}">${pending}</span>` : ''}`,
+    action: `<button type="button" class="row-action group-toggle" data-expand="${esc(key)}" aria-expanded="${!!open}" aria-label="${esc(label)}" data-tip="${esc(label)}">${ICON.chevron}${g.length}</button>`,
+    pct: isLive() ? S.pct.get(`shared:${p.id}`) : null,
+  });
+  if (!open) return h;
+  h += `<div class="group-members" role="group" aria-label="${esc(label)}">`;
+  for (const s of members)
     h += rowHtml({
       desc: { type: 'shared', id: s.id },
-      icon: ICON.shared,
-      title: s.name,
-      sub: `${s.mine ? t('You') : esc(s.ownerName)} · ${dims(s.size)}${live && s.dim !== a.dim ? ` · ${esc(s.dim.replace('minecraft:', '').replace('the_', ''))}` : ''}`,
-      meta: accessBadge(s),
-      action:
-        s.mine || (s.answer && (!live || readOnly))
-          ? ''
-          : `<button class="row-action" ${s.answer ? `data-answer="${esc(s.id)}" data-accept="${hid}"` : `data-hide="${esc(s.id)}"`} data-tip="${hid ? t('Show it in your list again') : t('Hide it from your list')}">${hid ? `${ICON.eye}${t('Unhide')}` : `${ICON.eyeOff}${t('Hide')}`}</button>`,
-      pct: live ? S.pct.get(`shared:${s.id}`) : null,
+      icon: ICON.user,
+      title: s.mine ? t('You') : s.ownerName,
+      sub: esc(s.name),
+      meta: isPending(s) ? `<span class="chip ask">${t('Share request')}</span>` : accessBadge(s),
+      action: shareAction(s),
     });
-  }
   return `${h}</div>`;
 }
 
@@ -3674,6 +3717,15 @@ $('nav').addEventListener('click', (e) => {
   if (hide) {
     e.stopPropagation();
     setHidden(hide.dataset.hide, !S.hidden.has(`${viewServer()}:${hide.dataset.hide}`));
+    return;
+  }
+  const expand = e.target.closest('[data-expand]');
+  if (expand) {
+    e.stopPropagation();
+    const key = expand.dataset.expand;
+    S.expanded[S.expanded.has(key) ? 'delete' : 'add'](key);
+    renderNav();
+    [...$('nav').querySelectorAll('[data-expand]')].find((b) => b.dataset.expand === key)?.focus();
     return;
   }
   if (e.target.closest('[data-show-hidden]')) {
