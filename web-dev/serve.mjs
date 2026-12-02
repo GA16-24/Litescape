@@ -175,7 +175,7 @@ function withContributors(st) {
       })),
       {
         ...theirs,
-        ...(sorter && { origin: sorter.origin, size: sorter.size, margin: 0 }),
+        ...(sorter && { origin: sorter.origin, size: sorter.size, margin: 0, substitutes: {} }),
         answer: answers.get(theirs.id) || 'accepted',
       },
       ...copies(shared[0], st.player),
