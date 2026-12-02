@@ -5,8 +5,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -244,6 +250,36 @@ public final class Volume {
 						if (b != null && !b.isAir()) m.blocks[m.at(x + p.x0 - m.x0, y + p.y0 - m.y0, z + p.z0 - m.z0)] = m.idOf(b);
 					}
 		return m;
+	}
+
+	/** The blocks alone, whatever order the palette is in; the viewer groups shares of the same build at one spot by it. */
+	public String hash() {
+		MessageDigest d;
+		try {
+			d = MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+		Map<@Nullable BlockState, Integer> order = new HashMap<>();
+		int[] canon = new int[palette.size()];
+		Arrays.fill(canon, -1);
+		for (short b : blocks) {
+			int i = b & 0xFFFF;
+			if (canon[i] < 0) canon[i] = order.computeIfAbsent(palette.get(i), s -> {
+				d.update(((s == null ? "?" : BlockStateParser.serialize(s)) + "\n").getBytes(StandardCharsets.UTF_8));
+				return order.size();
+			});
+		}
+		ByteBuffer ids = ByteBuffer.allocate(8192);
+		for (short b : blocks) {
+			if (!ids.hasRemaining()) {
+				d.update(ids.array());
+				ids.clear();
+			}
+			ids.putShort((short) canon[b & 0xFFFF]);
+		}
+		d.update(ids.array(), 0, ids.position());
+		return HexFormat.of().formatHex(d.digest(), 0, 16);
 	}
 
 	public byte[] encode() {

@@ -1,6 +1,6 @@
 // Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no
 // Minecraft needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes
-// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event.
+// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event, change gives bob's cottage new blocks.
 // /api/shaders/* goes to the Java shader API (./gradlew :26.3:shaderDev, port 8195) since that needs glslang.
 
 import { readFile } from 'node:fs/promises';
@@ -43,6 +43,7 @@ const fixed = new Set(); // block indices /dev?fix= fixed
 let progress = ''; // '' advances with time, 'done' is all placed, 'dip' all but one block
 const requests = []; // share requests added with /dev?event=request
 let sorterUpdated = 0; // when /dev?event=update last updated Alice's Item Sorter
+let bobChanged = false; // /dev?event=change: bob's copy of the cottage has other blocks now
 
 const substitutes = new Map(); // build id -> the list /api/substitutes last saved; the fixtures' own until then
 
@@ -116,6 +117,7 @@ function withContributors(st) {
   const steps = Math.floor((Date.now() - started) / 2000);
   const shared = st.shared.map((s) => ({
     ...s,
+    hash: s.hash || `fixture ${s.id}`,
     author: s.author || 'Kestrel_Builds',
     contributors: {
       ...s.contributors,
@@ -170,6 +172,7 @@ function withContributors(st) {
         links: linksOf(s.id),
       })),
       { ...theirs, answer: answers.get(theirs.id) || 'accepted' },
+      ...copies(shared[0], st.player),
       { ...request, answer: answers.get(LIGHTHOUSE) || 'pending' },
       ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
     ].map((s) => ({ ...s, inGame: inGame.has(s.id) })),
@@ -181,6 +184,31 @@ function withContributors(st) {
     })),
     ...servers(st),
   };
+}
+
+// Other players' copies of the cottage at its spot, which the sidebar groups with yours, and one with other blocks.
+function copies(cottage, player) {
+  const copy = (n, ownerName, name, more) => ({
+    ...cottage,
+    id: `a7d0c3a2-6666-4000-8000-00000000000${n}`,
+    owner: `a7d0c3a2-6666-4000-8000-0000000000a${n}`,
+    ownerName,
+    name,
+    mine: false,
+    manage: false,
+    access: 'everyone',
+    contributors: {},
+    sharedId: undefined,
+    updated: started - n * 3600e3,
+    ...more,
+  });
+  return [
+    copy(1, 'Alice_Mines', 'Cottage', { owner: ALICE, answer: 'accepted' }),
+    copy(2, 'bob', 'Starter cottage', { owner: BOB, answer: 'pending', ...(bobChanged && { hash: 'changed' }) }),
+    copy(3, 'carol', 'cottage copy', { answer: 'denied' }),
+    copy(4, 'Eve', 'Cottage', { answer: 'accepted', access: 'players', players: { [cottage.owner]: player } }),
+    copy(5, 'dave', 'Cottage, stone roof', { answer: 'accepted', hash: 'stone-roof' }),
+  ].map((s) => ({ ...s, answer: answers.get(s.id) || s.answer }));
 }
 
 // Access changes made in the page, by shared id (the real server keeps them in index.json).
@@ -229,8 +257,10 @@ function servers(st) {
       owner: BOB,
       ownerName: 'bob',
       mine: false,
+      hash: 'market',
     },
   ];
+  saved.push({ ...saved[1], id: 'a7d0c3a2-2222-4000-8000-0000000000a1', owner: ALICE, ownerName: 'Alice_Mines' });
   return {
     server: here,
     online: [
@@ -278,6 +308,7 @@ createServer(async (req, res) => {
             updated: Date.now(),
           });
       } else if (event === 'update') sorterUpdated = Date.now();
+      else if (event === 'change') bobChanged = !bobChanged;
       else if (event === 'done' || event === 'dip') progress = event;
       else return send(400, { error: `Unknown event ${event}` });
       return send(200, { event });

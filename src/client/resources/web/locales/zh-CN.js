@@ -634,6 +634,8 @@ export default {
     '请先关闭一个窗口。每个窗口都会用显卡绘制自己的建筑。',
   'Problem {n} of {total}': '问题 {n} / {total}',
   '{n} problems': '{n} 个问题',
+  '{n} shares at this spot': '此处有 {n} 个共享',
+  '{n} share requests': '{n} 个共享请求',
   Fixed: '已修正',
   'All problems fixed': '所有问题都已修正',
   'Should be {block}': '应为 {block}',

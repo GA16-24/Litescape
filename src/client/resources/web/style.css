@@ -392,6 +392,20 @@ button {
   width: 13px;
   height: 13px;
 }
+/* several players share the same build at one spot: the row opens to one row per share */
+.row-action.group-toggle {
+  display: inline-flex;
+}
+.group-members {
+  margin: 0 0 4px 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-strong);
+}
+.row-meta:has(.count) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .mini-bar {
   height: 3px;
   border-radius: 2px;
@@ -2181,7 +2195,8 @@ button.chip:hover {
   border: 0;
   border-radius: 0;
 }
-.nav-head .count {
+.nav-head .count,
+.row-meta .count {
   display: inline-grid;
   place-items: center;
   min-width: 18px;
@@ -3148,4 +3163,7 @@ details.more:not([open]) > summary {
 }
 .foot-line a {
   color: var(--accent);
+}
+.group-toggle[aria-expanded="true"] .i {
+  transform: rotate(90deg);
 }

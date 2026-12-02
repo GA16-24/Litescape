@@ -661,6 +661,8 @@ export default {
     "Fermez-en une d'abord. Chaque fenêtre dessine sa construction avec la carte graphique.",
   'Problem {n} of {total}': 'Problème {n} sur {total}',
   '{n} problems': { one: '{n} problème', other: '{n} problèmes' },
+  '{n} shares at this spot': { one: '{n} partage à cet endroit', other: '{n} partages à cet endroit' },
+  '{n} share requests': { one: '{n} demande de partage', other: '{n} demandes de partage' },
   Fixed: 'Corrigé',
   'All problems fixed': 'Tous les problèmes sont corrigés',
   'Should be {block}': 'Attendu : {block}',

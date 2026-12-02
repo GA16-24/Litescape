@@ -46,6 +46,8 @@ const EN = {
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },
   '{n} materials': { one: '{n} material', other: '{n} materials' },
   '{n} problems': { one: '{n} problem', other: '{n} problems' },
+  '{n} shares at this spot': { one: '{n} share at this spot', other: '{n} shares at this spot' },
+  '{n} share requests': { one: '{n} share request', other: '{n} share requests' },
   'Filter {n} materials': { one: 'Filter {n} material', other: 'Filter {n} materials' },
   'Filter {n} files': { one: 'Filter {n} file', other: 'Filter {n} files' },
   'Search {n} settings': { one: 'Search {n} setting', other: 'Search {n} settings' },

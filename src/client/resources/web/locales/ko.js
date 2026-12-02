@@ -646,6 +646,8 @@ export default {
     '먼저 창 하나를 닫으세요. 창마다 그래픽 카드로 건축물을 그립니다.',
   'Problem {n} of {total}': '문제 {n} / {total}',
   '{n} problems': { other: '문제 {n}개' },
+  '{n} shares at this spot': { other: '이 위치의 공유 {n}개' },
+  '{n} share requests': { other: '공유 요청 {n}개' },
   Fixed: '고쳐짐',
   'All problems fixed': '모든 문제를 고쳤어요',
   'Should be {block}': '원래 블록: {block}',

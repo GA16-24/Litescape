@@ -660,6 +660,8 @@ export default {
     'Schließe zuerst ein Fenster. Jedes zeichnet seinen Bau mit der Grafikkarte.',
   'Problem {n} of {total}': 'Problem {n} von {total}',
   '{n} problems': { one: '{n} Problem', other: '{n} Probleme' },
+  '{n} shares at this spot': { one: '{n} Freigabe an dieser Stelle', other: '{n} Freigaben an dieser Stelle' },
+  '{n} share requests': { one: '{n} Freigabeanfrage', other: '{n} Freigabeanfragen' },
   Fixed: 'Behoben',
   'All problems fixed': 'Alle Probleme behoben',
   'Should be {block}': 'Soll sein: {block}',

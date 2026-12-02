@@ -94,6 +94,8 @@ public final class LitWeb implements ModInitializer {
 		public List<String> links = new ArrayList<>();
 		/** Schematic block id -> block ids the owner accepts in its place. Only the owner or an operator changes it. */
 		public Map<String, List<String>> substitutes = new LinkedHashMap<>();
+		/** Volume.hash of its blocks; null until set. */
+		public @org.jspecify.annotations.Nullable String hash;
 	}
 
 	public static final class Contributor {
@@ -188,6 +190,7 @@ public final class LitWeb implements ModInitializer {
 			Files.createDirectories(dir);
 			Path file = dir.resolve("index.json");
 			List<Shared> list = SaveFile.read(file, json -> GSON.fromJson(json, new TypeToken<List<Shared>>() {}.getType()));
+			boolean hashed = false;
 			if (list != null) for (Shared s : list) {
 				if (s == null) continue; // a trailing comma left by a hand edit
 				if (s.contributors == null) s.contributors = new LinkedHashMap<>(); // index.json from before contributors existed
@@ -195,9 +198,18 @@ public final class LitWeb implements ModInitializer {
 				if (s.answers == null) s.answers = new LinkedHashMap<>(); // index.json from before share requests existed
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
+				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
+					try {
+						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
+						hashed = true;
+					} catch (IOException | IllegalArgumentException e) {
+						LOG.warn("Could not read the blocks of shared schematic {}", s.id, e);
+					}
+				}
 				shared.put(s.id, s);
 			}
 			index = file;
+			if (hashed) saveIndexAndBroadcast(server); // so the next start doesn't read every schematic again
 		} catch (IOException e) {
 			LOG.error("Could not load the shared schematics, so changes to them won't be saved until the server restarts", e);
 		}
@@ -503,6 +515,7 @@ public final class LitWeb implements ModInitializer {
 		}
 		s.origin = new int[] {v.x0, v.y0, v.z0};
 		s.size = new int[] {v.sx, v.sy, v.sz};
+		s.hash = v.hash();
 		// Old clients send no margin; they get no surroundings rather than stale ones from before a move.
 		int margin = meta.has("margin") ? meta.get("margin").getAsInt() : 0;
 		if (old != null && old.margin > 0 && margin == old.margin && !allowed(player, "terrain-capture")) {
