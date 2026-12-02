@@ -31,8 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: github/codeql-action/init@v4.39.5
+      # Skipped by step, not by job: a matrix job skipped by `if` reports under its unexpanded name and blocks the required check.
+      - id: docs
+        if: matrix.language == 'java-kotlin'
+        run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
+      - if: steps.docs.outputs.code != 'false'
+        uses: github/codeql-action/init@v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -40,6 +46,7 @@ jobs:
           config: |
             paths-ignore:
               - src/client/resources/web/vendor
-      - uses: github/codeql-action/analyze@v4.39.5
+      - if: steps.docs.outputs.code != 'false'
+        uses: github/codeql-action/analyze@v4.39.5
         with:
           category: /language:${{ matrix.language }}

@@ -26,18 +26,8 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      # A PR is docs-only when every path it adds, changes or deletes is on this allow-list. Anything else is code,
-      # and so is a push, a merge group or a diff git can't read. HEAD is the PR's merge commit, HEAD^1 the base.
       - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          code=true
-          if [ "$EVENT" = pull_request ] && files=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$files" ] &&
-            ! grep -vqE '^([^/]+\.md|\.github/[^/]+\.md|\.github/ISSUE_TEMPLATE/[^/]+|\.agents/.+|docs/.+|LICENSE)$' <<<"$files"; then
-            code=false
-          fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+        run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
 
   versions:
     name: List Minecraft versions
