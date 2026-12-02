@@ -202,12 +202,10 @@ button {
   padding: 14px 14px 10px;
 }
 .logo {
-  width: 18px;
-  height: 18px;
   flex: none;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 9.5v13L16 29 4 22.5v-13z' fill='%237b93ff'/%3E%3Cpath d='M16 16 28 9.5M16 16v13M16 16 4 9.5' stroke='%23fff' stroke-opacity='.6' stroke-width='1.6' fill='none'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  /* 32px puts each of the logo's 32×32 pixels on whole screen pixels; the margins trim its transparent edge */
+  margin: -7px -3px;
+  image-rendering: pixelated;
 }
 .brand-name {
   font-weight: 600;
@@ -1686,7 +1684,7 @@ a.ready.portal:focus-visible {
   translate: 0 -50%;
   width: 14%;
   aspect-ratio: 1;
-  /* three shaded faces of a cube, like the app's logo */
+  /* three shaded faces of a cube */
   background: conic-gradient(
     from -60deg,
     color-mix(in srgb, var(--accent) 70%, #fff) 0 120deg,

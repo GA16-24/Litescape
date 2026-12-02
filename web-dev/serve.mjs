@@ -16,6 +16,7 @@ const types = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.json': 'application/json',
 };
 const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));

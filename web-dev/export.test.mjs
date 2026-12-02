@@ -217,7 +217,7 @@ test("a build's name can't add markup to the page", async () => {
   const name = '</title><script>alert(1)</script><img src=x onerror=alert(2)>';
   const { page, data } = await exportOf({ name, notes: name });
   assert.equal(page.html.match(/<script\b/g).length, 2); // the packed data and the script that unpacks it
-  assert.ok(!/<img\b/.test(page.html));
+  assert.ok(!page.html.includes('<img src=x'));
   assert.ok(page.html.includes('<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.equal(data.view.name, name); // the viewer escapes it where it shows it
   assert.equal(page.file, 'title script alert(1) script img src=x onerror=alert(2).html');
@@ -236,5 +236,6 @@ test('the page carries every file the viewer loads, and a typical build stays sm
   for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
     assert.ok(data.files[f], `${f} is missing`);
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));
+  assert.ok(!page.html.includes('logo.svg"'), 'the logo is a file next to the page');
   assert.ok(page.bytes < 1e6, `the cottage's page is ${page.bytes} bytes`);
 });
