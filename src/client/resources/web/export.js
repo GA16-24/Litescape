@@ -203,7 +203,12 @@ function boot(imports) {
  */
 export async function buildPage({ read, readTex, view, name, notes = '', coords = false, version = '' }) {
   const v = exportView(view, { name, coords });
-  const [files, html, css] = await Promise.all([sources(read), read('index.html'), read('style.css')]);
+  const [files, html, css, logo] = await Promise.all([
+    sources(read),
+    read('index.html'),
+    read('style.css'),
+    read('logo.svg'),
+  ]);
   const ids = texturesOf(v);
   const tex = {};
   await Promise.all(
@@ -229,6 +234,9 @@ export async function buildPage({ read, readTex, view, name, notes = '', coords 
     `<title>${escHtml(name ? `${name} · Litescape` : 'Litescape')}</title>`,
   );
   page = swap(page, '<link rel="stylesheet" href="style.css">', `<style>\n${css}</style>`);
+  const logoUri = `data:image/svg+xml;base64,${b64encode(new TextEncoder().encode(logo))}`;
+  page = swap(page, 'href="logo.svg"', `href="${logoUri}"`);
+  page = swap(page, 'src="logo.svg"', `src="${logoUri}"`);
   page = swap(
     page,
     '<script type="module" src="app.js"></script>',
