@@ -213,6 +213,9 @@ function build(o) {
         (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
         if (e.t && o.terrain === 'faded') fade(col);
         emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e);
+        // and its back, as the game draws fluid faces from inside the fluid too
+        for (let c = 0; c < 5; c++) [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
+        emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e);
       }
     }
   }
