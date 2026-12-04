@@ -1,6 +1,7 @@
 // A view's entities as the game draws them: item frames in the game's frame models holding their item, and armor stands,
-// paintings, minecarts, boats and end crystals from the meshes the game recorded. Whatever wasn't recorded gets a cheap
-// shape. Each mesh is one InstancedMesh, so a hall of 500 frames holding the same item takes a few draw calls.
+// paintings, minecarts, boats and end crystals from the meshes the game recorded. Only what wasn't recorded gets a shape
+// from here: a frame's plate and flat icon, and entityGroup's last branch. Each mesh is one InstancedMesh, so a hall of
+// 500 frames holding the same item takes a few draw calls.
 import * as THREE from './vendor/three.module.min.js';
 
 // Minecraft's 3D direction order: down, up, north, south, west, east.
@@ -15,31 +16,14 @@ const NORMALS = [
 const Z = new THREE.Vector3(0, 0, 1);
 const PX = 1 / 16;
 
-/** Boxes merged into one geometry, positions only: the shapes are flat colored. */
-function merged(...boxes) {
-  const parts = boxes.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed());
-  const pos = parts.flatMap((g) => [...g.attributes.position.array]);
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return out;
-}
-
 const SHAPES = {
-  frame: merged([12 * PX, 12 * PX, PX, 0, 0, 0]),
+  frame: new THREE.BoxGeometry(12 * PX, 12 * PX, PX),
   icon: new THREE.PlaneGeometry(8 * PX, 8 * PX).translate(0, 0, PX / 2 + 0.002),
   item: new THREE.PlaneGeometry(1, 1),
-  painting: new THREE.PlaneGeometry(1, 1).translate(0, 0, PX / 2 + 0.002),
-  // Base plate, pole, shoulders and neck, about the size of the game's.
-  stand: merged(
-    [12 * PX, PX, 12 * PX, 0, PX / 2, 0],
-    [2 * PX, 22 * PX, 2 * PX, 0, 12 * PX, 0],
-    [12 * PX, 3 * PX, 3 * PX, 0, 23.5 * PX, 0],
-    [2 * PX, 7 * PX, 2 * PX, 0, 28.5 * PX, 0],
-  ),
   marker: new THREE.BoxGeometry(0.5, 0.5, 0.5).translate(0, 0.25, 0),
   dot: new THREE.OctahedronGeometry(0.2).translate(0, 0.3, 0),
 };
-const COLORS = { frame: 0x8b5a2b, glow: 0x3fb0a0, stand: 0xb08850, dot: 0x6e8bff };
+const COLORS = { frame: 0x8b5a2b, glow: 0x3fb0a0, dot: 0x6e8bff };
 
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6]; // mesher.js's, by the way a face looks
 const Y_ROT = [0, 0, 180, 0, 90, 270]; // Direction.toYRot of the horizontal ones
@@ -120,8 +104,7 @@ export function placement(e, origin) {
   const q = new THREE.Quaternion();
   if (e.face != null) q.setFromUnitVectors(Z, NORMALS[e.face] ?? Z);
   else q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-(e.yaw || 0)));
-  const scale = e.art ? new THREE.Vector3(e.art[1], e.art[2], 1) : new THREE.Vector3(1, 1, 1);
-  return m.compose(new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])), q, scale);
+  return m.compose(new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])), q, new THREE.Vector3(1, 1, 1));
 }
 
 // The entities `keep` lets through as InstancedMeshes, whose userData.list holds their entities for picking. `looks` are
@@ -221,11 +204,8 @@ export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, 
           e,
           at,
         );
-    } else if (e.art && texture(e.art[0])) {
-      const map = texture(e.art[0]);
-      add(`art ${map.uuid}`, SHAPES.painting, textured(map), e, m);
-    } else if (e.id === 'minecraft:armor_stand') add('stand', SHAPES.stand, flat(COLORS.stand), e, m);
-    else {
+    } else {
+      // Mobs, dropped items, what a line couldn't record, and a desktop view's entities until a world has been opened.
       const map = texture(icons[e.id]);
       if (map) add(`marker ${map.uuid}`, SHAPES.marker, textured(map), e, m);
       else add('dot', SHAPES.dot, flat(COLORS.dot), e, m);

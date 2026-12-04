@@ -185,7 +185,6 @@ test('captured surroundings stay out: the export is the build alone', async () =
     'minecraft:item/item_frame',
     'minecraft:item/diamond',
     'minecraft:item/leather',
-    'minecraft:painting/kebab',
     'minecraft:entity/banner/cross',
   ];
   const want = [...data.view.tex.map((t) => t.id), ...items, ...icons];
