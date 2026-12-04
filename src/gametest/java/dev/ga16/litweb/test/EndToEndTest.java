@@ -258,6 +258,10 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& String.valueOf(vp.getAsJsonObject("layers").get("47,-60,2")).equals("[[1,\"minecraft:entity/decorated_pot/angler_pottery_pattern\",-1],"
 						+ "[3,\"minecraft:entity/decorated_pot/heart_pottery_pattern\",-1]]")
 					&& block(vp, "minecraft:decorated_pot").getAsJsonArray("parts").size() == 4, "banner and pot layers: " + vp.get("layers"));
+				// A campfire's and a shelf's items come as a slot and the look of the item as it lies there, each 30 blocks east.
+				check(placedSlots(vp, "50,-60,2").equals("[0, 2]"), "campfire items in the placement view: " + vp.get("placed"));
+				//? if >=1.21.9
+				check(placedSlots(vp, "50,-59,2").equals("[0b, 2b]"), "shelf items in the placement view: " + vp.get("placed"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp, false);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -322,9 +326,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "24";
-				//?} else {
-				/*String entities = "28"; // before 26.2, each half of a bed has a block entity too
+				String entities = "26";
+				//?} else if >=1.21.9 {
+				/*String entities = "30"; // before 26.2, each half of a bed has a block entity too
+				*///?} else {
+				/*String entities = "29"; // and before 1.21.9 there's no shelf
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -903,6 +909,17 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(), "placed " + item);
 	}
 
+	/** A campfire's or shelf's slots that have a look in the view, a "b" after each one aligned to the shelf's bottom. */
+	private static String placedSlots(JsonObject view, String at) {
+		List<String> out = new ArrayList<>();
+		JsonObject placed = view.getAsJsonObject("placed");
+		for (JsonElement e : placed == null || !placed.has(at) ? new JsonArray() : placed.getAsJsonArray(at)) {
+			JsonArray a = e.getAsJsonArray();
+			if (view.getAsJsonObject("looks").has(a.get(1).getAsString())) out.add(a.get(0).getAsInt() + (a.size() > 2 ? "b" : ""));
+		}
+		return out.toString();
+	}
+
 	private static void buildCottage(TestServerContext s) {
 		String[] cmds = {
 			"fill 6 -61 6 14 -61 14 oak_planks",
@@ -969,8 +986,11 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 14 -60 2 player_head[rotation=8]", "setblock 15 -60 2 bell[attachment=floor,facing=north]",
 			"setblock 16 -60 2 conduit[waterlogged=false]", "setblock 17 -60 2 decorated_pot[facing=north]" + sherds, "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
 			"setblock 19 -60 3 stone", "setblock 19 -60 2 creeper_wall_head[facing=north]",
+			"setblock 20 -60 2 campfire[facing=north,lit=false]{Items:[{Slot:0b,id:\"minecraft:beef\",count:1},{Slot:2b,id:\"minecraft:cod\",count:1}]}",
 		};
 		for (String c : special) s.runCommand(c);
+		//? if >=1.21.9
+		s.runCommand("setblock 20 -59 2 oak_shelf[facing=north]{align_items_to_bottom:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:1},{Slot:2b,id:\"minecraft:oak_sapling\",count:1}]}");
 		for (int i = 0; i < 5; i++) {
 			int y = -56 + i;
 			s.runCommand("fill 5 " + y + " " + (5 + i) + " 15 " + y + " " + (5 + i) + " spruce_stairs[facing=south]");

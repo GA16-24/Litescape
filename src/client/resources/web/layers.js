@@ -1,5 +1,7 @@
 // Layers a block entity adds over parts of its block's model (a banner's patterns over its cloth), from a view's
-// "layers": {"x,y,z": [[part, texture id, tint], ...]} and its palette's "parts": [[first quad, count], ...].
+// "layers": {"x,y,z": [[part, texture id, tint], ...]} and its palette's "parts": [[first quad, count], ...]; and the
+// items a campfire or shelf shows, from "placed": {"x,y,z": [[slot, look, 1 if at the shelf's bottom], ...]}.
+import * as THREE from './vendor/three.module.min.js';
 
 /** The texture ids of layers and of the entities' recorded looks that the view's tex list doesn't have yet. */
 export function layerTextures(data) {
@@ -42,6 +44,70 @@ export function layerQuads(data) {
         quads.push(...q);
       }
     });
+    if (quads.length) out.set(i, Float32Array.from(quads));
+  }
+  return out;
+}
+
+/** Where CampfireRenderer or ShelfRenderer puts slot `slot`'s item in its block, or null for other blocks. */
+export function placedPose(state, slot, quads, bottom) {
+  const facing = ['south', 'west', 'north', 'east'].indexOf(/(?:^|,)facing=(\w+)/.exec(state?.p ?? '')?.[1]);
+  const M = () => new THREE.Matrix4();
+  const deg = THREE.MathUtils.degToRad;
+  if (/^minecraft:(soul_)?campfire$/.test(state?.n))
+    return M()
+      .makeTranslation(0.5, 0.44921875, 0.5)
+      .multiply(M().makeRotationY(deg(-((slot + Math.max(facing, 0)) % 4) * 90)))
+      .multiply(M().makeRotationX(deg(90)))
+      .multiply(M().makeTranslation(-0.3125, -0.3125, 0))
+      .multiply(M().makeScale(0.375, 0.375, 0.375));
+  if (!/^minecraft:\w+_shelf$/.test(state?.n)) return null;
+  // Lifted by the item's height, to sit on the shelf's bottom or centred on its middle.
+  const ys = quads.flatMap((q) => [q[6], q[11], q[16], q[21]]);
+  const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
+  return M()
+    .makeTranslation(0.5, 0.5, 0.5)
+    .multiply(M().makeRotationY(deg(facing < 0 ? 180 : -facing * 90)))
+    .multiply(M().makeTranslation((slot - 1) * 0.3125, bottom ? -0.25 : 0, -0.25))
+    .multiply(M().makeScale(0.25, 0.25, 0.25))
+    .multiply(M().makeTranslation(0, -lo - (bottom ? 0 : (hi - lo) / 2), 0));
+}
+
+/**
+ * The items campfires and shelves show, posed by placedPose into the palette's quad format, as a Map from block index to
+ * a Float32Array. A look's UVs span its texture's whole image, which `atlas.whole` maps onto each slot.
+ */
+export function placedQuads(data, atlas) {
+  const index = new Map(data.tex.map((t, k) => [t.id, k]));
+  const [sx, sy, sz] = data.size;
+  const out = new Map();
+  for (const [key, list] of Object.entries(data.placed || {})) {
+    const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
+    if (!(x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz) || !Array.isArray(list)) continue;
+    const i = (y * sz + z) * sx + x;
+    const quads = [];
+    for (const [slot, look, bottom] of list) {
+      const src = data.looks?.[look];
+      if (!Array.isArray(src) || !src.every((q) => index.has(q[0]))) continue;
+      const pose = placedPose(data.palette[data.blocks16[i]], slot, src, bottom);
+      if (!pose) continue;
+      for (const q of src) {
+        const t = index.get(q[0]);
+        const [r, w] = [atlas.rects.subarray(t * 4, t * 4 + 4), atlas.whole.subarray(t * 4, t * 4 + 4)];
+        const su = (w[2] - w[0]) / (r[2] - r[0] || 1),
+          sv = (w[3] - w[1]) / (r[3] - r[1] || 1);
+        const v = [0, 1, 2, 3].map((k) =>
+          new THREE.Vector3(q[5 + k * 5], q[6 + k * 5], q[7 + k * 5]).applyMatrix4(pose),
+        );
+        const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
+        const [ax, ay, az] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+        const face = ay >= ax && ay >= az ? (n.y < 0 ? 0 : 1) : az >= ax ? (n.z < 0 ? 2 : 3) : n.x < 0 ? 4 : 5;
+        const corner = (k) => [v[k].x, v[k].y, v[k].z, q[8 + k * 5] * su, q[9 + k * 5] * sv];
+        const glow = q[1] & 1;
+        quads.push(t, -1, q[2], q[3], glow ? -1 : face, ...[0, 1, 2, 3].flatMap(corner));
+        if (q[1] & 2) quads.push(t, -1, q[2], q[3], glow ? -1 : face ^ 1, ...[0, 3, 2, 1].flatMap(corner)); // its back
+      }
+    }
     if (quads.length) out.set(i, Float32Array.from(quads));
   }
   return out;

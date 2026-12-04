@@ -51,6 +51,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.SignText;
@@ -180,19 +181,20 @@ final class Lit {
 	}
 
 	/**
-	 * "contents", "entities", "icons": the sprite of each item id the entities name; "signs", "layers" and "looks" (the
-	 * meshes the game draws for entities and what frames hold, Recorder.json's quads by key) if any.
+	 * "contents", "entities", "icons": the sprite of each item id the entities name; "signs", "layers", "placed" and "looks"
+	 * (the meshes the game draws for entities and what frames, campfires and shelves hold, Recorder.json's quads by key) if any.
 	 */
 	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();
-		JsonObject icons = new JsonObject(), signs = new JsonObject(), layers = new JsonObject();
+		JsonObject icons = new JsonObject(), signs = new JsonObject(), layers = new JsonObject(), placed = new JsonObject();
 		Recorder.Looks looks = new Recorder.Looks();
-		out.add("contents", contents(sp, registries, signs, layers));
+		out.add("contents", contents(sp, registries, signs, layers, placed, looks));
 		out.add("entities", entities(sp, registries, icons, looks));
 		out.add("icons", icons);
 		if (!looks.json().isEmpty()) out.add("looks", looks.json());
 		if (!signs.isEmpty()) out.add("signs", signs);
 		if (!layers.isEmpty()) out.add("layers", layers);
+		if (!placed.isEmpty()) out.add("placed", placed);
 		return out;
 	}
 
@@ -320,8 +322,11 @@ final class Lit {
 		return id;
 	}
 
-	/** Container contents by world position "x,y,z": [[slot, count, item name, icon sprite], ...] in slot order. */
-	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject signs, JsonObject layers) {
+	/**
+	 * Container contents by world position "x,y,z": [[slot, count, item name, icon sprite], ...] in slot order. What a
+	 * campfire or shelf shows goes in "placed": [[slot, look, 1 if the shelf's items sit at its bottom], ...].
+	 */
+	private static JsonObject contents(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject signs, JsonObject layers, JsonObject placed, Recorder.Looks looks) {
 		JsonObject out = new JsonObject();
 		var ops = registries.createSerializationContext(NbtOps.INSTANCE);
 		BlockPos.MutableBlockPos rel = new BlockPos.MutableBlockPos();
@@ -334,6 +339,8 @@ final class Lit {
 				CompoundTag entity = DataConverterNbt.toVanillaCompound(e.getValue());
 				//?} else
 				//CompoundTag entity = e.getValue();
+				ItemDisplayContext shown = shown(r.container.get(e.getKey().getX(), e.getKey().getY(), e.getKey().getZ()));
+				JsonArray show = new JsonArray();
 				for (Tag t : compounds(entity, "Items")) {
 					if (!(t instanceof CompoundTag tag)) continue;
 					ItemStack stack = ItemStack.CODEC.parse(ops, tag).result().orElse(ItemStack.EMPTY);
@@ -346,6 +353,13 @@ final class Lit {
 					// The hover name can be one a player typed; an exported web page names the item by its id instead.
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
+					String look = shown == null ? null : looks.item(stack, shown);
+					if (look == null) continue;
+					JsonArray slot = new JsonArray();
+					slot.add(byteOf(tag, "Slot"));
+					slot.add(look);
+					if (byteOf(entity, "align_items_to_bottom") != 0) slot.add(1);
+					show.add(slot);
 				}
 				JsonArray sign = sign(entity, ops), layer = layers(entity);
 				if (items.isEmpty() && sign == null && layer == null) continue;
@@ -354,9 +368,19 @@ final class Lit {
 				if (!items.isEmpty()) out.add(at, items);
 				if (sign != null) signs.add(at, sign);
 				if (layer != null) layers.add(at, layer);
+				if (!show.isEmpty()) placed.add(at, show);
 			}
 		}
 		return out;
+	}
+
+	/** The display context CampfireRenderer or ShelfRenderer draws the block's items in, or null for other blocks. */
+	private static @Nullable ItemDisplayContext shown(BlockState state) {
+		if (state.getBlock() instanceof CampfireBlock) return ItemDisplayContext.FIXED;
+		//? if >=1.21.9 {
+		if (state.getBlock() instanceof net.minecraft.world.level.block.ShelfBlock) return ItemDisplayContext.ON_SHELF;
+		//?}
+		return null;
 	}
 
 	/**

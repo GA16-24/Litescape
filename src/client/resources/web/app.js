@@ -6,7 +6,7 @@ import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
-import { layerQuads, layerTextures } from './layers.js';
+import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { containerItems, entityItems, pageTitle, pretty } from './names.js';
 import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -349,9 +349,11 @@ function loadImage(id) {
   return texCache.get(id);
 }
 
-/** The per-block quads block entities add: layers (banner patterns, sherds) and sign text, by block index. */
+/** The per-block quads block entities add: layers (banner patterns, sherds), sign text and what campfires and shelves show. */
 function blockEntityQuads(data) {
   const out = layerQuads(data);
+  // Campfires and shelves have no layers or text, so they never share a block with either.
+  for (const [i, q] of placedQuads(data, data.atlas)) out.set(i, q);
   const tex = data.tex.findIndex((t) => t.id === 'litescape:signs');
   // A sign has no layers and a banner or pot no text, so the two never share a block.
   if (data.signSlots && tex >= 0) for (const [i, q] of signQuads(data, data.signSlots, tex)) out.set(i, q);
