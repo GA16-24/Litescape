@@ -22,9 +22,18 @@ export function blockTable(dir) {
   } catch {
     return null;
   }
-  if (cached?.dir !== dir || cached.key !== key) {
+  // Entity looks come later, once the game has a world open, in a file of their own.
+  let kinds = '';
+  try {
+    kinds = fs.readFileSync(path.join(dir, 'entities-key.txt'), 'utf8');
+  } catch {}
+  if (cached?.dir !== dir || cached.key !== key || cached.kinds !== kinds) {
     const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'states.json.gz'))));
-    cached = { dir, key, ...json };
+    let read = null;
+    try {
+      if (kinds === key) read = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'entities.json.gz'))));
+    } catch {} // a missing or broken file leaves the hand-drawn shapes
+    cached = { dir, key, kinds, ...json, ...(read && { entities: read.entities }) };
   }
   return cached;
 }
@@ -174,13 +183,15 @@ export function viewOf(s, table, id) {
     origin,
     size: s.size,
     contents: {},
-    entities: s.entities.map(({ variant, ...e }) => {
+    entities: s.entities.map(({ variant, kind, ...e }) => {
       const art = variant && table.paintings && Object.hasOwn(table.paintings, variant) && table.paintings[variant];
       const held = heldLook(e, table);
+      const look = kindLook(kind, table);
       return {
         ...e,
         ...(art && { art }),
         ...(held && { held }),
+        ...(look && { look }),
         ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }),
       };
     }),
@@ -214,12 +225,18 @@ function heldLook(e, table) {
   return id && id !== 'minecraft:filled_map' && table.looks && Object.hasOwn(table.looks, id) ? id : undefined;
 }
 
-/** The block table's looks the entities' frames hold, by item id. */
+/** The look of the entity's kind from the block table, the same for every armor stand that has the same flags. */
+function kindLook(kind, table) {
+  return kind && table.entities && Object.hasOwn(table.entities, kind) ? `entity ${kind}` : undefined;
+}
+
+/** The block table's looks the entities' frames hold, by item id, and the entities' own, by "entity " and their kind. */
 function looksOf(entities, table) {
   const looks = {};
   for (const e of entities) {
     const id = heldLook(e, table);
     if (id) looks[id] = table.looks[id];
+    if (kindLook(e.kind, table)) looks[`entity ${e.kind}`] = table.entities[e.kind];
   }
   return looks;
 }

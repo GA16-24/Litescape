@@ -259,7 +259,7 @@ public class EndToEndTest implements FabricClientGameTest {
 						+ "[3,\"minecraft:entity/decorated_pot/heart_pottery_pattern\",-1]]")
 					&& block(vp, "minecraft:decorated_pot").getAsJsonArray("parts").size() == 4, "banner and pot layers: " + vp.get("layers"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
-				checkEntities(vp);
+				checkEntities(vp, false);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
 				check(before.get(3).getAsInt() == 8 && before.get(7).getAsInt() == 0, "wrong blocks before accepting birch planks: " + before);
 				substitutes(ctx, placement);
@@ -304,7 +304,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
 					"the inventory never reaches the server's shared copy");
 				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("Redstone Dust"), "hopper contents travel with the share");
-				checkEntities(sv);
+				checkEntities(sv, true);
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.
 				call(ctx, "POST", "/api/load?id=" + shared);
@@ -492,6 +492,24 @@ public class EndToEndTest implements FabricClientGameTest {
 			check(Files.exists(table.resolve("tex/minecraft/block/glow_item_frame.png")), "block table has the frames' textures");
 			JsonArray diamondLook = saved.getAsJsonObject("looks").getAsJsonArray("minecraft:diamond");
 			check(diamondLook != null && diamondLook.size() > 2 && saved.getAsJsonObject("looks").has("minecraft:light_blue_stained_glass"), "block table has items as frames draw them: " + diamondLook);
+			// Entity kinds need a world, so they're added once one is open.
+			JsonObject kinds = null;
+			for (int i = 0; i < 30 && kinds == null; i++, ctx.waitTicks(20)) {
+				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("entities.json.gz")))) {
+					kinds = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("entities");
+				} catch (IOException e) {
+					kinds = null;
+				}
+			}
+			check(kinds != null && kinds.keySet().containsAll(List.of("minecraft:armor_stand", "minecraft:armor_stand small arms noplate", "minecraft:painting minecraft:kebab",
+				"minecraft:oak_boat", "minecraft:bamboo_chest_raft", "minecraft:chest_minecart", "minecraft:end_crystal", "minecraft:end_crystal nobase")),
+				"block table has entity kinds as the game draws them: " + (kinds == null ? null : kinds.keySet()));
+			check(kinds.getAsJsonArray("minecraft:end_crystal").size() > kinds.getAsJsonArray("minecraft:end_crystal nobase").size(), "the crystal's base is its own kind");
+			for (var k : kinds.entrySet())
+				for (JsonElement q : k.getValue().getAsJsonArray()) {
+					var id = net.minecraft.resources.Identifier.parse(q.getAsJsonArray().get(0).getAsString());
+					check(Files.exists(table.resolve("tex").resolve(id.getNamespace()).resolve(id.getPath() + ".png")), "block table has the texture of " + k.getKey() + ": " + id);
+				}
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
@@ -981,6 +999,36 @@ public class EndToEndTest implements FabricClientGameTest {
 			+ ",\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:sentry\"}}}}");
 		s.runCommand("summon painting 13 -59 12 {facing:1b,variant:\"minecraft:kebab\"}");
 		s.runCommand("summon chest_minecart 16 -60 10");
+		// Entities the viewer draws from the game's renderers: armor stands posed, small, geared and bare, a painting of
+		// each size on a wall behind the yard, two boats on the pond and an end crystal.
+		String trim = "\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:sentry\"}";
+		String sword = "{id:\"minecraft:diamond_sword\",count:1}", shield = "{id:\"minecraft:shield\",count:1}", elytra = "{id:\"minecraft:elytra\",count:1}";
+		String head = "{id:\"minecraft:player_head\",count:1,components:{\"minecraft:profile\":{name:\"Alice_Mines\"}}}";
+		String chest = "{id:\"minecraft:diamond_chestplate\",count:1,components:{" + trim + "}}", legs = "{id:\"minecraft:leather_leggings\",count:1,components:{" + dyed + "}}";
+		String pose = "ShowArms:1b,NoBasePlate:1b,Pose:{Head:[20f,0f,0f],RightArm:[-60f,20f,0f],LeftArm:[-30f,0f,-10f]}";
+		//? if >=1.21.5 {
+		s.runCommand("summon armor_stand 16.5 -60 6.5 {" + pose + ",equipment:{mainhand:" + sword + ",offhand:" + shield + ",chest:" + elytra + "}}");
+		s.runCommand("summon armor_stand 18.5 -60 6.5 {Small:1b,equipment:{head:" + head + "}}");
+		s.runCommand("summon armor_stand 16.5 -60 8.5 {Rotation:[90f,0f],equipment:{chest:" + chest + ",legs:" + legs + "}}");
+		//?} else {
+		/*s.runCommand("summon armor_stand 16.5 -60 6.5 {" + pose + ",HandItems:[" + sword + "," + shield + "],ArmorItems:[{},{}," + elytra + ",{}]}");
+		s.runCommand("summon armor_stand 18.5 -60 6.5 {Small:1b,ArmorItems:[{},{},{}," + head + "]}");
+		s.runCommand("summon armor_stand 16.5 -60 8.5 {Rotation:[90f,0f],ArmorItems:[{}," + legs + "," + chest + ",{}]}");
+		*///?}
+		s.runCommand("summon armor_stand 18.5 -60 8.5");
+		s.runCommand("fill 1 -58 1 14 -55 1 stone");
+		for (String art : new String[] {"2 -57 2 {facing:0b,variant:\"minecraft:pointer\"}", "6 -57 2 {facing:0b,variant:\"minecraft:skeleton\"}",
+			"10 -58 2 {facing:0b,variant:\"minecraft:fighters\"}", "9 -56 2 {facing:0b,variant:\"minecraft:wanderer\"}",
+			"13 -58 2 {facing:0b,variant:\"minecraft:bust\"}", "13 -56 2 {facing:0b,variant:\"minecraft:pool\"}"})
+			s.runCommand("summon painting " + art);
+		//? if >=1.21.2 {
+		s.runCommand("summon oak_boat 3 -61 8");
+		s.runCommand("summon spruce_chest_boat 3 -61 10");
+		//?} else {
+		/*s.runCommand("summon boat 3 -61 8 {Type:\"oak\"}");
+		s.runCommand("summon chest_boat 3 -61 10 {Type:\"spruce\"}");
+		*///?}
+		s.runCommand("summon end_crystal 19 -60 12 {ShowBottom:1b}");
 		//? if >=1.21.5 {
 		s.runCommand("summon armor_stand 8.5 -60 10.5 {CustomName:\"Kestrel\",equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}");
 		//?} else
@@ -988,19 +1036,35 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/** The cottage's entities as ids and item ids, with no mobs and nothing a player named. */
-	private static void checkEntities(JsonObject view) {
+	private static void checkEntities(JsonObject view, boolean fromFile) {
 		List<String> ids = new ArrayList<>();
-		Map<String, JsonObject> byId = new java.util.HashMap<>();
 		for (JsonElement e : view.getAsJsonArray("entities")) {
 			JsonObject o = e.getAsJsonObject().deepCopy();
-			byId.put(o.get("id").getAsString(), e.getAsJsonObject());
-			for (String k : List.of("pos", "face", "yaw", "art", "rot", "held")) o.remove(k);
+			for (String k : List.of("pos", "face", "yaw", "art", "rot", "held", "look")) o.remove(k);
+			if (o.has("items")) { // an armor stand's slots come in another order before 1.21.5
+				List<JsonElement> items = new ArrayList<>(o.getAsJsonArray("items").asList());
+				items.sort(java.util.Comparator.comparing(JsonElement::toString));
+				JsonArray sorted = new JsonArray();
+				items.forEach(sorted::add);
+				o.add("items", sorted);
+			}
 			ids.add(o.toString());
 		}
 		Collections.sort(ids);
+		String boat = "oak_boat", chestBoat = "spruce_chest_boat"; // Lit names 1.21.1's boats like later versions
+		//? if <1.21.2 {
+		/*// Litematica for 1.21.1 reads every minecraft:chest_boat in a file as an oak boat (its fixEntityTypesFrom1_21_2 matches "_boat").
+		if (fromFile) chestBoat = "oak_boat";
+		*///?}
 		List<String> want = new ArrayList<>(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
-			"{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}",
-			"{\"id\":\"minecraft:glow_item_frame\",\"items\":[[\"minecraft:gold_ingot\",1]]}"));
+			"{\"id\":\"minecraft:item_frame\"}",
+			"{\"id\":\"minecraft:glow_item_frame\",\"items\":[[\"minecraft:gold_ingot\",1]]}",
+			"{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:diamond_sword\",1],[\"minecraft:elytra\",1],[\"minecraft:shield\",1]]}",
+			"{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:player_head\",1]]}",
+			"{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:diamond_chestplate\",1],[\"minecraft:leather_leggings\",1]]}",
+			"{\"id\":\"minecraft:armor_stand\"}", "{\"id\":\"minecraft:" + boat + "\"}", "{\"id\":\"minecraft:" + chestBoat + "\"}",
+			"{\"id\":\"minecraft:end_crystal\"}"));
+		for (int i = 0; i < 7; i++) want.add("{\"id\":\"minecraft:painting\"}");
 		for (String item : List.of("diamond", "diamond", "light_blue_stained_glass", "filled_map", "redstone", "leather_chestplate", "player_head"))
 			want.add("{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:" + item + "\",1]]}");
 		Collections.sort(want);
@@ -1009,17 +1073,14 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(all.contains("\"face\":1,\"rot\":3") && all.contains("\"face\":3,\"rot\":1") && all.contains("\"face\":0,\"rot\":6"), "item frames keep their items' rotation: " + all);
 		checkFrames(view.getAsJsonObject("frames"));
 		checkLooks(view);
+		checkEntityLooks(view);
 		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
 			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
 		check(!view.toString().contains("Kestrel") && !view.toString().contains("Alice_Mines"), "an entity's name and a head's owner stay out of the view");
 		// The copy is 30 blocks east: the frame hangs on the north wall facing south, the painting on the east wall facing west.
-		check(byId.get("minecraft:painting").get("pos").toString().equals("[43.969,-58.5,12.5]") && byId.get("minecraft:painting").get("face").getAsInt() == 4
-			&& byId.get("minecraft:painting").get("art").toString().equals("[\"minecraft:painting/kebab\",1,1]"), "painting placed: " + byId.get("minecraft:painting"));
-		check(byId.get("minecraft:armor_stand").get("pos").toString().equals("[38.5,-60.0,10.5]") && byId.get("minecraft:armor_stand").get("yaw").getAsInt() == 0,
-			"armor stand placed: " + byId.get("minecraft:armor_stand"));
-		boolean frame = false;
-		for (JsonElement e : view.getAsJsonArray("entities")) frame |= e.toString().contains("\"pos\":[42.5,-58.5,7.031],\"face\":3");
-		check(frame, "item frame placed: " + view.get("entities"));
+		check(all.contains("\"pos\":[43.969,-58.5,12.5],\"face\":4,\"art\":[\"minecraft:painting/kebab\",1,1]"), "painting placed: " + all);
+		check(all.contains("\"pos\":[38.5,-60.0,10.5],\"yaw\":0"), "armor stand placed: " + all);
+		check(all.contains("\"pos\":[42.5,-58.5,7.031],\"face\":3"), "item frame placed: " + all);
 	}
 
 	/**
@@ -1048,6 +1109,37 @@ public class EndToEndTest implements FabricClientGameTest {
 		String chest = held.get("minecraft:leather_chestplate").toString();
 		check(chest.contains(",16711680,") && chest.contains("trims/"), "the chestplate is dyed red and trimmed: " + chest);
 		check(held.get("minecraft:player_head").toString().contains("entity/player/"), "a framed head shows the default skin: " + held.get("minecraft:player_head"));
+	}
+
+	/**
+	 * Entities as their renderers draw them: each armor stand, painting, minecart, boat and crystal has a look around its
+	 * position, wearing and holding what it has (a head in the default skin) and a painting showing its art.
+	 */
+	private static void checkEntityLooks(JsonObject view) {
+		JsonObject looks = view.getAsJsonObject("looks");
+		for (JsonElement e : view.getAsJsonArray("entities")) {
+			JsonObject o = e.getAsJsonObject();
+			String id = o.get("id").getAsString();
+			if (id.endsWith("item_frame")) continue;
+			JsonArray look = o.has("look") && looks != null ? looks.getAsJsonArray(o.get("look").getAsString()) : null;
+			check(look != null && !look.isEmpty(), id + " has a look: " + o);
+			for (JsonElement q : look)
+				for (int k = 5; k < 25; k++) {
+					float v = q.getAsJsonArray().get(k).getAsFloat();
+					boolean ok = switch ((k - 5) % 5) {
+						case 0, 2 -> Math.abs(v) <= 2.5f;
+						case 1 -> v >= -2.5f && v <= 3;
+						default -> v >= -1e-4 && v <= 1.0001f;
+					};
+					check(ok, id + " quad outside its entity or sprite: " + q);
+				}
+			String quads = look.toString(), items = String.valueOf(o.get("items"));
+			if (o.has("art")) check(quads.contains(o.getAsJsonArray("art").get(0).getAsString().replace("painting/", "")), "a painting shows its art: " + o); // the painting atlas names sprites without the folder
+			if (items.contains("iron_helmet")) check(quads.contains("iron"), "the armor stand wears its helmet");
+			if (items.contains("diamond_sword")) check(quads.contains("item/diamond_sword") && quads.contains("shield") && quads.contains("elytra"), "the posed stand holds a sword and shield and wears elytra");
+			if (items.contains("player_head")) check(quads.contains("entity/player/"), "a worn head shows the default skin: " + quads);
+			if (items.contains("leather_leggings")) check((quads.contains("trims/") || quads.contains("litescape:paletted/")) && quads.contains(",16711680,"), "the geared stand's chestplate is trimmed and its leggings dyed: " + quads);
+		}
 	}
 
 	/** The game's four item frame models: 1/16 deep against the wall (z = 1 in the model), the map's a whole block wide. */

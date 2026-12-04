@@ -258,3 +258,40 @@ test('translucent, two-sided and glowing parts get their own look; a look the at
   assert.equal(icon.geometry.type, 'PlaneGeometry'); // one texture of two missing: the whole look falls back
   assert.equal(g.children.filter((m) => m.material.map === atlas.map).length, 2);
 });
+
+test('a recorded entity turns by its yaw or facing, sharing one mesh per quarter turn', () => {
+  const near = (v, x, y, z) => assert.ok(v.distanceTo(new THREE.Vector3(x, y, z)) < 1e-6, `${v.toArray()}`);
+  // One quad 1 block in front (south) of the entity's origin, as it was recorded.
+  const front = [
+    'minecraft:item/diamond',
+    0,
+    -1,
+    1,
+    3,
+    ...[0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1],
+  ];
+  const looks = { s1: [front] };
+  const ents = [
+    { id: 'minecraft:armor_stand', pos: [5, 0, 5], yaw: 90, look: 's1' },
+    { id: 'minecraft:armor_stand', pos: [9, 0, 5], yaw: 95, look: 's1' },
+    { id: 'minecraft:painting', pos: [5, 2, 5], face: 2, look: 's1', art: ['minecraft:painting/kebab', 1, 1] },
+  ];
+  const g = entityGroup(ents, [0, 0, 0], { looks, atlas, texture });
+  assert.deepEqual(
+    g.children.map((m) => m.count),
+    [2, 1],
+  );
+  const at = (mesh, i) => {
+    const m = new THREE.Matrix4();
+    mesh.getMatrixAt(i, m);
+    return new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, 0).applyMatrix4(m);
+  };
+  near(at(g.children[0], 0), 4, 0, 5); // yaw 90 faces west
+  const tilted = at(g.children[0], 1).sub(new THREE.Vector3(9, 0, 5));
+  near(tilted, -Math.cos(THREE.MathUtils.degToRad(5)), 0, -Math.sin(THREE.MathUtils.degToRad(5)));
+  near(at(g.children[1], 0), 5, 2, 4); // a painting facing north
+  // A look that wasn't sent keeps the stand's own shape.
+  const kept = entityGroup([{ ...ents[0], look: 'gone' }], [0, 0, 0], { looks, atlas, texture });
+  assert.equal(kept.children.length, 1);
+  assert.ok(!kept.children[0].geometry.userData.own);
+});

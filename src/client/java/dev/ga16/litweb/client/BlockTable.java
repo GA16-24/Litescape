@@ -16,8 +16,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,6 +29,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -38,16 +42,17 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz has
- * "states", "defaults", item "items" icons and "looks" (a default stack in a frame), "paintings" and "frames"; tex/ the textures.
+ * "states", "defaults", item "items" icons and "looks", "paintings" and "frames"; tex/ the textures; entities.json.gz entity looks.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 9;
+	private static final int FORMAT = 10;
 
-	private static String saved = "";
+	private static String saved = "", entitiesSaved = "";
+	private static volatile boolean writing;
 	private static List<BlockState> states = List.of();
 	private static int next = -1;
 	private static Models models;
@@ -56,6 +61,7 @@ final class BlockTable {
 	static void init() {
 		try {
 			saved = Files.readString(DIR.resolve("key.txt"));
+			entitiesSaved = Files.readString(DIR.resolve("entities-key.txt"));
 		} catch (IOException e) {
 			// not exported yet
 		}
@@ -73,7 +79,8 @@ final class BlockTable {
 			return;
 		}
 		if (next < 0) {
-			if (mc.level != null || saved.equals(key(mc))) return; // only from the menus, where nothing else needs the frame
+			if (mc.level != null && !writing && !entitiesSaved.equals(saved) && saved.equals(key(mc))) entities(mc);
+			if (mc.level != null || writing || saved.equals(key(mc))) return; // only from the menus, where nothing else needs the frame
 			states = new ArrayList<>();
 			for (BlockState s : Block.BLOCK_STATE_REGISTRY) states.add(s);
 			models = new Models(null, BlockPos.ZERO, Models.SpawnRule.of(null, null));
@@ -114,9 +121,111 @@ final class BlockTable {
 		out.add("frames", Models.frames());
 		String key = key(mc);
 		saved = key;
+		entitiesSaved = "";
 		JsonObject done = out;
 		next = -1;
-		Util.ioPool().execute(() -> write(mc, key, done));
+		writing = true;
+		Util.ioPool().execute(() -> {
+			try {
+				write(mc, key, done);
+			} finally {
+				writing = false;
+			}
+		});
+	}
+
+	/** Each kind's saved data with nothing set beyond what tells kinds apart, by the key the desktop app makes from a file's entity. */
+	private static Map<String, CompoundTag> entityKinds(Minecraft mc) {
+		Map<String, CompoundTag> kinds = new java.util.LinkedHashMap<>();
+		for (var type : BuiltInRegistries.ENTITY_TYPE) {
+			String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+			if (id.matches(".*(minecart|boat|raft)")) kinds.put(id, kind(id));
+		}
+		for (int i = 0; i < 8; i++) {
+			CompoundTag t = kind("minecraft:armor_stand");
+			t.putBoolean("Small", (i & 1) != 0);
+			t.putBoolean("ShowArms", (i & 2) != 0);
+			t.putBoolean("NoBasePlate", (i & 4) != 0);
+			kinds.put("minecraft:armor_stand" + ((i & 1) != 0 ? " small" : "") + ((i & 2) != 0 ? " arms" : "") + ((i & 4) != 0 ? " noplate" : ""), t);
+		}
+		for (boolean base : new boolean[] {true, false}) {
+			CompoundTag t = kind("minecraft:end_crystal");
+			t.putBoolean("ShowBottom", base);
+			kinds.put("minecraft:end_crystal" + (base ? "" : " nobase"), t);
+		}
+		mc.level.registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT).listElements().forEach(h -> {
+			CompoundTag t = kind("minecraft:painting");
+			t.putString("variant", h.key().identifier().toString());
+			t.put("block_pos", new IntArrayTag(new int[3]));
+			kinds.put("minecraft:painting " + h.key().identifier(), t);
+		});
+		return kinds;
+	}
+
+	private static CompoundTag kind(String id) {
+		CompoundTag t = new CompoundTag();
+		t.putString("id", id);
+		return t;
+	}
+
+	/** Records every kind's look in the open world and adds them, with their textures, to the saved table. */
+	private static void entities(Minecraft mc) {
+		String key = saved;
+		entitiesSaved = key;
+		JsonObject looks = new JsonObject();
+		for (var e : entityKinds(mc).entrySet()) {
+			JsonArray look = Recorder.json(Recorder.entity(e.getValue(), mc.level));
+			if (!look.isEmpty()) looks.add(e.getKey(), look);
+		}
+		// Generated sprites (painting art here) have no file, so they're encoded now, on the thread that owns the atlas.
+		Map<String, byte[]> pngs = new HashMap<>();
+		for (var e : looks.entrySet())
+			for (JsonElement q : e.getValue().getAsJsonArray()) {
+				Identifier id = Identifier.parse(q.getAsJsonArray().get(0).getAsString());
+				if (pngs.containsKey(id.toString()) || mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png")).isPresent()) continue;
+				byte[] png = Recorder.png(id);
+				if (png != null) pngs.put(id.toString(), png);
+			}
+		JsonObject table = new JsonObject();
+		table.add("entities", looks);
+		writing = true;
+		Util.ioPool().execute(() -> {
+			try {
+				writeEntities(mc, key, table, pngs);
+			} finally {
+				writing = false;
+			}
+		});
+	}
+
+	private static void writeEntities(Minecraft mc, String key, JsonObject table, Map<String, byte[]> pngs) {
+		try {
+			Set<String> sprites = new HashSet<>();
+			for (var e : table.getAsJsonObject("entities").entrySet()) for (JsonElement q : e.getValue().getAsJsonArray()) sprites.add(q.getAsJsonArray().get(0).getAsString());
+			for (String sprite : sprites) {
+				Identifier id = Identifier.parse(sprite);
+				Path file = DIR.resolve("tex").resolve(id.getNamespace()).resolve(id.getPath() + ".png");
+				Files.createDirectories(file.getParent());
+				if (pngs.containsKey(sprite)) {
+					Files.write(file, pngs.get(sprite));
+					continue;
+				}
+				if (Files.exists(file)) continue; // saved with the table, from the packs the menus had
+				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));
+				if (res.isEmpty()) continue;
+				try (InputStream in = res.get().open(); OutputStream o = Files.newOutputStream(file)) {
+					in.transferTo(o);
+				}
+			}
+			Path tmp = DIR.resolve("entities.json.gz.tmp");
+			try (Writer w = new java.io.OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(tmp)), StandardCharsets.UTF_8)) {
+				w.write(table.toString());
+			}
+			Files.move(tmp, DIR.resolve("entities.json.gz"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			Files.writeString(DIR.resolve("entities-key.txt"), key);
+		} catch (IOException | RuntimeException e) {
+			LitWeb.LOG.warn("Could not save the entity looks for the desktop app", e);
+		}
 	}
 
 	/** Writes to a temporary folder first, so the app never reads half a table. */

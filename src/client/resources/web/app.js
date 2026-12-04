@@ -367,6 +367,7 @@ async function buildAtlas(tex) {
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const rects = new Float32Array(tex.length * 4);
+  const whole = new Float32Array(tex.length * 4); // each slot stretched to its whole image, which looks' UVs are within
   tex.forEach((t, i) => {
     const [x, y] = at.pos[i];
     const img = imgs[i];
@@ -380,8 +381,12 @@ async function buildAtlas(tex) {
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
     rects.set([x / c.width, y / c.height, (x + t.w) / c.width, (y + t.h) / c.height], i * 4);
+    whole.set(
+      [x / c.width, y / c.height, (x + (img?.width ?? t.w)) / c.width, (y + (img?.height ?? t.h)) / c.height],
+      i * 4,
+    );
   });
-  return { canvas: c, rects };
+  return { canvas: c, rects, whole };
 }
 
 function b64(s) {
@@ -678,11 +683,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
-    // Textures only block-entity layers (banner patterns, sherds) and recorded entity looks use, sized from their
-    // images (an animated strip's first frame). One that doesn't load is left out, so what uses it is skipped rather
-    // than drawn as the missing-texture pattern.
+    // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
+    // One that doesn't load is left out, so what uses it is skipped rather than drawn as the missing-texture pattern.
     for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
-      if (img) data.tex.push({ id, w: img.width, h: Math.min(img.width, img.height) });
+      if (img) data.tex.push({ id, w: img.width, h: img.height });
     // Sign text is painted into a canvas that goes into the atlas like a texture (signs.js).
     data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
     // The text gets the room the GPU's largest texture has left once the blocks' textures are packed beside it.
@@ -734,7 +738,7 @@ function prepare(data, atlas, refit) {
     box: true,
   }));
   data.atlas = atlas;
-  data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.rects.subarray(i * 4, i * 4 + 4)]]));
+  data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.whole.subarray(i * 4, i * 4 + 4)]]));
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';

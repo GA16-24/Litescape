@@ -217,15 +217,29 @@ test("item frames keep their model, its textures and their item's rotation", asy
   assert.equal(unframed.data.view.frames, undefined, 'a build without item frames carries no frame models');
 });
 
-test("a frame's recorded item goes in as geometry and textures, nothing else", async () => {
+test("recorded looks of frames' items and entities go in as geometry and textures, nothing else", async () => {
   const quad = ['minecraft:item/diamond', 0, -1, 1, 3, ...Array.from({ length: 20 }, (_, i) => i / 20)];
   const looks = {
     a1: [quad, ['Kestrel base loot', 0, -1, 1, 3, ...quad.slice(5)], [...quad, 'Alice_Mines']],
     b2: [['minecraft:item/emerald', 0, -1, 1, 3, ...quad.slice(5)]], // no entity holds it
   };
   const [frame, painting] = view.entities;
-  const { data } = await exportOf({ view: { ...view, looks, entities: [{ ...frame, held: 'a1' }, painting] } });
+  const { data } = await exportOf({
+    view: {
+      ...view,
+      looks,
+      entities: [
+        { ...frame, held: 'a1' },
+        { ...painting, look: 'a1' },
+        { ...painting, look: 'zz' },
+      ],
+    },
+  });
   assert.equal(data.view.entities[0].held, 'a1');
+  assert.deepEqual(
+    data.view.entities.map((e) => e.look),
+    [undefined, 'a1', undefined],
+  );
   assert.deepEqual(data.view.looks, { a1: [quad] });
   assert.ok(data.tex['minecraft:item/diamond']);
   assert.ok(!data.tex['minecraft:item/emerald']);
