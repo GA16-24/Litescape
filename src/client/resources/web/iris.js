@@ -724,7 +724,7 @@ export class Iris {
   }
 
   fbo(colors, depth) {
-    const key = colors.map((c) => (c ? idOf(c) : '-')).join(',') + '|' + (depth ? idOf(depth) : '');
+    const key = `${colors.map((c) => (c ? idOf(c) : '-')).join(',')}|${depth ? idOf(depth) : ''}`;
     let f = this.fbos.get(key);
     const gl = this.gl;
     if (!f) {
@@ -1173,12 +1173,14 @@ export class Iris {
     if (this.groups[0]?.count) {
       gbFbo(this.terrain);
       this.applyBlend(this.terrain);
+      gl.enable(gl.CULL_FACE);
       this.draw(
         this.terrain,
         this.groups[0],
         { ...gb, renderStage: STAGE.TERRAIN_SOLID, iris_alphaTestRef: this.terrain.alphaRef },
         { writing: new Set(this.terrain.drawBuffers) },
       );
+      gl.disable(gl.CULL_FACE);
     }
     this.copyDepth(this.depth0, this.depth1, this.W, this.H);
     this.copyDepth(this.depth0, this.depth2, this.W, this.H);
@@ -1191,7 +1193,6 @@ export class Iris {
       gbFbo(p);
       gl.enable(gl.DEPTH_TEST);
       // Minecraft culls back faces here. Packs shade glass assuming a front face (MakeUp's fresnel blows up past 1 on a back face).
-      // shortcut: fluid tops are single-sided in mesher.js, so water seen from below vanishes; emit vanilla's reversed top face if that matters.
       gl.enable(gl.CULL_FACE);
       this.applyBlend(p.blend === undefined ? { blend: DEFAULT_BLEND } : p);
       this.draw(

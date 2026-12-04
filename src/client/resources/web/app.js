@@ -247,11 +247,10 @@ function withHighlight(mat) {
   return mat;
 }
 
+// Back faces cull like the game's: the lit redstone torch's glow is an inside-out box that shows only its far walls.
 const materials = [
-  withHighlight(new THREE.MeshBasicMaterial({ vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide })),
-  withHighlight(
-    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  ),
+  withHighlight(new THREE.MeshBasicMaterial({ vertexColors: true, alphaTest: 0.5 })),
+  withHighlight(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })),
   withHighlight(
     new THREE.MeshBasicMaterial({
       vertexColors: true,

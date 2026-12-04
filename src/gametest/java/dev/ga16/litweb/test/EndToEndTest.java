@@ -322,9 +322,9 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "22";
+				String entities = "23";
 				//?} else {
-				/*String entities = "26"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "27"; // before 26.2, each half of a bed has a block entity too
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -904,6 +904,15 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 4 -60 17 repeater[facing=west]", "setblock 5 -60 17 redstone_lamp",
 			"setblock 1 -60 14 observer[facing=west]", "fill 2 -60 14 3 -60 14 redstone_wire",
 			"setblock 4 -60 14 comparator[facing=west]", "setblock 5 -60 14 sticky_piston[facing=up]",
+			// Lit and unlit redstone along the front edge: torches turned off by the redstone block they stand on or hang from,
+			// a repeater lighting a lamp, a comparator feeding dust that fades block by block round a corner.
+			"setblock 1 -60 19 redstone_torch", "setblock 2 -61 19 redstone_block", "setblock 2 -60 19 redstone_torch",
+			"setblock 6 -60 19 stone", "setblock 6 -60 18 redstone_wall_torch[facing=north]",
+			"setblock 8 -60 19 redstone_block", "setblock 8 -60 18 redstone_wall_torch[facing=north]",
+			"setblock 10 -60 19 redstone_block", "setblock 11 -60 19 repeater[facing=west]", "setblock 12 -60 19 redstone_lamp",
+			"setblock 13 -60 19 redstone_block", "setblock 14 -60 19 comparator[facing=west]",
+			"fill 15 -60 19 17 -60 19 redstone_wire", "setblock 17 -60 18 redstone_wire",
+			"setblock 18 -60 19 redstone_ore[lit=true]", "setblock 19 -60 19 target", "setblock 20 -60 19 lever[face=floor,facing=east,powered=true]",
 		};
 		for (String c : cmds) s.runCommand(c);
 		//? if >=1.21.5 {
