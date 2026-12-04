@@ -197,9 +197,8 @@ final class Lit {
 	}
 
 	/**
-	 * Entities that aren't mobs or dropped items, as {id, pos, face or yaw, art for paintings, items: [[item id, count]],
-	 * held: the look of a frame's item}. Only these: entity NBT can hold names players typed and UUIDs, which the page,
-	 * shares and exports must never get. Looks are geometry only.
+	 * Entities but mobs and dropped items, as {id, pos, face or yaw, art, items: [[item id, count]], held: a frame item's look}.
+	 * Only these, and looks are geometry only: entity NBT can hold names players typed and UUIDs, which views must never get.
 	 */
 	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons, Recorder.Looks looks) {
 		JsonArray out = new JsonArray();

@@ -124,12 +124,9 @@ export function placement(e, origin) {
   return m.compose(new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])), q, scale);
 }
 
-/**
- * The entities `keep` lets through as a Group of InstancedMeshes; each mesh's userData.list holds its entities in
- * instance order, for picking. `icons` maps item ids to sprites, and `texture(sprite)` gives a THREE.Texture or null.
- * `looks` are the meshes the game recorded (an entity's "held" names one), drawn from `atlas`: {map, rects: {texture id:
- * [u0, v0, u1, v1]}}; a look whose textures aren't there falls back to the flat icon.
- */
+// The entities `keep` lets through as InstancedMeshes, whose userData.list holds their entities for picking. `looks` are
+// the game's recorded meshes ("held" names one), drawn from `atlas` {map, rects: {texture id: [u0, v0, u1, v1]}}; a look
+// whose textures are missing falls back to the flat icon. `texture(sprite)` gives a THREE.Texture or null.
 export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, atlas, texture, keep = () => true }) {
   const batches = new Map();
   const add = (key, geometry, material, e, m) => {

@@ -37,9 +37,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz maps
- * block states to palette entries, plus "defaults", item "items" icons, item "looks" (Recorder.json, default stacks in a frame),
- * "paintings" as [sprite, width, height] and "frames"; tex/ holds textures.
+ * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz has
+ * "states", "defaults", item "items" icons and "looks" (a default stack in a frame), "paintings" and "frames"; tex/ the textures.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
