@@ -149,7 +149,7 @@ final class Recorder {
 		try {
 			return recorded(saved, level);
 		} catch (RuntimeException e) {
-			return List.of(); // a modded entity that fails here keeps its hand-drawn shape rather than failing the view
+			return List.of(); // a modded entity that fails here falls back to a marker rather than failing the view
 		}
 	}
 

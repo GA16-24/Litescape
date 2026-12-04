@@ -100,11 +100,10 @@ export function framePlacement(e, origin) {
 
 /** Where an entity's shape goes: at its position, turned to face its direction or by its yaw (0 faces south). */
 export function placement(e, origin) {
-  const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   if (e.face != null) q.setFromUnitVectors(Z, NORMALS[e.face] ?? Z);
   else q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-(e.yaw || 0)));
-  return m.compose(new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])), q, new THREE.Vector3(1, 1, 1));
+  return new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(...e.pos.map((v, k) => v - origin[k]));
 }
 
 // The entities `keep` lets through as InstancedMeshes, whose userData.list holds their entities for picking. `looks` are
@@ -205,7 +204,7 @@ export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, 
           at,
         );
     } else {
-      // Mobs, dropped items, what a line couldn't record, and a desktop view's entities until a world has been opened.
+      // Kinds the game doesn't record, a look that failed, and a desktop view's entities until a world has been opened.
       const map = texture(icons[e.id]);
       if (map) add(`marker ${map.uuid}`, SHAPES.marker, textured(map), e, m);
       else add('dot', SHAPES.dot, flat(COLORS.dot), e, m);

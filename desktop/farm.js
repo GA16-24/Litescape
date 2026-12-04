@@ -32,7 +32,7 @@ export function blockTable(dir) {
     let read = null;
     try {
       if (kinds === key) read = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'entities.json.gz'))));
-    } catch {} // a missing or broken file leaves the hand-drawn shapes
+    } catch {} // a missing or broken file leaves entities as markers
     cached = { dir, key, kinds, ...json, ...(read && { entities: read.entities }) };
   }
   return cached;

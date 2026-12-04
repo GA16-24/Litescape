@@ -288,7 +288,7 @@ test('a recorded entity turns by its yaw or facing, sharing one mesh per quarter
   const tilted = at(g.children[0], 1).sub(new THREE.Vector3(9, 0, 5));
   near(tilted, -Math.cos(THREE.MathUtils.degToRad(5)), 0, -Math.sin(THREE.MathUtils.degToRad(5)));
   near(at(g.children[1], 0), 5, 2, 4); // a painting facing north
-  // A look that wasn't sent keeps the stand's own shape.
+  // A look that wasn't sent falls back to a marker.
   const kept = entityGroup([{ ...ents[0], look: 'gone' }], [0, 0, 0], { looks, atlas, texture });
   assert.equal(kept.children.length, 1);
   assert.ok(!kept.children[0].geometry.userData.own);
