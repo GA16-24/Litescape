@@ -197,8 +197,8 @@ final class Lit {
 	}
 
 	/**
-	 * Entities but mobs and dropped items, as {id, pos, face or yaw, art, items: [[item id, count]], held: a frame item's look}.
-	 * Only these, and looks are geometry only: entity NBT can hold names players typed and UUIDs, which views must never get.
+	 * Entities but mobs and dropped items, as {id, pos, face or yaw, art, items: [[item id, count]], held: a frame item's look,
+	 * look: its own}. Looks are geometry only: entity NBT can hold names players typed and UUIDs, which views must never get.
 	 */
 	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons, Recorder.Looks looks) {
 		JsonArray out = new JsonArray();
@@ -251,6 +251,10 @@ final class Lit {
 					items.add(item);
 				}
 				if (!items.isEmpty()) e.add("items", items);
+				if (id.equals("minecraft:armor_stand") || id.equals("minecraft:painting") || id.equals("minecraft:end_crystal") || id.matches(".*(minecart|boat|raft)")) {
+					String look = looks.entity(tag);
+					if (look != null) e.addProperty("look", look);
+				}
 				out.add(e);
 			}
 		}

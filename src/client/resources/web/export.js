@@ -121,7 +121,7 @@ export function exportView(view, { name = '', coords = false } = {}) {
   }
   const entities = (view.entities || [])
     .filter((e) => typeof e.id === 'string')
-    .map(({ id, items, pos, face, rot, yaw, art, held }) => ({
+    .map(({ id, items, pos, face, rot, yaw, art, held, look }) => ({
       id,
       ...(items && {
         items: items.filter(([i, n]) => typeof i === 'string' && Number.isInteger(n)).map(([i, n]) => [i, n]),
@@ -133,8 +133,14 @@ export function exportView(view, { name = '', coords = false } = {}) {
       ...(num(yaw) && { yaw }),
       ...(typeof art?.[0] === 'string' && num(art[1]) && num(art[2]) && { art: [art[0], art[1], art[2]] }),
       ...(typeof held === 'string' && Object.hasOwn(looks, held) && { held }),
+      ...(typeof look === 'string' && Object.hasOwn(looks, look) && { look }),
     }));
-  const held = Object.fromEntries(entities.filter((e) => e.held).map((e) => [e.held, looks[e.held]]));
+  const held = Object.fromEntries(
+    entities
+      .flatMap((e) => [e.held, e.look])
+      .filter(Boolean)
+      .map((key) => [key, looks[key]]),
+  );
   const icons = {};
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
     if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];

@@ -245,8 +245,22 @@ const ITEM_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 const SLOTS = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand', 'body', 'saddle'];
 const itemId = (id) => (typeof id !== 'string' ? '' : id.includes(':') ? id : `minecraft:${id}`);
 
+/** The block table's key for the look of the entity's kind (BlockTable.entityKinds): its id and the flags that change it. */
+function kindOf(id, tag, variant) {
+  if (id === 'minecraft:painting') return variant && `${id} ${variant}`;
+  if (id === 'minecraft:end_crystal') return tag.ShowBottom === 0 || tag.ShowBottom === false ? `${id} nobase` : id;
+  if (/(minecart|boat|raft)$/.test(id)) return id;
+  if (id !== 'minecraft:armor_stand') return undefined;
+  const flags = [
+    ['Small', 'small'],
+    ['ShowArms', 'arms'],
+    ['NoBasePlate', 'noplate'],
+  ];
+  return id + flags.map(([k, f]) => (tag[k] ? ` ${f}` : '')).join('');
+}
+
 /**
- * An entity in any of the three formats as { id, items: [[item id, count]], pos, face or yaw, painting variant }, or
+ * An entity in any of the three formats as { id, items: [[item id, count]], pos, face or yaw, painting variant, kind }, or
  * null for mobs, dropped items and anything unreadable. Ids only: entity NBT can hold names players typed and UUIDs, which the viewer never gets.
  */
 export function entityOf(e) {
@@ -292,6 +306,8 @@ export function entityOf(e) {
     out.rot = tag.ItemRotation & 7;
   const variant = itemId(tag.variant ?? tag.Motive);
   if (id === 'minecraft:painting' && ITEM_ID.test(variant)) out.variant = variant;
+  const kind = kindOf(id, tag, out.variant);
+  if (kind) out.kind = kind;
   return out;
 }
 

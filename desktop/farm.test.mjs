@@ -117,6 +117,18 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     art: paintings['minecraft:kebab'],
   });
   assert.equal(viewOf({ ...s, entities: [painting] }, table, 'f1').entities[0].art, undefined);
+  // An entity of a kind the game recorded is drawn from that kind's look; the kind itself isn't sent.
+  const kinds = { 'minecraft:armor_stand arms': [['minecraft:entity/armorstand/armorstand', 2, -1, 1, 3]] };
+  const stands = [
+    { id: 'minecraft:armor_stand', kind: 'minecraft:armor_stand arms' },
+    { id: 'minecraft:armor_stand', kind: 'minecraft:armor_stand small' },
+  ];
+  const kindView = viewOf({ ...s, entities: stands }, { ...table, entities: kinds }, 'f1');
+  assert.deepEqual(kindView.entities, [
+    { id: 'minecraft:armor_stand', look: 'entity minecraft:armor_stand arms' },
+    { id: 'minecraft:armor_stand' },
+  ]);
+  assert.deepEqual(kindView.looks, { 'entity minecraft:armor_stand arms': kinds['minecraft:armor_stand arms'] });
   // Sign text and banner layers are keyed by world position, like the mod's; a file with none adds neither key.
   const sign = [[0, -1, [['Hi', -1, 0]], [], [], []], null];
   const banner = [[0, 'minecraft:entity/banner/cross', 0xb02e26]];

@@ -1,6 +1,6 @@
-// A view's entities: item frames in the game's own frame models holding the item as the game draws it (a flat icon if
-// it wasn't recorded), and cheap shapes for paintings, armor stands and a small marker for anything else. Each shape
-// and texture is one InstancedMesh, so a hall of 500 frames holding the same item takes a few draw calls.
+// A view's entities as the game draws them: item frames in the game's frame models holding their item, and armor stands,
+// paintings, minecarts, boats and end crystals from the meshes the game recorded. Whatever wasn't recorded gets a cheap
+// shape. Each mesh is one InstancedMesh, so a hall of 500 frames holding the same item takes a few draw calls.
 import * as THREE from './vendor/three.module.min.js';
 
 // Minecraft's 3D direction order: down, up, north, south, west, east.
@@ -125,8 +125,9 @@ export function placement(e, origin) {
 }
 
 // The entities `keep` lets through as InstancedMeshes, whose userData.list holds their entities for picking. `looks` are
-// the game's recorded meshes ("held" names one), drawn from `atlas` {map, rects: {texture id: [u0, v0, u1, v1]}}; a look
-// whose textures are missing falls back to the flat icon. `texture(sprite)` gives a THREE.Texture or null.
+// the game's recorded meshes (a frame's "held" names its item's, an entity's "look" its own), drawn from `atlas` {map,
+// rects: {texture id: [u0, v0, u1, v1]}}; a look whose textures are missing falls back to the flat icon or the entity's
+// shape. `texture(sprite)` gives a THREE.Texture or null.
 export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, atlas, texture, keep = () => true }) {
   const batches = new Map();
   const add = (key, geometry, material, e, m) => {
@@ -167,6 +168,7 @@ export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, 
     }
     return parts.get(key);
   };
+  const glows = (q) => q[1] & 1;
   const atlasUv = (q, k) => {
     const [u0, v0, u1, v1] = atlas.rects[q[0]];
     return [u0 + q[8 + k * 5] * (u1 - u0), v0 + q[9 + k * 5] * (v1 - v0)];
@@ -199,10 +201,26 @@ export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, 
       if (held?.size)
         for (const [kind, quads] of held) {
           const key = `look ${e.held} ${at.face} ${at.turns} ${kind}`;
-          add(key, () => bakedGeometry(quads, at.held, atlasUv, (q) => q[1] & 1), recorded(kind), e, at.model);
+          add(key, () => bakedGeometry(quads, at.held, atlasUv, glows), recorded(kind), e, at.model);
         }
       else if (map && modelled) add(`item ${map.uuid}`, SHAPES.item, textured(map), e, at.item);
       else if (map) add(`icon ${map.uuid}`, SHAPES.icon, textured(map), e, m);
+    } else if (atlas && Object.hasOwn(looks, e.look ?? '') && partsOf(e.look).size) {
+      // Recorded facing south; turned by quarters into the geometry, so faces shade as they end up looking.
+      const yaw = e.face != null ? (Y_ROT[e.face] ?? 0) : e.yaw || 0;
+      const quarter = ((Math.round(yaw / 90) % 4) + 4) % 4;
+      const turn = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(-quarter * 90));
+      const at = new THREE.Matrix4()
+        .makeTranslation(...e.pos.map((v, k) => v - origin[k]))
+        .multiply(new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(quarter * 90 - yaw)));
+      for (const [kind, quads] of partsOf(e.look))
+        add(
+          `entity ${e.look} ${quarter} ${kind}`,
+          () => bakedGeometry(quads, turn, atlasUv, glows),
+          recorded(kind),
+          e,
+          at,
+        );
     } else if (e.art && texture(e.art[0])) {
       const map = texture(e.art[0]);
       add(`art ${map.uuid}`, SHAPES.painting, textured(map), e, m);

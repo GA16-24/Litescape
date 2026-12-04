@@ -18,6 +18,9 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -25,18 +28,31 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+//? if >=1.21.2 {
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.world.entity.EntitySpawnReason;
+//?}
+//? if >=1.21.11
+import net.minecraft.world.entity.EntityProcessor;
+//? if >=26.2
+import net.minecraft.world.entity.EntitySpawnRequest;
 //? if >=1.21.9 {
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
@@ -75,6 +91,10 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.world.phys.shapes.VoxelShape;
 //?}
 //? if >=26.3 {
+import com.mojang.blaze3d.platform.NativeImage;
+import java.util.function.BiFunction;
+import java.util.function.IntUnaryOperator;
+import net.minecraft.client.resources.palette.PalettedTextureManager;
 import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
 //?}
@@ -87,8 +107,10 @@ final class Recorder {
 	/** Four vertices of x, y, z, u, v with UVs within the texture, its normal, vertex colour and its render type's look. */
 	record Quad(Identifier texture, float[] v, float[] normal, int color, Look look) {}
 
-	/** The light passed in; a quad lit otherwise was forced bright by its renderer, as a glow item frame does with its item. */
-	private static final int LIGHT = 0;
+	/** The light passed in. A quad at full light was forced bright by its renderer, as a glow item frame does with its item. */
+	private static final int LIGHT = 0, FULL_BRIGHT = 0xF000F0;
+	/** Where entities are built: far above any world, so a minecart finds no rail under it and a painting no lamp. */
+	private static final double AWAY = 30000;
 
 	private Recorder() {}
 
@@ -116,10 +138,66 @@ final class Recorder {
 	}
 
 	/**
+	 * The entity its saved data builds, as its renderer draws it at rest at the origin, facing south, without name, riders,
+	 * leash or player-head owners, so copies placed or turned apart share a look. Empty if the game can't build it.
+	 */
+	static List<Quad> entity(CompoundTag saved, Level level) {
+		CompoundTag t = saved.copy();
+		for (String k : List.of("UUID", "CustomName", "CustomNameVisible", "Passengers", "leash", "Leash", "Fire", "HasVisualFire", "Glowing", "Motion", "Rotation", "beam_target", "BeamTarget"))
+			t.remove(k);
+		if (t.contains("facing")) t.putByte("facing", (byte) Direction.SOUTH.get2DDataValue());
+		//? if >=26.2 {
+		Entity e = EntityType.loadEntityRecursive(t, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), EntityProcessor.NOP);
+		//?} elif >=1.21.11 {
+		/*Entity e = EntityType.loadEntityRecursive(t, level, EntitySpawnReason.LOAD, EntityProcessor.NOP);
+		*///?} elif >=1.21.2 {
+		/*Entity e = EntityType.loadEntityRecursive(t, level, EntitySpawnReason.LOAD, x -> x);
+		*///?} else {
+		/*Entity e = EntityType.loadEntityRecursive(t, level, x -> x);
+		*///?}
+		if (e == null) return List.of();
+		e.setId(-1); // never added to the level; renderers seed item looks with it, and 0 means unassigned
+		e.setPos(0, AWAY, 0);
+		if (e instanceof LivingEntity living)
+			for (EquipmentSlot slot : EquipmentSlot.values()) {
+				ItemStack worn = living.getItemBySlot(slot);
+				if (!worn.has(DataComponents.PROFILE)) continue;
+				worn = worn.copy();
+				worn.remove(DataComponents.PROFILE);
+				living.setItemSlot(slot, worn);
+			}
+		Sink sink = new Sink();
+		draw(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e), e, new PoseStack(), sink);
+		return sink.quads();
+	}
+
+	@SuppressWarnings("unchecked")
+	//? if >=1.21.2 {
+	private static <E extends Entity, S extends EntityRenderState> void draw(EntityRenderer<? super E, ?> r, E e, PoseStack pose, Sink sink) {
+		EntityRenderer<E, S> renderer = (EntityRenderer<E, S>) r;
+		S state = renderer.createRenderState(e, 0F);
+		//? if >=1.21.9 {
+		state.lightCoords = LIGHT;
+		state.outlineColor = 0;
+		state.shadowPieces.clear();
+		renderer.submit(state, pose, new Collector(sink), new CameraRenderState());
+		//?} else
+		//renderer.render(state, pose, sink, LIGHT);
+	}
+	//?} else {
+	/*private static <E extends Entity> void draw(EntityRenderer<? super E> r, E e, PoseStack pose, Sink sink) {
+		((EntityRenderer<E>) r).render(e, 0F, 0F, pose, sink, LIGHT);
+	}
+	*///?}
+
+	/**
 	 * A sprite a look used that no resource pack has a file for, such as an armor trim's, which the game colors in
 	 * memory: its image as a PNG, or null. On the client thread.
 	 */
 	static byte @Nullable [] png(Identifier sprite) {
+		//? if >=26.3 {
+		if (Paletted.IDS.containsKey(sprite)) return Paletted.png(sprite);
+		//?}
 		Identifier at = Atlases.OF.get(sprite);
 		if (at == null || !(Minecraft.getInstance().getTextureManager().getTexture(at) instanceof TextureAtlas atlas)) return null;
 		TextureAtlasSprite s = ((TextureAtlasAccessor) atlas).litweb$sprites().get(sprite);
@@ -175,6 +253,17 @@ final class Recorder {
 			return key;
 		}
 
+		private final Map<String, Optional<String>> entities = new HashMap<>();
+
+		/** The key of the entity's look, or null without a world to build it in or if it draws nothing. */
+		@Nullable String entity(CompoundTag saved) {
+			Level level = Minecraft.getInstance().level;
+			if (level == null) return null;
+			CompoundTag same = saved.copy();
+			for (String k : List.of("Pos", "UUID", "Motion", "Rotation", "TileX", "TileY", "TileZ", "block_pos", "facing")) same.remove(k);
+			return entities.computeIfAbsent(same.toString(), k -> Optional.ofNullable(add(Recorder.json(Recorder.entity(saved, level))))).orElse(null);
+		}
+
 		private @Nullable String add(JsonArray quads) {
 			if (quads.isEmpty()) return null;
 			String key;
@@ -216,8 +305,13 @@ final class Recorder {
 		//? if <26.2
 		//@Override
 		public VertexConsumer getBuffer(RenderType type) {
-			if (!captures.isEmpty() && captures.getLast().type == type) return captures.getLast();
-			Capture c = new Capture(type);
+			return getBuffer(type, null);
+		}
+
+		/** A buffer whose UVs are within `texture` rather than within the render type's. */
+		VertexConsumer getBuffer(RenderType type, @Nullable Identifier texture) {
+			if (!captures.isEmpty() && captures.getLast().type == type && Objects.equals(captures.getLast().texture, texture)) return captures.getLast();
+			Capture c = new Capture(type, texture);
 			captures.add(c);
 			return c;
 		}
@@ -233,12 +327,14 @@ final class Recorder {
 	private static final class Capture implements VertexConsumer {
 		private static final int N = 8;
 		private final RenderType type;
+		private final @Nullable Identifier texture;
 		private float[] v = new float[N * 64];
 		private int[] c = new int[2 * 64];
 		private int n;
 
-		Capture(RenderType type) {
+		Capture(RenderType type, @Nullable Identifier texture) {
 			this.type = type;
+			this.texture = texture;
 		}
 
 		void quads(List<Quad> out) {
@@ -249,7 +345,8 @@ final class Recorder {
 				float[] xyzuv = new float[20];
 				for (int k = 0; k < 4; k++) System.arraycopy(v, q + k * N, xyzuv, k * 5, 5);
 				Identifier texture;
-				if (t instanceof TextureAtlas atlas) {
+				if (this.texture != null) texture = this.texture;
+				else if (t instanceof TextureAtlas atlas) {
 					TextureAtlasSprite s = Atlases.sprite(atlas, (xyzuv[3] + xyzuv[8] + xyzuv[13] + xyzuv[18]) / 4, (xyzuv[4] + xyzuv[9] + xyzuv[14] + xyzuv[19]) / 4);
 					if (s == null) continue;
 					float du = s.getU1() - s.getU0(), dv = s.getV1() - s.getV0();
@@ -265,7 +362,7 @@ final class Recorder {
 					texture = look.texture().withPath(path.substring("textures/".length(), path.length() - ".png".length()));
 				}
 				int at = q / N * 2;
-				boolean bright = c[at + 1] != LIGHT;
+				boolean bright = c[at + 1] == FULL_BRIGHT;
 				int color = c[at];
 				out.add(new Quad(texture, xyzuv, new float[] {v[q + 5], v[q + 6], v[q + 7]}, color,
 					bright && !look.emissive() ? new Look(look.texture(), look.layer(), true, look.cull()) : look));
@@ -389,6 +486,71 @@ final class Recorder {
 		}
 	}
 
+	//? if >=26.3 {
+	/**
+	 * 26.3 colors armor trims from a base texture and a palette into textures it builds on the GPU. A look names such
+	 * a texture "litescape:paletted/<n>", and png() colors it again the same way. The game's names, read reflectively.
+	 */
+	private static final class Paletted {
+		static final Map<Identifier, Identifier[]> IDS = new ConcurrentHashMap<>();
+
+		static @Nullable Identifier of(PalettedTextureManager.Handle handle) {
+			try {
+				for (var e : ((Map<?, ?>) field("handles").get(manager())).entrySet()) {
+					if (e.getValue() != handle) continue;
+					Identifier base = (Identifier) call(e.getKey(), "baseTexture"), palette = (Identifier) call(e.getKey(), "paletteId");
+					Identifier id = Identifier.fromNamespaceAndPath("litescape", "paletted/" + Integer.toHexString(Objects.hash(base, palette)));
+					IDS.put(id, new Identifier[] {base, palette});
+					return id;
+				}
+			} catch (ReflectiveOperationException | ClassCastException e) {
+				// another layout than 26.3's: the trim is left out
+			}
+			return null;
+		}
+
+		@SuppressWarnings("unchecked")
+		static byte @Nullable [] png(Identifier id) {
+			Identifier[] at = IDS.get(id);
+			try {
+				var bases = (com.google.common.cache.LoadingCache<Identifier, Optional<?>>) field("baseTextureCache").get(manager());
+				Object base = bases.getUnchecked(at[0]).orElse(null);
+				if (base == null) return null;
+				Object meta = call(base, "paletteMetadata");
+				IntUnaryOperator mapping = meta == null ? x -> x
+					: (IntUnaryOperator) ((BiFunction<Identifier, Identifier, ?>) field("paletteMappings").get(manager())).apply((Identifier) call(meta, "basePalette"), at[1]);
+				try (NativeImage image = ((NativeImage) call(base, "image")).mappedCopy(mapping)) {
+					Path tmp = Files.createTempFile("litweb", ".png");
+					try {
+						image.writeToFile(tmp);
+						return Files.readAllBytes(tmp);
+					} finally {
+						Files.delete(tmp);
+					}
+				}
+			} catch (ReflectiveOperationException | ClassCastException | IOException e) {
+				return null;
+			}
+		}
+
+		private static PalettedTextureManager manager() {
+			return Minecraft.getInstance().getPalettedTextureManager();
+		}
+
+		private static java.lang.reflect.Field field(String name) throws NoSuchFieldException {
+			java.lang.reflect.Field f = PalettedTextureManager.class.getDeclaredField(name);
+			f.setAccessible(true);
+			return f;
+		}
+
+		private static @Nullable Object call(Object o, String method) throws ReflectiveOperationException {
+			java.lang.reflect.Method m = o.getClass().getDeclaredMethod(method);
+			m.setAccessible(true);
+			return m.invoke(o);
+		}
+	}
+	//?}
+
 	//? if >=1.21.9 {
 	/**
 	 * Draws what renderers submit into the sink as the game's feature renderers would. Text, shadows, outlines and
@@ -403,9 +565,10 @@ final class Recorder {
 		//? if >=26.3 {
 		@Override
 		public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light, int overlay, int tint, @Nullable UvMapping uv, int outline) {
-			VertexConsumer buffer = sink.getBuffer(type);
+			Identifier paletted = uv instanceof PalettedTextureManager.Handle h ? Paletted.of(h) : null;
+			VertexConsumer buffer = paletted != null ? sink.getBuffer(type, paletted) : sink.getBuffer(type);
 			model.setupAnim(state);
-			model.renderToBuffer(pose, uv == null ? buffer : uv.wrap(buffer), light, overlay, tint);
+			model.renderToBuffer(pose, uv == null || paletted != null ? buffer : uv.wrap(buffer), light, overlay, tint);
 		}
 
 		@Override

@@ -462,6 +462,34 @@ test('reads the entities to count from all three formats, as ids only', () => {
   );
 });
 
+test("an entity's kind names the block table's look for it, with the flags that change it", () => {
+  const region = {
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }],
+    BlockStates: pack([0], 2),
+    Entities: [
+      { id: 'minecraft:armor_stand', Health: 20, Small: 1, ShowArms: 1, NoBasePlate: 0, CustomName: '"Kestrel"' },
+      { id: 'minecraft:end_crystal', ShowBottom: 0 },
+      { id: 'minecraft:end_crystal' },
+      { id: 'minecraft:chest_boat', Type: 'spruce' },
+      { id: 'minecraft:hopper_minecart' },
+      { id: 'minecraft:item_frame' },
+    ],
+  };
+  assert.deepEqual(
+    readLitematic(nbt({ Regions: { a: region } })).entities.map((e) => e.kind),
+    [
+      'minecraft:armor_stand small arms',
+      'minecraft:end_crystal nobase',
+      'minecraft:end_crystal',
+      'minecraft:spruce_chest_boat',
+      'minecraft:hopper_minecart',
+      undefined,
+    ],
+  );
+});
+
 test('entities keep where they stand, from the block data corner, and which way they face', () => {
   const frame = { id: 'minecraft:item_frame', Pos: dbl(0.5, 0.5, 0.25), Facing: 3, ItemRotation: 3 };
   const painting = {
@@ -483,8 +511,14 @@ test('entities keep where they stand, from the block data corner, and which way 
   const s = readLitematic(nbt({ Regions: { a: region(-2, []), b: region(1, [frame, painting, stand]) } }));
   assert.deepEqual(s.entities, [
     { id: 'minecraft:item_frame', pos: [3.5, 0.5, 0.25], face: 3, rot: 3 },
-    { id: 'minecraft:painting', pos: [3.5, 0.5, 0.5], face: 4, variant: 'minecraft:kebab' },
-    { id: 'minecraft:armor_stand', pos: [3.5, 0, 0.5], yaw: 90 },
+    {
+      id: 'minecraft:painting',
+      pos: [3.5, 0.5, 0.5],
+      face: 4,
+      variant: 'minecraft:kebab',
+      kind: 'minecraft:painting minecraft:kebab',
+    },
+    { id: 'minecraft:armor_stand', pos: [3.5, 0, 0.5], yaw: 90, kind: 'minecraft:armor_stand' },
   ]);
   const blocks = { Palette: { 'minecraft:air': 0 }, Data: varints([0]) };
   const v3 = { Version: 3, Width: short(1), Height: short(1), Length: short(1), Blocks: blocks };
@@ -506,7 +540,9 @@ test('entities keep where they stand, from the block data corner, and which way 
   );
   assert.deepEqual(old.entities[0].pos, [0.5, 0.5, 0.25]);
   const nbtFile = parse(structure({ entities: [{ pos: dbl(2.5, 1, 0.5), nbt: stand }] }));
-  assert.deepEqual(nbtFile.entities, [{ id: 'minecraft:armor_stand', pos: [2.5, 1, 0.5], yaw: 90 }]);
+  assert.deepEqual(nbtFile.entities, [
+    { id: 'minecraft:armor_stand', pos: [2.5, 1, 0.5], yaw: 90, kind: 'minecraft:armor_stand' },
+  ]);
 });
 
 test('block entities keep their place in all three formats, and a chest keeps none of its items', () => {
