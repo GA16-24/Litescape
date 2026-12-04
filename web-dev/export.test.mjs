@@ -205,6 +205,18 @@ test('captured surroundings stay out: the export is the build alone', async () =
   for (const id of landOnly) assert.ok(!JSON.stringify(data).includes(id), `the export names ${id}`);
 });
 
+test("item frames keep their model, its textures and their item's rotation", async () => {
+  const { frames } = fixture('view-sorter.json');
+  const [frame, painting] = view.entities;
+  const { data } = await exportOf({ view: { ...view, frames, entities: [{ ...frame, rot: 2 }, painting] } });
+  assert.deepEqual(data.view.frames, frames);
+  assert.equal(data.view.entities[0].rot, 2);
+  for (const sprite of ['minecraft:block/item_frame', 'minecraft:block/birch_planks'])
+    assert.ok(data.tex[sprite], sprite);
+  const unframed = await exportOf({ view: { ...view, frames, entities: [painting] } });
+  assert.equal(unframed.data.view.frames, undefined, 'a build without item frames carries no frame models');
+});
+
 test('world coordinates and notes go in only when the player turns them on', async () => {
   const { data } = await exportOf({ coords: true, notes: 'Hopper line first.' });
   assert.deepEqual(data.view.origin, [100031, -63, -199999]);

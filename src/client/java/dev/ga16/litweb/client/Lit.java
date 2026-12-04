@@ -226,6 +226,8 @@ final class Lit {
 					: id.equals("minecraft:painting") ? Direction.from2DDataValue(byteOf(tag, "facing")) : null;
 				if (face != null) e.addProperty("face", r.rotation.rotate(r.mirrorSub.mirror(r.mirrorMain.mirror(face))).get3DDataValue());
 				else e.addProperty("yaw", Math.round(yaw(floatAt(tag, "Rotation"), r)));
+				int rot = byteOf(tag, "ItemRotation") & 7;
+				if (id.endsWith("item_frame") && rot != 0) e.addProperty("rot", rot);
 				if (face != null && id.equals("minecraft:painting")) art(e, stringOf(tag, "variant"), registries);
 				BuiltInRegistries.ITEM.getOptional(key).ifPresent(item -> iconOf(icons, new ItemStack(item)));
 				JsonArray items = new JsonArray();

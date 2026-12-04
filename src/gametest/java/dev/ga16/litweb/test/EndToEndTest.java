@@ -322,9 +322,9 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "23";
+				String entities = "24";
 				//?} else {
-				/*String entities = "27"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "28"; // before 26.2, each half of a bed has a block entity too
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -467,9 +467,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			//? if >=26.3 {
 			// The desktop app draws schematic files from the block table the mod saves from the menus.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
-			// A table from an older build lacks "paintings"; wait for this build's to replace it.
+			// A table from an older build lacks "frames"; wait for this build's to replace it.
 			JsonObject saved = null;
-			for (int i = 0; i < 60 && (saved == null || !saved.has("paintings")); i++, ctx.waitTicks(20)) {
+			for (int i = 0; i < 60 && (saved == null || !saved.has("frames")); i++, ctx.waitTicks(20)) {
 				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("states.json.gz")))) {
 					saved = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
 				} catch (IOException e) {
@@ -488,6 +488,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
 			String kebab = saved.has("paintings") ? saved.getAsJsonObject("paintings").get("minecraft:kebab").toString() : null;
 			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab) && Files.exists(table.resolve("tex/minecraft/painting/kebab.png")), "block table has painting art: " + kebab);
+			checkFrames(saved.getAsJsonObject("frames"));
+			check(Files.exists(table.resolve("tex/minecraft/block/glow_item_frame.png")), "block table has the frames' textures");
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
@@ -913,6 +915,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 13 -60 19 redstone_block", "setblock 14 -60 19 comparator[facing=west]",
 			"fill 15 -60 19 17 -60 19 redstone_wire", "setblock 17 -60 18 redstone_wire",
 			"setblock 18 -60 19 redstone_ore[lit=true]", "setblock 19 -60 19 target", "setblock 20 -60 19 lever[face=floor,facing=east,powered=true]",
+			// A chest and a stone block for item frames to hang on.
+			"setblock 15 -60 17 chest[facing=south]", "setblock 17 -59 17 stone",
 		};
 		for (String c : cmds) s.runCommand(c);
 		//? if >=1.21.5 {
@@ -960,6 +964,14 @@ public class EndToEndTest implements FabricClientGameTest {
 		// Entities the materials list counts; the armor stand's name must never reach the page.
 		s.runCommand("summon item_frame 12 -59 7 {Facing:3b,Item:{id:\"minecraft:diamond\",count:1}}");
 		s.runCommand("summon item_frame 13 -59 7 {Facing:3b}");
+		// Item frames on a chest and on every side of a stone block: a glow frame, an empty one, a map, items turned.
+		s.runCommand("summon item_frame 15 -60 18 {Facing:3b,Item:{id:\"minecraft:iron_ingot\",count:1}}");
+		s.runCommand("summon item_frame 17 -59 16 {Facing:2b,Item:{id:\"minecraft:diamond\",count:1}}");
+		s.runCommand("summon glow_item_frame 17 -59 18 {Facing:3b,ItemRotation:1b,Item:{id:\"minecraft:gold_ingot\",count:1}}");
+		s.runCommand("summon item_frame 16 -59 17 {Facing:4b}");
+		s.runCommand("summon item_frame 18 -59 17 {Facing:5b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}");
+		s.runCommand("summon item_frame 17 -58 17 {Facing:1b,ItemRotation:3b,Item:{id:\"minecraft:redstone\",count:1}}");
+		s.runCommand("summon item_frame 17 -60 17 {Facing:0b,ItemRotation:6b,Item:{id:\"minecraft:emerald\",count:1}}");
 		s.runCommand("summon painting 13 -59 12 {facing:1b,variant:\"minecraft:kebab\"}");
 		s.runCommand("summon chest_minecart 16 -60 10");
 		//? if >=1.21.5 {
@@ -975,12 +987,20 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (JsonElement e : view.getAsJsonArray("entities")) {
 			JsonObject o = e.getAsJsonObject().deepCopy();
 			byId.put(o.get("id").getAsString(), e.getAsJsonObject());
-			for (String k : List.of("pos", "face", "yaw", "art")) o.remove(k);
+			for (String k : List.of("pos", "face", "yaw", "art", "rot")) o.remove(k);
 			ids.add(o.toString());
 		}
 		Collections.sort(ids);
-		check(ids.equals(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
-			"{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:diamond\",1]]}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}")), "entities in the view: " + ids);
+		List<String> want = new ArrayList<>(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
+			"{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}",
+			"{\"id\":\"minecraft:glow_item_frame\",\"items\":[[\"minecraft:gold_ingot\",1]]}"));
+		for (String item : List.of("diamond", "diamond", "iron_ingot", "filled_map", "redstone", "emerald"))
+			want.add("{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:" + item + "\",1]]}");
+		Collections.sort(want);
+		check(ids.equals(want), "entities in the view: " + ids);
+		String all = view.get("entities").toString();
+		check(all.contains("\"face\":1,\"rot\":3") && all.contains("\"face\":3,\"rot\":1") && all.contains("\"face\":0,\"rot\":6"), "item frames keep their items' rotation: " + all);
+		checkFrames(view.getAsJsonObject("frames"));
 		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
 			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
 		check(!view.toString().contains("Kestrel"), "an entity's name stays out of the view");
@@ -992,6 +1012,27 @@ public class EndToEndTest implements FabricClientGameTest {
 		boolean frame = false;
 		for (JsonElement e : view.getAsJsonArray("entities")) frame |= e.toString().contains("\"pos\":[42.5,-58.5,7.031],\"face\":3");
 		check(frame, "item frame placed: " + view.get("entities"));
+	}
+
+	/** The game's four item frame models: 1/16 deep against the wall (z = 1 in the model), the map's a whole block wide. */
+	private static void checkFrames(JsonObject frames) {
+		check(frames != null && frames.size() == 4, "item frame models: " + frames);
+		for (var kind : frames.entrySet()) {
+			float minX = 1, maxX = 0, minZ = 1, maxZ = 0;
+			for (JsonElement q : kind.getValue().getAsJsonArray()) {
+				String sprite = q.getAsJsonArray().get(0).getAsString();
+				check(sprite.equals("minecraft:block/birch_planks") || sprite.equals("minecraft:block/" + kind.getKey().replace("minecraft:", "").replace("_map", "")), kind.getKey() + " sprite " + sprite);
+				for (int v = 0; v < 4; v++) {
+					float x = q.getAsJsonArray().get(5 + v * 5).getAsFloat(), z = q.getAsJsonArray().get(7 + v * 5).getAsFloat();
+					minX = Math.min(minX, x);
+					maxX = Math.max(maxX, x);
+					minZ = Math.min(minZ, z);
+					maxZ = Math.max(maxZ, z);
+				}
+			}
+			float wide = kind.getKey().endsWith("_map") ? 1 : 0.75f;
+			check(Math.abs(maxX - minX - wide) < 1e-3 && Math.abs(minZ - 0.9375f) < 1e-3 && Math.abs(maxZ - 1) < 1e-3, kind.getKey() + " is " + (maxX - minX) + " wide, z " + minZ + ".." + maxZ);
+		}
 	}
 
 	private static boolean spawn(JsonObject view, String block, String flag) {
@@ -1037,6 +1078,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			if (icon != null && !icon.getAsString().isEmpty()) textures.add(icon.getAsString());
 		}
 		if (view.has("entities")) for (JsonElement e : view.getAsJsonArray("entities")) if (e.getAsJsonObject().has("art")) textures.add(e.getAsJsonObject().getAsJsonArray("art").get(0).getAsString());
+		if (view.has("frames")) for (var f : view.getAsJsonObject("frames").entrySet())
+			for (JsonElement q : f.getValue().getAsJsonArray()) textures.add(q.getAsJsonArray().get(0).getAsString());
 	}
 
 	private String save(String name, String body) throws IOException {

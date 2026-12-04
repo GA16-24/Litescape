@@ -494,6 +494,8 @@ final class WebServer {
 			BlockPos center = new BlockPos(fv.x0 + fv.sx / 2, fv.y0 + fv.sy / 2, fv.z0 + fv.sz / 2);
 			String sd = fspawnDim != null || mc.level == null ? fspawnDim : mc.level.dimension().identifier().toString();
 			new Models(mc.level, center, Models.SpawnRule.of(mc.level, sd)).export(fv.palette, out);
+			JsonObject icons = out.getAsJsonObject("icons");
+			if (icons != null && (icons.has("minecraft:item_frame") || icons.has("minecraft:glow_item_frame"))) out.add("frames", Models.frames());
 			// The player's chunks only hold this world's biomes, so a view from another dimension or server gets none.
 			if (mc.level != null && (fdim == null || fdim.equals(mc.level.dimension().identifier().toString())))
 				out.add("biomes", biomes(mc.level, fv.x0 + in[0], fv.y0 + in[1], fv.z0 + in[2], in[3], in[4], in[5]));

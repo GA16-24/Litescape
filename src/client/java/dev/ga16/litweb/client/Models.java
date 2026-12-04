@@ -1,6 +1,7 @@
 package dev.ga16.litweb.client;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import java.io.IOException;
@@ -34,6 +35,13 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockStateModel;
 *///?} elif <1.21.5 {
 /*import net.minecraft.client.resources.model.BakedModel;
+*///?}
+//? if >=1.21.5 {
+import net.minecraft.client.resources.model.BlockStateDefinitions;
+//?} elif >=1.21.2 {
+/*import net.minecraft.client.resources.model.BlockStateModelLoader;
+*///?} else {
+/*import net.minecraft.client.resources.model.ModelResourceLocation;
 *///?}
 //? if >=1.21.6 <26.1 {
 /*import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -177,26 +185,15 @@ final class Models {
 		JsonArray quads = new JsonArray();
 		//? if >=26.1 {
 		BlockStateModel model = mc.getModelManager().getBlockStateModelSet().get(state);
-		List<BlockStateModelPart> parts = new ArrayList<>();
 		TextureAtlasSprite particle = model.particleMaterial().sprite();
 		//?} elif >=1.21.5 {
 		/*BlockStateModel model = mc.getBlockRenderer().getBlockModel(state);
-		List<BlockModelPart> parts = new ArrayList<>();
 		TextureAtlasSprite particle = model.particleIcon();
-		*///?}
-		//? if >=1.21.5 {
-		model.collectParts(RandomSource.create(42L), parts);
-		for (var part : parts) {
-			for (Direction d : Direction.values()) for (BakedQuad q : part.getQuads(d)) quads.add(quad(state, q, d));
-			for (BakedQuad q : part.getQuads(null)) quads.add(quad(state, q, null));
-		}
-		//?} else {
+		*///?} else {
 		/*BakedModel model = mc.getBlockRenderer().getBlockModel(state);
 		TextureAtlasSprite particle = model.getParticleIcon();
-		// The same seed for every face, so a model with random variants shows one of them on all sides.
-		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
-		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
 		*///?}
+		modelQuads(state, model, quads);
 		// Where each part's quads sit, [[first, count], ...] by part number (each part's quads together), for layers drawn over them.
 		List<int[]> sections = new ArrayList<>();
 		for (Special.Quad q : Special.quads(state, quads.isEmpty())) {
@@ -240,6 +237,58 @@ final class Models {
 			o.add("f", f);
 		}
 		return o;
+	}
+
+	//? if >=26.1 {
+	private void modelQuads(BlockState state, BlockStateModel model, JsonArray quads) {
+		List<BlockStateModelPart> parts = new ArrayList<>();
+	//?} elif >=1.21.5 {
+	/*private void modelQuads(BlockState state, BlockStateModel model, JsonArray quads) {
+		List<BlockModelPart> parts = new ArrayList<>();
+	*///?}
+	//? if >=1.21.5 {
+		model.collectParts(RandomSource.create(42L), parts);
+		for (var part : parts) {
+			for (Direction d : Direction.values()) for (BakedQuad q : part.getQuads(d)) quads.add(quad(state, q, d));
+			for (BakedQuad q : part.getQuads(null)) quads.add(quad(state, q, null));
+		}
+	}
+	//?} else {
+	/*private void modelQuads(BlockState state, BakedModel model, JsonArray quads) {
+		// The same seed for every face, so a model with random variants shows one of them on all sides.
+		for (Direction d : Direction.values()) for (BakedQuad q : model.getQuads(state, d, RandomSource.create(42L))) quads.add(quad(state, q, d));
+		for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42L))) quads.add(quad(state, q, null));
+	}
+	*///?}
+
+	/**
+	 * The game's item frame models by entity id, with "_map" for one holding a map, in the palette's quad format but
+	 * naming each quad's sprite instead of indexing "tex": the viewer draws them with the entities, not the blocks.
+	 */
+	static JsonObject frames() {
+		Models m = new Models(null, BlockPos.ZERO, SpawnRule.of(null, null));
+		JsonObject out = new JsonObject();
+		for (boolean glow : new boolean[] {false, true})
+			for (boolean map : new boolean[] {false, true}) {
+				JsonArray quads = new JsonArray();
+				//? if >=26.1 {
+				BlockState fake = BlockStateDefinitions.getItemFrameFakeState(glow, map);
+				m.modelQuads(fake, m.mc.getModelManager().getBlockStateModelSet().get(fake), quads);
+				//?} elif >=1.21.5 {
+				/*BlockState fake = BlockStateDefinitions.getItemFrameFakeState(glow, map);
+				m.modelQuads(fake, m.mc.getBlockRenderer().getBlockModel(fake), quads);
+				*///?} elif >=1.21.2 {
+				/*var at = glow ? map ? BlockStateModelLoader.GLOW_MAP_FRAME_LOCATION : BlockStateModelLoader.GLOW_FRAME_LOCATION
+					: map ? BlockStateModelLoader.MAP_FRAME_LOCATION : BlockStateModelLoader.FRAME_LOCATION;
+				m.modelQuads(Blocks.AIR.defaultBlockState(), m.mc.getModelManager().getModel(at), quads);
+				*///?} else {
+				/*var at = ModelResourceLocation.vanilla(glow ? "glow_item_frame" : "item_frame", "map=" + map);
+				m.modelQuads(Blocks.AIR.defaultBlockState(), m.mc.getModelManager().getModel(at), quads);
+				*///?}
+				for (JsonElement q : quads) q.getAsJsonArray().set(0, m.tex.get(q.getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id"));
+				out.add("minecraft:" + (glow ? "glow_item_frame" : "item_frame") + (map ? "_map" : ""), quads);
+			}
+		return out;
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})

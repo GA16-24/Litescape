@@ -108,7 +108,7 @@ export function exportView(view, { name = '', coords = false } = {}) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const entities = (view.entities || [])
     .filter((e) => typeof e.id === 'string')
-    .map(({ id, items, pos, face, yaw, art }) => ({
+    .map(({ id, items, pos, face, rot, yaw, art }) => ({
       id,
       ...(items && {
         items: items.filter(([i, n]) => typeof i === 'string' && Number.isInteger(n)).map(([i, n]) => [i, n]),
@@ -116,19 +116,21 @@ export function exportView(view, { name = '', coords = false } = {}) {
       ...(pos?.length === 3 &&
         pos.every(num) && { pos: pos.map((v, k) => Math.round((v - origin[k] + at[k]) * 1000) / 1000) }),
       ...(Number.isInteger(face) && { face }),
+      ...(Number.isInteger(rot) && { rot }),
       ...(num(yaw) && { yaw }),
       ...(typeof art?.[0] === 'string' && num(art[1]) && num(art[2]) && { art: [art[0], art[1], art[2]] }),
     }));
   const icons = {};
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
     if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];
-  if (entities.length) Object.assign(out, { entities, icons });
+  const framed = view.frames && entities.some((e) => e.id.endsWith('item_frame'));
+  if (entities.length) Object.assign(out, { entities, icons, ...(framed && { frames: view.frames }) });
   for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }
 
 /** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its paintings' art and its banners' patterns. */
+ * entities and recipes, its paintings' art, its item frames and its banners' patterns. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -139,6 +141,7 @@ export function texturesOf(view) {
   for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
   for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
   for (const e of view.entities || []) ids.add(e.art?.[0]);
+  for (const quads of Object.values(view.frames || {})) for (const [sprite] of quads) ids.add(sprite);
   for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
   ids.delete(undefined);
   ids.delete('');

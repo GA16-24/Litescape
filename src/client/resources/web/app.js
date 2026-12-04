@@ -564,6 +564,7 @@ function showEntities(y0, y1, order) {
   };
   entityMeshes = entityGroup(hidden ? [] : d.entities || [], d.origin, {
     icons: d.icons,
+    frames: d.frames,
     texture: spriteTexture,
     keep,
   });
