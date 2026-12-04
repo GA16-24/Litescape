@@ -110,6 +110,9 @@ final class Recorder {
 
 	/** The light passed in. A quad with block light was made bright by its renderer or model, as an emissive face is. */
 	private static final int LIGHT = 0;
+	/** Saved data an entity's look doesn't show, or that names a player or what they typed, which looks never carry. */
+	private static final List<String> UNDRAWN = List.of("UUID", "CustomName", "CustomNameVisible", "Passengers", "leash", "Leash", "Fire", "HasVisualFire",
+		"Glowing", "Motion", "Rotation", "beam_target", "BeamTarget", "Pos", "Items");
 	/** Where entities are built: far above any world, so a minecart finds no rail under it and a painting no lamp. */
 	private static final double AWAY = 30000;
 
@@ -152,8 +155,7 @@ final class Recorder {
 
 	private static List<Quad> recorded(CompoundTag saved, Level level) {
 		CompoundTag t = saved.copy();
-		for (String k : List.of("UUID", "CustomName", "CustomNameVisible", "Passengers", "leash", "Leash", "Fire", "HasVisualFire", "Glowing", "Motion", "Rotation", "beam_target", "BeamTarget", "Pos", "Items"))
-			t.remove(k);
+		for (String k : UNDRAWN) t.remove(k);
 		if (t.contains("facing")) t.putByte("facing", (byte) Direction.SOUTH.get2DDataValue());
 		if (t.contains("block_pos")) t.put("block_pos", new IntArrayTag(new int[3])); // a painting's block, next to Pos
 		for (String k : List.of("TileX", "TileY", "TileZ")) if (t.contains(k)) t.putInt(k, 0);
@@ -272,7 +274,8 @@ final class Recorder {
 			Level level = Minecraft.getInstance().level;
 			if (level == null) return null;
 			CompoundTag same = saved.copy();
-			for (String k : List.of("Pos", "UUID", "Motion", "Rotation", "TileX", "TileY", "TileZ", "block_pos", "facing", "Items")) same.remove(k);
+			for (String k : UNDRAWN) same.remove(k);
+			for (String k : List.of("TileX", "TileY", "TileZ", "block_pos", "facing")) same.remove(k);
 			return entities.computeIfAbsent(same.toString(), k -> Optional.ofNullable(add(Recorder.json(Recorder.entity(saved, level))))).orElse(null);
 		}
 

@@ -367,6 +367,7 @@ async function buildAtlas(tex) {
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const rects = new Float32Array(tex.length * 4);
+  const whole = new Float32Array(tex.length * 4); // each slot stretched to its whole image, which looks' UVs are within
   tex.forEach((t, i) => {
     const [x, y] = at.pos[i];
     const img = imgs[i];
@@ -380,8 +381,12 @@ async function buildAtlas(tex) {
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
     rects.set([x / c.width, y / c.height, (x + t.w) / c.width, (y + t.h) / c.height], i * 4);
+    whole.set(
+      [x / c.width, y / c.height, (x + (img?.width ?? t.w)) / c.width, (y + (img?.height ?? t.h)) / c.height],
+      i * 4,
+    );
   });
-  return { canvas: c, rects };
+  return { canvas: c, rects, whole };
 }
 
 function b64(s) {
@@ -733,7 +738,7 @@ function prepare(data, atlas, refit) {
     box: true,
   }));
   data.atlas = atlas;
-  data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.rects.subarray(i * 4, i * 4 + 4)]]));
+  data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.whole.subarray(i * 4, i * 4 + 4)]]));
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';

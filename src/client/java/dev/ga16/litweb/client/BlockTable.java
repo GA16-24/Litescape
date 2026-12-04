@@ -126,8 +126,11 @@ final class BlockTable {
 		next = -1;
 		writing = true;
 		Util.ioPool().execute(() -> {
-			write(mc, key, done);
-			writing = false;
+			try {
+				write(mc, key, done);
+			} finally {
+				writing = false;
+			}
 		});
 	}
 
@@ -187,8 +190,11 @@ final class BlockTable {
 		table.add("entities", looks);
 		writing = true;
 		Util.ioPool().execute(() -> {
-			writeEntities(mc, key, table, pngs);
-			writing = false;
+			try {
+				writeEntities(mc, key, table, pngs);
+			} finally {
+				writing = false;
+			}
 		});
 	}
 
@@ -204,6 +210,7 @@ final class BlockTable {
 					Files.write(file, pngs.get(sprite));
 					continue;
 				}
+				if (Files.exists(file)) continue; // saved with the table, from the packs the menus had
 				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));
 				if (res.isEmpty()) continue;
 				try (InputStream in = res.get().open(); OutputStream o = Files.newOutputStream(file)) {
