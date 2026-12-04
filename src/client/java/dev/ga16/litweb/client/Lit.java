@@ -47,7 +47,9 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -177,23 +179,28 @@ final class Lit {
 		return v;
 	}
 
-	/** "contents", "entities", "icons": the sprite of each item id the entities name; "signs" and "layers" if any. */
+	/**
+	 * "contents", "entities", "icons": the sprite of each item id the entities name; "signs", "layers" and "looks" (the
+	 * meshes the game draws for what frames hold, Recorder.json's quads by key) if any.
+	 */
 	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();
 		JsonObject icons = new JsonObject(), signs = new JsonObject(), layers = new JsonObject();
+		Recorder.Looks looks = new Recorder.Looks();
 		out.add("contents", contents(sp, registries, signs, layers));
-		out.add("entities", entities(sp, registries, icons));
+		out.add("entities", entities(sp, registries, icons, looks));
 		out.add("icons", icons);
+		if (!looks.json().isEmpty()) out.add("looks", looks.json());
 		if (!signs.isEmpty()) out.add("signs", signs);
 		if (!layers.isEmpty()) out.add("layers", layers);
 		return out;
 	}
 
 	/**
-	 * Entities that aren't mobs or dropped items, as {id, pos, face or yaw, art for paintings, items: [[item id, count]]}.
-	 * Only these: entity NBT can hold names players typed and UUIDs, which the page, shares and exports must never get.
+	 * Entities but mobs and dropped items, as {id, pos, face or yaw, art, items: [[item id, count]], held: a frame item's look}.
+	 * Only these, and looks are geometry only: entity NBT can hold names players typed and UUIDs, which views must never get.
 	 */
-	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons) {
+	private static JsonArray entities(SchematicPlacement sp, HolderLookup.Provider registries, JsonObject icons, Recorder.Looks looks) {
 		JsonArray out = new JsonArray();
 		var ops = registries.createSerializationContext(NbtOps.INSTANCE);
 		for (Region r : regions(sp)) {
@@ -237,6 +244,10 @@ final class Lit {
 					JsonArray item = new JsonArray();
 					item.add(iconOf(icons, stack));
 					item.add(stack.getCount());
+					if (items.isEmpty() && id.endsWith("item_frame") && !stack.is(Items.FILLED_MAP)) {
+						String look = looks.item(stack, ItemDisplayContext.FIXED);
+						if (look != null) e.addProperty("held", look);
+					}
 					items.add(item);
 				}
 				if (!items.isEmpty()) e.add("items", items);

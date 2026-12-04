@@ -1,6 +1,6 @@
-// A view's entities: item frames in the game's own frame models with a flat icon of their item, and cheap shapes for
-// paintings, armor stands and a small marker for anything else. Each shape and texture is one InstancedMesh, so a hall
-// of 500 frames holding the same item takes three draw calls.
+// A view's entities: item frames in the game's own frame models holding the item as the game draws it (a flat icon if
+// it wasn't recorded), and cheap shapes for paintings, armor stands and a small marker for anything else. Each shape
+// and texture is one InstancedMesh, so a hall of 500 frames holding the same item takes a few draw calls.
 import * as THREE from './vendor/three.module.min.js';
 
 // Minecraft's 3D direction order: down, up, north, south, west, east.
@@ -53,28 +53,26 @@ function frameTurn(face) {
 }
 
 /**
- * One sprite's quads of a frame model (the view's "frames": [sprite, cull, tint, layer, shade, 4 × (x, y, z, u, v)])
- * turned to face `face` around the block centre, shaded by the way each face ends up looking, as mesher.js shades.
+ * Quads ([texture, flags, tint, layer, shade, 4 × (x, y, z, u, v)]) moved by `matrix` into one geometry, shaded by the
+ * way each face ends up looking, as mesher.js shades. `uvOf(q, k)` gives vertex k's texture coordinates.
  */
-function frameGeometry(quads, face) {
-  const turn = frameTurn(face);
+function bakedGeometry(quads, matrix, uvOf, glows = () => false) {
   const pos = [],
     uv = [],
     col = [],
     idx = [];
   for (const q of quads) {
-    const v = [0, 1, 2, 3].map((k) =>
-      new THREE.Vector3(q[5 + k * 5], q[6 + k * 5], q[7 + k * 5]).subScalar(0.5).applyMatrix4(turn),
-    );
+    const v = [0, 1, 2, 3].map((k) => new THREE.Vector3(q[5 + k * 5], q[6 + k * 5], q[7 + k * 5]).applyMatrix4(matrix));
     const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
     const [x, y, z] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
     const looks = y >= x && y >= z ? (n.y < 0 ? 0 : 1) : z >= x ? (n.z < 0 ? 2 : 3) : n.x < 0 ? 4 : 5;
-    const s = SHADE[looks] ** 2.2;
+    const s = glows(q) ? 1 : SHADE[looks];
+    const tint = q[2] >= 0 ? [(q[2] >> 16) & 255, (q[2] >> 8) & 255, q[2] & 255].map((c) => c / 255) : [1, 1, 1];
     const base = pos.length / 3;
     v.forEach((p, k) => {
       pos.push(p.x, p.y, p.z);
-      uv.push(q[8 + k * 5], 1 - q[9 + k * 5]);
-      col.push(s, s, s);
+      uv.push(...uvOf(q, k));
+      col.push(...tint.map((c) => (c * s) ** 2.2));
     });
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -87,6 +85,12 @@ function frameGeometry(quads, face) {
   return g;
 }
 
+/** One sprite's quads of a frame model (the view's "frames") turned to face `face` around the block centre. */
+function frameGeometry(quads, face) {
+  const m = frameTurn(face).multiply(new THREE.Matrix4().makeTranslation(-0.5, -0.5, -0.5));
+  return bakedGeometry(quads, m, (q, k) => [q[8 + k * 5], 1 - q[9 + k * 5]]);
+}
+
 /**
  * Where a frame's model and its item go, as ItemFrameRenderer puts them: the model at the centre of the frame's block,
  * the item half size against the frame's back, turned by its rotation in eighths (quarters for a map).
@@ -97,14 +101,17 @@ export function framePlacement(e, origin) {
   const model = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z);
   const map = e.items?.[0]?.[0] === 'minecraft:filled_map';
   const turns = map ? ((e.rot || 0) % 4) * 2 : e.rot || 0;
+  // The game's pose for the item; a recorded look is drawn in it, and the flat icon just in front of the frame's back.
+  const held = frameTurn(face)
+    .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.4375))
+    .multiply(new THREE.Matrix4().makeRotationZ((turns * Math.PI) / 4))
+    .multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5));
   const item = model
     .clone()
-    .multiply(frameTurn(face))
-    .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.4375 - 1 / 64))
-    .multiply(new THREE.Matrix4().makeRotationZ((turns * Math.PI) / 4))
-    .multiply(new THREE.Matrix4().makeRotationY(Math.PI))
-    .multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5));
-  return { model, item, map, face };
+    .multiply(held)
+    .multiply(new THREE.Matrix4().makeTranslation(0, 0, -1 / 32))
+    .multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+  return { model, item, held, turns, map, face };
 }
 
 /** Where an entity's shape goes: at its position, turned to face its direction or by its yaw (0 faces south). */
@@ -117,11 +124,10 @@ export function placement(e, origin) {
   return m.compose(new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])), q, scale);
 }
 
-/**
- * The entities `keep` lets through as a Group of InstancedMeshes; each mesh's userData.list holds its entities in
- * instance order, for picking. `icons` maps item ids to sprites, and `texture(sprite)` gives a THREE.Texture or null.
- */
-export function entityGroup(entities, origin, { icons = {}, frames, texture, keep = () => true }) {
+// The entities `keep` lets through as InstancedMeshes, whose userData.list holds their entities for picking. `looks` are
+// the game's recorded meshes ("held" names one), drawn from `atlas` {map, rects: {texture id: [u0, v0, u1, v1]}}; a look
+// whose textures are missing falls back to the flat icon. `texture(sprite)` gives a THREE.Texture or null.
+export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, atlas, texture, keep = () => true }) {
   const batches = new Map();
   const add = (key, geometry, material, e, m) => {
     if (!batches.has(key))
@@ -138,6 +144,33 @@ export function entityGroup(entities, origin, { icons = {}, frames, texture, kee
   const flat = (color) => () => new THREE.MeshBasicMaterial({ color });
   const textured = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 });
   const lit = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, vertexColors: true });
+  // Like the game's entity layers, a translucent one still writes depth; "2" draws both sides.
+  const recorded = (kind) => () =>
+    new THREE.MeshBasicMaterial({
+      map: atlas.map,
+      vertexColors: true,
+      side: kind[1] === '2' ? THREE.DoubleSide : THREE.FrontSide,
+      ...(kind[0] === 't' ? { transparent: true, alphaTest: 0.01 } : { alphaTest: 0.5 }),
+    });
+  const parts = new Map(); // look key -> its quads by material kind, or none if the atlas lacks any of its textures
+  const partsOf = (key) => {
+    if (!parts.has(key)) {
+      const quads = Array.isArray(looks[key]) ? looks[key] : [];
+      const by = new Map();
+      if (quads.every((q) => Object.hasOwn(atlas.rects, q[0])))
+        for (const q of quads) {
+          const kind = `${q[3] === 2 ? 't' : 'c'}${q[1] & 2 ? 2 : 1}`;
+          if (!by.has(kind)) by.set(kind, []);
+          by.get(kind).push(q);
+        }
+      parts.set(key, by);
+    }
+    return parts.get(key);
+  };
+  const atlasUv = (q, k) => {
+    const [u0, v0, u1, v1] = atlas.rects[q[0]];
+    return [u0 + q[8 + k * 5] * (u1 - u0), v0 + q[9 + k * 5] * (v1 - v0)];
+  };
   const sprites = new Map(); // frame kind -> its quads by sprite
   const spritesOf = (kind) => {
     if (!sprites.has(kind)) {
@@ -151,19 +184,25 @@ export function entityGroup(entities, origin, { icons = {}, frames, texture, kee
     if (!Array.isArray(e.pos) || e.pos.length !== 3 || !keep(e)) continue; // a share's entities come from another player
     const m = placement(e, origin);
     const frame = /^minecraft:(glow_)?item_frame$/.exec(e.id);
-    const at = frame && frames && framePlacement(e, origin);
-    const kind = at && e.id + (at.map ? '_map' : '');
-    if (at && frames[kind]) {
-      for (const [sprite, quads] of spritesOf(kind)) {
-        const map = texture(sprite);
-        if (map) add(`${kind} ${at.face} ${sprite}`, () => frameGeometry(quads, at.face), lit(map), e, at.model);
-      }
-      const map = e.items && texture(icons[e.items[0][0]]);
-      if (map) add(`item ${map.uuid}`, SHAPES.item, textured(map), e, at.item);
-    } else if (frame) {
-      add(frame[1] ? 'glow' : 'frame', SHAPES.frame, flat(frame[1] ? COLORS.glow : COLORS.frame), e, m);
-      const map = e.items && texture(icons[e.items[0][0]]);
-      if (map) add(`icon ${map.uuid}`, SHAPES.icon, textured(map), e, m);
+    if (frame) {
+      const at = framePlacement(e, origin);
+      const kind = e.id + (at.map ? '_map' : '');
+      const modelled = frames?.[kind];
+      if (modelled)
+        for (const [sprite, quads] of spritesOf(kind)) {
+          const map = texture(sprite);
+          if (map) add(`${kind} ${at.face} ${sprite}`, () => frameGeometry(quads, at.face), lit(map), e, at.model);
+        }
+      else add(frame[1] ? 'glow' : 'frame', SHAPES.frame, flat(frame[1] ? COLORS.glow : COLORS.frame), e, m);
+      const held = !at.map && atlas && Object.hasOwn(looks, e.held ?? '') ? partsOf(e.held) : null;
+      const map = !held?.size && e.items && texture(icons[e.items[0][0]]);
+      if (held?.size)
+        for (const [kind, quads] of held) {
+          const key = `look ${e.held} ${at.face} ${at.turns} ${kind}`;
+          add(key, () => bakedGeometry(quads, at.held, atlasUv, (q) => q[1] & 1), recorded(kind), e, at.model);
+        }
+      else if (map && modelled) add(`item ${map.uuid}`, SHAPES.item, textured(map), e, at.item);
+      else if (map) add(`icon ${map.uuid}`, SHAPES.icon, textured(map), e, m);
     } else if (e.art && texture(e.art[0])) {
       const map = texture(e.art[0]);
       add(`art ${map.uuid}`, SHAPES.painting, textured(map), e, m);

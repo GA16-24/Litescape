@@ -1,11 +1,13 @@
 // Layers a block entity adds over parts of its block's model (a banner's patterns over its cloth), from a view's
 // "layers": {"x,y,z": [[part, texture id, tint], ...]} and its palette's "parts": [[first quad, count], ...].
 
-/** The layer texture ids the view's tex list doesn't have yet. */
+/** The texture ids of layers and of the entities' recorded looks that the view's tex list doesn't have yet. */
 export function layerTextures(data) {
   const have = new Set(data.tex.map((t) => t.id));
   const out = new Set();
   for (const list of Object.values(data.layers || {})) for (const [, id] of list) if (!have.has(id)) out.add(id);
+  for (const quads of Object.values(data.looks || {}))
+    for (const [id] of Array.isArray(quads) ? quads : []) if (typeof id === 'string' && !have.has(id)) out.add(id);
   return [...out];
 }
 

@@ -786,7 +786,19 @@ final class WebServer {
 		Identifier id = Identifier.tryBuild(path.substring(0, slash), "textures/" + path.substring(slash + 1) + ".png");
 		if (id == null) throw new HttpError(404, "Not found");
 		var res = mc.getResourceManager().getResource(id);
-		if (res.isEmpty()) throw new HttpError(404, "Not found");
+		if (res.isEmpty()) {
+			Identifier sprite = id.withPath(path.substring(slash + 1));
+			byte[] png;
+			try {
+				png = onClient(() -> Recorder.png(sprite));
+			} catch (Exception e) {
+				throw new IOException(e);
+			}
+			if (png == null) throw new HttpError(404, "Not found");
+			ex.getResponseHeaders().set("Cache-Control", "no-cache");
+			send(ex, 200, "image/png", png);
+			return;
+		}
 		try (InputStream in = res.get().open()) {
 			ex.getResponseHeaders().set("Cache-Control", "no-cache");
 			send(ex, 200, "image/png", in.readAllBytes());

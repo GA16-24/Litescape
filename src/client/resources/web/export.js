@@ -104,11 +104,24 @@ export function exportView(view, { name = '', coords = false } = {}) {
     if (kept.length && p.every((v, k) => v >= 0 && v < size[k])) layers[p.map((v, k) => v + at[k]).join(',')] = kept;
   }
   if (Object.keys(layers).length) out.layers = layers;
-  // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites.
+  // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites,
+  // looks only the geometry of the ones they hold.
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const looks = {};
+  for (const [key, quads] of Object.entries(view.looks || {})) {
+    const kept = (Array.isArray(quads) ? quads : []).filter(
+      (q) =>
+        Array.isArray(q) &&
+        q.length === 25 &&
+        /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(q[0]) &&
+        q.slice(1, 5).every(Number.isInteger) &&
+        q.slice(5).every(num),
+    );
+    if (kept.length) looks[key] = kept.map((q) => [...q]);
+  }
   const entities = (view.entities || [])
     .filter((e) => typeof e.id === 'string')
-    .map(({ id, items, pos, face, rot, yaw, art }) => ({
+    .map(({ id, items, pos, face, rot, yaw, art, held }) => ({
       id,
       ...(items && {
         items: items.filter(([i, n]) => typeof i === 'string' && Number.isInteger(n)).map(([i, n]) => [i, n]),
@@ -119,18 +132,26 @@ export function exportView(view, { name = '', coords = false } = {}) {
       ...(Number.isInteger(rot) && { rot }),
       ...(num(yaw) && { yaw }),
       ...(typeof art?.[0] === 'string' && num(art[1]) && num(art[2]) && { art: [art[0], art[1], art[2]] }),
+      ...(typeof held === 'string' && Object.hasOwn(looks, held) && { held }),
     }));
+  const held = Object.fromEntries(entities.filter((e) => e.held).map((e) => [e.held, looks[e.held]]));
   const icons = {};
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
     if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];
   const framed = view.frames && entities.some((e) => e.id.endsWith('item_frame'));
-  if (entities.length) Object.assign(out, { entities, icons, ...(framed && { frames: view.frames }) });
+  if (entities.length)
+    Object.assign(out, {
+      entities,
+      icons,
+      ...(framed && { frames: view.frames }),
+      ...(Object.keys(held).length && { looks: held }),
+    });
   for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }
 
 /** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its paintings' art, its item frames and its banners' patterns. */
+ * entities and recipes, its paintings' art, its item frames, the looks its entities hold and its banners' patterns. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -142,6 +163,7 @@ export function texturesOf(view) {
   for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
   for (const e of view.entities || []) ids.add(e.art?.[0]);
   for (const quads of Object.values(view.frames || {})) for (const [sprite] of quads) ids.add(sprite);
+  for (const quads of Object.values(view.looks || {})) for (const [id] of quads) ids.add(id);
   for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
   ids.delete(undefined);
   ids.delete('');

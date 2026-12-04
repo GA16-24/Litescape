@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "dev.ga16.litweb.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RenderStateAccessor",
+    "RenderTypeMixin",
+    "SpriteContentsAccessor",
+    "TextureAccessor",
+    "TextureAtlasAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

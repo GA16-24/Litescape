@@ -184,3 +184,77 @@ test('a frame without a model in the view keeps the plate, and one with a bad fa
   for (const v of vertices(entityGroup([lost], [0, 0, 0], { icons, frames, texture })).flat())
     assert.ok([v.x, v.y, v.z].every(Number.isFinite), 'no NaN corner');
 });
+
+// A recorded look: a square in the item's own space, as Recorder.json writes it, centred on the item's origin.
+const square = (tex, flags = 0, tint = -1, layer = 1) => [
+  tex,
+  flags,
+  tint,
+  layer,
+  3,
+  ...[-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0],
+];
+const atlas = { map: new THREE.Texture(), rects: { 'minecraft:item/diamond': [0.5, 0, 1, 0.25] } };
+const looks = { d1: [square('minecraft:item/diamond')] };
+
+test('500 frames holding the same recorded item share one mesh for it; another rotation is another mesh', () => {
+  const hall = Array.from({ length: 500 }, (_, i) => ({
+    id: 'minecraft:item_frame',
+    pos: [i % 25, Math.floor(i / 25), 0.03],
+    face: 3,
+    rot: i < 400 ? 0 : 3,
+    items: [['minecraft:diamond', 1]],
+    held: 'd1',
+  }));
+  const g = entityGroup(hall, [0, 0, 0], { icons, frames, looks, atlas, texture });
+  assert.deepEqual(
+    g.children.map((m) => m.count),
+    [500, 500, 400, 100],
+  );
+  assert.ok(g.children.slice(2).every((m) => m.material.map === atlas.map)); // the packed atlas, as blocks use
+});
+
+test("a recorded item sits where the game draws it: half size, 1/16 off the wall, turned by the frame's eighths", () => {
+  const near = (v, x, y, z) => assert.ok(v.distanceTo(new THREE.Vector3(x, y, z)) < 1e-6, `${v.toArray()}`);
+  for (const [rot, corner] of [
+    [0, [4.75, 4.25]],
+    [2, [4.25, 4.25]],
+  ]) {
+    const g = entityGroup([hung(3, { rot, items: [['minecraft:diamond', 1]], held: 'd1' })], [0, 0, 0], {
+      looks,
+      atlas,
+      frames,
+      texture,
+    });
+    const v = vertices(g).at(-1);
+    // The square's first corner, (-0.5, -0.5) in the item, after the frame turns it to face south.
+    near(v[0], ...corner, 5 + 1 / 16);
+    const uv = g.children.at(-1).geometry.attributes.uv;
+    near(new THREE.Vector3(uv.getX(0), uv.getY(0), 0), 0.5, 0.25, 0);
+  }
+});
+
+test('translucent, two-sided and glowing parts get their own look; a look the atlas lacks falls back to the icon', () => {
+  const parts = {
+    p: [square('minecraft:item/diamond', 0, 0xff0000), square('minecraft:item/diamond', 3, -1, 2)],
+    gone: [square('minecraft:item/diamond'), square('minecraft:item/emerald')],
+  };
+  const e = hung(3, { items: [['minecraft:diamond', 1]], held: 'p' });
+  const g = entityGroup([e, hung(2, { items: [['minecraft:diamond', 1]], held: 'gone' })], [0, 0, 0], {
+    icons,
+    looks: parts,
+    atlas,
+    texture,
+  });
+  const [opaque, glass] = g.children.filter((m) => m.material.map === atlas.map);
+  const icon = g.children.at(-1);
+  assert.deepEqual(
+    [opaque.material.transparent, opaque.material.side, glass.material.transparent, glass.material.side],
+    [false, THREE.FrontSide, true, THREE.DoubleSide],
+  );
+  const c = (m) => [...m.geometry.attributes.color.array.slice(0, 3)].map((v) => Math.round(v * 100) / 100);
+  assert.deepEqual(c(opaque), [0.61, 0, 0]); // red, shaded as a face looking north or south
+  assert.deepEqual(c(glass), [1, 1, 1]); // glowing: unshaded
+  assert.equal(icon.geometry.type, 'PlaneGeometry'); // one texture of two missing: the whole look falls back
+  assert.equal(g.children.filter((m) => m.material.map === atlas.map).length, 2);
+});
