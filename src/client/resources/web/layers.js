@@ -50,7 +50,7 @@ export function layerQuads(data) {
 }
 
 /** Where CampfireRenderer or ShelfRenderer puts slot `slot`'s item in its block, or null for other blocks. */
-export function placedPose(state, slot, quads, bottom) {
+function placedPose(state, slot, quads, bottom) {
   const facing = ['south', 'west', 'north', 'east'].indexOf(/(?:^|,)facing=(\w+)/.exec(state?.p ?? '')?.[1]);
   const M = () => new THREE.Matrix4();
   const deg = THREE.MathUtils.degToRad;
