@@ -88,7 +88,7 @@ export function placedQuads(data, atlas) {
     const quads = [];
     for (const [slot, look, bottom] of list) {
       const src = data.looks?.[look];
-      if (!Array.isArray(src) || !src.every((q) => index.has(q[0]))) continue;
+      if (!Array.isArray(src) || !src.length || !src.every((q) => index.has(q[0]))) continue;
       const pose = placedPose(data.palette[data.blocks16[i]], slot, src, bottom);
       if (!pose) continue;
       for (const q of src) {
@@ -103,9 +103,10 @@ export function placedQuads(data, atlas) {
         const [ax, ay, az] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
         const face = ay >= ax && ay >= az ? (n.y < 0 ? 0 : 1) : az >= ax ? (n.z < 0 ? 2 : 3) : n.x < 0 ? 4 : 5;
         const corner = (k) => [v[k].x, v[k].y, v[k].z, q[8 + k * 5] * su, q[9 + k * 5] * sv];
-        const glow = q[1] & 1;
-        quads.push(t, -1, q[2], q[3], glow ? -1 : face, ...[0, 1, 2, 3].flatMap(corner));
-        if (q[1] & 2) quads.push(t, -1, q[2], q[3], glow ? -1 : face ^ 1, ...[0, 3, 2, 1].flatMap(corner)); // its back
+        // A glowing quad is drawn unshaded and, under a shader pack, at full light (the mesher's GLOW cull).
+        const [cull, shade] = q[1] & 1 ? [-2, -1] : [-1, face];
+        quads.push(t, cull, q[2], q[3], shade, ...[0, 1, 2, 3].flatMap(corner));
+        if (q[1] & 2) quads.push(t, cull, q[2], q[3], shade < 0 ? shade : face ^ 1, ...[0, 3, 2, 1].flatMap(corner)); // its back
       }
     }
     if (quads.length) out.set(i, Float32Array.from(quads));

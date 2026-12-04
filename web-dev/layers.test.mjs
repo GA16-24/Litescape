@@ -90,11 +90,17 @@ test("a shelf's item sits on its bottom or centred on its middle, by its height"
   assert.deepEqual(ys(undefined), [0.375, 0.625]);
 });
 
-test("a look's texture in a one-frame slot reads its first frame; a two-sided quad gets a back; a missing texture adds nothing", () => {
+test("a look's texture in a one-frame slot reads its first frame; a two-sided quad gets a back; a glowing one is lit fully; a missing texture adds nothing", () => {
   const v = holder('minecraft:campfire', 'facing=north', [[2, 'a']], { a: look(-0.5, 0.5, 2) });
   const q = placedQuads(v, atlas([0, 0, 1, 2])).get(0); // the image is two frames tall; its slot holds the first
   assert.equal(q.length, 50);
   assert.deepEqual([q[8], q[9], q[13], q[14]], [0, 2, 1, 2]);
+  v.looks.a = look(-0.5, 0.5, 1);
+  assert.deepEqual(
+    Array.from(placedQuads(v, atlas()).get(0).slice(0, 5)),
+    [0, -2, -1, 1, -1],
+    'a glowing quad is lit fully',
+  );
   v.tex = [];
   assert.equal(placedQuads(v, atlas()).size, 0);
 });

@@ -339,7 +339,11 @@ final class Lit {
 				CompoundTag entity = DataConverterNbt.toVanillaCompound(e.getValue());
 				//?} else
 				//CompoundTag entity = e.getValue();
-				ItemDisplayContext shown = shown(r.container.get(e.getKey().getX(), e.getKey().getY(), e.getKey().getZ()));
+				BlockPos k = e.getKey();
+				Vec3i size = r.container.getSize();
+				// A shared schematic can name a block entity outside its region, and the container doesn't check.
+				boolean inside = k.getX() >= 0 && k.getY() >= 0 && k.getZ() >= 0 && k.getX() < size.getX() && k.getY() < size.getY() && k.getZ() < size.getZ();
+				ItemDisplayContext shown = inside ? shown(r.container.get(k.getX(), k.getY(), k.getZ())) : null;
 				JsonArray show = new JsonArray();
 				for (Tag t : compounds(entity, "Items")) {
 					if (!(t instanceof CompoundTag tag)) continue;

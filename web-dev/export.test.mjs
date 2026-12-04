@@ -249,6 +249,7 @@ test("a campfire's and a shelf's items go in as a slot and a look, counted from 
   const { data } = await exportOf({
     view: {
       ...view,
+      entities: [], // their looks go in without any entity holding one
       looks: { a1: [quad], b2: [['minecraft:item/emerald', 0, -1, 1, 3, ...quad.slice(5)]] },
       placed: {
         '100040,-60,-199998': [
