@@ -678,11 +678,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
     setLoadingText(t('Loading textures…'));
-    // Textures only block-entity layers (banner patterns, sherds) and recorded entity looks use, sized from their
-    // images (an animated strip's first frame). One that doesn't load is left out, so what uses it is skipped rather
-    // than drawn as the missing-texture pattern.
+    // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
+    // One that doesn't load is left out, so what uses it is skipped rather than drawn as the missing-texture pattern.
     for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
-      if (img) data.tex.push({ id, w: img.width, h: Math.min(img.width, img.height) });
+      if (img) data.tex.push({ id, w: img.width, h: img.height });
     // Sign text is painted into a canvas that goes into the atlas like a texture (signs.js).
     data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
     // The text gets the room the GPU's largest texture has left once the blocks' textures are packed beside it.

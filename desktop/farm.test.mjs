@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { argFiles, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
+import zlib from 'node:zlib';
+import { argFiles, blockTable, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -314,5 +315,24 @@ test('a file the player opened stays listed however many newer files the folders
   } finally {
     fs.rmSync(dir, { recursive: true });
     fs.rmSync(elsewhere, { recursive: true });
+  }
+});
+
+test('the block table takes entity looks saved for it, and a broken entities file leaves them out', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litweb-table-'));
+  try {
+    const gz = (v) => zlib.gzipSync(JSON.stringify(v));
+    fs.writeFileSync(path.join(dir, 'key.txt'), 'k1');
+    fs.writeFileSync(path.join(dir, 'states.json.gz'), gz({ states: {} }));
+    fs.writeFileSync(path.join(dir, 'entities.json.gz'), gz({ entities: { 'minecraft:oak_boat': [] } }));
+    assert.equal(blockTable(dir).entities, undefined); // no entities-key.txt yet
+    fs.writeFileSync(path.join(dir, 'entities-key.txt'), 'k1');
+    assert.deepEqual(blockTable(dir).entities, { 'minecraft:oak_boat': [] });
+    fs.writeFileSync(path.join(dir, 'entities.json.gz'), 'not gzip');
+    fs.writeFileSync(path.join(dir, 'key.txt'), 'k2');
+    fs.writeFileSync(path.join(dir, 'entities-key.txt'), 'k2');
+    assert.equal(blockTable(dir).entities, undefined);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
   }
 });

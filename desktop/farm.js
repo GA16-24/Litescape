@@ -29,7 +29,10 @@ export function blockTable(dir) {
   } catch {}
   if (cached?.dir !== dir || cached.key !== key || cached.kinds !== kinds) {
     const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'states.json.gz'))));
-    const read = kinds === key && JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'entities.json.gz'))));
+    let read = null;
+    try {
+      if (kinds === key) read = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'entities.json.gz'))));
+    } catch {} // a missing or broken file leaves the hand-drawn shapes
     cached = { dir, key, kinds, ...json, ...(read && { entities: read.entities }) };
   }
   return cached;

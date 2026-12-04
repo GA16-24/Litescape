@@ -181,7 +181,7 @@ final class Lit {
 
 	/**
 	 * "contents", "entities", "icons": the sprite of each item id the entities name; "signs", "layers" and "looks" (the
-	 * meshes the game draws for what frames hold, Recorder.json's quads by key) if any.
+	 * meshes the game draws for entities and what frames hold, Recorder.json's quads by key) if any.
 	 */
 	private static JsonObject extras(SchematicPlacement sp, HolderLookup.Provider registries) {
 		JsonObject out = new JsonObject();

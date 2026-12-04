@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -34,6 +33,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -107,8 +108,8 @@ final class Recorder {
 	/** Four vertices of x, y, z, u, v with UVs within the texture, its normal, vertex colour and its render type's look. */
 	record Quad(Identifier texture, float[] v, float[] normal, int color, Look look) {}
 
-	/** The light passed in. A quad at full light was forced bright by its renderer, as a glow item frame does with its item. */
-	private static final int LIGHT = 0, FULL_BRIGHT = 0xF000F0;
+	/** The light passed in. A quad with block light was made bright by its renderer or model, as an emissive face is. */
+	private static final int LIGHT = 0;
 	/** Where entities are built: far above any world, so a minecart finds no rail under it and a painting no lamp. */
 	private static final double AWAY = 30000;
 
@@ -142,10 +143,20 @@ final class Recorder {
 	 * leash or player-head owners, so copies placed or turned apart share a look. Empty if the game can't build it.
 	 */
 	static List<Quad> entity(CompoundTag saved, Level level) {
+		try {
+			return recorded(saved, level);
+		} catch (RuntimeException e) {
+			return List.of(); // a modded entity that fails here keeps its hand-drawn shape rather than failing the view
+		}
+	}
+
+	private static List<Quad> recorded(CompoundTag saved, Level level) {
 		CompoundTag t = saved.copy();
-		for (String k : List.of("UUID", "CustomName", "CustomNameVisible", "Passengers", "leash", "Leash", "Fire", "HasVisualFire", "Glowing", "Motion", "Rotation", "beam_target", "BeamTarget"))
+		for (String k : List.of("UUID", "CustomName", "CustomNameVisible", "Passengers", "leash", "Leash", "Fire", "HasVisualFire", "Glowing", "Motion", "Rotation", "beam_target", "BeamTarget", "Pos", "Items"))
 			t.remove(k);
 		if (t.contains("facing")) t.putByte("facing", (byte) Direction.SOUTH.get2DDataValue());
+		if (t.contains("block_pos")) t.put("block_pos", new IntArrayTag(new int[3])); // a painting's block, next to Pos
+		for (String k : List.of("TileX", "TileY", "TileZ")) if (t.contains(k)) t.putInt(k, 0);
 		//? if >=26.2 {
 		Entity e = EntityType.loadEntityRecursive(t, level, new EntitySpawnRequest(EntitySpawnReason.LOAD, false), EntityProcessor.NOP);
 		//?} elif >=1.21.11 {
@@ -156,6 +167,7 @@ final class Recorder {
 		/*Entity e = EntityType.loadEntityRecursive(t, level, x -> x);
 		*///?}
 		if (e == null) return List.of();
+		if (e instanceof EndCrystal crystal) crystal.time = 0; // otherwise a random bob and spin
 		e.setId(-1); // never added to the level; renderers seed item looks with it, and 0 means unassigned
 		e.setPos(0, AWAY, 0);
 		if (e instanceof LivingEntity living)
@@ -260,7 +272,7 @@ final class Recorder {
 			Level level = Minecraft.getInstance().level;
 			if (level == null) return null;
 			CompoundTag same = saved.copy();
-			for (String k : List.of("Pos", "UUID", "Motion", "Rotation", "TileX", "TileY", "TileZ", "block_pos", "facing")) same.remove(k);
+			for (String k : List.of("Pos", "UUID", "Motion", "Rotation", "TileX", "TileY", "TileZ", "block_pos", "facing", "Items")) same.remove(k);
 			return entities.computeIfAbsent(same.toString(), k -> Optional.ofNullable(add(Recorder.json(Recorder.entity(saved, level))))).orElse(null);
 		}
 
@@ -349,7 +361,9 @@ final class Recorder {
 				else if (t instanceof TextureAtlas atlas) {
 					TextureAtlasSprite s = Atlases.sprite(atlas, (xyzuv[3] + xyzuv[8] + xyzuv[13] + xyzuv[18]) / 4, (xyzuv[4] + xyzuv[9] + xyzuv[14] + xyzuv[19]) / 4);
 					if (s == null) continue;
-					float du = s.getU1() - s.getU0(), dv = s.getV1() - s.getV0();
+					// Within the whole image the texture file holds, so an animated strip shows its first frame.
+					var image = ((SpriteContentsAccessor) s.contents()).litweb$image();
+					float du = (s.getU1() - s.getU0()) * image.getWidth() / s.contents().width(), dv = (s.getV1() - s.getV0()) * image.getHeight() / s.contents().height();
 					for (int k = 0; k < 4; k++) {
 						xyzuv[k * 5 + 3] = (xyzuv[k * 5 + 3] - s.getU0()) / du;
 						xyzuv[k * 5 + 4] = (xyzuv[k * 5 + 4] - s.getV0()) / dv;
@@ -362,7 +376,7 @@ final class Recorder {
 					texture = look.texture().withPath(path.substring("textures/".length(), path.length() - ".png".length()));
 				}
 				int at = q / N * 2;
-				boolean bright = c[at + 1] == FULL_BRIGHT;
+				boolean bright = (c[at + 1] & 0xFFFF) != 0;
 				int color = c[at];
 				out.add(new Quad(texture, xyzuv, new float[] {v[q + 5], v[q + 6], v[q + 7]}, color,
 					bright && !look.emissive() ? new Look(look.texture(), look.layer(), true, look.cull()) : look));
@@ -492,7 +506,7 @@ final class Recorder {
 	 * a texture "litescape:paletted/<n>", and png() colors it again the same way. The game's names, read reflectively.
 	 */
 	private static final class Paletted {
-		static final Map<Identifier, Identifier[]> IDS = new ConcurrentHashMap<>();
+		static final Map<Identifier, Identifier[]> IDS = new HashMap<>();
 
 		static @Nullable Identifier of(PalettedTextureManager.Handle handle) {
 			try {

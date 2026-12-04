@@ -49,7 +49,7 @@ final class BlockTable {
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 9;
+	private static final int FORMAT = 10;
 
 	private static String saved = "", entitiesSaved = "";
 	private static volatile boolean writing;
@@ -79,8 +79,8 @@ final class BlockTable {
 			return;
 		}
 		if (next < 0) {
-			if (mc.level != null && !writing && saved.equals(key(mc)) && !entitiesSaved.equals(saved)) entities(mc);
-			if (mc.level != null || saved.equals(key(mc))) return; // only from the menus, where nothing else needs the frame
+			if (mc.level != null && !writing && !entitiesSaved.equals(saved) && saved.equals(key(mc))) entities(mc);
+			if (mc.level != null || writing || saved.equals(key(mc))) return; // only from the menus, where nothing else needs the frame
 			states = new ArrayList<>();
 			for (BlockState s : Block.BLOCK_STATE_REGISTRY) states.add(s);
 			models = new Models(null, BlockPos.ZERO, Models.SpawnRule.of(null, null));
@@ -121,6 +121,7 @@ final class BlockTable {
 		out.add("frames", Models.frames());
 		String key = key(mc);
 		saved = key;
+		entitiesSaved = "";
 		JsonObject done = out;
 		next = -1;
 		writing = true;
@@ -170,12 +171,8 @@ final class BlockTable {
 		entitiesSaved = key;
 		JsonObject looks = new JsonObject();
 		for (var e : entityKinds(mc).entrySet()) {
-			try {
-				JsonArray look = Recorder.json(Recorder.entity(e.getValue(), mc.level));
-				if (!look.isEmpty()) looks.add(e.getKey(), look);
-			} catch (RuntimeException ex) {
-				LitWeb.LOG.debug("No look for {}", e.getKey(), ex);
-			}
+			JsonArray look = Recorder.json(Recorder.entity(e.getValue(), mc.level));
+			if (!look.isEmpty()) looks.add(e.getKey(), look);
 		}
 		// Generated sprites (painting art here) have no file, so they're encoded now, on the thread that owns the atlas.
 		Map<String, byte[]> pngs = new HashMap<>();
@@ -188,7 +185,11 @@ final class BlockTable {
 			}
 		JsonObject table = new JsonObject();
 		table.add("entities", looks);
-		Util.ioPool().execute(() -> writeEntities(mc, key, table, pngs));
+		writing = true;
+		Util.ioPool().execute(() -> {
+			writeEntities(mc, key, table, pngs);
+			writing = false;
+		});
 	}
 
 	private static void writeEntities(Minecraft mc, String key, JsonObject table, Map<String, byte[]> pngs) {

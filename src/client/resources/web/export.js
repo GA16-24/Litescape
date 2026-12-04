@@ -105,7 +105,7 @@ export function exportView(view, { name = '', coords = false } = {}) {
   }
   if (Object.keys(layers).length) out.layers = layers;
   // Entities keep their ids, held item ids, where they are and which way they face; icons only those ids' sprites,
-  // looks only the geometry of the ones they hold.
+  // looks only the geometry of those entities and what they hold.
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   const looks = {};
   for (const [key, quads] of Object.entries(view.looks || {})) {
