@@ -94,6 +94,15 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
   const items = { 'minecraft:item_frame': 'minecraft:item/item_frame', 'minecraft:diamond': 'minecraft:item/diamond' };
   assert.deepEqual(viewOf({ ...s, entities }, { ...table, items }, 'f1').icons, items);
   assert.deepEqual(viewOf({ ...s, entities }, table, 'f1').icons, {});
+  // A frame's item is drawn from the table's looks, the plain item's, sent once however many frames hold it.
+  const looks = { 'minecraft:diamond': [['minecraft:item/diamond', 0, -1, 1, 3]], 'minecraft:stick': [] };
+  const held = viewOf({ ...s, entities: [...entities, entities[0]] }, { ...table, items, looks }, 'f1');
+  assert.deepEqual(
+    held.entities.map((e) => e.held),
+    ['minecraft:diamond', undefined, 'minecraft:diamond'],
+  );
+  assert.deepEqual(held.looks, { 'minecraft:diamond': looks['minecraft:diamond'] });
+  assert.deepEqual(viewOf({ ...s, entities }, table, 'f1').looks, {});
   // Paintings get their texture and size from the table, and positions move with the view's origin.
   const painting = { id: 'minecraft:painting', pos: [1.5, 0.5, 0], face: 2, variant: 'minecraft:kebab' };
   const paintings = { 'minecraft:kebab': ['minecraft:painting/kebab', 1, 1] };

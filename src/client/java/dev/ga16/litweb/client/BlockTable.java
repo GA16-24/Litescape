@@ -31,20 +31,22 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz maps
- * block states to palette entries, plus "defaults", item "items" icons and "paintings" as [sprite, width, height]; tex/ holds textures.
+ * block states to palette entries, plus "defaults", item "items" icons, item "looks" (Recorder.json, default stacks in a frame),
+ * "paintings" as [sprite, width, height] and "frames"; tex/ holds textures.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 8;
+	private static final int FORMAT = 9;
 
 	private static String saved = "";
 	private static List<BlockState> states = List.of();
@@ -92,9 +94,15 @@ final class BlockTable {
 		}
 		if (next < states.size()) return;
 		out.add("tex", models.tex());
-		JsonObject items = new JsonObject();
-		for (Item item : BuiltInRegistries.ITEM) items.addProperty(BuiltInRegistries.ITEM.getKey(item).toString(), Models.icon(new ItemStack(item)));
+		JsonObject items = new JsonObject(), looks = new JsonObject();
+		for (Item item : BuiltInRegistries.ITEM) {
+			String id = BuiltInRegistries.ITEM.getKey(item).toString();
+			items.addProperty(id, Models.icon(new ItemStack(item)));
+			JsonArray look = Recorder.json(Recorder.item(new ItemStack(item), ItemDisplayContext.FIXED, null));
+			if (!look.isEmpty()) looks.add(id, look);
+		}
 		out.add("items", items);
+		out.add("looks", looks);
 		JsonObject paintings = new JsonObject();
 		VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.PAINTING_VARIANT).listElements().forEach(h -> {
 			JsonArray art = new JsonArray();
@@ -125,7 +133,8 @@ final class BlockTable {
 			for (JsonElement t : table.getAsJsonArray("tex")) sprites.add(t.getAsJsonObject().get("id").getAsString());
 			for (var e : table.getAsJsonObject("items").entrySet()) if (!e.getValue().getAsString().isEmpty()) sprites.add(e.getValue().getAsString());
 			for (var e : table.getAsJsonObject("paintings").entrySet()) sprites.add(e.getValue().getAsJsonArray().get(0).getAsString());
-			for (var e : table.getAsJsonObject("frames").entrySet()) for (JsonElement q : e.getValue().getAsJsonArray()) sprites.add(q.getAsJsonArray().get(0).getAsString());
+			for (String k : List.of("frames", "looks"))
+				for (var e : table.getAsJsonObject(k).entrySet()) for (JsonElement q : e.getValue().getAsJsonArray()) sprites.add(q.getAsJsonArray().get(0).getAsString());
 			// Textures only block entities draw, which no block state names: sign letters, banner patterns, pot sherds.
 			sprites.add("minecraft:font/ascii");
 			for (String dir : List.of("textures/entity/banner", "textures/entity/decorated_pot"))

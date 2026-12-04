@@ -176,9 +176,16 @@ export function viewOf(s, table, id) {
     contents: {},
     entities: s.entities.map(({ variant, ...e }) => {
       const art = variant && table.paintings && Object.hasOwn(table.paintings, variant) && table.paintings[variant];
-      return { ...e, ...(art && { art }), ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }) };
+      const held = heldLook(e, table);
+      return {
+        ...e,
+        ...(art && { art }),
+        ...(held && { held }),
+        ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }),
+      };
     }),
     icons: iconsOf(s.entities, table),
+    looks: looksOf(s.entities, table),
     ...(table.frames && s.entities.some((e) => e.id.endsWith('item_frame')) && { frames: table.frames }),
     ...blockEntityExtras(s.blockEntities, origin),
     blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
@@ -199,6 +206,22 @@ function blockEntityExtras(list = [], origin) {
     if (l) layers[key] = l;
   }
   return { ...(Object.keys(signs).length && { signs }), ...(Object.keys(layers).length && { layers }) };
+}
+
+/** The look of a frame's item from the block table: the plain item's, since a file's item components aren't read. */
+function heldLook(e, table) {
+  const id = /^minecraft:(glow_)?item_frame$/.test(e.id) && e.items?.[0]?.[0];
+  return id && table.looks && Object.hasOwn(table.looks, id) ? id : undefined;
+}
+
+/** The block table's looks the entities' frames hold, by item id. */
+function looksOf(entities, table) {
+  const looks = {};
+  for (const e of entities) {
+    const id = heldLook(e, table);
+    if (id) looks[id] = table.looks[id];
+  }
+  return looks;
 }
 
 /** The icon sprite of each item id the entities name, from the block table's items (older tables have none). */

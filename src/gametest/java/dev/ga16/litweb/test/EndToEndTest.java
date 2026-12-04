@@ -467,9 +467,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			//? if >=26.3 {
 			// The desktop app draws schematic files from the block table the mod saves from the menus.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
-			// A table from an older build lacks "frames"; wait for this build's to replace it.
+			// A table from an older build lacks "looks"; wait for this build's to replace it.
 			JsonObject saved = null;
-			for (int i = 0; i < 60 && (saved == null || !saved.has("frames")); i++, ctx.waitTicks(20)) {
+			for (int i = 0; i < 60 && (saved == null || !saved.has("looks")); i++, ctx.waitTicks(20)) {
 				try (var in = new java.util.zip.GZIPInputStream(Files.newInputStream(table.resolve("states.json.gz")))) {
 					saved = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
 				} catch (IOException e) {
@@ -490,6 +490,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab) && Files.exists(table.resolve("tex/minecraft/painting/kebab.png")), "block table has painting art: " + kebab);
 			checkFrames(saved.getAsJsonObject("frames"));
 			check(Files.exists(table.resolve("tex/minecraft/block/glow_item_frame.png")), "block table has the frames' textures");
+			JsonArray diamondLook = saved.getAsJsonObject("looks").getAsJsonArray("minecraft:diamond");
+			check(diamondLook != null && diamondLook.size() > 2 && saved.getAsJsonObject("looks").has("minecraft:light_blue_stained_glass"), "block table has items as frames draw them: " + diamondLook);
 			//?}
 			// The production test checks for this, so a run that never reaches the end can't pass.
 			Files.writeString(out.resolve("passed"), "");
@@ -965,13 +967,18 @@ public class EndToEndTest implements FabricClientGameTest {
 		s.runCommand("summon item_frame 12 -59 7 {Facing:3b,Item:{id:\"minecraft:diamond\",count:1}}");
 		s.runCommand("summon item_frame 13 -59 7 {Facing:3b}");
 		// Item frames on a chest and on every side of a stone block: a glow frame, an empty one, a map, items turned.
-		s.runCommand("summon item_frame 15 -60 18 {Facing:3b,Item:{id:\"minecraft:iron_ingot\",count:1}}");
+		s.runCommand("summon item_frame 15 -60 18 {Facing:3b,Item:{id:\"minecraft:light_blue_stained_glass\",count:1}}");
 		s.runCommand("summon item_frame 17 -59 16 {Facing:2b,Item:{id:\"minecraft:diamond\",count:1}}");
 		s.runCommand("summon glow_item_frame 17 -59 18 {Facing:3b,ItemRotation:1b,Item:{id:\"minecraft:gold_ingot\",count:1}}");
 		s.runCommand("summon item_frame 16 -59 17 {Facing:4b}");
 		s.runCommand("summon item_frame 18 -59 17 {Facing:5b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}");
 		s.runCommand("summon item_frame 17 -58 17 {Facing:1b,ItemRotation:3b,Item:{id:\"minecraft:redstone\",count:1}}");
-		s.runCommand("summon item_frame 17 -60 17 {Facing:0b,ItemRotation:6b,Item:{id:\"minecraft:emerald\",count:1}}");
+		//? if >=1.21.5 {
+		String dyed = "\"minecraft:dyed_color\":16711680";
+		//?} else
+		//String dyed = "\"minecraft:dyed_color\":{rgb:16711680}";
+		s.runCommand("summon item_frame 17 -60 17 {Facing:0b,ItemRotation:6b,Item:{id:\"minecraft:leather_chestplate\",count:1,components:{" + dyed
+			+ ",\"minecraft:trim\":{material:\"minecraft:gold\",pattern:\"minecraft:sentry\"}}}}");
 		s.runCommand("summon painting 13 -59 12 {facing:1b,variant:\"minecraft:kebab\"}");
 		s.runCommand("summon chest_minecart 16 -60 10");
 		//? if >=1.21.5 {
@@ -987,20 +994,21 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (JsonElement e : view.getAsJsonArray("entities")) {
 			JsonObject o = e.getAsJsonObject().deepCopy();
 			byId.put(o.get("id").getAsString(), e.getAsJsonObject());
-			for (String k : List.of("pos", "face", "yaw", "art", "rot")) o.remove(k);
+			for (String k : List.of("pos", "face", "yaw", "art", "rot", "held")) o.remove(k);
 			ids.add(o.toString());
 		}
 		Collections.sort(ids);
 		List<String> want = new ArrayList<>(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
 			"{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}",
 			"{\"id\":\"minecraft:glow_item_frame\",\"items\":[[\"minecraft:gold_ingot\",1]]}"));
-		for (String item : List.of("diamond", "diamond", "iron_ingot", "filled_map", "redstone", "emerald"))
+		for (String item : List.of("diamond", "diamond", "light_blue_stained_glass", "filled_map", "redstone", "leather_chestplate"))
 			want.add("{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:" + item + "\",1]]}");
 		Collections.sort(want);
 		check(ids.equals(want), "entities in the view: " + ids);
 		String all = view.get("entities").toString();
 		check(all.contains("\"face\":1,\"rot\":3") && all.contains("\"face\":3,\"rot\":1") && all.contains("\"face\":0,\"rot\":6"), "item frames keep their items' rotation: " + all);
 		checkFrames(view.getAsJsonObject("frames"));
+		checkLooks(view);
 		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
 			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
 		check(!view.toString().contains("Kestrel"), "an entity's name stays out of the view");
@@ -1012,6 +1020,33 @@ public class EndToEndTest implements FabricClientGameTest {
 		boolean frame = false;
 		for (JsonElement e : view.getAsJsonArray("entities")) frame |= e.toString().contains("\"pos\":[42.5,-58.5,7.031],\"face\":3");
 		check(frame, "item frame placed: " + view.get("entities"));
+	}
+
+	/**
+	 * What frames hold, as the game draws it: every item but the map has a look of quads inside the item's block, flat
+	 * items extruded, stained glass translucent, the chestplate dyed and trimmed. Its textures are checked when they're saved.
+	 */
+	private static void checkLooks(JsonObject view) {
+		JsonObject looks = view.getAsJsonObject("looks");
+		Map<String, JsonArray> held = new java.util.HashMap<>();
+		for (JsonElement e : view.getAsJsonArray("entities")) {
+			JsonObject o = e.getAsJsonObject();
+			if (!o.get("id").getAsString().endsWith("item_frame") || !o.has("items")) continue;
+			String item = o.getAsJsonArray("items").get(0).getAsJsonArray().get(0).getAsString();
+			JsonArray look = o.has("held") && looks != null ? looks.getAsJsonArray(o.get("held").getAsString()) : null;
+			check(item.equals("minecraft:filled_map") ? look == null : look != null && !look.isEmpty(), "a frame's " + item + " look: " + o);
+			if (look != null) held.put(item, look);
+		}
+		for (var look : held.entrySet())
+			for (JsonElement q : look.getValue())
+				for (int k = 5; k < 25; k++) {
+					float v = q.getAsJsonArray().get(k).getAsFloat();
+					check(Math.abs(v) <= 0.5001f || (k - 5) % 5 >= 3 && v >= -1e-4 && v <= 1.0001f, look.getKey() + " quad outside the item's block or sprite: " + q);
+				}
+		check(held.get("minecraft:diamond").size() > 2, "a flat item is extruded: " + held.get("minecraft:diamond").size() + " quads");
+		check(held.get("minecraft:light_blue_stained_glass").asList().stream().allMatch(q -> q.getAsJsonArray().get(3).getAsInt() == 2), "stained glass is translucent: " + held.get("minecraft:light_blue_stained_glass"));
+		String chest = held.get("minecraft:leather_chestplate").toString();
+		check(chest.contains(",16711680,") && chest.contains("trims/"), "the chestplate is dyed red and trimmed: " + chest);
 	}
 
 	/** The game's four item frame models: 1/16 deep against the wall (z = 1 in the model), the map's a whole block wide. */
@@ -1080,6 +1115,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		if (view.has("entities")) for (JsonElement e : view.getAsJsonArray("entities")) if (e.getAsJsonObject().has("art")) textures.add(e.getAsJsonObject().getAsJsonArray("art").get(0).getAsString());
 		if (view.has("frames")) for (var f : view.getAsJsonObject("frames").entrySet())
 			for (JsonElement q : f.getValue().getAsJsonArray()) textures.add(q.getAsJsonArray().get(0).getAsString());
+		if (view.has("looks")) for (var l : view.getAsJsonObject("looks").entrySet())
+			for (JsonElement q : l.getValue().getAsJsonArray()) textures.add(q.getAsJsonArray().get(0).getAsString());
 	}
 
 	private String save(String name, String body) throws IOException {
