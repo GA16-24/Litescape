@@ -135,9 +135,21 @@ export function exportView(view, { name = '', coords = false } = {}) {
       ...(typeof held === 'string' && Object.hasOwn(looks, held) && { held }),
       ...(typeof look === 'string' && Object.hasOwn(looks, look) && { look }),
     }));
+  // What campfires and shelves show: a slot and its item's look, nothing a player typed.
+  const placed = {};
+  for (const [key, list] of Object.entries(view.placed || {})) {
+    const p = key.split(',').map((v, k) => v - origin[k]);
+    const kept = (Array.isArray(list) ? list : [])
+      .filter(([slot, look]) => Number.isInteger(slot) && typeof look === 'string' && Object.hasOwn(looks, look))
+      .map(([slot, look, bottom]) => (bottom === 1 ? [slot, look, 1] : [slot, look]));
+    if (kept.length && p.every((v, k) => v >= 0 && v < size[k])) placed[p.map((v, k) => v + at[k]).join(',')] = kept;
+  }
+  if (Object.keys(placed).length) out.placed = placed;
   const held = Object.fromEntries(
-    entities
-      .flatMap((e) => [e.held, e.look])
+    [
+      ...entities.flatMap((e) => [e.held, e.look]),
+      ...Object.values(placed).flatMap((list) => list.map(([, look]) => look)),
+    ]
       .filter(Boolean)
       .map((key) => [key, looks[key]]),
   );
@@ -150,14 +162,14 @@ export function exportView(view, { name = '', coords = false } = {}) {
       entities,
       icons,
       ...(framed && { frames: view.frames }),
-      ...(Object.keys(held).length && { looks: held }),
     });
+  if (Object.keys(held).length) out.looks = held;
   for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }
 
 /** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its item frames, the looks its entities hold and its banners' patterns. */
+ * entities and recipes, its item frames, the looks its entities, campfires and shelves hold and its banners' patterns. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {

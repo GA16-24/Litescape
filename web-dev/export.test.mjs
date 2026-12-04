@@ -244,6 +244,29 @@ test("recorded looks of frames' items and entities go in as geometry and texture
   assert.ok(!data.tex['minecraft:item/emerald']);
 });
 
+test("a campfire's and a shelf's items go in as a slot and a look, counted from the build's corner", async () => {
+  const quad = ['minecraft:item/beef', 0, -1, 1, 3, ...Array.from({ length: 20 }, (_, i) => i / 20)];
+  const { data } = await exportOf({
+    view: {
+      ...view,
+      entities: [], // their looks go in without any entity holding one
+      looks: { a1: [quad], b2: [['minecraft:item/emerald', 0, -1, 1, 3, ...quad.slice(5)]] },
+      placed: {
+        '100040,-60,-199998': [
+          [0, 'a1', 1, 'Alice_Mines'],
+          [1, 'zz'],
+          ['Kestrel', 'a1'],
+        ],
+        '100000,-60,-199998': [[0, 'b2']], // outside the build
+      },
+    },
+  });
+  assert.deepEqual(data.view.placed, { '9,3,1': [[0, 'a1', 1]] });
+  assert.deepEqual(data.view.looks, { a1: [quad] });
+  assert.ok(data.tex['minecraft:item/beef']);
+  assert.ok(!data.tex['minecraft:item/emerald']);
+});
+
 test('world coordinates and notes go in only when the player turns them on', async () => {
   const { data } = await exportOf({ coords: true, notes: 'Hopper line first.' });
   assert.deepEqual(data.view.origin, [100031, -63, -199999]);
