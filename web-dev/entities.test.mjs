@@ -1,5 +1,6 @@
 // node --test web-dev/entities.test.mjs — the entity shapes the 3D view draws, and how few meshes they take.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { beats, entityGroup, pickEntity, placement } from '../src/client/resources/web/entities.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
@@ -10,22 +11,25 @@ const texture = (sprite) => {
   if (!textures.has(sprite)) textures.set(sprite, new THREE.Texture());
   return textures.get(sprite);
 };
+// The game's frame models as the website's Item Sorter recorded them.
+const { frames } = JSON.parse(readFileSync(new URL('../website/fixtures/view-sorter.json', import.meta.url), 'utf8'));
 const icons = {
   'minecraft:diamond': 'minecraft:item/diamond',
   'minecraft:chest_minecart': 'minecraft:item/chest_minecart',
 };
 
-test('500 item frames holding the same item are two meshes, one draw call each', () => {
-  const frames = Array.from({ length: 500 }, (_, i) => ({
+test('500 item frames holding the same item are three meshes, one draw call each', () => {
+  const hall = Array.from({ length: 500 }, (_, i) => ({
     id: 'minecraft:item_frame',
     pos: [i % 25, Math.floor(i / 25), 0.03],
     face: 3,
     items: [['minecraft:diamond', 1]],
   }));
-  const g = entityGroup(frames, [0, 0, 0], { icons, texture });
+  const g = entityGroup(hall, [0, 0, 0], { icons, frames, texture });
   assert.deepEqual(
     g.children.map((m) => [m.isInstancedMesh, m.count]),
     [
+      [true, 500],
       [true, 500],
       [true, 500],
     ],
@@ -89,4 +93,86 @@ test('the pointer names an entity in its own block or in front of the block behi
     assert.ok(ent, `${e.id} from ${eye} is picked`);
     assert.equal(beats(ent, { x, y, z }, ray.ray, [0, 0, 0]), wins, `${e.id} from ${eye}`);
   }
+});
+
+const DIRS = [
+  [0, -1, 0],
+  [0, 1, 0],
+  [0, 0, -1],
+  [0, 0, 1],
+  [-1, 0, 0],
+  [1, 0, 0],
+];
+/** A frame hanging on the block at 4 4 4, facing `face`, as the game saves it: 1/32 out from that block's face. */
+const hung = (face, extra) => ({
+  id: 'minecraft:item_frame',
+  face,
+  pos: DIRS[face].map((n) => 4.5 + n * (0.5 + 1 / 32)),
+  ...extra,
+});
+/** Every vertex the group draws for its first entity, by mesh, in view coordinates. */
+function vertices(g) {
+  return g.children.map((mesh) => {
+    const m = new THREE.Matrix4();
+    mesh.getMatrixAt(0, m);
+    const p = mesh.geometry.attributes.position;
+    return Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m));
+  });
+}
+
+test('a frame lies flat on the face it hangs on, 1/16 deep and 12/16 wide, whichever way it faces', () => {
+  for (let face = 0; face < 6; face++) {
+    const g = entityGroup([hung(face)], [0, 0, 0], { icons, frames, texture });
+    const n = new THREE.Vector3(...DIRS[face]);
+    const wall = 4.5 + 0.5 * (n.x + n.y + n.z); // the support's face, along the frame's axis
+    const along = n.x ? 'x' : n.y ? 'y' : 'z';
+    const across = n.x ? 'y' : 'x';
+    const all = vertices(g).flat();
+    const out = all.map((v) => (v[along] - wall) * (n.x + n.y + n.z));
+    assert.ok(
+      Math.min(...out) > -1e-4 && Math.max(...out) < 1 / 16 + 1e-4,
+      `face ${face}: ${Math.min(...out)}..${Math.max(...out)}`,
+    );
+    const side = all.map((v) => v[across]);
+    assert.ok(Math.abs(Math.max(...side) - Math.min(...side) - 0.75) < 1e-4, `face ${face} is 12/16 wide`);
+  }
+});
+
+test('the item is half a block, its front face 1/64 in front of the rim as the game draws it, turned clockwise by eighths', () => {
+  const e = hung(3, { items: [['minecraft:diamond', 1]], rot: 2 });
+  const g = entityGroup([e], [0, 0, 0], { icons, frames, texture });
+  const item = g.children.find((m) => m.userData.list[0] === e && m.geometry.type === 'PlaneGeometry');
+  const m = new THREE.Matrix4();
+  item.getMatrixAt(0, m);
+  const p = item.geometry.attributes.position;
+  const v = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m));
+  const zs = v.map((w) => w.z - 5);
+  assert.ok(
+    zs.every((z) => Math.abs(z - 5 / 64) < 1e-6),
+    `the item's front at ${zs[0]}, the rim at 1/16`,
+  );
+  const xs = v.map((w) => w.x);
+  assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - 0.5) < 1e-4, 'half a block wide');
+  // Two eighths turn the item's top from up to the right, seen from the south it faces.
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(m);
+  assert.ok(up.distanceTo(new THREE.Vector3(1, 0, 0)) < 1e-6, `top points ${up.toArray()}`);
+});
+
+test('a map hangs in the map frame, a whole block wide, and turns by quarters', () => {
+  const e = hung(3, { items: [['minecraft:filled_map', 1]], rot: 1 });
+  const g = entityGroup([e], [0, 0, 0], {
+    icons: { 'minecraft:filled_map': 'minecraft:item/filled_map' },
+    frames,
+    texture,
+  });
+  const frame = vertices(g).slice(0, -1).flat();
+  const xs = frame.map((v) => v.x);
+  assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - 1) < 1e-4, 'the map frame is a block wide');
+  const m = new THREE.Matrix4();
+  g.children.at(-1).getMatrixAt(0, m);
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(m);
+  assert.ok(
+    up.distanceTo(new THREE.Vector3(1, 0, 0)) < 1e-6,
+    `rotation 1 is a quarter turn for a map: ${up.toArray()}`,
+  );
 });

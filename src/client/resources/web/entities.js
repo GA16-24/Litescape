@@ -1,6 +1,6 @@
-// A view's entities as cheap shapes: item frames with a flat icon of their item, paintings, armor stands, and a small
-// marker for anything else. Each shape and texture is one InstancedMesh, so a hall of 500 frames holding the same item
-// takes two draw calls.
+// A view's entities: item frames in the game's own frame models with a flat icon of their item, and cheap shapes for
+// paintings, armor stands and a small marker for anything else. Each shape and texture is one InstancedMesh, so a hall
+// of 500 frames holding the same item takes three draw calls.
 import * as THREE from './vendor/three.module.min.js';
 
 // Minecraft's 3D direction order: down, up, north, south, west, east.
@@ -27,6 +27,7 @@ function merged(...boxes) {
 const SHAPES = {
   frame: merged([12 * PX, 12 * PX, PX, 0, 0, 0]),
   icon: new THREE.PlaneGeometry(8 * PX, 8 * PX).translate(0, 0, PX / 2 + 0.002),
+  item: new THREE.PlaneGeometry(1, 1),
   painting: new THREE.PlaneGeometry(1, 1).translate(0, 0, PX / 2 + 0.002),
   // Base plate, pole, shoulders and neck, about the size of the game's.
   stand: merged(
@@ -39,6 +40,72 @@ const SHAPES = {
   dot: new THREE.OctahedronGeometry(0.2).translate(0, 0.3, 0),
 };
 const COLORS = { frame: 0x8b5a2b, glow: 0x3fb0a0, stand: 0xb08850, dot: 0x6e8bff };
+
+const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6]; // mesher.js's, by the way a face looks
+const Y_ROT = [0, 0, 180, 0, 90, 270]; // Direction.toYRot of the horizontal ones
+
+/** ItemFrameRenderer's turn from the frame model, whose front looks north, to an entity facing `face`. */
+function frameTurn(face) {
+  const x = face === 0 ? 90 : face === 1 ? -90 : 0;
+  const y = face < 2 ? 180 : 180 - Y_ROT[face];
+  const rad = THREE.MathUtils.degToRad;
+  return new THREE.Matrix4().makeRotationX(rad(x)).multiply(new THREE.Matrix4().makeRotationY(rad(y)));
+}
+
+/**
+ * One sprite's quads of a frame model (the view's "frames": [sprite, cull, tint, layer, shade, 4 × (x, y, z, u, v)])
+ * turned to face `face` around the block centre, shaded by the way each face ends up looking, as mesher.js shades.
+ */
+function frameGeometry(quads, face) {
+  const turn = frameTurn(face);
+  const pos = [],
+    uv = [],
+    col = [],
+    idx = [];
+  for (const q of quads) {
+    const v = [0, 1, 2, 3].map((k) =>
+      new THREE.Vector3(q[5 + k * 5], q[6 + k * 5], q[7 + k * 5]).subScalar(0.5).applyMatrix4(turn),
+    );
+    const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
+    const [x, y, z] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+    const looks = y >= x && y >= z ? (n.y < 0 ? 0 : 1) : z >= x ? (n.z < 0 ? 2 : 3) : n.x < 0 ? 4 : 5;
+    const s = SHADE[looks] ** 2.2;
+    const base = pos.length / 3;
+    v.forEach((p, k) => {
+      pos.push(p.x, p.y, p.z);
+      uv.push(q[8 + k * 5], 1 - q[9 + k * 5]);
+      col.push(s, s, s);
+    });
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.userData.own = true; // made for one group, so disposeGroup frees it
+  return g;
+}
+
+/**
+ * Where a frame's model and its item go, as ItemFrameRenderer puts them: the model at the centre of the frame's block,
+ * the item half size against the frame's back, turned by its rotation in eighths (quarters for a map).
+ */
+export function framePlacement(e, origin) {
+  const n = NORMALS[e.face] ?? NORMALS[2];
+  const at = new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])).addScaledVector(n, 0.46875);
+  const model = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z);
+  const map = e.items?.[0]?.[0] === 'minecraft:filled_map';
+  const turns = map ? ((e.rot || 0) % 4) * 2 : e.rot || 0;
+  const item = model
+    .clone()
+    .multiply(frameTurn(e.face))
+    .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.4375 - 1 / 64))
+    .multiply(new THREE.Matrix4().makeRotationZ((turns * Math.PI) / 4))
+    .multiply(new THREE.Matrix4().makeRotationY(Math.PI))
+    .multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5));
+  return { model, item, map };
+}
 
 /** Where an entity's shape goes: at its position, turned to face its direction or by its yaw (0 faces south). */
 export function placement(e, origin) {
@@ -54,21 +121,47 @@ export function placement(e, origin) {
  * The entities `keep` lets through as a Group of InstancedMeshes; each mesh's userData.list holds its entities in
  * instance order, for picking. `icons` maps item ids to sprites, and `texture(sprite)` gives a THREE.Texture or null.
  */
-export function entityGroup(entities, origin, { icons = {}, texture, keep = () => true }) {
+export function entityGroup(entities, origin, { icons = {}, frames, texture, keep = () => true }) {
   const batches = new Map();
   const add = (key, geometry, material, e, m) => {
-    if (!batches.has(key)) batches.set(key, { geometry, material: material(), list: [], matrices: [] });
+    if (!batches.has(key))
+      batches.set(key, {
+        geometry: typeof geometry === 'function' ? geometry() : geometry,
+        material: material(),
+        list: [],
+        matrices: [],
+      });
     const b = batches.get(key);
     b.list.push(e);
     b.matrices.push(m);
   };
   const flat = (color) => () => new THREE.MeshBasicMaterial({ color });
   const textured = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 });
+  const lit = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, vertexColors: true });
+  const sprites = new Map(); // frame kind -> its quads by sprite
+  const spritesOf = (kind) =>
+    sprites.get(kind) ??
+    sprites
+      .set(
+        kind,
+        Map.groupBy(frames[kind] || [], (q) => q[0]),
+      )
+      .get(kind);
   for (const e of entities) {
     if (!Array.isArray(e.pos) || e.pos.length !== 3 || !keep(e)) continue; // a share's entities come from another player
     const m = placement(e, origin);
     const frame = /^minecraft:(glow_)?item_frame$/.exec(e.id);
-    if (frame) {
+    if (frame && frames) {
+      const at = framePlacement(e, origin);
+      const kind = e.id + (at.map ? '_map' : '');
+      const face = NORMALS[e.face] ? e.face : 2;
+      for (const [sprite, quads] of spritesOf(kind)) {
+        const map = texture(sprite);
+        if (map) add(`${kind} ${face} ${sprite}`, () => frameGeometry(quads, face), lit(map), e, at.model);
+      }
+      const map = e.items && texture(icons[e.items[0][0]]);
+      if (map) add(`item ${map.uuid}`, SHAPES.item, textured(map), e, at.item);
+    } else if (frame) {
       add(frame[1] ? 'glow' : 'frame', SHAPES.frame, flat(frame[1] ? COLORS.glow : COLORS.frame), e, m);
       const map = e.items && texture(icons[e.items[0][0]]);
       if (map) add(`icon ${map.uuid}`, SHAPES.icon, textured(map), e, m);
@@ -112,10 +205,11 @@ export function beats({ e, distance }, hit, ray, origin) {
   return !enter || distance < ray.origin.distanceTo(enter);
 }
 
-/** Frees a group entityGroup made; textures stay, since the caller caches them. */
+/** Frees a group entityGroup made; textures and shared shapes stay, since they're reused. */
 export function disposeGroup(group) {
   for (const mesh of group.children) {
     mesh.material.dispose();
+    if (mesh.geometry.userData.own) mesh.geometry.dispose();
     mesh.dispose();
   }
 }

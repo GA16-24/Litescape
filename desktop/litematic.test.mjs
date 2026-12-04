@@ -463,7 +463,7 @@ test('reads the entities to count from all three formats, as ids only', () => {
 });
 
 test('entities keep where they stand, from the block data corner, and which way they face', () => {
-  const frame = { id: 'minecraft:item_frame', Pos: dbl(0.5, 0.5, 0.25), Facing: 3 };
+  const frame = { id: 'minecraft:item_frame', Pos: dbl(0.5, 0.5, 0.25), Facing: 3, ItemRotation: 3 };
   const painting = { id: 'minecraft:painting', Pos: dbl(0.5, 0.5, 0.5), facing: 1, variant: 'minecraft:kebab' };
   const stand = { id: 'minecraft:armor_stand', Health: 20, Pos: dbl(0.5, 0, 0.5), Rotation: [90, 0] };
   const region = (x, Entities) => ({
@@ -476,7 +476,7 @@ test('entities keep where they stand, from the block data corner, and which way 
   // Region b starts 3 blocks east of a, which starts at x -2: the merged blocks start at -2.
   const s = readLitematic(nbt({ Regions: { a: region(-2, []), b: region(1, [frame, painting, stand]) } }));
   assert.deepEqual(s.entities, [
-    { id: 'minecraft:item_frame', pos: [3.5, 0.5, 0.25], face: 3 },
+    { id: 'minecraft:item_frame', pos: [3.5, 0.5, 0.25], face: 3, rot: 3 },
     { id: 'minecraft:painting', pos: [3.5, 0.5, 0.5], face: 4, variant: 'minecraft:kebab' },
     { id: 'minecraft:armor_stand', pos: [3.5, 0, 0.5], yaw: 90 },
   ]);

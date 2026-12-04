@@ -179,6 +179,7 @@ export function viewOf(s, table, id) {
       return { ...e, ...(art && { art }), ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }) };
     }),
     icons: iconsOf(s.entities, table),
+    ...(table.frames && { frames: table.frames }),
     ...blockEntityExtras(s.blockEntities, origin),
     blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
     palette,
