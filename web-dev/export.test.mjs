@@ -213,6 +213,8 @@ test("item frames keep their model, its textures and their item's rotation", asy
   assert.equal(data.view.entities[0].rot, 2);
   for (const sprite of ['minecraft:block/item_frame', 'minecraft:block/birch_planks'])
     assert.ok(data.tex[sprite], sprite);
+  const unframed = await exportOf({ view: { ...view, frames, entities: [painting] } });
+  assert.equal(unframed.data.view.frames, undefined, 'a build without item frames carries no frame models');
 });
 
 test('world coordinates and notes go in only when the player turns them on', async () => {

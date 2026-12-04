@@ -92,19 +92,19 @@ function frameGeometry(quads, face) {
  * the item half size against the frame's back, turned by its rotation in eighths (quarters for a map).
  */
 export function framePlacement(e, origin) {
-  const n = NORMALS[e.face] ?? NORMALS[2];
-  const at = new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])).addScaledVector(n, 0.46875);
+  const face = NORMALS[e.face] ? e.face : 2;
+  const at = new THREE.Vector3(...e.pos.map((v, k) => v - origin[k])).addScaledVector(NORMALS[face], 0.46875);
   const model = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z);
   const map = e.items?.[0]?.[0] === 'minecraft:filled_map';
   const turns = map ? ((e.rot || 0) % 4) * 2 : e.rot || 0;
   const item = model
     .clone()
-    .multiply(frameTurn(e.face))
+    .multiply(frameTurn(face))
     .multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.4375 - 1 / 64))
     .multiply(new THREE.Matrix4().makeRotationZ((turns * Math.PI) / 4))
     .multiply(new THREE.Matrix4().makeRotationY(Math.PI))
     .multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5));
-  return { model, item, map };
+  return { model, item, map, face };
 }
 
 /** Where an entity's shape goes: at its position, turned to face its direction or by its yaw (0 faces south). */
@@ -139,25 +139,24 @@ export function entityGroup(entities, origin, { icons = {}, frames, texture, kee
   const textured = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 });
   const lit = (map) => () => new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, vertexColors: true });
   const sprites = new Map(); // frame kind -> its quads by sprite
-  const spritesOf = (kind) =>
-    sprites.get(kind) ??
-    sprites
-      .set(
-        kind,
-        Map.groupBy(frames[kind] || [], (q) => q[0]),
-      )
-      .get(kind);
+  const spritesOf = (kind) => {
+    if (!sprites.has(kind)) {
+      const by = new Map();
+      for (const q of frames[kind]) by.set(q[0], [...(by.get(q[0]) || []), q]);
+      sprites.set(kind, by);
+    }
+    return sprites.get(kind);
+  };
   for (const e of entities) {
     if (!Array.isArray(e.pos) || e.pos.length !== 3 || !keep(e)) continue; // a share's entities come from another player
     const m = placement(e, origin);
     const frame = /^minecraft:(glow_)?item_frame$/.exec(e.id);
-    if (frame && frames) {
-      const at = framePlacement(e, origin);
-      const kind = e.id + (at.map ? '_map' : '');
-      const face = NORMALS[e.face] ? e.face : 2;
+    const at = frame && frames && framePlacement(e, origin);
+    const kind = at && e.id + (at.map ? '_map' : '');
+    if (at && frames[kind]) {
       for (const [sprite, quads] of spritesOf(kind)) {
         const map = texture(sprite);
-        if (map) add(`${kind} ${face} ${sprite}`, () => frameGeometry(quads, face), lit(map), e, at.model);
+        if (map) add(`${kind} ${at.face} ${sprite}`, () => frameGeometry(quads, at.face), lit(map), e, at.model);
       }
       const map = e.items && texture(icons[e.items[0][0]]);
       if (map) add(`item ${map.uuid}`, SHAPES.item, textured(map), e, at.item);

@@ -176,3 +176,11 @@ test('a map hangs in the map frame, a whole block wide, and turns by quarters', 
     `rotation 1 is a quarter turn for a map: ${up.toArray()}`,
   );
 });
+
+test('a frame without a model in the view keeps the plate, and one with a bad facing hangs north', () => {
+  const glow = entityGroup([{ ...hung(3), id: 'minecraft:glow_item_frame' }], [0, 0, 0], { icons, frames, texture });
+  assert.equal(glow.children.length, 1, 'the sorter fixture has no glow frame model, so the old plate draws');
+  const lost = { ...hung(2, { items: [['minecraft:diamond', 1]] }), face: 9 };
+  for (const v of vertices(entityGroup([lost], [0, 0, 0], { icons, frames, texture })).flat())
+    assert.ok([v.x, v.y, v.z].every(Number.isFinite), 'no NaN corner');
+});

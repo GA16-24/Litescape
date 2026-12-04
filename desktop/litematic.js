@@ -287,8 +287,9 @@ export function entityOf(e) {
       ? ([3, 4, 2, 5][tag.facing ?? tag.Facing] ?? 2)
       : null;
   if (face != null) out.face = Number.isInteger(face) && face >= 0 && face < 6 ? face : 2;
-  if (id.endsWith('item_frame') && tag.ItemRotation & 7) out.rot = tag.ItemRotation & 7;
   else if (Array.isArray(tag.Rotation) && Number.isFinite(tag.Rotation[0])) out.yaw = Math.round(tag.Rotation[0]);
+  if (id.endsWith('item_frame') && Number.isInteger(tag.ItemRotation) && tag.ItemRotation & 7)
+    out.rot = tag.ItemRotation & 7;
   const variant = itemId(tag.variant ?? tag.Motive);
   if (id === 'minecraft:painting' && ITEM_ID.test(variant)) out.variant = variant;
   return out;

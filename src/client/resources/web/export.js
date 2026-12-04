@@ -123,7 +123,8 @@ export function exportView(view, { name = '', coords = false } = {}) {
   const icons = {};
   for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([i]) => i)]))
     if (typeof view.icons?.[id] === 'string') icons[id] = view.icons[id];
-  if (entities.length) Object.assign(out, { entities, icons, ...(view.frames && { frames: view.frames }) });
+  const framed = view.frames && entities.some((e) => e.id.endsWith('item_frame'));
+  if (entities.length) Object.assign(out, { entities, icons, ...(framed && { frames: view.frames }) });
   for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }

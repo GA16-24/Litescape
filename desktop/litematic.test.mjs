@@ -464,7 +464,13 @@ test('reads the entities to count from all three formats, as ids only', () => {
 
 test('entities keep where they stand, from the block data corner, and which way they face', () => {
   const frame = { id: 'minecraft:item_frame', Pos: dbl(0.5, 0.5, 0.25), Facing: 3, ItemRotation: 3 };
-  const painting = { id: 'minecraft:painting', Pos: dbl(0.5, 0.5, 0.5), facing: 1, variant: 'minecraft:kebab' };
+  const painting = {
+    id: 'minecraft:painting',
+    Pos: dbl(0.5, 0.5, 0.5),
+    facing: 1,
+    variant: 'minecraft:kebab',
+    Rotation: [90, 0],
+  };
   const stand = { id: 'minecraft:armor_stand', Health: 20, Pos: dbl(0.5, 0, 0.5), Rotation: [90, 0] };
   const region = (x, Entities) => ({
     Position: { x, y: 0, z: 0 },
