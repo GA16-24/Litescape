@@ -237,7 +237,7 @@ test("a recorded item sits where the game draws it: half size, 1/16 off the wall
 test('translucent, two-sided and glowing parts get their own look; a look the atlas lacks falls back to the icon', () => {
   const parts = {
     p: [square('minecraft:item/diamond', 0, 0xff0000), square('minecraft:item/diamond', 3, -1, 2)],
-    gone: [square('minecraft:item/emerald')],
+    gone: [square('minecraft:item/diamond'), square('minecraft:item/emerald')],
   };
   const e = hung(3, { items: [['minecraft:diamond', 1]], held: 'p' });
   const g = entityGroup([e, hung(2, { items: [['minecraft:diamond', 1]], held: 'gone' })], [0, 0, 0], {
@@ -255,5 +255,6 @@ test('translucent, two-sided and glowing parts get their own look; a look the at
   const c = (m) => [...m.geometry.attributes.color.array.slice(0, 3)].map((v) => Math.round(v * 100) / 100);
   assert.deepEqual(c(opaque), [0.61, 0, 0]); // red, shaded as a face looking north or south
   assert.deepEqual(c(glass), [1, 1, 1]); // glowing: unshaded
-  assert.equal(icon.geometry.type, 'PlaneGeometry');
+  assert.equal(icon.geometry.type, 'PlaneGeometry'); // one texture of two missing: the whole look falls back
+  assert.equal(g.children.filter((m) => m.material.map === atlas.map).length, 2);
 });

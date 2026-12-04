@@ -102,6 +102,9 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     ['minecraft:diamond', undefined, 'minecraft:diamond'],
   );
   assert.deepEqual(held.looks, { 'minecraft:diamond': looks['minecraft:diamond'] });
+  const map = { id: 'minecraft:item_frame', items: [['minecraft:filled_map', 1]] }; // drawn from its icon, as live views do
+  const mapLooks = { 'minecraft:filled_map': looks['minecraft:diamond'] };
+  assert.deepEqual(viewOf({ ...s, entities: [map] }, { ...table, items, looks: mapLooks }, 'f1').looks, {});
   assert.deepEqual(viewOf({ ...s, entities }, table, 'f1').looks, {});
   // Paintings get their texture and size from the table, and positions move with the view's origin.
   const painting = { id: 'minecraft:painting', pos: [1.5, 0.5, 0], face: 2, variant: 'minecraft:kebab' };

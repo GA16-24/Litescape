@@ -211,7 +211,7 @@ function blockEntityExtras(list = [], origin) {
 /** The look of a frame's item from the block table: the plain item's, since a file's item components aren't read. */
 function heldLook(e, table) {
   const id = /^minecraft:(glow_)?item_frame$/.test(e.id) && e.items?.[0]?.[0];
-  return id && table.looks && Object.hasOwn(table.looks, id) ? id : undefined;
+  return id && id !== 'minecraft:filled_map' && table.looks && Object.hasOwn(table.looks, id) ? id : undefined;
 }
 
 /** The block table's looks the entities' frames hold, by item id. */

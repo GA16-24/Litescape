@@ -152,15 +152,17 @@ export function entityGroup(entities, origin, { icons = {}, frames, looks = {}, 
       side: kind[1] === '2' ? THREE.DoubleSide : THREE.FrontSide,
       ...(kind[0] === 't' ? { transparent: true, alphaTest: 0.01 } : { alphaTest: 0.5 }),
     });
-  const parts = new Map(); // look key -> its quads by material kind, without those whose texture the atlas lacks
+  const parts = new Map(); // look key -> its quads by material kind, or none if the atlas lacks any of its textures
   const partsOf = (key) => {
     if (!parts.has(key)) {
+      const quads = Array.isArray(looks[key]) ? looks[key] : [];
       const by = new Map();
-      for (const q of Array.isArray(looks[key]) ? looks[key] : []) {
-        if (!atlas.rects[q[0]]) continue;
-        const kind = `${q[3] === 2 ? 't' : 'c'}${q[1] & 2 ? 2 : 1}`;
-        by.set(kind, [...(by.get(kind) || []), q]);
-      }
+      if (quads.every((q) => Object.hasOwn(atlas.rects, q[0])))
+        for (const q of quads) {
+          const kind = `${q[3] === 2 ? 't' : 'c'}${q[1] & 2 ? 2 : 1}`;
+          if (!by.has(kind)) by.set(kind, []);
+          by.get(kind).push(q);
+        }
       parts.set(key, by);
     }
     return parts.get(key);

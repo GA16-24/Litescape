@@ -963,9 +963,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			}
 		}
 		s.runCommand("fill 5 -51 10 15 -51 10 spruce_slab");
-		// Entities the materials list counts; the armor stand's name must never reach the page.
+		// Entities the materials list counts; the armor stand's name and the head's owner must never reach the page.
 		s.runCommand("summon item_frame 12 -59 7 {Facing:3b,Item:{id:\"minecraft:diamond\",count:1}}");
-		s.runCommand("summon item_frame 13 -59 7 {Facing:3b}");
+		s.runCommand("summon item_frame 13 -59 7 {Facing:3b,Item:{id:\"minecraft:player_head\",count:1,components:{\"minecraft:profile\":{name:\"Alice_Mines\"}}}}");
 		// Item frames on a chest and on every side of a stone block: a glow frame, an empty one, a map, items turned.
 		s.runCommand("summon item_frame 15 -60 18 {Facing:3b,Item:{id:\"minecraft:light_blue_stained_glass\",count:1}}");
 		s.runCommand("summon item_frame 17 -59 16 {Facing:2b,Item:{id:\"minecraft:diamond\",count:1}}");
@@ -999,9 +999,9 @@ public class EndToEndTest implements FabricClientGameTest {
 		}
 		Collections.sort(ids);
 		List<String> want = new ArrayList<>(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",
-			"{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}",
+			"{\"id\":\"minecraft:item_frame\"}", "{\"id\":\"minecraft:painting\"}",
 			"{\"id\":\"minecraft:glow_item_frame\",\"items\":[[\"minecraft:gold_ingot\",1]]}"));
-		for (String item : List.of("diamond", "diamond", "light_blue_stained_glass", "filled_map", "redstone", "leather_chestplate"))
+		for (String item : List.of("diamond", "diamond", "light_blue_stained_glass", "filled_map", "redstone", "leather_chestplate", "player_head"))
 			want.add("{\"id\":\"minecraft:item_frame\",\"items\":[[\"minecraft:" + item + "\",1]]}");
 		Collections.sort(want);
 		check(ids.equals(want), "entities in the view: " + ids);
@@ -1011,7 +1011,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		checkLooks(view);
 		check(view.getAsJsonObject("icons").get("minecraft:diamond").getAsString().equals("minecraft:item/diamond")
 			&& view.getAsJsonObject("icons").has("minecraft:item_frame"), "entity item icons: " + view.get("icons"));
-		check(!view.toString().contains("Kestrel"), "an entity's name stays out of the view");
+		check(!view.toString().contains("Kestrel") && !view.toString().contains("Alice_Mines"), "an entity's name and a head's owner stay out of the view");
 		// The copy is 30 blocks east: the frame hangs on the north wall facing south, the painting on the east wall facing west.
 		check(byId.get("minecraft:painting").get("pos").toString().equals("[43.969,-58.5,12.5]") && byId.get("minecraft:painting").get("face").getAsInt() == 4
 			&& byId.get("minecraft:painting").get("art").toString().equals("[\"minecraft:painting/kebab\",1,1]"), "painting placed: " + byId.get("minecraft:painting"));
@@ -1047,6 +1047,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(held.get("minecraft:light_blue_stained_glass").asList().stream().allMatch(q -> q.getAsJsonArray().get(3).getAsInt() == 2), "stained glass is translucent: " + held.get("minecraft:light_blue_stained_glass"));
 		String chest = held.get("minecraft:leather_chestplate").toString();
 		check(chest.contains(",16711680,") && chest.contains("trims/"), "the chestplate is dyed red and trimmed: " + chest);
+		check(held.get("minecraft:player_head").toString().contains("entity/player/"), "a framed head shows the default skin: " + held.get("minecraft:player_head"));
 	}
 
 	/** The game's four item frame models: 1/16 deep against the wall (z = 1 in the model), the map's a whole block wide. */

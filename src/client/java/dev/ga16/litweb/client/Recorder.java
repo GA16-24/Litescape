@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -103,12 +102,16 @@ final class Recorder {
 		Sink sink = new Sink();
 		PoseStack pose = new PoseStack();
 		Minecraft mc = Minecraft.getInstance();
-		//? if >=1.21.9 {
-		ItemStackRenderState state = new ItemStackRenderState();
-		mc.getItemModelResolver().updateForTopItem(state, s, context, level, null, 0);
-		state.submit(pose, new Collector(sink), LIGHT, OverlayTexture.NO_OVERLAY, 0);
-		//?} else
-		//mc.getItemRenderer().renderStatic(s, context, LIGHT, OverlayTexture.NO_OVERLAY, pose, sink, level, 0);
+		try {
+			//? if >=1.21.9 {
+			ItemStackRenderState state = new ItemStackRenderState();
+			mc.getItemModelResolver().updateForTopItem(state, s, context, level, null, 0);
+			state.submit(pose, new Collector(sink), LIGHT, OverlayTexture.NO_OVERLAY, 0);
+			//?} else
+			//mc.getItemRenderer().renderStatic(s, context, LIGHT, OverlayTexture.NO_OVERLAY, pose, sink, level, 0);
+		} catch (RuntimeException e) {
+			return List.of(); // a modded renderer that fails here leaves the flat icon rather than failing the view
+		}
 		return sink.quads();
 	}
 
@@ -213,6 +216,7 @@ final class Recorder {
 		//? if <26.2
 		//@Override
 		public VertexConsumer getBuffer(RenderType type) {
+			if (!captures.isEmpty() && captures.getLast().type == type) return captures.getLast();
 			Capture c = new Capture(type);
 			captures.add(c);
 			return c;
@@ -225,11 +229,12 @@ final class Recorder {
 		}
 	}
 
-	/** x, y, z, u, v, colour, light, nx, ny, nz per vertex; colour and light as int bits. */
+	/** x, y, z, u, v, nx, ny, nz per vertex in v, and its colour and light in c. */
 	private static final class Capture implements VertexConsumer {
-		private static final int N = 10;
+		private static final int N = 8;
 		private final RenderType type;
 		private float[] v = new float[N * 64];
+		private int[] c = new int[2 * 64];
 		private int n;
 
 		Capture(RenderType type) {
@@ -259,20 +264,24 @@ final class Recorder {
 					if (!path.startsWith("textures/") || !path.endsWith(".png")) continue; // a dynamic texture, such as a map's
 					texture = look.texture().withPath(path.substring("textures/".length(), path.length() - ".png".length()));
 				}
-				boolean bright = Float.floatToRawIntBits(v[q + 6]) != LIGHT;
-				int color = Float.floatToRawIntBits(v[q + 5]);
-				out.add(new Quad(texture, xyzuv, new float[] {v[q + 7], v[q + 8], v[q + 9]}, color,
+				int at = q / N * 2;
+				boolean bright = c[at + 1] != LIGHT;
+				int color = c[at];
+				out.add(new Quad(texture, xyzuv, new float[] {v[q + 5], v[q + 6], v[q + 7]}, color,
 					bright && !look.emissive() ? new Look(look.texture(), look.layer(), true, look.cull()) : look));
 			}
 		}
 
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
-			if (n + N > v.length) v = Arrays.copyOf(v, v.length * 2);
+			if (n + N > v.length) {
+				v = Arrays.copyOf(v, v.length * 2);
+				c = Arrays.copyOf(c, c.length * 2);
+			}
 			v[n] = x;
 			v[n + 1] = y;
 			v[n + 2] = z;
-			v[n + 5] = Float.intBitsToFloat(-1);
+			c[n / N * 2] = -1;
 			n += N;
 			return this;
 		}
@@ -286,13 +295,13 @@ final class Recorder {
 
 		@Override
 		public VertexConsumer setColor(int r, int g, int b, int a) {
-			v[n - N + 5] = Float.intBitsToFloat(a << 24 | r << 16 | g << 8 | b);
+			c[(n / N - 1) * 2] = a << 24 | r << 16 | g << 8 | b;
 			return this;
 		}
 
 		@Override
 		public VertexConsumer setColor(int argb) {
-			v[n - N + 5] = Float.intBitsToFloat(argb);
+			c[(n / N - 1) * 2] = argb;
 			return this;
 		}
 
@@ -303,7 +312,7 @@ final class Recorder {
 
 		@Override
 		public VertexConsumer setUv2(int u, int w) {
-			v[n - N + 6] = Float.intBitsToFloat(u | w << 16);
+			c[(n / N - 1) * 2 + 1] = u | w << 16;
 			return this;
 		}
 
@@ -316,9 +325,9 @@ final class Recorder {
 
 		@Override
 		public VertexConsumer setNormal(float x, float y, float z) {
-			v[n - N + 7] = x;
-			v[n - N + 8] = y;
-			v[n - N + 9] = z;
+			v[n - N + 5] = x;
+			v[n - N + 6] = y;
+			v[n - N + 7] = z;
 			return this;
 		}
 
@@ -358,7 +367,7 @@ final class Recorder {
 
 		private static final Map<Identifier, Index> INDEX = new HashMap<>();
 		/** The atlas of each sprite a look used, so png() can find the ones made in memory. */
-		static final Map<Identifier, Identifier> OF = new ConcurrentHashMap<>();
+		static final Map<Identifier, Identifier> OF = new HashMap<>();
 
 		static @Nullable TextureAtlasSprite sprite(TextureAtlas atlas, float u, float v) {
 			Map<Identifier, TextureAtlasSprite> sprites = ((TextureAtlasAccessor) atlas).litweb$sprites();
