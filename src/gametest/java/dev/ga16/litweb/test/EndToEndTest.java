@@ -487,7 +487,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			String diamond = saved.has("items") ? saved.getAsJsonObject("items").get("minecraft:diamond").getAsString() : null;
 			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
 			String kebab = saved.has("paintings") ? saved.getAsJsonObject("paintings").get("minecraft:kebab").toString() : null;
-			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab) && Files.exists(table.resolve("tex/minecraft/painting/kebab.png")), "block table has painting art: " + kebab);
+			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab), "block table names painting art: " + kebab);
 			checkFrames(saved.getAsJsonObject("frames"));
 			check(Files.exists(table.resolve("tex/minecraft/block/glow_item_frame.png")), "block table has the frames' textures");
 			JsonArray diamondLook = saved.getAsJsonObject("looks").getAsJsonArray("minecraft:diamond");
@@ -1205,7 +1205,6 @@ public class EndToEndTest implements FabricClientGameTest {
 			JsonElement icon = e.getValue().getAsJsonObject().get("i");
 			if (icon != null && !icon.getAsString().isEmpty()) textures.add(icon.getAsString());
 		}
-		if (view.has("entities")) for (JsonElement e : view.getAsJsonArray("entities")) if (e.getAsJsonObject().has("art")) textures.add(e.getAsJsonObject().getAsJsonArray("art").get(0).getAsString());
 		if (view.has("frames")) for (var f : view.getAsJsonObject("frames").entrySet())
 			for (JsonElement q : f.getValue().getAsJsonArray()) textures.add(q.getAsJsonArray().get(0).getAsString());
 		if (view.has("looks")) for (var l : view.getAsJsonObject("looks").entrySet())

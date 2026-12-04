@@ -240,7 +240,6 @@ final class BlockTable {
 			Set<String> sprites = new HashSet<>();
 			for (JsonElement t : table.getAsJsonArray("tex")) sprites.add(t.getAsJsonObject().get("id").getAsString());
 			for (var e : table.getAsJsonObject("items").entrySet()) if (!e.getValue().getAsString().isEmpty()) sprites.add(e.getValue().getAsString());
-			for (var e : table.getAsJsonObject("paintings").entrySet()) sprites.add(e.getValue().getAsJsonArray().get(0).getAsString());
 			for (String k : List.of("frames", "looks"))
 				for (var e : table.getAsJsonObject(k).entrySet()) for (JsonElement q : e.getValue().getAsJsonArray()) sprites.add(q.getAsJsonArray().get(0).getAsString());
 			// Textures only block entities draw, which no block state names: sign letters, banner patterns, pot sherds.

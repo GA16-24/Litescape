@@ -36,7 +36,7 @@ test('500 item frames holding the same item are three meshes, one draw call each
   );
 });
 
-test('each kind gets its shape; what the view hides and entities without a position are left out', () => {
+test('without a look, an entity is its icon on a cube or a dot; what the view hides and entities without a position are left out', () => {
   const entities = [
     { id: 'minecraft:glow_item_frame', pos: [0, 0, 0], face: 2 },
     { id: 'minecraft:painting', pos: [1, 1, 0], face: 2, art: ['minecraft:painting/kebab', 1, 1] },
@@ -46,20 +46,20 @@ test('each kind gets its shape; what the view hides and entities without a posit
     { id: 'minecraft:item_frame', face: 2 },
     { id: 'minecraft:armor_stand', pos: [5, 9, 5], yaw: 0 },
   ];
-  const g = entityGroup(entities, [0, 0, 0], { icons, texture, keep: (e) => e.pos[1] < 5 });
+  const withStand = { ...icons, 'minecraft:armor_stand': 'minecraft:item/armor_stand' };
+  const g = entityGroup(entities, [0, 0, 0], { icons: withStand, texture, keep: (e) => e.pos[1] < 5 });
   assert.deepEqual(
     g.children.map((m) => m.userData.list.map((e) => e.id)),
     [
       ['minecraft:glow_item_frame'],
-      ['minecraft:painting'],
+      ['minecraft:painting', 'minecraft:marker'],
       ['minecraft:armor_stand'],
       ['minecraft:chest_minecart'],
-      ['minecraft:marker'],
     ],
   );
 });
 
-test('a frame faces out of its wall, a painting is as big as its art, and yaw 90 turns to face west', () => {
+test('a frame faces out of its wall and yaw 90 turns to face west', () => {
   const front = (m) => new THREE.Vector3(0, 0, 1).transformDirection(m);
   const near = (v, x, y, z) => assert.ok(v.distanceTo(new THREE.Vector3(x, y, z)) < 1e-6, `${v.toArray()}`);
   near(front(placement({ pos: [10, 20, 30], face: 4 }, [10, 20, 30])), -1, 0, 0);
@@ -69,8 +69,6 @@ test('a frame faces out of its wall, a painting is as big as its art, and yaw 90
     0,
     0.03,
   );
-  const art = placement({ pos: [0, 0, 0], face: 2, art: ['minecraft:painting/fighters', 4, 2] }, [0, 0, 0]);
-  near(new THREE.Vector3().setFromMatrixScale(art), 4, 2, 1);
   near(front(placement({ pos: [0, 0, 0], yaw: 90 }, [0, 0, 0])), -1, 0, 0);
 });
 
@@ -290,7 +288,7 @@ test('a recorded entity turns by its yaw or facing, sharing one mesh per quarter
   const tilted = at(g.children[0], 1).sub(new THREE.Vector3(9, 0, 5));
   near(tilted, -Math.cos(THREE.MathUtils.degToRad(5)), 0, -Math.sin(THREE.MathUtils.degToRad(5)));
   near(at(g.children[1], 0), 5, 2, 4); // a painting facing north
-  // A look that wasn't sent keeps the stand's own shape.
+  // A look that wasn't sent falls back to a marker.
   const kept = entityGroup([{ ...ents[0], look: 'gone' }], [0, 0, 0], { looks, atlas, texture });
   assert.equal(kept.children.length, 1);
   assert.ok(!kept.children[0].geometry.userData.own);

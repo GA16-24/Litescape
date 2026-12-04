@@ -157,7 +157,7 @@ export function exportView(view, { name = '', coords = false } = {}) {
 }
 
 /** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its paintings' art, its item frames, the looks its entities hold and its banners' patterns. */
+ * entities and recipes, its item frames, the looks its entities hold and its banners' patterns. */
 export function texturesOf(view) {
   const ids = new Set();
   for (const e of view.palette) {
@@ -167,7 +167,6 @@ export function texturesOf(view) {
   for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
   for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
   for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
-  for (const e of view.entities || []) ids.add(e.art?.[0]);
   for (const quads of Object.values(view.frames || {})) for (const [sprite] of quads) ids.add(sprite);
   for (const quads of Object.values(view.looks || {})) for (const [id] of quads) ids.add(id);
   for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
