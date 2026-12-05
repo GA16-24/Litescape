@@ -6,6 +6,9 @@ export default {
     '<b>Gespeicherte Kopie</b> ({when}). Verbinde dich in Minecraft mit {server}, um deine Platzierungen und den Fortschritt live zu sehen.',
   '<b>{name}</b> is ready. Turn shaders on to see it.': '<b>{name}</b> ist bereit. Schalte Shader ein, um es zu sehen.',
   '<b>{name}</b> is selected.': '<b>{name}</b> ist ausgewählt.',
+  'A build can have at most 50 notes': 'Ein Bau kann höchstens 50 Notizen haben',
+  'A note must be on a block of the build': 'Eine Notiz muss an einem Block des Baus hängen',
+  'A note needs 1 to 200 characters': 'Eine Notiz braucht 1 bis 200 Zeichen',
   "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
     'Ein Handy oder Tablet in deinem WLAN kann diesen Viewer öffnen und Materialien und Baufortschritt verfolgen. Es sieht, was der Viewer hier zeigt, auch die mit dir geteilten Schematics, die Server, auf denen du warst, und wer online ist, kann aber nichts ändern.',
   "A schematic can't be connected to itself": 'Eine Schematic kann nicht mit sich selbst verbunden werden',
@@ -89,6 +92,7 @@ export default {
   'Choose one you have, or get a popular one.': 'Nimm eins, das du hast, oder hol dir ein beliebtes.',
   'Choose who': 'Spieler wählen',
   Clear: 'Klar',
+  'Click a block to pin the note to.': 'Klicke auf einen Block, um die Notiz daran anzuheften.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Klicke in der Ansicht auf Truhen, Fässer und Trichter, um sie mit einem Item voll zu halten, etwa Roheisen und Kohle für Öfen.',
   'Click the block to stand on.': 'Klicke auf den Block, auf dem du stehen würdest.',
@@ -159,6 +163,7 @@ export default {
   Custom: 'Eigenes',
   'Cut short at the size limit': 'An der Größengrenze gekürzt',
   Dark: 'Dunkel',
+  'Delete note {n}': 'Notiz {n} löschen',
   Deny: 'Ablehnen',
   Details: 'Details',
   'Details panel': 'Detailbereich',
@@ -168,12 +173,14 @@ export default {
   Disconnected: 'Verbindung getrennt',
   Display: 'Anzeige',
   Done: 'Fertig',
+  'Done: note {n}': 'Erledigt: Notiz {n}',
   'Download is too large': 'Der Download ist zu groß',
   'Downloading the shared schematic…': 'Geteilte Schematic wird heruntergeladen…',
   Drag: 'Ziehen',
   'Drag to orbit · Right-drag to pan · Scroll to zoom':
     'Ziehen zum Drehen · Rechts ziehen zum Verschieben · Scrollen zum Zoomen',
   'Each craft is rounded up. Left over: {items}': 'Jedes Herstellen wird aufgerundet. Übrig: {items}',
+  'Edit note {n}': 'Notiz {n} bearbeiten',
   End: 'End',
   'End platform': 'End-Plattform',
   'Entity item': 'Item für Entität',
@@ -248,6 +255,7 @@ export default {
   'Join a world': 'Betritt eine Welt',
   'Keep on when Minecraft restarts': 'Beim Neustart von Minecraft eingeschaltet lassen',
   'Keep {name} full of': '{name} voll halten mit',
+  'Kept in this browser.': 'Nur in diesem Browser gespeichert.',
   'Keyboard shortcuts': 'Tastenkürzel',
   Language: 'Sprache',
   'Language: {name}': 'Sprache: {name}',
@@ -302,6 +310,7 @@ export default {
   Nether: 'Nether',
   "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
     'Nie in der Datei: Spielernamen, Skins, wer mitgebaut hat, der Autor der Schematic, Name und Adresse des Servers und das Land um den Bau.',
+  'New note': 'Neue Notiz',
   'New portal': 'Neues Portal',
   'New share requests': 'Neue Freigabeanfragen',
   'Next layer mode': 'Nächster Ebenenmodus',
@@ -350,7 +359,9 @@ export default {
   'Not ready to activate: {bad} of {n} redstone and container blocks are missing or wrong.':
     'Noch nicht bereit zum Einschalten: {bad} von {n} Redstone- und Behälterblöcken fehlen oder sind falsch.',
   'Not set, so no mobs spawn.': 'Nicht gesetzt, daher spawnen keine Mobs.',
+  'Note {n}: {text}': 'Notiz {n}: {text}',
   Notes: 'Notizen',
+  'Notes on blocks': 'Notizen an Blöcken',
   'Nothing has reached its containers yet.': 'In seinen Behältern ist noch nichts angekommen.',
   'Nothing is hidden. Hide a view from its menu in the sidebar.':
     'Nichts ist ausgeblendet. Blende eine Ansicht über ihr Menü in der Seitenleiste aus.',
@@ -380,6 +391,7 @@ export default {
   'Only people you choose': 'Nur ausgewählte Spieler',
   'Only the owner of both schematics or an operator can connect them':
     'Nur wer beide Schematics besitzt oder ein Operator kann sie verbinden',
+  'Only the owner or an operator can pin notes': 'Nur der Besitzer oder ein Operator kann Notizen anheften',
   'Only the schematic': 'Nur die Schematic',
   'Only the schematic is shared. Add the land around it so viewers see where it stands.':
     'Nur die Schematic ist geteilt. Füge das Gelände drumherum hinzu, damit Betrachter sehen, wo sie steht.',
@@ -428,6 +440,7 @@ export default {
     'Wähle unten ein Pack. Es läuft direkt hier auf der Seite, mit denselben Packs wie Iris.',
   'Pick a shader pack': 'Wähle ein Shaderpack',
   'Pick the players who can see it.': 'Wähle die Spieler, die sie sehen können.',
+  'Pin a note': 'Notiz anheften',
   'Placed correctly': 'Richtig platziert',
   'Placed: {block}': 'Platziert: {block}',
   'Plants that need water': 'Pflanzen, die Wasser brauchen',
@@ -496,6 +509,7 @@ export default {
     'Testet diese Farm im Hintergrund auf einem Testserver und zählt, was ihre Truhen und Trichter sammeln. Mobs und Loren im Schema bleiben weg.',
   'Same properties': 'Gleiche Eigenschaften',
   'Save file': 'Datei speichern',
+  'Save note': 'Notiz speichern',
   'Save notes': 'Notizen speichern',
   'Save screenshot': 'Screenshot speichern',
   'Saved copy': 'Gespeicherte Kopie',
@@ -657,6 +671,7 @@ export default {
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'Auf diesem Server dürfen nur Operatoren Bereiche lesen. Frag einen Operator oder ändere region-read in config/litweb-server.properties.',
   'The view changed, so the recording stopped.': 'Die Ansicht hat sich geändert, daher wurde die Aufnahme beendet.',
+  'The {n} numbered notes pinned to blocks.': 'Die {n} nummerierten Notizen an Blöcken.',
   "There's nothing to stand on at the {block}.": 'Auf {block} kann man nicht stehen.',
   "These can fire as soon as they're placed. Check what they face first.":
     'Diese können auslösen, sobald sie platziert sind. Prüfe zuerst, wohin sie zeigen.',
@@ -741,6 +756,7 @@ export default {
     'Wasser kommt hinein, sobald die Blöcke darunter und daneben stehen, damit es nicht über den Bau fließt.',
   Weather: 'Wetter',
   'Web page saved': 'Webseite gespeichert',
+  'What builders should know about this block': 'Was Bauende über diesen Block wissen sollten',
   'What the designer wrote for builders.': 'Was der Designer für die Bauenden geschrieben hat.',
   'Who can see it stays the same.': 'Wer sie sehen kann, bleibt gleich.',
   'Working out the build order…': 'Baureihenfolge wird berechnet…',

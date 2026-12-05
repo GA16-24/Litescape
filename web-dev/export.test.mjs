@@ -161,6 +161,7 @@ test('an export has no world coordinates, player names or server details by defa
   ]);
   assert.deepEqual(Object.keys(data.state).sort(), ['app', 'files', 'inWorld', 'servers', 'version']);
   assert.equal(data.notes, '');
+  assert.deepEqual(data.pins, []);
   assert.equal(data.coords, false);
 });
 
@@ -273,6 +274,21 @@ test('world coordinates and notes go in only when the player turns them on', asy
   assert.deepEqual(Object.keys(data.view.contents).sort(), ['100037,-60,-199993', '100038,-60,-199987']);
   assert.equal(data.notes, 'Hopper line first.');
   assert.equal(data.coords, true);
+});
+
+test('pinned notes go in as a block of the build and plain text, nothing else', async () => {
+  const pins = [
+    { at: [3, 2, 5], text: "Clock here, <b>don't break</b>", by: 'Alice' },
+    { at: [20, 0, 0], text: 'outside the build' },
+    { at: [1, 1, 1], text: '   ' },
+    { at: [0, 0, 0], text: 'x'.repeat(300) },
+  ];
+  const { page, data } = await exportOf({ coords: true, pins });
+  assert.deepEqual(data.pins, [
+    { at: [3, 2, 5], text: "Clock here, <b>don't break</b>" }, // from the corner even with world coordinates
+    { at: [0, 0, 0], text: 'x'.repeat(200) },
+  ]);
+  assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
 });
 
 test("a build's name can't add markup to the page", async () => {

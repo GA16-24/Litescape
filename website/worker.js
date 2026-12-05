@@ -178,6 +178,7 @@ export default {
       case 'access':
       case 'link':
       case 'notes':
+      case 'pins':
       case 'substitutes':
       case 'load':
       case 'unload':

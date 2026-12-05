@@ -471,6 +471,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				// And checks them here, in the same order. Each leaves the world and the share as it found them.
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
+				Pinned.verify(views);
 				PlacedItems.verify(views);
 
 				saveTextures(ctx);

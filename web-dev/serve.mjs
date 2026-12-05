@@ -247,7 +247,7 @@ function copies(cottage, player) {
 
 // Access changes made in the page, by shared id (the real server keeps them in index.json).
 const access = new Map();
-const notes = new Map(); // shared id -> { notes } saved in the page
+const notes = new Map(); // shared id -> { notes, pins } saved in the page
 const inGame = new Set(); // shared ids loaded in Litematica from the page
 const ALICE = 'b6d1f0f2-0000-4000-8000-00000000a1ce';
 const BOB = '5c2e7a10-0000-4000-8000-000000000b0b';
@@ -462,12 +462,16 @@ createServer(async (req, res) => {
         access.set(a.id, { access: a.access, players: a.players });
         return send(200, {});
       }
-      case '/api/notes': {
+      case '/api/notes':
+      case '/api/pins': {
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const n = JSON.parse(Buffer.concat(chunks));
         await new Promise((r) => setTimeout(r, 300));
-        notes.set(n.id, { notes: n.notes.trim() || undefined });
+        notes.set(n.id, {
+          ...notes.get(n.id),
+          ...(n.pins ? { pins: n.pins } : { notes: n.notes.trim() || undefined }),
+        });
         return send(200, {});
       }
       case '/api/players':
