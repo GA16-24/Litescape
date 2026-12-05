@@ -1361,8 +1361,9 @@ function swapsHtml() {
         ? `<p class="updated warn-text">${t('This server runs an older Litescape, so build progress still compares the world with the original blocks.')}</p>`
         : `<p class="updated">${t('Build progress compares the world with the replaced blocks.')}</p>`;
   const name = S.desc.type === 'file' && S.api?.app && S.api.files?.find((f) => f.id === S.desc.id)?.name;
-  // Litematica placements have an origin; BuildPrint's don't, and there's nothing to save them with.
-  const placed = S.desc.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id)?.origin;
+  // Litematica placements have an origin; BuildPrint's don't. A paired phone (litematica false) can't save.
+  const placed =
+    S.api?.litematica && S.desc.type === 'placement' && S.api.placements?.find((p) => p.id === S.desc.id)?.origin;
   const button = (label) =>
     `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>`;
   const save = placed
