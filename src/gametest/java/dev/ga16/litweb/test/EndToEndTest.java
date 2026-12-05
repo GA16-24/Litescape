@@ -258,10 +258,6 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& String.valueOf(vp.getAsJsonObject("layers").get("47,-60,2")).equals("[[1,\"minecraft:entity/decorated_pot/angler_pottery_pattern\",-1],"
 						+ "[3,\"minecraft:entity/decorated_pot/heart_pottery_pattern\",-1]]")
 					&& block(vp, "minecraft:decorated_pot").getAsJsonArray("parts").size() == 4, "banner and pot layers: " + vp.get("layers"));
-				// A campfire's and a shelf's items come as a slot and the look of the item as it lies there, each 30 blocks east.
-				check(placedSlots(vp, "50,-60,2").equals("[0, 2]"), "campfire items in the placement view: " + vp.get("placed"));
-				//? if >=1.21.9
-				check(placedSlots(vp, "50,-59,2").equals("[0b, 2b]"), "shelf items in the placement view: " + vp.get("placed"));
 				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp, false);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
@@ -458,7 +454,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				}
 				check(contrib != null && contrib.size() == 1, "one contributor " + contrib);
 				check(contrib.entrySet().iterator().next().getValue().getAsJsonObject().get("placed").getAsInt() == 1, "only the matching block counts " + contrib);
-				builders(ctx, sp.getServer(), shared, placement);
+				// And checks them here, in the same order. Each leaves the world and the share as it found them.
+				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
+				Builders.verify(views);
+				PlacedItems.verify(views);
 
 				saveTextures(ctx);
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
@@ -965,17 +964,6 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(), "placed " + item);
 	}
 
-	/** A campfire's or shelf's slots that have a look in the view, a "b" after each one aligned to the shelf's bottom. */
-	private static String placedSlots(JsonObject view, String at) {
-		List<String> out = new ArrayList<>();
-		JsonObject placed = view.getAsJsonObject("placed");
-		for (JsonElement e : placed == null || !placed.has(at) ? new JsonArray() : placed.getAsJsonArray(at)) {
-			JsonArray a = e.getAsJsonArray();
-			if (view.getAsJsonObject("looks").has(a.get(1).getAsString())) out.add(a.get(0).getAsInt() + (a.size() > 2 ? "b" : ""));
-		}
-		return out.toString();
-	}
-
 	private static void buildCottage(TestServerContext s) {
 		String[] cmds = {
 			"fill 6 -61 6 14 -61 14 oak_planks",
@@ -1042,11 +1030,10 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 14 -60 2 player_head[rotation=8]", "setblock 15 -60 2 bell[attachment=floor,facing=north]",
 			"setblock 16 -60 2 conduit[waterlogged=false]", "setblock 17 -60 2 decorated_pot[facing=north]" + sherds, "setblock 18 -60 2 birch_sign[rotation=6]" + glow,
 			"setblock 19 -60 3 stone", "setblock 19 -60 2 creeper_wall_head[facing=north]",
-			"setblock 20 -60 2 campfire[facing=north,lit=false]{Items:[{Slot:0b,id:\"minecraft:beef\",count:1},{Slot:2b,id:\"minecraft:cod\",count:1}]}",
 		};
 		for (String c : special) s.runCommand(c);
-		//? if >=1.21.9
-		s.runCommand("setblock 20 -59 2 oak_shelf[facing=north]{align_items_to_bottom:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:1},{Slot:2b,id:\"minecraft:oak_sapling\",count:1}]}");
+		// A feature area with its own file builds its blocks here, one line each in name order (CONTRIBUTING.md, Parallel PRs).
+		PlacedItems.build(s);
 		for (int i = 0; i < 5; i++) {
 			int y = -56 + i;
 			s.runCommand("fill 5 " + y + " " + (5 + i) + " 15 " + y + " " + (5 + i) + " spruce_stairs[facing=south]");
@@ -1243,7 +1230,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		return block(view, block).get(flag).getAsBoolean();
 	}
 
-	private static JsonObject block(JsonObject view, String name) {
+	static JsonObject block(JsonObject view, String name) {
 		for (JsonElement e : view.getAsJsonArray("palette"))
 			if (e.isJsonObject() && e.getAsJsonObject().get("n").getAsString().equals(name)) return e.getAsJsonObject();
 		throw new IllegalStateException(name + " isn't in the view");
@@ -1453,6 +1440,9 @@ public class EndToEndTest implements FabricClientGameTest {
 		}
 	}
 
+	/** What the feature areas' own checks get: the views the test records (the selection, the cottage copy, its share) and their ids. */
+	record Views(ClientGameTestContext ctx, TestServerContext server, JsonObject selection, JsonObject placement, JsonObject shared, String placementId, String sharedId) {}
+
 	/** A response read off the wire; code -1 when nothing accepted the connection. */
 	private record Raw(int code, String head, String body) {}
 
@@ -1483,70 +1473,11 @@ public class EndToEndTest implements FabricClientGameTest {
 		return f.join();
 	}
 
-	/**
-	 * Where the builders are (LitWeb.players): the host shows themselves in the share, and Alice, a second player on the
-	 * server whose client a FakePlayer stands in for, asks where they are. Leaves the share private and the host where they stood.
-	 */
-	private static void builders(ClientGameTestContext ctx, TestServerContext s, String shared, String placement) {
-		String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
-		java.util.function.Supplier<String> seen = () -> s.computeOnServer(server -> {
-			var viewer = net.fabricmc.fabric.api.entity.FakePlayer.get(server.overworld(), new com.mojang.authlib.GameProfile(java.util.UUID.fromString(alice), "Alice_Mines"));
-			try {
-				return dev.ga16.litweb.LitWeb.players(server, viewer, shared).toString();
-			} catch (IOException e) {
-				return "refused: " + e.getMessage();
-			}
-		});
-		String[] back = s.computeOnServer(server -> {
-			ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
-			return new String[] {p.getX() + " " + p.getY() + " " + p.getZ() + " " + p.getYRot() + " " + p.getXRot(), p.isCreative() ? "creative" : "survival"};
-		});
-		check(seen.get().contains("no longer shared"), "someone who can't see the share learns nothing about who is in it: " + seen.get());
-		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"players\",\"players\":{\"" + alice + "\":\"Alice_Mines\"}}");
-		s.runCommand("tp @a 40 -45 10 90 0"); // over the copy's roof, facing west
-		check(seen.get().equals("[]"), "off by default: " + seen.get());
-		call(ctx, "POST", "/api/where?id=" + shared + "&on=true");
-		JsonObject st = json(call(ctx, "GET", "/api/state"));
-		String mine = String.valueOf(st.getAsJsonArray("shared").get(0));
-		check(mine.contains("\"showMe\":true") && !mine.contains("\"positions\""), "the list says only whether you show yourself: " + mine);
-		check(st.getAsJsonObject("terrain").get("positions").getAsBoolean(), "the server lets players show where they are: " + st.get("terrain"));
-		JsonArray here = JsonParser.parseString(seen.get()).getAsJsonArray();
-		JsonObject host = here.isEmpty() ? new JsonObject() : here.get(0).getAsJsonObject();
-		check(here.size() == 1 && host.get("name").getAsString().equals(st.get("player").getAsString()) && host.get("yaw").getAsInt() == 90
-			&& Math.abs(host.getAsJsonArray("at").get(0).getAsDouble() - 40.5) < 0.6, "on: Alice sees the host in the share: " + here);
-		check(json(call(ctx, "GET", "/api/players?id=" + shared)).getAsJsonArray("players").isEmpty(), "your own head comes from your game, not the server");
-		check(st.getAsJsonObject("me").getAsJsonArray("at").get(0).getAsDouble() > 40, "the state says where you are, for your own head: " + st.get("me"));
-		s.runCommand("tp @a 40 -45 28"); // 9 blocks past the copy's south edge (z 1 to 19)
-		check(seen.get().equals("[]"), "outside the share's box and its 8 blocks around: " + seen.get());
-		s.runCommand("tp @a 40 -45 10");
-		s.runCommand("gamemode spectator @a");
-		check(seen.get().equals("[]"), "spectators don't show: " + seen.get());
-		s.runCommand("gamemode " + back[1] + " @a");
-		s.runCommand("effect give @a invisibility 30");
-		ctx.waitTicks(2); // the invisible flag follows the effect on the player's next tick
-		check(seen.get().equals("[]"), "invisible players don't show: " + seen.get());
-		s.runCommand("effect clear @a");
-		ctx.waitTicks(2);
-		check(seen.get().contains("\"name\""), "visible again: " + seen.get());
-		String margin = "&margin=" + st.getAsJsonArray("shared").get(0).getAsJsonObject().get("margin").getAsInt();
-		call(ctx, "POST", "/api/share?id=" + placement + margin);
-		check(seen.get().contains("\"name\""), "Update copy in place keeps it on: " + seen.get());
-		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=32,-63,1"); // the host still stands inside the moved box
-		check(seen.get().equals("[]"), "a share that moves starts with nobody shown: " + seen.get());
-		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=31,-63,1");
-		call(ctx, "POST", "/api/where?id=" + shared + "&on=true");
-		check(seen.get().contains("\"name\""), "on again: " + seen.get());
-		call(ctx, "POST", "/api/where?id=" + shared + "&on=false");
-		check(seen.get().equals("[]"), "off again: " + seen.get());
-		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"private\",\"players\":{}}");
-		s.runCommand("tp @a " + back[0]);
-	}
-
-	private static JsonObject json(String s) {
+	static JsonObject json(String s) {
 		return JsonParser.parseString(s).getAsJsonObject();
 	}
 
-	private static void check(boolean ok, String what) {
+	static void check(boolean ok, String what) {
 		if (!ok) throw new AssertionError("Failed: " + what);
 	}
 
@@ -1560,11 +1491,11 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/** The HTTP handlers hop onto the client thread, so keep ticking while waiting. */
-	private static String call(ClientGameTestContext ctx, String method, String path) {
+	static String call(ClientGameTestContext ctx, String method, String path) {
 		return call(ctx, method, path, null);
 	}
 
-	private static String call(ClientGameTestContext ctx, String method, String path, String body) {
+	static String call(ClientGameTestContext ctx, String method, String path, String body) {
 		CompletableFuture<HttpResponse<String>> f = HTTP.sendAsync(req(method, path, body), HttpResponse.BodyHandlers.ofString());
 		ctx.waitFor(mc -> f.isDone(), 2400);
 		HttpResponse<String> r = f.join();
