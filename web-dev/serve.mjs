@@ -5,7 +5,9 @@
 
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { blockOf, blocksOf, blockTable } from '../desktop/farm.js';
 
 const root = new URL('../src/client/resources/web/', import.meta.url).pathname;
 const port = +(process.argv[2] || 8194);
@@ -36,6 +38,11 @@ const phoneJson = () =>
       }
     : phone;
 const state = await json('state-3.json');
+let table;
+const localTable = () => {
+  table ??= blockTable(join(homedir(), '.litescape', 'blocks', '26.3')) ?? null;
+  return table;
+};
 // The game test's two-dimension farm: which recorded ids were its Overworld and Nether parts. Older fixtures lack it.
 const parts = await json('parts.json').catch(() => null);
 // Alice's Item Sorter, which the game test also builds. Older fixtures lack it, and the cottage stands in.
@@ -68,21 +75,21 @@ function players(id) {
 
 // Live progress: every 2 s, mark the lowest still-missing blocks as placed. `subs` re-judges the wrong and substituted
 // blocks the fixture recorded what was placed at, after the page changed what the build accepts.
-async function status(file, subs) {
+async function status(file, subs, swaps) {
   const s = await json(file);
   const st = Buffer.from(s.status, 'base64');
-  if (subs && s.placed) {
+  if ((subs && s.placed) || swaps) {
     const v = await json(file.replace('status-', 'view-'));
     const raw = Buffer.from(v.blocks, 'base64');
     const blocks = new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
     const [sx, , sz] = v.size;
     const [dx, dy, dz, ix, , iz] = v.inner || [0, 0, 0, sx, 0, sz];
-    for (const [k, use] of Object.entries(s.placed)) {
-      const i = +k;
-      const want =
-        v.palette[blocks[((((i / (ix * iz)) | 0) + dy) * sz + (((i / ix) | 0) % iz) + dz) * sx + (i % ix) + dx]].n;
-      st[i] = subs[want]?.includes(use) ? 7 : 3;
-    }
+    const want = (i) =>
+      v.palette[blocks[((((i / (ix * iz)) | 0) + dy) * sz + (((i / ix) | 0) % iz) + dz) * sx + (i % ix) + dx]]?.n;
+    for (const [k, use] of Object.entries((subs && s.placed) || {})) st[+k] = subs[want(+k)]?.includes(use) ? 7 : 3;
+    // Swapped blocks: where the world has the original block, the swapped plan calls it wrong.
+    const from = new Set((swaps || []).map(([a]) => a));
+    for (let i = 0; i < st.length; i++) if ((st[i] === 1 || st[i] === 7) && from.has(want(i))) st[i] = 3;
   }
   if (seeded) {
     // Not in the ground, with a kind that fits the block: redstone setting, state for blocks with any, else block.
@@ -354,7 +361,7 @@ createServer(async (req, res) => {
     if (
       mode === 'phone' &&
       url.pathname.startsWith('/api/') &&
-      !/^\/api\/(state|view|status|portals|players|skin)$/.test(url.pathname)
+      !/^\/api\/(state|view|status|portals|players|skin|blocks|block)$/.test(url.pathname)
     )
       return send(403, 'A paired device can only look', 'text/plain');
     if (url.pathname === '/api/phone') {
@@ -410,8 +417,28 @@ createServer(async (req, res) => {
       case '/api/status': {
         const subs = substitutes.get(url.searchParams.get('id'));
         const file = url.searchParams.get('id') === SORTER && sorter ? 'sorter' : url.searchParams.get('type');
-        const { counts, status: st, placed } = await status(`status-${file}.json`, subs);
-        return send(200, url.searchParams.has('counts') ? { counts } : { counts, status: st, placed });
+        const swaps = url.searchParams.has('swaps') ? JSON.parse(url.searchParams.get('swaps')) : null;
+        const {
+          counts,
+          status: st,
+          placed,
+        } = await status(`status-${file}.json`, subs, mode === 'older' ? null : swaps);
+        const swapped = swaps && { swapped: mode !== 'older' };
+        return send(
+          200,
+          url.searchParams.has('counts') ? { counts, ...swapped } : { counts, status: st, placed, ...swapped },
+        );
+      }
+      case '/api/blocks':
+      case '/api/block': {
+        // From the game test's recording, else from this computer's block table (BlockTable.java) for any other block.
+        const n = url.searchParams.get('n') || '';
+        const name = url.pathname === '/api/blocks' ? 'blocks.json' : `block-${n.replace(/^minecraft:/, '')}.json`;
+        const recorded = /^[a-z0-9_.-]+\.json$/.test(name) && (await json(name).catch(() => null));
+        if (recorded) return send(200, recorded);
+        const table = localTable();
+        const b = table && (url.pathname === '/api/blocks' ? blocksOf(table) : blockOf(table, n));
+        return b ? send(200, b) : send(404, { error: 'Unknown block' });
       }
       case '/api/substitutes': {
         const chunks = [];
@@ -469,8 +496,14 @@ createServer(async (req, res) => {
       if (!/^[0-9a-f-]{36}$/.test(id)) return send(400, { error: 'Bad player id' });
       return send(200, await readFile(join(fx, 'skins', `${id}.png`)), 'image/png');
     }
-    if (url.pathname.startsWith('/tex/'))
-      return send(200, await readFile(`${join(fx, normalize(url.pathname))}.png`), 'image/png');
+    if (url.pathname.startsWith('/tex/')) {
+      const png = await readFile(`${join(fx, normalize(url.pathname))}.png`).catch(() =>
+        localTable()
+          ? readFile(`${join(localTable().dir, normalize(url.pathname))}.png`)
+          : Promise.reject(new Error('no texture')),
+      );
+      return send(200, png, 'image/png');
+    }
     const file = join(root, normalize(url.pathname === '/' ? '/index.html' : url.pathname));
     send(200, await readFile(file), types[extname(file)] || 'application/octet-stream');
   } catch (e) {

@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerSaveBlocker, protocol, session } from 'electron';
 import {
+  blockOf,
   blocksDir,
+  blocksOf,
   blockTable,
   farmNotice,
   farmRunning,
@@ -171,6 +173,14 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
         return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified, palettes });
+      }
+      case '/api/blocks':
+      case '/api/block': {
+        const t = table();
+        if (!t) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
+        if (url.pathname === '/api/blocks') return json(blocksOf(t));
+        const b = blockOf(t, q.get('n') ?? '');
+        return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
       case '/api/farm':
         return post ? startFarm(q) : json(farmStatus());

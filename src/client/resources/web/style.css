@@ -1320,8 +1320,20 @@ a.ready.portal:focus-visible {
 }
 .mat-row {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
+}
+.mat-row:hover .row-action,
+.mat-row:focus-within .row-action {
+  display: inline-flex;
+}
+.pick-icon {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+.warn-text {
+  color: var(--danger);
 }
 .mat-tick,
 .mat-hide input {

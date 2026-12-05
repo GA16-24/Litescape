@@ -12,6 +12,7 @@ export default {
   "A schematic can't be connected to itself": '設計図を自分自身とつなげることはできません',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     'ティックがすでに {ms} ms を超えているサーバーでは、これでラグが出始めます。',
+  'A view can have at most 64 swaps': '1つのビューの置き換えは64件までです',
   'AFK spot': '待機場所',
   About: 'このアプリについて',
   Accept: '承認',
@@ -48,6 +49,8 @@ export default {
   'Block light 0': 'ブロック光 0',
   'Block light {l} or less': 'ブロック光 {l} 以下',
   Blocks: 'ブロック',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    'ブロックはこのウィンドウでだけ置き換えられています。「このビューで置き換え中」を参照してください。',
   'Blocks around it': '周囲のブロック数',
   Blueprint: '設計図',
   'Blueprint shows the build without shaders.': '設計図ビューはシェーダーなしで表示します。',
@@ -57,6 +60,8 @@ export default {
   'Browse views': 'ビューを見る',
   'Build finished': '建築が完成しました',
   'Build progress': '建築の進捗',
+  'Build progress compares the world with the replaced blocks.':
+    '建築の進捗は置き換え後のブロックとワールドを比べます。',
   "Build progress doesn't check entities": '建築の進捗はエンティティを確認しません',
   "Build progress shows while you're on {server}.": '{server} にいる間は建築の進捗が表示されます。',
   'Build progress updates every 2 seconds': '建築の進捗は2秒ごとに更新されます',
@@ -68,6 +73,7 @@ export default {
   'Can break blocks in {part}': '{part} のブロックを壊す恐れ',
   "Can't open another window": 'これ以上ウインドウを開けません',
   "Can't reach Minecraft": 'Minecraft に接続できません',
+  "Can't replace with {block}": '{block}には置き換えられません',
   Cancel: 'キャンセル',
   'Capture {m} blocks': '周囲{m}ブロックを取り込む',
   'Captured {when}. {done} of {total} chunks.': '{when}に取り込み。チャンク：{done}/{total}。',
@@ -124,6 +130,7 @@ export default {
   "Couldn't copy": 'コピーできませんでした',
   "Couldn't disconnect the part": 'パーツを切り離せませんでした',
   "Couldn't get {name}": '{name} を入手できませんでした',
+  "Couldn't list the blocks": 'ブロックの一覧を取得できませんでした',
   "Couldn't load it in Litematica": 'Litematica に読み込めませんでした',
   "Couldn't load this view": 'このビューを読み込めませんでした',
   "Couldn't load {name}": '{name} を読み込めませんでした',
@@ -132,6 +139,7 @@ export default {
   "Couldn't read the shared placement": '共有された配置を読み込めませんでした',
   "Couldn't record the video": '動画を録画できませんでした',
   "Couldn't remove it": '削除できませんでした',
+  "Couldn't replace the block": 'ブロックを置き換えられませんでした',
   "Couldn't save the notes": 'メモを保存できませんでした',
   "Couldn't save the schematic": '設計図を保存できませんでした',
   "Couldn't share": '共有できませんでした',
@@ -275,6 +283,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
   'Missing-block ghosts': '未設置ブロックのゴースト',
   'Mob spawning': 'モブのスポーン',
+  Modified: '変更あり',
   'Modrinth has no Iris build of this pack': 'Modrinth にこのパックの Iris 版がありません',
   'Modrinth is unreachable': 'Modrinth に接続できません',
   Morning: '朝',
@@ -383,6 +392,7 @@ export default {
   Order: '建築順',
   'Order: previous or next stage': '建築順：前または次の段階',
   Origin: '原点',
+  'Other blocks': 'その他のブロック',
   'Other players can no longer see it.': '他のプレイヤーからは見えなくなりました。',
   'Other portal': '別のポータル',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -456,6 +466,12 @@ export default {
   'Remove {block}': '{block}を外す',
   'Remove {name}': '{name} を削除',
   'Removed from Litematica': 'Litematica から削除しました',
+  'Replace {block} with': '{block}を次に置き換え',
+  'Replace {block} with…': '{block}を次に置き換え…',
+  'Replace {block}…': '{block}を置き換え…',
+  'Replaced in this view': 'このビューで置き換え中',
+  'Replace…': '置き換え…',
+  'Reset all': 'すべて元に戻す',
   'Reset to {value}': '{value} にリセット',
   'Reset {name}': '{name} をリセット',
   'Reset {n}': '{n}件をリセット',
@@ -469,6 +485,7 @@ export default {
   'Running <b>{name}</b>.': '<b>{name}</b> を実行中です。',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'テストサーバーでこの装置をバックグラウンド実行し、チェストやホッパーに集まった量を数えます。設計図内のモブとトロッコは除きます。',
+  'Same properties': '同じプロパティ',
   'Save file': 'ファイルを保存',
   'Save notes': 'メモを保存',
   'Save screenshot': 'スクリーンショットを保存',
@@ -553,6 +570,7 @@ export default {
   'Showing the first of {n}': '{n} 個のうち最初のものを表示',
   'Side buttons': 'サイドボタン',
   Sidebar: 'サイドバー',
+  'Similar blocks': '似たブロック',
   Singleplayer: 'シングルプレイ',
   Size: 'サイズ',
   Smelting: '精錬',
@@ -661,6 +679,8 @@ export default {
     'このサーバーの Litescape は {theirs} で、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'このサーバーの Litescape は、あなたの {mine} より古いバージョンです。更新すると足りない機能が使えるようになります。',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    'このサーバーのLitescapeは古いため、建築の進捗は元のブロックと比べたままです。',
   'This view is gone': 'このビューはなくなりました',
   "This zip has no shaders folder, so it isn't a shader pack":
     'この zip には shaders フォルダーがないため、シェーダーパックではありません',
@@ -680,7 +700,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     '各素材の下に、持っている数とあと必要な数を表示します。',
   Undo: '元に戻す',
+  'Undo replacing {from} with {to}': '{from}から{to}への置き換えを元に戻す',
   Unhide: '再表示',
+  'Unknown block': '不明なブロック',
+  'Unknown block in a swap': '置き換えに不明なブロックがあります',
   'Unknown blocks': '不明なブロック',
   'Unknown shader pack': '不明なシェーダーパック',
   Untitled: '無題',
@@ -750,6 +773,9 @@ export default {
   "{block} can't be picked here.": '{block}はここでは選べません。',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block}が邪魔です（ビューで赤く表示）。上に 2 ブロック空きがあるブロックをクリックしてください。',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block}では、これらのブロックのアイテム・文字・模様が失われます',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items}は装置に投入するので数えません。',
   '{min} to {max}': '{min}～{max}',
   '{m} blocks around it, {n} blocks in all': '周囲{m}ブロック、合計{n}ブロック',
@@ -762,6 +788,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} さんがこれを共有しようとしています。承認するとリストに残り、建築の進捗を追えます。',
   '{n} blocks': '{n}ブロック',
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '{n}個のブロックを変更しました。このウィンドウにだけ表示されます。ゲーム、サーバー、ファイルは何も変わっていません。',
   '{n} boxes': '{n}個のボックス',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.":
     '{n}個のチャンクがサーバーで読み込まれていなかったため、空で表示されます。ゲーム内で近くに行ってから取り込み直してください。',

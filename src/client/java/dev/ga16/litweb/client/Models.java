@@ -64,6 +64,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -165,6 +167,15 @@ final class Models {
 		o.addProperty("p", props.toString());
 		o.addProperty("air", state.isAir());
 		if (state.isAir()) return o;
+		// The block entity type, so the viewer knows which swaps keep a block's data (sign text, items).
+		if (state.getBlock() instanceof EntityBlock eb) {
+			try {
+				BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
+				if (be != null) o.addProperty("be", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()).toString());
+			} catch (RuntimeException e) {
+				// a modded block entity that needs a level; the viewer treats it as holding no data
+			}
+		}
 		//? if >=1.21.2 {
 		o.addProperty("opaque", state.isSolidRender());
 		//?} else
@@ -208,7 +219,10 @@ final class Models {
 		for (int[] section : sections) partsOut.add(ints(section));
 		if (!partsOut.isEmpty()) o.add("parts", partsOut);
 		FluidState fluid = state.getFluidState();
-		if (quads.isEmpty() && fluid.isEmpty()) boxFallback(state, particle, quads);
+		if (quads.isEmpty() && fluid.isEmpty()) {
+			boxFallback(state, particle, quads);
+			o.addProperty("fallback", true);
+		}
 		o.add("q", quads);
 		float[] text = Special.signText(state);
 		if (text != null) {

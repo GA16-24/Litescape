@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": '설계도를 자기 자신과 연결할 수는 없어요',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     '틱이 이미 {ms} ms보다 오래 걸리는 서버는 이 농장 때문에 렉이 걸리기 시작합니다.',
+  'A view can have at most 64 swaps': '한 보기에서 바꾸기는 최대 64개입니다',
   'AFK spot': '잠수 위치',
   About: '정보',
   Accept: '수락',
@@ -47,6 +48,8 @@ export default {
   'Block light 0': '블록 빛 0',
   'Block light {l} or less': '블록 빛 {l} 이하',
   Blocks: '블록',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    '블록은 이 창에서만 바뀌었습니다. 이 보기에서 바꾼 블록을 확인하세요.',
   'Blocks around it': '주변 블록 수',
   Blueprint: '설계도',
   'Blueprint shows the build without shaders.': '설계도 보기는 셰이더 없이 보여 줍니다.',
@@ -56,6 +59,7 @@ export default {
   'Browse views': '보기 둘러보기',
   'Build finished': '건축 완료',
   'Build progress': '건설 진행 상황',
+  'Build progress compares the world with the replaced blocks.': '건축 진행도는 바꾼 블록과 월드를 비교합니다.',
   "Build progress doesn't check entities": '건축 진행률은 엔티티를 확인하지 않습니다',
   "Build progress shows while you're on {server}.": '건설 진행 상황은 {server}에 있을 때 표시돼요.',
   'Build progress updates every 2 seconds': '건설 진행 상황은 2초마다 업데이트돼요',
@@ -67,6 +71,7 @@ export default {
   'Can break blocks in {part}': '{part}의 블록을 부술 수 있음',
   "Can't open another window": '창을 더 열 수 없습니다',
   "Can't reach Minecraft": 'Minecraft에 연결할 수 없음',
+  "Can't replace with {block}": '{block}(으)로 바꿀 수 없습니다',
   Cancel: '취소',
   'Capture {m} blocks': '주변 {m}블록 담기',
   'Captured {when}. {done} of {total} chunks.': '담은 시점: {when}. 청크 {total}개 중 {done}개.',
@@ -123,6 +128,7 @@ export default {
   "Couldn't copy": '복사하지 못했어요',
   "Couldn't disconnect the part": '부분의 연결을 끊지 못했어요',
   "Couldn't get {name}": '{name}을(를) 받지 못했어요',
+  "Couldn't list the blocks": '블록 목록을 가져오지 못했습니다',
   "Couldn't load it in Litematica": 'Litematica에 불러오지 못했습니다',
   "Couldn't load this view": '이 보기를 불러오지 못했어요',
   "Couldn't load {name}": '{name}을(를) 불러오지 못했어요',
@@ -131,6 +137,7 @@ export default {
   "Couldn't read the shared placement": '공유된 배치를 읽지 못했습니다',
   "Couldn't record the video": '동영상을 녹화하지 못했어요',
   "Couldn't remove it": '제거하지 못했습니다',
+  "Couldn't replace the block": '블록을 바꾸지 못했습니다',
   "Couldn't save the notes": '메모를 저장하지 못했습니다',
   "Couldn't save the schematic": '설계도를 저장하지 못했습니다',
   "Couldn't share": '공유하지 못했어요',
@@ -273,6 +280,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
   'Missing-block ghosts': '없는 블록 고스트',
   'Mob spawning': '몹 스폰',
+  Modified: '수정됨',
   'Modrinth has no Iris build of this pack': 'Modrinth에 이 팩의 Iris 버전이 없어요',
   'Modrinth is unreachable': 'Modrinth에 연결할 수 없어요',
   Morning: '아침',
@@ -380,6 +388,7 @@ export default {
   Order: '순서',
   'Order: previous or next stage': '순서: 이전 또는 다음 단계',
   Origin: '원점',
+  'Other blocks': '다른 블록',
   'Other players can no longer see it.': '이제 다른 플레이어는 볼 수 없어요.',
   'Other portal': '다른 포털',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -453,6 +462,12 @@ export default {
   'Remove {block}': '{block} 제거',
   'Remove {name}': '{name} 제거',
   'Removed from Litematica': 'Litematica에서 제거됨',
+  'Replace {block} with': '{block}을(를) 다음으로 바꾸기',
+  'Replace {block} with…': '{block}을(를) 다음으로 바꾸기…',
+  'Replace {block}…': '{block} 바꾸기…',
+  'Replaced in this view': '이 보기에서 바꾼 블록',
+  'Replace…': '바꾸기…',
+  'Reset all': '모두 되돌리기',
   'Reset to {value}': '{value}(으)로 초기화',
   'Reset {name}': '{name} 초기화',
   'Reset {n}': '{n}개 초기화',
@@ -466,6 +481,7 @@ export default {
   'Running <b>{name}</b>.': '<b>{name}</b> 실행 중.',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     '테스트 서버에서 이 농장을 백그라운드로 돌려 상자와 호퍼에 모인 양을 셉니다. 설계도 안의 몹과 광산 수레는 빠집니다.',
+  'Same properties': '같은 속성',
   'Save file': '파일 저장',
   'Save notes': '메모 저장',
   'Save screenshot': '스크린샷 저장',
@@ -549,6 +565,7 @@ export default {
   'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
   'Side buttons': '측면 버튼',
   Sidebar: '사이드바',
+  'Similar blocks': '비슷한 블록',
   Singleplayer: '싱글플레이',
   Size: '크기',
   Smelting: '제련',
@@ -657,6 +674,8 @@ export default {
     '이 서버의 Litescape는 {theirs} 버전으로, 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '이 서버의 Litescape는 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    '이 서버의 Litescape가 오래되어 건축 진행도는 여전히 원래 블록과 월드를 비교합니다.',
   'This view is gone': '이 보기는 더 이상 없어요',
   "This zip has no shaders folder, so it isn't a shader pack": '이 zip에는 shaders 폴더가 없어서 셰이더 팩이 아니에요',
   'Time of day': '시간대',
@@ -675,7 +694,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     '각 재료 아래에 가지고 있는 수와 더 필요한 수를 보여 줍니다.',
   Undo: '실행 취소',
+  'Undo replacing {from} with {to}': '{from}을(를) {to}(으)로 바꾼 것 되돌리기',
   Unhide: '숨김 해제',
+  'Unknown block': '알 수 없는 블록',
+  'Unknown block in a swap': '바꾸기에 알 수 없는 블록이 있습니다',
   'Unknown blocks': '알 수 없는 블록',
   'Unknown shader pack': '알 수 없는 셰이더 팩',
   Untitled: '이름 없음',
@@ -745,6 +767,9 @@ export default {
   "{block} can't be picked here.": '{block}은(는) 여기서 고를 수 없습니다.',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block}이(가) 막고 있습니다(보기에 빨간색으로 표시). 위로 두 칸이 비어 있는 블록을 클릭하세요.',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block}(으)로 바꾸면 이 블록들의 아이템, 글자 또는 무늬가 사라집니다',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items}은(는) 농장에 넣는 것이라 세지 않습니다.',
   '{min} to {max}': '{min}~{max}',
   '{m} blocks around it, {n} blocks in all': '주변 {m}블록, 총 {n}블록',
@@ -757,6 +782,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} 님이 이것을 공유하려고 해요. 수락하면 목록에 남고 건축 진행을 볼 수 있어요.',
   '{n} blocks': { other: '블록 {n}개' },
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '블록 {n}개를 바꿨습니다. 이 창에만 보입니다. 게임, 서버, 파일에서는 아무것도 바뀌지 않았습니다.',
   '{n} boxes': '박스 {n}개',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     other: '청크 {n}개가 서버에 로드되지 않아 비어 보여요. 게임에서 그 근처로 가서 다시 담으세요.',

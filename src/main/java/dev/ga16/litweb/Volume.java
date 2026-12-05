@@ -123,12 +123,19 @@ public final class Volume {
 	 * counts[code] receives the number of voxels with each status.
 	 */
 	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts, Map<Block, Set<Block>> subs) {
+		return diff(world, counts, subs, List.of());
+	}
+
+	/** The same against the plan with `swaps` applied, as {@link #swap} turns each palette state. */
+	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts, Map<Block, Set<Block>> subs, List<Block[]> swaps) {
+		BlockState[] plan = new BlockState[palette.size()];
+		for (int k = 0; k < plan.length; k++) plan[k] = palette.get(k) == null ? null : swap(palette.get(k), swaps);
 		byte[] out = new byte[blocks.length];
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0, i = 0; y < sy; y++)
 			for (int z = 0; z < sz; z++)
 				for (int x = 0; x < sx; x++, i++) {
-					BlockState want = palette.get(blocks[i]);
+					BlockState want = plan[blocks[i] & 0xFFFF];
 					if (want == null || want.isAir()) continue;
 					BlockState have = world.apply(pos.set(x0 + x, y0 + y, z0 + z));
 					boolean sub = have != null && subs.getOrDefault(want.getBlock(), Set.of()).contains(have.getBlock());
@@ -168,6 +175,40 @@ public final class Volume {
 
 	private static <T extends Comparable<T>> String value(BlockState s, Property<T> p) {
 		return p.getName(s.getValue(p));
+	}
+
+	/**
+	 * `s` with each swap [from, to] applied in order: a state of `from` becomes `to` with every property both blocks have
+	 * and `to` accepts the value of; the rest take `to`'s defaults. The web viewer's swap.js must pick the same state.
+	 */
+	public static BlockState swap(BlockState s, List<Block[]> swaps) {
+		for (Block[] p : swaps) {
+			if (!s.is(p[0])) continue;
+			BlockState to = p[1].defaultBlockState();
+			for (Property<?> q : s.getProperties()) {
+				Property<?> r = p[1].getStateDefinition().getProperty(q.getName());
+				if (r != null) to = with(to, r, value(s, q));
+			}
+			s = to;
+		}
+		return s;
+	}
+
+	private static <T extends Comparable<T>> BlockState with(BlockState s, Property<T> p, String value) {
+		return p.getValue(value).map(v -> s.setValue(p, v)).orElse(s);
+	}
+
+	/** [["minecraft:oak_planks", "minecraft:spruce_planks"], ...] from a viewer, as blocks; throws with the reason on a bad pair. */
+	public static List<Block[]> swaps(String json) {
+		List<Block[]> out = new ArrayList<>();
+		for (var e : com.google.gson.JsonParser.parseString(json).getAsJsonArray()) {
+			var pair = e.getAsJsonArray();
+			Block a = block(pair.get(0).getAsString()), b = block(pair.get(1).getAsString());
+			if (a == null || b == null) throw new IllegalArgumentException("Unknown block in a swap");
+			out.add(new Block[] {a, b});
+			if (out.size() > MAX_SUBSTITUTES) throw new IllegalArgumentException("A view can have at most 64 swaps");
+		}
+		return out;
 	}
 
 	/** Whether a build may accept `use` where its schematic has `want`, both block ids. Throws with the reason when it may not. */

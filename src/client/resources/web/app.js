@@ -16,6 +16,7 @@ import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { byOwner, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
+import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { built, problems, seek, stepFrom } from './walk.js';
@@ -82,6 +83,7 @@ const ICON = {
   updown: '<svg class="i" viewBox="0 0 24 24"><path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/></svg>',
   settings:
     '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  swap: '<svg class="i" viewBox="0 0 24 24"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>',
   x: '<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   fit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>',
   video:
@@ -172,6 +174,8 @@ const S = {
   here: [], // players the server says are in the shared view now, with where they stand
   hereSig: '', // who the Here now panel last listed
   headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
+  swaps: new Map(), // view key -> [{ from, to, n }]: blocks replaced in this window only (swap.js), n of them in the view
+  swapOld: false, // the server ignored the swaps, so build progress still compares with the original blocks
 };
 
 const canvas = $('gl');
@@ -674,6 +678,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.placed = null;
     S.counts = null;
     S.statusSig = '';
+    S.swapOld = false;
     S.iso = -1;
     S.filter = 'all';
     S.layerMode = 'all';
@@ -694,28 +699,52 @@ async function open(desc, { force = false, replace = false } = {}) {
   try {
     const data = await api(viewUrl(desc));
     if (S.loadingKey !== token) return;
-    setLoadingText(t('Loading textures…'));
-    // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
-    // One that doesn't load is left out, so what uses it is skipped rather than drawn as the missing-texture pattern.
-    for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
-      if (img) data.tex.push({ id, w: img.width, h: img.height });
-    // Sign text is painted into a canvas that goes into the atlas like a texture (signs.js).
     data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
-    // The text gets the room the GPU's largest texture has left once the blocks' textures are packed beside it.
-    const room = renderer.capabilities.maxTextureSize - shelves([...data.tex, { w: 2048, h: 0 }]).height;
-    const signs = signAtlas(data, data.signs ? await loadImage('minecraft:font/ascii') : null, Math.min(2048, room));
-    if (signs)
-      data.tex.push({ id: 'litescape:signs', w: signs.canvas.width, h: signs.canvas.height, img: signs.canvas });
-    data.signSlots = signs?.slots;
-    const atlas = await buildAtlas(data.tex);
-    if (S.loadingKey !== token) return;
-    setLoadingText(t('Building mesh…'));
-    prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
-    if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
+    S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
+    await show(desc, data, token, changedView);
   } catch (err) {
     if (S.loadingKey !== token) return;
     showError(desc, err.message);
   }
+}
+
+/** Draws a downloaded view, with the swaps made in this window for it. */
+async function show(desc, data, token, changedView) {
+  data.tex = data.tex.slice(); // S.raw keeps the downloaded list
+  const swaps = S.swaps.get(keyOf(desc)) || [];
+  if (swaps.length) {
+    const blocks = new Map(await Promise.all(swaps.map(async ({ to }) => [to, await blockInfo(to)])));
+    if (S.loadingKey !== token) return;
+    const blocks16 = data.blocks16,
+      count = new Uint32Array(data.palette.length);
+    for (let i = 0; i < blocks16.length; i++) count[blocks16[i]]++;
+    const original = data.palette;
+    applySwaps(data, swaps, blocks).forEach((idx, k) => {
+      swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
+    });
+    data.swapped = data.palette.reduce((a, e, i) => a + (e !== original[i] ? count[i] : 0), 0);
+    // raw materials break down the swapped-in blocks too
+    if (data.recipes) {
+      const items = Object.assign({}, ...swaps.map(({ to }) => blocks.get(to).recipes?.items), data.recipes.items);
+      data.recipes = { ...data.recipes, items };
+    }
+  }
+  setLoadingText(t('Loading textures…'));
+  // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
+  // One that doesn't load is left out, so what uses it is skipped rather than drawn as the missing-texture pattern.
+  for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
+    if (img) data.tex.push({ id, w: img.width, h: img.height });
+  // Sign text is painted into a canvas that goes into the atlas like a texture (signs.js).
+  // The text gets the room the GPU's largest texture has left once the blocks' textures are packed beside it.
+  const room = renderer.capabilities.maxTextureSize - shelves([...data.tex, { w: 2048, h: 0 }]).height;
+  const signs = signAtlas(data, data.signs ? await loadImage('minecraft:font/ascii') : null, Math.min(2048, room));
+  if (signs) data.tex.push({ id: 'litescape:signs', w: signs.canvas.width, h: signs.canvas.height, img: signs.canvas });
+  data.signSlots = signs?.slots;
+  const atlas = await buildAtlas(data.tex);
+  if (S.loadingKey !== token) return;
+  setLoadingText(t('Building mesh…'));
+  prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
+  if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
 }
 
 function prepare(data, atlas, refit) {
@@ -1153,7 +1182,7 @@ function walkHtml() {
       ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(pretty(placed)) })}</div>` : ''}
       <div class="walk-at num">${S.walk.join(', ')}</div>
       ${
-        st === 3 && placed && subs?.manage
+        st === 3 && placed && subs?.manage && !S.swaps.has(keyOf(S.desc))
           ? `<button type="button" class="btn" data-accept="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(pretty(placed)), block: esc(pretty(e.n)) })}</button>`
           : ''
       }
@@ -1228,6 +1257,139 @@ async function substitute(want, use, on) {
   }
 }
 
+const blockCache = new Map(); // block id -> Promise of its /api/block reply
+function blockInfo(id) {
+  if (!blockCache.has(id))
+    blockCache.set(
+      id,
+      api(`api/block?n=${encodeURIComponent(id)}`).catch((err) => {
+        blockCache.delete(id);
+        throw err;
+      }),
+    );
+  return blockCache.get(id);
+}
+let blockList = null; // Promise of the /api/blocks rows
+function blocksToPick() {
+  blockList ??= api('api/blocks').then(
+    (r) => r.blocks,
+    (err) => {
+      blockList = null;
+      throw err;
+    },
+  );
+  return blockList;
+}
+
+/** Redraws the open view from its download with this window's swaps, without downloading it again. */
+async function reswap() {
+  const raw = S.raw,
+    desc = S.desc;
+  if (!raw || raw.key !== keyOf(desc)) return;
+  S.loadingKey = `${raw.key}:${Date.now()}`;
+  const token = S.loadingKey;
+  S.iso = -1;
+  try {
+    await show(desc, { ...raw.data }, token, false);
+  } catch (err) {
+    if (S.loadingKey === token) toast(t("Couldn't replace the block"), err.message, { error: true });
+  }
+}
+
+async function swapTo(from, to) {
+  const key = keyOf(S.desc);
+  try {
+    await blockInfo(to);
+  } catch (err) {
+    return toast(t("Couldn't replace the block"), err.message, { error: true });
+  }
+  const list = S.swaps.get(key) || [];
+  if (keyOf(S.desc) !== key) return;
+  if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
+  S.swaps.set(key, [...list, { from, to }]);
+  reswap();
+}
+function unswap(k) {
+  const key = keyOf(S.desc),
+    list = (S.swaps.get(key) || []).filter((_, i) => i !== k);
+  if (list.length) S.swaps.set(key, list);
+  else S.swaps.delete(key);
+  if (!list.length) S.swapOld = false;
+  reswap();
+}
+
+/** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
+function swapsHtml() {
+  const list = S.swaps.get(keyOf(S.desc)) || [];
+  if (!list.length || !S.data) return '';
+  const icon = (n) => {
+    const m = S.data.mats.find((m) => m.n === n);
+    return m ? `<img class="pick-icon" alt="" src="${matIcon(m)}">` : '';
+  };
+  const progress =
+    S.desc.type === 'selection' || !isLive()
+      ? ''
+      : S.swapOld
+        ? `<p class="updated warn-text">${t('This server runs an older Litescape, so build progress still compares the world with the original blocks.')}</p>`
+        : `<p class="updated">${t('Build progress compares the world with the replaced blocks.')}</p>`;
+  return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3><button type="button" class="link" data-swap-reset>${t('Reset all')}</button></div>
+    <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
+    ${list
+      .map(
+        (w, k) =>
+          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${t('{from} → {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}">${ICON.x}</button></div>`,
+      )
+      .join('')}${progress}</section>`;
+}
+
+let picking = null; // { from, fromBe, held, keys, rows } while the palette lists blocks to replace `from` with
+async function openSwapPicker(from) {
+  let rows;
+  try {
+    rows = await blocksToPick();
+  } catch (err) {
+    toast(t("Couldn't list the blocks"), err.message, { error: true });
+    return;
+  }
+  const d = S.data,
+    m = d?.mats.find((m) => m.n === from);
+  if (!m) return;
+  const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
+  openPalette('', { from, fromBe: d.palette[m.pal[0]].be, held: withData(d, from), keys, rows });
+}
+
+/** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
+function swapItems(q) {
+  const { from, fromBe, held, keys, rows } = picking;
+  const kind = (n) => n.slice(n.lastIndexOf('_') + 1);
+  const group = [t('Similar blocks'), t('Same properties'), t('Other blocks')];
+  const items = [];
+  for (const [n, icon, k, be] of rows) {
+    if (n === from) continue;
+    const title = pretty(n);
+    const hit = q ? Math.max(score(q, title.toLowerCase()), score(q, n)) : 1;
+    if (!hit) continue;
+    const lost = held && !keepsData(from, fromBe, n, be);
+    const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
+    const src = itemIcon(icon);
+    items.push({
+      group: group[k !== keys ? 2 : kind(n) === kind(from) ? 0 : keys ? 1 : 2],
+      icon: src ? `<img class="pick-icon" alt="" src="${src}">` : '',
+      title,
+      sub: why || n,
+      hit,
+      run: lost
+        ? () => toast(t("Can't replace with {block}", { block: title }), why, { error: true })
+        : () => swapTo(from, n),
+    });
+  }
+  const order = (x) => group.indexOf(x.group);
+  items.sort((x, y) => (q ? y.hit - x.hit : 0) || order(x) - order(y) || x.title.localeCompare(y.title, lang));
+  // while typing, the best matches lead whichever group they're in
+  if (q) for (const it of items) it.group = t('Replace {block} with', { block: esc(pretty(from)) });
+  return items.slice(0, 200);
+}
+
 let statusTimer = 0;
 // A rebuild mid-press swallows the click; polls skip it and the next one catches up.
 const pressing = () => !!$('inspector').querySelector(':active');
@@ -1245,10 +1407,12 @@ async function pollStatus(now) {
   }
   const key = keyOf(d);
   try {
+    const swaps = (S.swaps.get(key) || []).map(({ from, to }) => [from, to]);
     const r = await api(
-      `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}`,
+      `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}${swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : ''}`,
     );
     if (keyOf(S.desc) !== key || !S.data) return;
+    S.swapOld = r.swapped === false;
     {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
       if (changed) S.statusSig = r.status;
@@ -2256,6 +2420,8 @@ function renderTop() {
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
     if (S.connected === false) chips += `<span class="chip warn">${t('Offline')}</span>`;
+    if (S.swaps.has(keyOf(d)))
+      chips += `<span class="chip accent" data-tip="${t('Blocks are replaced in this window only. See Replaced in this view.')}">${ICON.swap}${t('Modified')}</span>`;
   }
   if (data && SH.settings.enabled && SH.settings.pack) {
     const name = packName(SH.settings.pack);
@@ -2321,6 +2487,7 @@ function renderInspector() {
       <p class="updated" style="margin:0 0 10px">${t('{name} wants to share this with you. Accept to keep it in your list and follow the build.', { name: esc(asked.ownerName) })}</p>
       ${answerButtons(asked.id)}</section>`;
 
+  h += swapsHtml();
   if (S.counts) {
     const c = S.counts;
     const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0);
@@ -2491,7 +2658,7 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button></div>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${EXPORT ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
       })
       .join(
         '',
@@ -3889,6 +4056,15 @@ $('inspector').addEventListener('click', (e) => {
   if (legend) return setFilter(legend === '1' || legend === '7' ? 'all' : legend === '2' ? 'remaining' : 'problems');
   const acc = t.closest('[data-accept]');
   if (acc) return substitute(acc.dataset.for, acc.dataset.accept, true);
+  const sw = t.closest('[data-swap]');
+  if (sw) return openSwapPicker(sw.dataset.swap);
+  const unsw = t.closest('[data-unswap]');
+  if (unsw) return unswap(+unsw.dataset.unswap);
+  if (t.closest('[data-swap-reset]')) {
+    S.swaps.delete(keyOf(S.desc));
+    S.swapOld = false;
+    return reswap();
+  }
   const un = t.closest('[data-unsubstitute]');
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
   const w = t.closest('[data-walk]')?.dataset.walk;
@@ -5663,6 +5839,7 @@ function setLang(code) {
 }
 
 function paletteItems(q) {
+  if (picking) return swapItems(q.toLowerCase());
   const a = S.api;
   const items = [];
   if (isLive()) {
@@ -5720,17 +5897,22 @@ function score(q, text) {
 let palSel = 0,
   palItems = [],
   palReturn = null;
-function openPalette(q) {
+function openPalette(q, pick = null) {
+  picking = pick;
   palReturn = document.activeElement;
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
+  const label = picking ? t('Replace {block} with…', { block: pretty(picking.from) }) : t('Search views and commands…');
+  input.placeholder = label;
+  input.setAttribute('aria-label', label);
   palSel = 0;
   renderPalette();
   input.focus();
 }
 function closePalette() {
   $('palette').hidden = true;
+  picking = null;
   palReturn?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */

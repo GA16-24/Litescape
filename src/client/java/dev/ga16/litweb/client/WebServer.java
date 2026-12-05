@@ -26,6 +26,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -149,7 +150,16 @@ final class WebServer {
 						json(ex, 200, Phone.json());
 					}
 					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", "")));
-					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts")));
+					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
+					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
+					case "/api/block" -> {
+						var b = blockOf(q.getOrDefault("n", ""));
+						var recipes = askRecipes(Set.of(BuiltInRegistries.ITEM.getKey(b.asItem()).toString()));
+						JsonObject out = onClient(() -> block(b));
+						JsonObject r = readRecipes(recipes);
+						if (r != null) out.add("recipes", r);
+						json(ex, 200, out);
+					}
 					case "/api/share" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						json(ex, 200, share(q.getOrDefault("id", ""), margin(q), q.get("at")));
@@ -505,13 +515,7 @@ final class WebServer {
 		for (var s : v.palette.subList(0, out.has("terrainFrom") ? out.get("terrainFrom").getAsInt() : v.palette.size()))
 			if (s != null) items.add(BuiltInRegistries.ITEM.getKey(s.getBlock().asItem()).toString());
 		if (out.has("icons")) items.addAll(out.getAsJsonObject("icons").keySet()); // the item ids its entities name
-		ByteArrayOutputStream ids = new ByteArrayOutputStream();
-		try (var z = new DeflaterOutputStream(ids)) {
-			z.write(String.join("\n", items).getBytes(StandardCharsets.UTF_8));
-		}
-		// A request over the packet limit would fail to encode, so a huge modded palette goes without raw materials.
-		var recipes = ids.size() > Net.UP_PART ? CompletableFuture.<byte[]>failedFuture(new IOException("too many items"))
-			: Bridge.request("recipes", "", ids.toByteArray());
+		var recipes = askRecipes(items);
 		onClient(() -> {
 			BlockPos center = new BlockPos(fv.x0 + fv.sx / 2, fv.y0 + fv.sy / 2, fv.z0 + fv.sz / 2);
 			String sd = fspawnDim != null || mc.level == null ? fspawnDim : mc.level.dimension().identifier().toString();
@@ -523,25 +527,23 @@ final class WebServer {
 				out.add("biomes", biomes(mc.level, fv.x0 + in[0], fv.y0 + in[1], fv.z0 + in[2], in[3], in[4], in[5]));
 			return null;
 		});
-		try {
-			JsonObject r = JsonParser.parseString(new String(recipes.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8)).getAsJsonObject();
-			onClient(() -> {
-				for (var e : r.getAsJsonObject("items").entrySet())
-					BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).ifPresent(i -> e.getValue().getAsJsonObject().addProperty("i", Models.icon(new ItemStack(i))));
-				return null;
-			});
-			out.add("recipes", r);
-		} catch (Exception e) {
-			// Only servers running Litescape (and singleplayer) send recipes; without them the viewer says why raw materials are off.
-		}
+		JsonObject r = readRecipes(recipes);
+		if (r != null) out.add("recipes", r);
 		return out;
 	}
 
 	/** countsOnly: leave out the per-block status, for a page in the background that only watches for 100%. */
-	private static JsonObject status(String type, String id, boolean countsOnly) throws Exception {
+	private static JsonObject status(String type, String id, boolean countsOnly, @Nullable String swapJson) throws Exception {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st;
 		JsonObject placed = null;
+		List<net.minecraft.world.level.block.Block[]> swaps;
+		try {
+			swaps = swapJson == null ? List.of() : Volume.swaps(swapJson);
+		} catch (RuntimeException e) {
+			throw new HttpError(400, e.getMessage() == null ? "Bad swaps" : e.getMessage());
+		}
+		boolean swapped = true;
 		switch (type) {
 			case "placement" -> {
 				var subs = Volume.blocks(GSON.fromJson(localSubstitutes(id), SUBSTITUTES_TYPE));
@@ -550,7 +552,7 @@ final class WebServer {
 					if (p == null) return null;
 					ClientLevel level = mc.level;
 					Volume v = placementVolume(p);
-					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs);
+					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs, swaps);
 					return new Object[] {s, countsOnly ? null : placed(s, v.x0, v.y0, v.z0, v.sx, v.sz)};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
@@ -559,9 +561,16 @@ final class WebServer {
 			}
 			case "shared" -> {
 				// Data asks the server for SUBSTITUTED; older servers ignore it. Either way the reply has seven counts, OK including substitutes.
-				byte[] blob = await(Bridge.request("status", id, new byte[] {1}));
+				// Swaps follow as JSON; a server that applied them starts its reply with -1 (LitWeb.status).
+				JsonArray pairs = new JsonArray(); // re-encoded, so padding can't push the request over the packet limit
+				for (var p : swaps) pairs.add(GSON.toJsonTree(List.of(BuiltInRegistries.BLOCK.getKey(p[0]).toString(), BuiltInRegistries.BLOCK.getKey(p[1]).toString())));
+				byte[] ask = swapJson == null ? new byte[] {1} : ("\u0001" + pairs).getBytes(StandardCharsets.UTF_8);
+				byte[] blob = await(Bridge.request("status", id, ask));
 				try (DataInputStream in = new DataInputStream(new InflaterInputStream(new java.io.ByteArrayInputStream(blob)))) {
-					for (int i = 0; i < Volume.SUBSTITUTED; i++) counts[i] = in.readInt();
+					int first = in.readInt();
+					swapped = first == -1;
+					counts[0] = swapped ? in.readInt() : first;
+					for (int i = 1; i < Volume.SUBSTITUTED; i++) counts[i] = in.readInt();
 					st = in.readAllBytes();
 				}
 				for (byte b : st) if (b == Volume.SUBSTITUTED) counts[Volume.SUBSTITUTED]++;
@@ -583,8 +592,86 @@ final class WebServer {
 		}
 		JsonObject out = new JsonObject();
 		out.add("counts", ints(counts));
+		if (swapJson != null) out.addProperty("swapped", swapped);
 		if (!countsOnly) out.addProperty("status", Base64.getEncoder().encodeToString(st));
 		if (placed != null) out.add("placed", placed);
+		return out;
+	}
+
+	/** Asks the server for the recipes of `items` and what they're made from. */
+	private static CompletableFuture<byte[]> askRecipes(Set<String> items) throws IOException {
+		ByteArrayOutputStream ids = new ByteArrayOutputStream();
+		try (var z = new DeflaterOutputStream(ids)) {
+			z.write(String.join("\n", items).getBytes(StandardCharsets.UTF_8));
+		}
+		// A request over the packet limit would fail to encode, so a huge modded palette goes without raw materials.
+		return ids.size() > Net.UP_PART ? CompletableFuture.failedFuture(new IOException("too many items")) : Bridge.request("recipes", "", ids.toByteArray());
+	}
+
+	/** The reply to askRecipes with item icons added; null when the server sent none. */
+	private static @Nullable JsonObject readRecipes(CompletableFuture<byte[]> recipes) {
+		try {
+			JsonObject r = JsonParser.parseString(new String(recipes.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8)).getAsJsonObject();
+			onClient(() -> {
+				for (var e : r.getAsJsonObject("items").entrySet())
+					BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).ifPresent(i -> e.getValue().getAsJsonObject().addProperty("i", Models.icon(new ItemStack(i))));
+				return null;
+			});
+			return r;
+		} catch (Exception e) {
+			// Only servers running Litescape (and singleplayer) send recipes; without them the viewer says why raw materials are off.
+			return null;
+		}
+	}
+
+	private static @Nullable JsonObject blockList;
+
+	/**
+	 * Every block the viewer can draw, for picking what to swap a material to: [[id, icon sprite, property names, block
+	 * entity type], ...]. Blocks drawn only as a fallback box are left out. Client thread; kept until the game closes.
+	 */
+	private static JsonObject blocks() {
+		if (blockList != null) return blockList;
+		Models models = new Models(null, BlockPos.ZERO, Models.SpawnRule.of(null, null));
+		JsonArray list = new JsonArray();
+		for (var b : BuiltInRegistries.BLOCK) {
+			JsonObject e = models.block(b.defaultBlockState());
+			if (e.get("air").getAsBoolean() || e.has("fallback")) continue;
+			String icon = Models.icon(new ItemStack(b.asItem()));
+			JsonArray q = e.getAsJsonArray("q");
+			if (icon.isEmpty() && !q.isEmpty()) icon = models.tex().get(q.get(0).getAsJsonArray().get(0).getAsInt()).getAsJsonObject().get("id").getAsString();
+			JsonArray row = new JsonArray();
+			row.add(e.get("n"));
+			row.add(icon);
+			row.add(e.get("p").getAsString().replaceAll("=[^,]*", ""));
+			row.add(e.has("be") ? e.get("be").getAsString() : "");
+			list.add(row);
+		}
+		blockList = new JsonObject();
+		blockList.add("blocks", list);
+		return blockList;
+	}
+
+	private static net.minecraft.world.level.block.Block blockOf(String id) throws HttpError {
+		try {
+			var b = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(id));
+			if (b.isPresent()) return b.get();
+		} catch (RuntimeException e) {
+			// not an id
+		}
+		throw new HttpError(404, "Unknown block");
+	}
+
+	/** Every state of one block as view palette entries, with the textures they index and the default state's properties. */
+	private static JsonObject block(net.minecraft.world.level.block.Block b) {
+		String dim = mc.level == null ? null : mc.level.dimension().identifier().toString();
+		Models models = new Models(mc.level, mc.player == null ? BlockPos.ZERO : mc.player.blockPosition(), Models.SpawnRule.of(mc.level, dim));
+		JsonArray states = new JsonArray();
+		for (var st : b.getStateDefinition().getPossibleStates()) states.add(models.block(st));
+		JsonObject out = new JsonObject();
+		out.add("states", states);
+		out.addProperty("def", models.block(b.defaultBlockState()).get("p").getAsString());
+		out.add("tex", models.tex());
 		return out;
 	}
 

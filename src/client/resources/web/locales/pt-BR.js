@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": 'Um esquemático não pode ser conectado a si mesmo',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     'Um servidor cujos ticks já levam mais de {ms} ms começaria a ter lag com ela.',
+  'A view can have at most 64 swaps': 'Uma visualização pode ter no máximo 64 substituições',
   'AFK spot': 'Ponto AFK',
   About: 'Sobre',
   Accept: 'Aceitar',
@@ -47,6 +48,8 @@ export default {
   'Block light 0': 'Luz de bloco 0',
   'Block light {l} or less': 'Luz de bloco {l} ou menos',
   Blocks: 'Blocos',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    'Os blocos só foram substituídos nesta janela. Veja Substituído nesta visualização.',
   'Blocks around it': 'Blocos ao redor',
   Blueprint: 'Planta',
   'Blueprint shows the build without shaders.': 'Planta mostra a construção sem shaders.',
@@ -56,6 +59,8 @@ export default {
   'Browse views': 'Ver visualizações',
   'Build finished': 'Construção concluída',
   'Build progress': 'Progresso da construção',
+  'Build progress compares the world with the replaced blocks.':
+    'O progresso da construção compara o mundo com os blocos substituídos.',
   "Build progress doesn't check entities": 'O progresso da construção não verifica entidades',
   "Build progress shows while you're on {server}.": 'O progresso aparece enquanto você está em {server}.',
   'Build progress updates every 2 seconds': 'O progresso é atualizado a cada 2 segundos',
@@ -67,6 +72,7 @@ export default {
   'Can break blocks in {part}': 'Pode quebrar blocos de {part}',
   "Can't open another window": 'Não é possível abrir outra janela',
   "Can't reach Minecraft": 'Não foi possível conectar ao Minecraft',
+  "Can't replace with {block}": 'Não dá para substituir por {block}',
   Cancel: 'Cancelar',
   'Capture {m} blocks': 'Capturar {m} blocos',
   'Captured {when}. {done} of {total} chunks.': 'Capturado {when}. {done} de {total} chunks.',
@@ -123,6 +129,7 @@ export default {
   "Couldn't copy": 'Não foi possível copiar',
   "Couldn't disconnect the part": 'Não foi possível desconectar a parte',
   "Couldn't get {name}": 'Não foi possível obter {name}',
+  "Couldn't list the blocks": 'Não foi possível listar os blocos',
   "Couldn't load it in Litematica": 'Não foi possível carregar no Litematica',
   "Couldn't load this view": 'Não foi possível carregar esta visualização',
   "Couldn't load {name}": 'Não foi possível carregar {name}',
@@ -131,6 +138,7 @@ export default {
   "Couldn't read the shared placement": 'Não foi possível ler o posicionamento compartilhado',
   "Couldn't record the video": 'Não foi possível gravar o vídeo',
   "Couldn't remove it": 'Não foi possível remover',
+  "Couldn't replace the block": 'Não foi possível substituir o bloco',
   "Couldn't save the notes": 'Não foi possível salvar as notas',
   "Couldn't save the schematic": 'Não foi possível salvar a schematic',
   "Couldn't share": 'Não foi possível compartilhar',
@@ -278,6 +286,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'Não foi possível conectar ao Minecraft. Tentando de novo.',
   'Missing-block ghosts': 'Fantasmas dos blocos que faltam',
   'Mob spawning': 'Surgimento de criaturas',
+  Modified: 'Modificado',
   'Modrinth has no Iris build of this pack': 'O Modrinth não tem uma versão para Iris deste pacote',
   'Modrinth is unreachable': 'Não foi possível conectar ao Modrinth',
   Morning: 'Manhã',
@@ -387,6 +396,7 @@ export default {
   Order: 'Ordem',
   'Order: previous or next stage': 'Ordem: etapa anterior ou próxima',
   Origin: 'Origem',
+  'Other blocks': 'Outros blocos',
   'Other players can no longer see it.': 'Os outros jogadores não podem mais vê-lo.',
   'Other portal': 'Outro portal',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -460,6 +470,12 @@ export default {
   'Remove {block}': 'Remover {block}',
   'Remove {name}': 'Remover {name}',
   'Removed from Litematica': 'Removida do Litematica',
+  'Replace {block} with': 'Substituir {block} por',
+  'Replace {block} with…': 'Substituir {block} por…',
+  'Replace {block}…': 'Substituir {block}…',
+  'Replaced in this view': 'Substituído nesta visualização',
+  'Replace…': 'Substituir…',
+  'Reset all': 'Redefinir tudo',
   'Reset to {value}': 'Redefinir para {value}',
   'Reset {name}': 'Redefinir {name}',
   'Reset {n}': 'Redefinir ({n})',
@@ -473,6 +489,7 @@ export default {
   'Running <b>{name}</b>.': 'Rodando <b>{name}</b>.',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Roda esta farm em um servidor de teste em segundo plano e conta o que os baús e funis dela coletam. Mobs e carrinhos do esquema ficam de fora.',
+  'Same properties': 'Mesmas propriedades',
   'Save file': 'Salvar arquivo',
   'Save notes': 'Salvar notas',
   'Save screenshot': 'Salvar captura de tela',
@@ -557,6 +574,7 @@ export default {
   'Showing the first of {n}': 'Mostrando a primeira de {n}',
   'Side buttons': 'Botões laterais',
   Sidebar: 'Barra lateral',
+  'Similar blocks': 'Blocos parecidos',
   Singleplayer: 'Um jogador',
   Size: 'Tamanho',
   Smelting: 'Fundição',
@@ -668,6 +686,8 @@ export default {
     'Este servidor usa o Litescape {theirs}, mais antigo que o seu {mine}. Atualize-o para ter os recursos que faltam.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'Este servidor usa um Litescape mais antigo que o seu {mine}. Atualize-o para ter os recursos que faltam.',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    'Este servidor usa um Litescape mais antigo, então o progresso da construção ainda compara o mundo com os blocos originais.',
   'This view is gone': 'Esta visualização não existe mais',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Este zip não tem a pasta shaders, então não é um pacote de shaders',
@@ -687,7 +707,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     'Abaixo de cada material, quantos você carrega e quantos ainda faltam.',
   Undo: 'Desfazer',
+  'Undo replacing {from} with {to}': 'Desfazer a substituição de {from} por {to}',
   Unhide: 'Mostrar',
+  'Unknown block': 'Bloco desconhecido',
+  'Unknown block in a swap': 'Bloco desconhecido em uma substituição',
   'Unknown blocks': 'Blocos desconhecidos',
   'Unknown shader pack': 'Pacote de shaders desconhecido',
   Untitled: 'Sem nome',
@@ -757,6 +780,9 @@ export default {
   "{block} can't be picked here.": '{block} não pode ser escolhido aqui.',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block} está no caminho, marcado em vermelho na visualização. Clique em um bloco com dois blocos livres acima.',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block} perderia os itens, o texto ou os padrões destes blocos',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items} entram na farm, então não são contados.',
   '{min} to {max}': '{min} a {max}',
   '{m} blocks around it, {n} blocks in all': '{m} blocos ao redor, {n} blocos no total',
@@ -769,6 +795,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} quer compartilhar isto com você. Aceite para mantê-lo na sua lista e acompanhar a construção.',
   '{n} blocks': { one: '{n} bloco', other: '{n} blocos' },
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '{n} blocos alterados. Só esta janela mostra isso: nada mudou no jogo, no servidor ou no arquivo.',
   '{n} boxes': 'Caixas: {n}',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     one: '{n} chunk não estava carregado no servidor, então aparece vazio. Chegue perto dele no jogo e capture de novo.',

@@ -137,8 +137,16 @@ function closest(table, st) {
   return best;
 }
 
-/** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
-export function viewOf(s, table, id) {
+/** A palette entry from the table, its texture indices renumbered by texOf. */
+function withTex(e, texOf) {
+  if (e.air) return e;
+  const out = { ...e, q: e.q.map(([t, ...rest]) => [texOf(t), ...rest]) };
+  if (e.f) out.f = { ...e.f, t: texOf(e.f.t) };
+  return out;
+}
+
+/** Collects the table textures a reply uses: `tex` lists them, and `texOf` gives a table index's place in it. */
+function texList(table) {
   const used = new Map();
   const tex = [];
   const texOf = (i) => {
@@ -148,6 +156,35 @@ export function viewOf(s, table, id) {
     }
     return used.get(i);
   };
+  return { tex, texOf };
+}
+
+/** The viewer's /api/blocks, as the mod's WebServer.blocks lists them: every block the table draws with a model. */
+export function blocksOf(table) {
+  const blocks = [];
+  for (const [n, p] of Object.entries(table.defaults ?? {})) {
+    const key = p ? `${n}[${p}]` : n;
+    const e = Object.hasOwn(table.states, key) ? table.states[key] : null;
+    if (!e || e.air || e.fallback) continue;
+    const icon = table.items?.[e.i ?? n] || table.tex[e.q[0]?.[0]]?.id || '';
+    blocks.push([n, icon, p.replace(/=[^,]*/g, ''), e.be ?? '']);
+  }
+  return { blocks };
+}
+
+/** The viewer's /api/block: every state of block `n` as palette entries, or null when the table doesn't have it. */
+export function blockOf(table, n) {
+  if (!Object.hasOwn(table.defaults ?? {}, n)) return null;
+  const { tex, texOf } = texList(table);
+  const states = Object.entries(table.states)
+    .filter(([k]) => k === n || k.startsWith(`${n}[`))
+    .map(([, e]) => withTex(e, texOf));
+  return { states, def: table.defaults[n], tex };
+}
+
+/** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
+export function viewOf(s, table, id) {
+  const { tex, texOf } = texList(table);
   const unknown = new Set();
   const palette = s.palette.map((st) => {
     const key = stateKey(st);
@@ -169,10 +206,7 @@ export function viewOf(s, table, id) {
         q: [],
       };
     }
-    if (e.air) return e;
-    const out = { ...e, q: e.q.map(([t, ...rest]) => [texOf(t), ...rest]) };
-    if (e.f) out.f = { ...e.f, t: texOf(e.f.t) };
-    return out;
+    return withTex(e, texOf);
   });
   const origin = originOf(s.size);
   return {

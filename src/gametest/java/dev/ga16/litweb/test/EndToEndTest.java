@@ -284,6 +284,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				// A page in the background asks for the counts alone.
 				JsonObject light = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement + "&counts=1"));
 				check(light.get("counts").equals(c) && !light.has("status"), "counts-only status: " + light);
+				JsonArray swappedCounts = swaps(ctx, placement, c);
 
 				check(state.getAsJsonObject("terrain").get("capture").getAsBoolean(), "the host may capture surroundings: " + state.get("terrain"));
 				// The server says its version in the config reply, so the page can tell a player when the server's Litescape is older.
@@ -338,6 +339,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(st3.contains("\"margin\":8") && st3.contains("\"chunksCaptured\""), "shared list carries the capture");
 				JsonObject sst = json(save("status-shared.json", call(ctx, "GET", "/api/status?type=shared&id=" + shared)));
 				check(sst.getAsJsonArray("counts").toString().equals(c.toString()), "server status " + sst.get("counts") + " matches client " + c + ", substitutes included");
+				ctx.waitTicks(20); // the server answers one status request per player every 750 ms
+				JsonObject swst = json(call(ctx, "GET", "/api/status?type=shared&id=" + shared + "&counts=1&swaps=" + SWAP));
+				check(swst.get("swapped").getAsBoolean() && swst.getAsJsonArray("counts").equals(swappedCounts), "the server applies swaps like the client: " + swst + " vs " + swappedCounts);
 
 				// Access: limit it to one player, see the server store and push it back, keep it on Update copy, refuse junk.
 				String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
@@ -902,6 +906,57 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(refused.contains("Redstone parts can't be substituted"), "the page can't accept redstone away: " + refused);
 		call(ctx, "POST", "/api/substitutes", "{\"type\":\"placement\",\"id\":\"" + placement + "\",\"substitutes\":{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}}");
 		check(call(ctx, "GET", "/api/state").contains("\"substitutes\":{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}"), "the placement lists its substitute");
+	}
+
+	/** [[oak planks, spruce planks]] as the viewer sends it in a status request's swaps. */
+	private static final String SWAP = java.net.URLEncoder.encode("[[\"minecraft:oak_planks\",\"minecraft:spruce_planks\"]]", java.nio.charset.StandardCharsets.UTF_8);
+
+	/**
+	 * Swapping a material: the state each block becomes, the block lists the picker shows, and build progress against
+	 * the swapped plan. Returns the placement's counts with oak planks swapped to spruce, for the share to match.
+	 */
+	private JsonArray swaps(ClientGameTestContext ctx, String placement, JsonArray plain) throws IOException {
+		String stairs = swapped("cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]", "stone_brick_stairs");
+		check(stairs.contains("stone_brick_stairs") && stairs.contains("facing=east") && stairs.contains("half=top") && stairs.contains("shape=inner_left") && stairs.contains("waterlogged=true"), "stairs keep their shape: " + stairs);
+		String slab = swapped("cobblestone_stairs[facing=east,half=top,waterlogged=true]", "oak_slab");
+		check(slab.contains("type=bottom") && slab.contains("waterlogged=true"), "a stair becoming a slab keeps waterlogged and takes the default type: " + slab);
+		check(swapped("oak_log[axis=x]", "stripped_birch_log").contains("axis=x"), "logs keep their axis");
+		check(swapped("oak_stairs[facing=east]", "stone").equals("Block{minecraft:stone}"), "a full block drops the stair's properties");
+
+		JsonObject list = json(save("blocks.json", call(ctx, "GET", "/api/blocks")));
+		Map<String, JsonArray> rows = new java.util.HashMap<>();
+		for (JsonElement r : list.getAsJsonArray("blocks")) rows.put(r.getAsJsonArray().get(0).getAsString(), r.getAsJsonArray());
+		check(String.valueOf(rows.get("minecraft:spruce_stairs")).endsWith("\"facing,half,shape,waterlogged\",\"\"]"), "a stair's row: " + rows.get("minecraft:spruce_stairs"));
+		check(rows.get("minecraft:oak_sign").get(3).getAsString().equals("minecraft:sign") && rows.get("minecraft:barrel").get(3).getAsString().equals("minecraft:barrel"), "rows name the block entity type");
+		check(!rows.containsKey("minecraft:air") && !rows.containsKey("minecraft:barrier") && !rows.containsKey("minecraft:light"), "blocks without a model can't be picked");
+		for (String id : List.of("spruce_planks", "stone_brick_stairs", "spruce_sign", "barrel", "stone_bricks", "birch_stairs")) {
+			JsonObject b = json(save("block-" + id + ".json", call(ctx, "GET", "/api/block?n=minecraft:" + id)));
+			collectTextures(b);
+			check(b.getAsJsonArray("states").size() == Volume.parse("minecraft:" + id).getBlock().getStateDefinition().getPossibleStates().size(), "every state of " + id);
+		}
+		check(json(call(ctx, "GET", "/api/block?n=minecraft:spruce_planks")).getAsJsonObject("recipes").getAsJsonObject("items").has("minecraft:spruce_log"), "a swapped-in block brings its recipes");
+		check(json(call(ctx, "GET", "/api/block?n=minecraft:stone_brick_stairs")).get("def").getAsString().equals("facing=north,half=bottom,shape=straight,waterlogged=false"), "the default state");
+
+		String base = "/api/status?type=placement&id=" + placement + "&counts=1&swaps=";
+		JsonObject swapped = json(call(ctx, "GET", base + SWAP));
+		JsonArray sc = swapped.getAsJsonArray("counts");
+		check(swapped.get("swapped").getAsBoolean() && sc.get(1).getAsInt() < plain.get(1).getAsInt() && sc.get(3).getAsInt() > plain.get(3).getAsInt(), "built oak planks are wrong once spruce is the plan: " + sc + " vs " + plain);
+		String back = java.net.URLEncoder.encode("[[\"minecraft:oak_planks\",\"minecraft:spruce_planks\"],[\"minecraft:spruce_planks\",\"minecraft:oak_planks\"]]", java.nio.charset.StandardCharsets.UTF_8);
+		check(json(call(ctx, "GET", base + back)).getAsJsonArray("counts").equals(plain), "swapping there and back is the plan as it was");
+		String refused = "";
+		try {
+			call(ctx, "GET", base + java.net.URLEncoder.encode("[[\"minecraft:oak_planks\",\"minecraft:no_such_block\"]]", java.nio.charset.StandardCharsets.UTF_8));
+		} catch (AssertionError e) {
+			refused = e.getMessage();
+		}
+		check(refused.contains("Unknown block in a swap"), "a swap to an unknown block is refused: " + refused);
+		return sc;
+	}
+
+	/** The state block state `from` (an id without "minecraft:") becomes when its block is swapped for `to`. */
+	private static String swapped(String from, String to) {
+		net.minecraft.world.level.block.state.BlockState s = Volume.parse("minecraft:" + from);
+		return Volume.swap(s, java.util.Collections.singletonList(new net.minecraft.world.level.block.Block[] {s.getBlock(), Volume.parse("minecraft:" + to).getBlock()})).toString();
 	}
 
 	private static void place(ServerPlayer player, Item item, BlockPos on, Direction face) {

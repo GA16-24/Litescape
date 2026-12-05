@@ -49,7 +49,7 @@ final class BlockTable {
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 10;
+	private static final int FORMAT = 11;
 
 	private static String saved = "", entitiesSaved = "";
 	private static volatile boolean writing;

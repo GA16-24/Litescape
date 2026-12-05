@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": 'Eine Schematic kann nicht mit sich selbst verbunden werden',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     'Ein Server, dessen Ticks schon länger als {ms} ms dauern, würde damit anfangen zu laggen.',
+  'A view can have at most 64 swaps': 'Eine Ansicht kann höchstens 64 Ersetzungen haben',
   'AFK spot': 'AFK-Platz',
   About: 'Über',
   Accept: 'Annehmen',
@@ -47,6 +48,8 @@ export default {
   'Block light 0': 'Blocklicht 0',
   'Block light {l} or less': 'Blocklicht {l} oder weniger',
   Blocks: 'Blöcke',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    'Blöcke sind nur in diesem Fenster ersetzt. Siehe „In dieser Ansicht ersetzt“.',
   'Blocks around it': 'Blöcke drumherum',
   Blueprint: 'Bauplan',
   'Blueprint shows the build without shaders.': 'Bauplan zeigt den Bau ohne Shader.',
@@ -56,6 +59,8 @@ export default {
   'Browse views': 'Ansichten durchsuchen',
   'Build finished': 'Bau fertig',
   'Build progress': 'Baufortschritt',
+  'Build progress compares the world with the replaced blocks.':
+    'Der Baufortschritt vergleicht die Welt mit den ersetzten Blöcken.',
   "Build progress doesn't check entities": 'Der Baufortschritt prüft keine Entitäten',
   "Build progress shows while you're on {server}.": 'Der Baufortschritt erscheint, solange du auf {server} bist.',
   'Build progress updates every 2 seconds': 'Der Baufortschritt aktualisiert sich alle 2 Sekunden',
@@ -67,6 +72,7 @@ export default {
   'Can break blocks in {part}': 'Kann Blöcke in {part} zerstören',
   "Can't open another window": 'Kein weiteres Fenster möglich',
   "Can't reach Minecraft": 'Minecraft nicht erreichbar',
+  "Can't replace with {block}": 'Ersetzen durch {block} nicht möglich',
   Cancel: 'Abbrechen',
   'Capture {m} blocks': '{m} Blöcke erfassen',
   'Captured {when}. {done} of {total} chunks.': 'Erfasst: {when}. {done} von {total} Chunks.',
@@ -123,6 +129,7 @@ export default {
   "Couldn't copy": 'Kopieren fehlgeschlagen',
   "Couldn't disconnect the part": 'Teil konnte nicht getrennt werden',
   "Couldn't get {name}": 'Herunterladen fehlgeschlagen: {name}',
+  "Couldn't list the blocks": 'Die Blöcke konnten nicht aufgelistet werden',
   "Couldn't load it in Litematica": 'Konnte nicht in Litematica geladen werden',
   "Couldn't load this view": 'Diese Ansicht konnte nicht geladen werden',
   "Couldn't load {name}": '{name} konnte nicht geladen werden',
@@ -131,6 +138,7 @@ export default {
   "Couldn't read the shared placement": 'Die geteilte Platzierung konnte nicht gelesen werden',
   "Couldn't record the video": 'Video konnte nicht aufgenommen werden',
   "Couldn't remove it": 'Konnte nicht entfernt werden',
+  "Couldn't replace the block": 'Der Block konnte nicht ersetzt werden',
   "Couldn't save the notes": 'Notizen konnten nicht gespeichert werden',
   "Couldn't save the schematic": 'Die Schematic konnte nicht gespeichert werden',
   "Couldn't share": 'Teilen fehlgeschlagen',
@@ -277,6 +285,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
   'Missing-block ghosts': 'Geisterblöcke',
   'Mob spawning': 'Mob-Spawns',
+  Modified: 'Geändert',
   'Modrinth has no Iris build of this pack': 'Auf Modrinth gibt es keine Iris-Version dieses Packs',
   'Modrinth is unreachable': 'Modrinth ist nicht erreichbar',
   Morning: 'Morgen',
@@ -387,6 +396,7 @@ export default {
   Order: 'Reihenfolge',
   'Order: previous or next stage': 'Reihenfolge: vorheriger oder nächster Abschnitt',
   Origin: 'Ursprung',
+  'Other blocks': 'Andere Blöcke',
   'Other players can no longer see it.': 'Andere Spieler können sie nicht mehr sehen.',
   'Other portal': 'Anderes Portal',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -460,6 +470,12 @@ export default {
   'Remove {block}': '{block} entfernen',
   'Remove {name}': '{name} entfernen',
   'Removed from Litematica': 'Aus Litematica entfernt',
+  'Replace {block} with': '{block} ersetzen durch',
+  'Replace {block} with…': '{block} ersetzen durch…',
+  'Replace {block}…': '{block} ersetzen…',
+  'Replaced in this view': 'In dieser Ansicht ersetzt',
+  'Replace…': 'Ersetzen…',
+  'Reset all': 'Alle zurücksetzen',
   'Reset to {value}': 'Auf {value} zurücksetzen',
   'Reset {name}': '{name} zurücksetzen',
   'Reset {n}': '{n} zurücksetzen',
@@ -473,6 +489,7 @@ export default {
   'Running <b>{name}</b>.': '<b>{name}</b> läuft.',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Testet diese Farm im Hintergrund auf einem Testserver und zählt, was ihre Truhen und Trichter sammeln. Mobs und Loren im Schema bleiben weg.',
+  'Same properties': 'Gleiche Eigenschaften',
   'Save file': 'Datei speichern',
   'Save notes': 'Notizen speichern',
   'Save screenshot': 'Screenshot speichern',
@@ -558,6 +575,7 @@ export default {
   'Showing the first of {n}': 'Die erste von {n} wird gezeigt',
   'Side buttons': 'Seitentasten',
   Sidebar: 'Seitenleiste',
+  'Similar blocks': 'Ähnliche Blöcke',
   Singleplayer: 'Einzelspieler',
   Size: 'Größe',
   Smelting: 'Schmelzen',
@@ -669,6 +687,8 @@ export default {
     'Dieser Server hat Litescape {theirs}, älter als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'Dieser Server hat ein älteres Litescape als dein {mine}. Aktualisiere ihn, um die fehlenden Funktionen zu bekommen.',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    'Dieser Server nutzt ein älteres Litescape, daher vergleicht der Baufortschritt die Welt weiter mit den ursprünglichen Blöcken.',
   'This view is gone': 'Diese Ansicht gibt es nicht mehr',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Diese ZIP-Datei hat keinen shaders-Ordner und ist daher kein Shaderpack',
@@ -688,7 +708,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     'Unter jedem Material, wie viel du dabeihast und wie viel dir noch fehlt.',
   Undo: 'Rückgängig',
+  'Undo replacing {from} with {to}': 'Ersetzen von {from} durch {to} rückgängig machen',
   Unhide: 'Einblenden',
+  'Unknown block': 'Unbekannter Block',
+  'Unknown block in a swap': 'Unbekannter Block in einer Ersetzung',
   'Unknown blocks': 'Unbekannte Blöcke',
   'Unknown shader pack': 'Unbekanntes Shaderpack',
   Untitled: 'Ohne Namen',
@@ -758,6 +781,9 @@ export default {
   "{block} can't be picked here.": '{block} lässt sich hier nicht wählen.',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block} ist im Weg und in der Ansicht rot markiert. Klicke auf einen Block mit zwei freien Blöcken darüber.',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block} würde die Items, Texte oder Muster dieser Blöcke verlieren',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items} gehen in die Farm und werden nicht mitgezählt.',
   '{min} to {max}': '{min} bis {max}',
   '{m} blocks around it, {n} blocks in all': '{m} Blöcke drumherum, {n} Blöcke insgesamt',
@@ -770,6 +796,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} möchte das mit dir teilen. Nimm an, um es in deiner Liste zu behalten und den Bau zu verfolgen.',
   '{n} blocks': { one: '{n} Block', other: '{n} Blöcke' },
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '{n} Blöcke geändert. Nur dieses Fenster zeigt das: Im Spiel, auf dem Server und in der Datei hat sich nichts geändert.',
   '{n} boxes': '{n} Boxen',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     one: '{n} Chunk war auf dem Server nicht geladen und erscheint daher leer. Geh im Spiel in seine Nähe und erfasse neu.',

@@ -43,6 +43,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 //? if >=1.21.11
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
@@ -311,7 +312,15 @@ public final class LitWeb implements ModInitializer {
 				Shared s = require(player, req.arg());
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
-				send(player, req.req(), "", status(volume(s), level, s.substitutes, req.data().length > 0));
+				// data: empty from old clients, {1} asks for SUBSTITUTED, and anything after that is the viewer's swaps as JSON.
+				byte[] d = req.data();
+				List<Block[]> swaps;
+				try {
+					swaps = d.length > 1 ? Volume.swaps(new String(d, 1, d.length - 1, java.nio.charset.StandardCharsets.UTF_8)) : null;
+				} catch (RuntimeException e) {
+					throw new IOException(e.getMessage() == null ? "Bad swaps" : e.getMessage());
+				}
+				send(player, req.req(), "", status(volume(s), level, s.substitutes, d.length > 0, swaps));
 			}
 			case "upload" -> upload(server, player, req);
 			case "access" -> {
@@ -792,14 +801,23 @@ public final class LitWeb implements ModInitializer {
 		return v;
 	}
 
-	/** knowsSubstituted: the client asked for SUBSTITUTED; older ones get OK there instead. */
-	static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, boolean knowsSubstituted) {
+	/**
+	 * knowsSubstituted: the client asked for SUBSTITUTED; older ones get OK there instead. With swaps (null: none sent)
+	 * the reply starts with -1, so the client can tell an older server, which ignores them, by its first count.
+	 */
+	static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, boolean knowsSubstituted, @org.jspecify.annotations.Nullable List<Block[]> swaps) {
 		int[] counts = new int[Volume.STATUSES];
-		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs));
+		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs), swaps == null ? List.of() : swaps);
 		if (!knowsSubstituted) for (int i = 0; i < st.length; i++) if (st[i] == Volume.SUBSTITUTED) st[i] = Volume.OK;
 		// The reply keeps the seven counts older clients read; a new client counts SUBSTITUTED itself from st.
 		counts[Volume.OK] += counts[Volume.SUBSTITUTED];
-		return encodeStatus(Arrays.copyOf(counts, Volume.SUBSTITUTED), st);
+		int[] sent = Arrays.copyOf(counts, Volume.SUBSTITUTED);
+		if (swaps != null) {
+			sent = new int[Volume.SUBSTITUTED + 1];
+			sent[0] = -1;
+			System.arraycopy(counts, 0, sent, 1, Volume.SUBSTITUTED);
+		}
+		return encodeStatus(sent, st);
 	}
 
 	/**

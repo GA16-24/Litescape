@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": 'Схему нельзя связать саму с собой',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     'Сервер, у которого тики уже дольше {ms} мс, начнёт с ней лагать.',
+  'A view can have at most 64 swaps': 'В одном виде может быть не больше 64 замен',
   'AFK spot': 'АФК-точка',
   About: 'О программе',
   Accept: 'Принять',
@@ -47,6 +48,8 @@ export default {
   'Block light 0': 'Свет блоков 0',
   'Block light {l} or less': 'Свет блоков {l} или меньше',
   Blocks: 'Блоки',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    'Блоки заменены только в этом окне. См. «Заменено в этом виде».',
   'Blocks around it': 'Радиус в блоках',
   Blueprint: 'Чертёж',
   'Blueprint shows the build without shaders.': 'Чертёж показывает постройку без шейдеров.',
@@ -56,6 +59,8 @@ export default {
   'Browse views': 'Обзор видов',
   'Build finished': 'Постройка готова',
   'Build progress': 'Прогресс постройки',
+  'Build progress compares the world with the replaced blocks.':
+    'Прогресс постройки сравнивает мир с заменёнными блоками.',
   "Build progress doesn't check entities": 'Прогресс постройки не проверяет сущности',
   "Build progress shows while you're on {server}.": 'Прогресс постройки виден, пока вы на {server}.',
   'Build progress updates every 2 seconds': 'Прогресс постройки обновляется каждые 2 секунды',
@@ -67,6 +72,7 @@ export default {
   'Can break blocks in {part}': 'Может сломать блоки в {part}',
   "Can't open another window": 'Нельзя открыть ещё одно окно',
   "Can't reach Minecraft": 'Нет связи с Minecraft',
+  "Can't replace with {block}": 'Нельзя заменить на {block}',
   Cancel: 'Отмена',
   'Capture {m} blocks': 'Захватить радиус {m} бл.',
   'Captured {when}. {done} of {total} chunks.': 'Захвачено: {when}. Чанков: {done} из {total}.',
@@ -123,6 +129,7 @@ export default {
   "Couldn't copy": 'Не удалось скопировать',
   "Couldn't disconnect the part": 'Не удалось отвязать часть',
   "Couldn't get {name}": 'Не удалось скачать {name}',
+  "Couldn't list the blocks": 'Не удалось получить список блоков',
   "Couldn't load it in Litematica": 'Не удалось загрузить в Litematica',
   "Couldn't load this view": 'Не удалось загрузить этот вид',
   "Couldn't load {name}": 'Не удалось загрузить {name}',
@@ -131,6 +138,7 @@ export default {
   "Couldn't read the shared placement": 'Не удалось прочитать опубликованное размещение',
   "Couldn't record the video": 'Не удалось записать видео',
   "Couldn't remove it": 'Не удалось убрать',
+  "Couldn't replace the block": 'Не удалось заменить блок',
   "Couldn't save the notes": 'Не удалось сохранить заметки',
   "Couldn't save the schematic": 'Не удалось сохранить схематику',
   "Couldn't share": 'Не удалось опубликовать',
@@ -288,6 +296,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
   'Missing-block ghosts': 'Призраки недостающих блоков',
   'Mob spawning': 'Спавн мобов',
+  Modified: 'Изменено',
   'Modrinth has no Iris build of this pack': 'На Modrinth нет версии этого пака для Iris',
   'Modrinth is unreachable': 'Modrinth недоступен',
   Morning: 'Утро',
@@ -397,6 +406,7 @@ export default {
   Order: 'Порядок',
   'Order: previous or next stage': 'Порядок: предыдущий или следующий этап',
   Origin: 'Начало',
+  'Other blocks': 'Другие блоки',
   'Other players can no longer see it.': 'Другие игроки больше это не видят.',
   'Other portal': 'Другой портал',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -470,6 +480,12 @@ export default {
   'Remove {block}': 'Убрать «{block}»',
   'Remove {name}': 'Убрать {name}',
   'Removed from Litematica': 'Убрано из Litematica',
+  'Replace {block} with': 'Заменить {block} на',
+  'Replace {block} with…': 'Заменить {block} на…',
+  'Replace {block}…': 'Заменить {block}…',
+  'Replaced in this view': 'Заменено в этом виде',
+  'Replace…': 'Заменить…',
+  'Reset all': 'Сбросить всё',
   'Reset to {value}': 'Сбросить на {value}',
   'Reset {name}': 'Сбросить {name}',
   'Reset {n}': 'Сбросить ({n})',
@@ -483,6 +499,7 @@ export default {
   'Running <b>{name}</b>.': 'Работает <b>{name}</b>.',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Запускает эту ферму на тестовом сервере в фоне и считает, что собирают её сундуки и воронки. Мобы и вагонетки из схемы не учитываются.',
+  'Same properties': 'Те же свойства',
   'Save file': 'Сохранить файл',
   'Save notes': 'Сохранить заметки',
   'Save screenshot': 'Сохранить скриншот',
@@ -572,6 +589,7 @@ export default {
   'Showing the first of {n}': 'Показана первая из {n}',
   'Side buttons': 'Боковые кнопки',
   Sidebar: 'Боковая панель',
+  'Similar blocks': 'Похожие блоки',
   Singleplayer: 'Одиночная игра',
   Size: 'Размер',
   Smelting: 'Переплавка',
@@ -681,6 +699,8 @@ export default {
     'На этом сервере Litescape {theirs}, старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'На этом сервере Litescape старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    'На этом сервере старая версия Litescape, поэтому прогресс постройки всё ещё сравнивает мир с исходными блоками.',
   'This view is gone': 'Этого вида больше нет',
   "This zip has no shaders folder, so it isn't a shader pack": 'В этом zip нет папки shaders, так что это не шейдерпак',
   'Time of day': 'Время суток',
@@ -699,7 +719,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     'Под каждым материалом: сколько у вас с собой и сколько ещё нужно.',
   Undo: 'Отменить',
+  'Undo replacing {from} with {to}': 'Отменить замену {from} на {to}',
   Unhide: 'Показать',
+  'Unknown block': 'Неизвестный блок',
+  'Unknown block in a swap': 'Неизвестный блок в замене',
   'Unknown blocks': 'Неизвестные блоки',
   'Unknown shader pack': 'Неизвестный шейдерпак',
   Untitled: 'Без названия',
@@ -774,6 +797,9 @@ export default {
   "{block} can't be picked here.": '{block} здесь выбрать нельзя.',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block} мешает — он отмечен красным в окне просмотра. Нажмите на блок, над которым свободны два блока.',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block} потеряет предметы, текст или узоры этих блоков',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items} подаются в ферму, поэтому не считаются.',
   '{min} to {max}': 'от {min} до {max}',
   '{m} blocks around it, {n} blocks in all': 'Радиус {m} бл., всего блоков: {n}',
@@ -786,6 +812,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} хочет поделиться этим с вами. Примите, чтобы оставить его в списке и следить за стройкой.',
   '{n} blocks': { few: '{n} блока', many: '{n} блоков', one: '{n} блок', other: '{n} блока' },
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    'Изменено блоков: {n}. Это видно только в этом окне: в игре, на сервере и в файле ничего не изменилось.',
   '{n} boxes': 'Областей: {n}',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     few: '{n} чанка не были загружены на сервере, поэтому они пустые. Подойдите к ним в игре и захватите заново.',
