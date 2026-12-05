@@ -239,11 +239,31 @@ function boot(imports) {
     .catch((e) => console.error('Litescape export', e));
 }
 
+/** Notes pinned to blocks, for the file: a block of the build, from its corner, and plain text; nothing else. */
+export const filePins = (pins, size) =>
+  (Array.isArray(pins) ? pins : [])
+    .filter(
+      (p) =>
+        Array.isArray(p?.at) &&
+        p.at.length === 3 &&
+        p.at.every((v, k) => Number.isInteger(v) && v >= 0 && v < size[k]) &&
+        typeof p.text === 'string' &&
+        p.text.trim(),
+    )
+    .slice(0, 50)
+    .map((p) => ({
+      at: [...p.at],
+      text: p.text
+        .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+        .trim()
+        .slice(0, 200),
+    }));
+
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
  * has none. Returns { html, bytes, file, textures }.
  */
-export async function buildPage({ read, readTex, view, name, notes = '', coords = false, version = '' }) {
+export async function buildPage({ read, readTex, view, name, notes = '', pins = [], coords = false, version = '' }) {
   const v = exportView(view, { name, coords });
   const [files, html, css, logo] = await Promise.all([
     sources(read),
@@ -265,6 +285,7 @@ export async function buildPage({ read, readTex, view, name, notes = '', coords 
     state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
+    pins: filePins(pins, v.size),
     coords,
   };
   const packed = b64encode(await gzip(JSON.stringify(payload)));

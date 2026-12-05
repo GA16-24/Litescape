@@ -205,11 +205,11 @@ final class WebServer {
 						await(Bridge.request("access", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
-					case "/api/notes" -> {
+					case "/api/notes", "/api/pins" -> {
 						if (!post) throw new HttpError(405, "Use POST");
-						// {id, notes}; the server checks who may edit them and how long they are.
+						// {id, notes} or {id, pins: [{at, text}]}; the server checks who may edit them and how long they are.
 						JsonObject body = JsonParser.parseString(new String(ex.getRequestBody().readNBytes(64 << 10), StandardCharsets.UTF_8)).getAsJsonObject();
-						await(Bridge.request("notes", body.toString(), new byte[0]));
+						await(Bridge.request(path.substring(5), body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
 					case "/api/link" -> {

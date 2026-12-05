@@ -69,6 +69,8 @@ public final class LitWeb implements ModInitializer {
 	static final int MAX_LINKS = 8;
 	/** Blocks around a share's box in which players who turned it on still show; farther out they are left out, not clamped. */
 	static final int NEAR = 8;
+	/** Notes pinned to blocks per schematic, and characters per note; they go out with the list like the notes. */
+	static final int MAX_PINS = 50, MAX_PIN = 200;
 	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -100,8 +102,16 @@ public final class LitWeb implements ModInitializer {
 		public Map<String, List<String>> substitutes = new LinkedHashMap<>();
 		/** UUIDs of the players who chose to show where they stand in it to everyone who can see it. */
 		public List<String> positions = new ArrayList<>();
+		/** Notes the owner pinned to blocks, numbered in this order. */
+		public List<Pin> pins = new ArrayList<>();
 		/** Volume.hash of its blocks; null until set. */
 		public @org.jspecify.annotations.Nullable String hash;
+	}
+
+	/** A note on one block, which is given from the schematic's corner, so it moves with the build. */
+	public static final class Pin {
+		public int[] at;
+		public String text;
 	}
 
 	public static final class Contributor {
@@ -208,6 +218,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
+				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
 				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
 					try {
 						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
@@ -350,6 +361,11 @@ public final class LitWeb implements ModInitializer {
 				if (notes.length() > MAX_NOTES) throw new IOException("Notes can be at most " + MAX_NOTES + " characters");
 				s.notes = notes.isEmpty() ? null : notes;
 				saveIndexAndBroadcast(server);
+				send(player, req.req(), "", new byte[0]);
+			}
+			case "pins" -> {
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				pins(server, player, a.get("id").getAsString(), a.getAsJsonArray("pins"));
 				send(player, req.req(), "", new byte[0]);
 			}
 			case "substitutes" -> {
@@ -515,6 +531,7 @@ public final class LitWeb implements ModInitializer {
 		byte[] bin = data;
 		Set<String> gone = new HashSet<>();
 		java.util.BitSet done = new java.util.BitSet();
+		int[] up = {v.x0, v.y0, v.z0}, upSize = {v.sx, v.sy, v.sz}; // the placement's own box, before any fold
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
 			for (Shared o : over) pieces.add(volume(o));
@@ -557,6 +574,18 @@ public final class LitWeb implements ModInitializer {
 		s.size = new int[] {v.sx, v.sy, v.sz};
 		s.hash = v.hash();
 		int[] was = keep == null ? null : boxOf(keep), now = boxOf(s);
+		// Pins stay on their blocks: an update of the same size follows the placement (it may have moved), the rest stay put.
+		List<Shared> pinned = new ArrayList<>(over);
+		if (old != null) pinned.addFirst(old);
+		for (Shared o : pinned) {
+			int[] c = o == old && Arrays.equals(o.size, upSize) ? up : o.origin;
+			for (Pin p : o.pins) {
+				Pin q = new Pin();
+				q.at = new int[] {p.at[0] + c[0] - s.origin[0], p.at[1] + c[1] - s.origin[1], p.at[2] + c[2] - s.origin[2]};
+				q.text = p.text;
+				if (inside(q.at, s.size) && s.pins.size() < MAX_PINS) s.pins.add(q);
+			}
+		}
 		// Players turned it on for the box they saw; one that moves, grows or changes dimension starts with nobody shown.
 		if (was != null && (!keep.dim.equals(s.dim) || now[0] < was[0] || now[1] < was[1] || now[2] < was[2] || now[3] > was[3] || now[4] > was[4] || now[5] > was[5])) s.positions = new ArrayList<>();
 		// Old clients send no margin; they get no surroundings rather than stale ones from before a move.
@@ -783,6 +812,30 @@ public final class LitWeb implements ModInitializer {
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			return true;
 		}
+	}
+
+	/** Server thread. Replaces a share's pinned notes, for its owner or an operator; for the game test too. */
+	public static void pins(MinecraftServer server, ServerPlayer player, String id, com.google.gson.JsonArray list) throws IOException {
+		LitWeb w = instance;
+		if (w == null) throw new IOException("That schematic is no longer shared");
+		Shared s = w.require(player, id);
+		if (!canManage(player, s)) throw new IOException("Only the owner or an operator can pin notes");
+		if (list.size() > MAX_PINS) throw new IOException("A build can have at most 50 notes");
+		List<Pin> pins = new ArrayList<>();
+		for (var e : list) {
+			Pin p = new Pin();
+			p.at = GSON.fromJson(e.getAsJsonObject().get("at"), int[].class);
+			p.text = e.getAsJsonObject().get("text").getAsString().replaceAll("[\\p{Cc}\\u2028\\u2029]+", " ").strip(); // plain text on one line
+			if (p.at == null || p.at.length != 3 || !inside(p.at, s.size)) throw new IOException("A note must be on a block of the build");
+			if (p.text.isEmpty() || p.text.length() > MAX_PIN) throw new IOException("A note needs 1 to 200 characters");
+			pins.add(p);
+		}
+		s.pins = pins;
+		w.saveIndexAndBroadcast(server);
+	}
+
+	private static boolean inside(int[] at, int[] size) {
+		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
 	}
 
 	/** A schematic the player can't see reads as gone, so its existence doesn't leak. */

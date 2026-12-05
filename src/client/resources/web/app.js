@@ -47,6 +47,7 @@ const ACTIVE =
   /^minecraft:(redstone_(wire|torch|wall_torch|block|lamp)|repeater|comparator|observer|(sticky_)?piston|dispenser|dropper|hopper|crafter|lever|\w+_button|\w+_pressure_plate|tripwire(_hook)?|daylight_detector|target|note_block|(powered_|detector_|activator_)?rail|slime_block|honey_block|(calibrated_)?sculk_sensor|lectern|tnt|lightning_rod|(trapped_|ender_)?chest|barrel|(\w+_)?shulker_box|(blast_)?furnace|smoker|brewing_stand|composter|jukebox|chiseled_bookshelf)$/;
 
 const ICON = {
+  pencil: '<svg class="i" viewBox="0 0 24 24"><path d="M15 5l4 4L8 20H4v-4z"/><path d="M13 7l4 4"/></svg>',
   selection:
     '<svg class="i" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 9h6v6H9z"/></svg>',
   placement:
@@ -153,6 +154,9 @@ const S = {
   portals: new Map(), // shared id -> {list} or {err} from the server's portal check, or {busy}
   linkPick: '', // the schematic picked in Connected parts to connect next
   focus: null, // {key, at}: the block a portal row's link asked the next view to look at
+  pinPick: false, // while the next click in the view picks the block for a new note
+  pinDraft: null, // {at, text, k}: the note being written; k is its index when editing one
+  pinOpen: -1, // the note last gone to
   walk: null, // [x, y, z] in the world: the problem block Next or Previous last went to
   farm: {}, // the farm test's last status, from the Litescape app's test server
   farmFor: '', // the view the farm settings below belong to
@@ -351,7 +355,7 @@ function frame(now) {
   controls.update();
   const shaded = shaderOn();
   if ($('gl-iris').hidden === shaded) syncShaderView(); // e.g. the loading overlay just went away
-  farmTagLayer.hidden = shaded; // the marks are drawn in the plain view only
+  farmTagLayer.hidden = pinLayer.hidden = shaded; // the marks are drawn in the plain view only
   if (shaded) {
     renderIris(now);
     return;
@@ -361,6 +365,7 @@ function frame(now) {
   needsRender = false;
   renderer.render(scene, camera);
   placeFarmTags();
+  placePins();
   syncCube();
 }
 
@@ -504,6 +509,7 @@ let meshSeq = 0;
 worker.onmessage = (e) => {
   if (e.data.seq !== meshSeq) return; // a newer request is on its way
   S.vis = e.data.vis;
+  syncPins(); // markers need to know which blocks show
   meshes.forEach((m) => {
     root.remove(m);
     m.geometry.dispose();
@@ -1754,6 +1760,12 @@ function clearScene() {
   clearFarmMarks();
   cursor.visible = false;
   walkBox.visible = false;
+  S.pinPick = false;
+  S.pinDraft = null;
+  S.pinOpen = -1;
+  pinLayer.replaceChildren();
+  pinMarks = [];
+  pinSig = '';
   S.here = [];
   S.headsSig = '';
   S.hereSig = '';
@@ -2471,6 +2483,7 @@ function renderInspector() {
     a = S.api;
   $('app').classList.toggle('idle', !data); // no view: give the space back to the canvas
   $('toggle-inspector').hidden = !data;
+  syncPins();
   if (!data || !d || !a) {
     el.innerHTML = '';
     lastInspector = null;
@@ -2617,6 +2630,7 @@ function renderInspector() {
   const shared = sh || (pl?.sharedId && findShared(pl.sharedId));
   if (shared) h += notesHtml(shared);
   if (EXPORT?.notes) h += notesHtml({ notes: EXPORT.notes });
+  h += pinsHtml();
   if (shared) h += partsHtml(shared);
   if (shared) h += surroundingsHtml(shared);
   h += spawnHtml(shared);
@@ -2688,7 +2702,7 @@ function renderInspector() {
       )}${entityRows}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
 
   const typing = document.activeElement?.id === 'access-add' ? document.activeElement.selectionStart : -1;
-  const noteEl = document.activeElement?.id === 'notes-edit' ? document.activeElement : null;
+  const noteEl = ['notes-edit', 'pin-text'].includes(document.activeElement?.id) ? document.activeElement : null;
   const noting = noteEl && [noteEl.selectionStart, noteEl.selectionEnd, noteEl.scrollTop];
   const atFocus = document.activeElement?.dataset?.at
     ? [document.activeElement.id, document.activeElement.selectionStart]
@@ -2717,10 +2731,11 @@ function renderInspector() {
     add.focus(); // this re-render runs every 2 s while progress updates
     add.setSelectionRange(typing, typing);
   }
-  if (noting && $('notes-edit') !== noteEl) {
-    $('notes-edit')?.focus(); // keep the caret while progress re-renders the panel
-    $('notes-edit')?.setSelectionRange(noting[0], noting[1]);
-    if ($('notes-edit')) $('notes-edit').scrollTop = noting[2];
+  const noteNow = noteEl && $(noteEl.id);
+  if (noting && noteNow && noteNow !== noteEl) {
+    noteNow.focus(); // keep the caret while progress re-renders the panel
+    noteNow.setSelectionRange(noting[0], noting[1]);
+    noteNow.scrollTop = noting[2];
   }
   if (atFocus && $(atFocus[0]) && document.activeElement !== $(atFocus[0])) {
     $(atFocus[0]).focus(); // the 2 s progress re-render would otherwise drop the caret mid-number
@@ -3391,6 +3406,240 @@ farmTagLayer.className = 'farm-tags';
 $('stage').append(farmTagLayer);
 let farmTags = []; // { el, p: THREE.Vector3, hot } in the marks' coordinates
 const tagAt = new THREE.Vector3();
+
+// Notes pinned to blocks: numbered buttons in one layer over the view, shown only where their block can be seen.
+const pinLayer = document.createElement('div');
+pinLayer.className = 'farm-tags';
+$('stage').append(pinLayer);
+let pinMarks = [], // { el, i: view index, p: THREE.Vector3 }
+  pinSig = '';
+const pinAt = new THREE.Vector3();
+const PIN_SPOTS = [
+  [0, 0],
+  [0.3, 0.3],
+  [0.3, -0.3],
+  [-0.3, 0.3],
+  [-0.3, -0.3],
+];
+const pinDir = new THREE.Vector3();
+
+/** Where this view's notes live, from this view's schematic corner: its share, the exported file, or this browser. */
+function pinSource() {
+  if (EXPORT) return { list: EXPORT.pins || [], off: [0, 0, 0] };
+  const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
+  const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
+  const d = S.data;
+  const shift = (list, off) => list.map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
+  if (!sh) {
+    // One selection key covers every box it moves to, so its notes keep their place in the world.
+    const off = S.desc?.type === 'selection' && d ? d.origin.map((v, a) => -v - pinBox(d)[0][a]) : [0, 0, 0];
+    return { list: shift(localPins(keyOf(S.desc)), off), off, edit: !readOnly };
+  }
+  // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
+  const off =
+    pl && d && String(sh.size) !== String(pinBox(d)[1]) // same size: moved, not folded, like the server's Update copy
+      ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a])
+      : [0, 0, 0];
+  return {
+    list: shift(sh.pins || [], off),
+    off,
+    sh,
+    edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
+  }; // older servers have no pins
+}
+const localPins = (key) => JSON.parse(localStorage.getItem('litweb.pins') || '{}')[key] || [];
+/** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
+const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
+
+/** Builds the markers again when the notes, the ticks or the view change. */
+function syncPins() {
+  const d = S.data;
+  const { list } = pinSource();
+  const done = gathered();
+  const sig = JSON.stringify([
+    keyOf(S.desc),
+    !!S.vis,
+    d?.size,
+    d?.inner,
+    list,
+    list.map((p) => done.has(`pin:${p.at}`)),
+  ]);
+  if (sig === pinSig) return;
+  pinSig = sig;
+  pinLayer.replaceChildren();
+  pinMarks = [];
+  if (!d || !S.vis) return;
+  const [c, size] = pinBox(d);
+  const [sx, , sz] = d.size;
+  list.forEach((p, k) => {
+    if (p.at.some((v, a) => v < 0 || v >= size[a])) return; // outside this view's part of the share
+    const [x, y, z] = p.at.map((v, a) => v + c[a]);
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `pin-tag${done.has(`pin:${p.at}`) ? ' done' : ''}`;
+    el.textContent = k + 1;
+    el.setAttribute('aria-label', t('Note {n}: {text}', { n: k + 1, text: p.text }));
+    el.addEventListener('click', () => goPin(k));
+    pinLayer.append(el);
+    pinMarks.push({ el, i: (y * sz + z) * sx + x, p: new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5) });
+  });
+  needsRender = true;
+}
+
+/** Puts each marker over its block, hidden when the block is off screen, sliced away or behind other blocks. */
+function placePins() {
+  if (!pinMarks.length || !S.data || !S.vis) return;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  // Seen when a ray to a point on one of the faces that turn to the camera meets it first: a roof step can hide the rest.
+  const seen = (i, p) => {
+    const to = camera.isOrthographicCamera ? camera.getWorldDirection(pinDir) : pinDir.copy(p).sub(camera.position);
+    return [0, 1, 2].some((k) => {
+      const side = -Math.sign(to.getComponent(k));
+      return (
+        side !== 0 &&
+        PIN_SPOTS.some(([u, v]) => {
+          pinAt.copy(p).setComponent(k, p.getComponent(k) + side * 0.49);
+          pinAt.setComponent((k + 1) % 3, pinAt.getComponent((k + 1) % 3) + u);
+          pinAt.setComponent((k + 2) % 3, pinAt.getComponent((k + 2) % 3) + v).project(camera);
+          return voxelAtNdc(pinAt.x, pinAt.y)?.i === i;
+        })
+      );
+    });
+  };
+  for (const { el, i, p } of pinMarks) {
+    tagAt.copy(p).project(camera);
+    const on = !!S.vis?.[i] && tagAt.z <= 1 && Math.abs(tagAt.x) <= 1 && Math.abs(tagAt.y) <= 1;
+    el.hidden = !(on && seen(i, p));
+    if (!el.hidden)
+      el.style.transform = `translate(${((tagAt.x + 1) / 2) * w}px, ${((1 - tagAt.y) / 2) * h}px) translate(-50%, -50%)`;
+  }
+}
+
+/** Turns the camera to note `k`'s block and marks its row. */
+function goPin(k) {
+  const d = S.data;
+  const p = pinSource().list[k];
+  if (!d || !p) return;
+  const [c] = pinBox(d);
+  S.pinOpen = k;
+  S.pendingFit = false;
+  S.focus = { key: keyOf(S.desc), at: p.at.map((v, a) => d.origin[a] + c[a] + v) };
+  focusBlock();
+  renderInspector();
+  say(t('Note {n}: {text}', { n: k + 1, text: p.text }));
+}
+
+/** The block clicked while picking where a new note goes. */
+function pinBlock(hit) {
+  const d = S.data;
+  const [c, size] = pinBox(d);
+  const at = hit && [hit.x - c[0], hit.y - c[1], hit.z - c[2]];
+  if (!at || at.some((v, a) => v < 0 || v >= size[a])) return; // the surroundings aren't part of the build
+  S.pinPick = false;
+  canvas.style.cursor = '';
+  S.pinDraft = { at, text: '', k: -1 };
+  renderInspector();
+  $('pin-text')?.focus();
+}
+
+async function savePins(list) {
+  const { sh, off } = pinSource();
+  const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
+  S.pinOpen = -1; // the numbers may have moved
+  if (sh) {
+    S.busy.add('pins');
+    renderInspector();
+    try {
+      await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins }) });
+      S.api = await api('api/state'); // the server pushed the new list before it replied
+      onState();
+    } catch (err) {
+      toast(t("Couldn't save the notes"), err.message, { error: true });
+      return;
+    } finally {
+      S.busy.delete('pins');
+      renderInspector();
+    }
+  } else {
+    const all = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
+    if (pins.length) all[keyOf(S.desc)] = pins;
+    else delete all[keyOf(S.desc)];
+    localStorage.setItem('litweb.pins', JSON.stringify(all));
+  }
+  S.pinDraft = null;
+  renderInspector();
+}
+
+function savePinDraft() {
+  const dr = S.pinDraft;
+  const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
+  if (!text || S.busy.has('pins')) return;
+  const list = [...pinSource().list];
+  if (dr.k >= 0) list[dr.k] = { at: dr.at, text };
+  else list.push({ at: dr.at, text });
+  savePins(list);
+}
+
+/** The panel's buttons for the notes; true when `el` was one of them. */
+function pinClick(el) {
+  const b = el.closest(
+    '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
+  );
+  if (!b) return false;
+  const k = Number(b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel);
+  const list = pinSource().list;
+  if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
+    if ('pinGo' in b.dataset) goPin(k);
+    else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
+    const again = 'pinGo' in b.dataset ? `[data-pin-go="${k}"]` : `[data-pin-done="${b.dataset.pinDone}"]`;
+    $('inspector').querySelector(again)?.focus(); // the panel was drawn again
+  } else if ('pinEdit' in b.dataset) {
+    S.pinDraft = { ...list[k], k };
+    renderInspector();
+    $('pin-text')?.focus();
+  } else if ('pinDel' in b.dataset) savePins(list.filter((_, j) => j !== k));
+  else if ('pinSave' in b.dataset) savePinDraft();
+  else {
+    S.pinPick = 'pinAdd' in b.dataset;
+    S.pinDraft = null;
+    canvas.style.cursor = S.pinPick ? 'crosshair' : '';
+    renderInspector();
+  }
+  return true;
+}
+
+/** The numbered notes, which go to their blocks, and for whoever may edit them, a way to pin, change and remove them. */
+function pinsHtml() {
+  const { list, sh, edit } = pinSource();
+  if (!list.length && !edit) return '';
+  const done = gathered();
+  const busy = S.busy.has('pins');
+  let h = `<section class="panel" id="pins"><div class="panel-head"><h3>${t('Notes on blocks')}</h3>${busy ? `<span class="row-meta">${t('Saving…')}</span>` : ''}</div>`;
+  if (list.length)
+    h += `<ol class="pin-list">${list
+      .map((p, k) => {
+        const tick = `pin:${p.at}`;
+        const n = k + 1;
+        return `<li class="pin-row${k === S.pinOpen ? ' open' : ''}${done.has(tick) ? ' done' : ''}">
+          <button type="button" class="pin-go" data-pin-go="${k}" aria-label="${esc(t('Note {n}: {text}', { n, text: p.text }))}"><span class="pin-n" aria-hidden="true">${n}</span><span class="pin-text">${esc(p.text)}</span></button>
+          <button type="button" class="icon-btn" role="checkbox" aria-checked="${done.has(tick)}" data-pin-done="${esc(tick)}" aria-label="${t('Done: note {n}', { n })}">${ICON.check}</button>
+          ${edit ? `<button type="button" class="icon-btn" data-pin-edit="${k}" aria-label="${t('Edit note {n}', { n })}" ${busy ? 'disabled' : ''}>${ICON.pencil}</button><button type="button" class="icon-btn" data-pin-del="${k}" aria-label="${t('Delete note {n}', { n })}" ${busy ? 'disabled' : ''}>${ICON.x}</button>` : ''}
+        </li>`;
+      })
+      .join('')}</ol>`;
+  if (!edit) return `${h}</section>`;
+  const dr = S.pinDraft;
+  if (dr)
+    h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
+      <input id="pin-text" class="mat-filter" maxlength="200" autocomplete="off" value="${esc(dr.text)}" placeholder="${t('What builders should know about this block')}">
+      <div class="btn-row" style="margin:8px 0 6px"><button class="btn primary" data-pin-save ${busy || !dr.text.trim() ? 'disabled' : ''}>${ICON.check}${t('Save note')}</button><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
+  else if (S.pinPick)
+    h += `<p class="updated" role="status" style="margin:0 0 8px">${t('Click a block to pin the note to.')}</p><div class="btn-row" style="margin:0 0 6px"><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
+  else
+    h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= 50 ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
+  return `${h}<p class="updated" style="margin:0 0 12px">${sh ? t('Everyone who can see it reads these.') : t('Kept in this browser.')}</p></section>`;
+}
 function placeFarmTags() {
   if (!farmTags.length) return;
   const w = canvas.clientWidth;
@@ -4133,6 +4382,7 @@ $('inspector').addEventListener('click', (e) => {
   const t = e.target;
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
+  if (pinClick(t)) return;
   if (shaderClick(t)) return;
   const filter = t.closest('[data-filter]')?.dataset.filter;
   if (filter) return setFilter(filter);
@@ -4318,6 +4568,10 @@ $('inspector').addEventListener('input', (e) => {
     if (pl) S.at.set(pl.id, Object.assign([...atOf(pl)], { [e.target.dataset.at]: e.target.value }));
     renderInspector();
   }
+  if (e.target.id === 'pin-text' && S.pinDraft) {
+    S.pinDraft.text = e.target.value;
+    $('inspector').querySelector('[data-pin-save]').disabled = S.busy.has('pins') || !e.target.value.trim(); // no re-render: IME composition
+  }
   if (e.target.id === 'notes-edit') {
     const id = e.target.dataset.for;
     S.notes.set(id, e.target.value);
@@ -4345,6 +4599,12 @@ $('inspector').addEventListener('focusout', (e) => {
   if (e.target.id === 'sh-search') SH.searchFocus = false;
 });
 $('inspector').addEventListener('keydown', (e) => {
+  if (e.target.id === 'pin-text' && e.key === 'Enter' && !e.isComposing) savePinDraft();
+  if (e.target.id === 'pin-text' && e.key === 'Escape') {
+    e.stopPropagation();
+    S.pinDraft = null;
+    renderInspector();
+  }
   if (e.key === 'Escape' && e.target.id === 'sh-search' && e.target.value) {
     e.stopPropagation();
     SH.query = '';
@@ -4456,8 +4716,14 @@ async function sharePlacement(id) {
             .map((v) => +v)
             .join(',')}`
         : '';
-    await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}`, { method: 'POST' });
+    const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}`, { method: 'POST' });
     S.at.delete(id);
+    const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
+    const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];
+    if (kept.length)
+      await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins: kept }) }).catch((err) =>
+        toast(t("Couldn't save the notes"), err.message, { error: true }),
+      ); // a new share takes the placement's notes; the share itself is done either way
     toast(
       p?.sharedId ? t('Shared copy updated') : t('Shared “{name}”', { name: p?.name ?? t('placement') }),
       // A merge keeps the access of the share it folds into, like Update copy.
@@ -4750,7 +5016,16 @@ function openExport() {
   if (!S.data || EXPORT) return;
   const pl = S.desc.type === 'placement' ? S.api.placements?.find((p) => p.id === S.desc.id) : null;
   const shared = S.desc.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
-  Object.assign(EXP, { desc: S.desc, raw: null, coords: false, withNotes: false, notes: shared?.notes || '' });
+  const pins = pinSource();
+  Object.assign(EXP, {
+    desc: S.desc,
+    raw: null,
+    coords: false,
+    withNotes: false,
+    notes: shared?.notes || '',
+    pins: pins.list.filter((p) => p.at.every((v, a) => v >= 0 && v < pinBox(S.data)[1][a])),
+    withPins: !pins.sh || !!pins.sh.manage, // yours go along; someone else's share's only when you choose
+  });
   $('export-dialog').returnValue = '';
   $('export-dialog').showModal(); // Cancel comes first, so it has the focus
   buildExport();
@@ -4766,6 +5041,7 @@ async function buildExport() {
     const page = await exportFromViewer(EXP.raw, {
       name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
       notes: EXP.withNotes ? EXP.notes : '',
+      pins: EXP.withPins ? EXP.pins : [],
       coords: EXP.coords,
       version: S.api.version,
     });
@@ -4804,7 +5080,15 @@ function renderExport() {
             ? t('Positions are where the build is in the world.')
             : t("Off: positions count from the build's corner, so the file doesn't say where it is."),
         )) +
-    (EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : '');
+    (EXP.notes ? row('export-notes', t('Notes'), EXP.withNotes, t('What the designer wrote for builders.')) : '') +
+    (EXP.pins.length
+      ? row(
+          'export-pins',
+          t('Notes on blocks'),
+          EXP.withPins,
+          t('The {n} numbered notes pinned to blocks.', { n: EXP.pins.length }),
+        )
+      : '');
   const focused = document.activeElement?.id;
   $('export-body').innerHTML =
     `<p>${t('One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.')}</p>
@@ -4825,6 +5109,7 @@ $('export-body').addEventListener('click', (e) => {
   const sw = e.target.closest('.switch');
   if (!sw) return;
   if (sw.id === 'export-coords') EXP.coords = !EXP.coords;
+  else if (sw.id === 'export-pins') EXP.withPins = !EXP.withPins;
   else EXP.withNotes = !EXP.withNotes;
   buildExport();
 });
@@ -4884,6 +5169,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
   const hit = voxelAt(e);
+  if (S.pinPick) return pinBlock(hit);
   if (entityAhead(hit)) return;
   if (farmClick(hit)) return;
   const block = hit && S.data.palette[S.data.blocks16[hit.i]];
@@ -4922,7 +5208,12 @@ function entityAhead(hit) {
 function voxelAt(e) {
   if (!S.data || !S.vis) return null;
   const r = canvas.getBoundingClientRect();
-  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  return voxelAtNdc(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+}
+
+/** The first shown block along the ray through screen point (x, y), from -1 to 1. */
+function voxelAtNdc(x, y) {
+  ndc.set(x, y);
   ray.setFromCamera(ndc, camera);
   const { origin: o, direction: d } = ray.ray;
   const [sx, sy, sz] = S.data.size;
@@ -6337,6 +6628,12 @@ document.addEventListener('keydown', (e) => {
   if (k === 'Escape') {
     if (e.target.id === 'mat-filter' || e.target.id === 'file-filter') {
       e.target.blur();
+      return;
+    }
+    if (S.pinPick) {
+      S.pinPick = false;
+      canvas.style.cursor = '';
+      renderInspector();
       return;
     }
     if (S.farmPick) {

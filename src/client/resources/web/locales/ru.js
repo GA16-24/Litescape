@@ -6,6 +6,9 @@ export default {
     '<b>Сохранённая копия</b> ({when}). Ваши размещения и прогресс в реальном времени появятся, когда вы будете на {server} в Minecraft.',
   '<b>{name}</b> is ready. Turn shaders on to see it.': '<b>{name}</b> готов. Включите шейдеры, чтобы его увидеть.',
   '<b>{name}</b> is selected.': 'Выбран <b>{name}</b>.',
+  'A build can have at most 50 notes': 'У постройки может быть не больше 50 заметок',
+  'A note must be on a block of the build': 'Заметка должна быть на блоке постройки',
+  'A note needs 1 to 200 characters': 'В заметке должно быть от 1 до 200 символов',
   "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
     'Телефон или планшет в вашей сети Wi-Fi может открыть этот просмотрщик, чтобы следить за материалами и прогрессом постройки. Он видит то же, что показывает просмотрщик здесь, включая схемы, которыми с вами поделились, серверы, на которых вы были, и кто сейчас в сети, но ничего не может изменить.',
   "A schematic can't be connected to itself": 'Схему нельзя связать саму с собой',
@@ -89,6 +92,7 @@ export default {
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
   'Choose who': 'Выбрать, кому',
   Clear: 'Ясно',
+  'Click a block to pin the note to.': 'Нажмите на блок, чтобы прикрепить к нему заметку.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Нажимайте на сундуки, бочки и воронки в окне просмотра, чтобы держать их полными предмета, например сырого железа и угля для печей.',
   'Click the block to stand on.': 'Нажмите на блок, на котором стоять.',
@@ -159,6 +163,7 @@ export default {
   Custom: 'Свой',
   'Cut short at the size limit': 'Обрезано по ограничению размера',
   Dark: 'Тёмная',
+  'Delete note {n}': 'Удалить заметку {n}',
   Deny: 'Отклонить',
   Details: 'Сведения',
   'Details panel': 'Панель сведений',
@@ -168,12 +173,14 @@ export default {
   Disconnected: 'Соединение потеряно',
   Display: 'Отображение',
   Done: 'Готово',
+  'Done: note {n}': 'Готово: заметка {n}',
   'Download is too large': 'Файл слишком большой',
   'Downloading the shared schematic…': 'Загрузка опубликованной схемы…',
   Drag: 'Перетаскивание',
   'Drag to orbit · Right-drag to pan · Scroll to zoom':
     'Тяните, чтобы вращать · Правой кнопкой — сдвигать · Колёсиком — масштабировать',
   'Each craft is rounded up. Left over: {items}': 'Каждый крафт округляется вверх. Остаток: {items}',
+  'Edit note {n}': 'Изменить заметку {n}',
   End: 'Край',
   'End platform': 'Платформа Края',
   'Entity item': 'Предмет для сущности',
@@ -259,6 +266,7 @@ export default {
   'Join a world': 'Войдите в мир',
   'Keep on when Minecraft restarts': 'Не выключать при перезапуске Minecraft',
   'Keep {name} full of': 'Держать {name} полным',
+  'Kept in this browser.': 'Хранятся в этом браузере.',
   'Keyboard shortcuts': 'Сочетания клавиш',
   Language: 'Язык',
   'Language: {name}': 'Язык: {name}',
@@ -313,6 +321,7 @@ export default {
   Nether: 'Незер',
   "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
     'Никогда не попадает в файл: имена игроков, скины, кто помогал строить, автор схемы, имя и адрес сервера и местность вокруг постройки.',
+  'New note': 'Новая заметка',
   'New portal': 'Новый портал',
   'New share requests': 'Новые запросы на публикацию',
   'Next layer mode': 'Следующий режим слоёв',
@@ -361,7 +370,9 @@ export default {
   'Not ready to activate: {bad} of {n} redstone and container blocks are missing or wrong.':
     'Пока нельзя включать: {bad} из {n} блоков редстоуна и хранилищ не поставлены или стоят неправильно.',
   'Not set, so no mobs spawn.': 'Не задано, поэтому мобы не появляются.',
+  'Note {n}: {text}': 'Заметка {n}: {text}',
   Notes: 'Заметки',
+  'Notes on blocks': 'Заметки на блоках',
   'Nothing has reached its containers yet.': 'В хранилища пока ничего не попало.',
   'Nothing is hidden. Hide a view from its menu in the sidebar.':
     'Ничего не скрыто. Скрыть вид можно через его меню на боковой панели.',
@@ -389,6 +400,7 @@ export default {
   'Only people you choose': 'Только выбранные игроки',
   'Only the owner of both schematics or an operator can connect them':
     'Связать их может только владелец обеих схем или оператор',
+  'Only the owner or an operator can pin notes': 'Прикреплять заметки может только владелец или оператор',
   'Only the schematic': 'Только схема',
   'Only the schematic is shared. Add the land around it so viewers see where it stands.':
     'Опубликована только схема. Добавьте местность вокруг, чтобы зрители видели, где она стоит.',
@@ -438,6 +450,7 @@ export default {
     'Выберите пак ниже. Он работает прямо на странице, с теми же паками, что и Iris.',
   'Pick a shader pack': 'Выберите шейдерпак',
   'Pick the players who can see it.': 'Выберите игроков, которым это будет видно.',
+  'Pin a note': 'Прикрепить заметку',
   'Placed correctly': 'Поставлено верно',
   'Placed: {block}': 'Стоит: {block}',
   'Plants that need water': 'Растения, которым нужна вода',
@@ -506,6 +519,7 @@ export default {
     'Запускает эту ферму на тестовом сервере в фоне и считает, что собирают её сундуки и воронки. Мобы и вагонетки из схемы не учитываются.',
   'Same properties': 'Те же свойства',
   'Save file': 'Сохранить файл',
+  'Save note': 'Сохранить заметку',
   'Save notes': 'Сохранить заметки',
   'Save screenshot': 'Сохранить скриншот',
   'Saved copy': 'Сохранённая копия',
@@ -669,6 +683,7 @@ export default {
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'На этом сервере читать области могут только операторы. Попросите оператора или измените region-read в config/litweb-server.properties.',
   'The view changed, so the recording stopped.': 'Вид изменился, поэтому запись остановлена.',
+  'The {n} numbered notes pinned to blocks.': 'Пронумерованные заметки на блоках: {n}.',
   "There's nothing to stand on at the {block}.": 'На блоке «{block}» нельзя стоять.',
   "These can fire as soon as they're placed. Check what they face first.":
     'Могут сработать сразу после установки. Сначала проверьте, куда они смотрят.',
@@ -752,6 +767,7 @@ export default {
     'Воду наливают, когда блоки под ней и вокруг уже стоят, чтобы она не растеклась по постройке.',
   Weather: 'Погода',
   'Web page saved': 'Веб-страница сохранена',
+  'What builders should know about this block': 'Что строителям нужно знать об этом блоке',
   'What the designer wrote for builders.': 'Что автор проекта написал для строителей.',
   'Who can see it stays the same.': 'Доступ не изменился.',
   'Working out the build order…': 'Вычисляется порядок постройки…',

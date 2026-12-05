@@ -7,6 +7,9 @@ export default {
   '<b>{name}</b> is ready. Turn shaders on to see it.':
     '<b>{name}</b> の準備ができました。シェーダーをオンにすると表示されます。',
   '<b>{name}</b> is selected.': '<b>{name}</b> を選択中です。',
+  'A build can have at most 50 notes': '1 つの建築に付けられるメモは 50 件までです',
+  'A note must be on a block of the build': 'メモは建築内のブロックに付けてください',
+  'A note needs 1 to 200 characters': 'メモは 1〜200 文字にしてください',
   "A phone or tablet on your Wi-Fi can open this viewer to follow the materials and build progress. It sees what the viewer shows here, including the schematics shared with you, the servers you've joined and who's online, but it can't change anything.":
     '同じ Wi-Fi にあるスマホやタブレットからこのビューアーを開き、資材と建築の進捗を確認できます。共有された設計図、参加したサーバー、オンラインのプレイヤーなど、ここでビューアーに表示される内容が見えますが、何も変更できません。',
   "A schematic can't be connected to itself": '設計図を自分自身とつなげることはできません',
@@ -90,6 +93,7 @@ export default {
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
   'Choose who': '公開範囲を選ぶ',
   Clear: '晴れ',
+  'Click a block to pin the note to.': 'メモを付けるブロックをクリックしてください。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'ビューでチェスト、樽、ホッパーをクリックすると、アイテムで満タンに保てます。かまどなら原石の鉄と石炭など。',
   'Click the block to stand on.': '立つブロックをクリックしてください。',
@@ -159,6 +163,7 @@ export default {
   Custom: 'カスタム',
   'Cut short at the size limit': 'サイズ上限で途中までにしました',
   Dark: 'ダーク',
+  'Delete note {n}': 'メモ {n} を削除',
   Deny: '拒否',
   Details: '詳細',
   'Details panel': '詳細パネル',
@@ -168,11 +173,13 @@ export default {
   Disconnected: '切断されました',
   Display: '表示',
   Done: '完了',
+  'Done: note {n}': '完了: メモ {n}',
   'Download is too large': 'ダウンロードが大きすぎます',
   'Downloading the shared schematic…': '共有された設計図をダウンロード中…',
   Drag: 'ドラッグ',
   'Drag to orbit · Right-drag to pan · Scroll to zoom': 'ドラッグで回転 · 右ドラッグで移動 · スクロールでズーム',
   'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
+  'Edit note {n}': 'メモ {n} を編集',
   End: 'エンド',
   'End platform': 'エンドの足場',
   'Entity item': 'エンティティ用アイテム',
@@ -247,6 +254,7 @@ export default {
   'Join a world': 'ワールドに参加',
   'Keep on when Minecraft restarts': 'Minecraft の再起動後もオンのままにする',
   'Keep {name} full of': '{name}を満タンにするアイテム',
+  'Kept in this browser.': 'このブラウザーに保存されます。',
   'Keyboard shortcuts': 'キーボードショートカット',
   Language: '言語',
   'Language: {name}': '言語：{name}',
@@ -300,6 +308,7 @@ export default {
   Nether: 'ネザー',
   "Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.":
     'ファイルに入らないもの：プレイヤー名、スキン、建築を手伝った人、設計図の作成者、サーバーの名前とアドレス、建築の周りの地形。',
+  'New note': '新しいメモ',
   'New portal': '新しいポータル',
   'New share requests': '新しい共有リクエスト',
   'Next layer mode': '次のレイヤーモード',
@@ -347,7 +356,9 @@ export default {
   'Not ready to activate: {bad} of {n} redstone and container blocks are missing or wrong.':
     'まだ起動できません：レッドストーンとコンテナのブロック {n} 個のうち {bad} 個が未設置か間違っています。',
   'Not set, so no mobs spawn.': '未設定のため、モブは湧きません。',
+  'Note {n}: {text}': 'メモ {n}: {text}',
   Notes: 'メモ',
+  'Notes on blocks': 'ブロックのメモ',
   'Nothing has reached its containers yet.': 'まだコンテナに何も入っていません。',
   'Nothing is hidden. Hide a view from its menu in the sidebar.':
     '非表示のビューはありません。サイドバーのメニューからビューを非表示にできます。',
@@ -376,6 +387,7 @@ export default {
   'Only people you choose': '選んだ人のみ',
   'Only the owner of both schematics or an operator can connect them':
     'つなげられるのは両方の設計図の所有者かオペレーターだけです',
+  'Only the owner or an operator can pin notes': 'メモを付けられるのは所有者かオペレーターだけです',
   'Only the schematic': '設計図のみ',
   'Only the schematic is shared. Add the land around it so viewers see where it stands.':
     '設計図のみが共有されています。周辺の地形を追加すると、どこに建っているかが伝わります。',
@@ -424,6 +436,7 @@ export default {
     '下からパックを選んでください。Iris と同じパックを、このページ上でそのまま実行します。',
   'Pick a shader pack': 'シェーダーパックを選択',
   'Pick the players who can see it.': '閲覧できるプレイヤーを選んでください。',
+  'Pin a note': 'メモを付ける',
   'Placed correctly': '正しく設置済み',
   'Placed: {block}': '設置済み: {block}',
   'Plants that need water': '水が必要な植物',
@@ -492,6 +505,7 @@ export default {
     'テストサーバーでこの装置をバックグラウンド実行し、チェストやホッパーに集まった量を数えます。設計図内のモブとトロッコは除きます。',
   'Same properties': '同じプロパティ',
   'Save file': 'ファイルを保存',
+  'Save note': 'メモを保存',
   'Save notes': 'メモを保存',
   'Save screenshot': 'スクリーンショットを保存',
   'Saved copy': '保存されたコピー',
@@ -649,6 +663,7 @@ export default {
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'このサーバーではオペレーターしか範囲を読み取れません。オペレーターに頼むか、config/litweb-server.properties の region-read を変更してください。',
   'The view changed, so the recording stopped.': '表示が変わったため、録画を止めました。',
+  'The {n} numbered notes pinned to blocks.': 'ブロックに付けた番号付きのメモ {n} 件。',
   "There's nothing to stand on at the {block}.": '{block}の上には立てません。',
   "These can fire as soon as they're placed. Check what they face first.":
     '置いた瞬間に作動することがあります。先に向きを確認してください。',
@@ -733,6 +748,7 @@ export default {
     '水は下と周りのブロックを置いてから入れます。建築の上に流れないようにするためです。',
   Weather: '天気',
   'Web page saved': 'Webページを保存しました',
+  'What builders should know about this block': 'このブロックについて建築する人が知っておくべきこと',
   'What the designer wrote for builders.': 'デザイナーが建築する人向けに書いたこと。',
   'Who can see it stays the same.': '公開範囲は変わりません。',
   'Working out the build order…': '建築順を計算中…',
