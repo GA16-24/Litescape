@@ -802,4 +802,5 @@ export default {
   "Build progress doesn't check entities": 'Der Baufortschritt prüft keine Entitäten',
   'In containers': 'In Behältern',
   'In containers, not checked': 'In Behältern, nicht geprüft',
+  'Union test b': 'Union b',
 };
