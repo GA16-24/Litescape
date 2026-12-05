@@ -3,11 +3,13 @@
 // the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event, change gives bob's cottage new blocks,
 // walkers takes Alice and bob out of it or back. /api/shaders/* goes to ./gradlew :26.3:shaderDev on port 8195 (glslang).
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
-import { extname, join, normalize } from 'node:path';
-import { blockOf, blocksOf, blockTable } from '../desktop/farm.js';
+import { basename, dirname, extname, join, normalize } from 'node:path';
+import { blockOf, blocksOf, blockTable, replacements, schematicFiles, viewOf } from '../desktop/farm.js';
+import { readSchematic } from '../desktop/litematic.js';
+import { replaceBlocks } from '../desktop/replace.js';
 
 const root = new URL('../src/client/resources/web/', import.meta.url).pathname;
 const port = +(process.argv[2] || 8194);
@@ -23,7 +25,8 @@ const types = {
 };
 const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));
 
-let mode = 'full'; // full | offline | noworld | menu | empty | older | phone (toggle with /dev?mode=...)
+// app: the desktop app, with the schematic files in the folder given as a third argument; it saves swapped ones beside them
+let mode = 'full'; // full | offline | noworld | menu | empty | older | phone | app (toggle with /dev?mode=...)
 let olderVersion; // /dev?mode=older&version=0.3.3: the version that older server says it runs; older servers don't say
 const started = Date.now();
 // Phone access in Settings (Phone.java), with one paired tablet. mode=phone serves the page as that tablet sees it.
@@ -38,6 +41,7 @@ const phoneJson = () =>
       }
     : phone;
 const state = await json('state-3.json');
+const appFiles = () => (process.argv[4] ? schematicFiles([process.argv[4]]) : []);
 let table;
 const localTable = () => {
   table ??= blockTable(join(homedir(), '.litescape', 'blocks', '26.3')) ?? null;
@@ -375,6 +379,14 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/shaders')) return proxyShaders(req, res, send);
     switch (url.pathname) {
       case '/api/state':
+        if (mode === 'app')
+          return send(200, {
+            app: true,
+            inWorld: false,
+            version: state.version,
+            servers: [],
+            files: appFiles().map(({ id, name, modified }) => ({ id, name, modified })),
+          });
         if (mode === 'noworld') return send(200, { inWorld: false, version: state.version, servers: [] });
         if (mode === 'menu')
           return send(200, { inWorld: false, version: state.version, servers: withContributors(state).servers });
@@ -390,6 +402,12 @@ createServer(async (req, res) => {
         return send(200, { ...withContributors(state), phone: mode === 'phone' || undefined });
       case '/api/view': {
         await new Promise((r) => setTimeout(r, 250));
+        if (url.searchParams.get('type') === 'file') {
+          const f = appFiles().find((f) => f.id === url.searchParams.get('id'));
+          if (!f) return send(404, { error: 'That schematic file is gone' });
+          const s = readSchematic(f.path);
+          return send(200, { ...viewOf(s, localTable(), f.id), name: s.name || f.name, modified: f.modified });
+        }
         // Of the remembered server's two schematics, only the lighthouse was opened there before.
         if (url.searchParams.get('server') && !url.searchParams.get('id').includes('1111'))
           return send(404, { error: 'not-saved' });
@@ -429,6 +447,19 @@ createServer(async (req, res) => {
           200,
           url.searchParams.has('counts') ? { counts, ...swapped } : { counts, status: st, placed, ...swapped },
         );
+      }
+      case '/api/file/save': {
+        // As the app saves, without its dialog: next to the file, named "<file> (replaced).litematic".
+        const f = appFiles().find((f) => f.id === url.searchParams.get('id'));
+        if (!f || !/\.litematic$/i.test(f.path))
+          return send(400, { error: 'Only .litematic files can be saved with replaced blocks' });
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const states = replacements(readSchematic(f.path), localTable(), JSON.parse(Buffer.concat(chunks)).states);
+        if (!states) return send(400, { error: 'Unknown block in a swap' });
+        const dest = join(dirname(f.path), `${basename(f.path, '.litematic')} (replaced).litematic`);
+        await writeFile(dest, replaceBlocks(await readFile(f.path), states));
+        return send(200, { id: appFiles().find((g) => g.path === dest)?.id });
       }
       case '/api/blocks':
       case '/api/block': {

@@ -86,6 +86,7 @@ export default {
     '只檢查此視圖中的方塊。連同周圍環境一起分享，即可檢查周圍的地形。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '檢查周圍已擷取的 {m} 格周圍環境。刷怪塔要求掛機點 128 格內全部防刷。',
+  "Choose another name: Litescape doesn't change the file you opened": '請換個名稱：Litescape 不會變更你開啟的檔案',
   'Choose in 3D': '在 3D 中選擇',
   'Choose one you have, or get a popular one.': '選擇你已有的光影包，或取得熱門光影包。',
   'Choose who': '選擇可查看的人',
@@ -146,6 +147,7 @@ export default {
   "Couldn't record the video": '無法錄製影片',
   "Couldn't remove it": '無法移除',
   "Couldn't replace the block": '無法替換方塊',
+  "Couldn't save the file": '無法儲存檔案',
   "Couldn't save the notes": '無法儲存備註',
   "Couldn't save the schematic": '無法儲存投影',
   "Couldn't share": '無法分享',
@@ -373,6 +375,7 @@ export default {
     '一個檔案，在任何瀏覽器都能開啟，不需要 Minecraft、Litescape 或網路。用你喜歡的方式傳送。',
   'One turn around the build': '繞建築轉一圈',
   'Online now': '目前在線上',
+  'Only .litematic files can be saved with replaced blocks': '只有 .litematic 檔案可以連同替換後的方塊儲存',
   'Only chunks loaded on the server can be read.': '只能讀取伺服器上已載入的區塊。',
   'Only loaded chunks were checked. Operators can check the rest.': '只檢查了已載入的區塊。管理員可以檢查其餘部分。',
   'Only people you choose': '僅限你選擇的人',
@@ -492,10 +495,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     '在背景的測試伺服器上執行這個農場，統計其箱子和漏斗收集到的物品。投影中的生物和礦車不包含在內。',
   'Same properties': '相同屬性',
+  'Save as a new file…': '另存為新檔案…',
   'Save file': '儲存檔案',
   'Save note': '儲存備註',
   'Save notes': '儲存備註',
   'Save screenshot': '儲存螢幕截圖',
+  'Saved as a new file': '已另存為新檔案',
   'Saved copy': '已儲存的副本',
   'Saved to your shaderpacks folder, so Iris can use it too.': '已儲存至你的 shaderpacks 資料夾，Iris 也能使用。',
   'Saving…': '儲存中…',
@@ -627,6 +632,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',
   'The farm test stopped: {error}': '農場測試已停止：{error}',
+  'The file you opened is unchanged.': '你開啟的檔案沒有變動。',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '顯示卡驅動程式重設了光影檢視。請重新載入頁面以再次使用光影。',
   "The marks don't show while a shader pack is on.": '開啟光影包時不顯示這些標記。',
@@ -659,6 +665,7 @@ export default {
   "This computer isn't on a local network": '這台電腦不在區域網路中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '這個農場讓每刻多花 {ms} 毫秒，佔一刻允許的 50 毫秒的 {pct}%。',
+  'This file changed since you opened it': '這個檔案在你開啟後已被變更',
   "This file is damaged, or it isn't a schematic": '此檔案已損壞，或者不是投影',
   'This file is too large to open': '此檔案太大，無法開啟',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

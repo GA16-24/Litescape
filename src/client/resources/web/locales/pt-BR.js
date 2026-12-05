@@ -88,6 +88,8 @@ export default {
     'Verifica só os blocos desta visualização. Compartilhe com os arredores para verificar o terreno em volta.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Verifica os {m} blocos de arredores capturados em volta. Uma farm precisa de tudo protegido num raio de 128 blocos de onde você fica parado.',
+  "Choose another name: Litescape doesn't change the file you opened":
+    'Escolha outro nome: o Litescape não altera o arquivo que você abriu',
   'Choose in 3D': 'Escolher em 3D',
   'Choose one you have, or get a popular one.': 'Escolha um que você já tem ou baixe um popular.',
   'Choose who': 'Escolher quem',
@@ -148,6 +150,7 @@ export default {
   "Couldn't record the video": 'Não foi possível gravar o vídeo',
   "Couldn't remove it": 'Não foi possível remover',
   "Couldn't replace the block": 'Não foi possível substituir o bloco',
+  "Couldn't save the file": 'Não foi possível salvar o arquivo',
   "Couldn't save the notes": 'Não foi possível salvar as notas',
   "Couldn't save the schematic": 'Não foi possível salvar a schematic',
   "Couldn't share": 'Não foi possível compartilhar',
@@ -385,6 +388,8 @@ export default {
     'Um arquivo que abre em qualquer navegador, sem Minecraft, Litescape ou internet. Envie como quiser.',
   'One turn around the build': 'Uma volta ao redor da construção',
   'Online now': 'Online agora',
+  'Only .litematic files can be saved with replaced blocks':
+    'Só arquivos .litematic podem ser salvos com blocos substituídos',
   'Only chunks loaded on the server can be read.': 'Só é possível ler chunks carregados no servidor.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Só os chunks carregados foram verificados. Operadores podem verificar o resto.',
@@ -508,10 +513,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Roda esta farm em um servidor de teste em segundo plano e conta o que os baús e funis dela coletam. Mobs e carrinhos do esquema ficam de fora.',
   'Same properties': 'Mesmas propriedades',
+  'Save as a new file…': 'Salvar como novo arquivo…',
   'Save file': 'Salvar arquivo',
   'Save note': 'Salvar nota',
   'Save notes': 'Salvar notas',
   'Save screenshot': 'Salvar captura de tela',
+  'Saved as a new file': 'Salvo como novo arquivo',
   'Saved copy': 'Cópia salva',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Salvo na sua pasta shaderpacks, para que o Iris também possa usar.',
@@ -649,6 +656,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'A cópia que você baixou na sua última visita. O progresso só fica ao vivo enquanto você está neste servidor.',
   'The farm test stopped: {error}': 'O teste de farm parou: {error}',
+  'The file you opened is unchanged.': 'O arquivo que você abriu não mudou.',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'O driver gráfico reiniciou a visualização de shaders. Recarregue a página para usar shaders de novo.',
   "The marks don't show while a shader pack is on.":
@@ -688,6 +696,7 @@ export default {
   "This computer isn't on a local network": 'Este computador não está em uma rede local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Esta farm adiciona {ms} ms a cada tick, {pct}% dos 50 ms que um tick pode levar.',
+  'This file changed since you opened it': 'O arquivo mudou desde que você o abriu',
   "This file is damaged, or it isn't a schematic": 'Este arquivo está danificado ou não é um esquemático',
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

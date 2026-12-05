@@ -66,7 +66,7 @@ Windows 用户去 [Releases 页面](https://github.com/GA16-24/homebrew-tap/rele
 
 这个应用能读取官方 Minecraft 启动器、Prism、Modrinth App 和 CurseForge。在实例旁边点“安装”，然后从那个实例进游戏就行。点“安装”会自动把缺的 Fabric API、MaLiLib 和 Litematica 补齐。它支持 Fabric 的 Minecraft 1.21.1 到 26.3，会装对应游戏版本的 jar 包。“创建 Litescape 实例”会直接在启动器里建好带全套东西的配置，不过点之前记得先把官方启动器关了，不然它可能会把配置覆盖掉。
 
-应用也能直接打开投影文件：支持 Litematica 的 `.litematic`、WorldEdit 的 `.schem`，还有结构方块、数据包和机械动力（Create）存的结构 `.nbt` 文件。双击文件、在“打开方式”里选 Litescape，或者把一个或多个文件拖到应用任意窗口或程序坞图标上，就能在查看器里打开。应用只读取文件，绝对不会移动或改动你的原文件。
+应用也能直接打开投影文件：支持 Litematica 的 `.litematic`、WorldEdit 的 `.schem`，还有结构方块、数据包和机械动力（Create）存的结构 `.nbt` 文件。双击文件、在“打开方式”里选 Litescape，或者把一个或多个文件拖到应用任意窗口或程序坞图标上，就能在查看器里打开。应用绝对不会移动或改动你打开的文件。在 `.litematic` 里替换材料后，点“此视图中的替换”面板里的“另存为新文件…”，结果会写进你命名的新文件，箱子、告示牌等方块实体也会跟着方块一起换；Litescape 不会覆盖你打开的那个文件。`.schem` 和 `.nbt` 文件可以在查看器里替换，但不能保存。应用里不检查文件中容器的内容，所以会改变方块实体种类的替换（箱子、陷阱箱和木桶之间互换除外）都会被拒绝。
 
 macOS 版本暂时还没做公证（notarized）。用 cask 装会自动清掉隔离标记。如果你是自己下 `.dmg` 装的，记得去“系统设置 → 隐私与安全性”里允许运行。
 

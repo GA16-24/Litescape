@@ -211,7 +211,10 @@ export const isState = (s) => {
 };
 
 /** Reads the schematic at `file`, after checking it's a file small enough to read. Only reads: it never writes or moves it. */
-export function readSchematic(file) {
+export const readSchematic = (file) => parse(readSchematicFile(file).gz);
+
+/** The bytes of the schematic at `file` and when it was last modified, after the same checks as readSchematic. */
+export function readSchematicFile(file) {
   // One handle for the check and the read, so the file can't be swapped in between. O_NONBLOCK, so a named pipe
   // opens at once (and fails the check) instead of waiting for a writer; files ignore it, and Windows has none.
   const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
@@ -219,7 +222,7 @@ export function readSchematic(file) {
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw new Error(DAMAGED);
     if (st.size > MAX_FILE) throw new Error(TOO_LARGE);
-    return parse(fs.readFileSync(fd));
+    return { gz: fs.readFileSync(fd), modified: st.mtimeMs };
   } finally {
     fs.closeSync(fd);
   }

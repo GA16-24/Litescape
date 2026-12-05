@@ -88,6 +88,8 @@ export default {
     'Solo revisa los bloques de esta vista. Compártela con alrededores para revisar el terreno que la rodea.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Revisa los {m} bloques de alrededores capturados. Una granja necesita que todo a 128 bloques de donde te quedas esté protegido contra apariciones.',
+  "Choose another name: Litescape doesn't change the file you opened":
+    'Elige otro nombre: Litescape no cambia el archivo que abriste',
   'Choose in 3D': 'Elegir en 3D',
   'Choose one you have, or get a popular one.': 'Elige uno que tengas o descarga uno popular.',
   'Choose who': 'Elegir quién',
@@ -148,6 +150,7 @@ export default {
   "Couldn't record the video": 'No se pudo grabar el vídeo',
   "Couldn't remove it": 'No se pudo quitar',
   "Couldn't replace the block": 'No se pudo reemplazar el bloque',
+  "Couldn't save the file": 'No se pudo guardar el archivo',
   "Couldn't save the notes": 'No se pudieron guardar las notas',
   "Couldn't save the schematic": 'No se pudo guardar la schematic',
   "Couldn't share": 'No se pudo compartir',
@@ -385,6 +388,8 @@ export default {
     'Un archivo que se abre en cualquier navegador, sin Minecraft, Litescape ni internet. Envíalo como quieras.',
   'One turn around the build': 'Una vuelta alrededor de la construcción',
   'Online now': 'Conectados',
+  'Only .litematic files can be saved with replaced blocks':
+    'Solo los archivos .litematic se pueden guardar con bloques reemplazados',
   'Only chunks loaded on the server can be read.': 'Solo se pueden leer los chunks cargados en el servidor.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Solo se comprobaron los chunks cargados. Los operadores pueden comprobar el resto.',
@@ -508,10 +513,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Prueba esta granja en un servidor de prueba en segundo plano y cuenta lo que recogen sus cofres y tolvas. Los mobs y vagonetas del esquema se dejan fuera.',
   'Same properties': 'Mismas propiedades',
+  'Save as a new file…': 'Guardar como archivo nuevo…',
   'Save file': 'Guardar archivo',
   'Save note': 'Guardar nota',
   'Save notes': 'Guardar notas',
   'Save screenshot': 'Guardar captura de pantalla',
+  'Saved as a new file': 'Guardado como archivo nuevo',
   'Saved copy': 'Copia guardada',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Guardado en tu carpeta shaderpacks, para que Iris también pueda usarlo.',
@@ -649,6 +656,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'La copia que descargaste en tu última visita. El progreso solo se ve en vivo mientras estás en este servidor.',
   'The farm test stopped: {error}': 'La prueba de granja se detuvo: {error}',
+  'The file you opened is unchanged.': 'El archivo que abriste no ha cambiado.',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'El controlador gráfico reinició la vista de shaders. Recarga la página para volver a usar shaders.',
   "The marks don't show while a shader pack is on.": 'Las marcas no se ven mientras hay un paquete de shaders activo.',
@@ -686,6 +694,7 @@ export default {
   "This computer isn't on a local network": 'Este ordenador no está en una red local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Esta granja añade {ms} ms a cada tick, el {pct} % de los 50 ms que puede durar un tick.',
+  'This file changed since you opened it': 'El archivo cambió desde que lo abriste',
   "This file is damaged, or it isn't a schematic": 'Este archivo está dañado o no es un esquema',
   'This file is too large to open': 'Este archivo es demasiado grande para abrirlo',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

@@ -87,6 +87,8 @@ export default {
     '이 보기의 블록만 확인합니다. 주변을 포함해 공유하면 주위 지형도 확인할 수 있습니다.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '주변에서 캡처한 {m}블록 범위를 확인합니다. 농장은 대기 위치에서 128블록 안을 모두 스폰 방지해야 합니다.',
+  "Choose another name: Litescape doesn't change the file you opened":
+    '다른 이름을 고르세요. Litescape는 연 파일을 바꾸지 않습니다',
   'Choose in 3D': '3D에서 선택',
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
   'Choose who': '공개 대상 선택',
@@ -147,6 +149,7 @@ export default {
   "Couldn't record the video": '동영상을 녹화하지 못했어요',
   "Couldn't remove it": '제거하지 못했습니다',
   "Couldn't replace the block": '블록을 바꾸지 못했습니다',
+  "Couldn't save the file": '파일을 저장하지 못했습니다',
   "Couldn't save the notes": '메모를 저장하지 못했습니다',
   "Couldn't save the schematic": '설계도를 저장하지 못했습니다',
   "Couldn't share": '공유하지 못했어요',
@@ -378,6 +381,8 @@ export default {
     '어떤 브라우저에서나 열리는 파일 하나입니다. Minecraft, Litescape, 인터넷이 필요 없습니다. 원하는 방법으로 보내세요.',
   'One turn around the build': '건축물 주위를 한 바퀴',
   'Online now': '지금 접속 중',
+  'Only .litematic files can be saved with replaced blocks':
+    '블록을 바꾼 채로 저장할 수 있는 파일은 .litematic뿐입니다',
   'Only chunks loaded on the server can be read.': '서버에 로드된 청크만 읽을 수 있어요.',
   'Only loaded chunks were checked. Operators can check the rest.':
     '로드된 청크만 확인했습니다. 나머지는 관리자가 확인할 수 있습니다.',
@@ -500,10 +505,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     '테스트 서버에서 이 농장을 백그라운드로 돌려 상자와 호퍼에 모인 양을 셉니다. 설계도 안의 몹과 광산 수레는 빠집니다.',
   'Same properties': '같은 속성',
+  'Save as a new file…': '새 파일로 저장…',
   'Save file': '파일 저장',
   'Save note': '메모 저장',
   'Save notes': '메모 저장',
   'Save screenshot': '스크린샷 저장',
+  'Saved as a new file': '새 파일로 저장했습니다',
   'Saved copy': '저장된 사본',
   'Saved to your shaderpacks folder, so Iris can use it too.': 'shaderpacks 폴더에 저장해서 Iris에서도 쓸 수 있어요.',
   'Saving…': '저장 중…',
@@ -639,6 +646,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',
+  'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
   "The marks don't show while a shader pack is on.": '셰이더 팩이 켜져 있는 동안에는 표시가 보이지 않습니다.',
@@ -673,6 +681,7 @@ export default {
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '이 농장은 틱마다 {ms} ms를 더합니다. 한 틱에 허용되는 50 ms의 {pct}%입니다.',
+  'This file changed since you opened it': '파일을 연 뒤에 내용이 바뀌었습니다',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

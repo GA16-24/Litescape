@@ -88,6 +88,8 @@ export default {
     'Проверяет только блоки в этом виде. Поделитесь им с окрестностями, чтобы проверить местность вокруг.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Проверяет захваченные окрестности на {m} блоков вокруг. Для фермы всё в радиусе 128 блоков от места, где вы стоите, должно быть защищено от спавна.',
+  "Choose another name: Litescape doesn't change the file you opened":
+    'Выберите другое имя: Litescape не меняет открытый файл',
   'Choose in 3D': 'Выбрать в 3D',
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
   'Choose who': 'Выбрать, кому',
@@ -148,6 +150,7 @@ export default {
   "Couldn't record the video": 'Не удалось записать видео',
   "Couldn't remove it": 'Не удалось убрать',
   "Couldn't replace the block": 'Не удалось заменить блок',
+  "Couldn't save the file": 'Не удалось сохранить файл',
   "Couldn't save the notes": 'Не удалось сохранить заметки',
   "Couldn't save the schematic": 'Не удалось сохранить схематику',
   "Couldn't share": 'Не удалось опубликовать',
@@ -394,6 +397,8 @@ export default {
     'Один файл, который открывается в любом браузере без Minecraft, Litescape и интернета. Отправьте его как удобно.',
   'One turn around the build': 'Один оборот вокруг постройки',
   'Online now': 'Сейчас в сети',
+  'Only .litematic files can be saved with replaced blocks':
+    'Сохранить с заменёнными блоками можно только файлы .litematic',
   'Only chunks loaded on the server can be read.': 'Читать можно только чанки, загруженные на сервере.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Проверены только загруженные чанки. Остальное могут проверить операторы.',
@@ -518,10 +523,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Запускает эту ферму на тестовом сервере в фоне и считает, что собирают её сундуки и воронки. Мобы и вагонетки из схемы не учитываются.',
   'Same properties': 'Те же свойства',
+  'Save as a new file…': 'Сохранить как новый файл…',
   'Save file': 'Сохранить файл',
   'Save note': 'Сохранить заметку',
   'Save notes': 'Сохранить заметки',
   'Save screenshot': 'Сохранить скриншот',
+  'Saved as a new file': 'Сохранено как новый файл',
   'Saved copy': 'Сохранённая копия',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Сохранён в папку shaderpacks, так что Iris тоже сможет его использовать.',
@@ -664,6 +671,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',
+  'The file you opened is unchanged.': 'Открытый файл не изменился.',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
   "The marks don't show while a shader pack is on.": 'Отметки не видны, пока включён шейдерпак.',
@@ -698,6 +706,7 @@ export default {
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Эта ферма добавляет {ms} мс к каждому тику — {pct}% от 50 мс, которые может длиться тик.',
+  'This file changed since you opened it': 'Файл изменился с тех пор, как вы его открыли',
   "This file is damaged, or it isn't a schematic": 'Этот файл повреждён или не является схемой',
   'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

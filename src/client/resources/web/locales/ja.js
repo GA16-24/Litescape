@@ -89,6 +89,8 @@ export default {
     'このビューのブロックだけを調べます。周辺を含めて共有すると、周りの地形も調べられます。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '周りで取り込んだ{m}ブロック分の周辺を調べます。トラップタワーでは、待機場所から128ブロック以内をすべて湧き潰しする必要があります。',
+  "Choose another name: Litescape doesn't change the file you opened":
+    '別の名前を選んでください。Litescape は開いたファイルを変更しません',
   'Choose in 3D': '3D で選ぶ',
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
   'Choose who': '公開範囲を選ぶ',
@@ -149,6 +151,7 @@ export default {
   "Couldn't record the video": '動画を録画できませんでした',
   "Couldn't remove it": '削除できませんでした',
   "Couldn't replace the block": 'ブロックを置き換えられませんでした',
+  "Couldn't save the file": 'ファイルを保存できませんでした',
   "Couldn't save the notes": 'メモを保存できませんでした',
   "Couldn't save the schematic": '設計図を保存できませんでした',
   "Couldn't share": '共有できませんでした',
@@ -381,6 +384,8 @@ export default {
     'どのブラウザーでも開ける1つのファイルです。Minecraft、Litescape、インターネットは不要です。好きな方法で送れます。',
   'One turn around the build': '建築物の周りを一周',
   'Online now': 'オンライン中',
+  'Only .litematic files can be saved with replaced blocks':
+    'ブロックを置き換えて保存できるのは .litematic ファイルだけです',
   'Only chunks loaded on the server can be read.': 'サーバーで読み込まれているチャンクしか読み取れません。',
   'Only loaded chunks were checked. Operators can check the rest.':
     '読み込み済みのチャンクだけを確認しました。残りはオペレーターが確認できます。',
@@ -504,10 +509,12 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'テストサーバーでこの装置をバックグラウンド実行し、チェストやホッパーに集まった量を数えます。設計図内のモブとトロッコは除きます。',
   'Same properties': '同じプロパティ',
+  'Save as a new file…': '新しいファイルとして保存…',
   'Save file': 'ファイルを保存',
   'Save note': 'メモを保存',
   'Save notes': 'メモを保存',
   'Save screenshot': 'スクリーンショットを保存',
+  'Saved as a new file': '新しいファイルとして保存しました',
   'Saved copy': '保存されたコピー',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'shaderpacks フォルダーに保存したので、Iris でも使えます。',
@@ -644,6 +651,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
+  'The file you opened is unchanged.': '開いたファイルは変更されていません。',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
   "The marks don't show while a shader pack is on.": 'シェーダーパックがオンの間はマークが表示されません。',
@@ -678,6 +686,7 @@ export default {
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'この装置は毎ティック {ms} ms を追加します。1ティックに許される 50 ms の {pct}% です。',
+  'This file changed since you opened it': '開いた後にこのファイルが変更されました',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
