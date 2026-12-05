@@ -1,7 +1,9 @@
 name: PR size
 
 # pull_request_target so fork PRs get a token that can label. This job never checks out or runs PR code:
-# it reads the file list from the API and sets one label.
+# it reads the file list from the API and sets one label. GitHub blocks this trigger on public repos unless
+# a repo Actions policy allows it; ours allows it for this file only. If runs end in startup_failure, check it:
+# gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GA16-24/Litescape/actions/policies
 on: # zizmor: ignore[dangerous-triggers]
   pull_request_target:
     types: [opened, reopened, synchronize]
