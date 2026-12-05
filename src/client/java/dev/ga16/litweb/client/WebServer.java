@@ -859,9 +859,9 @@ final class WebServer {
 					LitWeb.LOG.debug("No container contents or entities for shared {}", id, e); // the blocks still show without them
 				}
 			}
-			sharedCache = c;
 			// shortcut: saved copies for other servers keep only the schematic; cache the terrain too if people miss it offline.
-			if (server != null) Servers.saveBlob(server.key(), id, blob, v, dim);
+			if (server != null) Servers.saveBlob(server.key(), id, blob, v, dim); // before the cache, so a second window sees the earlier copy
+			sharedCache = c;
 		}
 		return c;
 	}
