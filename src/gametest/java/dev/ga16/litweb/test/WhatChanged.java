@@ -42,22 +42,20 @@ final class WhatChanged {
 			sh = json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
 		call(ctx, "GET", view);
 
-		ctx.runOnClient(unused -> {
-			Volume was = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
-			Volume now = row(0, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState());
-			JsonObject d = Changes.between(was, now, true);
-			check(!d.has("moved") && d.get("added").getAsInt() == 1 && d.get("removed").getAsInt() == 0 && d.get("changed").getAsInt() == 1,
-				"in place: one block added, one changed: " + d);
-			check(d.get("at").toString().equals("[1,0,0,2,0,0]") && d.get("was").toString().equals("[1,0]"), "listed by position with what was there: " + d);
-			check(d.getAsJsonObject("materials").toString().equals("{\"minecraft:dirt\":1,\"minecraft:oak_planks\":1,\"minecraft:stone\":-1}"), "materials summed: " + d);
-			check(Changes.between(was, was, false).has("moved"), "the same box in another dimension compares by its corner");
-			Volume wider = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState());
-			JsonObject grown = Changes.between(was, wider, true);
-			check(!grown.has("moved") && !grown.has("apart") && grown.get("at").toString().equals("[3,0,0]"), "grown in place compares by world position: " + grown);
-			check(Changes.between(was, row(100, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState()), true)
-				.has("apart"), "resized and moved away: only the materials compare");
-			check(Changes.between(was, wider, false).has("apart"), "resized in another dimension: only the materials compare");
-		});
+		Volume was = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+		Volume now = row(0, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState());
+		JsonObject d = Changes.between(was, now, true);
+		check(!d.has("moved") && d.get("added").getAsInt() == 1 && d.get("removed").getAsInt() == 0 && d.get("changed").getAsInt() == 1,
+			"in place: one block added, one changed: " + d);
+		check(d.get("at").toString().equals("[1,0,0,2,0,0]") && d.get("was").toString().equals("[1,0]"), "listed by position with what was there: " + d);
+		check(d.getAsJsonObject("materials").toString().equals("{\"minecraft:dirt\":1,\"minecraft:oak_planks\":1,\"minecraft:stone\":-1}"), "materials summed: " + d);
+		check(Changes.between(was, was, false).has("moved"), "the same box in another dimension compares by its corner");
+		Volume wider = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState());
+		JsonObject grown = Changes.between(was, wider, true);
+		check(!grown.has("moved") && !grown.has("apart") && grown.get("at").toString().equals("[3,0,0]"), "grown in place compares by world position: " + grown);
+		check(Changes.between(was, row(100, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState()), true)
+			.has("apart"), "resized and moved away: only the materials compare");
+		check(Changes.between(was, wider, false).has("apart"), "resized in another dimension: only the materials compare");
 	}
 
 	/** One row of blocks along x from (x0, 0, 0). */
