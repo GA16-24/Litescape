@@ -53,6 +53,7 @@ export default {
   'Install {version}': '安裝 {version}',
   'Instance folders': '實例資料夾',
   Later: '稍後',
+  'Litematica schematic': 'Litematica 投影',
   'Litescape Wiki': 'Litescape Wiki',
   "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
     'Litescape 無法讀取此檔案。請檢查它是否還在，以及你是否有權限開啟它。',
@@ -96,6 +97,7 @@ export default {
   'Remove {folder}': '移除 {folder}',
   'Report a Bug…': '回報問題…',
   'Running at localhost': '正在 localhost 上執行',
+  'Save with replaced blocks': '儲存替換後的方塊',
   Schematics: '投影',
   'Select All': '全選',
   Send: '傳送',
@@ -162,6 +164,7 @@ export default {
   '{from} to {to}': '{from} 至 {to}',
   '{host} answered {status}': '{host} 回應了 {status}',
   '{ms} of 50 ms': '{ms} / 50 毫秒',
+  '{name} (replaced)': '{name}（已替換）',
   '{name}: farm test failed': '{name}：農場測試失敗',
   '{name}: farm test finished': '{name}：農場測試完成',
   '{tps}, fast-forwarding': '{tps}，快轉中',

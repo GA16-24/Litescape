@@ -70,6 +70,9 @@ const SERVER = [
   "Redstone parts can't be substituted",
   'Unknown block',
   'Unknown block in a swap',
+  'Only .litematic files can be saved with replaced blocks',
+  'This file changed since you opened it',
+  "Choose another name: Litescape doesn't change the file you opened",
   'A view can have at most 64 swaps',
   // the desktop app's farm test window
   'That schematic file is gone',

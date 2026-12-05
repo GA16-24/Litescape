@@ -14,6 +14,7 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
+  replacements,
   SCHEMATIC,
   schematicFiles,
   viewOf,
@@ -22,6 +23,7 @@ import { t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { DAMAGED, readSchematic, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
+import { replaceBlocks } from './replace.js';
 import { readList, writeList } from './savefile.js';
 
 const SCHEME = 'litescape-app';
@@ -152,6 +154,45 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return json(farmStatus());
   }
 
+  /**
+   * Saves the open file with the viewer's swaps as a new .litematic the player names. The body's states are
+   * [[palette index in /api/view, block id, properties], ...]. The file they opened is never written.
+   */
+  async function saveReplaced(req, q) {
+    const file = files().find((f) => f.id === q.get('id'));
+    if (!file) return json({ error: 'That schematic file is gone' }, 404);
+    if (!/\.litematic$/i.test(file.path))
+      return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
+    if (String(file.modified) !== q.get('modified'))
+      return json({ error: 'This file changed since you opened it' }, 409);
+    const known = table();
+    if (!known) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
+    const states = replacements(readSchematic(file.path), known, (await req.json().catch(() => null))?.states);
+    if (!states) return json({ error: 'Unknown block in a swap' }, 400);
+    const out = replaceBlocks(fs.readFileSync(file.path), states);
+    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), {
+      title: t('Save with replaced blocks'),
+      defaultPath: path.join(
+        path.dirname(file.path),
+        `${t('{name} (replaced)', { name: path.basename(file.path, path.extname(file.path)) })}.litematic`,
+      ),
+      filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
+    });
+    if (canceled || !filePath) return json({});
+    const dest = /\.litematic$/i.test(filePath) ? filePath : `${filePath}.litematic`;
+    const real = (f) => {
+      try {
+        return fs.realpathSync.native(f);
+      } catch {
+        return path.resolve(f);
+      }
+    };
+    if (real(dest) === real(file.path))
+      return json({ error: "Choose another name: Litescape doesn't change the file you opened" }, 409);
+    fs.writeFileSync(dest, out);
+    return json({ id: openFiles([dest], false) });
+  }
+
   async function api(req, url) {
     const post = req.method === 'POST';
     const q = url.searchParams;
@@ -182,6 +223,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const b = blockOf(t, q.get('n') ?? '');
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
+      case '/api/file/save':
+        return post ? saveReplaced(req, q) : json({ error: 'Use POST' }, 405);
       case '/api/farm':
         return post ? startFarm(q) : json(farmStatus());
       case '/api/farm/stop':

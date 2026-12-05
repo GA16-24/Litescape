@@ -54,6 +54,7 @@ export default {
   'Install {version}': 'Instalar {version}',
   'Instance folders': 'Carpetas de instancias',
   Later: 'Más tarde',
+  'Litematica schematic': 'Esquemático de Litematica',
   'Litescape Wiki': 'Wiki de Litescape',
   "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
     'Litescape no puede leer este archivo. Comprueba que todavía existe y que tienes permiso para abrirlo.',
@@ -101,6 +102,7 @@ export default {
   'Remove {folder}': 'Quitar {folder}',
   'Report a Bug…': 'Informar de un error…',
   'Running at localhost': 'En marcha en localhost',
+  'Save with replaced blocks': 'Guardar con bloques reemplazados',
   Schematics: 'Esquemas',
   'Select All': 'Seleccionar todo',
   Send: 'Enviar',
@@ -169,6 +171,7 @@ export default {
   '{from} to {to}': '{from} a {to}',
   '{host} answered {status}': '{host} respondió {status}',
   '{ms} of 50 ms': '{ms} de 50 ms',
+  '{name} (replaced)': '{name} (reemplazado)',
   '{name}: farm test failed': '{name}: la prueba de granja falló',
   '{name}: farm test finished': '{name}: prueba de granja terminada',
   '{tps}, fast-forwarding': '{tps}, en avance rápido',

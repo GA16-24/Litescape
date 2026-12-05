@@ -53,6 +53,7 @@ export default {
   'Install {version}': '{version} 설치',
   'Instance folders': '인스턴스 폴더',
   Later: '나중에',
+  'Litematica schematic': 'Litematica 설계도',
   'Litescape Wiki': 'Litescape 위키',
   "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
     'Litescape가 이 파일을 읽을 수 없습니다. 파일이 아직 있는지, 열 권한이 있는지 확인하세요.',
@@ -98,6 +99,7 @@ export default {
   'Remove {folder}': '{folder} 제거',
   'Report a Bug…': '버그 신고…',
   'Running at localhost': 'localhost에서 실행 중',
+  'Save with replaced blocks': '바꾼 블록으로 저장',
   Schematics: '설계도',
   'Select All': '모두 선택',
   Send: '보내기',
@@ -166,6 +168,7 @@ export default {
   '{from} to {to}': '{from}~{to}',
   '{host} answered {status}': '{host} 응답: {status}',
   '{ms} of 50 ms': '{ms} / 50 ms',
+  '{name} (replaced)': '{name} (바꿈)',
   '{name}: farm test failed': '{name}: 농장 테스트 실패',
   '{name}: farm test finished': '{name}: 농장 테스트 완료',
   '{tps}, fast-forwarding': '{tps}, 빨리 감기 중',

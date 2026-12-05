@@ -53,6 +53,7 @@ export default {
   'Install {version}': '{version} をインストール',
   'Instance folders': 'インスタンスフォルダー',
   Later: '後で',
+  'Litematica schematic': 'Litematica 設計図',
   'Litescape Wiki': 'Litescape Wiki',
   "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
     'Litescape はこのファイルを読み込めません。ファイルがまだあるか、開く権限があるか確認してください。',
@@ -98,6 +99,7 @@ export default {
   'Remove {folder}': '{folder} を削除',
   'Report a Bug…': '不具合を報告…',
   'Running at localhost': 'localhost で実行中',
+  'Save with replaced blocks': '置き換えたブロックで保存',
   Schematics: '設計図',
   'Select All': 'すべてを選択',
   Send: '送信',
@@ -166,6 +168,7 @@ export default {
   '{from} to {to}': '{from}～{to}',
   '{host} answered {status}': '{host} が {status} を返しました',
   '{ms} of 50 ms': '{ms} / 50 ms',
+  '{name} (replaced)': '{name}（置き換え済み）',
   '{name}: farm test failed': '{name}：装置テストに失敗しました',
   '{name}: farm test finished': '{name}：装置テストが完了しました',
   '{tps}, fast-forwarding': '{tps}（早送り中）',

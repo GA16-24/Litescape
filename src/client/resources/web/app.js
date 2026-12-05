@@ -1332,6 +1332,12 @@ function swapsHtml() {
       : S.swapOld
         ? `<p class="updated warn-text">${t('This server runs an older Litescape, so build progress still compares the world with the original blocks.')}</p>`
         : `<p class="updated">${t('Build progress compares the world with the replaced blocks.')}</p>`;
+  const name = S.desc.type === 'file' && S.api?.app && S.api.files?.find((f) => f.id === S.desc.id)?.name;
+  const save = !name
+    ? ''
+    : /\.(schem|nbt)$/i.test(name)
+      ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
+      : `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${t('Save as a new file…')}</button></div>`;
   return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3><button type="button" class="link" data-swap-reset>${t('Reset all')}</button></div>
     <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
     ${list
@@ -1339,7 +1345,37 @@ function swapsHtml() {
         (w, k) =>
           `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${t('{from} → {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}">${ICON.x}</button></div>`,
       )
-      .join('')}${progress}</section>`;
+      .join('')}${progress}${save}</section>`;
+}
+
+/** Saves the open file with this window's swaps as a new .litematic (the desktop app asks where), then opens it. */
+async function saveSwapped() {
+  const raw = S.raw.data,
+    now = S.data.palette,
+    states = [];
+  raw.palette.forEach((e, i) => {
+    if (e && now[i] !== e) states.push([i, now[i].n, now[i].p || '']);
+  });
+  S.busy.add('swap-save');
+  renderInspector();
+  try {
+    const r = await api(
+      `api/file/save?id=${encodeURIComponent(S.desc.id)}&modified=${encodeURIComponent(raw.modified)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ states }),
+      },
+    );
+    if (r.id) {
+      toast(t('Saved as a new file'), t('The file you opened is unchanged.'));
+      open({ type: 'file', id: r.id });
+    }
+  } catch (err) {
+    toast(t("Couldn't save the file"), err.message, { error: true });
+  } finally {
+    S.busy.delete('swap-save');
+    renderInspector();
+  }
 }
 
 let picking = null; // { from, fromBe, held, keys, rows } while the palette lists blocks to replace `from` with
@@ -1355,7 +1391,9 @@ async function openSwapPicker(from) {
     m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
-  openPalette('', { from, fromBe: d.palette[m.pal[0]].be, held: withData(d, from), keys, rows });
+  // A desktop file's container contents aren't in its view, so any block there may hold data.
+  const held = S.desc.type === 'file' || withData(d, from);
+  openPalette('', { from, fromBe: d.palette[m.pal[0]].be, held, keys, rows });
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
@@ -4060,6 +4098,7 @@ $('inspector').addEventListener('click', (e) => {
   if (sw) return openSwapPicker(sw.dataset.swap);
   const unsw = t.closest('[data-unswap]');
   if (unsw) return unswap(+unsw.dataset.unswap);
+  if (t.closest('[data-swap-save]')) return saveSwapped();
   if (t.closest('[data-swap-reset]')) {
     S.swaps.delete(keyOf(S.desc));
     S.swapOld = false;

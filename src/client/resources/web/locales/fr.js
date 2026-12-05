@@ -83,6 +83,8 @@ export default {
     'Vérifie seulement les blocs de cette vue. Partagez-la avec ses alentours pour vérifier le terrain autour.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     "Vérifie les {m} blocs d'alentours capturés autour. Une ferme demande que tout soit protégé dans un rayon de 128 blocs autour de l'endroit où vous restez.",
+  "Choose another name: Litescape doesn't change the file you opened":
+    'Choisissez un autre nom : Litescape ne modifie pas le fichier que vous avez ouvert',
   'Choose in 3D': 'Choisir en 3D',
   'Choose one you have, or get a popular one.': 'Choisissez-en un que vous avez, ou téléchargez-en un populaire.',
   'Choose who': 'Choisir qui',
@@ -138,6 +140,7 @@ export default {
   "Couldn't record the video": 'Impossible d’enregistrer la vidéo',
   "Couldn't remove it": 'Impossible de la retirer',
   "Couldn't replace the block": 'Impossible de remplacer le bloc',
+  "Couldn't save the file": 'Impossible d’enregistrer le fichier',
   "Couldn't save the notes": "Impossible d'enregistrer les notes",
   "Couldn't save the schematic": 'Impossible d’enregistrer la schematic',
   "Couldn't share": 'Impossible de partager',
@@ -368,6 +371,8 @@ export default {
     'Un seul fichier qui s’ouvre dans n’importe quel navigateur, sans Minecraft, Litescape ni internet. Envoyez-le comme vous voulez.',
   'One turn around the build': 'Un tour autour de la construction',
   'Online now': 'En ligne',
+  'Only .litematic files can be saved with replaced blocks':
+    'Seuls les fichiers .litematic peuvent être enregistrés avec des blocs remplacés',
   'Only chunks loaded on the server can be read.': 'Seuls les tronçons chargés sur le serveur peuvent être lus.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Seuls les chunks chargés ont été vérifiés. Les opérateurs peuvent vérifier le reste.',
@@ -490,9 +495,11 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Teste cette ferme sur un serveur de test en arrière-plan et compte ce que ses coffres et entonnoirs récoltent. Les créatures et wagonnets du schéma sont laissés de côté.',
   'Same properties': 'Mêmes propriétés',
+  'Save as a new file…': 'Enregistrer comme nouveau fichier…',
   'Save file': 'Enregistrer le fichier',
   'Save notes': 'Enregistrer les notes',
   'Save screenshot': 'Enregistrer une capture d’écran',
+  'Saved as a new file': 'Enregistré comme nouveau fichier',
   'Saved copy': 'Copie enregistrée',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Enregistré dans votre dossier shaderpacks, pour qu’Iris puisse aussi l’utiliser.',
@@ -631,6 +638,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'La copie téléchargée lors de votre dernière visite. La progression n’est en direct que lorsque vous êtes sur ce serveur.',
   'The farm test stopped: {error}': "Le test de ferme s'est arrêté : {error}",
+  'The file you opened is unchanged.': 'Le fichier que vous avez ouvert n’a pas changé.',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Le pilote graphique a réinitialisé la vue des shaders. Rechargez la page pour réutiliser les shaders.',
   "The marks don't show while a shader pack is on.":
@@ -666,6 +674,7 @@ export default {
   "This computer isn't on a local network": 'Cet ordinateur n’est sur aucun réseau local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Cette ferme ajoute {ms} ms à chaque tick, soit {pct} % des 50 ms que peut durer un tick.',
+  'This file changed since you opened it': 'Le fichier a changé depuis que vous l’avez ouvert',
   "This file is damaged, or it isn't a schematic": "Ce fichier est endommagé, ou ce n'est pas une schématique",
   'This file is too large to open': 'Ce fichier est trop volumineux pour être ouvert',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

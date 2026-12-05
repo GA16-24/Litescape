@@ -53,6 +53,7 @@ export default {
   'Install {version}': 'Установить {version}',
   'Instance folders': 'Папки сборок',
   Later: 'Позже',
+  'Litematica schematic': 'Схема Litematica',
   'Litescape Wiki': 'Вики Litescape',
   "Litescape can't read this file. Check that it still exists and that you're allowed to open it.":
     'Litescape не может прочитать этот файл. Проверьте, что он ещё существует и что у вас есть право его открыть.',
@@ -104,6 +105,7 @@ export default {
   'Remove {folder}': 'Убрать {folder}',
   'Report a Bug…': 'Сообщить об ошибке…',
   'Running at localhost': 'Работает на localhost',
+  'Save with replaced blocks': 'Сохранить с заменёнными блоками',
   Schematics: 'Схемы',
   'Select All': 'Выбрать все',
   Send: 'Отправить',
@@ -172,6 +174,7 @@ export default {
   '{from} to {to}': '{from}–{to}',
   '{host} answered {status}': '{host} ответил {status}',
   '{ms} of 50 ms': '{ms} из 50 мс',
+  '{name} (replaced)': '{name} (заменено)',
   '{name}: farm test failed': '{name}: тест фермы не удался',
   '{name}: farm test finished': '{name}: тест фермы завершён',
   '{tps}, fast-forwarding': '{tps}, ускорение',

@@ -82,6 +82,7 @@ export default {
     '只检查此视图中的方块。连同周边环境一起共享，即可检查周围的地形。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '检查周围已捕获的 {m} 格周边环境。刷怪塔要求挂机点 128 格内全部防刷。',
+  "Choose another name: Litescape doesn't change the file you opened": '请换个名字：Litescape 不会改动你打开的文件',
   'Choose in 3D': '在 3D 中选择',
   'Choose one you have, or get a popular one.': '选择已有的光影包，或获取热门光影包。',
   'Choose who': '选择可查看的人',
@@ -137,6 +138,7 @@ export default {
   "Couldn't record the video": '无法录制视频',
   "Couldn't remove it": '无法移除',
   "Couldn't replace the block": '无法替换方块',
+  "Couldn't save the file": '无法保存文件',
   "Couldn't save the notes": '无法保存备注',
   "Couldn't save the schematic": '无法保存投影',
   "Couldn't share": '无法共享',
@@ -357,6 +359,7 @@ export default {
     '一个文件，在任何浏览器中都能打开，不需要 Minecraft、Litescape 或网络。用你喜欢的方式发送。',
   'One turn around the build': '绕建筑转一圈',
   'Online now': '当前在线',
+  'Only .litematic files can be saved with replaced blocks': '只有 .litematic 文件可以带着替换后的方块保存',
   'Only chunks loaded on the server can be read.': '只能读取服务器上已加载的区块。',
   'Only loaded chunks were checked. Operators can check the rest.': '只检查了已加载的区块。管理员可以检查其余部分。',
   'Only people you choose': '仅限你选择的人',
@@ -474,9 +477,11 @@ export default {
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     '在后台的测试服务器上运行这个农场，统计其箱子和漏斗收集到的物品。投影中的生物和矿车不包含在内。',
   'Same properties': '相同属性',
+  'Save as a new file…': '另存为新文件…',
   'Save file': '保存文件',
   'Save notes': '保存备注',
   'Save screenshot': '保存截图',
+  'Saved as a new file': '已另存为新文件',
   'Saved copy': '已保存的副本',
   'Saved to your shaderpacks folder, so Iris can use it too.': '已保存到你的 shaderpacks 文件夹，Iris 也能使用它。',
   'Saving…': '正在保存…',
@@ -609,6 +614,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次访问时下载的副本。只有在此服务器上时，建造进度才会实时更新。',
   'The farm test stopped: {error}': '农场测试已停止：{error}',
+  'The file you opened is unchanged.': '你打开的文件没有改动。',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '显卡驱动重置了光影视图。请重新加载页面以再次使用光影。',
   "The marks don't show while a shader pack is on.": '开启光影包时不显示这些标记。',
@@ -640,6 +646,7 @@ export default {
   "This computer isn't on a local network": '这台电脑不在局域网中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '这个农场让每刻多花 {ms} 毫秒，占一刻允许的 50 毫秒的 {pct}%。',
+  'This file changed since you opened it': '这个文件在你打开后已被改动',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':

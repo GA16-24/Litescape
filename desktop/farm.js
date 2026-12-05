@@ -182,6 +182,20 @@ export function blockOf(table, n) {
   return { states, def: table.defaults[n], tex };
 }
 
+/**
+ * The swaps the viewer sends to save a file, [[palette index in viewOf's answer, block id, properties], ...], as
+ * replaceBlocks (replace.js) takes them; null when one isn't a block state the table has.
+ */
+export function replacements(s, table, list) {
+  const states = new Map();
+  for (const [i, n, p] of Array.isArray(list) ? list : []) {
+    const key = typeof n === 'string' && typeof p === 'string' ? (p ? `${n}[${p}]` : n) : '';
+    if (!Number.isInteger(i) || !s.palette[i] || !Object.hasOwn(table.states, key)) return null;
+    states.set(stateKey(s.palette[i]), { n, p, be: table.states[key].be ?? '' });
+  }
+  return states.size ? states : null;
+}
+
 /** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
 export function viewOf(s, table, id) {
   const { tex, texOf } = texList(table);

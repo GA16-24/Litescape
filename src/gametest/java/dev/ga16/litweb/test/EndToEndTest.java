@@ -458,6 +458,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
 				PlacedItems.verify(views);
+				ReplacedFile.verify(views);
 
 				saveTextures(ctx);
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
