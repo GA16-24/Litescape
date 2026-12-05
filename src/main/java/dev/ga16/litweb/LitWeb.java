@@ -405,8 +405,9 @@ public final class LitWeb implements ModInitializer {
 				long now = System.currentTimeMillis();
 				String key = player.getStringUUID() + req.arg();
 				if (now - lastPlayers.getOrDefault(key, 0L) < 500) throw new IOException("rate-limited");
-				lastPlayers.put(key, now);
-				send(player, req.req(), "", GSON.toJson(players(server, player, req.arg())).getBytes(StandardCharsets.UTF_8));
+				byte[] out = GSON.toJson(players(server, player, req.arg())).getBytes(StandardCharsets.UTF_8);
+				lastPlayers.put(key, now); // only for shares the player can see, so made-up ids don't fill the map
+				send(player, req.req(), "", out);
 			}
 			case "answer" -> { // accept or deny someone else's share request
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);

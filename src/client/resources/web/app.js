@@ -1297,10 +1297,11 @@ function syncHeads() {
     for (const p of S.here) if (p.uuid !== a.me.uuid) list.push({ ...p, at: local(p.at) });
   }
   const all = JSON.stringify(list);
-  if (all === S.headsSig) return; // nothing moved: no redraw
-  S.headsSig = all;
-  heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
-  needsRender = true;
+  if (all !== S.headsSig) {
+    S.headsSig = all; // an unchanged list doesn't redraw
+    heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
+    needsRender = true;
+  }
   const sig = list.map((p) => `${p.uuid}:${p.name}`).join();
   if (sig !== S.hereSig && !pressing()) {
     S.hereSig = sig;
