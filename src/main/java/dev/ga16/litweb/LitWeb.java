@@ -178,6 +178,7 @@ public final class LitWeb implements ModInitializer {
 		index = null;
 		shared.clear();
 		loaded.clear();
+		wants.clear();
 		credited.clear();
 		creditedDirty.clear();
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties");
@@ -534,8 +535,8 @@ public final class LitWeb implements ModInitializer {
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
 			for (Shared o : over) pieces.add(volume(o));
-			if (filled != null) for (Shared o : over) { // the new upload wins where they overlap, as with its blocks
-				for (Contents.Want w : wants(o).orElse(List.of())) if (!inside(upBox, w.pos())) filled.add(w);
+			if (filled != null) for (Shared o : over) { // the new upload wins where it has a block, as Volume.merge does
+				for (Contents.Want w : wants(o).orElse(List.of())) if (!inside(upBox, w.pos()) || air(v, w.pos())) filled.add(w);
 			}
 			pieces.add(v); // the new upload wins where they disagree
 			Volume merged;
@@ -860,6 +861,11 @@ public final class LitWeb implements ModInitializer {
 			wants.put(s.id, w);
 		}
 		return w;
+	}
+
+	private static boolean air(Volume v, BlockPos p) {
+		BlockState b = v.palette.get(v.blocks[v.at(p.getX() - v.x0, p.getY() - v.y0, p.getZ() - v.z0)] & 0xFFFF);
+		return b == null || b.isAir();
 	}
 
 	private static boolean inside(int[] box, BlockPos p) {

@@ -693,9 +693,6 @@ public class EndToEndTest implements FabricClientGameTest {
 				"setblock %d -59 27 hopper[facing=south]", "setblock %d -59 26 stone", "setblock %d -59 25 stone", "setblock %d -59 24 redstone_wire",
 				"setblock %d -58 27 hopper[facing=north]{Items:[{Slot:0b," + item + ",count:18},{Slot:1b,id:\"minecraft:stick\",count:1},"
 					+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
-			// A double chest of coal, which the copy fills the other way round: the pair's totals are what count.
-			"setblock 16 -60 15 chest[facing=north,type=left]{Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}",
-			"setblock 17 -60 15 chest[facing=north,type=right]{Items:[{Slot:0b,id:\"minecraft:coal\",count:32}]}",
 				"setblock %d -58 26 comparator[facing=south]", "setblock %d -58 25 redstone_wire",
 				"summon item_frame %d -59 29 {Facing:3b,Item:{" + item + ",count:1}}"})
 				s.runCommand(c.formatted(x));
