@@ -7,3 +7,5 @@
 *.jar binary
 *.png binary
 *.webp binary
+
+src/client/resources/web/locales/*.js merge=union
