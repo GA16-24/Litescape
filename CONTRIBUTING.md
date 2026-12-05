@@ -104,6 +104,7 @@ For the web dev server, shader dev server and fixtures, see the Development sect
 Several PRs are often open at once, so new code goes where other PRs aren't also adding things.
 
 - **Strings.** The locale files in `src/client/resources/web/locales/` and `desktop/locales/` are sorted by key, in code-point order of the English text, and Biome fails a file that isn't. Add a string anywhere in each file and run `node web-dev/locales.mjs`, which sorts them. When a rebase or merge stops on a locale file, run the same command: it keeps both sides' strings, sorts the files and stages them, so `git rebase --continue` is all that's left. If both sides changed the same string, it keeps the version on `HEAD` (main's during a rebase, yours during a merge), names the string and leaves that file unstaged for you to check.
+- **Game test.** A new feature's blocks and checks go in a class of their own next to `EndToEndTest.java`, like `PlacedItems` or `Builders`. Its `build(TestServerContext)` places its blocks after the row of special blocks, and its `verify(Views)` gets the recorded views, the share and their ids once the share is set up. Call both from the marked spots in `EndToEndTest`, keeping the calls in name order, and leave the world and the share as you found them. Checks that count across features, like the block entities after Load, stay in `EndToEndTest`.
 - **README.** Add a feature bullet next to the related feature. When a rebase stops on `README.md`, keep both sides' bullets.
 
 ## License
