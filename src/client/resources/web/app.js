@@ -1302,9 +1302,9 @@ function syncHeads() {
   heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
   needsRender = true;
   const sig = list.map((p) => `${p.uuid}:${p.name}`).join();
-  if (sig !== S.hereSig) {
+  if (sig !== S.hereSig && !pressing()) {
     S.hereSig = sig;
-    if (!pressing()) renderInspector();
+    renderInspector();
   }
 }
 
@@ -1569,6 +1569,7 @@ function clearScene() {
   walkBox.visible = false;
   S.here = [];
   S.headsSig = '';
+  S.hereSig = '';
   heads.set([], 0);
   needsRender = true;
 }
@@ -4705,7 +4706,7 @@ function pick() {
     return;
   }
   const hit = voxelAt(lastMouse);
-  const head = S.data && !shaderOn() && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
+  const head = S.vis && !shaderOn() && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
   if (head) return showHead(head);
   const ent = entityAhead(hit);
   if (ent) return showEntity(ent);

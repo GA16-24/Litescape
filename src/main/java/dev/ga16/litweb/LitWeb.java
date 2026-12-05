@@ -121,7 +121,7 @@ public final class LitWeb implements ModInitializer {
 	private final Map<UUID, ByteArrayOutputStream> uploads = new HashMap<>();
 	private final Map<UUID, Long> lastStatus = new HashMap<>();
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
-	private final Map<UUID, Long> lastPlayers = new HashMap<>();
+	private final Map<String, Long> lastPlayers = new HashMap<>(); // per player and share, so two windows on two builds both get answers
 	private final Properties config = new Properties();
 	private Path dir;
 	/** This world's index.json once it has been read (or moved aside), so a list that failed to load is never saved over it. */
@@ -155,7 +155,7 @@ public final class LitWeb implements ModInitializer {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
 			lastPortals.remove(h.player.getUUID());
-			lastPlayers.remove(h.player.getUUID());
+			lastPlayers.keySet().removeIf(k -> k.startsWith(h.player.getStringUUID()));
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Req.TYPE, (req, ctx) -> {
 			ServerPlayer player = ctx.player();
@@ -328,6 +328,8 @@ public final class LitWeb implements ModInitializer {
 				}
 				s.access = access;
 				s.players = players;
+				// Someone who loses access chooses again whether to show themselves if they get it back.
+				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
@@ -401,8 +403,9 @@ public final class LitWeb implements ModInitializer {
 			}
 			case "players" -> {
 				long now = System.currentTimeMillis();
-				if (now - lastPlayers.getOrDefault(player.getUUID(), 0L) < 500) throw new IOException("rate-limited");
-				lastPlayers.put(player.getUUID(), now);
+				String key = player.getStringUUID() + req.arg();
+				if (now - lastPlayers.getOrDefault(key, 0L) < 500) throw new IOException("rate-limited");
+				lastPlayers.put(key, now);
 				send(player, req.req(), "", GSON.toJson(players(server, player, req.arg())).getBytes(StandardCharsets.UTF_8));
 			}
 			case "answer" -> { // accept or deny someone else's share request

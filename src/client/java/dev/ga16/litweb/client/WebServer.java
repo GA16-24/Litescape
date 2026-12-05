@@ -855,19 +855,17 @@ final class WebServer {
 		return mc.submit(task).get(30, TimeUnit.SECONDS);
 	}
 
-	private static String playersId = "";
-	private static long playersAt;
-	private static String playersJson = "[]";
+	private static final Map<String, Map.Entry<Long, String>> playersCache = new HashMap<>();
 
 	/** One answer per share for 600 ms, so every window and the phone share it instead of tripping the server's limit. */
-	private static synchronized String players(String id) throws Exception {
-		long now = System.currentTimeMillis();
-		if (!id.equals(playersId) || now - playersAt >= 600) {
-			playersJson = new String(await(Bridge.request("players", id, new byte[0])), StandardCharsets.UTF_8);
-			playersId = id;
-			playersAt = now;
+	private static String players(String id) throws Exception {
+		synchronized (playersCache) { // not WebServer.class: the client thread takes that in localSubstitutes while this waits on it
+			var cached = playersCache.get(id);
+			if (cached != null && System.currentTimeMillis() - cached.getKey() < 600) return cached.getValue();
+			String json = new String(await(Bridge.request("players", id, new byte[0])), StandardCharsets.UTF_8);
+			playersCache.put(id, Map.entry(System.currentTimeMillis(), json));
+			return json;
 		}
-		return playersJson;
 	}
 
 	private static byte[] await(java.util.concurrent.CompletableFuture<byte[]> f) throws Exception {

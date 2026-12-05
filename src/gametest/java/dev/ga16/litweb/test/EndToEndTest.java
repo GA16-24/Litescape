@@ -1352,7 +1352,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, "http://evil.example", cookie).code == 403, "a foreign Origin is refused on the phone listener");
 		// A paired device can't change anything, see the shader packs or the pairing.
-		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/load?id=x", "POST /api/unload?id=x",
+		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/where?id=x&on=true", "POST /api/load?id=x", "POST /api/unload?id=x",
 			"POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
 			"GET /api/share?id=x", "GET /api/shaders", "GET /api/shaders/featured", "POST /api/shaders/install?slug=x", "POST /api/shaders/settings",
 			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state", "GET /export", "GET //api/share")) {
