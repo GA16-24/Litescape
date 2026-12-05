@@ -3429,14 +3429,23 @@ function pinSource() {
   const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
   const d = S.data;
-  if (!sh) return { list: localPins(keyOf(S.desc)), off: [0, 0, 0], edit: !readOnly };
+  const shift = (list, off) => list.map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
+  if (!sh) {
+    // One selection key covers every box it moves to, so its notes keep their place in the world.
+    const off = S.desc?.type === 'selection' && d ? d.origin.map((v, a) => -v - pinBox(d)[0][a]) : [0, 0, 0];
+    return { list: shift(localPins(keyOf(S.desc)), off), off, edit: !readOnly };
+  }
   // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
   const off =
     pl && d && String(sh.size) !== String(pinBox(d)[1]) // same size: moved, not folded, like the server's Update copy
       ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a])
       : [0, 0, 0];
-  const list = (sh.pins || []).map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
-  return { list, off, sh, edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins) }; // older servers have no pins
+  return {
+    list: shift(sh.pins || [], off),
+    off,
+    sh,
+    edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
+  }; // older servers have no pins
 }
 const localPins = (key) => JSON.parse(localStorage.getItem('litweb.pins') || '{}')[key] || [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
@@ -3536,11 +3545,12 @@ function pinBlock(hit) {
 
 async function savePins(list) {
   const { sh, off } = pinSource();
+  const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
+  S.pinOpen = -1; // the numbers may have moved
   if (sh) {
     S.busy.add('pins');
     renderInspector();
     try {
-      const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins }) });
       S.api = await api('api/state'); // the server pushed the new list before it replied
       onState();
@@ -3553,7 +3563,7 @@ async function savePins(list) {
     }
   } else {
     const all = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
-    if (list.length) all[keyOf(S.desc)] = list;
+    if (pins.length) all[keyOf(S.desc)] = pins;
     else delete all[keyOf(S.desc)];
     localStorage.setItem('litweb.pins', JSON.stringify(all));
   }
@@ -3563,7 +3573,7 @@ async function savePins(list) {
 
 function savePinDraft() {
   const dr = S.pinDraft;
-  const text = dr?.text.trim();
+  const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
   const list = [...pinSource().list];
   if (dr.k >= 0) list[dr.k] = { at: dr.at, text };

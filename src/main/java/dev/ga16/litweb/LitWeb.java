@@ -825,7 +825,7 @@ public final class LitWeb implements ModInitializer {
 		for (var e : list) {
 			Pin p = new Pin();
 			p.at = GSON.fromJson(e.getAsJsonObject().get("at"), int[].class);
-			p.text = e.getAsJsonObject().get("text").getAsString().replaceAll("\\p{Cc}+", " ").strip(); // plain text on one line
+			p.text = e.getAsJsonObject().get("text").getAsString().replaceAll("[\\p{Cc}\\u2028\\u2029]+", " ").strip(); // plain text on one line
 			if (p.at == null || p.at.length != 3 || !inside(p.at, s.size)) throw new IOException("A note must be on a block of the build");
 			if (p.text.isEmpty() || p.text.length() > MAX_PIN) throw new IOException("A note needs 1 to 200 characters");
 			pins.add(p);

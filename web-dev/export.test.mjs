@@ -282,11 +282,13 @@ test('pinned notes go in as a block of the build and plain text, nothing else', 
     { at: [20, 0, 0], text: 'outside the build' },
     { at: [1, 1, 1], text: '   ' },
     { at: [0, 0, 0], text: 'x'.repeat(300) },
+    { at: [2, 2, 2], text: ' two\u2028lines\n ' },
   ];
   const { page, data } = await exportOf({ coords: true, pins });
   assert.deepEqual(data.pins, [
     { at: [3, 2, 5], text: "Clock here, <b>don't break</b>" }, // from the corner even with world coordinates
     { at: [0, 0, 0], text: 'x'.repeat(200) },
+    { at: [2, 2, 2], text: 'two lines' },
   ]);
   assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
 });

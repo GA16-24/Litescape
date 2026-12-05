@@ -251,7 +251,13 @@ export const filePins = (pins, size) =>
         p.text.trim(),
     )
     .slice(0, 50)
-    .map((p) => ({ at: [...p.at], text: p.text.slice(0, 200) }));
+    .map((p) => ({
+      at: [...p.at],
+      text: p.text
+        .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+        .trim()
+        .slice(0, 200),
+    }));
 
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
