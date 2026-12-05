@@ -21,7 +21,15 @@ import {
 } from './farm.js';
 import { t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
-import { DAMAGED, readSchematic, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
+import {
+  DAMAGED,
+  parse,
+  readSchematic,
+  readSchematicFile,
+  TOO_LARGE,
+  TOO_MANY_BLOCKS,
+  TOO_MANY_KINDS,
+} from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
 import { replaceBlocks } from './replace.js';
 import { readList, writeList } from './savefile.js';
@@ -163,16 +171,16 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
     if (!/\.litematic$/i.test(file.path))
       return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
-    // Stat again: the listing is cached, and the page's palette indices only fit the version it opened.
-    if (String(fs.statSync(file.path, { throwIfNoEntry: false })?.mtimeMs) !== q.get('modified'))
-      return json({ error: 'This file changed since you opened it' }, 409);
+    // Read again: the listing is cached, and the page's palette indices only fit the version it opened.
+    const { gz, modified } = readSchematicFile(file.path);
+    if (String(modified) !== q.get('modified')) return json({ error: 'This file changed since you opened it' }, 409);
     const known = table();
     // A table from before block entity types were saved would drop every swapped block's items and text.
     if (!Object.values(known?.states ?? {}).some((e) => e.be))
       return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
-    const states = replacements(readSchematic(file.path), known, (await req.json().catch(() => null))?.states);
+    const states = replacements(parse(gz), known, (await req.json().catch(() => null))?.states);
     if (!states) return json({ error: 'Unknown block in a swap' }, 400);
-    const out = replaceBlocks(fs.readFileSync(file.path), states);
+    const out = replaceBlocks(gz, states);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), {
       title: t('Save with replaced blocks'),
       defaultPath: path.join(
