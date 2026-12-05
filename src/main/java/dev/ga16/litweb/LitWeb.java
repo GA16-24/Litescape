@@ -578,7 +578,7 @@ public final class LitWeb implements ModInitializer {
 		List<Shared> pinned = new ArrayList<>(over);
 		if (old != null) pinned.addFirst(old);
 		for (Shared o : pinned) {
-			int[] c = o == old && Arrays.equals(old.size, upSize) ? up : o.origin;
+			int[] c = o == old && Arrays.equals(o.size, upSize) ? up : o.origin;
 			for (Pin p : o.pins) {
 				Pin q = new Pin();
 				q.at = new int[] {p.at[0] + c[0] - s.origin[0], p.at[1] + c[1] - s.origin[1], p.at[2] + c[2] - s.origin[2]};
