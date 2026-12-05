@@ -114,9 +114,9 @@ final class Lit {
 	}
 
 	/** The placement with its schematic, block entities included, as compressed NBT; null when it isn't a Litematica placement. */
-	static byte @Nullable [] placementBlob(String id) throws IOException {
+	static byte @Nullable [] placementBlob(String id, List<Block[]> swaps) throws IOException {
 		SchematicPlacement p = find(id);
-		return p == null ? null : placementBlob(p);
+		return p == null ? null : placementBlob(p, swaps);
 	}
 
 	private static List<int[]> boxes(SchematicPlacement p) {
@@ -386,8 +386,12 @@ final class Lit {
 		return out;
 	}
 
-	/** What the placement's containers should hold, where they stand in the world. Client thread. */
 	static List<Contents.Want> wants(String id, HolderLookup.Provider registries) {
+		return wants(id, registries, List.of());
+	}
+
+	/** What the placement's containers should hold, where they stand in the world, with `swaps` applied. Client thread. */
+	static List<Contents.Want> wants(String id, HolderLookup.Provider registries, List<Block[]> swaps) {
 		SchematicPlacement sp = find(id);
 		List<Contents.Want> out = new ArrayList<>();
 		if (sp == null) return out;
@@ -403,8 +407,14 @@ final class Lit {
 				CompoundTag tag = DataConverterNbt.toVanillaCompound(e.getValue());
 				//?} else
 				//CompoundTag tag = e.getValue().copy();
+				BlockState was = r.container.get(k.getX(), k.getY(), k.getZ()), now = Volume.swap(was, swaps);
+				if (now != was) {
+					String type = Models.blockEntityType(now); // as the swapped schematic has it
+					if (type == null) continue;
+					tag.putString("id", type);
+				}
 				BlockPos pos = r.world(sp, rel, k.getX(), k.getY(), k.getZ()).immutable();
-				BlockEntity be = BlockEntity.loadStatic(pos, r.state(r.container.get(k.getX(), k.getY(), k.getZ())), tag, registries);
+				BlockEntity be = BlockEntity.loadStatic(pos, r.state(now), tag, registries);
 				var items = Contents.held(be);
 				if (items != null) out.add(new Contents.Want(pos, items, Contents.locked(be)));
 			}
@@ -538,12 +548,17 @@ final class Lit {
 		//return DataManager.getSchematicsBaseDirectory().toPath().resolve("litescape");
 	}
 
-	private static byte[] placementBlob(SchematicPlacement sp) throws IOException {
+	private static byte[] placementBlob(SchematicPlacement sp, List<Block[]> swaps) throws IOException {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		//? if >=1.21.11 {
-		NbtIo.writeCompressed(DataConverterNbt.toVanillaCompound(sp.toData(true)), out);
-		//?} else
-		//NbtIo.writeCompressed(sp.toNbt(true), out);
+		CompoundData data = sp.toData(true);
+		if (!swaps.isEmpty()) data.put("Schematics", swapped(sp, Path.of("swapped" + LitematicaSchematic.FILE_EXTENSION), swaps).writeToData());
+		NbtIo.writeCompressed(DataConverterNbt.toVanillaCompound(data), out);
+		//?} else {
+		/*CompoundTag data = sp.toNbt(true);
+		if (!swaps.isEmpty()) data.put("Schematics", swapped(sp, Path.of("swapped" + LitematicaSchematic.FILE_EXTENSION), swaps).writeToNBT());
+		NbtIo.writeCompressed(data, out);
+		*///?}
 		return out.toByteArray();
 	}
 
@@ -624,11 +639,23 @@ final class Lit {
 		String file = base;
 		for (int i = 2; Files.exists(dir.resolve(file + LitematicaSchematic.FILE_EXTENSION)); i++) file = base + " " + i;
 		Path to = dir.resolve(file + LitematicaSchematic.FILE_EXTENSION);
+		LitematicaSchematic s = swapped(p, to, swaps);
+		s.getMetadata().setName(file);
+		//? if >=1.21.5 {
+		boolean ok = s.writeToFile(dir, file, false);
+		//?} else
+		//boolean ok = s.writeToFile(dir.toFile(), file, false);
+		if (!ok || !Files.isRegularFile(to)) throw new IOException("Couldn't save the schematic"); // writeToFile can say true after failing
+		return to.getFileName().toString();
+	}
+
+	/** A copy of the placement's schematic, as if at `file`, with `swaps` applied; block entities follow their blocks. */
+	private static LitematicaSchematic swapped(SchematicPlacement p, Path file, List<Block[]> swaps) {
 		// A copy: the placement's data shares its block array and block entities with the live schematic.
 		//? if >=1.21.11 {
-		LitematicaSchematic s = new LitematicaSchematic(to, p.toData(true).getCompound("Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
+		LitematicaSchematic s = new LitematicaSchematic(file, p.toData(true).getCompound("Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
 		//?} else
-		//LitematicaSchematic s = new LitematicaSchematic(to, compound(p.toNbt(true), "Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
+		//LitematicaSchematic s = new LitematicaSchematic(file, compound(p.toNbt(true), "Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
 		Map<BlockState, BlockState> swapped = new IdentityHashMap<>();
 		for (String region : s.getAreaSizes().keySet()) {
 			LitematicaBlockStateContainer blocks = s.getSubRegionContainer(region);
@@ -655,13 +682,7 @@ final class Lit {
 						if (now != was) blocks.set(x, y, z, now);
 					}
 		}
-		s.getMetadata().setName(file);
-		//? if >=1.21.5 {
-		boolean ok = s.writeToFile(dir, file, false);
-		//?} else
-		//boolean ok = s.writeToFile(dir.toFile(), file, false);
-		if (!ok || !Files.isRegularFile(to)) throw new IOException("Couldn't save the schematic"); // writeToFile can say true after failing
-		return to.getFileName().toString();
+		return s;
 	}
 
 	/** Shared ids are UUIDs; anything else would be a path outside the shared folder. */

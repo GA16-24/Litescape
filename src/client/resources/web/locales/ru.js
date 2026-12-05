@@ -795,6 +795,7 @@ export default {
   'Up to': 'До',
   'Update copy': 'Обновить копию',
   'Update copy moves the placement here first.': '«Обновить копию» сначала переместит размещение сюда.',
+  'Update copy with these blocks': 'Обновить копию с этими блоками',
   'Update shared copy': 'Обновить опубликованную копию',
   'Updated just now': 'Обновлено только что',
   'Updated schematics': 'Обновлённые схемы',

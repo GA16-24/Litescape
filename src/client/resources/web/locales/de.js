@@ -787,6 +787,7 @@ export default {
   'Up to': 'Bis',
   'Update copy': 'Kopie aktualisieren',
   'Update copy moves the placement here first.': '„Kopie aktualisieren“ verschiebt die Platzierung zuerst hierher.',
+  'Update copy with these blocks': 'Kopie mit diesen Blöcken aktualisieren',
   'Update shared copy': 'Geteilte Kopie aktualisieren',
   'Updated just now': 'Gerade eben aktualisiert',
   'Updated schematics': 'Aktualisierte Schematics',

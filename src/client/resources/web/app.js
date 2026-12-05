@@ -1407,10 +1407,14 @@ function swapsHtml() {
         : `<p class="updated">${t('Build progress compares the world with the replaced blocks.')}</p>`;
   const name = S.desc.type === 'file' && S.api?.app && S.api.files?.find((f) => f.id === S.desc.id)?.name;
   // Litematica placements have an origin; BuildPrint's don't. A paired phone (litematica false) can't save.
-  const placed =
-    S.api?.litematica && S.desc.type === 'placement' && S.api.placements?.find((p) => p.id === S.desc.id)?.origin;
+  const pl = S.desc.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
+  const placed = S.api?.litematica && pl?.origin;
   const button = (label) =>
-    `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>`;
+    `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>${
+      pl?.sharedId && !readOnly
+        ? `<div class="btn-row"><button type="button" class="btn sm" data-share-swaps="${esc(pl.id)}" ${S.busy.has(pl.id) || !validAt(pl) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
+        : ''
+    }`;
   const save = placed
     ? button(t('Save as a new schematic'))
     : !name
@@ -4656,6 +4660,12 @@ $('inspector').addEventListener('click', (e) => {
   const unsw = t.closest('[data-unswap]');
   if (unsw) return unswap(+unsw.dataset.unswap);
   if (t.closest('[data-swap-save]')) return saveSwapped();
+  const ss = t.closest('[data-share-swaps]');
+  if (ss)
+    return sharePlacement(
+      ss.dataset.shareSwaps,
+      (S.swaps.get(keyOf(S.desc)) || []).map(({ from, to }) => [from, to]),
+    );
   if (t.closest('[data-swap-reset]')) {
     S.swaps.delete(keyOf(S.desc));
     S.swapOld = false;
@@ -4956,7 +4966,8 @@ function confirmMerge(shares) {
   return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'merge'), { once: true }));
 }
 
-async function sharePlacement(id) {
+/** swaps: the open view's [from, to] pairs; only the owner's Update copy sends them. */
+async function sharePlacement(id, swaps = []) {
   if (S.busy.has(id)) return;
   const p = S.api.placements.find((x) => x.id === id);
   // The server folds your overlapping shares in this dimension into this one, so ask first.
@@ -4986,7 +4997,8 @@ async function sharePlacement(id) {
             .map((v) => +v)
             .join(',')}`
         : '';
-    const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}`, { method: 'POST' });
+    const sw = swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : '';
+    const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
     S.at.delete(id);
     const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
     const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];

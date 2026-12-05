@@ -4,6 +4,7 @@ import static dev.ga16.litweb.test.EndToEndTest.call;
 import static dev.ga16.litweb.test.EndToEndTest.check;
 import static dev.ga16.litweb.test.EndToEndTest.json;
 
+import dev.ga16.litweb.Volume;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 import java.io.IOException;
@@ -12,11 +13,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * The cottage with blocks replaced loads in Litematica: the desktop app's copy (desktop/replace.test.mjs writes it),
- * and the same swaps saved from the placement in game into Litematica's schematics folder.
+ * the same swaps saved from the placement in game into Litematica's schematics folder, and the owner's shared copy.
  */
 final class ReplacedFile {
 	private static final String SWAPS = "[[\"minecraft:oak_planks\",\"minecraft:spruce_planks\"],[\"minecraft:chest\",\"minecraft:barrel\"],"
@@ -59,6 +64,41 @@ final class ReplacedFile {
 			refused = e.getMessage();
 		}
 		check(refused.contains("Only Litematica placements can be saved here"), "only placements are saved: " + refused);
+		sharedUpdate(v);
+	}
+
+	/** The owner's Update copy with the swaps: the share's blocks and its Litematica placement have them; without, they're back. */
+	private static void sharedUpdate(EndToEndTest.Views v) throws IOException {
+		String update = "/api/share?id=" + v.placementId() + "&margin=8";
+		String before = hash(v);
+		call(v.ctx(), "POST", update + "&swaps=" + URLEncoder.encode(SWAPS, StandardCharsets.UTF_8));
+		String after = hash(v);
+		for (int i = 0; i < 40 && after.equals(before); i++, v.ctx().waitTicks(5)) after = hash(v);
+		check(!after.equals(before), "the shared copy's blocks changed: " + after);
+		String view = call(v.ctx(), "GET", "/api/view?type=shared&id=" + v.sharedId());
+		check(view.contains("\"minecraft:spruce_planks\"") && view.contains("\"minecraft:barrel\""), "the shared copy shows the replaced blocks");
+		Path stored = v.server().computeOnServer(s -> s.getWorldPath(LevelResource.ROOT).resolve("litweb").resolve(v.sharedId() + ".litematic"));
+		var palette = Volume.decode(Files.readAllBytes(stored.resolveSibling(v.sharedId() + ".bin"))).palette;
+		check(palette.stream().noneMatch(b -> b != null && b.is(Blocks.OAK_PLANKS)), "no oak planks left in the shared blocks: " + palette);
+		Path dir = Files.createTempDirectory("litescape-shared");
+		NbtIo.writeCompressed((CompoundTag) NbtIo.readCompressed(stored, NbtAccounter.unlimitedHeap()).get("Schematics"), dir.resolve("shared.litematic"));
+		replaced(v, dir, "shared.litematic");
+		// A container swapped for a plain block takes its contents along: the server mustn't want items in stone.
+		Path contents = stored.resolveSibling(v.sharedId() + ".contents.json");
+		String hopper = "\"p\":[38,-60,13]", wanted = Files.readString(contents).replaceAll("\\s", "");
+		check(wanted.contains(hopper) && wanted.contains("\"p\":[37,-60,7],\"s\":{\"0\":{\"id\":\"minecraft:bread\""), "the server checks the hopper, and the barrel's bread: " + wanted);
+		call(v.ctx(), "POST", update + "&swaps=" + URLEncoder.encode("[[\"minecraft:hopper\",\"minecraft:stone\"]]", StandardCharsets.UTF_8));
+		check(!Files.readString(contents).replaceAll("\\s", "").contains(hopper), "a hopper made stone holds nothing: " + Files.readString(contents));
+		call(v.ctx(), "POST", update);
+		String back = hash(v);
+		for (int i = 0; i < 40 && !back.equals(before); i++, v.ctx().waitTicks(5)) back = hash(v);
+		check(back.equals(before), "Update copy without swaps restores the blocks: " + back);
+	}
+
+	private static String hash(EndToEndTest.Views v) {
+		for (var e : json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared"))
+			if (e.getAsJsonObject().get("id").getAsString().equals(v.sharedId())) return String.valueOf(e.getAsJsonObject().get("hash"));
+		return "";
 	}
 
 	/** Checks the cottage `file` in `dir` has the swaps above, its block entities following their blocks. */

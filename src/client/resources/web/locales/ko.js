@@ -768,6 +768,7 @@ export default {
   'Up to': '까지',
   'Update copy': '사본 업데이트',
   'Update copy moves the placement here first.': '‘사본 업데이트’를 누르면 먼저 배치를 이곳으로 옮깁니다.',
+  'Update copy with these blocks': '이 블록으로 사본 업데이트',
   'Update shared copy': '공유 사본 업데이트',
   'Updated just now': '방금 업데이트됨',
   'Updated schematics': '업데이트된 설계도',

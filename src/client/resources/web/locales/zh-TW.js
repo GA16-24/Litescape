@@ -749,6 +749,7 @@ export default {
   'Up to': '以下',
   'Update copy': '更新副本',
   'Update copy moves the placement here first.': '「更新副本」會先把放置移到這裡。',
+  'Update copy with these blocks': '用這些方塊更新副本',
   'Update shared copy': '更新分享的副本',
   'Updated just now': '剛剛更新',
   'Updated schematics': '更新的投影',
