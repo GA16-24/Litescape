@@ -81,6 +81,9 @@ final class WebServer {
 	private static volatile @Nullable Cached placementCache, sharedCache;
 	private static @Nullable String wantsKey;
 	private static JsonArray wantsCache = new JsonArray();
+	private static @Nullable JsonArray decodedJson; // what wantsDecoded came from; server thread only
+	private static net.minecraft.core.@Nullable RegistryAccess decodedWith;
+	private static List<dev.ga16.litweb.Contents.Want> wantsDecoded = List.of();
 	/** This mod's version, as in the jar name: 0.3.2+26.3. */
 	private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 
@@ -573,8 +576,7 @@ final class WebServer {
 					JsonObject c = server.submit(() -> {
 						var level = server.getLevel(dim);
 						return level == null ? new JsonObject()
-							: dev.ga16.litweb.Contents.json(dev.ga16.litweb.Contents.check(v, fst, counts,
-								dev.ga16.litweb.Contents.fromJson(wants, level.registryAccess(), Integer.MAX_VALUE), level), true, level.registryAccess());
+							: dev.ga16.litweb.Contents.json(dev.ga16.litweb.Contents.check(v, fst, counts, decoded(wants, level), level), true, level.registryAccess());
 					}).get(5, TimeUnit.SECONDS);
 					contents = onClient(() -> forPage(c));
 				}
@@ -871,6 +873,16 @@ final class WebServer {
 			wantsKey = key;
 		}
 		return wantsCache;
+	}
+
+	/** Server thread. `wants` read with the server's registries, kept until the placement or the world's registries change. */
+	private static List<dev.ga16.litweb.Contents.Want> decoded(JsonArray wants, net.minecraft.server.level.ServerLevel level) {
+		if (wants != decodedJson || level.registryAccess() != decodedWith) {
+			wantsDecoded = dev.ga16.litweb.Contents.fromJson(wants, level.registryAccess(), Integer.MAX_VALUE);
+			decodedJson = wants;
+			decodedWith = level.registryAccess();
+		}
+		return wantsDecoded;
 	}
 
 	/** Client thread. Rebuilding a big placement is slow, so keep the last one until it moves or changes. */
