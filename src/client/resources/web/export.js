@@ -259,11 +259,33 @@ export const filePins = (pins, size) =>
         .slice(0, 200),
     }));
 
+/** The view's material swaps, for the file: pairs of block ids, nothing else. */
+export const fileSwaps = (swaps) =>
+  (Array.isArray(swaps) ? swaps : [])
+    .filter(
+      (p) =>
+        Array.isArray(p) &&
+        p.length === 2 &&
+        p.every((id) => typeof id === 'string' && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id)),
+    )
+    .slice(0, 64)
+    .map(([from, to]) => [from, to]);
+
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
  * has none. Returns { html, bytes, file, textures }.
  */
-export async function buildPage({ read, readTex, view, name, notes = '', pins = [], coords = false, version = '' }) {
+export async function buildPage({
+  read,
+  readTex,
+  view,
+  name,
+  notes = '',
+  pins = [],
+  swaps = [],
+  coords = false,
+  version = '',
+}) {
   const v = exportView(view, { name, coords });
   const [files, html, css, logo] = await Promise.all([
     sources(read),
@@ -286,6 +308,7 @@ export async function buildPage({ read, readTex, view, name, notes = '', pins = 
     tex,
     notes: String(notes || ''),
     pins: filePins(pins, v.size),
+    swaps: fileSwaps(swaps),
     coords,
   };
   const packed = b64encode(await gzip(JSON.stringify(payload)));

@@ -705,6 +705,8 @@ export default {
   'The view changed, so the recording stopped.': '表示が変わったため、録画を止めました。',
   'The {n} numbered notes pinned to blocks.': 'ブロックに付けた番号付きのメモ {n} 件。',
   "There's nothing to stand on at the {block}.": '{block}の上には立てません。',
+  'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
+    'これらのブロックは、このページを保存する前に Litescape で置き換えられました。設計図そのものには元のブロックが残っています。',
   "These can fire as soon as they're placed. Check what they face first.":
     '置いた瞬間に作動することがあります。先に向きを確認してください。',
   'They show in the sidebar again.': 'サイドバーに再び表示されます。',
@@ -798,6 +800,7 @@ export default {
   'What changed': '変更内容',
   'What the designer wrote for builders.': 'デザイナーが建築する人向けに書いたこと。',
   'Who can see it stays the same.': '公開範囲は変わりません。',
+  'With the blocks replaced in this view: {list}': 'このビューで置き換えたブロック付き: {list}',
   'Working out the build order…': '建築順を計算中…',
   'World coordinates': 'ワールド座標',
   'World spawn': 'ワールドスポーン',

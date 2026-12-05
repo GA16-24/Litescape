@@ -44,7 +44,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
-    const page = await fixturePage();
+    const page = await fixturePage({ swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']] });
     const file = join(dir, 'Cottage.html');
     writeFileSync(file, page.html);
     for (const scheme of ['dark', 'light']) {
@@ -95,6 +95,8 @@ async function check(name, browserType, executablePath) {
         };
         return {
           heading: document.querySelector('#inspector h3')?.textContent,
+          swap: document.querySelector('#swaps .row-title')?.textContent,
+          undo: !!document.querySelector('#swaps [data-unswap], [data-swap-reset]'),
           title: document.title,
           crumbs: document.getElementById('crumbs').textContent,
           notes: document.querySelector('#notes .notes')?.textContent,
@@ -109,9 +111,13 @@ async function check(name, browserType, executablePath) {
           ),
         };
       });
-      const overview = scheme === 'light' ? 'Übersicht' : 'Overview';
-      if (ui.heading !== overview)
-        problems.push(`${scheme}: the details panel starts with ${JSON.stringify(ui.heading)}, not ${overview}`);
+      // The swaps made before the export come first, read-only.
+      const swaps = scheme === 'light' ? 'In dieser Ansicht ersetzt' : 'Replaced in this view';
+      if (ui.heading !== swaps)
+        problems.push(`${scheme}: the details panel starts with ${JSON.stringify(ui.heading)}, not ${swaps}`);
+      if (ui.swap !== 'Oak Planks → Spruce Planks')
+        problems.push(`${scheme}: the swap shows as ${JSON.stringify(ui.swap)}`);
+      if (ui.undo) problems.push(`${scheme}: the swaps can be undone, but the page holds only the swapped blocks`);
       if (ui.title !== 'Cottage <b>copy</b> · Litescape') problems.push(`title is ${JSON.stringify(ui.title)}`);
       if (ui.crumbs !== 'Cottage <b>copy</b>') problems.push(`the top bar says ${JSON.stringify(ui.crumbs)}`);
       if (ui.notes !== 'Hopper line first.') problems.push("the notes don't show");

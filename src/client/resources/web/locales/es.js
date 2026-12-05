@@ -714,6 +714,8 @@ export default {
     other: 'Las {n} notas numeradas fijadas en bloques.',
   },
   "There's nothing to stand on at the {block}.": 'No hay dónde ponerse de pie en {block}.',
+  'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
+    'Estos bloques se reemplazaron en Litescape antes de guardar esta página. La schematic en sí sigue teniendo los bloques originales.',
   "These can fire as soon as they're placed. Check what they face first.":
     'Pueden activarse en cuanto los colocas. Comprueba primero hacia dónde miran.',
   'They show in the sidebar again.': 'Vuelven a aparecer en la barra lateral.',
@@ -808,6 +810,7 @@ export default {
   'What changed': 'Qué ha cambiado',
   'What the designer wrote for builders.': 'Lo que el diseñador escribió para quienes construyen.',
   'Who can see it stays the same.': 'Quién puede verlo no cambia.',
+  'With the blocks replaced in this view: {list}': 'Con los bloques reemplazados en esta vista: {list}',
   'Working out the build order…': 'Calculando el orden de construcción…',
   'World coordinates': 'Coordenadas del mundo',
   'World spawn': 'Punto de aparición',

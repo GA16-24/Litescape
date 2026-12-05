@@ -683,6 +683,8 @@ export default {
   'The view changed, so the recording stopped.': '檢視已變更，錄製已停止。',
   'The {n} numbered notes pinned to blocks.': '釘在方塊上的 {n} 則編號備註。',
   "There's nothing to stand on at the {block}.": '{block}上無法站立。',
+  'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
+    '這些方塊是在儲存此頁面之前在 Litescape 中替換的。投影本身仍然是原來的方塊。',
   "These can fire as soon as they're placed. Check what they face first.": '放下後可能立即觸發。請先確認它們的朝向。',
   'They show in the sidebar again.': '它們會重新顯示在側邊欄中。',
   "They show only while you're in another window. Click one to open that view.":
@@ -773,6 +775,7 @@ export default {
   'What changed': '有哪些變更',
   'What the designer wrote for builders.': '設計者寫給建造者的說明。',
   'Who can see it stays the same.': '可查看的人維持不變。',
+  'With the blocks replaced in this view: {list}': '包含此檢視中替換的方塊：{list}',
   'Working out the build order…': '正在計算建造順序…',
   'World coordinates': '世界座標',
   'World spawn': '世界重生點',
