@@ -3294,3 +3294,16 @@ details.more:not([open]) > summary {
 .group-toggle[aria-expanded="true"] .i {
   transform: rotate(90deg);
 }
+.change-head {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+.facts .sw {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+}

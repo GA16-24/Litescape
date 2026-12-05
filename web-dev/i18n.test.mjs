@@ -78,6 +78,7 @@ const SERVER = [
   'A build can have at most 50 notes',
   'A note must be on a block of the build',
   'A note needs 1 to 200 characters',
+  'No earlier copy of this build',
   // the desktop app's farm test window
   'That schematic file is gone',
   'Start Minecraft with Litescape once, so the app learns how blocks look',

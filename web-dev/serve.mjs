@@ -1,7 +1,7 @@
-// Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no
-// Minecraft needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes
-// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event, change gives bob's cottage new blocks,
-// walkers takes Alice and bob out of it or back. /api/shaders/* goes to ./gradlew :26.3:shaderDev on port 8195 (glslang).
+// Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no Minecraft
+// needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes the k-th; /dev?event=
+// request (&n=10)|update|done|dip|change|walkers|changes (&kind=moved|apart|many) fires an event (see each below).
+// /api/shaders/* goes to ./gradlew :26.3:shaderDev on port 8195 (glslang).
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -62,6 +62,52 @@ let bobChanged = false; // /dev?event=change: bob's copy of the cottage has othe
 const substitutes = new Map(); // build id -> the list /api/substitutes last saved; the fixtures' own until then
 const showMe = new Set(); // shared ids where the page switched on "Show others where I am"
 let walkers = true; // /dev?event=walkers: Alice and bob leave the cottage, or come back
+let earlier = ''; // /dev?event=changes: '' (no earlier copy of the shared cottage), 'in place', 'moved', 'apart' or 'many'
+
+// What Changes.java would send for the shared cottage: its top two layers added, planks gone from the middle, a wall changed.
+async function changes() {
+  if (earlier === 'apart')
+    return { apart: true, materials: { 'minecraft:stone_bricks': 64, 'minecraft:oak_stairs': -12 } };
+  if (earlier === 'many')
+    return {
+      added: 120000,
+      removed: 2400,
+      changed: 310,
+      materials: { 'minecraft:stone': 118000, 'minecraft:dirt': -2400 },
+    };
+  const v = await json('view-shared.json');
+  const blocks = new Uint16Array(new Uint8Array(Buffer.from(v.blocks, 'base64')).buffer);
+  const [dx, dy, dz, sx, sy, sz] = v.inner;
+  const states = ['minecraft:air'];
+  const id = (s) => (states.includes(s) ? states.indexOf(s) : states.push(s) - 1);
+  const out = { added: 0, removed: 0, changed: 0, materials: {}, states, at: [], was: [], now: [] };
+  const add = (kind, at, was, now) => {
+    out[kind]++;
+    for (const [s, d] of [
+      [was, -1],
+      [now, 1],
+    ])
+      if (s) out.materials[s.split('[')[0]] = (out.materials[s.split('[')[0]] || 0) + d;
+    out.at.push(...at);
+    out.was.push(was ? id(was) : 0);
+    out.now.push(now ? id(now) : 0);
+  };
+  for (let y = 0; y < sy; y++)
+    for (let z = 0; z < sz; z++)
+      for (let x = 0; x < sx; x++) {
+        const b = blocks[((y + dy) * v.size[2] + z + dz) * v.size[0] + x + dx];
+        const e = v.palette[b];
+        const s = !e || e.air || b >= v.terrainFrom ? null : e.n + (e.p ? `[${e.p}]` : '');
+        const at = [v.origin[0] + dx + x, v.origin[1] + dy + y, v.origin[2] + dz + z];
+        if (s && y >= sy - 2) add('added', at, null, s);
+        else if (!s && y === sy >> 1 && out.removed < 12 && (x * 31 + z * 17) % 11 === 0)
+          add('removed', at, 'minecraft:oak_planks', null);
+        else if (s && y > 2 && y < sy >> 1 && x === 0)
+          add('changed', at, s === 'minecraft:cobblestone' ? 'minecraft:stone' : 'minecraft:cobblestone', s);
+      }
+  for (const k of Object.keys(out.materials)) if (!out.materials[k]) delete out.materials[k];
+  return earlier === 'moved' ? { ...out, moved: true } : out;
+}
 
 // Alice walks a circle on the cottage's ground floor and bob looks around on its roof, as the server would send them.
 function players(id) {
@@ -350,6 +396,7 @@ createServer(async (req, res) => {
       } else if (event === 'update') sorterUpdated = Date.now();
       else if (event === 'change') bobChanged = !bobChanged;
       else if (event === 'walkers') walkers = !walkers;
+      else if (event === 'changes') earlier = earlier ? '' : url.searchParams.get('kind') || 'in place';
       else if (event === 'done' || event === 'dip') progress = event;
       else return send(400, { error: `Unknown event ${event}` });
       return send(200, { event });
@@ -366,7 +413,7 @@ createServer(async (req, res) => {
     if (
       mode === 'phone' &&
       url.pathname.startsWith('/api/') &&
-      !/^\/api\/(state|view|status|portals|players|skin|blocks|block)$/.test(url.pathname)
+      !/^\/api\/(state|view|changes|status|portals|players|skin|blocks|block)$/.test(url.pathname)
     )
       return send(403, 'A paired device can only look', 'text/plain');
     if (url.pathname === '/api/phone') {
@@ -413,7 +460,15 @@ createServer(async (req, res) => {
           return send(404, { error: 'not-saved' });
         if (url.searchParams.get('id') === NETHER_HUB) return send(200, await json('view-nether.json'));
         if (url.searchParams.get('id') === SORTER && sorter) return send(200, sorter);
-        return send(200, await json(`view-${url.searchParams.get('type')}.json`));
+        const view = await json(`view-${url.searchParams.get('type')}.json`);
+        if (earlier && url.searchParams.get('id') === state.shared[0]?.id) view.changed = true;
+        return send(200, view);
+      }
+      case '/api/changes': {
+        await new Promise((r) => setTimeout(r, 300));
+        if (!earlier || url.searchParams.get('id') !== state.shared[0]?.id)
+          return send(404, { error: 'No earlier copy of this build' });
+        return send(200, await changes());
       }
       case '/api/portals': {
         // The test's portal check, with its part ids swapped for the cottage and its Nether hub.

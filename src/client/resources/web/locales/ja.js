@@ -28,6 +28,7 @@ export default {
   'Add a part': 'パーツを追加',
   'Add a player by name': '名前でプレイヤーを追加',
   'Add another player': '別のプレイヤーを追加',
+  Added: '追加',
   'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.':
     '共有された位置に Litematica の配置として追加します。チェストやホッパーの中身も含まれます。',
   Afternoon: '午後',
@@ -82,6 +83,9 @@ export default {
   'Capture {m} blocks': '周囲{m}ブロックを取り込む',
   'Captured {when}. {done} of {total} chunks.': '{when}に取り込み。チャンク：{done}/{total}。',
   'Capturing…': '取り込み中…',
+  'Change {n} of {total}': '変更 {n} / {total}',
+  Changed: '変更',
+  Changes: '変更一覧',
   'Check again': 'もう一度チェック',
   'Checking the world…': 'ワールドを確認中…',
   'Checks only the blocks in this view.': 'このビューのブロックだけを調べます。',
@@ -110,6 +114,7 @@ export default {
   'Color scheme': '配色',
   'Command palette': 'コマンドパレット',
   Commands: 'コマンド',
+  'Comparing…': '比較中…',
   'Compass: E': '東',
   'Compass: N': '北',
   'Compass: S': '南',
@@ -248,6 +253,9 @@ export default {
   'Include surroundings': '周辺を含める',
   'Install Litescape on the server to see what other players are building.':
     'サーバーに Litescape を導入すると、他のプレイヤーが建築しているものを見られます。',
+  "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
+    '移動してサイズも変わったため、ブロックを対応づけられません。資材だけを比較します。',
+  'It moved, so the two copies are lined up by their corner.': '移動したため、2つのコピーを角で揃えて比較します。',
   'It needs WebGL 2 with floating-point render targets.': '浮動小数点レンダーターゲットに対応した WebGL 2 が必要です。',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'スマホのブラウザで <b>{address}</b> が開きます。スキャンした人は、アクセスをオフにするまで閲覧できます。',
@@ -314,11 +322,14 @@ export default {
   'New note': '新しいメモ',
   'New portal': '新しいポータル',
   'New share requests': '新しい共有リクエスト',
+  'Next change': '次の変更',
   'Next layer mode': '次のレイヤーモード',
   'Next problem': '次の問題',
   Night: '夜',
   'No area selection': '範囲が選択されていません',
+  'No blocks changed.': '変わったブロックはありません。',
   'No device has scanned the code yet.': 'まだどのデバイスもコードをスキャンしていません。',
+  'No earlier copy of this build': 'この建築の以前のコピーがありません',
   'No lit portals.': '点火したポータルはありません。',
   'No matching files': '一致するファイルはありません',
   'No matching materials': '一致する資材はありません',
@@ -374,6 +385,7 @@ export default {
     '前回の訪問時、ここであなたに共有されたものはありませんでした。',
   Notifications: '通知',
   'Notify me about': '通知する内容',
+  'Now {block}': '変更後: {block}',
   Off: 'オフ',
   "Off: positions count from the build's corner, so the file doesn't say where it is.":
     'オフ：位置は建築の角から数えるので、ファイルから場所はわかりません。',
@@ -419,6 +431,7 @@ export default {
   'Other portal': '別のポータル',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'オフの場合、Minecraft を起動するたびにアクセスはオフになります。どちらの場合も、再起動のたびにスマホで新しいコードをスキャンします。',
+  'Outline the changes': '変更を枠で示す',
   Overview: '概要',
   Overworld: 'オーバーワールド',
   Pack: 'パック',
@@ -454,6 +467,7 @@ export default {
   'Positions are where the build is in the world.': '位置はワールド内での建築の場所です。',
   Preferences: '環境設定',
   'Press Esc to show everything': 'Esc ですべて表示',
+  'Previous change': '前の変更',
   'Previous problem': '前の問題',
   'Problem {n} of {total}': '問題 {n} / {total}',
   Problems: '問題',
@@ -488,6 +502,7 @@ export default {
   'Remove surroundings': '周辺を削除',
   'Remove {block}': '{block}を外す',
   'Remove {name}': '{name} を削除',
+  Removed: '削除',
   'Removed from Litematica': 'Litematica から削除しました',
   'Replace {block} with': '{block}を次に置き換え',
   'Replace {block} with…': '{block}を次に置き換え…',
@@ -591,6 +606,7 @@ export default {
   'Show problems only': '問題のみ表示',
   'Show remaining blocks': '残りのブロックを表示',
   'Show surroundings': '周辺の表示',
+  'Show what changed': '変更内容を表示',
   Showing: '表示中',
   'Showing only {name}': '{name} のみ表示中',
   'Showing the first of {n}': '{n} 個のうち最初のものを表示',
@@ -683,6 +699,7 @@ export default {
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'このブラウザーではシェーダーパックを実行できません。浮動小数点レンダーターゲットに対応した WebGL 2 が必要です。',
   "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
+  'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'この装置は毎ティック {ms} ms を追加します。1ティックに許される 50 ms の {pct}% です。',
@@ -719,6 +736,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     '大きすぎて送れません。建築のもっと小さい部分をエクスポートしてください。',
   'Too large: {n} blocks, the limit is {max}': '大きすぎます：{n}ブロック（上限は{max}）',
+  'Too many changes to outline one by one.': '変更が多すぎて1つずつ枠で示せません。',
   Top: '上',
   'Torches, doors and other attached blocks': '松明、ドアなど他のブロックに付けるブロック',
   'Try again': '再試行',
@@ -752,12 +770,14 @@ export default {
   'View cube': 'ビューキューブ',
   Views: 'ビュー',
   'Visible to': '公開範囲',
+  'Was {block}': '変更前: {block}',
   Water: '水',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
     '水は下と周りのブロックを置いてから入れます。建築の上に流れないようにするためです。',
   Weather: '天気',
   'Web page saved': 'Webページを保存しました',
   'What builders should know about this block': 'このブロックについて建築する人が知っておくべきこと',
+  'What changed': '変更内容',
   'What the designer wrote for builders.': 'デザイナーが建築する人向けに書いたこと。',
   'Who can see it stays the same.': '公開範囲は変わりません。',
   'Working out the build order…': '建築順を計算中…',
@@ -822,6 +842,7 @@ export default {
   '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
     '{n}個のブロックを変更しました。このウィンドウにだけ表示されます。ゲーム、サーバー、ファイルは何も変わっていません。',
   '{n} boxes': '{n}個のボックス',
+  '{n} changes': '変更 {n} 件',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.":
     '{n}個のチャンクがサーバーで読み込まれていなかったため、空で表示されます。ゲーム内で近くに行ってから取り込み直してください。',
   '{n} downloads': '{n}ダウンロード',

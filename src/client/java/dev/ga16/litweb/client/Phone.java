@@ -37,7 +37,7 @@ public final class Phone {
 	/** Wrong pairing secrets before access turns itself off. */
 	static final int MAX_WRONG = 10;
 	/** The only API routes a paired device may call, all with GET. The page's own files are allowed too. */
-	private static final Set<String> READ = Set.of("/api/state", "/api/view", "/api/status", "/api/portals", "/api/players", "/api/skin", "/api/blocks", "/api/block");
+	private static final Set<String> READ = Set.of("/api/state", "/api/view", "/api/changes", "/api/status", "/api/portals", "/api/players", "/api/skin", "/api/blocks", "/api/block");
 	private static final String COOKIE = "litescape";
 	/** Exists while the player wants access to stay on when Minecraft restarts. */
 	private static final Path KEEP = FabricLoader.getInstance().getConfigDir().resolve("litweb-phone-keep-on");

@@ -27,6 +27,7 @@ export default {
   'Add a part': 'Teil hinzufügen',
   'Add a player by name': 'Spieler über den Namen hinzufügen',
   'Add another player': 'Weiteren Spieler hinzufügen',
+  Added: 'Hinzugefügt',
   'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.':
     'Fügt sie in Litematica an der geteilten Position hinzu, samt dem, was in ihre Truhen und Trichter gehört.',
   Afternoon: 'Nachmittag',
@@ -81,6 +82,9 @@ export default {
   'Capture {m} blocks': '{m} Blöcke erfassen',
   'Captured {when}. {done} of {total} chunks.': 'Erfasst: {when}. {done} von {total} Chunks.',
   'Capturing…': 'Wird erfasst…',
+  'Change {n} of {total}': 'Änderung {n} von {total}',
+  Changed: 'Geändert',
+  Changes: 'Änderungen',
   'Check again': 'Erneut prüfen',
   'Checking the world…': 'Welt wird geprüft…',
   'Checks only the blocks in this view.': 'Prüft nur die Blöcke in dieser Ansicht.',
@@ -109,6 +113,7 @@ export default {
   'Color scheme': 'Farbschema',
   'Command palette': 'Befehlspalette',
   Commands: 'Befehle',
+  'Comparing…': 'Wird verglichen…',
   'Compass: E': 'O',
   'Compass: N': 'N',
   'Compass: S': 'S',
@@ -249,6 +254,10 @@ export default {
   'Include surroundings': 'Umgebung mitnehmen',
   'Install Litescape on the server to see what other players are building.':
     'Installiere Litescape auf dem Server, um zu sehen, was andere Spieler bauen.',
+  "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
+    'Er wurde verschoben und hat jetzt eine andere Größe, daher lassen sich seine Blöcke nicht zuordnen. Nur die Materialien werden verglichen.',
+  'It moved, so the two copies are lined up by their corner.':
+    'Er wurde verschoben, daher werden die beiden Kopien an ihrer Ecke ausgerichtet.',
   'It needs WebGL 2 with floating-point render targets.': 'Er braucht WebGL 2 mit Gleitkomma-Renderzielen.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'Er öffnet <b>{address}</b> im Browser des Handys. Wer ihn scannt, kann zusehen, bis du den Zugriff ausschaltest.',
@@ -316,11 +325,14 @@ export default {
   'New note': 'Neue Notiz',
   'New portal': 'Neues Portal',
   'New share requests': 'Neue Freigabeanfragen',
+  'Next change': 'Nächste Änderung',
   'Next layer mode': 'Nächster Ebenenmodus',
   'Next problem': 'Nächstes Problem',
   Night: 'Nacht',
   'No area selection': 'Kein Bereich ausgewählt',
+  'No blocks changed.': 'Kein Block hat sich geändert.',
   'No device has scanned the code yet.': 'Noch hat kein Gerät den Code gescannt.',
+  'No earlier copy of this build': 'Keine frühere Kopie dieses Baus',
   'No lit portals.': 'Keine entzündeten Portale.',
   'No matching files': 'Keine passenden Dateien',
   'No matching materials': 'Keine passenden Materialien',
@@ -377,6 +389,7 @@ export default {
     'Bei deinem letzten Besuch wurde hier nichts mit dir geteilt.',
   Notifications: 'Benachrichtigungen',
   'Notify me about': 'Benachrichtige mich bei',
+  'Now {block}': 'Jetzt: {block}',
   Off: 'Aus',
   "Off: positions count from the build's corner, so the file doesn't say where it is.":
     'Aus: Positionen zählen ab der Ecke des Baus, die Datei verrät also nicht, wo er steht.',
@@ -423,6 +436,7 @@ export default {
   'Other portal': 'Anderes Portal',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'Sonst schaltet sich der Zugriff bei jedem Start von Minecraft aus. Nach jedem Neustart scannen Handys so oder so einen neuen Code.',
+  'Outline the changes': 'Änderungen umranden',
   Overview: 'Übersicht',
   Overworld: 'Oberwelt',
   Pack: 'Pack',
@@ -458,6 +472,7 @@ export default {
   'Positions are where the build is in the world.': 'Positionen zeigen, wo der Bau in der Welt steht.',
   Preferences: 'Voreinstellungen',
   'Press Esc to show everything': 'Drücke Esc, um alles anzuzeigen',
+  'Previous change': 'Vorherige Änderung',
   'Previous problem': 'Vorheriges Problem',
   'Problem {n} of {total}': 'Problem {n} von {total}',
   Problems: 'Probleme',
@@ -492,6 +507,7 @@ export default {
   'Remove surroundings': 'Umgebung entfernen',
   'Remove {block}': '{block} entfernen',
   'Remove {name}': '{name} entfernen',
+  Removed: 'Entfernt',
   'Removed from Litematica': 'Aus Litematica entfernt',
   'Replace {block} with': '{block} ersetzen durch',
   'Replace {block} with…': '{block} ersetzen durch…',
@@ -596,6 +612,7 @@ export default {
   'Show problems only': 'Nur Probleme anzeigen',
   'Show remaining blocks': 'Übrige Blöcke anzeigen',
   'Show surroundings': 'Umgebung anzeigen',
+  'Show what changed': 'Änderungen zeigen',
   Showing: 'Wird angezeigt',
   'Showing only {name}': 'Nur {name} wird angezeigt',
   'Showing the first of {n}': 'Die erste von {n} wird gezeigt',
@@ -694,6 +711,8 @@ export default {
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'Dieser Browser kann keine Shaderpacks ausführen. Er braucht WebGL 2 mit Gleitkomma-Renderzielen.',
   "This browser can't show notifications.": 'Dieser Browser kann keine Benachrichtigungen anzeigen.',
+  'This build is different from the copy you opened before.':
+    'Dieser Bau unterscheidet sich von der Kopie, die du vorher geöffnet hast.',
   "This computer isn't on a local network": 'Dieser Computer ist in keinem lokalen Netzwerk',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Diese Farm fügt jedem Tick {ms} ms hinzu, {pct} % der 50 ms, die ein Tick dauern darf.',
@@ -730,6 +749,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     'Zu groß zum Verschicken. Exportiere einen kleineren Teil des Baus.',
   'Too large: {n} blocks, the limit is {max}': 'Zu groß: {n} Blöcke, das Limit ist {max}',
+  'Too many changes to outline one by one.': 'Zu viele Änderungen, um jede einzeln zu umranden.',
   Top: 'Oben',
   'Torches, doors and other attached blocks': 'Fackeln, Türen und andere angebrachte Blöcke',
   'Try again': 'Erneut versuchen',
@@ -763,12 +783,14 @@ export default {
   'View cube': 'Ansichtswürfel',
   Views: 'Ansichten',
   'Visible to': 'Sichtbar für',
+  'Was {block}': 'Vorher: {block}',
   Water: 'Wasser',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
     'Wasser kommt hinein, sobald die Blöcke darunter und daneben stehen, damit es nicht über den Bau fließt.',
   Weather: 'Wetter',
   'Web page saved': 'Webseite gespeichert',
   'What builders should know about this block': 'Was Bauende über diesen Block wissen sollten',
+  'What changed': 'Was sich geändert hat',
   'What the designer wrote for builders.': 'Was der Designer für die Bauenden geschrieben hat.',
   'Who can see it stays the same.': 'Wer sie sehen kann, bleibt gleich.',
   'Working out the build order…': 'Baureihenfolge wird berechnet…',
@@ -833,6 +855,7 @@ export default {
   '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
     '{n} Blöcke geändert. Nur dieses Fenster zeigt das: Im Spiel, auf dem Server und in der Datei hat sich nichts geändert.',
   '{n} boxes': '{n} Boxen',
+  '{n} changes': { one: '{n} Änderung', other: '{n} Änderungen' },
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     one: '{n} Chunk war auf dem Server nicht geladen und erscheint daher leer. Geh im Spiel in seine Nähe und erfasse neu.',
     other:
