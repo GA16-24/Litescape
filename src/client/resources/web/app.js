@@ -1400,7 +1400,7 @@ async function saveSwapped() {
   try {
     if (d.type === 'placement') {
       const swaps = (S.swaps.get(keyOf(d)) || []).map(({ from, to }) => [from, to]);
-      const name = t('{name} (replaced)', { name: S.api.placements.find((p) => p.id === d.id)?.name || '' });
+      const name = t('{name} (replaced)', { name: S.api.placements?.find((p) => p.id === d.id)?.name || '' });
       const r = await api(
         `api/placement/save?id=${encodeURIComponent(d.id)}&name=${encodeURIComponent(name)}&swaps=${encodeURIComponent(JSON.stringify(swaps))}`,
         { method: 'POST' },

@@ -16,6 +16,8 @@ import fi.dy.masa.litematica.selection.AreaSelection;
 import fi.dy.masa.litematica.selection.Box;
 import fi.dy.masa.litematica.util.FileType;
 import fi.dy.masa.litematica.util.PositionUtils;
+//? if >=1.21.11
+import fi.dy.masa.malilib.util.FileNameUtils;
 import fi.dy.masa.malilib.util.data.tag.CompoundData;
 import fi.dy.masa.malilib.util.data.tag.converter.DataConverterNbt;
 import fi.dy.masa.malilib.util.data.tag.util.DataFileUtils;
@@ -588,30 +590,35 @@ final class Lit {
 		//?} else
 		//Path dir = DataManager.getSchematicsBaseDirectory().toPath();
 		String base = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").strip();
+		//? if >=1.21.11
+		base = FileNameUtils.generateSafeFileName(FileNameUtils.generateSimpleUnicodeSafeFileName(base)); // as writeToFile renames it
 		if (base.isEmpty() || base.startsWith(".")) base = "_" + base;
 		String file = base;
 		for (int i = 2; Files.exists(dir.resolve(file + LitematicaSchematic.FILE_EXTENSION)); i++) file = base + " " + i;
 		Path to = dir.resolve(file + LitematicaSchematic.FILE_EXTENSION);
+		// A copy: the placement's data shares its block array and block entities with the live schematic.
 		//? if >=1.21.11 {
-		LitematicaSchematic s = new LitematicaSchematic(to, p.toData(true).getCompound("Schematics"), FileType.LITEMATICA_SCHEMATIC);
+		LitematicaSchematic s = new LitematicaSchematic(to, p.toData(true).getCompound("Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
 		//?} else
-		//LitematicaSchematic s = new LitematicaSchematic(to, compound(p.toNbt(true), "Schematics"), FileType.LITEMATICA_SCHEMATIC);
+		//LitematicaSchematic s = new LitematicaSchematic(to, compound(p.toNbt(true), "Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
 		Map<BlockState, BlockState> swapped = new IdentityHashMap<>();
 		for (String region : s.getAreaSizes().keySet()) {
 			LitematicaBlockStateContainer blocks = s.getSubRegionContainer(region);
 			var entities = s.getBlockEntityMapForRegion(region);
 			if (blocks == null) continue;
+			Vec3i size = blocks.getSize();
 			// Block entities first, while the blocks they belong to are still there to look at.
 			if (entities != null) for (var it = entities.entrySet().iterator(); it.hasNext();) {
 				var e = it.next();
-				BlockState was = blocks.get(e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
+				BlockPos at = e.getKey();
+				if (at.getX() < 0 || at.getY() < 0 || at.getZ() < 0 || at.getX() >= size.getX() || at.getY() >= size.getY() || at.getZ() >= size.getZ()) continue;
+				BlockState was = blocks.get(at.getX(), at.getY(), at.getZ());
 				BlockState now = swapped.computeIfAbsent(was, b -> Volume.swap(b, swaps));
 				if (now == was) continue;
 				String type = Models.blockEntityType(now);
 				if (type == null) it.remove();
 				else e.getValue().putString("id", type);
 			}
-			Vec3i size = blocks.getSize();
 			for (int y = 0; y < size.getY(); y++)
 				for (int z = 0; z < size.getZ(); z++)
 					for (int x = 0; x < size.getX(); x++) {

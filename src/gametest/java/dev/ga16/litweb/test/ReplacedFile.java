@@ -41,6 +41,15 @@ final class ReplacedFile {
 		String second = json(call(v.ctx(), "POST", save)).get("name").getAsString();
 		check(first.equals(name + ".litematic") && second.equals(name + " 2.litematic"), "saved twice without overwriting: " + first + ", " + second);
 		replaced(v, schematics, first);
+		String live = v.ctx().computeOnClient(unused -> {
+			for (var p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) {
+				if (!p.getHashId().toString().equals(v.placementId())) continue;
+				var s = p.getSchematic();
+				return s.getSubRegionContainer("Unnamed").get(6, 3, 6) + " " + s.getBlockEntityMapForRegion("Unnamed").get(new BlockPos(6, 3, 6));
+			}
+			return "";
+		});
+		check(live.contains("minecraft:chest") && !live.contains("barrel"), "saving leaves the placement as it was: " + live);
 		Files.delete(schematics.resolve(first));
 		Files.delete(schematics.resolve(second));
 		String refused = "";
