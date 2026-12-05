@@ -911,6 +911,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			{"water[level=3]", "water[level=5]", "1"}, {"water[level=3]", "water[level=0]", "4"}, {"composter[level=3]", "composter[level=8]", "1"},
 			{"water_cauldron[level=3]", "water_cauldron[level=1]", "4"}, {"lever[powered=true]", "lever", "4"}, {"campfire[lit=true]", "campfire[lit=false]", "4"},
 			{"oak_trapdoor[open=true]", "oak_trapdoor", "4"}, {"barrel[open=true]", "barrel", "1"}, {"candle[candles=2]", "candle", "4"}, {"wheat[age=7]", "carrots[age=7]", "3"},
+			{"note_block[instrument=bass]", "note_block[instrument=harp]", "4"},
 		};
 		Volume r = new Volume(0, 0, 0, rule.length, 1, 1);
 		for (int i = 0; i < rule.length; i++) r.blocks[i] = r.idOf(Volume.parse("minecraft:" + rule[i][0]));

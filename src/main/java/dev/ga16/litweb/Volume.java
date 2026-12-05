@@ -64,7 +64,7 @@ public final class Volume {
 		BlockStateProperties.NORTH_REDSTONE, BlockStateProperties.EAST_REDSTONE, BlockStateProperties.SOUTH_REDSTONE, BlockStateProperties.WEST_REDSTONE);
 	/** Properties growth, time, the weather or the running machine set on any block, by name so every Minecraft version agrees (#261). */
 	private static final Set<String> LOOSE = Set.of("age", "stage", "leaves", "berries", "honey_level", "moisture", "snowy", "thickness", "hatch",
-		"hydration", "tilt", "drag", "power", "triggered", "crafting", "enabled", "extended", "locked", "occupied", "in_wall", "instrument",
+		"hydration", "tilt", "drag", "power", "triggered", "crafting", "enabled", "extended", "locked", "occupied", "in_wall",
 		"signal_fire", "sculk_sensor_phase", "bloom", "shrieking", "can_summon", "trial_spawner_state", "vault_state", "ominous",
 		"creaking_heart_state", "natural", "dusted");
 
