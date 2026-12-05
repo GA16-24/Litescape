@@ -4,6 +4,7 @@ import static dev.ga16.litweb.test.EndToEndTest.call;
 import static dev.ga16.litweb.test.EndToEndTest.check;
 import static dev.ga16.litweb.test.EndToEndTest.json;
 
+import dev.ga16.litweb.Volume;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 import java.io.IOException;
@@ -77,13 +78,15 @@ final class ReplacedFile {
 		String view = call(v.ctx(), "GET", "/api/view?type=shared&id=" + v.sharedId());
 		check(view.contains("\"minecraft:spruce_planks\"") && view.contains("\"minecraft:barrel\""), "the shared copy shows the replaced blocks");
 		Path stored = v.server().computeOnServer(s -> s.getWorldPath(LevelResource.ROOT).resolve("litweb").resolve(v.sharedId() + ".litematic"));
+		var palette = Volume.decode(Files.readAllBytes(stored.resolveSibling(v.sharedId() + ".bin"))).palette;
+		check(palette.stream().noneMatch(b -> b != null && b.is(Blocks.OAK_PLANKS)), "no oak planks left in the shared blocks: " + palette);
 		Path dir = Files.createTempDirectory("litescape-shared");
 		NbtIo.writeCompressed((CompoundTag) NbtIo.readCompressed(stored, NbtAccounter.unlimitedHeap()).get("Schematics"), dir.resolve("shared.litematic"));
 		replaced(v, dir, "shared.litematic");
 		// A container swapped for a plain block takes its contents along: the server mustn't want items in stone.
 		Path contents = stored.resolveSibling(v.sharedId() + ".contents.json");
-		String hopper = "\"p\":[38,-60,13]";
-		check(Files.readString(contents).replaceAll("\\s", "").contains(hopper), "the server checks the hopper: " + Files.readString(contents));
+		String hopper = "\"p\":[38,-60,13]", wanted = Files.readString(contents).replaceAll("\\s", "");
+		check(wanted.contains(hopper) && wanted.contains("\"p\":[37,-60,7],\"s\":{\"0\":{\"id\":\"minecraft:bread\""), "the server checks the hopper, and the barrel's bread: " + wanted);
 		call(v.ctx(), "POST", update + "&swaps=" + URLEncoder.encode("[[\"minecraft:hopper\",\"minecraft:stone\"]]", StandardCharsets.UTF_8));
 		check(!Files.readString(contents).replaceAll("\\s", "").contains(hopper), "a hopper made stone holds nothing: " + Files.readString(contents));
 		call(v.ctx(), "POST", update);
