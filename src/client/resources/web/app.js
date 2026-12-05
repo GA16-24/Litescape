@@ -4907,7 +4907,7 @@ function pick() {
     ${S.farmPick ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
     ${itemsHtml(d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`])}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
-    ${(st === 3 || st === 7) && placedAt(hit.i) ? `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(placedAt(hit.i))) })}</div>` : ''}`;
+    ${placedHtml(st, placedAt(hit.i))}`;
   placeCard(card);
 }
 
@@ -4919,6 +4919,14 @@ function showHead(h) {
   const card = $('hover');
   card.innerHTML = `<div class="hc-title">${esc(h.name)}${h.you ? `<span class="you">${t('you')}</span>` : ''}</div>`;
   placeCard(card);
+}
+
+/** What the world has where it differs: another block, or the right one in a state the game sets (`wheat[age=2]`). */
+function placedHtml(st, placed) {
+  if (!placed || (st !== 1 && st !== 3 && st !== 7)) return '';
+  const [n, p] = placed.split('[');
+  const props = p ? `  ${propsText({ p: p.slice(0, -1) })}` : '';
+  return `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(n) + props) })}</div>`;
 }
 
 /** Hover for an entity: its kind, a painting's art, where it is and what it holds. */

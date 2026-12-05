@@ -236,6 +236,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				sp.getServer().runCommand("setblock 38 -60 13 hopper[facing=east]{Items:[{Slot:0b,id:\"minecraft:redstone\",count:18},{Slot:1b,id:\"minecraft:stick\",count:1}]}");
 				sp.getServer().runCommand("setblock 34 -60 17 repeater[facing=west,delay=3]"); // a repeater on the wrong delay
 				sp.getServer().runCommand("fill 44 -60 7 44 -60 13 birch_planks"); // birch where the east wall has oak, accepted below
+				sp.getServer().runCommand("fill 46 -60 8 47 -60 8 wheat[age=2]"); // a new farm, a lamp turned off, leaves by a log: all still correct
+				sp.getServer().runCommand("fill 48 -60 8 49 -60 8 carrots[age=0]");
+				sp.getServer().runCommand("setblock 46 -60 11 redstone_lamp[lit=false]");
+				sp.getServer().runCommand("setblock 49 -60 11 oak_leaves[persistent=false,distance=1]");
 				ctx.waitTicks(10);
 
 				state = json(save("state-2.json", call(ctx, "GET", "/api/state")));
@@ -280,7 +284,16 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(c.get(1).getAsInt() > 0 && c.get(2).getAsInt() > 0 && c.get(3).getAsInt() == 1 && c.get(4).getAsInt() >= 1 && c.get(6).getAsInt() == 2
 					&& c.get(7).getAsInt() == 7 && c.get(1).getAsInt() == before.get(1).getAsInt(), "placement status counts " + c);
 				String placed = String.valueOf(st.get("placed"));
-				check(placed.contains("\"minecraft:stone\"") && placed.contains("\"minecraft:birch_planks\"") && st.getAsJsonObject("placed").size() == 8, "blocks placed at wrong and substituted spots: " + placed);
+				// The copy is 30 blocks east of the cottage and 20×14×19: its farm row is at x 15-18, y 3, z 7, the lamp and leaves at z 10.
+				byte[] codes = java.util.Base64.getDecoder().decode(st.get("status").getAsString());
+				int[] farm = {(3 * 19 + 7) * 20 + 15, (3 * 19 + 7) * 20 + 16, (3 * 19 + 7) * 20 + 17, (3 * 19 + 7) * 20 + 18, (3 * 19 + 10) * 20 + 15, (3 * 19 + 10) * 20 + 18};
+				for (int i : farm) check(codes[i] == Volume.OK, "crops, lamp and leaves in states the game sets count as placed: " + i + " is " + codes[i]);
+				JsonObject there = st.getAsJsonObject("placed");
+				check(String.valueOf(there.get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\"")
+					&& String.valueOf(there.get(String.valueOf(farm[4]))).equals("\"minecraft:redstone_lamp[lit=false]\""), "the card can say what is really there: " + placed);
+				int wrongAndSubst = 0;
+				for (var e : there.entrySet()) if (!e.getValue().getAsString().contains("[")) wrongAndSubst++;
+				check(placed.contains("\"minecraft:stone\"") && placed.contains("\"minecraft:birch_planks\"") && wrongAndSubst == 8, "blocks placed at wrong and substituted spots: " + placed);
 				// A page in the background asks for the counts alone.
 				JsonObject light = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement + "&counts=1"));
 				check(light.get("counts").equals(c) && !light.has("status"), "counts-only status: " + light);
@@ -342,6 +355,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				ctx.waitTicks(20); // the server answers one status request per player every 750 ms
 				JsonObject swst = json(call(ctx, "GET", "/api/status?type=shared&id=" + shared + "&counts=1&swaps=" + SWAP));
 				check(swst.get("swapped").getAsBoolean() && swst.getAsJsonArray("counts").equals(swappedCounts), "the server applies swaps like the client: " + swst + " vs " + swappedCounts);
+				check(String.valueOf(sst.getAsJsonObject("placed").get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\""), "a share's card says what is really there: " + sst.get("placed"));
 
 				// Access: limit it to one player, see the server store and push it back, keep it on Update copy, refuse junk.
 				String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
@@ -889,6 +903,19 @@ public class EndToEndTest implements FabricClientGameTest {
 			"minecraft:stone", java.util.List.of("minecraft:cobblestone"), "minecraft:stone_stairs", java.util.List.of("minecraft:cobblestone_stairs"))));
 		check(java.util.Arrays.equals(st, new byte[] {Volume.SUBSTITUTED, Volume.SUBSTITUTED, Volume.WRONG_STATE, Volume.WRONG_BLOCK})
 			&& counts[Volume.SUBSTITUTED] == 2, "diff with substitutes: " + java.util.Arrays.toString(st));
+		// What a builder sets stays checked; what the game or the running machine sets doesn't (#261).
+		String[][] rule = {
+			{"wheat[age=7]", "wheat[age=0]", "1"}, {"cactus[age=0]", "cactus[age=9]", "1"}, {"oak_leaves[distance=7,persistent=false]", "oak_leaves[distance=1,persistent=true]", "1"},
+			{"redstone_lamp[lit=true]", "redstone_lamp[lit=false]", "1"}, {"furnace[lit=true]", "furnace[lit=false]", "1"}, {"note_block[note=5,powered=true]", "note_block[note=5]", "1"},
+			{"repeater[delay=2,powered=true]", "repeater[delay=2]", "1"}, {"repeater[delay=2]", "repeater[delay=3,powered=true]", "6"}, {"comparator[mode=subtract]", "comparator", "6"},
+			{"water[level=3]", "water[level=5]", "1"}, {"water[level=3]", "water[level=0]", "4"}, {"composter[level=3]", "composter[level=8]", "1"},
+			{"water_cauldron[level=3]", "water_cauldron[level=1]", "4"}, {"lever[powered=true]", "lever", "4"}, {"campfire[lit=true]", "campfire[lit=false]", "4"},
+			{"oak_trapdoor[open=true]", "oak_trapdoor", "4"}, {"barrel[open=true]", "barrel", "1"}, {"candle[candles=2]", "candle", "4"}, {"wheat[age=7]", "carrots[age=7]", "3"},
+		};
+		Volume r = new Volume(0, 0, 0, rule.length, 1, 1);
+		for (int i = 0; i < rule.length; i++) r.blocks[i] = r.idOf(Volume.parse("minecraft:" + rule[i][0]));
+		byte[] judged = r.diff(pos -> Volume.parse("minecraft:" + rule[pos.getX()][1]), new int[Volume.STATUSES], Volume.blocks(null));
+		for (int i = 0; i < rule.length; i++) check(judged[i] == Byte.parseByte(rule[i][2]), rule[i][1] + " for " + rule[i][0] + " is " + judged[i]);
 		for (String[] pair : new String[][] {{"repeater", "comparator"}, {"stone", "observer"}, {"dispenser", "dropper"}, {"stone", "stone"}, {"stone", "no_such_block"}}) {
 			try {
 				Volume.checkSubstitute("minecraft:" + pair[0], "minecraft:" + pair[1]);
@@ -1010,6 +1037,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 18 -60 19 redstone_ore[lit=true]", "setblock 19 -60 19 target", "setblock 20 -60 19 lever[face=floor,facing=east,powered=true]",
 			// A chest and a stone block for item frames to hang on.
 			"setblock 15 -60 17 chest[facing=south]", "setblock 17 -59 17 stone",
+			// A ripe farm strip, a lamp left lit and leaves far from a log: the copy has them in states the game sets (#261).
+			"fill 16 -61 8 19 -61 8 farmland[moisture=7]", "fill 16 -60 8 17 -60 8 wheat[age=7]", "fill 18 -60 8 19 -60 8 carrots[age=7]",
+			"setblock 16 -60 11 redstone_lamp[lit=true]", "setblock 19 -60 11 oak_leaves[persistent=true]",
 		};
 		for (String c : cmds) s.runCommand(c);
 		//? if >=1.21.5 {
