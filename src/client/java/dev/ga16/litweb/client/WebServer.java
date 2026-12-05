@@ -156,6 +156,7 @@ final class WebServer {
 						json(ex, 200, Phone.json());
 					}
 					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", "")));
+					case "/api/changes" -> json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
 					case "/api/block" -> {
@@ -464,6 +465,7 @@ final class WebServer {
 		String source, name;
 		String dim = null; // the view's dimension when it may not be the player's; "" for another server's world
 		String spawnDim = null; // the dimension mob spawning is judged for; null = the player's
+		String copies = null; // the server whose saved copies of this share the page may compare
 		switch (type) {
 			case "selection" -> {
 				Schematics.Selection sel = onClient(Schematics::selection);
@@ -503,6 +505,7 @@ final class WebServer {
 				Servers.Id cur = onClient(Servers::current);
 				if (serverKey.isEmpty() || cur != null && cur.key().equals(serverKey)) {
 					withTerrain = sharedVolume(id, cur);
+					copies = cur == null ? null : cur.key();
 					v = withTerrain.volume();
 					extras = withTerrain.extras();
 					dim = "";
@@ -512,6 +515,7 @@ final class WebServer {
 				} else {
 					dim = "";
 					spawnDim = Servers.dim(serverKey, id);
+					copies = serverKey;
 					// A remembered server: show the copy saved when it was last opened there.
 					byte[] blob = Servers.blob(serverKey, id);
 					if (blob == null) throw new HttpError(404, "not-saved");
@@ -525,6 +529,7 @@ final class WebServer {
 		out.addProperty("id", id);
 		out.addProperty("name", name);
 		out.addProperty("source", source);
+		if (copies != null && Servers.hasPrevious(copies, id)) out.addProperty("changed", true);
 		out.add("origin", ints(v.x0, v.y0, v.z0));
 		out.add("size", ints(v.sx, v.sy, v.sz));
 		if (withTerrain != null && withTerrain.inner() != null) {
@@ -914,9 +919,24 @@ final class WebServer {
 		return c.volume;
 	}
 
+	/** What changed in a share since the copy of it this player opened before; `server` for a remembered server's copies. */
+	private static JsonObject changes(String id, String serverKey) throws Exception {
+		Servers.Id cur = onClient(Servers::current);
+		String key = !serverKey.isEmpty() ? serverKey : cur == null ? null : cur.key();
+		Servers.Versions c;
+		try {
+			c = key == null ? null : Servers.versions(key, id);
+		} catch (IllegalArgumentException e) {
+			c = null; // not a share id
+		}
+		if (c == null) throw new HttpError(404, "No earlier copy of this build");
+		return Changes.between(c.was(), c.now(), c.wasDim().equals(c.nowDim()));
+	}
+
 	/** The shared schematic, set into its captured surroundings when it has them. */
 	private static Cached sharedVolume(String id, Servers.@Nullable Id server) throws Exception {
 		String version = "";
+		String dim = "";
 		int margin = 0;
 		boolean hasPlacement = false;
 		for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray()) {
@@ -925,6 +945,7 @@ final class WebServer {
 			margin = s.has("margin") ? s.get("margin").getAsInt() : 0;
 			hasPlacement = s.has("placement") && s.get("placement").getAsBoolean();
 			version = s.get("updated").getAsString() + ":" + (s.has("captured") ? s.get("captured").getAsString() : "");
+			dim = s.get("dim").getAsString();
 		}
 		Cached c = sharedCache;
 		if (c == null || !c.key.equals(id + version)) {
@@ -951,9 +972,9 @@ final class WebServer {
 					LitWeb.LOG.debug("No container contents or entities for shared {}", id, e); // the blocks still show without them
 				}
 			}
-			sharedCache = c;
 			// shortcut: saved copies for other servers keep only the schematic; cache the terrain too if people miss it offline.
-			if (server != null) Servers.saveBlob(server.key(), id, blob);
+			if (server != null) Servers.saveBlob(server.key(), id, blob, v, dim); // before the cache, so a second window sees the earlier copy
+			sharedCache = c;
 		}
 		return c;
 	}

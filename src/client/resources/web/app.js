@@ -165,6 +165,7 @@ const S = {
   pinDraft: null, // {at, text, k}: the note being written; k is its index when editing one
   pinOpen: -1, // the note last gone to
   walk: null, // [x, y, z] in the world: the problem block Next or Previous last went to
+  changes: null, // {key, data, err, busy, on, k}: the What changed panel of the open share; k is the change the walk is on
   farm: {}, // the farm test's last status, from the Litescape app's test server
   farmFor: '', // the view the farm settings below belong to
   farmFlip: new Set(), // "x,y,z" of levers and buttons the next farm test uses
@@ -243,6 +244,18 @@ walkBox.scale.setScalar(1.15);
 walkBox.visible = false;
 walkBox.renderOrder = 10;
 scene.add(walkBox);
+// What changed since the copy of a share opened before: an outline per block, and the walk's box on the one it's on.
+const changeLines = new THREE.LineSegments(
+  new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ vertexColors: true }),
+);
+changeLines.visible = false;
+scene.add(changeLines);
+const changeBox = new THREE.LineSegments(cursor.geometry, walkBox.material.clone());
+changeBox.scale.setScalar(1.15);
+changeBox.visible = false;
+changeBox.renderOrder = 10;
+scene.add(changeBox);
 // Blocks mobs can spawn on: a magenta square on top of each, apart from the build status colors.
 const spawnMarks = new THREE.Mesh(
   new THREE.BufferGeometry(),
@@ -304,6 +317,7 @@ function applyTheme() {
   syncWalkBox(); // its color comes from the theme's status colors
   if (boxLines) boxLines.material.color.set(cssVar('--accent'));
   if (farmMarks.children.length) renderFarmMarks();
+  if (S.changes?.data) drawChanges();
   if (gridHelper) setGridColors();
   needsRender = true;
 }
@@ -726,6 +740,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   S.sig = viewSig(desc);
   renderNav();
   renderTop();
+  clearChanges(); // a reload may bring another version
   S.loadingKey = `${key}:${Date.now()}`;
   const token = S.loadingKey;
   const big = S.data && !changedView;
@@ -1852,6 +1867,7 @@ function clearScene() {
   clearFarmMarks();
   cursor.visible = false;
   walkBox.visible = false;
+  clearChanges();
   S.pinPick = false;
   S.pinDraft = null;
   S.pinOpen = -1;
@@ -2724,6 +2740,7 @@ function renderInspector() {
   if (shared) h += notesHtml(shared);
   if (EXPORT?.notes) h += notesHtml({ notes: EXPORT.notes });
   h += pinsHtml();
+  h += changesHtml();
   if (shared) h += partsHtml(shared);
   if (shared) h += surroundingsHtml(shared);
   h += spawnHtml(shared);
@@ -2810,7 +2827,9 @@ function renderInspector() {
         .filter(Boolean)
         .map((n) => `[data-tick="${CSS.escape(n)}"]`)
     : document.activeElement?.id === 'mat-hide' && ['#mat-hide'];
-  const walkFocus = /^walk-(prev|next|done)$/.test(document.activeElement?.id) && document.activeElement.id;
+  const walkFocus =
+    /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle)$/.test(document.activeElement?.id) &&
+    document.activeElement.id;
   if (h !== lastInspector) {
     el.innerHTML = lastInspector = h;
     el.scrollTop = scrollTop;
@@ -3733,6 +3752,155 @@ function pinsHtml() {
     h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= 50 ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
   return `${h}<p class="updated" style="margin:0 0 12px">${sh ? t('Everyone who can see it reads these.') : t('Kept in this browser.')}</p></section>`;
 }
+
+const CHANGE_KINDS = [
+  { label: t('Added'), color: '--ok', n: 'added' },
+  { label: t('Removed'), color: '--wrong', n: 'removed' },
+  { label: t('Changed'), color: '--state', n: 'changed' },
+];
+const changeKind = (x, k) => (!x.was[k] ? 0 : !x.now[k] ? 1 : 2);
+/** "minecraft:oak_stairs[facing=east]" as its name and its properties, the way the walk shows a block. */
+const stateParts = (s) => [
+  pretty(s.split('[')[0]),
+  s.includes('[') ? propsText({ p: s.slice(s.indexOf('[') + 1, -1) }) : '',
+];
+
+function clearChanges() {
+  S.changes = null;
+  changeLines.geometry.dispose();
+  changeLines.geometry = new THREE.BufferGeometry();
+  changeLines.visible = false;
+  changeBox.visible = false;
+  needsRender = true;
+}
+
+/** Asks the game what changed since the copy of this share opened before, then outlines it. */
+async function showChanges() {
+  const c = { key: keyOf(S.desc), busy: true, on: true, k: -1 };
+  S.changes = c;
+  renderInspector();
+  try {
+    const saved = isLive() ? '' : `&server=${encodeURIComponent(viewServer())}`;
+    c.data = await api(`api/changes?id=${encodeURIComponent(S.desc.id)}${saved}`);
+  } catch (err) {
+    c.err = err.message;
+  }
+  if (S.changes !== c) return;
+  c.busy = false;
+  drawChanges();
+  renderInspector();
+  ($('change-next') || $('changes-show') || $('changes'))?.focus();
+}
+
+/** One outline per changed block, colored by kind, in one draw call. */
+function drawChanges() {
+  const c = S.changes;
+  const x = c?.data;
+  changeLines.visible = !!(c?.on && x?.at?.length);
+  needsRender = true;
+  syncChangeBox();
+  if (!changeLines.visible) return;
+  const [ox, oy, oz] = S.data.origin;
+  const edge = cursor.geometry.attributes.position.array;
+  const colors = CHANGE_KINDS.map((k) => new THREE.Color(cssVar(k.color)));
+  const pos = new Float32Array((x.at.length / 3) * edge.length);
+  const col = new Float32Array(pos.length);
+  for (let k = 0; k < x.at.length / 3; k++) {
+    const color = colors[changeKind(x, k)];
+    for (let j = 0; j < edge.length; j += 3) {
+      const o = k * edge.length + j;
+      pos[o] = edge[j] + x.at[3 * k] - ox + 0.5;
+      pos[o + 1] = edge[j + 1] + x.at[3 * k + 1] - oy + 0.5;
+      pos[o + 2] = edge[j + 2] + x.at[3 * k + 2] - oz + 0.5;
+      color.toArray(col, o);
+    }
+  }
+  changeLines.geometry.dispose();
+  changeLines.geometry = new THREE.BufferGeometry();
+  changeLines.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  changeLines.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+
+function syncChangeBox() {
+  const c = S.changes;
+  changeBox.visible = !!(c?.on && c.k >= 0);
+  if (!changeBox.visible) return;
+  const at = c.data.at;
+  changeBox.position.set(...[0, 1, 2].map((a) => at[3 * c.k + a] - S.data.origin[a] + 0.5));
+  changeBox.material.color.set(cssVar(CHANGE_KINDS[changeKind(c.data, c.k)].color));
+}
+
+/** Next (`dir` 1) or Previous (-1) change, bottom layer first: the camera turns to it and screen readers hear it. */
+function stepChange(dir) {
+  const c = S.changes;
+  const n = (c?.on && c.data?.at?.length / 3) || 0;
+  if (!n) return;
+  c.k = c.k < 0 ? (dir > 0 ? 0 : n - 1) : (c.k + dir + n) % n;
+  S.pendingFit = false;
+  S.focus = { key: c.key, at: c.data.at.slice(3 * c.k, 3 * c.k + 3) };
+  focusBlock();
+  syncChangeBox();
+  renderInspector();
+  say(changeText(c.k).join('. '));
+}
+
+/** The change the walk is on, line by line: position in the list, kind, what was there, what is now, where. */
+function changeText(k) {
+  const x = S.changes.data;
+  const kind = CHANGE_KINDS[changeKind(x, k)];
+  const was = x.was[k] && stateParts(x.states[x.was[k]]);
+  const now = x.now[k] && stateParts(x.states[x.now[k]]);
+  return [
+    t('Change {n} of {total}', { n: k + 1, total: x.at.length / 3 }),
+    kind.label,
+    was && t('Was {block}', { block: `${was[0]} ${was[1]}`.trim() }),
+    now && t('Now {block}', { block: `${now[0]} ${now[1]}`.trim() }),
+    x.at.slice(3 * k, 3 * k + 3).join(', '),
+  ].filter(Boolean);
+}
+
+/** The What changed panel of a share with an earlier copy saved: counts, materials, and Previous / Next through the blocks. */
+function changesHtml() {
+  if (S.desc?.type !== 'shared' || !S.data?.changed || EXPORT) return '';
+  const c = S.changes?.key === keyOf(S.desc) ? S.changes : null;
+  const x = c?.data;
+  let h = `<section class="panel" id="changes" tabindex="-1"><div class="panel-head"><h3>${t('What changed')}</h3>${c?.busy ? `<span class="row-meta">${t('Comparing…')}</span>` : ''}</div>`;
+  const p = (text, role = '') => `<p class="updated" ${role} style="margin:0 0 10px">${text}</p>`;
+  if (!x)
+    return `${h}${p(t('This build is different from the copy you opened before.'))}${c?.err ? p(esc(c.err), 'role="alert"') : ''}<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="changes-show" data-changes ${c?.busy ? 'disabled' : ''}>${ICON.eye}${t('Show what changed')}</button></div></section>`;
+  const total = (x.added || 0) + (x.removed || 0) + (x.changed || 0);
+  if (x.apart)
+    h += p(t("It moved and changed size, so its blocks can't be lined up. Only the materials are compared."));
+  else {
+    if (x.moved) h += p(t('It moved, so the two copies are lined up by their corner.'));
+    h += total
+      ? `<dl class="facts">${CHANGE_KINDS.map((k) => `<dt><span class="sw" style="background:var(${k.color})"></span>${k.label}</dt><dd>${fmt.format(x[k.n])}</dd>`).join('')}</dl>`
+      : p(t('No blocks changed.'));
+    if (total && !x.at) h += p(t('Too many changes to outline one by one.'));
+  }
+  const mats = Object.entries(x.materials).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]));
+  if (mats.length)
+    h += `<h4 class="change-head">${t('Materials')}</h4><dl class="facts">${mats.map(([id, n]) => `<dt>${esc(pretty(id))}</dt><dd>${n > 0 ? '+' : '−'}${fmt.format(Math.abs(n))}</dd>`).join('')}</dl>`;
+  if (x.at?.length) {
+    const lines = c.k >= 0 ? changeText(c.k) : null;
+    const kind = lines && CHANGE_KINDS[changeKind(x, c.k)];
+    h += `<div class="sh-field"><span>${t('Outline the changes')}</span><button type="button" class="switch" role="switch" id="changes-toggle" data-changes-toggle aria-checked="${c.on}" aria-label="${t('Outline the changes')}"></button></div>
+      <div class="walk" role="group" aria-label="${t('Changes')}">
+      <div class="walk-nav">
+        <button type="button" class="icon-btn sm" id="change-prev" data-change-step="-1" aria-label="${t('Previous change')}" data-tip="${t('Previous change')}" data-key="${SHIFT}+N" ${c.on ? '' : 'disabled'}>${ICON.back}</button>
+        <span class="walk-pos num">${lines ? lines[0] : t('{n} changes', { n: x.at.length / 3 })}</span>
+        <button type="button" class="icon-btn sm" id="change-next" data-change-step="1" aria-label="${t('Next change')}" data-tip="${t('Next change')}" data-key="N" ${c.on ? '' : 'disabled'}>${ICON.chevron}</button>
+      </div>${
+        lines && c.on
+          ? `<div class="walk-card"><div class="walk-kind"><span class="sw" style="background:var(${kind.color})"></span>${kind.label}</div>${lines
+              .slice(2, -1)
+              .map((l) => `<div>${esc(l)}</div>`)
+              .join('')}<div class="walk-at num">${lines.at(-1)}</div></div>`
+          : ''
+      }</div>`;
+  }
+  return `${h}</section>`;
+}
 function placeFarmTags() {
   if (!farmTags.length) return;
   const w = canvas.clientWidth;
@@ -4495,6 +4663,14 @@ $('inspector').addEventListener('click', (e) => {
   }
   const un = t.closest('[data-unsubstitute]');
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
+  if (t.closest('[data-changes]')) return showChanges();
+  if (t.closest('[data-changes-toggle]') && S.changes) {
+    S.changes.on = !S.changes.on;
+    drawChanges();
+    return renderInspector();
+  }
+  const cs = t.closest('[data-change-step]')?.dataset.changeStep;
+  if (cs) return stepChange(+cs);
   const w = t.closest('[data-walk]')?.dataset.walk;
   if (w) return walk(+w);
   if (t.closest('.walk-close')) return unwalk();
@@ -6175,6 +6351,7 @@ function shaderInput(t) {
 const COMMANDS = () => {
   const has = !!S.data,
     st = !!S.status;
+  const changing = !!(S.changes?.on && S.changes.data?.at?.length);
   const pl = S.desc?.type === 'placement' ? S.api?.placements?.find((p) => p.id === S.desc.id) : null;
   return [
     has && { title: t('Fit to view'), key: 'F', icon: ICON.fit, run: fit },
@@ -6204,11 +6381,19 @@ const COMMANDS = () => {
     st && { title: t('Show all blocks'), key: '1', icon: ICON.filter, run: () => setFilter('all') },
     st && { title: t('Show remaining blocks'), key: '2', icon: ICON.filter, run: () => setFilter('remaining') },
     st && { title: t('Show problems only'), key: '3', icon: ICON.filter, run: () => setFilter('problems') },
-    st && walkList().length > 0 && { title: t('Next problem'), key: 'N', icon: ICON.alert, run: () => walk(1) },
+    changing && { title: t('Next change'), key: 'N', icon: ICON.eye, run: () => stepChange(1) },
+    changing && { title: t('Previous change'), key: `${SHIFT} N`, icon: ICON.eye, run: () => stepChange(-1) },
+    st &&
+      walkList().length > 0 && {
+        title: t('Next problem'),
+        key: changing ? '' : 'N',
+        icon: ICON.alert,
+        run: () => walk(1),
+      },
     st &&
       walkList().length > 0 && {
         title: t('Previous problem'),
-        key: `${SHIFT} N`,
+        key: changing ? '' : `${SHIFT} N`,
         icon: ICON.alert,
         run: () => walk(-1),
       },
@@ -6764,7 +6949,7 @@ document.addEventListener('keydown', (e) => {
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
-    n: () => walk(e.shiftKey ? -1 : 1),
+    n: () => (S.changes?.on && S.changes.data?.at?.length ? stepChange : walk)(e.shiftKey ? -1 : 1),
     ArrowUp: () =>
       S.layerMode === 'order'
         ? setStep(S.step + 1)

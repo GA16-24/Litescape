@@ -7,12 +7,15 @@ import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import dev.ga16.litweb.LitWeb;
 import dev.ga16.litweb.SaveFile;
+import dev.ga16.litweb.Volume;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -104,7 +107,8 @@ final class Servers {
 			Path blobs = blobDir(id.key());
 			if (Files.isDirectory(blobs)) try (Stream<Path> files = Files.list(blobs)) {
 				for (Path f : (Iterable<Path>) files::iterator) {
-					if (!ids.contains(f.getFileName().toString().replace(".bin", ""))) Files.delete(f);
+					String name = f.getFileName().toString();
+					if (!ids.contains(name.substring(0, name.indexOf('.') < 0 ? name.length() : name.indexOf('.')))) Files.delete(f);
 				}
 			}
 		} catch (IOException ex) {
@@ -136,12 +140,64 @@ final class Servers {
 		return null;
 	}
 
-	static void saveBlob(String key, String id, byte[] blob) {
+	/** Saves the copy just downloaded. One with other blocks, another box or dimension keeps the copy before it as the previous one. */
+	static void saveBlob(String key, String id, byte[] blob, Volume v, String dim) {
 		try {
-			Files.createDirectories(blobDir(key));
-			Files.write(blobDir(key).resolve(UUID.fromString(id) + ".bin"), blob);
+			Path dir = blobDir(key);
+			String u = UUID.fromString(id).toString();
+			Path bin = dir.resolve(u + ".bin"), dimFile = dir.resolve(u + ".dim");
+			Files.createDirectories(dir);
+			synchronized (COPIES) { // two windows loading the same update must not rotate twice and lose the earlier copy
+				if (Files.exists(bin)) {
+					String oldDim = readOr(dimFile, dim); // copies from before this kept no dimension
+					if (!oldDim.equals(dim) || !same(Files.readAllBytes(bin), blob, v)) {
+						Files.move(bin, dir.resolve(u + ".prev.bin"), StandardCopyOption.REPLACE_EXISTING);
+						Files.writeString(dir.resolve(u + ".prev.dim"), oldDim);
+					}
+				}
+				Files.write(bin, blob);
+				Files.writeString(dimFile, dim);
+			}
 		} catch (IOException | IllegalArgumentException e) {
 			LitWeb.LOG.warn("Could not save a copy of shared schematic {}", id, e);
+		}
+	}
+
+	private static String readOr(Path f, String fallback) throws IOException {
+		return Files.exists(f) ? Files.readString(f) : fallback;
+	}
+
+	private static boolean same(byte[] old, byte[] blob, Volume v) {
+		if (Arrays.equals(old, blob)) return true;
+		try {
+			Volume o = Volume.decode(old);
+			return o.x0 == v.x0 && o.y0 == v.y0 && o.z0 == v.z0 && o.sx == v.sx && o.sy == v.sy && o.sz == v.sz && o.hash().equals(v.hash());
+		} catch (IOException e) {
+			return true; // an unreadable copy is nothing to compare with
+		}
+	}
+
+	private static final Object COPIES = new Object();
+
+	record Versions(Volume was, String wasDim, Volume now, String nowDim) {}
+
+	/** The copy opened before the current one and the current one, or null when there's no earlier copy. */
+	static @Nullable Versions versions(String key, String id) throws IOException {
+		Path dir = blobDir(key);
+		String u = UUID.fromString(id).toString();
+		Path was = dir.resolve(u + ".prev.bin"), now = dir.resolve(u + ".bin");
+		synchronized (COPIES) {
+			if (!Files.exists(was) || !Files.exists(now)) return null;
+			String nowDim = readOr(dir.resolve(u + ".dim"), "");
+			return new Versions(Volume.decode(Files.readAllBytes(was)), readOr(dir.resolve(u + ".prev.dim"), nowDim), Volume.decode(Files.readAllBytes(now)), nowDim);
+		}
+	}
+
+	static boolean hasPrevious(String key, String id) {
+		try {
+			return Files.exists(blobDir(key).resolve(UUID.fromString(id) + ".prev.bin"));
+		} catch (IllegalArgumentException e) {
+			return false;
 		}
 	}
 

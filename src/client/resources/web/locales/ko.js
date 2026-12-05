@@ -27,6 +27,7 @@ export default {
   'Add a part': '부분 추가',
   'Add a player by name': '이름으로 플레이어 추가',
   'Add another player': '다른 플레이어 추가',
+  Added: '추가됨',
   'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.':
     '공유된 위치에 Litematica 배치로 추가합니다. 상자와 호퍼에 들어갈 아이템도 포함됩니다.',
   Afternoon: '오후',
@@ -80,6 +81,9 @@ export default {
   'Capture {m} blocks': '주변 {m}블록 담기',
   'Captured {when}. {done} of {total} chunks.': '담은 시점: {when}. 청크 {total}개 중 {done}개.',
   'Capturing…': '담는 중…',
+  'Change {n} of {total}': '변경 {n}/{total}',
+  Changed: '바뀜',
+  Changes: '변경 사항',
   'Check again': '다시 확인',
   'Checking the world…': '월드 확인 중…',
   'Checks only the blocks in this view.': '이 보기의 블록만 확인합니다.',
@@ -108,6 +112,7 @@ export default {
   'Color scheme': '색 구성',
   'Command palette': '명령 팔레트',
   Commands: '명령',
+  'Comparing…': '비교하는 중…',
   'Compass: E': '동',
   'Compass: N': '북',
   'Compass: S': '남',
@@ -252,6 +257,9 @@ export default {
   'Include surroundings': '주변 포함',
   'Install Litescape on the server to see what other players are building.':
     '다른 플레이어가 무엇을 짓는지 보려면 서버에 Litescape를 설치하세요.',
+  "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
+    '옮겨지고 크기도 바뀌어서 블록을 맞춰 볼 수 없습니다. 재료만 비교합니다.',
+  'It moved, so the two copies are lined up by their corner.': '옮겨져서 두 사본을 모서리 기준으로 맞춥니다.',
   'It needs WebGL 2 with floating-point render targets.': '부동소수점 렌더 타깃을 지원하는 WebGL 2가 필요해요.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     '휴대폰 브라우저에서 <b>{address}</b>이(가) 열립니다. 코드를 스캔한 사람은 접근을 끌 때까지 볼 수 있습니다.',
@@ -321,11 +329,14 @@ export default {
   'New note': '새 메모',
   'New portal': '새 포털',
   'New share requests': '새 공유 요청',
+  'Next change': '다음 변경',
   'Next layer mode': '다음 레이어 모드',
   'Next problem': '다음 문제',
   Night: '밤',
   'No area selection': '선택한 영역이 없어요',
+  'No blocks changed.': '바뀐 블록이 없습니다.',
   'No device has scanned the code yet.': '아직 코드를 스캔한 기기가 없습니다.',
+  'No earlier copy of this build': '이 건축물의 이전 사본이 없습니다',
   'No lit portals.': '켜진 포털이 없습니다.',
   'No matching files': '일치하는 파일 없음',
   'No matching materials': '일치하는 재료 없음',
@@ -381,6 +392,7 @@ export default {
   'Nothing was shared with you here on your last visit.': '마지막 방문 때 이곳에서 나에게 공유된 항목이 없었어요.',
   Notifications: '알림',
   'Notify me about': '알림 받을 항목',
+  'Now {block}': '지금: {block}',
   Off: '끄기',
   "Off: positions count from the build's corner, so the file doesn't say where it is.":
     '끔: 위치를 건축물 모서리부터 세므로 파일로는 어디에 있는지 알 수 없습니다.',
@@ -428,6 +440,7 @@ export default {
   'Other portal': '다른 포털',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     '끄면 Minecraft를 시작할 때마다 접근이 꺼집니다. 어느 쪽이든 다시 시작할 때마다 휴대폰에서 새 코드를 스캔합니다.',
+  'Outline the changes': '변경 사항 윤곽 표시',
   Overview: '개요',
   Overworld: '오버월드',
   Pack: '팩',
@@ -463,6 +476,7 @@ export default {
   'Positions are where the build is in the world.': '위치는 건축물이 월드에 있는 곳입니다.',
   Preferences: '환경설정',
   'Press Esc to show everything': 'Esc를 누르면 전부 표시돼요',
+  'Previous change': '이전 변경',
   'Previous problem': '이전 문제',
   'Problem {n} of {total}': '문제 {n} / {total}',
   Problems: '문제',
@@ -497,6 +511,7 @@ export default {
   'Remove surroundings': '주변 제거',
   'Remove {block}': '{block} 제거',
   'Remove {name}': '{name} 제거',
+  Removed: '제거됨',
   'Removed from Litematica': 'Litematica에서 제거됨',
   'Replace {block} with': '{block}을(를) 다음으로 바꾸기',
   'Replace {block} with…': '{block}을(를) 다음으로 바꾸기…',
@@ -602,6 +617,7 @@ export default {
   'Show problems only': '문제만 표시',
   'Show remaining blocks': '남은 블록 표시',
   'Show surroundings': '주변 표시',
+  'Show what changed': '바뀐 점 보기',
   Showing: '표시 중',
   'Showing only {name}': '{name}만 표시 중',
   'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
@@ -694,6 +710,7 @@ export default {
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     '이 브라우저에서는 셰이더 팩을 실행할 수 없어요. 부동소수점 렌더 타깃을 지원하는 WebGL 2가 필요해요.',
   "This browser can't show notifications.": '이 브라우저는 알림을 표시할 수 없어요.',
+  'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '이 농장은 틱마다 {ms} ms를 더합니다. 한 틱에 허용되는 50 ms의 {pct}%입니다.',
@@ -729,6 +746,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     '너무 커서 보낼 수 없습니다. 건축물의 더 작은 부분을 내보내세요.',
   'Too large: {n} blocks, the limit is {max}': '너무 커요: 블록 {n}개, 한도는 {max}개',
+  'Too many changes to outline one by one.': '변경이 너무 많아 하나씩 표시할 수 없습니다.',
   Top: '위',
   'Torches, doors and other attached blocks': '횃불, 문 등 다른 블록에 붙이는 블록',
   'Try again': '다시 시도',
@@ -763,12 +781,14 @@ export default {
   'View cube': '뷰 큐브',
   Views: '보기',
   'Visible to': '볼 수 있는 사람',
+  'Was {block}': '이전: {block}',
   Water: '물',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
     '물은 아래와 주변 블록을 놓은 뒤에 붓습니다. 건축물 위로 흐르지 않게 하기 위해서입니다.',
   Weather: '날씨',
   'Web page saved': '웹 페이지를 저장했습니다',
   'What builders should know about this block': '이 블록에 대해 건축하는 사람이 알아야 할 것',
+  'What changed': '바뀐 점',
   'What the designer wrote for builders.': '디자이너가 건축하는 사람을 위해 쓴 내용.',
   'Who can see it stays the same.': '공개 범위는 그대로예요.',
   'Working out the build order…': '건축 순서를 계산하는 중…',
@@ -835,6 +855,7 @@ export default {
   '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
     '블록 {n}개를 바꿨습니다. 이 창에만 보입니다. 게임, 서버, 파일에서는 아무것도 바뀌지 않았습니다.',
   '{n} boxes': '박스 {n}개',
+  '{n} changes': { other: '변경 {n}개' },
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     other: '청크 {n}개가 서버에 로드되지 않아 비어 보여요. 게임에서 그 근처로 가서 다시 담으세요.',
   },

@@ -27,6 +27,7 @@ export default {
   'Add a part': 'Добавить часть',
   'Add a player by name': 'Добавить игрока по нику',
   'Add another player': 'Добавить ещё игрока',
+  Added: 'Добавлено',
   'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.':
     'Добавляет её в Litematica в опубликованной позиции вместе с содержимым сундуков и воронок.',
   Afternoon: 'День',
@@ -81,6 +82,9 @@ export default {
   'Capture {m} blocks': 'Захватить радиус {m} бл.',
   'Captured {when}. {done} of {total} chunks.': 'Захвачено: {when}. Чанков: {done} из {total}.',
   'Capturing…': 'Захват…',
+  'Change {n} of {total}': 'Изменение {n} из {total}',
+  Changed: 'Изменено',
+  Changes: 'Изменения',
   'Check again': 'Проверить снова',
   'Checking the world…': 'Проверка мира…',
   'Checks only the blocks in this view.': 'Проверяет только блоки в этом виде.',
@@ -109,6 +113,7 @@ export default {
   'Color scheme': 'Цветовая схема',
   'Command palette': 'Палитра команд',
   Commands: 'Команды',
+  'Comparing…': 'Сравнение…',
   'Compass: E': 'В',
   'Compass: N': 'С',
   'Compass: S': 'Ю',
@@ -266,6 +271,10 @@ export default {
   'Include surroundings': 'Захватить окрестности',
   'Install Litescape on the server to see what other players are building.':
     'Установите Litescape на сервер, чтобы видеть, что строят другие игроки.',
+  "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
+    'Постройку переместили и изменили её размер, поэтому блоки нельзя сопоставить. Сравниваются только материалы.',
+  'It moved, so the two copies are lined up by their corner.':
+    'Постройку переместили, поэтому копии совмещены по углу.',
   'It needs WebGL 2 with floating-point render targets.':
     'Нужен WebGL 2 с поддержкой рендеринга в текстуры с плавающей точкой.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
@@ -337,11 +346,14 @@ export default {
   'New note': 'Новая заметка',
   'New portal': 'Новый портал',
   'New share requests': 'Новые запросы на публикацию',
+  'Next change': 'Следующее изменение',
   'Next layer mode': 'Следующий режим слоёв',
   'Next problem': 'Следующая ошибка',
   Night: 'Ночь',
   'No area selection': 'Область не выделена',
+  'No blocks changed.': 'Ни один блок не изменился.',
   'No device has scanned the code yet.': 'Код ещё не сканировало ни одно устройство.',
+  'No earlier copy of this build': 'Нет более ранней копии этой постройки',
   'No lit portals.': 'Нет зажжённых порталов.',
   'No matching files': 'Нет подходящих файлов',
   'No matching materials': 'Нет подходящих материалов',
@@ -397,6 +409,7 @@ export default {
   'Nothing was shared with you here on your last visit.': 'В ваш прошлый визит здесь с вами ничем не поделились.',
   Notifications: 'Уведомления',
   'Notify me about': 'Уведомлять о',
+  'Now {block}': 'Стало: {block}',
   Off: 'Выкл.',
   "Off: positions count from the build's corner, so the file doesn't say where it is.":
     'Выкл.: позиции отсчитываются от угла постройки, поэтому файл не выдаёт, где она находится.',
@@ -446,6 +459,7 @@ export default {
   'Other portal': 'Другой портал',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
     'Иначе доступ выключается при каждом запуске Minecraft. В любом случае после каждого перезапуска телефоны сканируют новый код.',
+  'Outline the changes': 'Обвести изменения',
   Overview: 'Обзор',
   Overworld: 'Верхний мир',
   Pack: 'Пак',
@@ -481,6 +495,7 @@ export default {
   'Positions are where the build is in the world.': 'Позиции показывают, где постройка стоит в мире.',
   Preferences: 'Параметры',
   'Press Esc to show everything': 'Нажмите Esc, чтобы показать всё',
+  'Previous change': 'Предыдущее изменение',
   'Previous problem': 'Предыдущая ошибка',
   'Problem {n} of {total}': 'Ошибка {n} из {total}',
   Problems: 'Ошибки',
@@ -515,6 +530,7 @@ export default {
   'Remove surroundings': 'Убрать окрестности',
   'Remove {block}': 'Убрать «{block}»',
   'Remove {name}': 'Убрать {name}',
+  Removed: 'Убрано',
   'Removed from Litematica': 'Убрано из Litematica',
   'Replace {block} with': 'Заменить {block} на',
   'Replace {block} with…': 'Заменить {block} на…',
@@ -626,6 +642,7 @@ export default {
   'Show problems only': 'Показать только ошибки',
   'Show remaining blocks': 'Показать оставшиеся блоки',
   'Show surroundings': 'Показ окрестностей',
+  'Show what changed': 'Показать, что изменилось',
   Showing: 'Показан',
   'Showing only {name}': 'Показано только: {name}',
   'Showing the first of {n}': 'Показана первая из {n}',
@@ -719,6 +736,8 @@ export default {
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'Этот браузер не может запускать шейдерпаки. Нужен WebGL 2 с поддержкой рендеринга в текстуры с плавающей точкой.',
   "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
+  'This build is different from the copy you opened before.':
+    'Эта постройка отличается от копии, которую вы открывали раньше.',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Эта ферма добавляет {ms} мс к каждому тику — {pct}% от 50 мс, которые может длиться тик.',
@@ -754,6 +773,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     'Слишком большой, чтобы отправить. Экспортируйте меньшую часть постройки.',
   'Too large: {n} blocks, the limit is {max}': 'Слишком много блоков: {n}, предел — {max}',
+  'Too many changes to outline one by one.': 'Слишком много изменений, чтобы обвести каждое.',
   Top: 'Сверху',
   'Torches, doors and other attached blocks': 'Факелы, двери и другие прикреплённые блоки',
   'Try again': 'Попробовать снова',
@@ -788,12 +808,14 @@ export default {
   'View cube': 'Куб вида',
   Views: 'Виды',
   'Visible to': 'Кому видно',
+  'Was {block}': 'Было: {block}',
   Water: 'Вода',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
     'Воду наливают, когда блоки под ней и вокруг уже стоят, чтобы она не растеклась по постройке.',
   Weather: 'Погода',
   'Web page saved': 'Веб-страница сохранена',
   'What builders should know about this block': 'Что строителям нужно знать об этом блоке',
+  'What changed': 'Что изменилось',
   'What the designer wrote for builders.': 'Что автор проекта написал для строителей.',
   'Who can see it stays the same.': 'Доступ не изменился.',
   'Working out the build order…': 'Вычисляется порядок постройки…',
@@ -865,6 +887,7 @@ export default {
   '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
     'Изменено блоков: {n}. Это видно только в этом окне: в игре, на сервере и в файле ничего не изменилось.',
   '{n} boxes': 'Областей: {n}',
+  '{n} changes': { few: '{n} изменения', many: '{n} изменений', one: '{n} изменение', other: '{n} изменения' },
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     few: '{n} чанка не были загружены на сервере, поэтому они пустые. Подойдите к ним в игре и захватите заново.',
     many: '{n} чанков не были загружены на сервере, поэтому они пустые. Подойдите к ним в игре и захватите заново.',
