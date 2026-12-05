@@ -168,7 +168,7 @@ final class WebServer {
 					}
 					case "/api/share" -> {
 						if (!post) throw new HttpError(405, "Use POST");
-						json(ex, 200, share(q.getOrDefault("id", ""), margin(q), q.get("at")));
+						json(ex, 200, share(q.getOrDefault("id", ""), margin(q), q.get("at"), swaps(q)));
 					}
 					case "/api/load" -> {
 						// Adds someone's shared schematic to this player's Litematica, at its shared position.
@@ -199,12 +199,7 @@ final class WebServer {
 						// A new schematic in Litematica's folder with the view's swaps; the placement's own file is left as it is.
 						if (!post) throw new HttpError(405, "Use POST");
 						if (!Schematics.LITEMATICA) throw new HttpError(409, "Saving a schematic needs Litematica");
-						List<net.minecraft.world.level.block.Block[]> swaps;
-						try {
-							swaps = Volume.swaps(q.getOrDefault("swaps", "[]"));
-						} catch (RuntimeException e) {
-							throw new HttpError(400, e.getMessage() == null ? "Bad swaps" : e.getMessage());
-						}
+						List<net.minecraft.world.level.block.Block[]> swaps = swaps(q);
 						String id = q.getOrDefault("id", ""), name = q.getOrDefault("name", "");
 						JsonObject out = new JsonObject();
 						out.addProperty("name", onClient(() -> {
@@ -826,8 +821,16 @@ final class WebServer {
 		localSubs = all;
 	}
 
-	/** at: "x,y,z" to move the placement's origin there first, or null to share it where it is. */
-	private static JsonObject share(String key, int margin, @Nullable String at) throws Exception {
+	private static List<net.minecraft.world.level.block.Block[]> swaps(Map<String, String> q) throws HttpError {
+		try {
+			return Volume.swaps(q.getOrDefault("swaps", "[]"));
+		} catch (RuntimeException e) {
+			throw new HttpError(400, e.getMessage() == null ? "Bad swaps" : e.getMessage());
+		}
+	}
+
+	/** at: "x,y,z" to move the placement's origin there first, or null to share it where it is. swaps: the view's, for the owner's update. */
+	private static JsonObject share(String key, int margin, @Nullable String at, List<net.minecraft.world.level.block.Block[]> swaps) throws Exception {
 		BlockPos origin = null;
 		if (at != null) {
 			String[] xyz = at.split(",");
@@ -849,9 +852,9 @@ final class WebServer {
 				if (p == null) return null;
 			}
 			try {
-				byte[] placement = Schematics.LITEMATICA ? Lit.placementBlob(key) : null;
+				byte[] placement = Schematics.LITEMATICA ? Lit.placementBlob(key, swaps) : null;
 				byte[] contents = Schematics.LITEMATICA
-					? GSON.toJson(dev.ga16.litweb.Contents.toJson(Lit.wants(key, mc.level.registryAccess()), mc.level.registryAccess())).getBytes(StandardCharsets.UTF_8)
+					? GSON.toJson(dev.ga16.litweb.Contents.toJson(Lit.wants(key, mc.level.registryAccess(), swaps), mc.level.registryAccess())).getBytes(StandardCharsets.UTF_8)
 					: new byte[0];
 				return new Object[] {p.name(), placementVolume(p), p.author(), placement == null ? new byte[0] : placement, contents};
 			} catch (IOException e) {
@@ -860,7 +863,7 @@ final class WebServer {
 		});
 		if (r == null) throw new HttpError(404, "That placement no longer exists");
 		if (r.length == 1) throw new HttpError(409, (String) r[0]);
-		byte[] vol = ((Volume) r[1]).encode(), placement = (byte[]) r[3], contents = (byte[]) r[4];
+		byte[] vol = ((Volume) r[1]).encode(swaps), placement = (byte[]) r[3], contents = (byte[]) r[4];
 		byte[] blob = java.util.Arrays.copyOf(vol, vol.length + contents.length + placement.length);
 		System.arraycopy(contents, 0, blob, vol.length, contents.length);
 		System.arraycopy(placement, 0, blob, vol.length + contents.length, placement.length);

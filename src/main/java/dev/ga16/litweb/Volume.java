@@ -366,11 +366,16 @@ public final class Volume {
 	}
 
 	public byte[] encode() {
+		return encode(List.of());
+	}
+
+	/** As encode, with `swaps` applied to the palette; the volume itself is left as it is. */
+	public byte[] encode(List<Block[]> swaps) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
 			for (int v : new int[] {x0, y0, z0, sx, sy, sz}) out.writeInt(v);
 			out.writeInt(palette.size());
-			for (BlockState s : palette) out.writeUTF(s == null ? "?" : BlockStateParser.serialize(s));
+			for (BlockState s : palette) out.writeUTF(s == null ? "?" : BlockStateParser.serialize(swap(s, swaps)));
 			for (short b : blocks) out.writeShort(b);
 		} catch (IOException e) {
 			throw new IllegalStateException(e);

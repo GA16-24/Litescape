@@ -756,6 +756,7 @@ export default {
   'Up to': 'ここまで',
   'Update copy': 'コピーを更新',
   'Update copy moves the placement here first.': '「コピーを更新」すると、先に配置をここへ移動します。',
+  'Update copy with these blocks': 'このブロックでコピーを更新',
   'Update shared copy': '共有コピーを更新',
   'Updated just now': 'たった今更新',
   'Updated schematics': '更新された設計図',
