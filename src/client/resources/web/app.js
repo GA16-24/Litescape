@@ -171,6 +171,7 @@ const S = {
   preset: 'top', // the side Blueprint looked from last
   here: [], // players the server says are in the shared view now, with where they stand
   hereSig: '', // who the Here now panel last listed
+  headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
 };
 
 const canvas = $('gl');
@@ -1295,6 +1296,9 @@ function syncHeads() {
       list.push({ ...a.me, at: me, name: a.player, you: true });
     for (const p of S.here) if (p.uuid !== a.me.uuid) list.push({ ...p, at: local(p.at) });
   }
+  const all = JSON.stringify(list);
+  if (all === S.headsSig) return; // nothing moved: no redraw
+  S.headsSig = all;
   heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
   needsRender = true;
   const sig = list.map((p) => `${p.uuid}:${p.name}`).join();
@@ -1460,6 +1464,7 @@ function onState() {
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
   S.viewing = viewServer();
+  syncHeads(); // your own head moves with each state, not on the players timer
   if (S.access) {
     const sh = findShared(S.access.id);
     if (!sh || (sh.access === S.access.access && JSON.stringify(sh.players) === JSON.stringify(S.access.players)))
@@ -1562,6 +1567,9 @@ function clearScene() {
   clearFarmMarks();
   cursor.visible = false;
   walkBox.visible = false;
+  S.here = [];
+  S.headsSig = '';
+  heads.set([], 0);
   needsRender = true;
 }
 
@@ -3519,7 +3527,7 @@ function hereHtml(sh) {
     const label = t('Show others where I am in this build');
     const off = !a.terrain.positions && !sh.showMe;
     h += `<div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" data-where="${esc(sh.id)}" aria-checked="${!!sh.showMe}" aria-label="${label}" ${off || S.busy.has(`where:${sh.id}`) ? 'disabled' : ''}></button></div>
-      <p class="updated" style="margin:0 0 12px">${off ? t("This server doesn't let you show where you are.") : t("Everyone who can see this build sees your head while you're inside it. Off by default.")}</p>`;
+      <p class="updated" style="margin:0 0 12px">${!a.terrain.positions ? t("This server doesn't let you show where you are.") : t("Everyone who can see this build sees your head while you're inside it. Off by default.")}</p>`;
   }
   return `${h}</section>`;
 }

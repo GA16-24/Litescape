@@ -217,7 +217,7 @@ final class WebServer {
 					}
 					case "/api/players" -> {
 						JsonObject out = new JsonObject();
-						out.add("players", JsonParser.parseString(new String(await(Bridge.request("players", q.getOrDefault("id", ""), new byte[0])), StandardCharsets.UTF_8)));
+						out.add("players", JsonParser.parseString(players(q.getOrDefault("id", ""))));
 						json(ex, 200, out);
 					}
 					case "/api/where" -> {
@@ -853,6 +853,21 @@ final class WebServer {
 
 	private static <T> T onClient(Supplier<T> task) throws Exception {
 		return mc.submit(task).get(30, TimeUnit.SECONDS);
+	}
+
+	private static String playersId = "";
+	private static long playersAt;
+	private static String playersJson = "[]";
+
+	/** One answer per share for 600 ms, so every window and the phone share it instead of tripping the server's limit. */
+	private static synchronized String players(String id) throws Exception {
+		long now = System.currentTimeMillis();
+		if (!id.equals(playersId) || now - playersAt >= 600) {
+			playersJson = new String(await(Bridge.request("players", id, new byte[0])), StandardCharsets.UTF_8);
+			playersId = id;
+			playersAt = now;
+		}
+		return playersJson;
 	}
 
 	private static byte[] await(java.util.concurrent.CompletableFuture<byte[]> f) throws Exception {

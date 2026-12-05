@@ -393,7 +393,7 @@ public final class LitWeb implements ModInitializer {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
 				Shared s = require(player, a.get("id").getAsString());
 				boolean on = a.get("on").getAsBoolean();
-				if (on && !allowed(player, "player-positions")) throw new IOException("This server doesn't let you show where you are");
+				if (on && !allowed(player, "player-positions")) throw new IOException("This server doesn't let you show where you are.");
 				s.positions.remove(player.getStringUUID());
 				if (on) s.positions.add(player.getStringUUID());
 				saveIndexAndBroadcast(server);
@@ -543,6 +543,9 @@ public final class LitWeb implements ModInitializer {
 		s.origin = new int[] {v.x0, v.y0, v.z0};
 		s.size = new int[] {v.sx, v.sy, v.sz};
 		s.hash = v.hash();
+		int[] was = keep == null ? null : boxOf(keep), now = boxOf(s);
+		// Players turned it on for the box they saw; one that moves, grows or changes dimension starts with nobody shown.
+		if (was != null && (!keep.dim.equals(s.dim) || now[0] < was[0] || now[1] < was[1] || now[2] < was[2] || now[3] > was[3] || now[4] > was[4] || now[5] > was[5])) s.positions = new ArrayList<>();
 		// Old clients send no margin; they get no surroundings rather than stale ones from before a move.
 		int margin = meta.has("margin") ? meta.get("margin").getAsInt() : 0;
 		if (old != null && old.margin > 0 && margin == old.margin && !allowed(player, "terrain-capture")) {

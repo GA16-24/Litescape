@@ -454,7 +454,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				}
 				check(contrib != null && contrib.size() == 1, "one contributor " + contrib);
 				check(contrib.entrySet().iterator().next().getValue().getAsJsonObject().get("placed").getAsInt() == 1, "only the matching block counts " + contrib);
-				builders(ctx, sp.getServer(), shared);
+				builders(ctx, sp.getServer(), shared, placement);
 
 				saveTextures(ctx);
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
@@ -1432,7 +1432,7 @@ public class EndToEndTest implements FabricClientGameTest {
 	 * Where the builders are (LitWeb.players): the host shows themselves in the share, and Alice, a second player on the
 	 * server whose client a FakePlayer stands in for, asks where they are. Leaves the share private and the host where they stood.
 	 */
-	private static void builders(ClientGameTestContext ctx, TestServerContext s, String shared) {
+	private static void builders(ClientGameTestContext ctx, TestServerContext s, String shared, String placement) {
 		String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
 		java.util.function.Supplier<String> seen = () -> s.computeOnServer(server -> {
 			var viewer = net.fabricmc.fabric.api.entity.FakePlayer.get(server.overworld(), new com.mojang.authlib.GameProfile(java.util.UUID.fromString(alice), "Alice_Mines"));
@@ -1473,6 +1473,14 @@ public class EndToEndTest implements FabricClientGameTest {
 		s.runCommand("effect clear @a");
 		ctx.waitTicks(2);
 		check(seen.get().contains("\"name\""), "visible again: " + seen.get());
+		String margin = "&margin=" + st.getAsJsonArray("shared").get(0).getAsJsonObject().get("margin").getAsInt();
+		call(ctx, "POST", "/api/share?id=" + placement + margin);
+		check(seen.get().contains("\"name\""), "Update copy in place keeps it on: " + seen.get());
+		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=32,-63,1"); // the host still stands inside the moved box
+		check(seen.get().equals("[]"), "a share that moves starts with nobody shown: " + seen.get());
+		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=31,-63,1");
+		call(ctx, "POST", "/api/where?id=" + shared + "&on=true");
+		check(seen.get().contains("\"name\""), "on again: " + seen.get());
 		call(ctx, "POST", "/api/where?id=" + shared + "&on=false");
 		check(seen.get().equals("[]"), "off again: " + seen.get());
 		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"private\",\"players\":{}}");

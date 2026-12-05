@@ -107,12 +107,14 @@ export class Heads {
 
   /** players: [{ uuid, name, you, at: [x, y, z] of the eyes in view coordinates, yaw, pitch }] in degrees, as the game has them. */
   set(players, now, color) {
+    players = players.slice(0, MAX);
     const old = new Map(this.list.map((h) => [h.uuid, h]));
+    const stay = new Set(players.map((p) => p.uuid));
+    for (const h of old.values()) if (!stay.has(h.uuid)) this.free.push(h.row); // before newcomers take rows
     this.list = [];
-    for (const p of players.slice(0, MAX)) {
+    for (const p of players) {
       const to = { at: p.at, yaw: p.yaw, pitch: p.pitch };
       let h = old.get(p.uuid);
-      old.delete(p.uuid);
       if (!h) {
         h = { uuid: p.uuid, row: this.free.shift(), from: to };
         this.paint(h, color(p.uuid));
@@ -127,7 +129,6 @@ export class Heads {
       Object.assign(h, { name: p.name, you: !!p.you, to, t0: now });
       this.list.push(h);
     }
-    for (const h of old.values()) this.free.push(h.row);
     this.head.count = this.hat.count = this.list.length;
     this.list.forEach((h, i) => {
       this.rows.array[i] = h.row;
