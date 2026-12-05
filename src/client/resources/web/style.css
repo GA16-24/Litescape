@@ -1289,6 +1289,7 @@ a.ready.portal:focus-visible {
 
 .mat-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 8px;
 }
@@ -1310,6 +1311,9 @@ a.ready.portal:focus-visible {
   font: inherit;
   outline: none;
   min-width: 0;
+}
+.mat-tools .mat-filter {
+  flex: 1 1 140px;
 }
 .at-row {
   display: flex;
