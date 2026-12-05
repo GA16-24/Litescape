@@ -95,7 +95,7 @@ function region(b, p, states) {
   const entries = compounds(b, palette.at).map(([q, e], i) => {
     const t = tags(b, q);
     const id = t.has('id') ? 'id' : 'Name';
-    const props = t.has('properties') ? 'properties' : 'Properties';
+    const props = id === 'id' ? 'properties' : 'Properties';
     const read = (v) => (v?.type === 8 ? b.toString('utf8', v.at + 2, v.end) : null);
     const have = Object.create(null);
     if (t.get(props)?.type === 10) for (const [k, v] of tags(b, t.get(props).at)) have[k] = read(v);

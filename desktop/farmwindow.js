@@ -163,7 +163,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
     if (!/\.litematic$/i.test(file.path))
       return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
-    if (String(file.modified) !== q.get('modified'))
+    // Stat again: the listing is cached, and the page's palette indices only fit the version it opened.
+    if (String(fs.statSync(file.path, { throwIfNoEntry: false })?.mtimeMs) !== q.get('modified'))
       return json({ error: 'This file changed since you opened it' }, 409);
     const known = table();
     // A table from before block entity types were saved would drop every swapped block's items and text.
