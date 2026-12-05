@@ -3713,6 +3713,8 @@ const stateParts = (s) => [
 
 function clearChanges() {
   S.changes = null;
+  changeLines.geometry.dispose();
+  changeLines.geometry = new THREE.BufferGeometry();
   changeLines.visible = false;
   changeBox.visible = false;
   needsRender = true;
@@ -3733,7 +3735,7 @@ async function showChanges() {
   c.busy = false;
   drawChanges();
   renderInspector();
-  ($('change-next') || $('changes-show'))?.focus();
+  ($('change-next') || $('changes-show') || $('changes'))?.focus();
 }
 
 /** One outline per changed block, colored by kind, in one draw call. */
@@ -3743,7 +3745,7 @@ function drawChanges() {
   changeLines.visible = !!(c?.on && x?.at?.length);
   needsRender = true;
   syncChangeBox();
-  if (!x?.at) return;
+  if (!changeLines.visible) return;
   const [ox, oy, oz] = S.data.origin;
   const edge = cursor.geometry.attributes.position.array;
   const colors = CHANGE_KINDS.map((k) => new THREE.Color(cssVar(k.color)));
@@ -3807,7 +3809,7 @@ function changesHtml() {
   if (S.desc?.type !== 'shared' || !S.data?.changed || EXPORT) return '';
   const c = S.changes?.key === keyOf(S.desc) ? S.changes : null;
   const x = c?.data;
-  let h = `<section class="panel" id="changes"><div class="panel-head"><h3>${t('What changed')}</h3>${c?.busy ? `<span class="row-meta">${t('Comparing…')}</span>` : ''}</div>`;
+  let h = `<section class="panel" id="changes" tabindex="-1"><div class="panel-head"><h3>${t('What changed')}</h3>${c?.busy ? `<span class="row-meta">${t('Comparing…')}</span>` : ''}</div>`;
   const p = (text, role = '') => `<p class="updated" ${role} style="margin:0 0 10px">${text}</p>`;
   if (!x)
     return `${h}${p(t('This build is different from the copy you opened before.'))}${c?.err ? p(esc(c.err), 'role="alert"') : ''}<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="changes-show" data-changes ${c?.busy ? 'disabled' : ''}>${ICON.eye}${t('Show what changed')}</button></div></section>`;

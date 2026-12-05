@@ -48,6 +48,10 @@ public final class Changes {
 		int x0 = Math.min(was.x0 + dx, now.x0), y0 = Math.min(was.y0 + dy, now.y0), z0 = Math.min(was.z0 + dz, now.z0);
 		int x1 = Math.max(was.x0 + dx + was.sx, now.x0 + now.sx), y1 = Math.max(was.y0 + dy + was.sy, now.y0 + now.sy);
 		int z1 = Math.max(was.z0 + dz + was.sz, now.z0 + now.sz);
+		if ((long) (x1 - x0) * (y1 - y0) * (z1 - z0) > Volume.MAX_VOLUME) { // say a flat floor became a tall tower: too much air to walk
+			out.addProperty("apart", true);
+			return out;
+		}
 		JsonArray states = new JsonArray(), at = new JsonArray(), from = new JsonArray(), to = new JsonArray();
 		Map<BlockState, Integer> index = new HashMap<>();
 		states.add("minecraft:air");

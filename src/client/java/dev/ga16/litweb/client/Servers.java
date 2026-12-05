@@ -147,18 +147,24 @@ final class Servers {
 			String u = UUID.fromString(id).toString();
 			Path bin = dir.resolve(u + ".bin"), dimFile = dir.resolve(u + ".dim");
 			Files.createDirectories(dir);
-			if (Files.exists(bin)) {
-				String oldDim = Files.exists(dimFile) ? Files.readString(dimFile) : dim; // copies from before this kept no dimension
-				if (!oldDim.equals(dim) || !same(Files.readAllBytes(bin), blob, v)) {
-					Files.move(bin, dir.resolve(u + ".prev.bin"), StandardCopyOption.REPLACE_EXISTING);
-					Files.writeString(dir.resolve(u + ".prev.dim"), oldDim);
+			synchronized (COPIES) { // two windows loading the same update must not rotate twice and lose the earlier copy
+				if (Files.exists(bin)) {
+					String oldDim = readOr(dimFile, dim); // copies from before this kept no dimension
+					if (!oldDim.equals(dim) || !same(Files.readAllBytes(bin), blob, v)) {
+						Files.move(bin, dir.resolve(u + ".prev.bin"), StandardCopyOption.REPLACE_EXISTING);
+						Files.writeString(dir.resolve(u + ".prev.dim"), oldDim);
+					}
 				}
+				Files.write(bin, blob);
+				Files.writeString(dimFile, dim);
 			}
-			Files.write(bin, blob);
-			Files.writeString(dimFile, dim);
 		} catch (IOException | IllegalArgumentException e) {
 			LitWeb.LOG.warn("Could not save a copy of shared schematic {}", id, e);
 		}
+	}
+
+	private static String readOr(Path f, String fallback) throws IOException {
+		return Files.exists(f) ? Files.readString(f) : fallback;
 	}
 
 	private static boolean same(byte[] old, byte[] blob, Volume v) {
@@ -171,6 +177,8 @@ final class Servers {
 		}
 	}
 
+	private static final Object COPIES = new Object();
+
 	record Versions(Volume was, String wasDim, Volume now, String nowDim) {}
 
 	/** The copy opened before the current one and the current one, or null when there's no earlier copy. */
@@ -178,9 +186,11 @@ final class Servers {
 		Path dir = blobDir(key);
 		String u = UUID.fromString(id).toString();
 		Path was = dir.resolve(u + ".prev.bin"), now = dir.resolve(u + ".bin");
-		if (!Files.exists(was) || !Files.exists(now)) return null;
-		return new Versions(Volume.decode(Files.readAllBytes(was)), Files.readString(dir.resolve(u + ".prev.dim")), Volume.decode(Files.readAllBytes(now)),
-			Files.readString(dir.resolve(u + ".dim")));
+		synchronized (COPIES) {
+			if (!Files.exists(was) || !Files.exists(now)) return null;
+			String nowDim = readOr(dir.resolve(u + ".dim"), "");
+			return new Versions(Volume.decode(Files.readAllBytes(was)), readOr(dir.resolve(u + ".prev.dim"), nowDim), Volume.decode(Files.readAllBytes(now)), nowDim);
+		}
 	}
 
 	static boolean hasPrevious(String key, String id) {

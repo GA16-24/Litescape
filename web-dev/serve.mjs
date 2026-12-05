@@ -396,7 +396,7 @@ createServer(async (req, res) => {
       } else if (event === 'update') sorterUpdated = Date.now();
       else if (event === 'change') bobChanged = !bobChanged;
       else if (event === 'walkers') walkers = !walkers;
-      else if (event === 'changes') earlier = earlier ? '' : url.searchParams.get('kind') || 'in place';
+      else if (event === 'changes') earlier = url.searchParams.get('kind') || (earlier ? '' : 'in place');
       else if (event === 'done' || event === 'dip') progress = event;
       else return send(400, { error: `Unknown event ${event}` });
       return send(200, { event });

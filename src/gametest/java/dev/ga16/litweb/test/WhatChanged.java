@@ -56,6 +56,7 @@ final class WhatChanged {
 		check(Changes.between(was, row(100, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState()), true)
 			.has("apart"), "resized and moved away: only the materials compare");
 		check(Changes.between(was, wider, false).has("apart"), "resized in another dimension: only the materials compare");
+		check(Changes.between(new Volume(0, 0, 0, 4097, 1, 1), new Volume(0, 0, 0, 1, 4097, 1), true).has("apart"), "a joint box too big to walk compares only the materials");
 	}
 
 	/** One row of blocks along x from (x0, 0, 0). */
