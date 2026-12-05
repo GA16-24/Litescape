@@ -1,7 +1,7 @@
 // node --test web-dev/walk.test.mjs — the problem walk's order, and how Next and Previous follow live status.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { built, problems, stepFrom } from '../src/client/resources/web/walk.js';
+import { built, contentsLines, problems, stepFrom } from '../src/client/resources/web/walk.js';
 
 const [sx, sy, sz] = [4, 3, 4];
 const at = (x, y, z) => (y * sz + z) * sx + x;
@@ -82,4 +82,29 @@ test('an accepted substitute counts as built and is no problem to walk to', () =
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].filter(built), [1, 7]);
   const st = vol({ '1,0,1': 7, '2,0,1': 3 });
   assert.deepEqual([...problems(st)], [at(2, 0, 1)]);
+});
+
+test('wrong contents are a problem the walk visits', () => {
+  assert.deepEqual([...problems(vol({ '1,0,0': 8, '2,0,0': 1 }))], [at(1, 0, 0)]);
+  assert.equal(built(8), false);
+});
+
+test("a container's card says what is missing and what is extra, by item and count", () => {
+  const t = (k, v) => k.replace(/\{(\w+)\}/g, (_, x) => v[x]);
+  const rows = [
+    [0, 23, 'Redstone Dust', 'minecraft:item/redstone', 'minecraft:redstone'],
+    [2, -1, 'AAA', 'minecraft:item/stick', 'minecraft:stick'],
+    [-1, 12, 'Bread', 'minecraft:item/bread', 'minecraft:bread'],
+    [-1, -3, 'Dirt', 'minecraft:block/dirt', 'minecraft:dirt'],
+    [4, 1],
+    [5, -1],
+  ];
+  assert.deepEqual(contentsLines(rows, t), [
+    'Missing 23 Redstone Dust in slot 1',
+    'Extra 1 AAA in slot 3',
+    'Missing 12 Bread',
+    'Extra 3 Dirt',
+    'Lock slot 5',
+    'Unlock slot 6',
+  ]);
 });

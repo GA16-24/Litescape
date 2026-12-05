@@ -112,6 +112,12 @@ export default {
   'Connected to Minecraft': 'Minecraft に接続済み',
   'Connecting…': '接続中…',
   'Containers to keep full': '満タンに保つコンテナ',
+  'Contents not checked here. Share the build to have the server check them.':
+    'ここでは中身を確認できません。建築を共有すると、サーバーが確認します。',
+  'Contents not checked. Update the shared copy to check them.':
+    '中身を確認できません。共有コピーを更新すると確認できます。',
+  "Contents not checked: this server's Litescape is older.":
+    '中身を確認できません：このサーバーの Litescape が古いです。',
   Contributors: '貢献者',
   Copied: 'コピーしました',
   'Copied material list': '資材リストをコピーしました',
@@ -180,6 +186,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     'この建築を見られる人全員に、あなたが中にいる間あなたの頭が表示されます。初期設定はオフです。',
   'Export as web page': 'Webページとしてエクスポート',
+  'Extra {n} {item}': '{item} が {n} 個多い',
+  'Extra {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個多い',
   Faded: '薄く表示',
   'Farm test': '装置テスト',
   'Filter {n} files': '{n}個のファイルを絞り込み',
@@ -226,7 +234,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     '<a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a> に同意します',
   'In containers': 'コンテナの中身',
-  'In containers, not checked': 'コンテナの中身（未確認）',
   'In the Nether': 'ネザーでは',
   'In the Overworld': 'オーバーワールドでは',
   'In the file': 'ファイルの中身',
@@ -271,6 +278,7 @@ export default {
   'Loaded in Litematica': 'Litematica に読み込みました',
   'Loading textures…': 'テクスチャを読み込み中…',
   'Loading…': '読み込み中…',
+  'Lock slot {slot}': 'スロット {slot} をロック',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
   'Mark blocks mobs can spawn on': 'モブがスポーンできるブロックを表示',
@@ -281,6 +289,8 @@ export default {
   'Merge with your other shares?': 'ほかの共有と統合しますか？',
   Midnight: '真夜中',
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
+  'Missing {n} {item}': '{item} が {n} 個足りない',
+  'Missing {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個足りない',
   'Missing-block ghosts': '未設置ブロックのゴースト',
   'Mob spawning': 'モブのスポーン',
   Modified: '変更あり',
@@ -385,6 +395,8 @@ export default {
   'Open file…': 'ファイルを開く…',
   'Open folder': 'フォルダーを開く',
   'Open in new window': '新しいウインドウで開く',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    '中身はゲーム内で開いて確認してください。このサーバーは、範囲の読み取りを許可したプレイヤーにだけ違いを表示します。',
   'Open it under Shared on this server to see them.': '「このサーバーで共有中」から開くと確認できます。',
   'Open shader settings': 'シェーダー設定を開く',
   'Operators can always see shared schematics.': 'オペレーターは共有された設計図をいつでも閲覧できます。',
@@ -706,6 +718,7 @@ export default {
   'Unknown block in a swap': '置き換えに不明なブロックがあります',
   'Unknown blocks': '不明なブロック',
   'Unknown shader pack': '不明なシェーダーパック',
+  'Unlock slot {slot}': 'スロット {slot} のロックを解除',
   Untitled: '無題',
   'Up to': 'ここまで',
   'Update copy': 'コピーを更新',
@@ -733,6 +746,7 @@ export default {
   'World coordinates': 'ワールド座標',
   'World spawn': 'ワールドスポーン',
   'Wrong block': 'ブロック違い',
+  'Wrong contents': '中身が違う',
   'Wrong orientation or state': '向きや状態が違う',
   'Wrong redstone setting': 'レッドストーンの設定が違う',
   'Y levels': 'Y座標',

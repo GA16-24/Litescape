@@ -111,6 +111,12 @@ export default {
   'Connected to Minecraft': 'Mit Minecraft verbunden',
   'Connecting…': 'Verbindung wird hergestellt…',
   'Containers to keep full': 'Behälter, die voll bleiben',
+  'Contents not checked here. Share the build to have the server check them.':
+    'Inhalt hier nicht geprüft. Teile den Bau, damit der Server ihn prüft.',
+  'Contents not checked. Update the shared copy to check them.':
+    'Inhalt nicht geprüft. Aktualisiere die geteilte Kopie, um ihn zu prüfen.',
+  "Contents not checked: this server's Litescape is older.":
+    'Inhalt nicht geprüft: Litescape auf diesem Server ist älter.',
   Contributors: 'Mitwirkende',
   Copied: 'Kopiert',
   'Copied material list': 'Materialliste kopiert',
@@ -181,6 +187,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     'Alle, die diesen Bau sehen können, sehen deinen Kopf, solange du darin bist. Standardmäßig aus.',
   'Export as web page': 'Als Webseite exportieren',
+  'Extra {n} {item}': '{n} {item} zu viel',
+  'Extra {n} {item} in slot {slot}': '{n} {item} zu viel in Slot {slot}',
   Faded: 'Verblasst',
   'Farm test': 'Farmtest',
   'Filter {n} files': { one: '{n} Datei filtern', other: '{n} Dateien filtern' },
@@ -227,7 +235,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'Ich stimme der <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft-EULA</a> zu',
   'In containers': 'In Behältern',
-  'In containers, not checked': 'In Behältern, nicht geprüft',
   'In the Nether': 'Im Nether',
   'In the Overworld': 'In der Oberwelt',
   'In the file': 'In der Datei',
@@ -273,6 +280,7 @@ export default {
   'Loaded in Litematica': 'In Litematica geladen',
   'Loading textures…': 'Texturen werden geladen…',
   'Loading…': 'Wird geladen…',
+  'Lock slot {slot}': 'Slot {slot} sperren',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Erstellt mit <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Blöcke markieren, auf denen Mobs spawnen können',
@@ -283,6 +291,8 @@ export default {
   'Merge with your other shares?': 'Mit deinen anderen Freigaben zusammenführen?',
   Midnight: 'Mitternacht',
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
+  'Missing {n} {item}': '{n} {item} fehlen',
+  'Missing {n} {item} in slot {slot}': '{n} {item} fehlen in Slot {slot}',
   'Missing-block ghosts': 'Geisterblöcke',
   'Mob spawning': 'Mob-Spawns',
   Modified: 'Geändert',
@@ -389,6 +399,8 @@ export default {
   'Open file…': 'Datei öffnen…',
   'Open folder': 'Ordner öffnen',
   'Open in new window': 'In neuem Fenster öffnen',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    'Öffne ihn im Spiel, um zu sehen, was er enthält. Dieser Server zeigt den Unterschied nur Spielern, die Bereiche lesen dürfen.',
   'Open it under Shared on this server to see them.': 'Öffne sie unter „Auf diesem Server geteilt“, um sie zu sehen.',
   'Open shader settings': 'Shader-Einstellungen öffnen',
   'Operators can always see shared schematics.': 'Operatoren können geteilte Schematics immer sehen.',
@@ -714,6 +726,7 @@ export default {
   'Unknown block in a swap': 'Unbekannter Block in einer Ersetzung',
   'Unknown blocks': 'Unbekannte Blöcke',
   'Unknown shader pack': 'Unbekanntes Shaderpack',
+  'Unlock slot {slot}': 'Slot {slot} entsperren',
   Untitled: 'Ohne Namen',
   'Up to': 'Bis',
   'Update copy': 'Kopie aktualisieren',
@@ -741,6 +754,7 @@ export default {
   'World coordinates': 'Weltkoordinaten',
   'World spawn': 'Weltspawn',
   'Wrong block': 'Falscher Block',
+  'Wrong contents': 'Falscher Inhalt',
   'Wrong orientation or state': 'Falsche Ausrichtung oder falscher Zustand',
   'Wrong redstone setting': 'Falsche Redstone-Einstellung',
   'Y levels': 'Y-Bereich',

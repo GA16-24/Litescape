@@ -119,6 +119,8 @@ public final class LitWeb implements ModInitializer {
 
 	private final Map<String, Shared> shared = new LinkedHashMap<>();
 	private final Map<String, Volume> loaded = new HashMap<>();
+	/** What each share's containers should hold, from <id>.contents.json; absent for shares uploaded before contents were checked. */
+	private final Map<String, java.util.Optional<List<Contents.Want>>> wants = new HashMap<>();
 	private final Map<UUID, ByteArrayOutputStream> uploads = new HashMap<>();
 	private final Map<UUID, Long> lastStatus = new HashMap<>();
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
@@ -312,7 +314,7 @@ public final class LitWeb implements ModInitializer {
 				Shared s = require(player, req.arg());
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
-				// data: empty from old clients, {1} asks for SUBSTITUTED, and anything after that is the viewer's swaps as JSON.
+				// data: empty from old clients, then the protocol version (1 knows SUBSTITUTED, 2 also WRONG_CONTENTS), then the viewer's swaps as JSON.
 				byte[] d = req.data();
 				List<Block[]> swaps;
 				try {
@@ -320,7 +322,9 @@ public final class LitWeb implements ModInitializer {
 				} catch (RuntimeException e) {
 					throw new IOException(e.getMessage() == null ? "Bad swaps" : e.getMessage());
 				}
-				send(player, req.req(), "", status(volume(s), level, s.substitutes, d.length > 0, swaps));
+				// What is in real containers goes only to those who may read any region; alone in their own world, the host may.
+				boolean detail = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
+				send(player, req.req(), "", status(volume(s), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
 			}
 			case "upload" -> upload(server, player, req);
 			case "access" -> {
@@ -456,9 +460,21 @@ public final class LitWeb implements ModInitializer {
 		byte[] all = buf.toByteArray();
 		// The last `placement` bytes are the Litematica placement, which only clients read; old clients send none.
 		int placementLen = meta.has("placement") ? meta.get("placement").getAsInt() : 0;
-		if (placementLen < 0 || placementLen >= all.length) throw new IOException("Bad upload");
-		byte[] data = Arrays.copyOf(all, all.length - placementLen);
+		// Before it, the `contents` bytes say what its containers should hold, in world coordinates; old clients send none.
+		int contentsLen = meta.has("contents") ? meta.get("contents").getAsInt() : -1;
+		if (placementLen < 0 || placementLen >= all.length || contentsLen > all.length - placementLen) throw new IOException("Bad upload");
+		byte[] data = Arrays.copyOf(all, all.length - placementLen - Math.max(0, contentsLen));
 		Volume v = Volume.decode(data); // validates before anything touches disk
+		List<Contents.Want> filled = null;
+		if (contentsLen >= 0) {
+			try {
+				String json = new String(all, data.length, contentsLen, StandardCharsets.UTF_8);
+				filled = new ArrayList<>(Contents.fromJson(GSON.fromJson(json, com.google.gson.JsonArray.class), server.registryAccess(), v.blocks.length));
+			} catch (RuntimeException e) {
+				throw new IOException("Bad upload");
+			}
+		}
+		int[] upBox = {v.x0, v.y0, v.z0, v.x0 + v.sx - 1, v.y0 + v.sy - 1, v.z0 + v.sz - 1};
 		String owner = player.getStringUUID();
 		String id = UUID.nameUUIDFromBytes((owner + ":" + meta.get("key").getAsString()).getBytes(StandardCharsets.UTF_8)).toString();
 		Shared s = new Shared();
@@ -518,6 +534,9 @@ public final class LitWeb implements ModInitializer {
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
 			for (Shared o : over) pieces.add(volume(o));
+			if (filled != null) for (Shared o : over) { // the new upload wins where they overlap, as with its blocks
+				for (Contents.Want w : wants(o).orElse(List.of())) if (!inside(upBox, w.pos())) filled.add(w);
+			}
 			pieces.add(v); // the new upload wins where they disagree
 			Volume merged;
 			try {
@@ -575,10 +594,14 @@ public final class LitWeb implements ModInitializer {
 		Path placement = dir.resolve(id + ".litematic");
 		// A placement that covers only part of a merged share would load only that part in Litematica.
 		s.placement = placementLen > 0 && whole;
-		if (s.placement) Files.write(placement, Arrays.copyOfRange(all, data.length, all.length));
+		if (s.placement) Files.write(placement, Arrays.copyOfRange(all, all.length - placementLen, all.length));
 		else Files.deleteIfExists(placement);
+		Path contents = dir.resolve(id + ".contents.json");
+		if (filled != null) Files.writeString(contents, GSON.toJson(Contents.toJson(filled, server.registryAccess())));
+		else Files.deleteIfExists(contents);
 		shared.put(id, s);
 		loaded.put(id, v);
+		wants.put(id, java.util.Optional.ofNullable(filled));
 		if (!gone.isEmpty()) {
 			for (String g : gone) forget(g);
 			for (Shared o : shared.values()) { // parts connected to a folded share now point at the merged one
@@ -596,12 +619,14 @@ public final class LitWeb implements ModInitializer {
 	private void forget(String id) throws IOException {
 		shared.remove(id);
 		loaded.remove(id);
+		wants.remove(id);
 		credited.remove(id);
 		creditedDirty.remove(id);
 		Files.deleteIfExists(dir.resolve(id + ".bin"));
 		Files.deleteIfExists(dir.resolve(id + ".credited"));
 		Files.deleteIfExists(dir.resolve(id + ".terrain.bin"));
 		Files.deleteIfExists(dir.resolve(id + ".litematic"));
+		Files.deleteIfExists(dir.resolve(id + ".contents.json"));
 	}
 
 	private static int[] boxOf(Shared s) {
@@ -802,22 +827,43 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	/**
-	 * knowsSubstituted: the client asked for SUBSTITUTED; older ones get OK there instead. With swaps (null: none sent)
-	 * the reply starts with -1, so the client can tell an older server, which ignores them, by its first count.
+	 * version 1: the client knows SUBSTITUTED (older ones get OK there); 2: also WRONG_CONTENTS, with JSON after the statuses ({"c":
+	 * index -> Contents.json differences} or {"off": "share"}). With swaps (null: none sent) the counts start with -1 for older servers.
 	 */
-	static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, boolean knowsSubstituted, @org.jspecify.annotations.Nullable List<Block[]> swaps) {
+	public static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, int version, @org.jspecify.annotations.Nullable List<Block[]> swaps,
+		@org.jspecify.annotations.Nullable List<Contents.Want> wants, boolean detail) {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs), swaps == null ? List.of() : swaps);
-		if (!knowsSubstituted) for (int i = 0; i < st.length; i++) if (st[i] == Volume.SUBSTITUTED) st[i] = Volume.OK;
-		// The reply keeps the seven counts older clients read; a new client counts SUBSTITUTED itself from st.
-		counts[Volume.OK] += counts[Volume.SUBSTITUTED];
+		JsonObject more = new JsonObject();
+		if (version < 2) wants = List.of();
+		if (wants != null) more.add("c", Contents.json(Contents.check(v, st, counts, wants, level), detail, level.registryAccess()));
+		else more.addProperty("off", "share");
+		if (version < 1) for (int i = 0; i < st.length; i++) if (st[i] == Volume.SUBSTITUTED) st[i] = Volume.OK;
+		// The reply keeps the seven counts older clients read; a new client counts SUBSTITUTED and WRONG_CONTENTS itself from st.
+		counts[Volume.OK] += counts[Volume.SUBSTITUTED] + counts[Volume.WRONG_CONTENTS];
 		int[] sent = Arrays.copyOf(counts, Volume.SUBSTITUTED);
 		if (swaps != null) {
 			sent = new int[Volume.SUBSTITUTED + 1];
 			sent[0] = -1;
 			System.arraycopy(counts, 0, sent, 1, Volume.SUBSTITUTED);
 		}
-		return encodeStatus(sent, st);
+		return encodeStatus(sent, st, version >= 2 ? more : null);
+	}
+
+	/** What the share's containers should hold, or empty when it was uploaded before contents were checked. */
+	private java.util.Optional<List<Contents.Want>> wants(Shared s) throws IOException {
+		var w = wants.get(s.id);
+		if (w == null) {
+			Path file = dir.resolve(s.id + ".contents.json");
+			w = !Files.exists(file) || server == null ? java.util.Optional.empty()
+				: java.util.Optional.of(Contents.fromJson(GSON.fromJson(Files.readString(file), com.google.gson.JsonArray.class), server.registryAccess(), Integer.MAX_VALUE));
+			wants.put(s.id, w);
+		}
+		return w;
+	}
+
+	private static boolean inside(int[] box, BlockPos p) {
+		return p.getX() >= box[0] && p.getY() >= box[1] && p.getZ() >= box[2] && p.getX() <= box[3] && p.getY() <= box[4] && p.getZ() <= box[5];
 	}
 
 	/**
@@ -841,11 +887,12 @@ public final class LitWeb implements ModInitializer {
 		};
 	}
 
-	private static byte[] encodeStatus(int[] counts, byte[] st) {
+	private static byte[] encodeStatus(int[] counts, byte[] st, @org.jspecify.annotations.Nullable JsonObject more) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
 			for (int c : counts) out.writeInt(c);
 			out.write(st);
+			if (more != null) out.write(more.toString().getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
 		}

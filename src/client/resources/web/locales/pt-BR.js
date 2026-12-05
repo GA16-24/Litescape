@@ -111,6 +111,12 @@ export default {
   'Connected to Minecraft': 'Conectado ao Minecraft',
   'Connecting…': 'Conectando…',
   'Containers to keep full': 'Contêineres mantidos cheios',
+  'Contents not checked here. Share the build to have the server check them.':
+    'Conteúdo não verificado aqui. Compartilhe a construção para o servidor verificar.',
+  'Contents not checked. Update the shared copy to check them.':
+    'Conteúdo não verificado. Atualize a cópia compartilhada para verificar.',
+  "Contents not checked: this server's Litescape is older.":
+    'Conteúdo não verificado: o Litescape deste servidor é mais antigo.',
   Contributors: 'Colaboradores',
   Copied: 'Copiado',
   'Copied material list': 'Lista de materiais copiada',
@@ -181,6 +187,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     'Todos que podem ver esta construção veem sua cabeça enquanto você está dentro dela. Desligado por padrão.',
   'Export as web page': 'Exportar como página web',
+  'Extra {n} {item}': 'Sobram {n} {item}',
+  'Extra {n} {item} in slot {slot}': 'Sobram {n} {item} no espaço {slot}',
   Faded: 'Esmaecidos',
   'Farm test': 'Teste de farm',
   'Filter {n} files': { one: 'Filtrar {n} arquivo', other: 'Filtrar {n} arquivos' },
@@ -227,7 +235,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'Eu concordo com o <a href="https://aka.ms/MinecraftEULA" target="_blank">EULA do Minecraft</a>',
   'In containers': 'Em contêineres',
-  'In containers, not checked': 'Em contêineres, não verificado',
   'In the Nether': 'No Nether',
   'In the Overworld': 'Na Superfície',
   'In the file': 'No arquivo',
@@ -274,6 +281,7 @@ export default {
   'Loaded in Litematica': 'Carregada no Litematica',
   'Loading textures…': 'Carregando texturas…',
   'Loading…': 'Carregando…',
+  'Lock slot {slot}': 'Bloquear o espaço {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Feito com <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marcar blocos onde criaturas podem surgir',
@@ -284,6 +292,8 @@ export default {
   'Merge with your other shares?': 'Juntar com seus outros compartilhamentos?',
   Midnight: 'Meia-noite',
   'Minecraft is not reachable. Retrying.': 'Não foi possível conectar ao Minecraft. Tentando de novo.',
+  'Missing {n} {item}': 'Faltam {n} {item}',
+  'Missing {n} {item} in slot {slot}': 'Faltam {n} {item} no espaço {slot}',
   'Missing-block ghosts': 'Fantasmas dos blocos que faltam',
   'Mob spawning': 'Surgimento de criaturas',
   Modified: 'Modificado',
@@ -389,6 +399,8 @@ export default {
   'Open file…': 'Abrir arquivo…',
   'Open folder': 'Abrir pasta',
   'Open in new window': 'Abrir em nova janela',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    'Abra no jogo para ver o que ele guarda. Este servidor só mostra a diferença para jogadores que podem ler regiões.',
   'Open it under Shared on this server to see them.': 'Abra em “Compartilhados neste servidor” para vê-los.',
   'Open shader settings': 'Abrir configurações de shaders',
   'Operators can always see shared schematics.': 'Operadores sempre podem ver esquemáticos compartilhados.',
@@ -713,6 +725,7 @@ export default {
   'Unknown block in a swap': 'Bloco desconhecido em uma substituição',
   'Unknown blocks': 'Blocos desconhecidos',
   'Unknown shader pack': 'Pacote de shaders desconhecido',
+  'Unlock slot {slot}': 'Desbloquear o espaço {slot}',
   Untitled: 'Sem nome',
   'Up to': 'Até',
   'Update copy': 'Atualizar cópia',
@@ -740,6 +753,7 @@ export default {
   'World coordinates': 'Coordenadas do mundo',
   'World spawn': 'Ponto de surgimento',
   'Wrong block': 'Bloco errado',
+  'Wrong contents': 'Conteúdo errado',
   'Wrong orientation or state': 'Orientação ou estado errado',
   'Wrong redstone setting': 'Configuração de redstone errada',
   'Y levels': 'Níveis Y',

@@ -14,7 +14,7 @@ const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
 // A quad's cull face for one that's never culled and glows, like glowing sign text (signs.js).
 const GLOW = -2;
 // Status codes from Volume.java: 1 ok, 2 missing, 3 wrong block, 4 wrong state, 5 not loaded, 6 wrong redstone setting.
-const STATUS_TINT = { 3: [1, 0.33, 0.3], 4: [1, 0.72, 0.25], 6: [0.85, 0.35, 1] };
+const STATUS_TINT = { 3: [1, 0.33, 0.3], 4: [1, 0.72, 0.25], 6: [0.85, 0.35, 1], 8: [0.96, 0.45, 0.71] };
 
 let V = null;
 

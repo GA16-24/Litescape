@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DynamicOps;
+import dev.ga16.litweb.Contents;
 import dev.ga16.litweb.Volume;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.data.SchematicHolder;
@@ -54,6 +55,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -373,6 +375,31 @@ final class Lit {
 				if (sign != null) signs.add(at, sign);
 				if (layer != null) layers.add(at, layer);
 				if (!show.isEmpty()) placed.add(at, show);
+			}
+		}
+		return out;
+	}
+
+	/** What the placement's containers should hold, where they stand in the world. Client thread. */
+	static List<Contents.Want> wants(String id, HolderLookup.Provider registries) {
+		SchematicPlacement sp = find(id);
+		List<Contents.Want> out = new ArrayList<>();
+		BlockPos.MutableBlockPos rel = new BlockPos.MutableBlockPos();
+		for (Region r : sp == null ? List.<Region>of() : regions(sp)) {
+			var entities = sp.getSchematic().getBlockEntityMapForRegion(r.name);
+			if (entities == null) continue;
+			Vec3i size = r.container.getSize();
+			for (var e : entities.entrySet()) {
+				BlockPos k = e.getKey();
+				if (k.getX() < 0 || k.getY() < 0 || k.getZ() < 0 || k.getX() >= size.getX() || k.getY() >= size.getY() || k.getZ() >= size.getZ()) continue;
+				//? if >=1.21.11 {
+				CompoundTag tag = DataConverterNbt.toVanillaCompound(e.getValue());
+				//?} else
+				//CompoundTag tag = e.getValue().copy();
+				BlockPos pos = r.world(sp, rel, k.getX(), k.getY(), k.getZ()).immutable();
+				BlockEntity be = BlockEntity.loadStatic(pos, r.state(r.container.get(k.getX(), k.getY(), k.getZ())), tag, registries);
+				var items = Contents.held(be);
+				if (items != null) out.add(new Contents.Want(pos, items, Contents.locked(be)));
 			}
 		}
 		return out;

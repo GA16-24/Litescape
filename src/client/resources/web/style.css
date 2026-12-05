@@ -23,6 +23,7 @@
   --state: #fbbf24;
   --redstone: #d66bff;
   --subst: #38bdf8;
+  --contents: #f472b6;
   --unknown: #525252;
   /* the farm test's marks in the view and their badges in the panel */
   --farm-afk: var(--ok);
@@ -73,6 +74,7 @@
     --state: #b45309;
     --redstone: #a21caf;
     --subst: #0369a1;
+    --contents: #be185d;
     --unknown: #a1a1aa;
     --danger: #dc2626;
     --scene: #fcfcfc;
@@ -104,6 +106,7 @@
   --state: #b45309;
   --redstone: #a21caf;
   --subst: #0369a1;
+  --contents: #be185d;
   --unknown: #a1a1aa;
   --danger: #dc2626;
   --scene: #fcfcfc;

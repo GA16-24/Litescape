@@ -5,8 +5,8 @@
 /** Placed correctly, or with a block the build accepts in its place. */
 export const built = (s) => s === 1 || s === 7;
 
-/** Wrong block, wrong orientation or state, wrong redstone setting: the statuses the Problems filter shows. */
-export const isProblem = (s) => s === 3 || s === 4 || s === 6;
+/** Wrong block, wrong orientation or state, wrong redstone setting, wrong contents: the statuses the Problems filter shows. */
+export const isProblem = (s) => s === 3 || s === 4 || s === 6 || s === 8;
 
 /** View indices of the problem blocks in `status`, lowest first. */
 export function problems(status) {
@@ -40,4 +40,17 @@ export function stepFrom(list, cur, dir) {
   const k = seek(list, cur);
   const j = dir > 0 ? (list[k] === cur ? k + 1 : k) : k - 1;
   return list[(j + n) % n];
+}
+
+/**
+ * A container's differences as lines for its card. Rows are [slot, missing, name] (slot -1 where only totals count,
+ * missing below 0 for extra items) or [slot, ±1] for a crafter slot that should be locked or unlocked.
+ */
+export function contentsLines(rows, t) {
+  return rows.map(([slot, n, name]) => {
+    const at = { slot: slot + 1, n: Math.abs(n), item: name };
+    if (name === undefined) return t(n > 0 ? 'Lock slot {slot}' : 'Unlock slot {slot}', at);
+    if (slot < 0) return t(n > 0 ? 'Missing {n} {item}' : 'Extra {n} {item}', at);
+    return t(n > 0 ? 'Missing {n} {item} in slot {slot}' : 'Extra {n} {item} in slot {slot}', at);
+  });
 }

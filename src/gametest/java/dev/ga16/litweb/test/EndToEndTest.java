@@ -240,6 +240,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				sp.getServer().runCommand("fill 48 -60 8 49 -60 8 carrots[age=0]");
 				sp.getServer().runCommand("setblock 46 -60 11 redstone_lamp[lit=false]");
 				sp.getServer().runCommand("setblock 49 -60 11 oak_leaves[persistent=false,distance=1]");
+				sp.getServer().runCommand("data modify block 48 -60 13 Items set value [{Slot:0b,id:\"minecraft:cobblestone\",count:64}]");
+				sp.getServer().runCommand("data modify block 50 -60 13 Items[0].count set value 40");
+				sp.getServer().runCommand("data modify block 48 -60 15 Items set value [{Slot:0b,id:\"minecraft:stick\",count:1}]");
 				ctx.waitTicks(10);
 
 				state = json(save("state-2.json", call(ctx, "GET", "/api/state")));
@@ -284,6 +287,16 @@ public class EndToEndTest implements FabricClientGameTest {
 				byte[] codes = java.util.Base64.getDecoder().decode(st.get("status").getAsString());
 				int[] farm = {(3 * 19 + 7) * 20 + 15, (3 * 19 + 7) * 20 + 16, (3 * 19 + 7) * 20 + 17, (3 * 19 + 7) * 20 + 18, (3 * 19 + 10) * 20 + 15, (3 * 19 + 10) * 20 + 18};
 				for (int i : farm) check(codes[i] == Volume.OK, "crops, lamp and leaves in states the game sets count as placed: " + i + " is " + codes[i]);
+				// Its containers at z 12 and 14: the right chest, the chest short of iron, the hopper filter, the dropper filter.
+				int rightChest = (3 * 19 + 12) * 20 + 15, shortChest = rightChest + 2, filter = rightChest + 4, dropper = (3 * 19 + 14) * 20 + 17;
+				check(codes[rightChest] == Volume.OK && codes[shortChest] == Volume.WRONG_CONTENTS && codes[filter] == Volume.WRONG_CONTENTS
+					&& codes[dropper] == Volume.WRONG_CONTENTS && c.get(8).getAsInt() == 3, "containers with other contents: " + c);
+				JsonObject held = st.getAsJsonObject("contents");
+				String shortRows = String.valueOf(held.get(String.valueOf(shortChest))), filterRows = String.valueOf(held.get(String.valueOf(filter)));
+				String dropperRows = String.valueOf(held.get(String.valueOf(dropper)));
+				check(held.size() == 3 && shortRows.startsWith("[[-1,10,\"Iron Ingot\"") && shortRows.endsWith("\"minecraft:iron_ingot\"]]")
+					&& filterRows.startsWith("[[0,1,\"Cobblestone\"") && filterRows.split("\\],\\[").length == 1
+					&& dropperRows.startsWith("[[0,1,\"AAA\"") && dropperRows.contains("],[0,-1,\"Stick\""), "what the containers lack: " + held);
 				JsonObject there = st.getAsJsonObject("placed");
 				check(String.valueOf(there.get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\"")
 					&& String.valueOf(there.get(String.valueOf(farm[4]))).equals("\"minecraft:redstone_lamp[lit=false]\""), "the card can say what is really there: " + placed);
@@ -336,11 +349,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "26";
+				String entities = "30";
 				//?} else if >=1.21.9 {
-				/*String entities = "30"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "34"; // before 26.2, each half of a bed has a block entity too
 				*///?} else {
-				/*String entities = "29"; // and before 1.21.9 there's no shelf
+				/*String entities = "33"; // and before 1.21.9 there's no shelf
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -352,6 +365,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonObject swst = json(call(ctx, "GET", "/api/status?type=shared&id=" + shared + "&counts=1&swaps=" + SWAP));
 				check(swst.get("swapped").getAsBoolean() && swst.getAsJsonArray("counts").equals(swappedCounts), "the server applies swaps like the client: " + swst + " vs " + swappedCounts);
 				check(String.valueOf(sst.getAsJsonObject("placed").get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\""), "a share's card says what is really there: " + sst.get("placed"));
+				// Alone in their own world, the host gets the difference from the server too.
+				check(held.equals(sst.get("contents")) && !sst.has("contentsOff"), "the server checks the share's containers: " + sst.get("contents"));
+				containersPrivacy(sp.getServer());
 
 				// Access: limit it to one player, see the server store and push it back, keep it on Update copy, refuse junk.
 				String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
@@ -695,7 +711,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		JsonArray c = null;
 		for (int i = 0; i < 20 && (c == null || c.get(2).getAsInt() != 16); i++, ctx.waitTicks(20)) // the server answers status at most every 750 ms
 			c = json(st = call(ctx, "GET", "/api/status?type=shared&id=" + id)).getAsJsonArray("counts");
-		check(c.get(1).getAsInt() > 0 && c.toString().endsWith(",16,0,0,0,0,0]"), "sorter partly built: " + c);
+		check(c.get(1).getAsInt() > 0 && c.toString().endsWith(",16,0,0,0,0,0,0]"), "sorter partly built: " + c);
 		save("status-sorter.json", st);
 		// It sorts: a 19th iron ingot leaves the filter hopper for the output hopper or chest below it.
 		s.runOnServer(server -> {
@@ -891,6 +907,34 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(json(call(ctx, "GET", "/api/view?type=selection")).getAsJsonArray("size").toString().equals("[4,4,3]"), "BuildPrint selection view");
 	}
 
+	/**
+	 * A player the server doesn't let read regions learns that a container in a share holds something else, never what (#264).
+	 * An old client asking without contents gets no verdict, and a position outside the build isn't read.
+	 */
+	private static void containersPrivacy(TestServerContext server) {
+		String seen = server.computeOnServer(s -> {
+			var level = s.overworld();
+			BlockPos at = new BlockPos(48, -60, 13);
+			Volume one = new Volume(48, -60, 13, 1, 1, 1);
+			one.set(at, level.getBlockState(at));
+			var want = new dev.ga16.litweb.Contents.Want(at, java.util.Map.of(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64),
+				5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 10)), Set.of());
+			var elsewhere = new dev.ga16.litweb.Contents.Want(new BlockPos(46, -60, 13), java.util.Map.of(), Set.of(0));
+			StringBuilder out = new StringBuilder();
+			for (int version : new int[] {2, 1}) {
+				byte[] reply = dev.ga16.litweb.LitWeb.status(one, level, java.util.Map.of(), version, null, List.of(want, elsewhere), false);
+				try (var in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(reply))) {
+					byte[] all = in.readAllBytes();
+					out.append(all[28]).append(new String(all, 29, all.length - 29, java.nio.charset.StandardCharsets.UTF_8)).append(' ');
+				} catch (IOException e) {
+					throw new java.io.UncheckedIOException(e);
+				}
+			}
+			return out.toString();
+		});
+		check(seen.equals("8{\"c\":{\"0\":0}} 1 "), "a player without region-read sees only that contents differ: " + seen);
+	}
+
 	/** The diff's rules for substitutes, then accepting birch planks for oak planks in the placement through the page's API. */
 	private static void substitutes(ClientGameTestContext ctx, String placement) {
 		String[] want = {"stone", "stone_stairs[facing=north]", "stone_stairs[facing=north]", "glass"};
@@ -1029,8 +1073,19 @@ public class EndToEndTest implements FabricClientGameTest {
 			// A ripe farm strip, a lamp left lit and leaves far from a log: the copy has them in states the game sets (#261).
 			"fill 16 -61 8 19 -61 8 farmland[moisture=7]", "fill 16 -60 8 17 -60 8 wheat[age=7]", "fill 18 -60 8 19 -60 8 carrots[age=7]",
 			"setblock 16 -60 11 redstone_lamp[lit=true]", "setblock 19 -60 11 oak_leaves[persistent=true]",
+			// Containers progress checks (#264): a chest the copy gets right, one it leaves short of iron, a hopper filter it gets one short.
+			"setblock 16 -60 13 chest{Items:[{Slot:0b,id:\"minecraft:bread\",count:12},{Slot:1b,id:\"minecraft:coal\",count:5}]}",
+			"setblock 18 -60 13 chest{Items:[{Slot:0b,id:\"minecraft:cobblestone\",count:64},{Slot:5b,id:\"minecraft:iron_ingot\",count:10}]}",
+			"setblock 20 -60 13 hopper{Items:[{Slot:0b,id:\"minecraft:cobblestone\",count:41},{Slot:1b,id:\"minecraft:stick\",count:1},"
+				+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
 		};
 		for (String c : cmds) s.runCommand(c);
+		// A dropper filter of a renamed stick; the copy's stick has no name.
+		//? if >=1.21.5 {
+		String named = "\"minecraft:custom_name\":\"AAA\"";
+		//?} else
+		//String named = "\"minecraft:custom_name\":'\"AAA\"'";
+		s.runCommand("setblock 18 -60 15 dropper[facing=up]{Items:[{Slot:0b,id:\"minecraft:stick\",count:1,components:{" + named + "}}]}");
 		//? if >=1.21.5 {
 		String text = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:[\"\",\"Glowing\",\"\",\"\"]}}";
