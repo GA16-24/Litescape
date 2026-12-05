@@ -3782,6 +3782,7 @@ function stepChange(dir) {
   const n = (c?.on && c.data?.at?.length / 3) || 0;
   if (!n) return;
   c.k = c.k < 0 ? (dir > 0 ? 0 : n - 1) : (c.k + dir + n) % n;
+  S.pendingFit = false;
   S.focus = { key: c.key, at: c.data.at.slice(3 * c.k, 3 * c.k + 3) };
   focusBlock();
   syncChangeBox();
@@ -4609,7 +4610,7 @@ $('inspector').addEventListener('click', (e) => {
   const un = t.closest('[data-unsubstitute]');
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
   if (t.closest('[data-changes]')) return showChanges();
-  if (t.closest('[data-changes-toggle]')) {
+  if (t.closest('[data-changes-toggle]') && S.changes) {
     S.changes.on = !S.changes.on;
     drawChanges();
     return renderInspector();
