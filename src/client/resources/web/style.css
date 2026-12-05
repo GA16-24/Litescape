@@ -798,33 +798,71 @@ button {
   color: var(--muted);
 }
 
-.compass {
+.nav-cube {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  left: 8px;
+  bottom: 8px;
+  width: 92px;
+  height: 92px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   z-index: 1;
-  border: 1px solid var(--border-strong);
-  background: var(--overlay);
-  backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
+  pointer-events: none;
+}
+.nav-cube:has(:focus-visible) {
+  outline: 2px solid var(--accent); /* a focused face can be on the far side */
+  border-radius: 12px;
+}
+.nav-cube-turn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+}
+.nav-cube button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 11px 1fr 11px / 11px 1fr 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-  color: var(--muted);
+  backface-visibility: hidden;
+  pointer-events: auto;
 }
-.compass span {
+.nav-cube button:is([data-side="top"], [data-side="bottom"]) {
+  background: var(--sidebar);
+}
+.nav-cube button[data-side="back"] {
+  color: var(--danger); /* north, red like a compass needle */
+  font-size: 16px;
+}
+.nav-cube button:is([data-side="front"], [data-side="left"], [data-side="right"]) {
+  font-size: 16px;
+}
+.nav-cube i {
+  border-radius: 2px;
+}
+.nav-cube span {
   position: absolute;
-  top: 2px;
-  left: 50%;
-  transform-origin: 0 17px;
-  color: var(--danger); /* --wrong is too pale for text in the light theme */
+  inset: 0;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.nav-cube i:hover {
+  background: var(--accent-soft);
 }
 .hint {
   position: absolute;
-  left: 54px;
+  left: 104px;
   bottom: 22px;
   padding: 2px 8px;
   border-radius: 6px;
@@ -2991,7 +3029,7 @@ details.more:not([open]) > summary {
 .farm-tags {
   position: absolute;
   inset: 0;
-  z-index: 0; /* under the layer control, compass and loading overlay */
+  z-index: 0; /* under the layer control, view cube and loading overlay */
   pointer-events: none;
   overflow: hidden;
 }
@@ -3085,7 +3123,7 @@ details.more:not([open]) > summary {
   width: calc(100% - var(--inset, 0px));
 }
 /* They would sit still while the take moves the camera */
-.stage.recording :is(.hint, .compass, .farm-tags) {
+.stage.recording :is(.hint, .nav-cube, .farm-tags) {
   display: none;
 }
 /* A paired phone or tablet only looks (Phone.java), so the shader controls go. */

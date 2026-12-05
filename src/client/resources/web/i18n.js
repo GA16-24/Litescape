@@ -36,8 +36,15 @@ if (lang !== 'en')
     console.warn(`No ${lang} translation, using English`, e);
   }
 
-/** English text that changes with a count. Locales give the forms their language needs (one, few, many, other). */
+/**
+ * English text that changes with a count, or whose key isn't the text: a one-letter key would let translateDom()
+ * rewrite a <kbd>S</kbd> elsewhere. Locales give the forms their language needs (one, few, many, other).
+ */
 const EN = {
+  'Compass: N': 'N',
+  'Compass: E': 'E',
+  'Compass: S': 'S',
+  'Compass: W': 'W',
   'You and {n} players': { one: 'You and {n} player', other: 'You and {n} players' },
   '{owner} and {n} others': { one: '{owner} and {n} other', other: '{owner} and {n} others' },
   '{owner}, you and {n} others': { one: '{owner}, you and {n} other', other: '{owner}, you and {n} others' },
