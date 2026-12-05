@@ -93,7 +93,7 @@ async function status(file, subs, swaps) {
     for (const [k, use] of Object.entries((subs && s.placed) || {})) st[+k] = subs[want(+k)]?.includes(use) ? 7 : 3;
     // Swapped blocks: where the world has the original block, the swapped plan calls it wrong.
     const from = new Set((swaps || []).map(([a]) => a));
-    for (let i = 0; i < st.length; i++) if ((st[i] === 1 || st[i] === 7) && from.has(want(i))) st[i] = 3;
+    for (let i = 0; i < st.length; i++) if ((st[i] === 1 || st[i] === 7 || st[i] === 8) && from.has(want(i))) st[i] = 3;
   }
   if (seeded) {
     // Not in the ground, with a kind that fits the block: redstone setting, state for blocks with any, else block.
@@ -118,10 +118,10 @@ async function status(file, subs, swaps) {
       budget--;
     }
   if (progress === 'dip') st[st.indexOf(1)] = 2;
-  const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+  const counts = new Array(9).fill(0);
   for (const b of st) counts[b]++;
   counts[0] = 0;
-  return { counts, status: st.toString('base64'), placed: s.placed };
+  return { counts, status: st.toString('base64'), placed: s.placed, contents: s.contents, contentsOff: s.contentsOff };
 }
 
 async function proxyShaders(req, res, send) {
@@ -437,15 +437,13 @@ createServer(async (req, res) => {
         const subs = substitutes.get(url.searchParams.get('id'));
         const file = url.searchParams.get('id') === SORTER && sorter ? 'sorter' : url.searchParams.get('type');
         const swaps = url.searchParams.has('swaps') ? JSON.parse(url.searchParams.get('swaps')) : null;
-        const {
-          counts,
-          status: st,
-          placed,
-        } = await status(`status-${file}.json`, subs, mode === 'older' ? null : swaps);
+        const { counts, ...rest } = await status(`status-${file}.json`, subs, mode === 'older' ? null : swaps);
         const swapped = swaps && { swapped: mode !== 'older' };
         return send(
           200,
-          url.searchParams.has('counts') ? { counts, ...swapped } : { counts, status: st, placed, ...swapped },
+          url.searchParams.has('counts')
+            ? { counts, contentsOff: rest.contentsOff, ...swapped }
+            : { counts, ...rest, ...swapped },
         );
       }
       case '/api/placement/save':

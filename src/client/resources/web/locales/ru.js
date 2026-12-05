@@ -122,6 +122,12 @@ export default {
   'Connected to Minecraft': 'Подключено к Minecraft',
   'Connecting…': 'Подключение…',
   'Containers to keep full': 'Контейнеры, которые держатся полными',
+  'Contents not checked here. Share the build to have the server check them.':
+    'Содержимое здесь не проверяется. Поделитесь постройкой, чтобы его проверил сервер.',
+  'Contents not checked. Update the shared copy to check them.':
+    'Содержимое не проверено. Обновите общую копию, чтобы проверить его.',
+  "Contents not checked: this server's Litescape is older.":
+    'Содержимое не проверено: Litescape на этом сервере старее.',
   Contributors: 'Строители',
   Copied: 'Скопировано',
   'Copied material list': 'Список материалов скопирован',
@@ -196,6 +202,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     'Все, кто видит эту постройку, видят вашу голову, пока вы внутри. По умолчанию выключено.',
   'Export as web page': 'Экспортировать как веб-страницу',
+  'Extra {n} {item}': 'Лишнее: {item} ×{n}',
+  'Extra {n} {item} in slot {slot}': 'Лишнее в слоте {slot}: {item} ×{n}',
   Faded: 'Бледно',
   'Farm test': 'Тест фермы',
   'Filter {n} files': {
@@ -252,7 +260,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'Я принимаю <a href="https://aka.ms/MinecraftEULA" target="_blank">EULA Minecraft</a>',
   'In containers': 'В контейнерах',
-  'In containers, not checked': 'В контейнерах, не проверяется',
   'In the Nether': 'В Незере',
   'In the Overworld': 'В Верхнем мире',
   'In the file': 'В файле',
@@ -300,6 +307,7 @@ export default {
   'Loaded in Litematica': 'Загружено в Litematica',
   'Loading textures…': 'Загрузка текстур…',
   'Loading…': 'Загрузка…',
+  'Lock slot {slot}': 'Заблокировать слот {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Сделано в <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Отмечать блоки, на которых могут спавниться мобы',
@@ -310,6 +318,8 @@ export default {
   'Merge with your other shares?': 'Объединить с другими вашими публикациями?',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing {n} {item}': 'Не хватает: {item} ×{n}',
+  'Missing {n} {item} in slot {slot}': 'Не хватает в слоте {slot}: {item} ×{n}',
   'Missing-block ghosts': 'Призраки недостающих блоков',
   'Mob spawning': 'Спавн мобов',
   Modified: 'Изменено',
@@ -421,6 +431,8 @@ export default {
   'Open file…': 'Открыть файл…',
   'Open folder': 'Открыть папку',
   'Open in new window': 'Открыть в новом окне',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    'Откройте его в игре, чтобы увидеть, что внутри. Этот сервер показывает разницу только игрокам, которым разрешено читать области.',
   'Open it under Shared on this server to see them.':
     'Чтобы их увидеть, откройте схему в разделе «Опубликовано на этом сервере».',
   'Open shader settings': 'Открыть настройки шейдеров',
@@ -758,6 +770,7 @@ export default {
   'Unknown block in a swap': 'Неизвестный блок в замене',
   'Unknown blocks': 'Неизвестные блоки',
   'Unknown shader pack': 'Неизвестный шейдерпак',
+  'Unlock slot {slot}': 'Разблокировать слот {slot}',
   Untitled: 'Без названия',
   'Up to': 'До',
   'Update copy': 'Обновить копию',
@@ -787,6 +800,7 @@ export default {
   'World coordinates': 'Координаты в мире',
   'World spawn': 'Точка спавна мира',
   'Wrong block': 'Не тот блок',
+  'Wrong contents': 'Не то содержимое',
   'Wrong orientation or state': 'Неверное направление или состояние',
   'Wrong redstone setting': 'Неверная настройка редстоуна',
   'Y levels': 'Уровни Y',

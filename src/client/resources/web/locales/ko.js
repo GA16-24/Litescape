@@ -121,6 +121,12 @@ export default {
   'Connected to Minecraft': 'Minecraft에 연결됨',
   'Connecting…': '연결 중…',
   'Containers to keep full': '가득 채워 둘 컨테이너',
+  'Contents not checked here. Share the build to have the server check them.':
+    '여기서는 내용물을 확인할 수 없습니다. 건축물을 공유하면 서버가 확인합니다.',
+  'Contents not checked. Update the shared copy to check them.':
+    '내용물을 확인할 수 없습니다. 공유된 사본을 업데이트하면 확인할 수 있습니다.',
+  "Contents not checked: this server's Litescape is older.":
+    '내용물을 확인할 수 없습니다: 이 서버의 Litescape가 더 오래된 버전입니다.',
   Contributors: '참여자',
   Copied: '복사했어요',
   'Copied material list': '재료 목록을 복사했어요',
@@ -193,6 +199,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     '이 건축물을 볼 수 있는 모든 사람이 내가 안에 있는 동안 내 머리를 봐요. 기본값은 꺼짐이에요.',
   'Export as web page': '웹 페이지로 내보내기',
+  'Extra {n} {item}': '{item} {n}개 초과',
+  'Extra {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 초과',
   Faded: '흐리게',
   'Farm test': '농장 테스트',
   'Filter {n} files': { other: '파일 {n}개 필터' },
@@ -238,7 +246,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     '<a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>에 동의합니다',
   'In containers': '보관함 안',
-  'In containers, not checked': '보관함 안, 확인 안 함',
   'In the Nether': '네더에서',
   'In the Overworld': '오버월드에서',
   'In the file': '파일에 들어가는 것',
@@ -284,6 +291,7 @@ export default {
   'Loaded in Litematica': 'Litematica에 불러옴',
   'Loading textures…': '텍스처 불러오는 중…',
   'Loading…': '불러오는 중…',
+  'Lock slot {slot}': '{slot}번 칸 잠그기',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>로 만듦',
   'Mark blocks mobs can spawn on': '몹이 스폰될 수 있는 블록 표시',
@@ -294,6 +302,8 @@ export default {
   'Merge with your other shares?': '다른 공유와 합칠까요?',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing {n} {item}': '{item} {n}개 부족',
+  'Missing {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 부족',
   'Missing-block ghosts': '없는 블록 고스트',
   'Mob spawning': '몹 스폰',
   Modified: '수정됨',
@@ -404,6 +414,8 @@ export default {
   'Open file…': '파일 열기…',
   'Open folder': '폴더 열기',
   'Open in new window': '새 창에서 열기',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    '게임에서 열어 무엇이 들어 있는지 확인하세요. 이 서버는 영역 읽기를 허용한 플레이어에게만 차이를 보여 줍니다.',
   'Open it under Shared on this server to see them.': '보려면 ‘이 서버에 공유됨’에서 여세요.',
   'Open shader settings': '셰이더 설정 열기',
   'Operators can always see shared schematics.': '관리자는 공유된 설계도를 항상 볼 수 있어요.',
@@ -733,6 +745,7 @@ export default {
   'Unknown block in a swap': '바꾸기에 알 수 없는 블록이 있습니다',
   'Unknown blocks': '알 수 없는 블록',
   'Unknown shader pack': '알 수 없는 셰이더 팩',
+  'Unlock slot {slot}': '{slot}번 칸 잠금 해제',
   Untitled: '이름 없음',
   'Up to': '까지',
   'Update copy': '사본 업데이트',
@@ -762,6 +775,7 @@ export default {
   'World coordinates': '월드 좌표',
   'World spawn': '월드 스폰',
   'Wrong block': '잘못된 블록',
+  'Wrong contents': '내용물이 다름',
   'Wrong orientation or state': '방향 또는 상태가 다름',
   'Wrong redstone setting': '레드스톤 설정이 다름',
   'Y levels': 'Y 좌표',

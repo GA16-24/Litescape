@@ -79,6 +79,11 @@ final class WebServer {
 		/*dir -> mc.execute(() -> net.minecraft.util.Util.getPlatform().openPath(dir)));
 		*///?}
 	private static volatile @Nullable Cached placementCache, sharedCache;
+	private static @Nullable String wantsKey;
+	private static JsonArray wantsCache = new JsonArray();
+	private static @Nullable JsonArray decodedJson; // what wantsDecoded came from; server thread only
+	private static net.minecraft.core.@Nullable RegistryAccess decodedWith;
+	private static List<dev.ga16.litweb.Contents.Want> wantsDecoded = List.of();
 	/** This mod's version, as in the jar name: 0.3.2+26.3. */
 	private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 
@@ -558,7 +563,8 @@ final class WebServer {
 	private static JsonObject status(String type, String id, boolean countsOnly, @Nullable String swapJson) throws Exception {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st;
-		JsonObject placed = null;
+		JsonObject placed = null, contents = null;
+		String contentsOff = null; // why containers aren't checked: "placement" (only the server could), "server" (too old), "share" (uploaded before)
 		List<net.minecraft.world.level.block.Block[]> swaps;
 		try {
 			swaps = swapJson == null ? List.of() : Volume.swaps(swapJson);
@@ -575,35 +581,62 @@ final class WebServer {
 					ClientLevel level = mc.level;
 					Volume v = placementVolume(p);
 					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs, swaps);
-					return new Object[] {s, countsOnly ? null : placed(s, v.x0, v.y0, v.z0, v.sx, v.sz, i -> {
-						BlockState want = v.palette.get(v.blocks[i] & 0xFFFF);
-						return want == null ? null : Volume.swap(want, swaps);
-					})};
+					return new Object[] {s, v, wants(p, level), level.dimension()};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				st = (byte[]) r[0];
-				placed = (JsonObject) r[1];
+				Volume v = (Volume) r[1];
+				JsonArray wants = (JsonArray) r[2];
+				var server = mc.getSingleplayerServer();
+				// The client never sees inside a container it hasn't opened, so only the integrated server can check them.
+				if (server == null) contentsOff = "placement";
+				else {
+					@SuppressWarnings("unchecked")
+					var dim = (ResourceKey<net.minecraft.world.level.Level>) r[3];
+					byte[] fst = st;
+					JsonObject c = server.submit(() -> {
+						var level = server.getLevel(dim);
+						return level == null ? new JsonObject()
+							: dev.ga16.litweb.Contents.json(dev.ga16.litweb.Contents.check(v, fst, counts, decoded(wants, level), level), true, level.registryAccess());
+					}).get(5, TimeUnit.SECONDS);
+					contents = onClient(() -> forPage(c));
+				}
+				byte[] fst = st;
+				if (!countsOnly) placed = onClient(() -> placed(fst, v.x0, v.y0, v.z0, v.sx, v.sz, i -> {
+					BlockState want = v.palette.get(v.blocks[i] & 0xFFFF);
+					return want == null ? null : Volume.swap(want, swaps);
+				}));
 			}
 			case "shared" -> {
-				// Data asks the server for SUBSTITUTED; older servers ignore it. Either way the reply has seven counts, OK including substitutes.
+				JsonObject s = null;
+				for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray())
+					if (e.getAsJsonObject().get("id").getAsString().equals(id)) s = e.getAsJsonObject();
+				// The first byte asks for SUBSTITUTED (1) and WRONG_CONTENTS (2); older servers ignore it. The reply has seven counts, OK including both.
 				// Swaps follow as JSON; a server that applied them starts its reply with -1 (LitWeb.status).
 				JsonArray pairs = new JsonArray(); // re-encoded, so padding can't push the request over the packet limit
 				for (var p : swaps) pairs.add(GSON.toJsonTree(List.of(BuiltInRegistries.BLOCK.getKey(p[0]).toString(), BuiltInRegistries.BLOCK.getKey(p[1]).toString())));
-				byte[] ask = swapJson == null ? new byte[] {1} : ("\u0001" + pairs).getBytes(StandardCharsets.UTF_8);
+				byte[] ask = swapJson == null ? new byte[] {2} : ("\u0002" + pairs).getBytes(StandardCharsets.UTF_8);
 				byte[] blob = await(Bridge.request("status", id, ask));
+				byte[] rest;
 				try (DataInputStream in = new DataInputStream(new InflaterInputStream(new java.io.ByteArrayInputStream(blob)))) {
 					int first = in.readInt();
 					swapped = first == -1;
 					counts[0] = swapped ? in.readInt() : first;
 					for (int i = 1; i < Volume.SUBSTITUTED; i++) counts[i] = in.readInt();
-					st = in.readAllBytes();
+					rest = in.readAllBytes();
 				}
-				for (byte b : st) if (b == Volume.SUBSTITUTED) counts[Volume.SUBSTITUTED]++;
-				counts[Volume.OK] -= counts[Volume.SUBSTITUTED];
+				JsonArray sz = s == null ? null : s.getAsJsonArray("size");
+				int n = sz == null ? rest.length : Math.min(rest.length, sz.get(0).getAsInt() * sz.get(1).getAsInt() * sz.get(2).getAsInt());
+				st = java.util.Arrays.copyOf(rest, n);
+				for (byte b : st) if (b == Volume.SUBSTITUTED || b == Volume.WRONG_CONTENTS) counts[b]++;
+				counts[Volume.OK] -= counts[Volume.SUBSTITUTED] + counts[Volume.WRONG_CONTENTS];
+				if (rest.length == n) contentsOff = "server";
+				else {
+					JsonObject more = JsonParser.parseString(new String(rest, n, rest.length - n, StandardCharsets.UTF_8)).getAsJsonObject();
+					if (more.has("off")) contentsOff = more.get("off").getAsString();
+					else contents = onClient(() -> forPage(more.getAsJsonObject("c")));
+				}
 				if (!countsOnly) {
-					JsonObject s = null;
-					for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray())
-						if (e.getAsJsonObject().get("id").getAsString().equals(id)) s = e.getAsJsonObject();
 					if (s != null) {
 						JsonArray o = s.getAsJsonArray("origin"), size = s.getAsJsonArray("size");
 						String dim = s.get("dim").getAsString();
@@ -621,6 +654,36 @@ final class WebServer {
 		if (swapJson != null) out.addProperty("swapped", swapped);
 		if (!countsOnly) out.addProperty("status", Base64.getEncoder().encodeToString(st));
 		if (placed != null) out.add("placed", placed);
+		if (contents != null && !countsOnly) out.add("contents", contents);
+		if (contentsOff != null) out.addProperty("contentsOff", contentsOff);
+		return out;
+	}
+
+	/** Contents.json's differences with each item as the page shows it: [slot, missing, name, icon, id], or [slot, ±1] for a crafter's lock. */
+	private static JsonObject forPage(JsonObject c) {
+		if (mc.level == null) return new JsonObject();
+		var ops = mc.level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+		JsonObject out = new JsonObject();
+		for (var e : c.entrySet()) {
+			if (!e.getValue().isJsonArray()) { // 0: the player may only know that it differs
+				out.add(e.getKey(), e.getValue());
+				continue;
+			}
+			JsonArray rows = new JsonArray();
+			for (var r : e.getValue().getAsJsonArray()) {
+				JsonArray a = r.getAsJsonArray(), row = new JsonArray();
+				row.add(a.get(0));
+				row.add(a.get(1));
+				if (!a.get(2).isJsonNull()) {
+					ItemStack item = ItemStack.CODEC.parse(ops, a.get(2)).result().orElse(ItemStack.EMPTY);
+					row.add(item.isEmpty() ? "?" : item.getHoverName().getString());
+					row.add(item.isEmpty() ? "" : Models.icon(item));
+					row.add(item.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(item.getItem()).toString());
+				}
+				rows.add(row);
+			}
+			out.add(e.getKey(), rows);
+		}
 		return out;
 	}
 
@@ -711,7 +774,7 @@ final class WebServer {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int i = 0, n = 0, m = 0; i < st.length && (n < 2000 || m < 2000) && level != null; i++) {
 			boolean wrong = st[i] == Volume.WRONG_BLOCK || st[i] == Volume.SUBSTITUTED;
-			if (wrong ? n >= 2000 : st[i] != Volume.OK || m >= 2000) continue;
+			if (wrong ? n >= 2000 : st[i] != Volume.OK && st[i] != Volume.WRONG_CONTENTS || m >= 2000) continue;
 			pos.set(x0 + i % sx, y0 + i / (sx * sz), z0 + i / sx % sz);
 			if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
 			BlockState have = level.getBlockState(pos);
@@ -787,17 +850,22 @@ final class WebServer {
 			}
 			try {
 				byte[] placement = Schematics.LITEMATICA ? Lit.placementBlob(key) : null;
-				return new Object[] {p.name(), placementVolume(p), p.author(), placement == null ? new byte[0] : placement};
+				byte[] contents = Schematics.LITEMATICA
+					? GSON.toJson(dev.ga16.litweb.Contents.toJson(Lit.wants(key, mc.level.registryAccess()), mc.level.registryAccess())).getBytes(StandardCharsets.UTF_8)
+					: new byte[0];
+				return new Object[] {p.name(), placementVolume(p), p.author(), placement == null ? new byte[0] : placement, contents};
 			} catch (IOException e) {
 				throw new IllegalStateException(e.getMessage(), e);
 			}
 		});
 		if (r == null) throw new HttpError(404, "That placement no longer exists");
 		if (r.length == 1) throw new HttpError(409, (String) r[0]);
-		byte[] vol = ((Volume) r[1]).encode(), placement = (byte[]) r[3];
-		byte[] blob = java.util.Arrays.copyOf(vol, vol.length + placement.length);
-		System.arraycopy(placement, 0, blob, vol.length, placement.length);
-		byte[] id = await(Bridge.upload(key, (String) r[0], (String) r[2], margin, placement.length, blob, localSubstitutes(key)));
+		byte[] vol = ((Volume) r[1]).encode(), placement = (byte[]) r[3], contents = (byte[]) r[4];
+		byte[] blob = java.util.Arrays.copyOf(vol, vol.length + contents.length + placement.length);
+		System.arraycopy(contents, 0, blob, vol.length, contents.length);
+		System.arraycopy(placement, 0, blob, vol.length + contents.length, placement.length);
+		int contentsLen = Schematics.LITEMATICA ? contents.length : -1;
+		byte[] id = await(Bridge.upload(key, (String) r[0], (String) r[2], margin, placement.length, contentsLen, blob, localSubstitutes(key)));
 		JsonObject out = new JsonObject();
 		out.addProperty("id", new String(id, StandardCharsets.UTF_8));
 		return out;
@@ -812,6 +880,30 @@ final class WebServer {
 		Volume v = Volume.ofBoxes(boxes);
 		v.fill(boxes, pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null);
 		return v;
+	}
+
+	/**
+	 * Client thread. What the placement's containers should hold, kept like placementCache since it reads every block entity. As JSON,
+	 * since the client's registries aren't the integrated server's, and enchantments compare by registry entry.
+	 */
+	private static JsonArray wants(Schematics.Placement p, ClientLevel level) {
+		String key = p.id() + p.version();
+		if (!Schematics.LITEMATICA) return new JsonArray();
+		if (!key.equals(wantsKey)) {
+			wantsCache = dev.ga16.litweb.Contents.toJson(Lit.wants(p.id(), level.registryAccess()), level.registryAccess());
+			wantsKey = key;
+		}
+		return wantsCache;
+	}
+
+	/** Server thread. `wants` read with the server's registries, kept until the placement or the world's registries change. */
+	private static List<dev.ga16.litweb.Contents.Want> decoded(JsonArray wants, net.minecraft.server.level.ServerLevel level) {
+		if (wants != decodedJson || level.registryAccess() != decodedWith) {
+			wantsDecoded = dev.ga16.litweb.Contents.fromJson(wants, level.registryAccess(), Integer.MAX_VALUE);
+			decodedJson = wants;
+			decodedWith = level.registryAccess();
+		}
+		return wantsDecoded;
 	}
 
 	/** Client thread. Rebuilding a big placement is slow, so keep the last one until it moves or changes. */

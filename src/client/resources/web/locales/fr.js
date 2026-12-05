@@ -121,6 +121,12 @@ export default {
   'Connected to Minecraft': 'Connecté à Minecraft',
   'Connecting…': 'Connexion…',
   'Containers to keep full': 'Conteneurs gardés pleins',
+  'Contents not checked here. Share the build to have the server check them.':
+    'Contenu non vérifié ici. Partagez la construction pour que le serveur le vérifie.',
+  'Contents not checked. Update the shared copy to check them.':
+    'Contenu non vérifié. Mettez à jour la copie partagée pour le vérifier.',
+  "Contents not checked: this server's Litescape is older.":
+    'Contenu non vérifié : le Litescape de ce serveur est plus ancien.',
   Contributors: 'Contributeurs',
   Copied: 'Copié',
   'Copied material list': 'Liste des matériaux copiée',
@@ -195,6 +201,8 @@ export default {
   "Everyone who can see this build sees your head while you're inside it. Off by default.":
     'Tous ceux qui peuvent voir cette construction voient ta tête tant que tu es dedans. Désactivé par défaut.',
   'Export as web page': 'Exporter en page web',
+  'Extra {n} {item}': '{n} {item} en trop',
+  'Extra {n} {item} in slot {slot}': '{n} {item} en trop dans l’emplacement {slot}',
   Faded: 'Estompés',
   'Farm test': 'Test de ferme',
   'Filter {n} files': { one: 'Filtrer {n} fichier', other: 'Filtrer {n} fichiers' },
@@ -241,7 +249,6 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'J\'accepte le <a href="https://aka.ms/MinecraftEULA" target="_blank">CLUF de Minecraft</a>',
   'In containers': 'Dans des conteneurs',
-  'In containers, not checked': 'Dans des conteneurs, non vérifié',
   'In the Nether': 'Dans le Nether',
   'In the Overworld': 'À la Surface',
   'In the file': 'Dans le fichier',
@@ -289,6 +296,7 @@ export default {
   'Loaded in Litematica': 'Chargée dans Litematica',
   'Loading textures…': 'Chargement des textures…',
   'Loading…': 'Chargement…',
+  'Lock slot {slot}': 'Verrouiller l’emplacement {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marquer les blocs où des monstres peuvent apparaître',
@@ -299,6 +307,8 @@ export default {
   'Merge with your other shares?': 'Fusionner avec vos autres partages ?',
   Midnight: 'Minuit',
   'Minecraft is not reachable. Retrying.': 'Minecraft est injoignable. Nouvelle tentative.',
+  'Missing {n} {item}': '{n} {item} manquants',
+  'Missing {n} {item} in slot {slot}': '{n} {item} manquants dans l’emplacement {slot}',
   'Missing-block ghosts': 'Fantômes des blocs manquants',
   'Mob spawning': 'Apparition des monstres',
   Modified: 'Modifié',
@@ -411,6 +421,8 @@ export default {
   'Open file…': 'Ouvrir un fichier…',
   'Open folder': 'Ouvrir le dossier',
   'Open in new window': 'Ouvrir dans une nouvelle fenêtre',
+  'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
+    'Ouvrez-le dans le jeu pour voir ce qu’il contient. Ce serveur ne montre la différence qu’aux joueurs autorisés à lire des zones.',
   'Open it under Shared on this server to see them.': 'Ouvrez-le sous « Partagé sur ce serveur » pour les voir.',
   'Open shader settings': 'Ouvrir les réglages des shaders',
   'Operators can always see shared schematics.': 'Les opérateurs peuvent toujours voir les schématiques partagées.',
@@ -750,6 +762,7 @@ export default {
   'Unknown block in a swap': 'Bloc inconnu dans un remplacement',
   'Unknown blocks': 'Blocs inconnus',
   'Unknown shader pack': 'Pack de shaders inconnu',
+  'Unlock slot {slot}': 'Déverrouiller l’emplacement {slot}',
   Untitled: 'Sans nom',
   'Up to': 'Jusqu’à',
   'Update copy': 'Mettre à jour la copie',
@@ -779,6 +792,7 @@ export default {
   'World coordinates': 'Coordonnées du monde',
   'World spawn': 'Point d’apparition',
   'Wrong block': 'Mauvais bloc',
+  'Wrong contents': 'Mauvais contenu',
   'Wrong orientation or state': 'Mauvaise orientation ou mauvais état',
   'Wrong redstone setting': 'Mauvais réglage de redstone',
   'Y levels': 'Niveaux Y',

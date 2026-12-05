@@ -53,8 +53,8 @@ import org.jspecify.annotations.Nullable;
 public final class Volume {
 	public static final int MAX_VOLUME = 16_777_216;
 	/** Per-voxel build status codes, shared with the web app. */
-	public static final byte NONE = 0, OK = 1, MISSING = 2, WRONG_BLOCK = 3, WRONG_STATE = 4, UNKNOWN = 5, WRONG_REDSTONE = 6, SUBSTITUTED = 7;
-	public static final int STATUSES = 8;
+	public static final byte NONE = 0, OK = 1, MISSING = 2, WRONG_BLOCK = 3, WRONG_STATE = 4, UNKNOWN = 5, WRONG_REDSTONE = 6, SUBSTITUTED = 7, WRONG_CONTENTS = 8;
+	public static final int STATUSES = 9;
 	/** Substitution pairs one build can hold; the whole list travels with every share list push. */
 	public static final int MAX_SUBSTITUTES = 64;
 	/** On a redstone component, these decide what it does. Power, lit and extended don't: the circuit sets those. */

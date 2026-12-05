@@ -19,7 +19,7 @@ import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
-import { built, problems, seek, stepFrom } from './walk.js';
+import { built, contentsLines, problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
 
@@ -40,6 +40,13 @@ const STATUS = {
   5: { key: 'unknown', label: t('Not loaded on the server'), color: 'var(--unknown)' },
   6: { key: 'redstone', label: t('Wrong redstone setting'), color: 'var(--redstone)' },
   7: { key: 'subst', label: t('Substituted'), color: 'var(--subst)' },
+  8: { key: 'contents', label: t('Wrong contents'), color: 'var(--contents)' },
+};
+// Why the open build's containers weren't checked (status reply's contentsOff).
+const CONTENTS_OFF = {
+  placement: t('Contents not checked here. Share the build to have the server check them.'),
+  server: t("Contents not checked: this server's Litescape is older."),
+  share: t('Contents not checked. Update the shared copy to check them.'),
 };
 
 // Blocks a farm needs right before it's switched on: redstone parts and containers.
@@ -702,6 +709,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.farmHot = null;
     S.status = null;
     S.placed = null;
+    S.contents = null;
     S.counts = null;
     S.statusSig = '';
     S.swapOld = false;
@@ -1171,6 +1179,7 @@ function walkSay(i) {
     STATUS[S.status[i]].label,
     t('Should be {block}', { block: pretty(e.n) }),
     S.status[i] !== 3 && propsText(e),
+    S.status[i] === 8 && contentsLines(innerAt(S.contents, i) || [], t).join(', '),
     S.walk.join(', '),
   ]
     .filter(Boolean)
@@ -1208,6 +1217,7 @@ function walkHtml() {
       <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
       ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(pretty(placed)) })}</div>` : ''}
+      ${contentsHtml(i, st)}
       <div class="walk-at num">${S.walk.join(', ')}</div>
       ${
         st === 3 && placed && subs?.manage && !S.swaps.has(keyOf(S.desc))
@@ -1236,13 +1246,33 @@ function subsOf(d) {
 }
 
 /** The block the world has at view index `i`, from the last status, where that block is wrong or a substitute. */
-function placedAt(i) {
+const placedAt = (i) => innerAt(S.placed, i);
+
+/** The entry of `map`, keyed by index in the schematic, for view index `i`, which may lie in the surroundings. */
+function innerAt(map, i) {
   const d = S.data;
-  if (!S.placed || !d) return undefined;
-  if (!d.inner) return S.placed[i];
+  if (!map || !d) return undefined;
+  if (!d.inner) return map[i];
   const [dx, dy, dz, ix, iy, iz] = d.inner;
   const [x, y, z] = cell(i).map((v, a) => v - [dx, dy, dz][a]);
-  return x < 0 || y < 0 || z < 0 || x >= ix || y >= iy || z >= iz ? undefined : S.placed[(y * iz + z) * ix + x];
+  return x < 0 || y < 0 || z < 0 || x >= ix || y >= iy || z >= iz ? undefined : map[(y * iz + z) * ix + x];
+}
+
+/** What a container at view index `i` with status `st` holds wrong, or why it wasn't checked. `want`: what it should hold. */
+function contentsHtml(i, st, want) {
+  if (st === 8) {
+    const rows = innerAt(S.contents, i);
+    return `<div class="hc-sub">${
+      rows
+        ? contentsLines(rows, t).map(esc).join('<br>')
+        : t(
+            'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.',
+          )
+    }</div>`;
+  }
+  return want?.length && built(st) && CONTENTS_OFF[S.contentsOff]
+    ? `<div class="hc-sub">${CONTENTS_OFF[S.contentsOff]}</div>`
+    : '';
 }
 
 /** The build's substitutions, each with a remove button for whoever may change them. Nothing while there are none. */
@@ -1503,7 +1533,11 @@ async function pollStatus(now) {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
       if (changed) S.statusSig = r.status;
       S.counts = r.counts;
-      if (r.status !== undefined) S.placed = r.placed || null;
+      if (r.status !== undefined) {
+        S.placed = r.placed || null;
+        S.contents = r.contents || null;
+      }
+      S.contentsOff = r.contentsOff;
       S.statusAt = Date.now();
       S.statusErr = null;
       if (changed) {
@@ -1605,7 +1639,7 @@ function countMaterials() {
     if (!e || e.air || e.t) continue;
     const m = d.mats[e.mid];
     m.total++;
-    if (st && built(st[i])) m.ok++;
+    if (st && (built(st[i]) || st[i] === 8)) m.ok++; // a container with the wrong items is still placed
     if (e.act) {
       d.act++;
       d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
@@ -2382,6 +2416,7 @@ function resetView(key) {
   S.loadingKey = null;
   S.status = null;
   S.placed = null;
+  S.contents = null;
   S.counts = null;
   S.access = null;
   clearScene();
@@ -2584,13 +2619,13 @@ function renderInspector() {
   h += swapsHtml();
   if (S.counts) {
     const c = S.counts;
-    const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0);
+    const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0) + (c[8] || 0);
     const pct = total ? (100 * (c[1] + (c[7] || 0))) / total : 0;
     const ago = Math.max(0, Math.round((Date.now() - S.statusAt) / 1000));
     h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1] + (c[7] || 0))} / ${fmt.format(total)}</span></div>
       <div class="big-pct"><strong class="num">${pct >= 99.95 && pct < 100 ? '99.9' : pct.toFixed(pct === 100 || pct === 0 ? 0 : 1)}%</strong><span>${t(pct === 100 ? 'Complete' : 'placed')}</span></div>
-      <div class="stack">${[1, 7, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
-      <div class="legend">${[1, 7, 2, 6, 3, 4, 5]
+      <div class="stack">${[1, 7, 8, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
+      <div class="legend">${[1, 7, 2, 6, 3, 4, 8, 5]
         .filter((k) => c[k] || k <= 2)
         .map(
           (k) =>
@@ -2721,9 +2756,9 @@ function renderInspector() {
   const emats = extra
     .filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || !!x.box - !!y.box || y.total - x.total);
-  // Build progress doesn't match entities or container contents in the world, so their rows never say how many are placed.
+  // Build progress doesn't match entities in the world, and the containers' rows count what to gather, so neither says how many are placed.
   const esub = t(S.status ? 'Entity item, not checked' : 'Entity item');
-  const csub = t(S.status ? 'In containers, not checked' : 'In containers');
+  const csub = t('In containers');
   const entityRows = emats
     .map((m) => {
       const icon = itemIcon(m.sprite);
@@ -4849,9 +4884,7 @@ function copyMaterials() {
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
     )
     .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`))
-    .concat(
-      d.cmats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'In containers, not checked' : 'In containers')}`),
-    );
+    .concat(d.cmats.map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
   if (r) rows = r.raw.map(([id, n]) => `${pretty(id)}\t${n}\t${stacks(n)}`);
   navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
@@ -5336,12 +5369,14 @@ function pick() {
   const st = S.status ? S.status[hit.i] : 0;
   const card = $('hover');
   const props = propsText(e);
+  const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(pretty(e.n))}</div>
     ${props && !S.farmPick ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.farmPick ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
-    ${itemsHtml(d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`])}
+    ${itemsHtml(want)}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
+    ${contentsHtml(hit.i, st, want)}
     ${placedHtml(st, placedAt(hit.i))}`;
   placeCard(card);
 }
@@ -5358,7 +5393,7 @@ function showHead(h) {
 
 /** What the world has where it differs: another block, or the right one in a state the game sets (`wheat[age=2]`). */
 function placedHtml(st, placed) {
-  if (!placed || (st !== 1 && st !== 3 && st !== 7)) return '';
+  if (!placed || (st !== 1 && st !== 3 && st !== 7 && st !== 8)) return '';
   const [n, p] = placed.split('[');
   const props = p ? `  ${propsText({ p: p.slice(0, -1) })}` : '';
   return `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(n) + props) })}</div>`;
