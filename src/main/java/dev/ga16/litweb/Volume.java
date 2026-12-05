@@ -22,12 +22,24 @@ import java.util.zip.InflaterInputStream;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RedStoneOreBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.RedstoneTorchBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
+import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.TripWireHookBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -50,6 +62,11 @@ public final class Volume {
 		BlockStateProperties.FACING_HOPPER, BlockStateProperties.DELAY, BlockStateProperties.MODE_COMPARATOR, BlockStateProperties.ATTACH_FACE,
 		BlockStateProperties.INVERTED, BlockStateProperties.ORIENTATION, BlockStateProperties.RAIL_SHAPE_STRAIGHT,
 		BlockStateProperties.NORTH_REDSTONE, BlockStateProperties.EAST_REDSTONE, BlockStateProperties.SOUTH_REDSTONE, BlockStateProperties.WEST_REDSTONE);
+	/** Properties growth, time, the weather or the running machine set on any block, by name so every Minecraft version agrees (#261). */
+	private static final Set<String> LOOSE = Set.of("age", "stage", "leaves", "berries", "honey_level", "moisture", "snowy", "thickness", "hatch",
+		"hydration", "tilt", "drag", "power", "triggered", "crafting", "enabled", "extended", "locked", "occupied", "in_wall",
+		"signal_fire", "sculk_sensor_phase", "bloom", "shrieking", "can_summon", "trial_spawner_state", "vault_state", "ominous",
+		"creaking_heart_state", "natural", "dusted");
 
 	public final int x0, y0, z0, sx, sy, sz;
 	public final List<@Nullable BlockState> palette = new ArrayList<>();
@@ -140,7 +157,7 @@ public final class Volume {
 					BlockState have = world.apply(pos.set(x0 + x, y0 + y, z0 + z));
 					boolean sub = have != null && subs.getOrDefault(want.getBlock(), Set.of()).contains(have.getBlock());
 					byte s = have == null ? UNKNOWN
-						: have == want ? OK
+						: same(want, have) ? OK
 						: sub ? agrees(want, have) ? SUBSTITUTED : WRONG_STATE
 						: have.isAir() || have.canBeReplaced() && !have.is(want.getBlock()) ? MISSING
 						: have.is(want.getBlock()) ? redstone(want, have) ? WRONG_REDSTONE : WRONG_STATE : WRONG_BLOCK;
@@ -168,9 +185,34 @@ public final class Volume {
 	static boolean agrees(BlockState want, BlockState have) {
 		for (Property<?> p : have.getProperties()) {
 			Property<?> q = want.getBlock().getStateDefinition().getProperty(p.getName());
-			if (q != null && !value(want, q).equals(value(have, p))) return false;
+			if (q != null && !value(want, q).equals(value(have, p)) && !loose(want, have, q)) return false;
 		}
 		return true;
+	}
+
+	/** Whether `have` is the block `want` is, in every property its builder sets. */
+	public static boolean same(BlockState want, BlockState have) {
+		if (want == have) return true;
+		if (want.getBlock() != have.getBlock()) return false;
+		for (Property<?> p : want.getProperties()) if (!want.getValue(p).equals(have.getValue(p)) && !loose(want, have, p)) return false;
+		return true;
+	}
+
+	/** Whether p, which differs between the two, is set by the game rather than the builder (the table in #261). */
+	private static boolean loose(BlockState want, BlockState have, Property<?> p) {
+		Block b = want.getBlock();
+		return switch (p.getName()) {
+			case "powered" -> !(b instanceof LeverBlock);
+			case "lit" -> b instanceof RedstoneLampBlock || b instanceof RedstoneTorchBlock || b instanceof AbstractFurnaceBlock || b instanceof RedStoneOreBlock;
+			case "level" -> b instanceof ComposterBlock
+				|| b instanceof LiquidBlock && have.getBlock() instanceof LiquidBlock && !value(want, p).equals("0") && !value(have, p).equals("0");
+			case "distance" -> b instanceof LeavesBlock || b instanceof ScaffoldingBlock;
+			case "persistent" -> b instanceof LeavesBlock;
+			case "bottom" -> b instanceof ScaffoldingBlock;
+			case "attached" -> b instanceof TripWireBlock || b instanceof TripWireHookBlock;
+			case "open" -> b instanceof BarrelBlock;
+			default -> LOOSE.contains(p.getName());
+		};
 	}
 
 	private static <T extends Comparable<T>> String value(BlockState s, Property<T> p) {

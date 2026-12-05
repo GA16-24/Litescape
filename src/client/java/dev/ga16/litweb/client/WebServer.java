@@ -47,6 +47,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /** Local HTTP server for the web app. Binds to loopback; Phone adds a read-only listener on the local network when turned on. */
@@ -553,7 +554,10 @@ final class WebServer {
 					ClientLevel level = mc.level;
 					Volume v = placementVolume(p);
 					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs, swaps);
-					return new Object[] {s, countsOnly ? null : placed(s, v.x0, v.y0, v.z0, v.sx, v.sz)};
+					return new Object[] {s, countsOnly ? null : placed(s, v.x0, v.y0, v.z0, v.sx, v.sz, i -> {
+						BlockState want = v.palette.get(v.blocks[i] & 0xFFFF);
+						return want == null ? null : Volume.swap(want, swaps);
+					})};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				st = (byte[]) r[0];
@@ -583,8 +587,9 @@ final class WebServer {
 						JsonArray o = s.getAsJsonArray("origin"), size = s.getAsJsonArray("size");
 						String dim = s.get("dim").getAsString();
 						byte[] fst = st;
+						java.util.function.IntFunction<@Nullable BlockState> want = schematicAt(sharedCache, id);
 						placed = onClient(() -> mc.level == null || !mc.level.dimension().identifier().toString().equals(dim) ? null
-							: placed(fst, o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt(), size.get(0).getAsInt(), size.get(2).getAsInt()));
+							: placed(fst, o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt(), size.get(0).getAsInt(), size.get(2).getAsInt(), want));
 					}
 				}
 			}
@@ -676,21 +681,36 @@ final class WebServer {
 	}
 
 	/**
-	 * Schematic index -> id of the block the player's world has there, for each wrong or substituted voxel in a loaded chunk,
-	 * so the page can say what is there and offer to accept it. Client thread. shortcut: stops at 2000, raise it if builds with more wrong blocks need it.
+	 * Schematic index -> what the player's world has there, in loaded chunks: the block id where it is wrong or a substitute, the
+	 * whole state where it counts as placed but differs from `want` (#261). Client thread. shortcut: 2000 of each, raise it if builds need more.
 	 */
-	private static JsonObject placed(byte[] st, int x0, int y0, int z0, int sx, int sz) {
+	private static JsonObject placed(byte[] st, int x0, int y0, int z0, int sx, int sz, java.util.function.IntFunction<@Nullable BlockState> want) {
 		JsonObject out = new JsonObject();
 		ClientLevel level = mc.level;
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-		for (int i = 0, n = 0; i < st.length && n < 2000 && level != null; i++) {
-			if (st[i] != Volume.WRONG_BLOCK && st[i] != Volume.SUBSTITUTED) continue;
+		for (int i = 0, n = 0, m = 0; i < st.length && (n < 2000 || m < 2000) && level != null; i++) {
+			boolean wrong = st[i] == Volume.WRONG_BLOCK || st[i] == Volume.SUBSTITUTED;
+			if (wrong ? n >= 2000 : st[i] != Volume.OK || m >= 2000) continue;
 			pos.set(x0 + i % sx, y0 + i / (sx * sz), z0 + i / sx % sz);
 			if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
-			out.addProperty(Integer.toString(i), BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString());
-			n++;
+			BlockState have = level.getBlockState(pos);
+			if (wrong) {
+				out.addProperty(Integer.toString(i), BuiltInRegistries.BLOCK.getKey(have.getBlock()).toString());
+				n++;
+			} else if (want.apply(i) instanceof BlockState w && w != have) {
+				out.addProperty(Integer.toString(i), net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(have));
+				m++;
+			}
 		}
 		return out;
+	}
+
+	/** The schematic's state at each schematic index of the shared view `c` holds, or none when it holds another one. */
+	private static java.util.function.IntFunction<@Nullable BlockState> schematicAt(@Nullable Cached c, String id) {
+		if (c == null || !c.key().startsWith(id)) return i -> null;
+		Volume v = c.volume();
+		int[] in = c.inner() != null ? c.inner() : new int[] {0, 0, 0, v.sx, v.sy, v.sz};
+		return i -> v.palette.get(v.blocks[v.at(in[0] + i % in[3], in[1] + i / (in[3] * in[5]), in[2] + i / in[3] % in[5])]);
 	}
 
 	private static final java.nio.file.Path SUBSTITUTES = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("litweb-substitutes.json");
