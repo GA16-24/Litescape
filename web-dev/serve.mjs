@@ -192,6 +192,7 @@ function withContributors(st) {
         ...s,
         manage: true,
         answer: 'pending',
+        pins: s.pins || [], // fixtures from before pinned notes
         ...access.get(s.id),
         ...notes.get(s.id),
         ...(substitutes.has(s.id) && { substitutes: substitutes.get(s.id) }),

@@ -3077,6 +3077,7 @@ details.more:not([open]) > summary {
 }
 .pin-tag.done {
   background: var(--muted);
+  color: var(--bg);
 }
 .pin-tag[hidden] {
   display: none;
@@ -3120,6 +3121,7 @@ details.more:not([open]) > summary {
 }
 .pin-row.done .pin-n {
   background: var(--muted);
+  color: var(--bg);
 }
 .pin-text {
   overflow-wrap: anywhere;

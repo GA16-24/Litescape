@@ -239,10 +239,6 @@ function boot(imports) {
     .catch((e) => console.error('Litescape export', e));
 }
 
-/**
- * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
- * has none. Returns { html, bytes, file, textures }.
- */
 /** Notes pinned to blocks, for the file: a block of the build, from its corner, and plain text; nothing else. */
 export const filePins = (pins, size) =>
   (Array.isArray(pins) ? pins : [])
@@ -257,6 +253,10 @@ export const filePins = (pins, size) =>
     .slice(0, 50)
     .map((p) => ({ at: [...p.at], text: p.text.slice(0, 200) }));
 
+/**
+ * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
+ * has none. Returns { html, bytes, file, textures }.
+ */
 export async function buildPage({ read, readTex, view, name, notes = '', pins = [], coords = false, version = '' }) {
   const v = exportView(view, { name, coords });
   const [files, html, css, logo] = await Promise.all([

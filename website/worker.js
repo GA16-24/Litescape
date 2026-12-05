@@ -46,6 +46,7 @@ function demoState() {
   const placed = Math.min(step() * PER_STEP, MISSING);
   const shared = state.shared.map((s) => ({
     ...s,
+    pins: s.pins || [], // fixtures from before pinned notes
     author: 'Kestrel_Builds',
     manage: true,
     answer: 'pending',

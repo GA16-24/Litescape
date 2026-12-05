@@ -3431,7 +3431,10 @@ function pinSource() {
   const d = S.data;
   if (!sh) return { list: localPins(keyOf(S.desc)), off: [0, 0, 0], edit: !readOnly };
   // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
-  const off = pl && d ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a]) : [0, 0, 0];
+  const off =
+    pl && d && String(sh.size) !== String(pinBox(d)[1]) // same size: moved, not folded, like the server's Update copy
+      ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a])
+      : [0, 0, 0];
   const list = (sh.pins || []).map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
   return { list, off, sh, edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins) }; // older servers have no pins
 }
@@ -5010,7 +5013,7 @@ function openExport() {
     coords: false,
     withNotes: false,
     notes: shared?.notes || '',
-    pins: pins.list,
+    pins: pins.list.filter((p) => p.at.every((v, a) => v >= 0 && v < pinBox(S.data)[1][a])),
     withPins: !pins.sh || !!pins.sh.manage, // yours go along; someone else's share's only when you choose
   });
   $('export-dialog').returnValue = '';
