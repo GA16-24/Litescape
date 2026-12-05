@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": '投影不能連結到自身',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     '每刻本已超過 {ms} 毫秒的伺服器，加上它就會開始卡頓。',
+  'A view can have at most 64 swaps': '一個檢視最多只能有 64 個替換',
   'AFK spot': '掛機點',
   About: '關於',
   Accept: '接受',
@@ -46,6 +47,8 @@ export default {
   'Block light 0': '方塊光照 0',
   'Block light {l} or less': '方塊光照 {l} 或更低',
   Blocks: '方塊',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    '方塊只在這個視窗中被替換。請查看「此檢視中的替換」。',
   'Blocks around it': '周圍格數',
   Blueprint: '藍圖',
   'Blueprint shows the build without shaders.': '藍圖視圖不使用光影顯示建築。',
@@ -55,6 +58,7 @@ export default {
   'Browse views': '瀏覽檢視',
   'Build finished': '建築已完成',
   'Build progress': '建造進度',
+  'Build progress compares the world with the replaced blocks.': '建造進度以替換後的方塊與世界比較。',
   "Build progress doesn't check entities": '建造進度不檢查實體',
   "Build progress shows while you're on {server}.": '在 {server} 上時會顯示建造進度。',
   'Build progress updates every 2 seconds': '建造進度每 2 秒更新一次',
@@ -66,6 +70,7 @@ export default {
   'Can break blocks in {part}': '可能破壞 {part} 中的方塊',
   "Can't open another window": '無法再開啟視窗',
   "Can't reach Minecraft": '無法連線至 Minecraft',
+  "Can't replace with {block}": '無法替換為{block}',
   Cancel: '取消',
   'Capture {m} blocks': '擷取周圍 {m} 格',
   'Captured {when}. {done} of {total} chunks.': '{when}擷取。區塊：{done}/{total}。',
@@ -122,6 +127,7 @@ export default {
   "Couldn't copy": '無法複製',
   "Couldn't disconnect the part": '無法取消連結該部分',
   "Couldn't get {name}": '無法取得 {name}',
+  "Couldn't list the blocks": '無法列出方塊',
   "Couldn't load it in Litematica": '無法載入 Litematica',
   "Couldn't load this view": '無法載入此檢視',
   "Couldn't load {name}": '無法載入 {name}',
@@ -130,6 +136,7 @@ export default {
   "Couldn't read the shared placement": '無法讀取分享的放置',
   "Couldn't record the video": '無法錄製影片',
   "Couldn't remove it": '無法移除',
+  "Couldn't replace the block": '無法替換方塊',
   "Couldn't save the notes": '無法儲存備註',
   "Couldn't save the schematic": '無法儲存投影',
   "Couldn't share": '無法分享',
@@ -271,6 +278,7 @@ export default {
   'Minecraft is not reachable. Retrying.': '無法連線至 Minecraft，正在重試。',
   'Missing-block ghosts': '缺少方塊的虛影',
   'Mob spawning': '生物生成',
+  Modified: '已修改',
   'Modrinth has no Iris build of this pack': 'Modrinth 上沒有此光影包的 Iris 版本',
   'Modrinth is unreachable': '無法連線至 Modrinth',
   Morning: '早上',
@@ -374,6 +382,7 @@ export default {
   Order: '順序',
   'Order: previous or next stage': '順序：上一個或下一個階段',
   Origin: '原點',
+  'Other blocks': '其他方塊',
   'Other players can no longer see it.': '其他玩家將無法再看到它。',
   'Other portal': '其他傳送門',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -445,6 +454,12 @@ export default {
   'Remove {block}': '移除{block}',
   'Remove {name}': '移除 {name}',
   'Removed from Litematica': '已從 Litematica 移除',
+  'Replace {block} with': '將{block}替換為',
+  'Replace {block} with…': '將{block}替換為…',
+  'Replace {block}…': '替換{block}…',
+  'Replaced in this view': '此檢視中的替換',
+  'Replace…': '替換…',
+  'Reset all': '全部重設',
   'Reset to {value}': '重設為 {value}',
   'Reset {name}': '重設 {name}',
   'Reset {n}': '重設 {n} 項',
@@ -458,6 +473,7 @@ export default {
   'Running <b>{name}</b>.': '正在執行 <b>{name}</b>。',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     '在背景的測試伺服器上執行這個農場，統計其箱子和漏斗收集到的物品。投影中的生物和礦車不包含在內。',
+  'Same properties': '相同屬性',
   'Save file': '儲存檔案',
   'Save notes': '儲存備註',
   'Save screenshot': '儲存螢幕截圖',
@@ -540,6 +556,7 @@ export default {
   'Showing the first of {n}': '顯示 {n} 個中的第一個',
   'Side buttons': '側鍵',
   Sidebar: '側邊欄',
+  'Similar blocks': '相似方塊',
   Singleplayer: '單人遊戲',
   Size: '尺寸',
   Smelting: '冶煉',
@@ -643,6 +660,8 @@ export default {
     '此伺服器執行的 Litescape {theirs} 比你的 {mine} 舊。更新它即可使用缺少的功能。',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     '此伺服器執行的 Litescape 比你的 {mine} 舊。更新它即可使用缺少的功能。',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    '此伺服器的 Litescape 版本較舊，建造進度仍以原本的方塊與世界比較。',
   'This view is gone': '此檢視已不存在',
   "This zip has no shaders folder, so it isn't a shader pack": '此 zip 檔中沒有 shaders 資料夾，因此不是光影包',
   'Time of day': '時間',
@@ -660,7 +679,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     '在每種材料下方顯示你攜帶的數量和還需的數量。',
   Undo: '復原',
+  'Undo replacing {from} with {to}': '復原將{from}替換為{to}',
   Unhide: '取消隱藏',
+  'Unknown block': '未知方塊',
+  'Unknown block in a swap': '替換中有未知方塊',
   'Unknown blocks': '未知方塊',
   'Unknown shader pack': '未知的光影包',
   Untitled: '未命名',
@@ -730,6 +752,8 @@ export default {
   "{block} can't be picked here.": '這裡不能選{block}。',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block}擋住了，已在檢視中標紅。請點擊上方有兩格空位的方塊。',
+  '{block} would lose the items, text or patterns these blocks hold': '換成{block}會遺失這些方塊裡的物品、文字或圖案',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items}是投入農場的，所以不計入。',
   '{min} to {max}': '{min} 至 {max}',
   '{m} blocks around it, {n} blocks in all': '周圍 {m} 格，共 {n} 個方塊',
@@ -742,6 +766,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} 想與你分享這個投影。接受後它會留在你的清單中，你可以追蹤建造進度。',
   '{n} blocks': '{n} 個方塊',
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '已變更 {n} 個方塊。只有這個視窗會顯示：遊戲、伺服器和檔案都沒有改變。',
   '{n} boxes': '{n} 個選取框',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.":
     '有 {n} 個區塊未在伺服器上載入，因此顯示為空白。請在遊戲中靠近這些區塊後重新擷取。',

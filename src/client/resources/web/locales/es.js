@@ -11,6 +11,7 @@ export default {
   "A schematic can't be connected to itself": 'Un esquema no se puede conectar consigo mismo',
   'A server whose ticks already take more than {ms} ms would start to lag with it.':
     'Un servidor cuyos ticks ya tarden más de {ms} ms empezaría a tener lag con ella.',
+  'A view can have at most 64 swaps': 'Una vista puede tener como máximo 64 reemplazos',
   'AFK spot': 'Punto AFK',
   About: 'Acerca de',
   Accept: 'Aceptar',
@@ -47,6 +48,8 @@ export default {
   'Block light 0': 'Luz de bloque 0',
   'Block light {l} or less': 'Luz de bloque {l} o menos',
   Blocks: 'Bloques',
+  'Blocks are replaced in this window only. See Replaced in this view.':
+    'Los bloques solo se reemplazan en esta ventana. Mira Reemplazado en esta vista.',
   'Blocks around it': 'Bloques alrededor',
   Blueprint: 'Plano',
   'Blueprint shows the build without shaders.': 'Plano muestra la construcción sin shaders.',
@@ -56,6 +59,8 @@ export default {
   'Browse views': 'Explorar vistas',
   'Build finished': 'Construcción terminada',
   'Build progress': 'Progreso de construcción',
+  'Build progress compares the world with the replaced blocks.':
+    'El progreso de construcción compara el mundo con los bloques reemplazados.',
   "Build progress doesn't check entities": 'El progreso de construcción no comprueba entidades',
   "Build progress shows while you're on {server}.": 'El progreso se muestra mientras estás en {server}.',
   'Build progress updates every 2 seconds': 'El progreso se actualiza cada 2 segundos',
@@ -67,6 +72,7 @@ export default {
   'Can break blocks in {part}': 'Puede romper bloques de {part}',
   "Can't open another window": 'No se puede abrir otra ventana',
   "Can't reach Minecraft": 'No se puede conectar con Minecraft',
+  "Can't replace with {block}": 'No se puede reemplazar por {block}',
   Cancel: 'Cancelar',
   'Capture {m} blocks': 'Capturar {m} bloques',
   'Captured {when}. {done} of {total} chunks.': 'Capturado {when}. {done} de {total} chunks.',
@@ -123,6 +129,7 @@ export default {
   "Couldn't copy": 'No se pudo copiar',
   "Couldn't disconnect the part": 'No se pudo desconectar la parte',
   "Couldn't get {name}": 'No se pudo obtener {name}',
+  "Couldn't list the blocks": 'No se pudo listar los bloques',
   "Couldn't load it in Litematica": 'No se pudo cargar en Litematica',
   "Couldn't load this view": 'No se pudo cargar esta vista',
   "Couldn't load {name}": 'No se pudo cargar {name}',
@@ -131,6 +138,7 @@ export default {
   "Couldn't read the shared placement": 'No se pudo leer la colocación compartida',
   "Couldn't record the video": 'No se pudo grabar el vídeo',
   "Couldn't remove it": 'No se pudo quitar',
+  "Couldn't replace the block": 'No se pudo reemplazar el bloque',
   "Couldn't save the notes": 'No se pudieron guardar las notas',
   "Couldn't save the schematic": 'No se pudo guardar la schematic',
   "Couldn't share": 'No se pudo compartir',
@@ -279,6 +287,7 @@ export default {
   'Minecraft is not reachable. Retrying.': 'No se puede conectar con Minecraft. Reintentando.',
   'Missing-block ghosts': 'Fantasmas de bloques que faltan',
   'Mob spawning': 'Aparición de criaturas',
+  Modified: 'Modificado',
   'Modrinth has no Iris build of this pack': 'Modrinth no tiene una versión para Iris de este paquete',
   'Modrinth is unreachable': 'No se puede conectar con Modrinth',
   Morning: 'Mañana',
@@ -387,6 +396,7 @@ export default {
   Order: 'Orden',
   'Order: previous or next stage': 'Orden: etapa anterior o siguiente',
   Origin: 'Origen',
+  'Other blocks': 'Otros bloques',
   'Other players can no longer see it.': 'Los demás jugadores ya no pueden verlo.',
   'Other portal': 'Otro portal',
   'Otherwise access turns off each time Minecraft starts. Phones scan a new code after every restart either way.':
@@ -460,6 +470,12 @@ export default {
   'Remove {block}': 'Quitar {block}',
   'Remove {name}': 'Quitar a {name}',
   'Removed from Litematica': 'Quitada de Litematica',
+  'Replace {block} with': 'Reemplazar {block} por',
+  'Replace {block} with…': 'Reemplazar {block} por…',
+  'Replace {block}…': 'Reemplazar {block}…',
+  'Replaced in this view': 'Reemplazado en esta vista',
+  'Replace…': 'Reemplazar…',
+  'Reset all': 'Restablecer todo',
   'Reset to {value}': 'Restablecer a {value}',
   'Reset {name}': 'Restablecer {name}',
   'Reset {n}': 'Restablecer ({n})',
@@ -473,6 +489,7 @@ export default {
   'Running <b>{name}</b>.': 'Ejecutando <b>{name}</b>.',
   'Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.':
     'Prueba esta granja en un servidor de prueba en segundo plano y cuenta lo que recogen sus cofres y tolvas. Los mobs y vagonetas del esquema se dejan fuera.',
+  'Same properties': 'Mismas propiedades',
   'Save file': 'Guardar archivo',
   'Save notes': 'Guardar notas',
   'Save screenshot': 'Guardar captura de pantalla',
@@ -557,6 +574,7 @@ export default {
   'Showing the first of {n}': 'Se muestra la primera de {n}',
   'Side buttons': 'Botones laterales',
   Sidebar: 'Barra lateral',
+  'Similar blocks': 'Bloques parecidos',
   Singleplayer: 'Un jugador',
   Size: 'Tamaño',
   Smelting: 'Fundición',
@@ -666,6 +684,8 @@ export default {
     'Este servidor usa Litescape {theirs}, más antiguo que tu {mine}. Actualízalo para tener las funciones que faltan.',
   'This server runs an older Litescape than your {mine}. Update it to get the missing features.':
     'Este servidor usa un Litescape más antiguo que tu {mine}. Actualízalo para tener las funciones que faltan.',
+  'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
+    'Este servidor usa un Litescape más antiguo, así que el progreso de construcción sigue comparando el mundo con los bloques originales.',
   'This view is gone': 'Esta vista ya no existe',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Este zip no tiene carpeta shaders, así que no es un paquete de shaders',
@@ -685,7 +705,10 @@ export default {
   'Under each material, how many you carry and how many you still need.':
     'Bajo cada material, cuántos llevas y cuántos te faltan.',
   Undo: 'Deshacer',
+  'Undo replacing {from} with {to}': 'Deshacer el reemplazo de {from} por {to}',
   Unhide: 'Mostrar',
+  'Unknown block': 'Bloque desconocido',
+  'Unknown block in a swap': 'Bloque desconocido en un reemplazo',
   'Unknown blocks': 'Bloques desconocidos',
   'Unknown shader pack': 'Paquete de shaders desconocido',
   Untitled: 'Sin nombre',
@@ -755,6 +778,9 @@ export default {
   "{block} can't be picked here.": '{block} no se puede elegir aquí.',
   '{block} is in the way, marked red in the view. Click a block with two free blocks above it.':
     '{block} estorba; está marcado en rojo en la vista. Haz clic en un bloque con dos bloques libres encima.',
+  '{block} would lose the items, text or patterns these blocks hold':
+    '{block} perdería los objetos, el texto o los diseños de estos bloques',
+  '{from} → {to}': '{from} → {to}',
   "{items} go into the farm, so they aren't counted.": '{items} entran en la granja, así que no se cuentan.',
   '{min} to {max}': '{min} a {max}',
   '{m} blocks around it, {n} blocks in all': '{m} bloques alrededor, {n} bloques en total',
@@ -767,6 +793,8 @@ export default {
   '{name} wants to share this with you. Accept to keep it in your list and follow the build.':
     '{name} quiere compartir esto contigo. Acéptalo para tenerlo en tu lista y seguir la construcción.',
   '{n} blocks': { one: '{n} bloque', other: '{n} bloques' },
+  '{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.':
+    '{n} bloques cambiados. Solo esta ventana lo muestra: no ha cambiado nada en el juego, en el servidor ni en el archivo.',
   '{n} boxes': 'Cajas: {n}',
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.": {
     one: '{n} chunk no estaba cargado en el servidor, así que aparece vacío. Acércate a él en el juego y vuelve a capturar.',

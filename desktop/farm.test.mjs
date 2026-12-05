@@ -6,7 +6,18 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
-import { argFiles, blockTable, farmNotice, farmRunning, jobOf, keepAwake, schematicFiles, viewOf } from './farm.js';
+import {
+  argFiles,
+  blockOf,
+  blocksOf,
+  blockTable,
+  farmNotice,
+  farmRunning,
+  jobOf,
+  keepAwake,
+  schematicFiles,
+  viewOf,
+} from './farm.js';
 
 const schematic = {
   size: [2, 1, 1],
@@ -335,4 +346,44 @@ test('the block table takes entity looks saved for it, and a broken entities fil
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
+});
+
+test('the swap picker lists blocks the table draws, and one block brings all its states with their textures', () => {
+  const table = {
+    tex: [{ id: 'minecraft:block/stone' }, { id: 'minecraft:block/oak_planks' }],
+    states: {
+      'minecraft:air': { n: 'minecraft:air', p: '', air: true },
+      'minecraft:barrier': { n: 'minecraft:barrier', p: '', air: false, fallback: true, q: [[0, 1]] },
+      'minecraft:wall_torch[facing=north]': {
+        n: 'minecraft:wall_torch',
+        p: 'facing=north',
+        i: 'minecraft:torch',
+        q: [],
+      },
+      'minecraft:oak_sign[rotation=0]': { n: 'minecraft:oak_sign', p: 'rotation=0', be: 'minecraft:sign', q: [[1, 1]] },
+      'minecraft:oak_sign[rotation=1]': { n: 'minecraft:oak_sign', p: 'rotation=1', be: 'minecraft:sign', q: [[1, 2]] },
+    },
+    defaults: {
+      'minecraft:air': '',
+      'minecraft:barrier': '',
+      'minecraft:wall_torch': 'facing=north',
+      'minecraft:oak_sign': 'rotation=0',
+    },
+    items: { 'minecraft:torch': 'minecraft:block/torch' },
+  };
+  assert.deepEqual(blocksOf(table).blocks, [
+    ['minecraft:wall_torch', 'minecraft:block/torch', 'facing', ''],
+    ['minecraft:oak_sign', 'minecraft:block/oak_planks', 'rotation', 'minecraft:sign'],
+  ]);
+  const b = blockOf(table, 'minecraft:oak_sign');
+  assert.deepEqual(b.tex, [{ id: 'minecraft:block/oak_planks' }]);
+  assert.deepEqual(
+    b.states.map((e) => [e.p, e.q]),
+    [
+      ['rotation=0', [[0, 1]]],
+      ['rotation=1', [[0, 2]]],
+    ],
+  );
+  assert.equal(b.def, 'rotation=0');
+  assert.equal(blockOf(table, 'constructor'), null);
 });
