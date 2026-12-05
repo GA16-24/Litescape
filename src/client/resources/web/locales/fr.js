@@ -198,6 +198,7 @@ export default {
   'End platform': 'Plateforme de l’End',
   'Entity item': "Objet d'entité",
   'Entity item, not checked': "Objet d'entité, non vérifié",
+  'Entity items and what containers hold': "Objets d'entité et contenu des conteneurs",
   'Every block is placed': 'Tous les blocs sont posés',
   'Everyone on the server': 'Tout le monde sur le serveur',
   'Everyone on this server': 'Tout le monde sur ce serveur',
@@ -247,6 +248,7 @@ export default {
   'Hidden views are back': 'Les vues masquées sont de retour',
   Hide: 'Masquer',
   'Hide it from your list': 'Le masquer de votre liste',
+  'Hide items': 'Masquer les objets',
   'Hide missing-block ghosts': 'Masquer les fantômes des blocs manquants',
   'Hide what I have': 'Masquer ce que j’ai',
   'Hold Litematica\'s tool item (a stick by default) and switch to <b>Area Selection</b> mode with <span class="kbd">Ctrl</span> + scroll. With BuildPrint, use its area selection instead.':

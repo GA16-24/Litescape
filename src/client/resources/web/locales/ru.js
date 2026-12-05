@@ -199,6 +199,7 @@ export default {
   'End platform': 'Платформа Края',
   'Entity item': 'Предмет для сущности',
   'Entity item, not checked': 'Предмет для сущности, не проверяется',
+  'Entity items and what containers hold': 'Предметы для сущностей и содержимое контейнеров',
   'Every block is placed': 'Все блоки поставлены',
   'Everyone on the server': 'Все на сервере',
   'Everyone on this server': 'Все на этом сервере',
@@ -258,6 +259,7 @@ export default {
   'Hidden views are back': 'Скрытые виды вернулись',
   Hide: 'Скрыть',
   'Hide it from your list': 'Скрыть из вашего списка',
+  'Hide items': 'Скрыть предметы',
   'Hide missing-block ghosts': 'Скрыть призраки недостающих блоков',
   'Hide what I have': 'Скрыть то, что есть',
   'Hold Litematica\'s tool item (a stick by default) and switch to <b>Area Selection</b> mode with <span class="kbd">Ctrl</span> + scroll. With BuildPrint, use its area selection instead.':

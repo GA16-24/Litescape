@@ -136,6 +136,7 @@ const S = {
   hl: -1,
   matQuery: '',
   hideGot: false,
+  hideItems: false, // leave entity items and container contents out of the materials list; remembered
   haveNeed: true, // the "have X, need Y" line under each material; a setting
   matMode: 'blocks', // the materials list counts blocks or raw materials
   fileQuery: '', // the Schematic files filter
@@ -2782,7 +2783,7 @@ function renderInspector() {
   const mats = data.mats
     .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
-  const extra = [...data.emats, ...data.cmats];
+  const extra = S.hideItems ? [] : [...data.emats, ...data.cmats];
   for (const m of extra) {
     m.have = Math.min(pool[m.id] ?? 0, m.total);
     if (m.have) pool[m.id] -= m.have;
@@ -2805,7 +2806,7 @@ function renderInspector() {
     .join('');
   if (S.matMode === 'raw') h += rawHtml(data, q);
   else
-    h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>`)}
+    h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>${hideItemsHtml(data.emats.length + data.cmats.length)}`)}
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
@@ -2845,7 +2846,7 @@ function renderInspector() {
     ? [tick, near(row.nextElementSibling), near(row.previousElementSibling)]
         .filter(Boolean)
         .map((n) => `[data-tick="${CSS.escape(n)}"]`)
-    : document.activeElement?.id === 'mat-hide' && ['#mat-hide'];
+    : ['mat-hide', 'mat-items'].includes(document.activeElement?.id) && [`#${document.activeElement.id}`];
   const walkFocus =
     /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle)$/.test(document.activeElement?.id) &&
     document.activeElement.id;
@@ -4298,6 +4299,11 @@ function ago(when) {
 /** "Updated 5s ago" under build progress; `s` is seconds since the last status. */
 const updatedText = (s) => (s < 2 ? t('Updated just now') : t('Updated {n}s ago', { n: s }));
 
+const hideItemsHtml = (n) =>
+  n
+    ? `<label class="mat-hide" data-tip="${t('Entity items and what containers hold')}"><input type="checkbox" id="mat-items" ${S.hideItems ? 'checked' : ''}>${t('Hide items')}</label>`
+    : '';
+
 function matHeadHtml(n, extra = '') {
   return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : `<button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>`}</div>
     <div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
@@ -4322,7 +4328,7 @@ function rawCounts(data) {
     const id = m.item === 'minecraft:air' ? m.n : m.item; // water and fire stay as they are
     if (n) need.set(id, (need.get(id) || 0) + n);
   }
-  for (const m of data.emats) need.set(m.id, (need.get(m.id) || 0) + m.total); // progress doesn't track entities
+  for (const m of S.hideItems ? [] : data.emats) need.set(m.id, (need.get(m.id) || 0) + m.total); // progress doesn't track entities
   const { raw, left } = rawMaterials(need, rec.items);
   const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const r = { raw: sorted(raw), left: sorted(left) };
@@ -4344,14 +4350,14 @@ function rawHtml(data, q) {
     const src = m ? matIcon(m) : itemIcon(data.recipes.items[id]?.i);
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
-  return `<section class="panel">${matHeadHtml(r.raw.length)}<div class="mats">${rows
+  return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
     .map(
       ([id, n]) =>
         `<div class="mat">${icon(id)}<span class="m-name">${esc(pretty(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
     )
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
     S.status
-      ? `<div class="mats-more">${t(data.emats.length ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
+      ? `<div class="mats-more">${t(data.emats.length && !S.hideItems ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
       : ''
   }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
 }
@@ -4824,6 +4830,13 @@ $('inspector').addEventListener('change', (e) => {
     S.hideGot = e.target.checked;
     return renderInspector();
   }
+  if (e.target.id === 'mat-items') {
+    S.hideItems = e.target.checked;
+    try {
+      localStorage.setItem('litweb.hideItems', S.hideItems ? '1' : '0');
+    } catch {}
+    return renderInspector();
+  }
   if (e.target.id === 'farm-dim') {
     S.farmDim = e.target.value;
     S.farmBiome = `minecraft:${BIOMES[S.farmDim][0]}`;
@@ -5086,8 +5099,12 @@ function copyMaterials() {
         ? `${m.name}\t${t('{n} left', { n: m.total - m.ok })}\t${m.ok}/${m.total}`
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
     )
-    .concat(d.emats.map((m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`))
-    .concat(d.cmats.map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
+    .concat(
+      (S.hideItems ? [] : d.emats).map(
+        (m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`,
+      ),
+    )
+    .concat((S.hideItems ? [] : d.cmats).map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
   if (r) rows = r.raw.map(([id, n]) => `${pretty(id)}\t${n}\t${stacks(n)}`);
   navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
@@ -7102,6 +7119,7 @@ try {
   if (PRESETS[cam]) setBlueprint(cam, false);
   S.haveNeed = localStorage.getItem('litweb.haveNeed') !== '0';
   if (localStorage.getItem('litweb.matMode') === 'raw') S.matMode = 'raw';
+  S.hideItems = localStorage.getItem('litweb.hideItems') === '1';
 } catch {}
 history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');

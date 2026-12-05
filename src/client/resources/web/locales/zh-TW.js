@@ -192,6 +192,7 @@ export default {
   'End platform': '終界平台',
   'Entity item': '實體物品',
   'Entity item, not checked': '實體物品，未檢查',
+  'Entity items and what containers hold': '實體物品和容器內的物品',
   'Every block is placed': '所有方塊都已放置',
   'Everyone on the server': '伺服器上的所有人',
   'Everyone on this server': '此伺服器上的所有人',
@@ -240,6 +241,7 @@ export default {
   'Hidden views are back': '已恢復隱藏的檢視',
   Hide: '隱藏',
   'Hide it from your list': '從清單中隱藏',
+  'Hide items': '隱藏物品',
   'Hide missing-block ghosts': '隱藏缺少方塊的虛影',
   'Hide what I have': '隱藏已有的',
   'Hold Litematica\'s tool item (a stick by default) and switch to <b>Area Selection</b> mode with <span class="kbd">Ctrl</span> + scroll. With BuildPrint, use its area selection instead.':

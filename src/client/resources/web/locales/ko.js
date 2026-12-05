@@ -196,6 +196,7 @@ export default {
   'End platform': '엔드 플랫폼',
   'Entity item': '엔티티 아이템',
   'Entity item, not checked': '엔티티 아이템, 확인 안 함',
+  'Entity items and what containers hold': '엔티티 아이템과 보관함에 든 것',
   'Every block is placed': '모든 블록을 설치했습니다',
   'Everyone on the server': '서버의 모든 사람',
   'Everyone on this server': '이 서버의 모든 사람',
@@ -244,6 +245,7 @@ export default {
   'Hidden views are back': '숨긴 보기를 다시 표시했습니다',
   Hide: '숨기기',
   'Hide it from your list': '목록에서 숨기기',
+  'Hide items': '아이템 숨기기',
   'Hide missing-block ghosts': '없는 블록 고스트 숨기기',
   'Hide what I have': '가진 것 숨기기',
   'Hold Litematica\'s tool item (a stick by default) and switch to <b>Area Selection</b> mode with <span class="kbd">Ctrl</span> + scroll. With BuildPrint, use its area selection instead.':
