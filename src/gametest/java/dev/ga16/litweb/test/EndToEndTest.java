@@ -1102,6 +1102,12 @@ public class EndToEndTest implements FabricClientGameTest {
 		//?} else
 		//String named = "\"minecraft:custom_name\":'\"AAA\"'";
 		s.runCommand("setblock 18 -60 15 dropper[facing=up]{Items:[{Slot:0b,id:\"minecraft:stick\",count:1,components:{" + named + "}}]}");
+		// An enchanted book in the chest the copy gets right: enchantments compare by registry entry.
+		//? if >=1.21.5 {
+		String book = "\"minecraft:stored_enchantments\":{\"minecraft:sharpness\":1}";
+		//?} else
+		//String book = "\"minecraft:stored_enchantments\":{levels:{\"minecraft:sharpness\":1}}";
+		s.runCommand("data modify block 16 -60 13 Items append value {Slot:2b,id:\"minecraft:enchanted_book\",count:1,components:{" + book + "}}");
 		//? if >=1.21.5 {
 		String text = "{front_text:{messages:[\"Litescape\",\"sign text\",\"\",\"\"]}}";
 		String glow = "{front_text:{color:\"lime\",has_glowing_text:1b,messages:[\"\",\"Glowing\",\"\",\"\"]}}";

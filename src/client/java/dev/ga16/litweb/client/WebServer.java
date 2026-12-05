@@ -80,7 +80,7 @@ final class WebServer {
 		*///?}
 	private static volatile @Nullable Cached placementCache, sharedCache;
 	private static @Nullable String wantsKey;
-	private static List<dev.ga16.litweb.Contents.Want> wantsCache = List.of();
+	private static JsonArray wantsCache = new JsonArray();
 	/** This mod's version, as in the jar name: 0.3.2+26.3. */
 	private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 
@@ -562,8 +562,7 @@ final class WebServer {
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				st = (byte[]) r[0];
 				Volume v = (Volume) r[1];
-				@SuppressWarnings("unchecked")
-				List<dev.ga16.litweb.Contents.Want> wants = (List<dev.ga16.litweb.Contents.Want>) r[2];
+				JsonArray wants = (JsonArray) r[2];
 				var server = mc.getSingleplayerServer();
 				// The client never sees inside a container it hasn't opened, so only the integrated server can check them.
 				if (server == null) contentsOff = "placement";
@@ -574,7 +573,8 @@ final class WebServer {
 					JsonObject c = server.submit(() -> {
 						var level = server.getLevel(dim);
 						return level == null ? new JsonObject()
-							: dev.ga16.litweb.Contents.json(dev.ga16.litweb.Contents.check(v, fst, counts, wants, level), true, level.registryAccess());
+							: dev.ga16.litweb.Contents.json(dev.ga16.litweb.Contents.check(v, fst, counts,
+								dev.ga16.litweb.Contents.fromJson(wants, level.registryAccess(), Integer.MAX_VALUE), level), true, level.registryAccess());
 					}).get(5, TimeUnit.SECONDS);
 					contents = onClient(() -> forPage(c));
 				}
@@ -751,7 +751,7 @@ final class WebServer {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int i = 0, n = 0, m = 0; i < st.length && (n < 2000 || m < 2000) && level != null; i++) {
 			boolean wrong = st[i] == Volume.WRONG_BLOCK || st[i] == Volume.SUBSTITUTED;
-			if (wrong ? n >= 2000 : st[i] != Volume.OK || m >= 2000) continue;
+			if (wrong ? n >= 2000 : st[i] != Volume.OK && st[i] != Volume.WRONG_CONTENTS || m >= 2000) continue;
 			pos.set(x0 + i % sx, y0 + i / (sx * sz), z0 + i / sx % sz);
 			if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
 			BlockState have = level.getBlockState(pos);
@@ -859,12 +859,15 @@ final class WebServer {
 		return v;
 	}
 
-	/** Client thread. What the placement's containers should hold, kept like placementCache since it reads every block entity. */
-	private static List<dev.ga16.litweb.Contents.Want> wants(Schematics.Placement p, ClientLevel level) {
+	/**
+	 * Client thread. What the placement's containers should hold, kept like placementCache since it reads every block entity. As JSON,
+	 * since the client's registries aren't the integrated server's, and enchantments compare by registry entry.
+	 */
+	private static JsonArray wants(Schematics.Placement p, ClientLevel level) {
 		String key = p.id() + p.version();
-		if (!Schematics.LITEMATICA) return List.of();
+		if (!Schematics.LITEMATICA) return new JsonArray();
 		if (!key.equals(wantsKey)) {
-			wantsCache = Lit.wants(p.id(), level.registryAccess());
+			wantsCache = dev.ga16.litweb.Contents.toJson(Lit.wants(p.id(), level.registryAccess()), level.registryAccess());
 			wantsKey = key;
 		}
 		return wantsCache;

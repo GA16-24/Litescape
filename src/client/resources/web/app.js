@@ -4958,7 +4958,7 @@ function showHead(h) {
 
 /** What the world has where it differs: another block, or the right one in a state the game sets (`wheat[age=2]`). */
 function placedHtml(st, placed) {
-  if (!placed || (st !== 1 && st !== 3 && st !== 7)) return '';
+  if (!placed || (st !== 1 && st !== 3 && st !== 7 && st !== 8)) return '';
   const [n, p] = placed.split('[');
   const props = p ? `  ${propsText({ p: p.slice(0, -1) })}` : '';
   return `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(n) + props) })}</div>`;
