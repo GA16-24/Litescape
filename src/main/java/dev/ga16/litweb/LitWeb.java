@@ -531,6 +531,7 @@ public final class LitWeb implements ModInitializer {
 		byte[] bin = data;
 		Set<String> gone = new HashSet<>();
 		java.util.BitSet done = new java.util.BitSet();
+		int[] up = {v.x0, v.y0, v.z0}, upSize = {v.sx, v.sy, v.sz}; // the placement's own box, before any fold
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
 			for (Shared o : over) pieces.add(volume(o));
@@ -574,13 +575,16 @@ public final class LitWeb implements ModInitializer {
 		s.hash = v.hash();
 		int[] was = keep == null ? null : boxOf(keep), now = boxOf(s);
 		// Players turned it on for the box they saw; one that moves, grows or changes dimension starts with nobody shown.
-		if (keep != null) { // pins stay on their blocks: a moved share takes them along, a folded one keeps them in place
-			int[] d = old != null ? new int[3] : new int[] {keep.origin[0] - s.origin[0], keep.origin[1] - s.origin[1], keep.origin[2] - s.origin[2]};
-			for (Pin p : keep.pins) {
+		// Pins stay on their blocks: an update of the same size follows the placement (it may have moved), the rest stay put.
+		List<Shared> pinned = new ArrayList<>(over);
+		if (old != null) pinned.addFirst(old);
+		for (Shared o : pinned) {
+			int[] c = o == old && Arrays.equals(old.size, upSize) ? up : o.origin;
+			for (Pin p : o.pins) {
 				Pin q = new Pin();
-				q.at = new int[] {p.at[0] + d[0], p.at[1] + d[1], p.at[2] + d[2]};
+				q.at = new int[] {p.at[0] + c[0] - s.origin[0], p.at[1] + c[1] - s.origin[1], p.at[2] + c[2] - s.origin[2]};
 				q.text = p.text;
-				if (inside(q.at, s.size)) s.pins.add(q);
+				if (inside(q.at, s.size) && s.pins.size() < MAX_PINS) s.pins.add(q);
 			}
 		}
 		if (was != null && (!keep.dim.equals(s.dim) || now[0] < was[0] || now[1] < was[1] || now[2] < was[2] || now[3] > was[3] || now[4] > was[4] || now[5] > was[5])) s.positions = new ArrayList<>();

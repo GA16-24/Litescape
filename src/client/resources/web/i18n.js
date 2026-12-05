@@ -62,6 +62,10 @@ const EN = {
     one: '{n} view is hidden from the sidebar, across your servers.',
     other: '{n} views are hidden from the sidebar, across your servers.',
   },
+  'The {n} numbered notes pinned to blocks.': {
+    one: 'The {n} numbered note pinned to a block.',
+    other: 'The {n} numbered notes pinned to blocks.',
+  },
   '{n} effects unavailable': { one: '{n} effect unavailable', other: '{n} effects unavailable' },
   '{n} mobs around the farm': { one: '{n} mob around the farm', other: '{n} mobs around the farm' },
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {

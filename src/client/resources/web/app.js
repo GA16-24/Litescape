@@ -1763,6 +1763,9 @@ function clearScene() {
   S.pinPick = false;
   S.pinDraft = null;
   S.pinOpen = -1;
+  pinLayer.replaceChildren();
+  pinMarks = [];
+  pinSig = '';
   S.here = [];
   S.headsSig = '';
   S.hereSig = '';
@@ -2480,6 +2483,7 @@ function renderInspector() {
     a = S.api;
   $('app').classList.toggle('idle', !data); // no view: give the space back to the canvas
   $('toggle-inspector').hidden = !data;
+  syncPins();
   if (!data || !d || !a) {
     el.innerHTML = '';
     lastInspector = null;
@@ -2733,7 +2737,6 @@ function renderInspector() {
     noteNow.setSelectionRange(noting[0], noting[1]);
     noteNow.scrollTop = noting[2];
   }
-  syncPins();
   if (atFocus && $(atFocus[0]) && document.activeElement !== $(atFocus[0])) {
     $(atFocus[0]).focus(); // the 2 s progress re-render would otherwise drop the caret mid-number
     $(atFocus[0]).setSelectionRange(atFocus[1], atFocus[1]);
@@ -3420,13 +3423,17 @@ const PIN_SPOTS = [
 ];
 const pinDir = new THREE.Vector3();
 
-/** Where this view's notes live: the share it is or was shared as, the exported file, or this browser. */
+/** Where this view's notes live, from this view's schematic corner: its share, the exported file, or this browser. */
 function pinSource() {
-  if (EXPORT) return { list: EXPORT.pins || [] };
+  if (EXPORT) return { list: EXPORT.pins || [], off: [0, 0, 0] };
   const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
-  if (sh) return { list: sh.pins || [], sh, edit: !!sh.manage && isLive() && !readOnly };
-  return { list: localPins(keyOf(S.desc)), edit: !readOnly };
+  const d = S.data;
+  if (!sh) return { list: localPins(keyOf(S.desc)), off: [0, 0, 0], edit: !readOnly };
+  // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
+  const off = pl && d ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a]) : [0, 0, 0];
+  const list = (sh.pins || []).map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
+  return { list, off, sh, edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins) }; // older servers have no pins
 }
 const localPins = (key) => JSON.parse(localStorage.getItem('litweb.pins') || '{}')[key] || [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
@@ -3437,15 +3444,23 @@ function syncPins() {
   const d = S.data;
   const { list } = pinSource();
   const done = gathered();
-  const sig = JSON.stringify([keyOf(S.desc), !!S.vis, list, list.map((p) => done.has(`pin:${p.at}`))]);
+  const sig = JSON.stringify([
+    keyOf(S.desc),
+    !!S.vis,
+    d?.size,
+    d?.inner,
+    list,
+    list.map((p) => done.has(`pin:${p.at}`)),
+  ]);
   if (sig === pinSig) return;
   pinSig = sig;
   pinLayer.replaceChildren();
   pinMarks = [];
   if (!d || !S.vis) return;
-  const [c] = pinBox(d);
+  const [c, size] = pinBox(d);
   const [sx, , sz] = d.size;
   list.forEach((p, k) => {
+    if (p.at.some((v, a) => v < 0 || v >= size[a])) return; // outside this view's part of the share
     const [x, y, z] = p.at.map((v, a) => v + c[a]);
     const el = document.createElement('button');
     el.type = 'button';
@@ -3461,19 +3476,25 @@ function syncPins() {
 
 /** Puts each marker over its block, hidden when the block is off screen, sliced away or behind other blocks. */
 function placePins() {
+  if (!pinMarks.length || !S.data || !S.vis) return;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  const fwd = camera.getWorldDirection(pinDir);
   // Seen when a ray to a point on one of the faces that turn to the camera meets it first: a roof step can hide the rest.
-  const seen = (i, p) =>
-    [0, 1, 2].some((k) =>
-      PIN_SPOTS.some(([u, v]) => {
-        pinAt.copy(p).setComponent(k, p.getComponent(k) - Math.sign(fwd.getComponent(k)) * 0.49);
-        pinAt.setComponent((k + 1) % 3, pinAt.getComponent((k + 1) % 3) + u);
-        pinAt.setComponent((k + 2) % 3, pinAt.getComponent((k + 2) % 3) + v).project(camera);
-        return voxelAtNdc(pinAt.x, pinAt.y)?.i === i;
-      }),
-    );
+  const seen = (i, p) => {
+    const to = camera.isOrthographicCamera ? camera.getWorldDirection(pinDir) : pinDir.copy(p).sub(camera.position);
+    return [0, 1, 2].some((k) => {
+      const side = -Math.sign(to.getComponent(k));
+      return (
+        side !== 0 &&
+        PIN_SPOTS.some(([u, v]) => {
+          pinAt.copy(p).setComponent(k, p.getComponent(k) + side * 0.49);
+          pinAt.setComponent((k + 1) % 3, pinAt.getComponent((k + 1) % 3) + u);
+          pinAt.setComponent((k + 2) % 3, pinAt.getComponent((k + 2) % 3) + v).project(camera);
+          return voxelAtNdc(pinAt.x, pinAt.y)?.i === i;
+        })
+      );
+    });
+  };
   for (const { el, i, p } of pinMarks) {
     tagAt.copy(p).project(camera);
     const on = !!S.vis?.[i] && tagAt.z <= 1 && Math.abs(tagAt.x) <= 1 && Math.abs(tagAt.y) <= 1;
@@ -3511,12 +3532,13 @@ function pinBlock(hit) {
 }
 
 async function savePins(list) {
-  const { sh } = pinSource();
+  const { sh, off } = pinSource();
   if (sh) {
     S.busy.add('pins');
     renderInspector();
     try {
-      await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins: list }) });
+      const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
+      await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins }) });
       S.api = await api('api/state'); // the server pushed the new list before it replied
       onState();
     } catch (err) {
@@ -3524,6 +3546,7 @@ async function savePins(list) {
       return;
     } finally {
       S.busy.delete('pins');
+      renderInspector();
     }
   } else {
     const all = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
@@ -3538,7 +3561,7 @@ async function savePins(list) {
 function savePinDraft() {
   const dr = S.pinDraft;
   const text = dr?.text.trim();
-  if (!text) return;
+  if (!text || S.busy.has('pins')) return;
   const list = [...pinSource().list];
   if (dr.k >= 0) list[dr.k] = { at: dr.at, text };
   else list.push({ at: dr.at, text });
@@ -3553,9 +3576,12 @@ function pinClick(el) {
   if (!b) return false;
   const k = Number(b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel);
   const list = pinSource().list;
-  if ('pinGo' in b.dataset) goPin(k);
-  else if ('pinDone' in b.dataset) setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
-  else if ('pinEdit' in b.dataset) {
+  if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
+    if ('pinGo' in b.dataset) goPin(k);
+    else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
+    const again = 'pinGo' in b.dataset ? `[data-pin-go="${k}"]` : `[data-pin-done="${b.dataset.pinDone}"]`;
+    $('inspector').querySelector(again)?.focus(); // the panel was drawn again
+  } else if ('pinEdit' in b.dataset) {
     S.pinDraft = { ...list[k], k };
     renderInspector();
     $('pin-text')?.focus();
@@ -4680,7 +4706,11 @@ async function sharePlacement(id) {
     const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}`, { method: 'POST' });
     S.at.delete(id);
     const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
-    if (pins?.length) await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins }) }); // a new share takes the placement's notes
+    const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];
+    if (kept.length)
+      await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins: kept }) }).catch((err) =>
+        toast(t("Couldn't save the notes"), err.message, { error: true }),
+      ); // a new share takes the placement's notes; the share itself is done either way
     toast(
       p?.sharedId ? t('Shared copy updated') : t('Shared “{name}”', { name: p?.name ?? t('placement') }),
       // A merge keeps the access of the share it folds into, like Update copy.
@@ -6585,6 +6615,12 @@ document.addEventListener('keydown', (e) => {
   if (k === 'Escape') {
     if (e.target.id === 'mat-filter' || e.target.id === 'file-filter') {
       e.target.blur();
+      return;
+    }
+    if (S.pinPick) {
+      S.pinPick = false;
+      canvas.style.cursor = '';
+      renderInspector();
       return;
     }
     if (S.farmPick) {

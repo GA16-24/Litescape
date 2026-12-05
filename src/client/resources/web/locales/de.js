@@ -671,7 +671,10 @@ export default {
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'Auf diesem Server dürfen nur Operatoren Bereiche lesen. Frag einen Operator oder ändere region-read in config/litweb-server.properties.',
   'The view changed, so the recording stopped.': 'Die Ansicht hat sich geändert, daher wurde die Aufnahme beendet.',
-  'The {n} numbered notes pinned to blocks.': 'Die {n} nummerierten Notizen an Blöcken.',
+  'The {n} numbered notes pinned to blocks.': {
+    one: 'Die {n} nummerierte Notiz an einem Block.',
+    other: 'Die {n} nummerierten Notizen an Blöcken.',
+  },
   "There's nothing to stand on at the {block}.": 'Auf {block} kann man nicht stehen.',
   "These can fire as soon as they're placed. Check what they face first.":
     'Diese können auslösen, sobald sie platziert sind. Prüfe zuerst, wohin sie zeigen.',
