@@ -632,7 +632,8 @@ final class Lit {
 		boolean ok = s.writeToFile(dir, file, false);
 		//?} else
 		//boolean ok = s.writeToFile(dir.toFile(), file, false);
-		if (!ok) throw new IOException("Couldn't save the schematic");
+		// From 1.21.5 writeToFile answers true even when the write failed.
+		if (!ok || !Files.isRegularFile(to)) throw new IOException("Couldn't save the schematic");
 		return to.getFileName().toString();
 	}
 
