@@ -790,4 +790,11 @@ export default {
   "Build progress doesn't check entities": '建築の進捗はエンティティを確認しません',
   'In containers': 'コンテナの中身',
   'In containers, not checked': 'コンテナの中身（未確認）',
+  'Here now': '今ここにいる人',
+  'Nobody who shows where they are is in this build right now.': '居場所を表示している人は、今この建築の中にいません。',
+  'Show others where I am in this build': 'この建築の中にいる自分の位置をほかの人に表示',
+  "This server doesn't let you show where you are.": 'このサーバーでは居場所を表示できません。',
+  "Everyone who can see this build sees your head while you're inside it. Off by default.":
+    'この建築を見られる人全員に、あなたが中にいる間あなたの頭が表示されます。初期設定はオフです。',
+  "Couldn't change whether others see where you are": '居場所の表示を切り替えられませんでした',
 };

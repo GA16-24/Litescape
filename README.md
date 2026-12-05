@@ -41,6 +41,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Load in Litematica.** One click drops a shared schematic into your game at its coordinates, chests and hoppers included.
 - **Surroundings.** Snapshot the land 8, 16 or 32 blocks around the build so it doesn't float in the void. Greyed out by default.
 - **Contributors.** Who placed how many matching blocks, with their Minecraft face. Buckets, pistons and `/fill` don't count. We checked for cheaters.
+- **Who's here now.** A shared build's view shows the heads of the players inside it, where they stand and where they look, updated about once a second. Hover a head for the name. Each player turns it on per build with "Show others where I am in this build" (off by default), and only people who can see that build see them. Your own head always shows in your views, from your game, so it works in singleplayer too and helps with <kbd>N</kbd>.
 - **Many servers.** The switcher remembers every server you've joined, per Minecraft account.
 - **Shader packs.** Iris and OptiFine packs, rendered in WebGL 2 (see below).
 - **More than one window.** In the app, File > New Window (<kbd>⌘N</kbd>, <kbd>Ctrl+N</kbd> on Windows and Linux) opens another viewer window, so the 3D view can sit on one monitor and the materials or a second build on the other. <kbd>⌘</kbd>-click a view in the sidebar, or pick it in the command palette with <kbd>⌘Enter</kbd>, to open it in its own window. Each window keeps its own view, server and panels. Theme, language and hidden shares apply to all of them. Up to four at once, since each one draws its build on the graphics card.
@@ -126,13 +127,14 @@ The mod preprocesses a pack like Iris does, compiles it with glslang, converts i
 
 `config/litweb-server.properties` appears on first start.
 
-| Key                     | Default    | Meaning                                                                                                |
-| ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
-| `region-read`           | `ops`      | Who may read areas for the selection view (`ops`, `everyone`, `none`). Others use their loaded chunks. |
-| `shared-progress`       | `everyone` | Who may request progress on shared schematics. Set `ops` if you worry about scouting.                  |
-| `max-shared-per-player` | `20`       | How many schematics one player can share at once.                                                      |
-| `terrain-capture`       | `ops`      | Who may include surroundings (`ops`, `everyone`, `none`). They can reveal ores and bases.              |
-| `terrain-max-margin`    | `32`       | Max blocks of surroundings, up to 64.                                                                  |
+| Key                     | Default    | Meaning                                                                                                                    |
+| ----------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `region-read`           | `ops`      | Who may read areas for the selection view (`ops`, `everyone`, `none`). Others use their loaded chunks.                     |
+| `shared-progress`       | `everyone` | Who may request progress on shared schematics. Set `ops` if you worry about scouting.                                      |
+| `max-shared-per-player` | `20`       | How many schematics one player can share at once.                                                                          |
+| `terrain-capture`       | `ops`      | Who may include surroundings (`ops`, `everyone`, `none`). They can reveal ores and bases.                                  |
+| `terrain-max-margin`    | `32`       | Max blocks of surroundings, up to 64.                                                                                      |
+| `player-positions`      | `everyone` | Who may show others where they are in a shared build (`ops`, `everyone`, `none`). Each player still turns it on per build. |
 
 Shares live in `<world>/litweb/`. Server reads only touch loaded chunks, so nobody can stall the server with a far-away selection.
 
@@ -147,6 +149,8 @@ Phone and tablet access is the one exception. It stays off until you turn it on 
 - A paired device sees what the viewer shows on your computer: your selection, placements and the schematics shared with you, their build progress, materials, chest contents and sign text, what's in your inventory, your player name, the servers you've joined with their addresses, and who's online. It can't share or unshare, answer share requests, load into Litematica, edit notes, access or substitutes, or touch shader packs or settings. The mod refuses those requests itself; the page also hides the buttons.
 - It's plain HTTP, so it isn't encrypted. Anyone on the same network who can capture traffic, such as on café, school or other shared Wi-Fi, can read the pairing code and see what the phone sees until you turn access off. Turn it on only on a network you trust. Anyone who sees the QR code can pair too.
 - Turning it off in Settings closes the listener at once. Your computer may ask whether Java can accept incoming connections; allow it on private networks.
+
+Where you are in a shared build goes to the server only for the builds where you turned on "Show others where I am in this build". The server passes it on only to players who can see that build, about once a second while they have it open: your name, your position to a tenth of a block and which way you look. It leaves you out when you're more than 8 blocks outside the build, in another dimension, in spectator mode, invisible, or hidden with the Vanish mod. The share list tells other players nothing about who turned it on. Your own head in your views comes from your game and never goes through the server. Exported pages never show anyone. A paired phone shows the heads but can't turn the switch on or off.
 
 The server switcher keeps copies of what you opened in `~/.litescape/<your player UUID>/`. Other accounts on the computer can't see them. A copy is deleted once it's unshared or you lose access and you next visit that server. Removing someone's access doesn't un-download what they already have.
 

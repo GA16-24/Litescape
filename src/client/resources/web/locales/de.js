@@ -802,4 +802,12 @@ export default {
   "Build progress doesn't check entities": 'Der Baufortschritt prüft keine Entitäten',
   'In containers': 'In Behältern',
   'In containers, not checked': 'In Behältern, nicht geprüft',
+  'Here now': 'Gerade hier',
+  'Nobody who shows where they are is in this build right now.':
+    'Niemand, der seinen Standort zeigt, ist gerade in diesem Bau.',
+  'Show others where I am in this build': 'Anderen zeigen, wo ich in diesem Bau bin',
+  "This server doesn't let you show where you are.": 'Dieser Server lässt dich nicht zeigen, wo du bist.',
+  "Everyone who can see this build sees your head while you're inside it. Off by default.":
+    'Alle, die diesen Bau sehen können, sehen deinen Kopf, solange du darin bist. Standardmäßig aus.',
+  "Couldn't change whether others see where you are": 'Konnte nicht ändern, ob andere sehen, wo du bist',
 };

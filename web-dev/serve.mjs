@@ -1,7 +1,7 @@
 // Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no
 // Minecraft needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes
-// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event, change gives bob's cottage new blocks.
-// /api/shaders/* goes to the Java shader API (./gradlew :26.3:shaderDev, port 8195) since that needs glslang.
+// the k-th; /dev?event=request (&n=10)|update|done|dip fires a notification's event, change gives bob's cottage new blocks,
+// walkers takes Alice and bob out of it or back. /api/shaders/* goes to ./gradlew :26.3:shaderDev on port 8195 (glslang).
 
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -49,6 +49,22 @@ let sorterUpdated = 0; // when /dev?event=update last updated Alice's Item Sorte
 let bobChanged = false; // /dev?event=change: bob's copy of the cottage has other blocks now
 
 const substitutes = new Map(); // build id -> the list /api/substitutes last saved; the fixtures' own until then
+const showMe = new Set(); // shared ids where the page switched on "Show others where I am"
+let walkers = true; // /dev?event=walkers: Alice and bob leave the cottage, or come back
+
+// Alice walks a circle on the cottage's ground floor and bob looks around on its roof, as the server would send them.
+function players(id) {
+  const c = state.shared[0];
+  if (!walkers || id !== c?.id) return [];
+  const [x, y, z] = c.origin;
+  const a = (Date.now() / 6000) * Math.PI;
+  const alice = [x + 10 + 5 * Math.cos(a), y + 1 + 1.62, z + 9 + 5 * Math.sin(a)];
+  const r1 = (v) => Math.round(v * 10) / 10;
+  return [
+    { uuid: ALICE, name: 'Alice_Mines', at: alice.map(r1), yaw: Math.round((a * 180) / Math.PI), pitch: 10 },
+    { uuid: BOB, name: 'bob', at: [x + 7.5, y + 14 + 1.62, z + 5.5], yaw: Math.round(Math.sin(a) * 70), pitch: 30 },
+  ];
+}
 
 // Live progress: every 2 s, mark the lowest still-missing blocks as placed. `subs` re-judges the wrong and substituted
 // blocks the fixture recorded what was placed at, after the page changed what the build accepts.
@@ -172,6 +188,7 @@ function withContributors(st) {
         ...access.get(s.id),
         ...notes.get(s.id),
         ...(substitutes.has(s.id) && { substitutes: substitutes.get(s.id) }),
+        showMe: showMe.has(s.id),
         links: linksOf(s.id),
       })),
       {
@@ -184,6 +201,9 @@ function withContributors(st) {
       ...requests.map((r) => ({ ...theirs, ...r, answer: answers.get(r.id) || 'pending' })),
     ].map((s) => ({ ...s, inGame: inGame.has(s.id) })),
     listed: true,
+    terrain: { ...st.terrain, positions: true },
+    // Fixtures from before "you are here" have no position: stand at the cottage's door.
+    me: st.me || { uuid: st.shared[0]?.owner, at: [36.5, -61.4, 0.5], yaw: 20, pitch: 15 },
     placements: st.placements.map((p) => ({
       ...p,
       author: p.author || 'Kestrel_Builds',
@@ -317,6 +337,7 @@ createServer(async (req, res) => {
           });
       } else if (event === 'update') sorterUpdated = Date.now();
       else if (event === 'change') bobChanged = !bobChanged;
+      else if (event === 'walkers') walkers = !walkers;
       else if (event === 'done' || event === 'dip') progress = event;
       else return send(400, { error: `Unknown event ${event}` });
       return send(200, { event });
@@ -333,7 +354,7 @@ createServer(async (req, res) => {
     if (
       mode === 'phone' &&
       url.pathname.startsWith('/api/') &&
-      !/^\/api\/(state|view|status|portals|skin)$/.test(url.pathname)
+      !/^\/api\/(state|view|status|portals|players|skin)$/.test(url.pathname)
     )
       return send(403, 'A paired device can only look', 'text/plain');
     if (url.pathname === '/api/phone') {
@@ -422,6 +443,12 @@ createServer(async (req, res) => {
         notes.set(n.id, { notes: n.notes.trim() || undefined });
         return send(200, {});
       }
+      case '/api/players':
+        return send(200, { players: players(url.searchParams.get('id')) });
+      case '/api/where':
+        await new Promise((r) => setTimeout(r, 300));
+        showMe[url.searchParams.get('on') === 'true' ? 'add' : 'delete'](url.searchParams.get('id'));
+        return send(200, {});
       case '/api/load':
       case '/api/unload':
         await new Promise((r) => setTimeout(r, 400));

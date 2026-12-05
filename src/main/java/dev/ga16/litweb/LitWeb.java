@@ -66,6 +66,9 @@ public final class LitWeb implements ModInitializer {
 	static final int MAX_NOTES = 4000;
 	/** Other parts one schematic can be connected to, such as the Nether half of a farm. */
 	static final int MAX_LINKS = 8;
+	/** Blocks around a share's box in which players who turned it on still show; farther out they are left out, not clamped. */
+	static final int NEAR = 8;
+	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	/** Metadata for one shared schematic; the blocks live in <id>.bin. */
@@ -94,6 +97,8 @@ public final class LitWeb implements ModInitializer {
 		public List<String> links = new ArrayList<>();
 		/** Schematic block id -> block ids the owner accepts in its place. Only the owner or an operator changes it. */
 		public Map<String, List<String>> substitutes = new LinkedHashMap<>();
+		/** UUIDs of the players who chose to show where they stand in it to everyone who can see it. */
+		public List<String> positions = new ArrayList<>();
 		/** Volume.hash of its blocks; null until set. */
 		public @org.jspecify.annotations.Nullable String hash;
 	}
@@ -116,6 +121,7 @@ public final class LitWeb implements ModInitializer {
 	private final Map<UUID, ByteArrayOutputStream> uploads = new HashMap<>();
 	private final Map<UUID, Long> lastStatus = new HashMap<>();
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
+	private final Map<UUID, Long> lastPlayers = new HashMap<>();
 	private final Properties config = new Properties();
 	private Path dir;
 	/** This world's index.json once it has been read (or moved aside), so a list that failed to load is never saved over it. */
@@ -149,6 +155,7 @@ public final class LitWeb implements ModInitializer {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
 			lastPortals.remove(h.player.getUUID());
+			lastPlayers.remove(h.player.getUUID());
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Req.TYPE, (req, ctx) -> {
 			ServerPlayer player = ctx.player();
@@ -176,6 +183,7 @@ public final class LitWeb implements ModInitializer {
 		config.setProperty("max-shared-per-player", "20");
 		config.setProperty("terrain-capture", "ops");
 		config.setProperty("terrain-max-margin", "32");
+		config.setProperty("player-positions", "everyone");
 		try {
 			if (Files.exists(cfg)) {
 				try (Reader r = Files.newBufferedReader(cfg)) {
@@ -183,7 +191,7 @@ public final class LitWeb implements ModInitializer {
 				}
 			} else {
 				try (Writer w = Files.newBufferedWriter(cfg)) {
-					config.store(w, "Litescape. region-read / shared-progress / terrain-capture: ops | everyone | none");
+					config.store(w, "Litescape. region-read / shared-progress / terrain-capture / player-positions: ops | everyone | none");
 				}
 			}
 			dir = server.getWorldPath(LevelResource.ROOT).resolve("litweb");
@@ -198,6 +206,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.answers == null) s.answers = new LinkedHashMap<>(); // index.json from before share requests existed
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
+				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
 				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
 					try {
 						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
@@ -254,6 +263,7 @@ public final class LitWeb implements ModInitializer {
 				o.addProperty("capture", allowed(player, "terrain-capture"));
 				o.addProperty("maxMargin", maxMargin());
 				o.addProperty("version", VERSION); // older servers leave it out, which tells the client they are older
+				o.addProperty("positions", allowed(player, "player-positions"));
 				send(player, req.req(), "", GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
 			}
 			case "terrain" -> {
@@ -379,6 +389,22 @@ public final class LitWeb implements ModInitializer {
 				boolean everywhere = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
 				send(player, req.req(), "", GSON.toJson(Portals.check(server, parts, volumes, everywhere)).getBytes(StandardCharsets.UTF_8));
 			}
+			case "where" -> { // show or stop showing where this player stands in one share
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				Shared s = require(player, a.get("id").getAsString());
+				boolean on = a.get("on").getAsBoolean();
+				if (on && !allowed(player, "player-positions")) throw new IOException("This server doesn't let you show where you are");
+				s.positions.remove(player.getStringUUID());
+				if (on) s.positions.add(player.getStringUUID());
+				saveIndexAndBroadcast(server);
+				send(player, req.req(), "", new byte[0]);
+			}
+			case "players" -> {
+				long now = System.currentTimeMillis();
+				if (now - lastPlayers.getOrDefault(player.getUUID(), 0L) < 500) throw new IOException("rate-limited");
+				lastPlayers.put(player.getUUID(), now);
+				send(player, req.req(), "", GSON.toJson(players(server, player, req.arg())).getBytes(StandardCharsets.UTF_8));
+			}
 			case "answer" -> { // accept or deny someone else's share request
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
 				Shared s = require(player, a.get("id").getAsString());
@@ -458,6 +484,7 @@ public final class LitWeb implements ModInitializer {
 			s.notes = keep.notes;
 			s.links = new ArrayList<>(keep.links);
 			s.substitutes = new LinkedHashMap<>(keep.substitutes);
+			s.positions = new ArrayList<>(keep.positions);
 		}
 		if (old == null && meta.has("substitutes")) { // a new share takes the placement's list; Update copy keeps the share's
 			JsonObject subs = GSON.toJsonTree(s.substitutes).getAsJsonObject();
@@ -694,6 +721,54 @@ public final class LitWeb implements ModInitializer {
 		}
 	}
 
+	/** Server thread. The players inside a share, without the viewer, as the viewer may see them; for the game test too. */
+	public static com.google.gson.JsonArray players(MinecraftServer server, ServerPlayer viewer, String id) throws IOException {
+		LitWeb w = instance;
+		if (w == null) throw new IOException("That schematic is no longer shared");
+		Shared s = w.require(viewer, id);
+		com.google.gson.JsonArray out = new com.google.gson.JsonArray();
+		ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
+		if (level == null) return out;
+		for (ServerPlayer p : level.players()) {
+			// Each player opts in per share, and only while the server allows it and they can still see that share.
+			if (p.getUUID().equals(viewer.getUUID()) || !s.positions.contains(p.getStringUUID()) || !w.allowed(p, "player-positions")
+				|| !canSee(p, s) || p.isSpectator() || p.isInvisible() || vanished(p)) continue;
+			double x = p.getX(), y = p.getY(), z = p.getZ();
+			if (x < s.origin[0] - NEAR || y < s.origin[1] - NEAR || z < s.origin[2] - NEAR
+				|| x > s.origin[0] + s.size[0] + NEAR || y > s.origin[1] + s.size[1] + NEAR || z > s.origin[2] + s.size[2] + NEAR) continue;
+			JsonObject o = new JsonObject();
+			o.addProperty("uuid", p.getStringUUID());
+			o.addProperty("name", p.getName().getString());
+			com.google.gson.JsonArray at = new com.google.gson.JsonArray();
+			for (double v : new double[] {x, p.getEyeY(), z}) at.add(Math.round(v * 10) / 10.0);
+			o.add("at", at);
+			o.addProperty("yaw", Math.round(p.getYRot()));
+			o.addProperty("pitch", Math.round(p.getXRot()));
+			out.add(o);
+		}
+		return out;
+	}
+
+	private static java.lang.reflect.@org.jspecify.annotations.Nullable Method vanishCheck() {
+		if (!FabricLoader.getInstance().isModLoaded("melius-vanish")) return null;
+		try {
+			return Class.forName("me.drex.vanish.api.VanishAPI").getMethod("isVanished", net.minecraft.world.entity.Entity.class);
+		} catch (ReflectiveOperationException e) {
+			LOG.warn("Vanish is installed but its API changed, so nobody's position is sent", e);
+			return null;
+		}
+	}
+
+	/** Players hidden with the Vanish mod. If it's installed but can't be asked, everyone counts as hidden. */
+	private static boolean vanished(ServerPlayer p) {
+		if (VANISHED == null) return FabricLoader.getInstance().isModLoaded("melius-vanish");
+		try {
+			return (boolean) VANISHED.invoke(null, p);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return true;
+		}
+	}
+
 	/** A schematic the player can't see reads as gone, so its existence doesn't leak. */
 	private Shared require(ServerPlayer player, String id) throws IOException {
 		Shared s = shared.get(id);
@@ -784,6 +859,8 @@ public final class LitWeb implements ModInitializer {
 			JsonObject o = GSON.toJsonTree(s).getAsJsonObject();
 			o.addProperty("manage", canManage(player, s));
 			o.remove("answers"); // who turned it down is their own business
+			o.remove("positions"); // each player learns only whether they show themselves
+			o.addProperty("showMe", s.positions.contains(player.getStringUUID()));
 			com.google.gson.JsonArray links = new com.google.gson.JsonArray();
 			for (String id : s.links) { // parts this player can't see read as not there
 				Shared other = shared.get(id);

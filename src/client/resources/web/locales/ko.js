@@ -785,4 +785,12 @@ export default {
   "Build progress doesn't check entities": '건축 진행률은 엔티티를 확인하지 않습니다',
   'In containers': '보관함 안',
   'In containers, not checked': '보관함 안, 확인 안 함',
+  'Here now': '지금 여기',
+  'Nobody who shows where they are is in this build right now.':
+    '위치를 보여 주는 사람 중 지금 이 건축물 안에 있는 사람이 없어요.',
+  'Show others where I am in this build': '이 건축물에서 내 위치를 다른 사람에게 보여 주기',
+  "This server doesn't let you show where you are.": '이 서버에서는 위치를 보여 줄 수 없어요.',
+  "Everyone who can see this build sees your head while you're inside it. Off by default.":
+    '이 건축물을 볼 수 있는 모든 사람이 내가 안에 있는 동안 내 머리를 봐요. 기본값은 꺼짐이에요.',
+  "Couldn't change whether others see where you are": '다른 사람에게 위치를 보여 줄지 바꾸지 못했어요',
 };

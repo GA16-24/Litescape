@@ -770,4 +770,11 @@ export default {
   "Build progress doesn't check entities": '建造進度不檢查實體',
   'In containers': '容器內',
   'In containers, not checked': '容器內，未檢查',
+  'Here now': '此刻在場',
+  'Nobody who shows where they are is in this build right now.': '目前沒有顯示位置的玩家在這個建築裡。',
+  'Show others where I am in this build': '向他人顯示我在這個建築中的位置',
+  "This server doesn't let you show where you are.": '此伺服器不允許顯示你的位置。',
+  "Everyone who can see this build sees your head while you're inside it. Off by default.":
+    '能看到這個建築的所有人，都會在你身處其中時看到你的頭。預設關閉。',
+  "Couldn't change whether others see where you are": '無法更改他人能否看到你的位置',
 };
