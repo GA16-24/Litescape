@@ -185,8 +185,15 @@ const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
 let camera = persp;
 let orthoH = 1; // half the height Blueprint shows at zoom 1, in blocks
 const TAN = Math.tan(THREE.MathUtils.degToRad(persp.fov / 2));
-const PRESETS = { top: [0, 1, 1e-5], front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0] };
-const SIDES = { top: 'Top', front: 'Front', back: 'Back', left: 'Left', right: 'Right' }; // translated where shown
+const PRESETS = {
+  top: [0, 1, 1e-5],
+  front: [0, 0, 1],
+  back: [0, 0, -1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
+  bottom: [0, -1, 1e-5],
+};
+const SIDES = { top: 'Top', front: 'Front', back: 'Back', left: 'Left', right: 'Right', bottom: 'Bottom' }; // translated where shown
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.12;
@@ -290,6 +297,7 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyThem
 let needsRender = true;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
+let turn = null; // the camera's animated turn to a side: { from, dTheta, dPhi, t0, done }
 function resize() {
   if (take) return; // e.g. the details card growing with a status poll; the take resizes when it ends
   const r = $('stage').getBoundingClientRect();
@@ -323,6 +331,19 @@ controls.addEventListener('change', () => {
 function frame(now) {
   requestAnimationFrame(frame);
   if (take) return; // the take draws its own frames
+  if (turn) {
+    const k = Math.max(0, Math.min(1, (now - turn.t0) / 350)),
+      e = k * k * (3 - 2 * k),
+      f = turn.from;
+    camera.position
+      .copy(controls.target)
+      .add(new THREE.Vector3().setFromSphericalCoords(f.radius, f.phi + turn.dPhi * e, f.theta + turn.dTheta * e));
+    if (k === 1) {
+      const { done } = turn;
+      turn = null;
+      done();
+    }
+  }
   controls.update();
   const shaded = shaderOn();
   if ($('gl-iris').hidden === shaded) syncShaderView(); // e.g. the loading overlay just went away
@@ -336,8 +357,7 @@ function frame(now) {
   needsRender = false;
   renderer.render(scene, camera);
   placeFarmTags();
-  const az = controls.getAzimuthalAngle();
-  $('compass').firstElementChild.style.transform = `translateX(-50%) rotate(${az}rad)`;
+  syncCube();
 }
 
 const texCache = new Map(); // id -> Promise<HTMLImageElement|null>
@@ -926,6 +946,7 @@ function currentBoxes() {
 /** Frames the blocks that are currently shown (all of them, a filter's few, or one layer). */
 function fit() {
   if (!S.data) return;
+  turn = null;
   const [sx, sy, sz] = S.data.size;
   const lo = [sx, sy, sz],
     hi = [-1, -1, -1];
@@ -980,6 +1001,7 @@ function focusBlock() {
   const f = S.focus;
   if (!f || f.key !== keyOf(S.desc) || !S.data) return;
   S.focus = null;
+  turn = null;
   const [ox, oy, oz] = S.data.origin;
   const [y0, y1] = layerRange();
   if (f.at[1] - oy < y0 || f.at[1] - oy > y1) setLayer('all'); // the layer slider hid the exit
@@ -1580,7 +1602,8 @@ function showOverlay(html, translucent = false) {
   o.innerHTML = html;
   o.hidden = false;
   o.classList.toggle('translucent', translucent);
-  $('layers').hidden = true;
+  $('layers').hidden = $('nav-cube').hidden = true;
+  turn = null;
   for (const b of o.querySelectorAll('[data-go]'))
     b.addEventListener('click', () => open(JSON.parse(b.dataset.go), { force: true }));
   for (const b of o.querySelectorAll('[data-palette]')) b.addEventListener('click', () => openPalette(''));
@@ -1590,7 +1613,7 @@ function hideOverlayIfLoaded() {
   if (!S.data) return;
   S.loadingKey = null;
   $('overlay').hidden = true;
-  $('layers').hidden = false;
+  $('layers').hidden = $('nav-cube').hidden = false;
   renderLayers();
 }
 function setLoadingText(t) {
@@ -3768,6 +3791,7 @@ function setStep(n) {
 
 /** Blueprint (an orthographic camera) framed from `preset`'s side, or for null the perspective camera at its angle and size. */
 function setBlueprint(preset, keep = true) {
+  turn = null;
   const was = camera;
   const off = camera.position.clone().sub(controls.target);
   camera = preset ? ortho : persp;
@@ -3806,8 +3830,68 @@ $('cam-mode').addEventListener('click', (e) => {
 });
 $('cam-preset').addEventListener('click', (e) => {
   const p = e.target.closest('[data-preset]')?.dataset.preset;
-  if (p) setBlueprint(p);
+  if (p) lookFrom(PRESETS[p], p);
 });
+
+controls.addEventListener('start', () => {
+  turn = null;
+});
+/** Turns the camera round the target to look from `dir`. Blueprint then switches to `preset`'s side, if one is given. */
+function lookFrom(dir, preset) {
+  const done = () => preset && camera === ortho && setBlueprint(preset);
+  const pos = camera.position.clone(),
+    at = controls.target.clone();
+  controls.enableDamping = false; // drops what's left of a drag's glide, so the turn ends on the side
+  controls.update();
+  controls.enableDamping = true;
+  camera.position.copy(pos);
+  controls.target.copy(at);
+  // Heading and tilt turn separately, so the view can't spin round as it reaches Top or Bottom.
+  const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
+    end = new THREE.Spherical().setFromVector3(new THREE.Vector3(...dir)),
+    dPhi = end.phi - from.phi;
+  let dTheta = end.theta - from.theta;
+  dTheta -= 2 * Math.PI * Math.round(dTheta / (2 * Math.PI)); // the short way round
+  const now = Math.abs(dTheta) + Math.abs(dPhi) < 1e-3 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  turn = { from, dTheta, dPhi, t0: now ? -Infinity : performance.now(), done };
+  needsRender = true;
+}
+
+// The view cube's faces: side, outward normal, and the face's right and down, all in the world (north is -Z).
+const CUBE = [
+  ['top', [0, 1, 0], [1, 0, 0], [0, 0, 1], t('Top')],
+  ['bottom', [0, -1, 0], [1, 0, 0], [0, 0, -1], t('Bottom')],
+  ['front', [0, 0, 1], [1, 0, 0], [0, -1, 0], t('Compass: S'), t('From the south')],
+  ['back', [0, 0, -1], [-1, 0, 0], [0, -1, 0], t('Compass: N'), t('From the north')],
+  ['right', [1, 0, 0], [0, 0, -1], [0, -1, 0], t('Compass: E'), t('From the east')],
+  ['left', [-1, 0, 0], [0, 0, 1], [0, -1, 0], t('Compass: W'), t('From the west')],
+];
+$('nav-cube').firstElementChild.innerHTML = CUBE.map(([side, n, r, d, label, tip]) => {
+  const css = (v, k = 1) => [v[0] * k, -v[1] * k, v[2] * k]; // CSS's y points down
+  const m = [...css(r), 0, ...css(d), 0, ...css(n), 0, ...css(n, 26), 1];
+  // The cells round the label are the face's edges and corners, which look from between this side and the next.
+  const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => {
+    if (c === 4) return '<i></i>';
+    const dir = [0, 1, 2].map((a) => n[a] + ((c % 3) - 1) * r[a] + (((c / 3) | 0) - 1) * d[a]);
+    return `<i aria-hidden="true" data-dir="${dir}"></i>`;
+  });
+  const name = tip ? `${label} · ${t(SIDES[side])}` : label; // the letter, then Blueprint's name for that side
+  return `<button type="button" data-side="${side}" aria-label="${esc(name)}"${tip ? ` data-tip="${esc(tip)}"` : ''} style="transform: matrix3d(${m})">${cells.join('')}<span>${esc(label)}</span></button>`;
+}).join('');
+$('nav-cube').addEventListener('click', (e) => {
+  const side = e.target.closest('[data-side]')?.dataset.side;
+  const dir = e.target.closest('[data-dir]')?.dataset.dir;
+  if (dir) lookFrom(dir.split(',').map(Number));
+  else if (side) lookFrom(PRESETS[side], side);
+});
+let cubeWas = '';
+/** Turns the view cube with the camera. */
+function syncCube() {
+  const e = new THREE.Matrix4().makeRotationFromQuaternion(camera.quaternion).transpose().elements;
+  const flip = [1, -1, 1, 1]; // CSS's y points down
+  const m = `matrix3d(${e.map((v, i) => +(v * flip[i % 4] * flip[i >> 2]).toFixed(4))})`;
+  if (m !== cubeWas) $('nav-cube').firstElementChild.style.transform = cubeWas = m;
+}
 
 $('layer-mode').addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]')?.dataset.mode;
@@ -4342,6 +4426,7 @@ $('act-record').hidden = !VIDEO || !HTMLElement.prototype.showPopover; // the pa
 /** Records a turntable (one turn around the build) or a timelapse of Order mode's stages, then downloads it. */
 async function record(kind) {
   if (!S.data || take || !VIDEO) return;
+  turn = null;
   const { data, desc } = S,
     shaded = shaderOn();
   const was = {
@@ -4893,7 +4978,7 @@ function renderIris(now, size) {
     width: W,
     height: H,
   });
-  $('compass').firstElementChild.style.transform = `translateX(-50%) rotate(${controls.getAzimuthalAngle()}rad)`;
+  syncCube();
 }
 
 function syncShaderView() {
