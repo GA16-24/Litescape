@@ -383,6 +383,7 @@ export default {
   'Online now': '지금 접속 중',
   'Only .litematic files can be saved with replaced blocks':
     '블록을 바꾼 채로 저장할 수 있는 파일은 .litematic뿐입니다',
+  'Only Litematica placements can be saved here': '여기서는 Litematica 배치만 저장할 수 있습니다',
   'Only chunks loaded on the server can be read.': '서버에 로드된 청크만 읽을 수 있어요.',
   'Only loaded chunks were checked. Operators can check the rest.':
     '로드된 청크만 확인했습니다. 나머지는 관리자가 확인할 수 있습니다.',
@@ -506,13 +507,16 @@ export default {
     '테스트 서버에서 이 농장을 백그라운드로 돌려 상자와 호퍼에 모인 양을 셉니다. 설계도 안의 몹과 광산 수레는 빠집니다.',
   'Same properties': '같은 속성',
   'Save as a new file…': '새 파일로 저장…',
+  'Save as a new schematic': '새 설계도로 저장',
   'Save file': '파일 저장',
   'Save note': '메모 저장',
   'Save notes': '메모 저장',
   'Save screenshot': '스크린샷 저장',
   'Saved as a new file': '새 파일로 저장했습니다',
   'Saved copy': '저장된 사본',
+  "Saved in Litematica's schematics folder": 'Litematica 설계도 폴더에 저장했습니다',
   'Saved to your shaderpacks folder, so Iris can use it too.': 'shaderpacks 폴더에 저장해서 Iris에서도 쓸 수 있어요.',
+  'Saving a schematic needs Litematica': '설계도를 저장하려면 Litematica가 필요합니다',
   'Saving…': '저장 중…',
   "Scan the code with the phone's camera": '휴대폰 카메라로 코드를 스캔하세요',
   Scene: '장면',
@@ -804,6 +808,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items}은(는) 농장에 넣는 것이라 세지 않습니다.',
   '{min} to {max}': '{min}~{max}',
   '{m} blocks around it, {n} blocks in all': '주변 {m}블록, 총 {n}블록',
+  '{name} (replaced)': '{name} (교체됨)',
   '{name} failed': '{name} 실패',
   '{name} installed': '{name} 설치됨',
   '{name} needs to update the copy before you can load it in Litematica.':

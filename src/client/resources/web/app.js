@@ -1361,11 +1361,18 @@ function swapsHtml() {
         ? `<p class="updated warn-text">${t('This server runs an older Litescape, so build progress still compares the world with the original blocks.')}</p>`
         : `<p class="updated">${t('Build progress compares the world with the replaced blocks.')}</p>`;
   const name = S.desc.type === 'file' && S.api?.app && S.api.files?.find((f) => f.id === S.desc.id)?.name;
-  const save = !name
-    ? ''
-    : /\.(schem|nbt)$/i.test(name)
-      ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
-      : `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${t('Save as a new file…')}</button></div>`;
+  // Litematica placements have an origin; BuildPrint's don't. A paired phone (litematica false) can't save.
+  const placed =
+    S.api?.litematica && S.desc.type === 'placement' && S.api.placements?.find((p) => p.id === S.desc.id)?.origin;
+  const button = (label) =>
+    `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>`;
+  const save = placed
+    ? button(t('Save as a new schematic'))
+    : !name
+      ? ''
+      : /\.(schem|nbt)$/i.test(name)
+        ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
+        : button(t('Save as a new file…'));
   return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3><button type="button" class="link" data-swap-reset>${t('Reset all')}</button></div>
     <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
     ${list
@@ -1376,9 +1383,13 @@ function swapsHtml() {
       .join('')}${progress}${save}</section>`;
 }
 
-/** Saves the open file with this window's swaps as a new .litematic (the desktop app asks where), then opens it. */
+/**
+ * Saves the open view with this window's swaps as a new .litematic: a desktop file where the app asks, then opens it;
+ * a placement in Litematica's schematics folder.
+ */
 async function saveSwapped() {
-  const raw = S.raw.data,
+  const d = S.desc,
+    raw = S.raw.data,
     now = S.data.palette,
     states = [];
   raw.palette.forEach((e, i) => {
@@ -1387,19 +1398,27 @@ async function saveSwapped() {
   S.busy.add('swap-save');
   renderInspector();
   try {
-    const r = await api(
-      `api/file/save?id=${encodeURIComponent(S.desc.id)}&modified=${encodeURIComponent(raw.modified)}`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ states }),
-      },
-    );
+    if (d.type === 'placement') {
+      const swaps = (S.swaps.get(keyOf(d)) || []).map(({ from, to }) => [from, to]);
+      const name = t('{name} (replaced)', { name: S.api.placements?.find((p) => p.id === d.id)?.name || '' });
+      const r = await api(
+        `api/placement/save?id=${encodeURIComponent(d.id)}&name=${encodeURIComponent(name)}&swaps=${encodeURIComponent(JSON.stringify(swaps))}`,
+        { method: 'POST' },
+      );
+      return toast(t("Saved in Litematica's schematics folder"), r.name);
+    }
+    const r = await api(`api/file/save?id=${encodeURIComponent(d.id)}&modified=${encodeURIComponent(raw.modified)}`, {
+      method: 'POST',
+      body: JSON.stringify({ states }),
+    });
     if (r.id) {
       toast(t('Saved as a new file'), t('The file you opened is unchanged.'));
       open({ type: 'file', id: r.id });
     }
   } catch (err) {
-    toast(t("Couldn't save the file"), err.message, { error: true });
+    toast(d.type === 'placement' ? t("Couldn't save the schematic") : t("Couldn't save the file"), err.message, {
+      error: true,
+    });
   } finally {
     S.busy.delete('swap-save');
     renderInspector();

@@ -386,6 +386,7 @@ export default {
   'Online now': 'オンライン中',
   'Only .litematic files can be saved with replaced blocks':
     'ブロックを置き換えて保存できるのは .litematic ファイルだけです',
+  'Only Litematica placements can be saved here': 'ここで保存できるのは Litematica の配置だけです',
   'Only chunks loaded on the server can be read.': 'サーバーで読み込まれているチャンクしか読み取れません。',
   'Only loaded chunks were checked. Operators can check the rest.':
     '読み込み済みのチャンクだけを確認しました。残りはオペレーターが確認できます。',
@@ -510,14 +511,17 @@ export default {
     'テストサーバーでこの装置をバックグラウンド実行し、チェストやホッパーに集まった量を数えます。設計図内のモブとトロッコは除きます。',
   'Same properties': '同じプロパティ',
   'Save as a new file…': '新しいファイルとして保存…',
+  'Save as a new schematic': '新しい設計図として保存',
   'Save file': 'ファイルを保存',
   'Save note': 'メモを保存',
   'Save notes': 'メモを保存',
   'Save screenshot': 'スクリーンショットを保存',
   'Saved as a new file': '新しいファイルとして保存しました',
   'Saved copy': '保存されたコピー',
+  "Saved in Litematica's schematics folder": 'Litematica の設計図フォルダーに保存しました',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'shaderpacks フォルダーに保存したので、Iris でも使えます。',
+  'Saving a schematic needs Litematica': '設計図の保存には Litematica が必要です',
   'Saving…': '保存中…',
   "Scan the code with the phone's camera": 'スマホのカメラでコードをスキャンしてください',
   Scene: 'シーン',
@@ -810,6 +814,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items}は装置に投入するので数えません。',
   '{min} to {max}': '{min}～{max}',
   '{m} blocks around it, {n} blocks in all': '周囲{m}ブロック、合計{n}ブロック',
+  '{name} (replaced)': '{name}（置き換え済み）',
   '{name} failed': '{name} でエラー',
   '{name} installed': '{name} を導入しました',
   '{name} needs to update the copy before you can load it in Litematica.':

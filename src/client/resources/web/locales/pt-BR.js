@@ -390,6 +390,7 @@ export default {
   'Online now': 'Online agora',
   'Only .litematic files can be saved with replaced blocks':
     'Só arquivos .litematic podem ser salvos com blocos substituídos',
+  'Only Litematica placements can be saved here': 'Só posicionamentos do Litematica podem ser salvos aqui',
   'Only chunks loaded on the server can be read.': 'Só é possível ler chunks carregados no servidor.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Só os chunks carregados foram verificados. Operadores podem verificar o resto.',
@@ -514,14 +515,17 @@ export default {
     'Roda esta farm em um servidor de teste em segundo plano e conta o que os baús e funis dela coletam. Mobs e carrinhos do esquema ficam de fora.',
   'Same properties': 'Mesmas propriedades',
   'Save as a new file…': 'Salvar como novo arquivo…',
+  'Save as a new schematic': 'Salvar como nova schematic',
   'Save file': 'Salvar arquivo',
   'Save note': 'Salvar nota',
   'Save notes': 'Salvar notas',
   'Save screenshot': 'Salvar captura de tela',
   'Saved as a new file': 'Salvo como novo arquivo',
   'Saved copy': 'Cópia salva',
+  "Saved in Litematica's schematics folder": 'Salva na pasta de schematics do Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Salvo na sua pasta shaderpacks, para que o Iris também possa usar.',
+  'Saving a schematic needs Litematica': 'Salvar uma schematic requer o Litematica',
   'Saving…': 'Salvando…',
   "Scan the code with the phone's camera": 'Escaneie o código com a câmera do celular',
   Scene: 'Cena',
@@ -820,6 +824,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items} entram na farm, então não são contados.',
   '{min} to {max}': '{min} a {max}',
   '{m} blocks around it, {n} blocks in all': '{m} blocos ao redor, {n} blocos no total',
+  '{name} (replaced)': '{name} (substituído)',
   '{name} failed': '{name} falhou',
   '{name} installed': '{name} instalado',
   '{name} needs to update the copy before you can load it in Litematica.':

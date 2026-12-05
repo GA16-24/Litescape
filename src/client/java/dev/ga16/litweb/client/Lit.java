@@ -14,7 +14,10 @@ import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement;
 import fi.dy.masa.litematica.selection.AreaSelection;
 import fi.dy.masa.litematica.selection.Box;
+import fi.dy.masa.litematica.util.FileType;
 import fi.dy.masa.litematica.util.PositionUtils;
+//? if >=1.21.11
+import fi.dy.masa.malilib.util.FileNameUtils;
 import fi.dy.masa.malilib.util.data.tag.CompoundData;
 import fi.dy.masa.malilib.util.data.tag.converter.DataConverterNbt;
 import fi.dy.masa.malilib.util.data.tag.util.DataFileUtils;
@@ -26,7 +29,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -50,6 +55,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.Mirror;
@@ -570,6 +576,64 @@ final class Lit {
 		if (p == null) throw new IOException("Couldn't read the shared placement");
 		SchematicHolder.getInstance().addSchematic(schematic, false);
 		DataManager.getSchematicPlacementManager().addSchematicPlacement(p, false);
+	}
+
+	/**
+	 * Writes the placement's schematic with `swaps` applied (as {@link Volume#swap}) to a new file in Litematica's
+	 * schematics folder, named `name` or "name 2" and so on; returns the file's name. Block entities follow their blocks.
+	 */
+	static String saveSwapped(String id, String name, List<Block[]> swaps) throws IOException {
+		SchematicPlacement p = find(id);
+		if (p == null) throw new IOException("Only Litematica placements can be saved here");
+		//? if >=1.21.5 {
+		Path dir = DataManager.getSchematicsBaseDirectory();
+		//?} else
+		//Path dir = DataManager.getSchematicsBaseDirectory().toPath();
+		String base = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").strip();
+		//? if >=1.21.11
+		base = FileNameUtils.generateSafeFileName(FileNameUtils.generateSimpleUnicodeSafeFileName(base)); // as writeToFile renames it
+		if (base.isEmpty() || base.startsWith(".")) base = "_" + base;
+		String file = base;
+		for (int i = 2; Files.exists(dir.resolve(file + LitematicaSchematic.FILE_EXTENSION)); i++) file = base + " " + i;
+		Path to = dir.resolve(file + LitematicaSchematic.FILE_EXTENSION);
+		// A copy: the placement's data shares its block array and block entities with the live schematic.
+		//? if >=1.21.11 {
+		LitematicaSchematic s = new LitematicaSchematic(to, p.toData(true).getCompound("Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
+		//?} else
+		//LitematicaSchematic s = new LitematicaSchematic(to, compound(p.toNbt(true), "Schematics").copy(), FileType.LITEMATICA_SCHEMATIC);
+		Map<BlockState, BlockState> swapped = new IdentityHashMap<>();
+		for (String region : s.getAreaSizes().keySet()) {
+			LitematicaBlockStateContainer blocks = s.getSubRegionContainer(region);
+			var entities = s.getBlockEntityMapForRegion(region);
+			if (blocks == null) continue;
+			Vec3i size = blocks.getSize();
+			// Block entities first, while the blocks they belong to are still there to look at.
+			if (entities != null) for (var it = entities.entrySet().iterator(); it.hasNext();) {
+				var e = it.next();
+				BlockPos at = e.getKey();
+				if (at.getX() < 0 || at.getY() < 0 || at.getZ() < 0 || at.getX() >= size.getX() || at.getY() >= size.getY() || at.getZ() >= size.getZ()) continue;
+				BlockState was = blocks.get(at.getX(), at.getY(), at.getZ());
+				BlockState now = swapped.computeIfAbsent(was, b -> Volume.swap(b, swaps));
+				if (now == was) continue;
+				String type = Models.blockEntityType(now);
+				if (type == null) it.remove();
+				else e.getValue().putString("id", type);
+			}
+			for (int y = 0; y < size.getY(); y++)
+				for (int z = 0; z < size.getZ(); z++)
+					for (int x = 0; x < size.getX(); x++) {
+						BlockState was = blocks.get(x, y, z);
+						BlockState now = swapped.computeIfAbsent(was, b -> Volume.swap(b, swaps));
+						if (now != was) blocks.set(x, y, z, now);
+					}
+		}
+		s.getMetadata().setName(file);
+		//? if >=1.21.5 {
+		boolean ok = s.writeToFile(dir, file, false);
+		//?} else
+		//boolean ok = s.writeToFile(dir.toFile(), file, false);
+		if (!ok || !Files.isRegularFile(to)) throw new IOException("Couldn't save the schematic"); // writeToFile can say true after failing
+		return to.getFileName().toString();
 	}
 
 	/** Shared ids are UUIDs; anything else would be a path outside the shared folder. */

@@ -389,6 +389,7 @@ export default {
   'Online now': 'Gerade online',
   'Only .litematic files can be saved with replaced blocks':
     'Nur .litematic-Dateien lassen sich mit ersetzten Blöcken speichern',
+  'Only Litematica placements can be saved here': 'Hier lassen sich nur Litematica-Platzierungen speichern',
   'Only chunks loaded on the server can be read.':
     'Nur Chunks, die auf dem Server geladen sind, können gelesen werden.',
   'Only loaded chunks were checked. Operators can check the rest.':
@@ -514,14 +515,17 @@ export default {
     'Testet diese Farm im Hintergrund auf einem Testserver und zählt, was ihre Truhen und Trichter sammeln. Mobs und Loren im Schema bleiben weg.',
   'Same properties': 'Gleiche Eigenschaften',
   'Save as a new file…': 'Als neue Datei speichern…',
+  'Save as a new schematic': 'Als neue Schematic speichern',
   'Save file': 'Datei speichern',
   'Save note': 'Notiz speichern',
   'Save notes': 'Notizen speichern',
   'Save screenshot': 'Screenshot speichern',
   'Saved as a new file': 'Als neue Datei gespeichert',
   'Saved copy': 'Gespeicherte Kopie',
+  "Saved in Litematica's schematics folder": 'Im Schematics-Ordner von Litematica gespeichert',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'In deinem shaderpacks-Ordner gespeichert, damit Iris es auch nutzen kann.',
+  'Saving a schematic needs Litematica': 'Zum Speichern einer Schematic wird Litematica benötigt',
   'Saving…': 'Wird gespeichert…',
   "Scan the code with the phone's camera": 'Scanne den Code mit der Kamera des Handys',
   Scene: 'Szene',
@@ -821,6 +825,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items} gehen in die Farm und werden nicht mitgezählt.',
   '{min} to {max}': '{min} bis {max}',
   '{m} blocks around it, {n} blocks in all': '{m} Blöcke drumherum, {n} Blöcke insgesamt',
+  '{name} (replaced)': '{name} (ersetzt)',
   '{name} failed': '{name} fehlgeschlagen',
   '{name} installed': '{name} installiert',
   '{name} needs to update the copy before you can load it in Litematica.':

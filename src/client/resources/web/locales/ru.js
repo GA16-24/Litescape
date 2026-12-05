@@ -399,6 +399,7 @@ export default {
   'Online now': 'Сейчас в сети',
   'Only .litematic files can be saved with replaced blocks':
     'Сохранить с заменёнными блоками можно только файлы .litematic',
+  'Only Litematica placements can be saved here': 'Здесь можно сохранять только размещения Litematica',
   'Only chunks loaded on the server can be read.': 'Читать можно только чанки, загруженные на сервере.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Проверены только загруженные чанки. Остальное могут проверить операторы.',
@@ -524,14 +525,17 @@ export default {
     'Запускает эту ферму на тестовом сервере в фоне и считает, что собирают её сундуки и воронки. Мобы и вагонетки из схемы не учитываются.',
   'Same properties': 'Те же свойства',
   'Save as a new file…': 'Сохранить как новый файл…',
+  'Save as a new schematic': 'Сохранить как новую схематику',
   'Save file': 'Сохранить файл',
   'Save note': 'Сохранить заметку',
   'Save notes': 'Сохранить заметки',
   'Save screenshot': 'Сохранить скриншот',
   'Saved as a new file': 'Сохранено как новый файл',
   'Saved copy': 'Сохранённая копия',
+  "Saved in Litematica's schematics folder": 'Сохранено в папку схематик Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Сохранён в папку shaderpacks, так что Iris тоже сможет его использовать.',
+  'Saving a schematic needs Litematica': 'Чтобы сохранить схематику, нужен Litematica',
   'Saving…': 'Сохранение…',
   "Scan the code with the phone's camera": 'Отсканируйте код камерой телефона',
   Scene: 'Сцена',
@@ -834,6 +838,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items} подаются в ферму, поэтому не считаются.',
   '{min} to {max}': 'от {min} до {max}',
   '{m} blocks around it, {n} blocks in all': 'Радиус {m} бл., всего блоков: {n}',
+  '{name} (replaced)': '{name} (с заменой)',
   '{name} failed': 'Ошибка: {name}',
   '{name} installed': '{name} установлен',
   '{name} needs to update the copy before you can load it in Litematica.':

@@ -70,6 +70,8 @@ const SERVER = [
   "Redstone parts can't be substituted",
   'Unknown block',
   'Unknown block in a swap',
+  'Only Litematica placements can be saved here',
+  'Saving a schematic needs Litematica',
   'Only .litematic files can be saved with replaced blocks',
   'This file changed since you opened it',
   "Choose another name: Litescape doesn't change the file you opened",
