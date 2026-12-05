@@ -17,10 +17,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BrewingStandBlock;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DecoratedPotBlock;
@@ -31,6 +33,8 @@ import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.entity.LecternBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
 
@@ -51,7 +55,7 @@ public final class Contents {
 			|| b instanceof DecoratedPotBlock;
 	}
 
-	/** What a block entity holds, slot -> stack, or null when it holds no items. A lectern's book is slot 0. */
+	/** What a block entity holds, slot -> stack, or null when it holds no items or loot not rolled yet. A lectern's book is slot 0. */
 	public static @Nullable Map<Integer, ItemStack> held(@Nullable BlockEntity be) {
 		Map<Integer, ItemStack> out = new TreeMap<>();
 		if (be instanceof LecternBlockEntity l) {
@@ -59,6 +63,7 @@ public final class Contents {
 			return out;
 		}
 		if (!(be instanceof Container c)) return null;
+		if (be instanceof RandomizableContainer r && r.getLootTable() != null) return null; // reading it would roll the loot
 		for (int i = 0; i < c.getContainerSize(); i++) if (!c.getItem(i).isEmpty()) out.put(i, c.getItem(i));
 		return out;
 	}
@@ -117,23 +122,49 @@ public final class Contents {
 	 */
 	public static Map<Integer, List<Diff>> check(Volume v, byte[] st, int[] counts, List<Want> wants, ServerLevel level) {
 		Map<Integer, List<Diff>> out = new HashMap<>();
+		Map<BlockPos, Want> byPos = new HashMap<>();
+		for (Want w : wants) byPos.put(w.pos(), w);
 		for (Want w : wants) {
-			int x = w.pos().getX() - v.x0, y = w.pos().getY() - v.y0, z = w.pos().getZ() - v.z0;
-			// A share's list comes from its owner's game: a position outside the build must not read a chest elsewhere.
-			if (x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz || !checked(w)) continue;
-			int i = v.at(x, y, z);
-			if (st[i] != Volume.OK && st[i] != Volume.SUBSTITUTED) continue;
-			LevelChunk c = level.getChunkSource().getChunkNow(w.pos().getX() >> 4, w.pos().getZ() >> 4);
-			BlockEntity be = c == null ? null : c.getBlockEntity(w.pos());
+			BlockEntity be = placed(v, st, level, w.pos());
 			Map<Integer, ItemStack> have = held(be);
-			if (have == null) continue;
-			List<Diff> d = compare(be.getBlockState().getBlock(), w, have, locked(be));
+			if (have == null || !checked(w)) continue;
+			Want want = w;
+			BlockState s = be.getBlockState();
+			// A double chest is one inventory to its players, so each half compares the pair's totals.
+			if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+				BlockPos o = w.pos().relative(ChestBlock.getConnectedDirection(s));
+				Map<Integer, ItemStack> more = held(placed(v, st, level, o));
+				if (more != null) {
+					Want ow = byPos.get(o);
+					want = new Want(w.pos(), joined(w.items(), ow == null ? Map.of() : ow.items()), w.locked());
+					have = joined(have, more);
+				}
+			}
+			List<Diff> d = compare(s.getBlock(), want, have, locked(be));
 			if (d.isEmpty()) continue;
+			int i = v.at(w.pos().getX() - v.x0, w.pos().getY() - v.y0, w.pos().getZ() - v.z0);
 			counts[st[i]]--;
 			counts[Volume.WRONG_CONTENTS]++;
 			st[i] = Volume.WRONG_CONTENTS;
 			out.put(i, d);
 		}
+		return out;
+	}
+
+	/** The block entity at `pos` when it is inside `v`, placed or substituted there, and in a loaded chunk; else null. */
+	private static @Nullable BlockEntity placed(Volume v, byte[] st, ServerLevel level, BlockPos pos) {
+		int x = pos.getX() - v.x0, y = pos.getY() - v.y0, z = pos.getZ() - v.z0;
+		// A share's list comes from its owner's game: a position outside the build must not read a chest elsewhere.
+		if (x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz) return null;
+		int i = v.at(x, y, z);
+		if (st[i] != Volume.OK && st[i] != Volume.SUBSTITUTED && st[i] != Volume.WRONG_CONTENTS) return null;
+		LevelChunk c = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+		return c == null ? null : c.getBlockEntity(pos);
+	}
+
+	private static Map<Integer, ItemStack> joined(Map<Integer, ItemStack> a, Map<Integer, ItemStack> b) {
+		Map<Integer, ItemStack> out = new TreeMap<>(a);
+		b.forEach((slot, item) -> out.put(1000 + slot, item)); // totals ignore slots, so the second half only needs keys of its own
 		return out;
 	}
 

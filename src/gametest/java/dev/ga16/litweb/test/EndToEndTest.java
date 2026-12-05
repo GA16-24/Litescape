@@ -243,6 +243,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				sp.getServer().runCommand("data modify block 48 -60 13 Items set value [{Slot:0b,id:\"minecraft:cobblestone\",count:64}]");
 				sp.getServer().runCommand("data modify block 50 -60 13 Items[0].count set value 40");
 				sp.getServer().runCommand("data modify block 48 -60 15 Items set value [{Slot:0b,id:\"minecraft:stick\",count:1}]");
+				sp.getServer().runCommand("data modify block 46 -60 15 Items set value [{Slot:7b,id:\"minecraft:coal\",count:32}]");
+				sp.getServer().runCommand("data modify block 47 -60 15 Items set value [{Slot:0b,id:\"minecraft:coal\",count:64}]");
 				ctx.waitTicks(10);
 
 				state = json(save("state-2.json", call(ctx, "GET", "/api/state")));
@@ -287,9 +289,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				byte[] codes = java.util.Base64.getDecoder().decode(st.get("status").getAsString());
 				int[] farm = {(3 * 19 + 7) * 20 + 15, (3 * 19 + 7) * 20 + 16, (3 * 19 + 7) * 20 + 17, (3 * 19 + 7) * 20 + 18, (3 * 19 + 10) * 20 + 15, (3 * 19 + 10) * 20 + 18};
 				for (int i : farm) check(codes[i] == Volume.OK, "crops, lamp and leaves in states the game sets count as placed: " + i + " is " + codes[i]);
-				// Its containers at z 12 and 14: the right chest, the chest short of iron, the hopper filter, the dropper filter.
+				// Its containers at z 12 and 14: the right chest, the chest short of iron, the hopper filter, the double chest and the dropper filter.
 				int rightChest = (3 * 19 + 12) * 20 + 15, shortChest = rightChest + 2, filter = rightChest + 4, dropper = (3 * 19 + 14) * 20 + 17;
-				check(codes[rightChest] == Volume.OK && codes[shortChest] == Volume.WRONG_CONTENTS && codes[filter] == Volume.WRONG_CONTENTS
+				int doubleChest = dropper - 2;
+				check(codes[rightChest] == Volume.OK && codes[doubleChest] == Volume.OK && codes[doubleChest + 1] == Volume.OK && codes[shortChest] == Volume.WRONG_CONTENTS && codes[filter] == Volume.WRONG_CONTENTS
 					&& codes[dropper] == Volume.WRONG_CONTENTS && c.get(8).getAsInt() == 3, "containers with other contents: " + c);
 				JsonObject held = st.getAsJsonObject("contents");
 				String shortRows = String.valueOf(held.get(String.valueOf(shortChest))), filterRows = String.valueOf(held.get(String.valueOf(filter)));
@@ -349,11 +352,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "30";
+				String entities = "32";
 				//?} else if >=1.21.9 {
-				/*String entities = "34"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "36"; // before 26.2, each half of a bed has a block entity too
 				*///?} else {
-				/*String entities = "33"; // and before 1.21.9 there's no shelf
+				/*String entities = "35"; // and before 1.21.9 there's no shelf
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -690,6 +693,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				"setblock %d -59 27 hopper[facing=south]", "setblock %d -59 26 stone", "setblock %d -59 25 stone", "setblock %d -59 24 redstone_wire",
 				"setblock %d -58 27 hopper[facing=north]{Items:[{Slot:0b," + item + ",count:18},{Slot:1b,id:\"minecraft:stick\",count:1},"
 					+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
+			// A double chest of coal, which the copy fills the other way round: the pair's totals are what count.
+			"setblock 16 -60 15 chest[facing=north,type=left]{Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}",
+			"setblock 17 -60 15 chest[facing=north,type=right]{Items:[{Slot:0b,id:\"minecraft:coal\",count:32}]}",
 				"setblock %d -58 26 comparator[facing=south]", "setblock %d -58 25 redstone_wire",
 				"summon item_frame %d -59 29 {Facing:3b,Item:{" + item + ",count:1}}"})
 				s.runCommand(c.formatted(x));
@@ -930,9 +936,16 @@ public class EndToEndTest implements FabricClientGameTest {
 					throw new java.io.UncheckedIOException(e);
 				}
 			}
+			// A loot chest the check reaches keeps its loot unrolled.
+			BlockPos lootAt = new BlockPos(30, -60, 40);
+			level.setBlockAndUpdate(lootAt, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+			var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(lootAt);
+			chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON, 1L);
+			out.append(dev.ga16.litweb.Contents.held(chest) == null && chest.getLootTable() != null);
+			level.setBlockAndUpdate(lootAt, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
 			return out.toString();
 		});
-		check(seen.equals("8{\"c\":{\"0\":0}} 1 "), "a player without region-read sees only that contents differ: " + seen);
+		check(seen.equals("8{\"c\":{\"0\":0}} 1 true"), "a player without region-read sees only that contents differ, and loot stays unrolled: " + seen);
 	}
 
 	/** The diff's rules for substitutes, then accepting birch planks for oak planks in the placement through the page's API. */
@@ -1078,6 +1091,9 @@ public class EndToEndTest implements FabricClientGameTest {
 			"setblock 18 -60 13 chest{Items:[{Slot:0b,id:\"minecraft:cobblestone\",count:64},{Slot:5b,id:\"minecraft:iron_ingot\",count:10}]}",
 			"setblock 20 -60 13 hopper{Items:[{Slot:0b,id:\"minecraft:cobblestone\",count:41},{Slot:1b,id:\"minecraft:stick\",count:1},"
 				+ "{Slot:2b,id:\"minecraft:stick\",count:1},{Slot:3b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:stick\",count:1}]}",
+			// A double chest of coal, which the copy fills the other way round: the pair's totals are what count.
+			"setblock 16 -60 15 chest[facing=north,type=left]{Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}",
+			"setblock 17 -60 15 chest[facing=north,type=right]{Items:[{Slot:0b,id:\"minecraft:coal\",count:32}]}",
 		};
 		for (String c : cmds) s.runCommand(c);
 		// A dropper filter of a renamed stick; the copy's stick has no name.

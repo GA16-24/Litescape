@@ -114,7 +114,7 @@ function build(o) {
     if (st) {
       const s = st[i];
       if (o.filter === 'remaining' && (s === 1 || s === 7)) continue;
-      if (o.filter === 'problems' && s !== 3 && s !== 4 && s !== 6) continue;
+      if (o.filter === 'problems' && s !== 3 && s !== 4 && s !== 6 && s !== 8) continue;
       if (s === 2) g = o.ghosts ? 2 : 0;
       if (g === 0) continue;
     }

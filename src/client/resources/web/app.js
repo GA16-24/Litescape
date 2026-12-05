@@ -1151,6 +1151,7 @@ function walkSay(i) {
     STATUS[S.status[i]].label,
     t('Should be {block}', { block: pretty(e.n) }),
     S.status[i] !== 3 && propsText(e),
+    S.status[i] === 8 && contentsLines(innerAt(S.contents, i) || [], t).join(', '),
     S.walk.join(', '),
   ]
     .filter(Boolean)
