@@ -42,7 +42,7 @@ final class WhatChanged {
 			sh = json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
 		call(ctx, "GET", view);
 
-		ctx.runOnClient(mc -> {
+		ctx.runOnClient(unused -> {
 			Volume was = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
 			Volume now = row(0, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState());
 			JsonObject d = Changes.between(was, now, true);
