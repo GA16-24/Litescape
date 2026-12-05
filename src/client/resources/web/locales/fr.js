@@ -389,6 +389,7 @@ export default {
   'Online now': 'En ligne',
   'Only .litematic files can be saved with replaced blocks':
     'Seuls les fichiers .litematic peuvent être enregistrés avec des blocs remplacés',
+  'Only Litematica placements can be saved here': 'Seuls les placements Litematica peuvent être enregistrés ici',
   'Only chunks loaded on the server can be read.': 'Seuls les tronçons chargés sur le serveur peuvent être lus.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Seuls les chunks chargés ont été vérifiés. Les opérateurs peuvent vérifier le reste.',
@@ -514,14 +515,17 @@ export default {
     'Teste cette ferme sur un serveur de test en arrière-plan et compte ce que ses coffres et entonnoirs récoltent. Les créatures et wagonnets du schéma sont laissés de côté.',
   'Same properties': 'Mêmes propriétés',
   'Save as a new file…': 'Enregistrer comme nouveau fichier…',
+  'Save as a new schematic': 'Enregistrer comme nouvelle schematic',
   'Save file': 'Enregistrer le fichier',
   'Save note': 'Enregistrer la note',
   'Save notes': 'Enregistrer les notes',
   'Save screenshot': 'Enregistrer une capture d’écran',
   'Saved as a new file': 'Enregistré comme nouveau fichier',
   'Saved copy': 'Copie enregistrée',
+  "Saved in Litematica's schematics folder": 'Enregistrée dans le dossier des schematics de Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Enregistré dans votre dossier shaderpacks, pour qu’Iris puisse aussi l’utiliser.',
+  'Saving a schematic needs Litematica': 'Enregistrer une schematic nécessite Litematica',
   'Saving…': 'Enregistrement…',
   "Scan the code with the phone's camera": 'Scanne le code avec l’appareil photo du téléphone',
   Scene: 'Scène',
@@ -821,6 +825,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items} vont dans la ferme, ils ne sont donc pas comptés.',
   '{min} to {max}': '{min} à {max}',
   '{m} blocks around it, {n} blocks in all': '{m} blocs autour, {n} blocs au total',
+  '{name} (replaced)': '{name} (remplacé)',
   '{name} failed': 'Échec de {name}',
   '{name} installed': '{name} installé',
   '{name} needs to update the copy before you can load it in Litematica.':

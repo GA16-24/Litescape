@@ -190,6 +190,27 @@ final class WebServer {
 						});
 						json(ex, 200, new JsonObject());
 					}
+					case "/api/placement/save" -> {
+						// A new schematic in Litematica's folder with the view's swaps; the placement's own file is left as it is.
+						if (!post) throw new HttpError(405, "Use POST");
+						if (!Schematics.LITEMATICA) throw new HttpError(409, "Saving a schematic needs Litematica");
+						List<net.minecraft.world.level.block.Block[]> swaps;
+						try {
+							swaps = Volume.swaps(q.getOrDefault("swaps", "[]"));
+						} catch (RuntimeException e) {
+							throw new HttpError(400, e.getMessage() == null ? "Bad swaps" : e.getMessage());
+						}
+						String id = q.getOrDefault("id", ""), name = q.getOrDefault("name", "");
+						JsonObject out = new JsonObject();
+						out.addProperty("name", onClient(() -> {
+							try {
+								return Lit.saveSwapped(id, name, swaps);
+							} catch (IOException e) {
+								throw new IllegalStateException(e.getMessage(), e);
+							}
+						}));
+						json(ex, 200, out);
+					}
 					case "/api/capture" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						JsonObject body = new JsonObject();

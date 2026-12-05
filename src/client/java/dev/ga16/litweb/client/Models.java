@@ -153,6 +153,17 @@ final class Models {
 		return tex;
 	}
 
+	/** The id of the block entity a block in `state` has, or null; a modded one that needs a level counts as none. */
+	static @Nullable String blockEntityType(BlockState state) {
+		if (!(state.getBlock() instanceof EntityBlock eb)) return null;
+		try {
+			BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
+			return be == null ? null : BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()).toString();
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
 	JsonObject block(BlockState state) {
 		JsonObject o = new JsonObject();
 		String n = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
@@ -168,14 +179,8 @@ final class Models {
 		o.addProperty("air", state.isAir());
 		if (state.isAir()) return o;
 		// The block entity type, so the viewer knows which swaps keep a block's data (sign text, items).
-		if (state.getBlock() instanceof EntityBlock eb) {
-			try {
-				BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
-				if (be != null) o.addProperty("be", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()).toString());
-			} catch (RuntimeException e) {
-				// a modded block entity that needs a level; the viewer treats it as holding no data
-			}
-		}
+		String be = blockEntityType(state);
+		if (be != null) o.addProperty("be", be);
 		//? if >=1.21.2 {
 		o.addProperty("opaque", state.isSolidRender());
 		//?} else

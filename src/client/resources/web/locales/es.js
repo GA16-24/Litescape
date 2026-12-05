@@ -390,6 +390,7 @@ export default {
   'Online now': 'Conectados',
   'Only .litematic files can be saved with replaced blocks':
     'Solo los archivos .litematic se pueden guardar con bloques reemplazados',
+  'Only Litematica placements can be saved here': 'Aquí solo se pueden guardar colocaciones de Litematica',
   'Only chunks loaded on the server can be read.': 'Solo se pueden leer los chunks cargados en el servidor.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Solo se comprobaron los chunks cargados. Los operadores pueden comprobar el resto.',
@@ -514,14 +515,17 @@ export default {
     'Prueba esta granja en un servidor de prueba en segundo plano y cuenta lo que recogen sus cofres y tolvas. Los mobs y vagonetas del esquema se dejan fuera.',
   'Same properties': 'Mismas propiedades',
   'Save as a new file…': 'Guardar como archivo nuevo…',
+  'Save as a new schematic': 'Guardar como schematic nueva',
   'Save file': 'Guardar archivo',
   'Save note': 'Guardar nota',
   'Save notes': 'Guardar notas',
   'Save screenshot': 'Guardar captura de pantalla',
   'Saved as a new file': 'Guardado como archivo nuevo',
   'Saved copy': 'Copia guardada',
+  "Saved in Litematica's schematics folder": 'Guardada en la carpeta de schematics de Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Guardado en tu carpeta shaderpacks, para que Iris también pueda usarlo.',
+  'Saving a schematic needs Litematica': 'Para guardar una schematic hace falta Litematica',
   'Saving…': 'Guardando…',
   "Scan the code with the phone's camera": 'Escanea el código con la cámara del móvil',
   Scene: 'Escena',
@@ -818,6 +822,7 @@ export default {
   "{items} go into the farm, so they aren't counted.": '{items} entran en la granja, así que no se cuentan.',
   '{min} to {max}': '{min} a {max}',
   '{m} blocks around it, {n} blocks in all': '{m} bloques alrededor, {n} bloques en total',
+  '{name} (replaced)': '{name} (reemplazado)',
   '{name} failed': 'Falló {name}',
   '{name} installed': '{name} instalado',
   '{name} needs to update the copy before you can load it in Litematica.':

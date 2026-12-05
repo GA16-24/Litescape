@@ -448,6 +448,9 @@ createServer(async (req, res) => {
           url.searchParams.has('counts') ? { counts, ...swapped } : { counts, status: st, placed, ...swapped },
         );
       }
+      case '/api/placement/save':
+        // In game the mod writes the swapped copy to Litematica's schematics folder; here nothing is written.
+        return send(200, { name: `${url.searchParams.get('name')}.litematic` });
       case '/api/file/save': {
         // As the app saves, without its dialog: next to the file, named "<file> (replaced).litematic".
         const f = appFiles().find((f) => f.id === url.searchParams.get('id'));
