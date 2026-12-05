@@ -99,6 +99,13 @@ For the web dev server, shader dev server and fixtures, see the Development sect
 - Server reads must only touch chunks that are already loaded. Never load or generate terrain on behalf of a request.
 - `README.md` is also the [Modrinth page](https://modrinth.com/mod/litescape). Every merge that changes it or `src/main/resources/assets/litweb/icon.png` pushes both there (`.github/workflows/modrinth.yml`), so write the README for players and link to repo files with relative paths.
 
+## Parallel PRs
+
+Several PRs are often open at once, so new code goes where other PRs aren't also adding things.
+
+- **Strings.** The locale files in `src/client/resources/web/locales/` and `desktop/locales/` are sorted by key, in code-point order of the English text, and Biome fails a file that isn't. Add a string anywhere in each file and run `node web-dev/locales.mjs`, which sorts them. When a rebase or merge stops on a locale file, run the same command: it keeps both sides' strings, sorts the files and stages them, so `git rebase --continue` is all that's left. If both sides changed the same string, it keeps the version on `HEAD` (main's during a rebase, yours during a merge), names the string and leaves that file unstaged for you to check.
+- **README.** Add a feature bullet next to the related feature. When a rebase stops on `README.md`, keep both sides' bullets.
+
 ## License
 
 By contributing, you agree that your work is released under the [MIT License](LICENSE).

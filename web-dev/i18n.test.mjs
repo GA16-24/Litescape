@@ -173,3 +173,24 @@ for (const [dir, keys] of [
       }
     });
   }
+
+test('locales.mjs merges two edits of a locale key by key', async () => {
+  const { merge } = await import('./locales.mjs');
+  const base = { a: 'A', b: 'B', c: { one: 'C', other: 'Cs' }, d: 'D' };
+  const ours = { ...base, a: 'A2', x: 'X' };
+  const theirs = { a: 'A', b: 'B', c: { other: 'Cs', one: 'C' }, y: { one: 'Y', other: 'Ys' } };
+  assert.deepEqual(merge(base, ours, theirs), {
+    out: { a: 'A2', b: 'B', c: base.c, x: 'X', y: theirs.y },
+    clashes: [],
+  });
+  assert.deepEqual(merge(base, { ...base, x: 'X' }, { ...base, x: 'X' }).out, { ...base, x: 'X' });
+  assert.deepEqual(merge(base, { ...base, a: '1' }, { ...base, a: '2' }), { out: { ...base, a: '1' }, clashes: ['a'] });
+  assert.deepEqual(merge(base, { ...base, d: 'D2' }, theirs).clashes, ['d']);
+  assert.deepEqual(merge(base, { a: 'A', b: 'B', c: base.c }, { ...base, b: 'B2' }).out, {
+    a: 'A',
+    b: 'B2',
+    c: base.c,
+  });
+  assert.deepEqual(merge(base, { a: 'A', b: 'B', c: base.c }, { ...base, d: 'D2' }).clashes, ['d']);
+  assert.deepEqual(merge(base, { ...base, x: '1' }, { ...base, x: '2' }).clashes, ['x']);
+});

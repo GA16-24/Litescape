@@ -71,6 +71,21 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/client/resources/web/locales/**", "desktop/locales/**"],
+      "assist": {
+        "actions": {
+          "source": {
+            "useSortedKeys": {
+              "level": "on",
+              "options": {
+                "sortOrder": "lexicographic"
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
