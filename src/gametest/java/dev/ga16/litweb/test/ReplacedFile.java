@@ -80,6 +80,12 @@ final class ReplacedFile {
 		Path dir = Files.createTempDirectory("litescape-shared");
 		NbtIo.writeCompressed((CompoundTag) NbtIo.readCompressed(stored, NbtAccounter.unlimitedHeap()).get("Schematics"), dir.resolve("shared.litematic"));
 		replaced(v, dir, "shared.litematic");
+		// A container swapped for a plain block takes its contents along: the server mustn't want items in stone.
+		Path contents = stored.resolveSibling(v.sharedId() + ".contents.json");
+		String hopper = "\"p\":[38,-60,13]";
+		check(Files.readString(contents).replaceAll("\\s", "").contains(hopper), "the server checks the hopper: " + Files.readString(contents));
+		call(v.ctx(), "POST", update + "&swaps=" + URLEncoder.encode("[[\"minecraft:hopper\",\"minecraft:stone\"]]", StandardCharsets.UTF_8));
+		check(!Files.readString(contents).replaceAll("\\s", "").contains(hopper), "a hopper made stone holds nothing: " + Files.readString(contents));
 		call(v.ctx(), "POST", update);
 		String back = hash(v);
 		for (int i = 0; i < 40 && !back.equals(before); i++, v.ctx().waitTicks(5)) back = hash(v);
