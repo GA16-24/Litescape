@@ -384,8 +384,9 @@ final class Lit {
 	static List<Contents.Want> wants(String id, HolderLookup.Provider registries) {
 		SchematicPlacement sp = find(id);
 		List<Contents.Want> out = new ArrayList<>();
+		if (sp == null) return out;
 		BlockPos.MutableBlockPos rel = new BlockPos.MutableBlockPos();
-		for (Region r : sp == null ? List.<Region>of() : regions(sp)) {
+		for (Region r : regions(sp)) {
 			var entities = sp.getSchematic().getBlockEntityMapForRegion(r.name);
 			if (entities == null) continue;
 			Vec3i size = r.container.getSize();

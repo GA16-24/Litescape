@@ -169,7 +169,12 @@ public final class Contents {
 			Map<Integer, ItemStack> items = new TreeMap<>();
 			for (var s : o.getAsJsonObject("s").entrySet()) {
 				ItemStack item = ItemStack.CODEC.parse(ops, s.getValue()).result().orElse(ItemStack.EMPTY);
-				int slot = Integer.parseInt(s.getKey());
+				int slot;
+				try {
+					slot = Integer.parseInt(s.getKey());
+				} catch (NumberFormatException bad) {
+					continue;
+				}
 				if (!item.isEmpty() && slot >= 0 && slot < 256) items.put(slot, item);
 			}
 			Set<Integer> locked = new TreeSet<>();
