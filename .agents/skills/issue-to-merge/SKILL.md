@@ -65,7 +65,7 @@ Start work only on a triaged issue. A small, obvious bug fix can skip the issue 
 
 Comment on the issue that you are working on it, so two people don't fix the same thing. Then:
 
-1. Branch from an up-to-date `main`. Fix one problem.
+1. Branch from an up-to-date `main`. Fix one problem. Add strings and README bullets the way [Parallel PRs](../../../CONTRIBUTING.md#parallel-prs) says, so your PR doesn't conflict with the others.
 2. Run the local checks from CONTRIBUTING.md and fix what they report.
 3. Write the description from `.github/pull_request_template.md`. Put `Fixes #<n>` under Scope so the merge closes the issue.
 4. Add the evidence AGENTS.md asks for: Before | After screenshots for `src/client/resources/web/` or `desktop/` changes, a recording for motion or camera changes, a two-client dedicated server test for multiplayer changes.
