@@ -16,10 +16,11 @@ final class ReplacedFile {
 		try (var in = ReplacedFile.class.getResourceAsStream("/litescape/cottage-replaced.litematic")) {
 			Files.copy(in, dir.resolve("cottage-replaced.litematic"));
 		}
+		// On the client thread: Litematica tells the player when a file comes from a newer Minecraft.
 		//? if >=1.21.5 {
-		LitematicaSchematic s = LitematicaSchematic.createFromFile(dir, "cottage-replaced.litematic");
+		LitematicaSchematic s = v.ctx().computeOnClient(mc -> LitematicaSchematic.createFromFile(dir, "cottage-replaced.litematic"));
 		//?} else
-		//LitematicaSchematic s = LitematicaSchematic.createFromFile(dir.toFile(), "cottage-replaced.litematic");
+		//LitematicaSchematic s = v.ctx().computeOnClient(mc -> LitematicaSchematic.createFromFile(dir.toFile(), "cottage-replaced.litematic"));
 		check(s != null, "the replaced cottage loads");
 		var blocks = s.getSubRegionContainer("Unnamed");
 		var entities = s.getBlockEntityMapForRegion("Unnamed");
