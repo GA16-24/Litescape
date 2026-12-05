@@ -166,7 +166,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (String(file.modified) !== q.get('modified'))
       return json({ error: 'This file changed since you opened it' }, 409);
     const known = table();
-    if (!known) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
+    // A table from before block entity types were saved would drop every swapped block's items and text.
+    if (!Object.values(known?.states ?? {}).some((e) => e.be))
+      return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
     const states = replacements(readSchematic(file.path), known, (await req.json().catch(() => null))?.states);
     if (!states) return json({ error: 'Unknown block in a swap' }, 400);
     const out = replaceBlocks(fs.readFileSync(file.path), states);

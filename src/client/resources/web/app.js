@@ -1391,9 +1391,10 @@ async function openSwapPicker(from) {
     m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
-  // A desktop file's container contents aren't in its view, so any block there may hold data.
-  const held = S.desc.type === 'file' || withData(d, from);
-  openPalette('', { from, fromBe: d.palette[m.pal[0]].be, held, keys, rows });
+  const fromBe = d.palette[m.pal[0]].be;
+  // A desktop file's container contents aren't in its view, so any block entity there may hold data.
+  const held = S.desc.type === 'file' ? !!fromBe : withData(d, from);
+  openPalette('', { from, fromBe, held, keys, rows });
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
