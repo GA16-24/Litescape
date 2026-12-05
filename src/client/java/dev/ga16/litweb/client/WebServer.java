@@ -215,6 +215,19 @@ final class WebServer {
 						out.add("portals", JsonParser.parseString(new String(await(Bridge.request("portals", q.getOrDefault("id", ""), new byte[0])), StandardCharsets.UTF_8)));
 						json(ex, 200, out);
 					}
+					case "/api/players" -> {
+						JsonObject out = new JsonObject();
+						out.add("players", JsonParser.parseString(players(q.getOrDefault("id", ""))));
+						json(ex, 200, out);
+					}
+					case "/api/where" -> {
+						if (!post) throw new HttpError(405, "Use POST");
+						JsonObject body = new JsonObject();
+						body.addProperty("id", q.getOrDefault("id", ""));
+						body.addProperty("on", "true".equals(q.get("on")));
+						await(Bridge.request("where", body.toString(), new byte[0]));
+						json(ex, 200, new JsonObject());
+					}
 					case "/api/answer" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						JsonObject body = new JsonObject();
@@ -321,6 +334,15 @@ final class WebServer {
 		for (int i = 0; i < items.getContainerSize(); i++) count(items.getItem(i), inv);
 		o.add("inv", inv);
 		o.addProperty("dim", level.dimension().identifier().toString());
+		// Where the player stands, for the "you are here" head; it goes to this computer and its paired phone only.
+		JsonObject me = new JsonObject();
+		me.addProperty("uuid", uuid);
+		JsonArray at = new JsonArray();
+		for (double v : new double[] {mc.player.getX(), mc.player.getEyeY(), mc.player.getZ()}) at.add(v);
+		me.add("at", at);
+		me.addProperty("yaw", mc.player.getYRot());
+		me.addProperty("pitch", mc.player.getXRot());
+		o.add("me", me);
 		o.addProperty("serverMod", Bridge.serverMod());
 		o.addProperty("listed", Bridge.listed); // the page's notifications take the first real list as already known
 		JsonObject older = Bridge.olderServer();
@@ -831,6 +853,19 @@ final class WebServer {
 
 	private static <T> T onClient(Supplier<T> task) throws Exception {
 		return mc.submit(task).get(30, TimeUnit.SECONDS);
+	}
+
+	private static final Map<String, Map.Entry<Long, String>> playersCache = new HashMap<>();
+
+	/** One answer per share for 600 ms, so every window and the phone share it instead of tripping the server's limit. */
+	private static String players(String id) throws Exception {
+		synchronized (playersCache) { // not WebServer.class: the client thread takes that in localSubstitutes while this waits on it
+			var cached = playersCache.get(id);
+			if (cached != null && System.currentTimeMillis() - cached.getKey() < 600) return cached.getValue();
+			String json = new String(await(Bridge.request("players", id, new byte[0])), StandardCharsets.UTF_8);
+			playersCache.put(id, Map.entry(System.currentTimeMillis(), json));
+			return json;
+		}
 	}
 
 	private static byte[] await(java.util.concurrent.CompletableFuture<byte[]> f) throws Exception {

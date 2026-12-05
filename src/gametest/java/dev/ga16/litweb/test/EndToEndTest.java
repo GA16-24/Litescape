@@ -454,6 +454,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				}
 				check(contrib != null && contrib.size() == 1, "one contributor " + contrib);
 				check(contrib.entrySet().iterator().next().getValue().getAsJsonObject().get("placed").getAsInt() == 1, "only the matching block counts " + contrib);
+				builders(ctx, sp.getServer(), shared, placement);
 
 				saveTextures(ctx);
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
@@ -1351,7 +1352,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, "http://evil.example", cookie).code == 403, "a foreign Origin is refused on the phone listener");
 		// A paired device can't change anything, see the shader packs or the pairing.
-		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/load?id=x", "POST /api/unload?id=x",
+		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/where?id=x&on=true", "POST /api/load?id=x", "POST /api/unload?id=x",
 			"POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
 			"GET /api/share?id=x", "GET /api/shaders", "GET /api/shaders/featured", "POST /api/shaders/install?slug=x", "POST /api/shaders/settings",
 			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state", "GET /export", "GET //api/share")) {
@@ -1425,6 +1426,65 @@ public class EndToEndTest implements FabricClientGameTest {
 		});
 		ctx.waitFor(unused -> f.isDone(), 2400);
 		return f.join();
+	}
+
+	/**
+	 * Where the builders are (LitWeb.players): the host shows themselves in the share, and Alice, a second player on the
+	 * server whose client a FakePlayer stands in for, asks where they are. Leaves the share private and the host where they stood.
+	 */
+	private static void builders(ClientGameTestContext ctx, TestServerContext s, String shared, String placement) {
+		String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
+		java.util.function.Supplier<String> seen = () -> s.computeOnServer(server -> {
+			var viewer = net.fabricmc.fabric.api.entity.FakePlayer.get(server.overworld(), new com.mojang.authlib.GameProfile(java.util.UUID.fromString(alice), "Alice_Mines"));
+			try {
+				return dev.ga16.litweb.LitWeb.players(server, viewer, shared).toString();
+			} catch (IOException e) {
+				return "refused: " + e.getMessage();
+			}
+		});
+		String[] back = s.computeOnServer(server -> {
+			ServerPlayer p = server.getPlayerList().getPlayers().getFirst();
+			return new String[] {p.getX() + " " + p.getY() + " " + p.getZ() + " " + p.getYRot() + " " + p.getXRot(), p.isCreative() ? "creative" : "survival"};
+		});
+		check(seen.get().contains("no longer shared"), "someone who can't see the share learns nothing about who is in it: " + seen.get());
+		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"players\",\"players\":{\"" + alice + "\":\"Alice_Mines\"}}");
+		s.runCommand("tp @a 40 -45 10 90 0"); // over the copy's roof, facing west
+		check(seen.get().equals("[]"), "off by default: " + seen.get());
+		call(ctx, "POST", "/api/where?id=" + shared + "&on=true");
+		JsonObject st = json(call(ctx, "GET", "/api/state"));
+		String mine = String.valueOf(st.getAsJsonArray("shared").get(0));
+		check(mine.contains("\"showMe\":true") && !mine.contains("\"positions\""), "the list says only whether you show yourself: " + mine);
+		check(st.getAsJsonObject("terrain").get("positions").getAsBoolean(), "the server lets players show where they are: " + st.get("terrain"));
+		JsonArray here = JsonParser.parseString(seen.get()).getAsJsonArray();
+		JsonObject host = here.isEmpty() ? new JsonObject() : here.get(0).getAsJsonObject();
+		check(here.size() == 1 && host.get("name").getAsString().equals(st.get("player").getAsString()) && host.get("yaw").getAsInt() == 90
+			&& Math.abs(host.getAsJsonArray("at").get(0).getAsDouble() - 40.5) < 0.6, "on: Alice sees the host in the share: " + here);
+		check(json(call(ctx, "GET", "/api/players?id=" + shared)).getAsJsonArray("players").isEmpty(), "your own head comes from your game, not the server");
+		check(st.getAsJsonObject("me").getAsJsonArray("at").get(0).getAsDouble() > 40, "the state says where you are, for your own head: " + st.get("me"));
+		s.runCommand("tp @a 40 -45 28"); // 9 blocks past the copy's south edge (z 1 to 19)
+		check(seen.get().equals("[]"), "outside the share's box and its 8 blocks around: " + seen.get());
+		s.runCommand("tp @a 40 -45 10");
+		s.runCommand("gamemode spectator @a");
+		check(seen.get().equals("[]"), "spectators don't show: " + seen.get());
+		s.runCommand("gamemode " + back[1] + " @a");
+		s.runCommand("effect give @a invisibility 30");
+		ctx.waitTicks(2); // the invisible flag follows the effect on the player's next tick
+		check(seen.get().equals("[]"), "invisible players don't show: " + seen.get());
+		s.runCommand("effect clear @a");
+		ctx.waitTicks(2);
+		check(seen.get().contains("\"name\""), "visible again: " + seen.get());
+		String margin = "&margin=" + st.getAsJsonArray("shared").get(0).getAsJsonObject().get("margin").getAsInt();
+		call(ctx, "POST", "/api/share?id=" + placement + margin);
+		check(seen.get().contains("\"name\""), "Update copy in place keeps it on: " + seen.get());
+		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=32,-63,1"); // the host still stands inside the moved box
+		check(seen.get().equals("[]"), "a share that moves starts with nobody shown: " + seen.get());
+		call(ctx, "POST", "/api/share?id=" + placement + margin + "&at=31,-63,1");
+		call(ctx, "POST", "/api/where?id=" + shared + "&on=true");
+		check(seen.get().contains("\"name\""), "on again: " + seen.get());
+		call(ctx, "POST", "/api/where?id=" + shared + "&on=false");
+		check(seen.get().equals("[]"), "off again: " + seen.get());
+		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"private\",\"players\":{}}");
+		s.runCommand("tp @a " + back[0]);
 	}
 
 	private static JsonObject json(String s) {

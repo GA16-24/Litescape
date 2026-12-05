@@ -858,4 +858,12 @@ export default {
   "Build progress doesn't check entities": 'Прогресс постройки не проверяет сущности',
   'In containers': 'В контейнерах',
   'In containers, not checked': 'В контейнерах, не проверяется',
+  'Here now': 'Сейчас здесь',
+  'Nobody who shows where they are is in this build right now.':
+    'Сейчас в этой постройке нет никого, кто показывает, где он.',
+  'Show others where I am in this build': 'Показывать другим, где я в этой постройке',
+  "This server doesn't let you show where you are.": 'Этот сервер не позволяет показывать, где вы.',
+  "Everyone who can see this build sees your head while you're inside it. Off by default.":
+    'Все, кто видит эту постройку, видят вашу голову, пока вы внутри. По умолчанию выключено.',
+  "Couldn't change whether others see where you are": 'Не удалось изменить, видят ли другие, где вы',
 };

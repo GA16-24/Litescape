@@ -2,6 +2,7 @@ import { shelves } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
+import { Heads } from './heads.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
@@ -168,6 +169,9 @@ const S = {
   farmAgree: false,
   farmError: '', // why the last Run didn't start
   preset: 'top', // the side Blueprint looked from last
+  here: [], // players the server says are in the shared view now, with where they stand
+  hereSig: '', // who the Here now panel last listed
+  headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
 };
 
 const canvas = $('gl');
@@ -230,6 +234,11 @@ const spawnMarks = new THREE.Mesh(
 );
 spawnMarks.renderOrder = 5;
 root.add(spawnMarks);
+const heads = new Heads();
+heads.onSkin = () => {
+  needsRender = true;
+};
+scene.add(heads.group);
 
 function withHighlight(mat) {
   mat.onBeforeCompile = (sh) => {
@@ -322,6 +331,7 @@ function frame(now) {
     renderIris(now);
     return;
   }
+  if (heads.update(now)) needsRender = true;
   if (!needsRender) return;
   needsRender = false;
   renderer.render(scene, camera);
@@ -1272,6 +1282,51 @@ async function pollStatus(now) {
   statusTimer = setTimeout(pollStatus, 2000);
 }
 
+const NEAR = 8; // blocks around the view's box a head still shows in; the server uses the same for others (LitWeb.NEAR)
+/** Who stands in the view now: you, from your own game, and the players the server sends for a shared build. */
+function syncHeads() {
+  const d = S.data;
+  const a = S.api;
+  const list = [];
+  if (d && !EXPORT && S.desc.type !== 'file' && isLive() && a?.me) {
+    const sh = S.desc.type === 'shared' && findShared(S.desc.id);
+    const local = (at) => at.map((v, k) => v - d.origin[k]);
+    const me = local(a.me.at);
+    if ((!sh || sh.dim === a.dim) && me.every((v, k) => v >= -NEAR && v <= d.size[k] + NEAR))
+      list.push({ ...a.me, at: me, name: a.player, you: true });
+    for (const p of S.here) if (p.uuid !== a.me.uuid) list.push({ ...p, at: local(p.at) });
+  }
+  const all = JSON.stringify(list);
+  if (all !== S.headsSig) {
+    S.headsSig = all; // an unchanged list doesn't redraw
+    heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
+    needsRender = true;
+  }
+  const sig = list.map((p) => `${p.uuid}:${p.name}`).join();
+  if (sig !== S.hereSig && !pressing()) {
+    S.hereSig = sig;
+    renderInspector();
+  }
+}
+
+let playersTimer = 0;
+/** About once a second: where the players who show themselves stand in the open shared build. */
+async function pollPlayers() {
+  clearTimeout(playersTimer);
+  const d = S.desc;
+  const key = keyOf(d);
+  if (d?.type === 'shared' && S.data && isLive() && !document.hidden && S.api.terrain?.positions !== undefined) {
+    try {
+      const r = await api(`api/players?id=${encodeURIComponent(d.id)}`);
+      if (keyOf(S.desc) === key) S.here = r.players;
+    } catch (err) {
+      if (err.message !== 'rate-limited') S.here = [];
+    }
+  } else S.here = [];
+  syncHeads();
+  playersTimer = setTimeout(pollPlayers, 1000);
+}
+
 /** Status comes per schematic block; with surroundings the view is bigger, so place it at the schematic's offset. */
 function withSurroundings(st) {
   const d = S.data;
@@ -1410,6 +1465,7 @@ function onState() {
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
   S.viewing = viewServer();
+  syncHeads(); // your own head moves with each state, not on the players timer
   if (S.access) {
     const sh = findShared(S.access.id);
     if (!sh || (sh.access === S.access.access && JSON.stringify(sh.players) === JSON.stringify(S.access.players)))
@@ -1512,6 +1568,10 @@ function clearScene() {
   clearFarmMarks();
   cursor.visible = false;
   walkBox.visible = false;
+  S.here = [];
+  S.headsSig = '';
+  S.hereSig = '';
+  heads.set([], 0);
   needsRender = true;
 }
 
@@ -2372,6 +2432,7 @@ function renderInspector() {
   h += spawnHtml(shared);
   if (d.type === 'file' && !EXPORT) h += farmHtml(d, data); // farm tests run on the Litescape app's test server
   if (shared?.manage && isLive()) h += accessHtml(shared);
+  h += hereHtml(shared);
   if (shared) h += contributorsHtml(shared, a.player);
 
   const q = S.matQuery.toLowerCase();
@@ -3365,9 +3426,9 @@ async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin
 }
 
 /** A player's face, cropped from their skin; the initial shows until it loads, or if it can't. */
+const hueOf = (uuid) => [...uuid].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 7);
 function avatar(uuid, name) {
-  const hue = [...uuid].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 7);
-  return `<span class="avatar" style="--h:${hue}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('api/skin?uuid=${encodeURIComponent(uuid)}')"></i></span>`;
+  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('api/skin?uuid=${encodeURIComponent(uuid)}')"></i></span>`;
 }
 
 const ACCESS = [
@@ -3453,6 +3514,39 @@ function addPlayer(i) {
   S.accessQuery = '';
   S.accessSel = 0;
   setAccess(t.id, 'players', { ...t.players, [p.uuid]: p.name });
+}
+
+/** The heads in the view as a list, and on a shared build the switch that shows others where you are in it. */
+function hereHtml(sh) {
+  const a = S.api;
+  const can = sh && isLive() && a?.terrain?.positions !== undefined; // a server from before this feature can't show anyone
+  if (!heads.list.length && !can) return '';
+  let h = `<section class="panel"><div class="panel-head"><h3>${t('Here now')}</h3></div>`;
+  h += heads.list.length
+    ? `<div class="people">${heads.list.map((p) => `<div class="person">${avatar(p.uuid, p.name)}<span class="c-name">${esc(p.name)}${p.you ? `<span class="you">${t('you')}</span>` : ''}</span></div>`).join('')}</div>`
+    : `<p class="updated" style="margin:0 0 8px">${t('Nobody who shows where they are is in this build right now.')}</p>`;
+  if (can && !readOnly) {
+    const label = t('Show others where I am in this build');
+    const off = !a.terrain.positions && !sh.showMe;
+    h += `<div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" data-where="${esc(sh.id)}" aria-checked="${!!sh.showMe}" aria-label="${label}" ${off || S.busy.has(`where:${sh.id}`) ? 'disabled' : ''}></button></div>
+      <p class="updated" style="margin:0 0 12px">${!a.terrain.positions ? t("This server doesn't let you show where you are.") : t("Everyone who can see this build sees your head while you're inside it. Off by default.")}</p>`;
+  }
+  return `${h}</section>`;
+}
+
+async function setWhere(id, on) {
+  S.busy.add(`where:${id}`);
+  renderInspector();
+  try {
+    await api(`api/where?id=${encodeURIComponent(id)}&on=${on}`, { method: 'POST' });
+    S.api = await api('api/state'); // the server pushed the list before it replied
+    onState();
+  } catch (err) {
+    toast(t("Couldn't change whether others see where you are"), err.message, { error: true });
+  } finally {
+    S.busy.delete(`where:${id}`);
+    renderInspector();
+  }
 }
 
 /** Who placed blocks of a shared schematic. The server counts placed blocks that match it, from when it was shared. */
@@ -3851,6 +3945,8 @@ $('inspector').addEventListener('click', (e) => {
   if (t.closest('#copy-mats')) return copyMaterials();
   if (t.closest('#ghosts')) return toggleGhosts();
   if (t.closest('#spawn-marks')) return toggleSpawn();
+  const wh = t.closest('[data-where]');
+  if (wh) return setWhere(wh.dataset.where, wh.getAttribute('aria-checked') !== 'true');
   if (t.closest('#farm-run')) return farmRun();
   if (t.closest('#farm-stop')) return farmStop();
   const pickAs = t.closest('#farm-pick-afk')
@@ -4611,6 +4707,8 @@ function pick() {
     return;
   }
   const hit = voxelAt(lastMouse);
+  const head = S.vis && !shaderOn() && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
+  if (head) return showHead(head);
   const ent = entityAhead(hit);
   if (ent) return showEntity(ent);
   if (!hit) {
@@ -4634,6 +4732,16 @@ function pick() {
     ${itemsHtml(d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`])}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
     ${(st === 3 || st === 7) && placedAt(hit.i) ? `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(placedAt(hit.i))) })}</div>` : ''}`;
+  placeCard(card);
+}
+
+/** Hover for a player's head: who it is. */
+function showHead(h) {
+  cursor.visible = false;
+  S.hover = null;
+  needsRender = true;
+  const card = $('hover');
+  card.innerHTML = `<div class="hc-title">${esc(h.name)}${h.you ? `<span class="you">${t('you')}</span>` : ''}</div>`;
   placeCard(card);
 }
 
@@ -6175,5 +6283,6 @@ applyTheme();
 resize();
 requestAnimationFrame(frame);
 pollState();
+if (!EXPORT) pollPlayers();
 pollFarm();
 loadShaderIndex();

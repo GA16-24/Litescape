@@ -172,6 +172,9 @@ export default {
       }
       case 'portals':
         return json({ portals: [] }); // the demo cottage has no Nether half to link portals to
+      case 'players':
+        return json({ players: [] }); // nobody else is in the demo's builds
+      case 'where':
       case 'access':
       case 'link':
       case 'notes':
