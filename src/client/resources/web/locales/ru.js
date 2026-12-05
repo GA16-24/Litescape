@@ -726,6 +726,8 @@ export default {
   'The view changed, so the recording stopped.': 'Вид изменился, поэтому запись остановлена.',
   'The {n} numbered notes pinned to blocks.': 'Пронумерованные заметки на блоках: {n}.',
   "There's nothing to stand on at the {block}.": 'На блоке «{block}» нельзя стоять.',
+  'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
+    'Эти блоки были заменены в Litescape перед сохранением страницы. В самой схематике остались исходные блоки.',
   "These can fire as soon as they're placed. Check what they face first.":
     'Могут сработать сразу после установки. Сначала проверьте, куда они смотрят.',
   'They show in the sidebar again.': 'Они снова видны на боковой панели.',
@@ -819,6 +821,7 @@ export default {
   'What changed': 'Что изменилось',
   'What the designer wrote for builders.': 'Что автор проекта написал для строителей.',
   'Who can see it stays the same.': 'Доступ не изменился.',
+  'With the blocks replaced in this view: {list}': 'С блоками, заменёнными в этом виде: {list}',
   'Working out the build order…': 'Вычисляется порядок постройки…',
   'World coordinates': 'Координаты в мире',
   'World spawn': 'Точка спавна мира',

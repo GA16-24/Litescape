@@ -293,6 +293,18 @@ test('pinned notes go in as a block of the build and plain text, nothing else', 
   assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
 });
 
+test("the view's swaps go in as pairs of block ids, nothing else", async () => {
+  const swaps = [
+    ['minecraft:oak_planks', 'minecraft:spruce_planks'],
+    ['minecraft:chest', 'minecraft:barrel', 'extra'],
+    ['<b>', 'minecraft:stone'],
+    'minecraft:dirt',
+  ];
+  const { data } = await exportOf({ swaps });
+  assert.deepEqual(data.swaps, [['minecraft:oak_planks', 'minecraft:spruce_planks']]);
+  assert.deepEqual((await exportOf()).data.swaps, []);
+});
+
 test("a build's name can't add markup to the page", async () => {
   const name = '</title><script>alert(1)</script><img src=x onerror=alert(2)>';
   const { page, data } = await exportOf({ name, notes: name });

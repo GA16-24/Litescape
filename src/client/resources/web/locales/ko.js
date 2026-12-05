@@ -700,6 +700,8 @@ export default {
   'The view changed, so the recording stopped.': '보기가 바뀌어서 녹화를 멈췄어요.',
   'The {n} numbered notes pinned to blocks.': '블록에 붙인 번호 메모 {n}개.',
   "There's nothing to stand on at the {block}.": '{block} 위에는 설 수 없습니다.',
+  'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
+    '이 블록들은 페이지를 저장하기 전에 Litescape에서 교체되었습니다. 설계도 자체에는 원래 블록이 그대로 있습니다.',
   "These can fire as soon as they're placed. Check what they face first.":
     '설치하자마자 작동할 수 있습니다. 먼저 방향을 확인하세요.',
   'They show in the sidebar again.': '사이드바에 다시 나타납니다.',
@@ -792,6 +794,7 @@ export default {
   'What changed': '바뀐 점',
   'What the designer wrote for builders.': '디자이너가 건축하는 사람을 위해 쓴 내용.',
   'Who can see it stays the same.': '공개 범위는 그대로예요.',
+  'With the blocks replaced in this view: {list}': '이 보기에서 교체한 블록 포함: {list}',
   'Working out the build order…': '건축 순서를 계산하는 중…',
   'World coordinates': '월드 좌표',
   'World spawn': '월드 스폰',

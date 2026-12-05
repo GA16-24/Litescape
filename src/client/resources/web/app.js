@@ -757,26 +757,33 @@ async function open(desc, { force = false, replace = false } = {}) {
   }
 }
 
+/** Applies `swaps` to a downloaded view, with the swapped-in blocks' looks and recipes; the palette indices each changed. */
+async function withSwaps(data, swaps) {
+  const blocks = new Map(await Promise.all(swaps.map(async ({ to }) => [to, await blockInfo(to)])));
+  const changed = applySwaps(data, swaps, blocks);
+  // raw materials break down the swapped-in blocks too
+  if (data.recipes) {
+    const items = Object.assign({}, ...swaps.map(({ to }) => blocks.get(to).recipes?.items), data.recipes.items);
+    data.recipes = { ...data.recipes, items };
+  }
+  return changed;
+}
+
 /** Draws a downloaded view, with the swaps made in this window for it. */
 async function show(desc, data, token, changedView) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = S.swaps.get(keyOf(desc)) || [];
   if (swaps.length) {
-    const blocks = new Map(await Promise.all(swaps.map(async ({ to }) => [to, await blockInfo(to)])));
+    const original = data.palette;
+    const changed = await withSwaps(data, swaps);
     if (S.loadingKey !== token) return;
     const blocks16 = data.blocks16,
-      count = new Uint32Array(data.palette.length);
+      count = new Uint32Array(original.length);
     for (let i = 0; i < blocks16.length; i++) count[blocks16[i]]++;
-    const original = data.palette;
-    applySwaps(data, swaps, blocks).forEach((idx, k) => {
+    changed.forEach((idx, k) => {
       swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
     });
     data.swapped = data.palette.reduce((a, e, i) => a + (e !== original[i] ? count[i] : 0), 0);
-    // raw materials break down the swapped-in blocks too
-    if (data.recipes) {
-      const items = Object.assign({}, ...swaps.map(({ to }) => blocks.get(to).recipes?.items), data.recipes.items);
-      data.recipes = { ...data.recipes, items };
-    }
   }
   setLoadingText(t('Loading textures…'));
   // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
@@ -1393,12 +1400,20 @@ function unswap(k) {
 
 /** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
 function swapsHtml() {
-  const list = S.swaps.get(keyOf(S.desc)) || [];
-  if (!list.length || !S.data) return '';
+  if (!S.data) return '';
   const icon = (n) => {
     const m = S.data.mats.find((m) => m.n === n);
     return m ? `<img class="pick-icon" alt="" src="${matIcon(m)}">` : '';
   };
+  const title = (from, to) => t('{from} → {to}', { from: esc(pretty(from)), to: esc(pretty(to)) });
+  if (EXPORT)
+    return EXPORT.swaps?.length
+      ? `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3></div>
+    <p class="updated">${t('These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.')}</p>
+    ${EXPORT.swaps.map(([from, to]) => `<div class="row">${icon(to)}<span class="row-main"><span class="row-title">${title(from, to)}</span></span></div>`).join('')}</section>`
+      : '';
+  const list = S.swaps.get(keyOf(S.desc)) || [];
+  if (!list.length) return '';
   const progress =
     S.desc.type === 'selection' || !isLive()
       ? ''
@@ -1427,7 +1442,7 @@ function swapsHtml() {
     ${list
       .map(
         (w, k) =>
-          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${t('{from} → {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}">${ICON.x}</button></div>`,
+          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}">${ICON.x}</button></div>`,
       )
       .join('')}${progress}${save}</section>`;
 }
@@ -5299,6 +5314,7 @@ function openExport() {
   const pins = pinSource();
   Object.assign(EXP, {
     desc: S.desc,
+    swaps: (S.swaps.get(keyOf(S.desc)) || []).map(({ from, to }) => ({ from, to })),
     raw: null,
     coords: false,
     withNotes: false,
@@ -5318,11 +5334,14 @@ async function buildExport() {
   renderExport();
   try {
     EXP.raw ||= await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
-    const page = await exportFromViewer(EXP.raw, {
+    const view = { ...EXP.raw };
+    if (EXP.swaps.length) await withSwaps(view, EXP.swaps);
+    const page = await exportFromViewer(view, {
       name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
       notes: EXP.withNotes ? EXP.notes : '',
       pins: EXP.withPins ? EXP.pins : [],
       coords: EXP.coords,
+      swaps: EXP.swaps.map(({ from, to }) => [from, to]),
       version: S.api.version,
     });
     if (seq === EXP.seq) EXP.page = page;
@@ -5375,6 +5394,11 @@ function renderExport() {
     <h3>${t('In the file')}</h3>
     <ul class="export-list">
       <li>${ICON.check}<span>${t('The blocks of {name}, its materials and what its containers hold', { name: `<b>${esc(name)}</b>` })}</span></li>
+      ${
+        EXP.swaps.length
+          ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: pretty(from), to: pretty(to) })))) })}</span></li>`
+          : ''
+      }
       <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
