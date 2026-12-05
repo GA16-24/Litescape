@@ -94,6 +94,8 @@ Judge checks by the latest push only, since older runs are stale. Review threads
 
 A workflow labels every PR with its size, counted in changed lines (additions plus deletions). Test files count only when the PR changes nothing else.
 
+The workflow (`pr-size.yml`) runs on `pull_request_target`, which GitHub blocks on public repos unless a repo Actions policy allows it. The policy lives in repo settings, not in the repo, so if labels stop appearing and "PR size" runs end in `startup_failure`, check that the policy still exists: `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GA16-24/Litescape/actions/policies`.
+
 | Label      | Changed lines | Council review |
 | ---------- | ------------- | -------------- |
 | `size:XS`  | 0-9           | no             |
@@ -122,7 +124,7 @@ git fetch origin
 gh pr view <n> --json mergeStateStatus,reviewDecision,statusCheckRollup,labels
 ```
 
-Merge only when checks are green on the latest commit, the state is `CLEAN` or `BEHIND`, and a PR labelled `size:L` or larger shows a council review with every score at 9 or higher. If it is `DIRTY`, rebase (or ask the author to), push, and wait for green again. Don't rebase a `BEHIND` branch just before merging.
+Merge only when checks are green on the latest commit, the state is `CLEAN` or `BEHIND`, the PR has a `size:*` label, and a PR labelled `size:L` or larger shows a council review with every score at 9 or higher. No size label means the workflow didn't run: fix that first, because without the label the council rule can't apply. If it is `DIRTY`, rebase (or ask the author to), push, and wait for green again. Don't rebase a `BEHIND` branch just before merging.
 
 ```sh
 gh pr merge <n> --squash --delete-branch
