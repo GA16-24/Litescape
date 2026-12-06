@@ -91,7 +91,7 @@ public final class Changes {
 		y -= v.y0;
 		z -= v.z0;
 		if (x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz) return null;
-		BlockState s = v.palette.get(v.blocks[v.at(x, y, z)] & 0xFFFF);
+		BlockState s = v.state(v.at(x, y, z));
 		return s == null || s.isAir() ? null : s;
 	}
 
