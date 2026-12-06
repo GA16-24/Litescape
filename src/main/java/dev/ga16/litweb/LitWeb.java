@@ -77,6 +77,7 @@ public final class LitWeb implements ModInitializer {
 	static final long LOADED_MAX = 4L * Volume.MAX_VOLUME;
 	/** Each player's allowance for heavy requests, in blocks read or decoded and bytes sent: a burst, refilled at REFILL per second. */
 	static final long BURST = 2L * Volume.MAX_VOLUME, REFILL = 2_000_000;
+	/** Refusal while the allowance is in debt; clients match this text, so it stays as it is. */
 	public static final String BUSY = "You've asked the server for a lot at once. Try again in a few seconds.";
 	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -177,7 +178,7 @@ public final class LitWeb implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
-			if (allowance(h.player)[0] >= BURST) allowance.remove(h.player.getUUID()); // one in debt stays in debt across a rejoin
+			if (allowance(h.player)[0] >= BURST) allowance.remove(h.player.getUUID()); // a partly spent allowance stays across a rejoin
 			lastPortals.remove(h.player.getUUID());
 			lastPlayers.keySet().removeIf(k -> k.startsWith(h.player.getStringUUID()));
 		});
@@ -424,8 +425,9 @@ public final class LitWeb implements ModInitializer {
 			}
 			case "recipes" -> {
 				afford(player);
+				spend(player, 1 << 20); // the item list it reads inflates to at most 1 MiB
 				byte[] table = Recipes.table(server, serverLevel(player), req.data());
-				spend(player, (1 << 20) + table.length); // the item list it reads inflates to at most 1 MiB
+				spend(player, table.length);
 				send(player, req.req(), "", table);
 			}
 			case "portals" -> { // where its portals and its parts' portals lead
@@ -487,7 +489,10 @@ public final class LitWeb implements ModInitializer {
 		index(); // refuse before writing its files or listing it
 		JsonObject meta = GSON.fromJson(req.arg(), JsonObject.class);
 		int part = meta.get("part").getAsInt(), parts = meta.get("parts").getAsInt();
-		if (part == 0) afford(player);
+		if (part == 0) {
+			uploads.remove(player.getUUID());
+			afford(player);
+		}
 		ByteArrayOutputStream buf = part == 0 ? new ByteArrayOutputStream() : uploads.get(player.getUUID());
 		if (buf == null) throw new IOException("Upload out of order");
 		if (buf.size() + req.data().length > MAX_UPLOAD_BYTES) {
@@ -501,13 +506,13 @@ public final class LitWeb implements ModInitializer {
 		afford(player);
 
 		byte[] all = buf.toByteArray();
+		spend(player, all.length);
 		// The last `placement` bytes are the Litematica placement, which only clients read; old clients send none.
 		int placementLen = meta.has("placement") ? meta.get("placement").getAsInt() : 0;
 		// Before it, the `contents` bytes say what its containers should hold, in world coordinates; old clients send none.
 		int contentsLen = meta.has("contents") ? meta.get("contents").getAsInt() : -1;
 		if (placementLen < 0 || placementLen >= all.length || contentsLen > all.length - placementLen) throw new IOException("Bad upload");
 		byte[] data = Arrays.copyOf(all, all.length - placementLen - Math.max(0, contentsLen));
-		spend(player, all.length);
 		Volume v;
 		try {
 			v = Volume.decode(data); // validates before anything touches disk
@@ -919,8 +924,9 @@ public final class LitWeb implements ModInitializer {
 		Volume v = loaded.get(s.id);
 		if (v == null) {
 			if (refuse) afford(payer);
+			spend(payer, Volume.MAX_VOLUME); // until it has decoded, then the actual size
 			v = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin")));
-			spend(payer, v.blocks.length);
+			spend(payer, v.blocks.length - Volume.MAX_VOLUME);
 			cache(loaded, s.id, v, LOADED_MAX);
 		}
 		return v;

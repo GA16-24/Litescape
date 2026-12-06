@@ -111,8 +111,11 @@ final class ServerLimits {
 
 	/** Waits until a one-block region read goes through again. */
 	private static void refill(EndToEndTest.Views v, byte[] one, String busy) {
-		String again = busy;
-		for (int i = 0; i < 40 && again.equals(busy); i++, v.ctx().waitTicks(20)) again = request(v, "region", "", one);
+		String again = request(v, "region", "", one);
+		for (int i = 0; i < 160 && again.equals(busy); i++) {
+			v.ctx().waitTicks(5);
+			again = request(v, "region", "", one);
+		}
 		check(again.startsWith("ok:"), "the allowance refills: " + again);
 	}
 
