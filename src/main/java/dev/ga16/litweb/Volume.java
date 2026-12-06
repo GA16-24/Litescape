@@ -88,9 +88,9 @@ public final class Volume {
 	}
 
 	/** |x·y·z| for a size read from untrusted data, or Long.MAX_VALUE when that wouldn't fit in a long. */
-	public static long blocks(int x, int y, int z) {
+	public static long blocks(long x, long y, long z) {
 		try {
-			return Math.multiplyExact(Math.multiplyExact(Math.abs((long) x), Math.abs((long) y)), Math.abs((long) z));
+			return Math.multiplyExact(Math.multiplyExact(Math.abs(x), Math.abs(y)), Math.abs(z));
 		} catch (ArithmeticException e) {
 			return Long.MAX_VALUE;
 		}

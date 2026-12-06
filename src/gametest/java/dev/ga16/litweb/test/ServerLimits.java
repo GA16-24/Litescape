@@ -1,0 +1,151 @@
+package dev.ga16.litweb.test;
+
+import static dev.ga16.litweb.test.EndToEndTest.call;
+import static dev.ga16.litweb.test.EndToEndTest.check;
+import static dev.ga16.litweb.test.EndToEndTest.json;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.ga16.litweb.LitWeb;
+import dev.ga16.litweb.Volume;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.zip.DeflaterOutputStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+
+/** What the server bounds for each player: share names, decoded shares kept in memory, heavy requests, and contribution saves that fail. */
+final class ServerLimits {
+	static void verify(EndToEndTest.Views v) throws IOException {
+		var ctx = v.ctx();
+		LinkedHashMap<String, Volume> cache = new LinkedHashMap<>(16, 0.75f, true);
+		LitWeb.cache(cache, "a", new Volume(0, 0, 0, 10, 1, 1), 25);
+		LitWeb.cache(cache, "b", new Volume(0, 0, 0, 10, 1, 1), 25);
+		cache.get("a");
+		LitWeb.cache(cache, "c", new Volume(0, 0, 0, 10, 1, 1), 25);
+		check(cache.keySet().equals(java.util.Set.of("a", "c")), "decoded shares over the limit drop the least recently used: " + cache.keySet());
+
+		String small = ok(upload(v, "limits-small", "\u0007Long\nname " + "x".repeat(300), encoded(-1000, -60, -1000, 1, 1, 1, "minecraft:stone")));
+		String name = shared(v, small).get("name").getAsString();
+		check(name.equals(("Long name " + "x".repeat(300)).substring(0, 100)), "a share's name is one line of at most 100 characters: " + name);
+
+		// A failed save of contribution counts is tried again, not dropped.
+		Path dir = v.server().computeOnServer(s -> s.getWorldPath(LevelResource.ROOT).resolve("litweb"));
+		check(dir.toFile().setWritable(false), "the shares folder can be made read-only");
+		try {
+			v.server().runOnServer(s -> LitWeb.onPlaced(s.getPlayerList().getPlayers().getFirst(), new BlockPos(-1000, -60, -1000), Blocks.STONE.defaultBlockState()));
+			ctx.waitTicks(120); // past one flush, which fails
+			check(shared(v, small).getAsJsonObject("contributors").isEmpty(), "no contributors are pushed while the save fails");
+		} finally {
+			dir.toFile().setWritable(true);
+		}
+		JsonObject contributors = null;
+		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++, ctx.waitTicks(10)) contributors = shared(v, small).getAsJsonObject("contributors");
+		check(contributors != null && !contributors.isEmpty(), "the contribution is saved once the folder is writable again");
+
+		op(v, true); // region reads are for operators by default, and the test player isn't one
+		byte[] twice = LitWeb.writeBoxes(List.of(new int[] {0, -64, 0, 255, -1, 255}, new int[] {0, -64, 0, 255, -1, 255}));
+		String read = request(v, "region", "", twice);
+		check(read.contains("too large"), "a region read counts each box, not just their union: " + read);
+
+		// Each share of the largest size spends half the burst: Update copy works a few times in a row, then waits.
+		byte[] big = encoded(1000, -64, 1000, 256, 256, 256, "minecraft:air");
+		int passed = 0;
+		String refused = "";
+		for (int i = 0; i < 6 && refused.isEmpty(); i++) {
+			String r = upload(v, "limits-big", "Big", big);
+			if (r.startsWith("ok:")) passed++;
+			else refused = r;
+		}
+		check(passed >= 2 && refused.equals("error:" + LitWeb.BUSY), "shares of the largest size: " + passed + " passed, then " + refused);
+		String box = "error:" + LitWeb.BUSY;
+		byte[] one = LitWeb.writeBoxes(List.of(new int[] {0, -60, 0, 0, -60, 0}));
+		check(request(v, "region", "", one).equals(box), "a region read waits for the allowance");
+		check(request(v, "get", small, new byte[0]).equals(box), "downloading a share waits for the allowance");
+		check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(box), "a capture waits for the allowance");
+		String again = box;
+		for (int i = 0; i < 40 && again.equals(box); i++, ctx.waitTicks(20)) again = request(v, "region", "", one);
+		check(again.startsWith("ok:"), "the allowance refills: " + again);
+		op(v, false);
+
+		for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared")) {
+			String id = e.getAsJsonObject().get("id").getAsString();
+			if (id.equals(small) || e.getAsJsonObject().get("name").getAsString().equals("Big")) call(ctx, "POST", "/api/unshare?id=" + id);
+		}
+	}
+
+	private static void op(EndToEndTest.Views v, boolean on) {
+		v.server().runOnServer(s -> {
+			var list = s.getPlayerList();
+			var p = list.getPlayers().getFirst();
+			//? if >=1.21.9 {
+			if (on) list.op(p.nameAndId());
+			else list.deop(p.nameAndId());
+			//?} else {
+			/*if (on) list.op(p.getGameProfile());
+			else list.deop(p.getGameProfile());
+			*///?}
+		});
+	}
+
+	private static String ok(String reply) {
+		check(reply.startsWith("ok:"), "shared: " + reply);
+		return reply.substring(3);
+	}
+
+	/** The share as the list pushed to this player has it. */
+	private static JsonObject shared(EndToEndTest.Views v, String id) {
+		for (JsonElement e : json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared"))
+			if (e.getAsJsonObject().get("id").getAsString().equals(id)) return e.getAsJsonObject();
+		throw new AssertionError("Failed: share " + id + " is listed");
+	}
+
+	/** Volume.encode's format by hand: a box of one block state. */
+	private static byte[] encoded(int x, int y, int z, int sx, int sy, int sz, String state) throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
+			for (int n : new int[] {x, y, z, sx, sy, sz, 2}) out.writeInt(n);
+			out.writeUTF("minecraft:air");
+			out.writeUTF(state);
+			byte[] row = new byte[sx * 2];
+			for (int i = 0; i < sx; i++) row[i * 2 + 1] = (byte) (state.equals("minecraft:air") ? 0 : 1);
+			for (int i = 0; i < sy * sz; i++) out.write(row);
+		}
+		return bytes.toByteArray();
+	}
+
+	/** "ok:" and the reply, or "error:" and the server's message; Bridge is package-private, so it's reached reflectively. */
+	private static String request(EndToEndTest.Views v, String op, String arg, byte[] data) {
+		return await(v, "request", new Class<?>[] {String.class, String.class, byte[].class}, op, arg, data);
+	}
+
+	private static String upload(EndToEndTest.Views v, String key, String name, byte[] data) {
+		return await(v, "upload", new Class<?>[] {String.class, String.class, String.class, int.class, int.class, int.class, byte[].class, JsonObject.class},
+			key, name, "", 0, 0, -1, data, new JsonObject());
+	}
+
+	private static String await(EndToEndTest.Views v, String method, Class<?>[] types, Object... args) {
+		CompletableFuture<?> f = v.ctx().computeOnClient(unused -> {
+			try {
+				var m = Class.forName("dev.ga16.litweb.client.Bridge").getDeclaredMethod(method, types);
+				m.setAccessible(true);
+				return (CompletableFuture<?>) m.invoke(null, args);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		v.ctx().waitFor(unused -> f.isDone(), 2400);
+		try {
+			return "ok:" + new String((byte[]) f.join(), StandardCharsets.UTF_8);
+		} catch (java.util.concurrent.CompletionException e) {
+			return "error:" + e.getCause().getMessage();
+		}
+	}
+}

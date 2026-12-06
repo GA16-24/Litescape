@@ -493,6 +493,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Pinned.verify(views);
 				PlacedItems.verify(views);
 				ReplacedFile.verify(views);
+				ServerLimits.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
 
