@@ -12,12 +12,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.DeflaterOutputStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -39,41 +41,53 @@ final class ServerLimits {
 		// A failed save of contribution counts is tried again, not dropped.
 		Path dir = v.server().computeOnServer(s -> s.getWorldPath(LevelResource.ROOT).resolve("litweb"));
 		check(dir.toFile().setWritable(false), "the shares folder can be made read-only");
+		boolean readOnly = !Files.isWritable(dir); // as root it stays writable, and only the save itself is checked
 		try {
 			v.server().runOnServer(s -> LitWeb.onPlaced(s.getPlayerList().getPlayers().getFirst(), new BlockPos(-1000, -60, -1000), Blocks.STONE.defaultBlockState()));
-			ctx.waitTicks(120); // past one flush, which fails
-			check(shared(v, small).getAsJsonObject("contributors").isEmpty(), "no contributors are pushed while the save fails");
+			if (readOnly) {
+				int from = v.server().computeOnServer(MinecraftServer::getTickCount);
+				for (int i = 0; i < 600 && v.server().computeOnServer(MinecraftServer::getTickCount) < from + 101; i++) ctx.waitTicks(5); // past one flush, which fails
+				check(shared(v, small).getAsJsonObject("contributors").isEmpty(), "no contributors are pushed while the save fails");
+			}
 		} finally {
-			dir.toFile().setWritable(true);
+			check(dir.toFile().setWritable(true), "the shares folder is writable again");
 		}
 		JsonObject contributors = null;
 		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++, ctx.waitTicks(10)) contributors = shared(v, small).getAsJsonObject("contributors");
 		check(contributors != null && !contributors.isEmpty(), "the contribution is saved once the folder is writable again");
 
 		op(v, true); // region reads are for operators by default, and the test player isn't one
-		byte[] twice = LitWeb.writeBoxes(List.of(new int[] {0, -64, 0, 255, -1, 255}, new int[] {0, -64, 0, 255, -1, 255}));
-		String read = request(v, "region", "", twice);
-		check(read.contains("too large"), "a region read counts each box, not just their union: " + read);
+		try {
+			byte[] twice = LitWeb.writeBoxes(List.of(new int[] {0, -64, 0, 255, -1, 255}, new int[] {0, -64, 0, 255, -1, 255}));
+			String read = request(v, "region", "", twice);
+			check(read.contains("too large"), "a region read counts each box, not just their union: " + read);
+			byte[] apart = LitWeb.writeBoxes(List.of(new int[] {0, 0, 0, 0, 0, 0}, new int[] {2_098_175, 2_098_175, 2_098_175, 2_098_175, 2_098_175, 2_098_175}));
+			read = request(v, "region", "", apart);
+			check(read.contains("too large"), "a region read sizes the union without overflowing: " + read);
 
-		// Each share of the largest size spends half the burst: Update copy works a few times in a row, then waits.
-		byte[] big = encoded(1000, -64, 1000, 256, 256, 256, "minecraft:air");
-		int passed = 0;
-		String refused = "";
-		for (int i = 0; i < 6 && refused.isEmpty(); i++) {
-			String r = upload(v, "limits-big", "Big", big);
-			if (r.startsWith("ok:")) passed++;
-			else refused = r;
+			// Each share of the largest size spends half the burst: Update copy works a few times in a row, then waits.
+			byte[] big = encoded(1000, -64, 1000, 256, 256, 256, "minecraft:air");
+			int passed = 0;
+			String refused = "";
+			for (int i = 0; i < 12 && refused.isEmpty(); i++) {
+				String r = upload(v, "limits-big", "Big", big);
+				if (r.startsWith("ok:")) passed++;
+				else refused = r;
+			}
+			String busy = "error:" + LitWeb.BUSY;
+			check(passed >= 2 && refused.equals(busy), "shares of the largest size: " + passed + " passed, then " + refused);
+			byte[] one = LitWeb.writeBoxes(List.of(new int[] {0, -60, 0, 0, -60, 0}));
+			refill(v, one, busy);
+			check(upload(v, "limits-big", "Big", big).startsWith("ok:"), "once refilled, a share of the largest size goes through");
+			check(request(v, "region", "", one).equals(busy), "a region read waits for the allowance");
+			check(request(v, "get", small, new byte[0]).equals(busy), "downloading a share waits for the allowance");
+			check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(busy), "a capture waits for the allowance");
+			check(request(v, "recipes", "", new byte[0]).equals(busy), "a recipe table waits for the allowance");
+			refill(v, one, busy);
+			ctx.waitTicks(100); // so the checks after this one start well above zero
+		} finally {
+			op(v, false);
 		}
-		check(passed >= 2 && refused.equals("error:" + LitWeb.BUSY), "shares of the largest size: " + passed + " passed, then " + refused);
-		String box = "error:" + LitWeb.BUSY;
-		byte[] one = LitWeb.writeBoxes(List.of(new int[] {0, -60, 0, 0, -60, 0}));
-		check(request(v, "region", "", one).equals(box), "a region read waits for the allowance");
-		check(request(v, "get", small, new byte[0]).equals(box), "downloading a share waits for the allowance");
-		check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(box), "a capture waits for the allowance");
-		String again = box;
-		for (int i = 0; i < 40 && again.equals(box); i++, ctx.waitTicks(20)) again = request(v, "region", "", one);
-		check(again.startsWith("ok:"), "the allowance refills: " + again);
-		op(v, false);
 
 		for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared")) {
 			String id = e.getAsJsonObject().get("id").getAsString();
@@ -93,6 +107,13 @@ final class ServerLimits {
 			else list.deop(p.getGameProfile());
 			*///?}
 		});
+	}
+
+	/** Waits until a one-block region read goes through again. */
+	private static void refill(EndToEndTest.Views v, byte[] one, String busy) {
+		String again = busy;
+		for (int i = 0; i < 40 && again.equals(busy); i++, v.ctx().waitTicks(20)) again = request(v, "region", "", one);
+		check(again.startsWith("ok:"), "the allowance refills: " + again);
 	}
 
 	private static String ok(String reply) {

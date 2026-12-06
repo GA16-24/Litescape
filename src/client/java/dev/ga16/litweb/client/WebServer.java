@@ -474,8 +474,9 @@ final class WebServer {
 						v = Volume.decode(await(Bridge.request("region", "", LitWeb.writeBoxes(sel.boxes()))));
 						regionRead = true;
 					} catch (Exception e) {
-						if (!"no-permission".equals(e.getMessage())) throw e;
-						regionRead = false;
+						if (LitWeb.BUSY.equals(e.getMessage())) LitWeb.LOG.debug("Server busy; reading the selection from loaded chunks this time");
+						else if (!"no-permission".equals(e.getMessage())) throw e;
+						else regionRead = false;
 					}
 				}
 				if (v == null) {

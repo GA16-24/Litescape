@@ -177,7 +177,7 @@ public final class LitWeb implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
-			allowance.remove(h.player.getUUID());
+			if (allowance(h.player)[0] >= BURST) allowance.remove(h.player.getUUID()); // one in debt stays in debt across a rejoin
 			lastPortals.remove(h.player.getUUID());
 			lastPlayers.keySet().removeIf(k -> k.startsWith(h.player.getStringUUID()));
 		});
@@ -202,6 +202,7 @@ public final class LitWeb implements ModInitializer {
 		wants.clear();
 		credited.clear();
 		creditedDirty.clear();
+		contributorsDirty = flushFailed = false;
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties");
 		config.setProperty("region-read", "ops");
 		config.setProperty("shared-progress", "everyone");
@@ -234,6 +235,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
 				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
 				if (s.name != null) s.name = text(s.name, MAX_NAME); // index.json from before names were limited
+				if (s.author != null) s.author = text(s.author, 64);
 				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
 					try {
 						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
@@ -306,7 +308,7 @@ public final class LitWeb implements ModInitializer {
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
 				afford(player);
-				capture(player, s, volume(s), level, a.get("margin").getAsInt());
+				capture(player, s, volume(s, player, true), level, a.get("margin").getAsInt());
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
@@ -314,12 +316,12 @@ public final class LitWeb implements ModInitializer {
 				if (!allowed(player, "region-read")) throw new IOException("no-permission");
 				List<int[]> boxes = readBoxes(req.data());
 				int[] u = Volume.union(boxes);
-				long volume = (long) (u[3] - u[0] + 1) * (u[4] - u[1] + 1) * (u[5] - u[2] + 1);
+				long volume = Volume.blocks((long) u[3] - u[0] + 1, (long) u[4] - u[1] + 1, (long) u[5] - u[2] + 1);
 				long read = 0; // each box is read on its own, so overlapping boxes cost more than their union
 				for (int[] b : boxes) read += Math.min(SERVER_READ_MAX + 1L, Volume.blocks(Math.abs((long) b[3] - b[0]) + 1, Math.abs((long) b[4] - b[1]) + 1, Math.abs((long) b[5] - b[2]) + 1));
 				if (volume > SERVER_READ_MAX || read > SERVER_READ_MAX) throw new IOException("Area is too large for a server read (" + Math.max(volume, read) + " > " + SERVER_READ_MAX + " blocks)");
 				afford(player);
-				spend(player, read);
+				spend(player, Math.max(volume, read));
 				ServerLevel level = serverLevel(player);
 				Volume v = Volume.ofBoxes(boxes);
 				v.fill(boxes, loadedOnly(level));
@@ -353,7 +355,7 @@ public final class LitWeb implements ModInitializer {
 				}
 				// What is in real containers goes only to those who may read any region; alone in their own world, the host may.
 				boolean detail = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
-				send(player, req.req(), "", status(volume(s), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
+				send(player, req.req(), "", status(volume(s, player, true), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
 			}
 			case "upload" -> upload(server, player, req);
 			case "access" -> {
@@ -423,7 +425,7 @@ public final class LitWeb implements ModInitializer {
 			case "recipes" -> {
 				afford(player);
 				byte[] table = Recipes.table(server, serverLevel(player), req.data());
-				spend(player, table.length);
+				spend(player, (1 << 20) + table.length); // the item list it reads inflates to at most 1 MiB
 				send(player, req.req(), "", table);
 			}
 			case "portals" -> { // where its portals and its parts' portals lead
@@ -438,7 +440,7 @@ public final class LitWeb implements ModInitializer {
 					if (o != null && canSee(player, o)) parts.add(o);
 				}
 				Map<String, Volume> volumes = new HashMap<>();
-				for (Shared p : parts) volumes.put(p.id, volume(p));
+				for (Shared p : parts) volumes.put(p.id, volume(p, player, true));
 				// The whole portal index is region-read; alone in their own world, the host sees it all anyway.
 				boolean everywhere = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
 				send(player, req.req(), "", GSON.toJson(Portals.check(server, parts, volumes, everywhere)).getBytes(StandardCharsets.UTF_8));
@@ -485,6 +487,7 @@ public final class LitWeb implements ModInitializer {
 		index(); // refuse before writing its files or listing it
 		JsonObject meta = GSON.fromJson(req.arg(), JsonObject.class);
 		int part = meta.get("part").getAsInt(), parts = meta.get("parts").getAsInt();
+		if (part == 0) afford(player);
 		ByteArrayOutputStream buf = part == 0 ? new ByteArrayOutputStream() : uploads.get(player.getUUID());
 		if (buf == null) throw new IOException("Upload out of order");
 		if (buf.size() + req.data().length > MAX_UPLOAD_BYTES) {
@@ -504,7 +507,14 @@ public final class LitWeb implements ModInitializer {
 		int contentsLen = meta.has("contents") ? meta.get("contents").getAsInt() : -1;
 		if (placementLen < 0 || placementLen >= all.length || contentsLen > all.length - placementLen) throw new IOException("Bad upload");
 		byte[] data = Arrays.copyOf(all, all.length - placementLen - Math.max(0, contentsLen));
-		Volume v = Volume.decode(data); // validates before anything touches disk
+		spend(player, all.length);
+		Volume v;
+		try {
+			v = Volume.decode(data); // validates before anything touches disk
+		} catch (IOException | RuntimeException e) {
+			spend(player, Volume.MAX_VOLUME); // what decoding may have cost before it failed
+			throw e;
+		}
 		spend(player, v.blocks.length);
 		List<Contents.Want> filled = null;
 		if (contentsLen >= 0) {
@@ -575,7 +585,7 @@ public final class LitWeb implements ModInitializer {
 		int[] up = {v.x0, v.y0, v.z0}, upSize = {v.sx, v.sy, v.sz}; // the placement's own box, before any fold
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
-			for (Shared o : over) pieces.add(volume(o));
+			for (Shared o : over) pieces.add(volume(o, player, false));
 			if (filled != null) for (Shared o : over) { // the new upload wins where it has a block, as Volume.merge does
 				for (Contents.Want w : wants(o).orElse(List.of())) if (!inside(upBox, w.pos()) || air(v, w.pos())) filled.add(w);
 			}
@@ -778,7 +788,7 @@ public final class LitWeb implements ModInitializer {
 			if (!s.dim.equals(dim) || x < 0 || y < 0 || z < 0 || x >= s.size[0] || y >= s.size[1] || z >= s.size[2]) continue;
 			BlockState want;
 			try {
-				Volume v = volume(s);
+				Volume v = volume(s, player, true); // refused while the placer is in debt: that block goes uncounted
 				want = v.state(v.at(x, y, z));
 			} catch (IOException e) {
 				continue;
@@ -884,7 +894,7 @@ public final class LitWeb implements ModInitializer {
 		for (var e : list) {
 			Pin p = new Pin();
 			p.at = GSON.fromJson(e.getAsJsonObject().get("at"), int[].class);
-			p.text = e.getAsJsonObject().get("text").getAsString().replaceAll("[\\p{Cc}\\u2028\\u2029]+", " ").strip(); // plain text on one line
+			p.text = text(e.getAsJsonObject().get("text").getAsString(), Integer.MAX_VALUE);
 			if (p.at == null || p.at.length != 3 || !inside(p.at, s.size)) throw new IOException("A note must be on a block of the build");
 			if (p.text.isEmpty() || p.text.length() > MAX_PIN) throw new IOException("A note needs 1 to 200 characters");
 			pins.add(p);
@@ -904,10 +914,13 @@ public final class LitWeb implements ModInitializer {
 		return s;
 	}
 
-	private Volume volume(Shared s) throws IOException {
+	/** The share's blocks. Reading them from disk again is charged to payer, and with refuse it waits while payer is in debt. */
+	private Volume volume(Shared s, ServerPlayer payer, boolean refuse) throws IOException {
 		Volume v = loaded.get(s.id);
 		if (v == null) {
+			if (refuse) afford(payer);
 			v = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin")));
+			spend(payer, v.blocks.length);
 			cache(loaded, s.id, v, LOADED_MAX);
 		}
 		return v;
@@ -1077,7 +1090,7 @@ public final class LitWeb implements ModInitializer {
 	private long[] allowance(ServerPlayer player) {
 		long now = System.currentTimeMillis();
 		long[] a = allowance.computeIfAbsent(player.getUUID(), k -> new long[] {BURST, now});
-		a[0] = Math.min(BURST, a[0] + (now - a[1]) * REFILL / 1000);
+		a[0] = Math.min(BURST, a[0] + Math.max(0, now - a[1]) * REFILL / 1000); // the clock can step back
 		a[1] = now;
 		return a;
 	}
