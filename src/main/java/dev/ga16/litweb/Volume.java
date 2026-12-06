@@ -120,6 +120,11 @@ public final class Volume {
 		return (y * sz + z) * sx + x;
 	}
 
+	/** The state at voxel i. Palette indices are unsigned shorts, so read them only through here. */
+	public @Nullable BlockState state(int i) {
+		return palette.get(blocks[i] & 0xFFFF);
+	}
+
 	public void set(BlockPos pos, @Nullable BlockState state) {
 		blocks[at(pos.getX() - x0, pos.getY() - y0, pos.getZ() - z0)] = idOf(state);
 	}
@@ -314,7 +319,7 @@ public final class Volume {
 		for (int y = 0, i = 0; y < s.sy; y++)
 			for (int z = 0; z < s.sz; z++)
 				for (int x = 0; x < s.sx; x++, i++) {
-					BlockState want = s.palette.get(s.blocks[i]);
+					BlockState want = s.state(i);
 					if (want != null && !want.isAir()) v.blocks[v.at(x + dx, y + dy, z + dz)] = s.blocks[i];
 				}
 		return v;
@@ -329,7 +334,7 @@ public final class Volume {
 			for (int y = 0, i = 0; y < p.sy; y++)
 				for (int z = 0; z < p.sz; z++)
 					for (int x = 0; x < p.sx; x++, i++) {
-						BlockState b = p.palette.get(p.blocks[i]);
+						BlockState b = p.state(i);
 						if (b != null && !b.isAir()) m.blocks[m.at(x + p.x0 - m.x0, y + p.y0 - m.y0, z + p.z0 - m.z0)] = m.idOf(b);
 					}
 		return m;

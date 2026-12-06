@@ -121,6 +121,7 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	private static @org.jspecify.annotations.Nullable LitWeb instance;
+	private static boolean placedFailed;
 	private @org.jspecify.annotations.Nullable MinecraftServer server;
 	private boolean contributorsDirty;
 	/** Positions already credited, so breaking and re-placing a block doesn't count twice. Saved as <id>.credited. */
@@ -718,7 +719,7 @@ public final class LitWeb implements ModInitializer {
 		t.fill(List.of(box), pos -> {
 			int x = pos.getX() - schem.x0, y = pos.getY() - schem.y0, z = pos.getZ() - schem.z0;
 			if (x >= 0 && y >= 0 && z >= 0 && x < schem.sx && y < schem.sy && z < schem.sz) {
-				BlockState want = schem.palette.get(schem.blocks[schem.at(x, y, z)]);
+				BlockState want = schem.state(schem.at(x, y, z));
 				if (want != null && !want.isAir()) return air;
 			}
 			return world.apply(pos);
@@ -736,7 +737,13 @@ public final class LitWeb implements ModInitializer {
 
 	/** Called by the BlockItem mixin on the server thread after a player places a block. */
 	public static void onPlaced(ServerPlayer player, BlockPos pos, BlockState placed) {
-		if (instance != null) instance.placed(player, pos, placed);
+		if (instance == null) return;
+		try {
+			instance.placed(player, pos, placed);
+		} catch (RuntimeException e) { // thrown into the game's placement code, it would skip using up the item
+			if (!placedFailed) LOG.error("Could not count a placed block toward shared schematics; further failures aren't logged", e);
+			placedFailed = true;
+		}
 	}
 
 	private void placed(ServerPlayer player, BlockPos pos, BlockState placed) {
@@ -747,7 +754,7 @@ public final class LitWeb implements ModInitializer {
 			BlockState want;
 			try {
 				Volume v = volume(s);
-				want = v.palette.get(v.blocks[v.at(x, y, z)]);
+				want = v.state(v.at(x, y, z));
 			} catch (IOException e) {
 				continue;
 			}
@@ -917,7 +924,7 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	private static boolean air(Volume v, BlockPos p) {
-		BlockState b = v.palette.get(v.blocks[v.at(p.getX() - v.x0, p.getY() - v.y0, p.getZ() - v.z0)] & 0xFFFF);
+		BlockState b = v.state(v.at(p.getX() - v.x0, p.getY() - v.y0, p.getZ() - v.z0));
 		return b == null || b.isAir();
 	}
 

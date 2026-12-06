@@ -603,7 +603,7 @@ final class WebServer {
 				}
 				byte[] fst = st;
 				if (!countsOnly) placed = onClient(() -> placed(fst, v.x0, v.y0, v.z0, v.sx, v.sz, i -> {
-					BlockState want = v.palette.get(v.blocks[i] & 0xFFFF);
+					BlockState want = v.state(i);
 					return want == null ? null : Volume.swap(want, swaps);
 				}));
 			}
@@ -794,7 +794,7 @@ final class WebServer {
 		if (c == null || !c.key().startsWith(id)) return i -> null;
 		Volume v = c.volume();
 		int[] in = c.inner() != null ? c.inner() : new int[] {0, 0, 0, v.sx, v.sy, v.sz};
-		return i -> v.palette.get(v.blocks[v.at(in[0] + i % in[3], in[1] + i / (in[3] * in[5]), in[2] + i / in[3] % in[5])]);
+		return i -> v.state(v.at(in[0] + i % in[3], in[1] + i / (in[3] * in[5]), in[2] + i / in[3] % in[5]));
 	}
 
 	private static final java.nio.file.Path SUBSTITUTES = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("litweb-substitutes.json");

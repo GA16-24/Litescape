@@ -328,7 +328,7 @@ public final class Farm {
 				BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 				while (pasted < v.blocks.length && System.nanoTime() < end) {
 					int i = pasted++;
-					BlockState s = v.palette.get(v.blocks[i]);
+					BlockState s = v.state(i);
 					pos.set(v.x0 + i % v.sx, v.y0 + i / (v.sx * v.sz), v.z0 + i / v.sx % v.sz);
 					// Litematica's own paste flags: no neighbour or shape updates, so every block keeps its saved state.
 					if (s != null) level.setBlock(pos, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
