@@ -61,7 +61,7 @@ final class WidePalette {
 
 	/** Shares `data` as the client does (Bridge.upload is package-private), returning the share's id. */
 	private static String upload(EndToEndTest.Views v, byte[] data, int margin) {
-		CompletableFuture<?> f = v.ctx().computeOnClient(mc -> {
+		CompletableFuture<?> f = v.ctx().computeOnClient(unused -> {
 			try {
 				var m = Class.forName("dev.ga16.litweb.client.Bridge").getDeclaredMethod("upload", String.class, String.class, String.class, int.class, int.class,
 					int.class, byte[].class, JsonObject.class);
@@ -71,7 +71,7 @@ final class WidePalette {
 				throw new IllegalStateException(e);
 			}
 		});
-		v.ctx().waitFor(mc -> f.isDone(), 1200);
+		v.ctx().waitFor(unused -> f.isDone(), 1200);
 		try {
 			return new String((byte[]) f.join(), java.nio.charset.StandardCharsets.UTF_8);
 		} catch (java.util.concurrent.CompletionException e) {
