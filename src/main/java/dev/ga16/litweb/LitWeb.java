@@ -203,6 +203,7 @@ public final class LitWeb implements ModInitializer {
 		wants.clear();
 		credited.clear();
 		creditedDirty.clear();
+		allowance.clear();
 		contributorsDirty = flushFailed = false;
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties");
 		config.setProperty("region-read", "ops");
