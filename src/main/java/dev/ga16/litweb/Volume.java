@@ -74,7 +74,7 @@ public final class Volume {
 	private final Map<@Nullable BlockState, Short> index = new HashMap<>();
 
 	public Volume(int x0, int y0, int z0, int sx, int sy, int sz) {
-		if (sx <= 0 || sy <= 0 || sz <= 0 || (long) sx * sy * sz > MAX_VOLUME) {
+		if (sx <= 0 || sy <= 0 || sz <= 0 || blocks(sx, sy, sz) > MAX_VOLUME) {
 			throw new IllegalArgumentException("Area is " + sx + "×" + sy + "×" + sz + "; the limit is " + MAX_VOLUME + " blocks");
 		}
 		this.x0 = x0; this.y0 = y0; this.z0 = z0; this.sx = sx; this.sy = sy; this.sz = sz;
@@ -88,9 +88,9 @@ public final class Volume {
 	}
 
 	/** |x·y·z| for a size read from untrusted data, or Long.MAX_VALUE when that wouldn't fit in a long. */
-	public static long blocks(int x, int y, int z) {
+	public static long blocks(long x, long y, long z) {
 		try {
-			return Math.multiplyExact(Math.multiplyExact(Math.abs((long) x), Math.abs((long) y)), Math.abs((long) z));
+			return Math.multiplyExact(Math.multiplyExact(Math.absExact(x), Math.absExact(y)), Math.absExact(z));
 		} catch (ArithmeticException e) {
 			return Long.MAX_VALUE;
 		}

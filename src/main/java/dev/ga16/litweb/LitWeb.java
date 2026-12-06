@@ -71,6 +71,14 @@ public final class LitWeb implements ModInitializer {
 	static final int NEAR = 8;
 	/** Notes pinned to blocks per schematic, and characters per note; they go out with the list like the notes. */
 	static final int MAX_PINS = 50, MAX_PIN = 200;
+	/** Characters of a share's name; it goes out with the list too. */
+	static final int MAX_NAME = 100;
+	/** Blocks of decoded shares kept in memory; the least recently used beyond it are read from disk again when needed. */
+	static final long LOADED_MAX = 4L * Volume.MAX_VOLUME;
+	/** Each player's allowance for heavy requests, in blocks read or decoded and bytes sent: a burst, refilled at REFILL per second. */
+	static final long BURST = 2L * Volume.MAX_VOLUME, REFILL = 2_000_000;
+	/** Refusal while the allowance is in debt; clients match this text, so it stays as it is. */
+	public static final String BUSY = "You've asked the server for a lot at once. Try again in a few seconds.";
 	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -123,17 +131,19 @@ public final class LitWeb implements ModInitializer {
 	private static @org.jspecify.annotations.Nullable LitWeb instance;
 	private static boolean placedFailed;
 	private @org.jspecify.annotations.Nullable MinecraftServer server;
-	private boolean contributorsDirty;
+	private boolean contributorsDirty, flushFailed;
 	/** Positions already credited, so breaking and re-placing a block doesn't count twice. Saved as <id>.credited. */
 	private final Map<String, java.util.BitSet> credited = new HashMap<>();
 	private final Set<String> creditedDirty = new HashSet<>();
 
 	private final Map<String, Shared> shared = new LinkedHashMap<>();
-	private final Map<String, Volume> loaded = new HashMap<>();
+	/** Decoded shares, least recently used first; cache() keeps them within LOADED_MAX blocks. */
+	private final LinkedHashMap<String, Volume> loaded = new LinkedHashMap<>(16, 0.75f, true);
 	/** What each share's containers should hold, from <id>.contents.json; absent for shares uploaded before contents were checked. */
 	private final Map<String, java.util.Optional<List<Contents.Want>>> wants = new HashMap<>();
 	private final Map<UUID, ByteArrayOutputStream> uploads = new HashMap<>();
 	private final Map<UUID, Long> lastStatus = new HashMap<>();
+	private final Map<UUID, long[]> allowance = new HashMap<>(); // {blocks left, when last refilled}
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
 	private final Map<String, Long> lastPlayers = new HashMap<>(); // per player and share, so two windows on two builds both get answers
 	private final Properties config = new Properties();
@@ -168,6 +178,7 @@ public final class LitWeb implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
+			if (allowance(h.player)[0] >= BURST) allowance.remove(h.player.getUUID()); // a partly spent allowance stays across a rejoin
 			lastPortals.remove(h.player.getUUID());
 			lastPlayers.keySet().removeIf(k -> k.startsWith(h.player.getStringUUID()));
 		});
@@ -192,6 +203,8 @@ public final class LitWeb implements ModInitializer {
 		wants.clear();
 		credited.clear();
 		creditedDirty.clear();
+		allowance.clear();
+		contributorsDirty = flushFailed = false;
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties");
 		config.setProperty("region-read", "ops");
 		config.setProperty("shared-progress", "everyone");
@@ -223,6 +236,8 @@ public final class LitWeb implements ModInitializer {
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
 				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
+				if (s.name != null) s.name = text(s.name, MAX_NAME); // index.json from before names were limited
+				if (s.author != null) s.author = text(s.author, 64);
 				if (s.hash == null) { // index.json from before hashes existed; a share whose blocks won't read just doesn't group
 					try {
 						s.hash = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin"))).hash();
@@ -286,7 +301,7 @@ public final class LitWeb implements ModInitializer {
 				Shared s = require(player, req.arg());
 				Path file = dir.resolve(s.id + ".terrain.bin");
 				if (s.margin == 0 || !Files.exists(file)) throw new IOException("No surroundings were captured for this schematic");
-				send(player, req.req(), "", Files.readAllBytes(file));
+				sendFile(player, req.req(), file);
 			}
 			case "capture" -> { // Recapture, or change how much surrounding terrain to keep
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
@@ -294,7 +309,8 @@ public final class LitWeb implements ModInitializer {
 				if (!canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can recapture its surroundings");
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
-				capture(player, s, volume(s), level, a.get("margin").getAsInt());
+				afford(player);
+				capture(player, s, volume(s, player, true), level, a.get("margin").getAsInt());
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
@@ -302,8 +318,12 @@ public final class LitWeb implements ModInitializer {
 				if (!allowed(player, "region-read")) throw new IOException("no-permission");
 				List<int[]> boxes = readBoxes(req.data());
 				int[] u = Volume.union(boxes);
-				long volume = (long) (u[3] - u[0] + 1) * (u[4] - u[1] + 1) * (u[5] - u[2] + 1);
-				if (volume > SERVER_READ_MAX) throw new IOException("Area is too large for a server read (" + volume + " > " + SERVER_READ_MAX + " blocks)");
+				long volume = Volume.blocks((long) u[3] - u[0] + 1, (long) u[4] - u[1] + 1, (long) u[5] - u[2] + 1);
+				long read = 0; // each box is read on its own, so overlapping boxes cost more than their union
+				for (int[] b : boxes) read += Math.min(SERVER_READ_MAX + 1L, Volume.blocks(Math.abs((long) b[3] - b[0]) + 1, Math.abs((long) b[4] - b[1]) + 1, Math.abs((long) b[5] - b[2]) + 1));
+				if (volume > SERVER_READ_MAX || read > SERVER_READ_MAX) throw new IOException("Area is too large for a server read (" + Math.max(volume, read) + " > " + SERVER_READ_MAX + " blocks)");
+				afford(player);
+				spend(player, Math.max(volume, read));
 				ServerLevel level = serverLevel(player);
 				Volume v = Volume.ofBoxes(boxes);
 				v.fill(boxes, loadedOnly(level));
@@ -311,13 +331,13 @@ public final class LitWeb implements ModInitializer {
 			}
 			case "get" -> {
 				Shared s = require(player, req.arg());
-				send(player, req.req(), "", Files.readAllBytes(dir.resolve(s.id + ".bin")));
+				sendFile(player, req.req(), dir.resolve(s.id + ".bin"));
 			}
 			case "placement" -> {
 				Shared s = require(player, req.arg());
 				Path file = dir.resolve(s.id + ".litematic");
 				if (!s.placement || !Files.exists(file)) throw new IOException("This schematic was shared without its Litematica placement. Ask its owner to update the copy.");
-				send(player, req.req(), "", Files.readAllBytes(file));
+				sendFile(player, req.req(), file);
 			}
 			case "status" -> {
 				if (!allowed(player, "shared-progress")) throw new IOException("no-permission");
@@ -337,7 +357,7 @@ public final class LitWeb implements ModInitializer {
 				}
 				// What is in real containers goes only to those who may read any region; alone in their own world, the host may.
 				boolean detail = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
-				send(player, req.req(), "", status(volume(s), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
+				send(player, req.req(), "", status(volume(s, player, true), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
 			}
 			case "upload" -> upload(server, player, req);
 			case "access" -> {
@@ -404,7 +424,13 @@ public final class LitWeb implements ModInitializer {
 				saveIndexAndBroadcast(server);
 				send(player, req.req(), "", new byte[0]);
 			}
-			case "recipes" -> send(player, req.req(), "", Recipes.table(server, serverLevel(player), req.data()));
+			case "recipes" -> {
+				afford(player);
+				spend(player, 1 << 20); // the item list it reads inflates to at most 1 MiB
+				byte[] table = Recipes.table(server, serverLevel(player), req.data());
+				spend(player, table.length);
+				send(player, req.req(), "", table);
+			}
 			case "portals" -> { // where its portals and its parts' portals lead
 				if (!allowed(player, "shared-progress")) throw new IOException("no-permission");
 				long now = System.currentTimeMillis();
@@ -417,7 +443,7 @@ public final class LitWeb implements ModInitializer {
 					if (o != null && canSee(player, o)) parts.add(o);
 				}
 				Map<String, Volume> volumes = new HashMap<>();
-				for (Shared p : parts) volumes.put(p.id, volume(p));
+				for (Shared p : parts) volumes.put(p.id, volume(p, player, true));
 				// The whole portal index is region-read; alone in their own world, the host sees it all anyway.
 				boolean everywhere = allowed(player, "region-read") || !server.isDedicatedServer() && server.getPlayerCount() == 1;
 				send(player, req.req(), "", GSON.toJson(Portals.check(server, parts, volumes, everywhere)).getBytes(StandardCharsets.UTF_8));
@@ -464,6 +490,10 @@ public final class LitWeb implements ModInitializer {
 		index(); // refuse before writing its files or listing it
 		JsonObject meta = GSON.fromJson(req.arg(), JsonObject.class);
 		int part = meta.get("part").getAsInt(), parts = meta.get("parts").getAsInt();
+		if (part == 0) {
+			uploads.remove(player.getUUID());
+			afford(player);
+		}
 		ByteArrayOutputStream buf = part == 0 ? new ByteArrayOutputStream() : uploads.get(player.getUUID());
 		if (buf == null) throw new IOException("Upload out of order");
 		if (buf.size() + req.data().length > MAX_UPLOAD_BYTES) {
@@ -474,15 +504,24 @@ public final class LitWeb implements ModInitializer {
 		uploads.put(player.getUUID(), buf);
 		if (part < parts - 1) return; // the client waits for the reply to the last part only
 		uploads.remove(player.getUUID());
+		afford(player);
 
 		byte[] all = buf.toByteArray();
+		spend(player, all.length);
 		// The last `placement` bytes are the Litematica placement, which only clients read; old clients send none.
 		int placementLen = meta.has("placement") ? meta.get("placement").getAsInt() : 0;
 		// Before it, the `contents` bytes say what its containers should hold, in world coordinates; old clients send none.
 		int contentsLen = meta.has("contents") ? meta.get("contents").getAsInt() : -1;
 		if (placementLen < 0 || placementLen >= all.length || contentsLen > all.length - placementLen) throw new IOException("Bad upload");
 		byte[] data = Arrays.copyOf(all, all.length - placementLen - Math.max(0, contentsLen));
-		Volume v = Volume.decode(data); // validates before anything touches disk
+		Volume v;
+		try {
+			v = Volume.decode(data); // validates before anything touches disk
+		} catch (IOException | RuntimeException e) {
+			spend(player, Volume.MAX_VOLUME); // what decoding may have cost before it failed
+			throw e;
+		}
+		spend(player, v.blocks.length);
 		List<Contents.Want> filled = null;
 		if (contentsLen >= 0) {
 			try {
@@ -497,12 +536,12 @@ public final class LitWeb implements ModInitializer {
 		String id = UUID.nameUUIDFromBytes((owner + ":" + meta.get("key").getAsString()).getBytes(StandardCharsets.UTF_8)).toString();
 		Shared s = new Shared();
 		s.id = id;
-		s.name = meta.get("name").getAsString();
+		s.name = text(meta.get("name").getAsString(), MAX_NAME);
 		s.owner = owner;
 		s.ownerName = player.getName().getString();
 		s.dim = player.level().dimension().identifier().toString();
 		s.updated = System.currentTimeMillis();
-		if (meta.has("author")) s.author = meta.get("author").getAsString().substring(0, Math.min(64, meta.get("author").getAsString().length()));
+		if (meta.has("author")) s.author = text(meta.get("author").getAsString(), 64);
 		s.access = "private"; // new shares stay with the owner until they choose who else sees them
 		Shared old = shared.get(id);
 		// The owner's other shares that this one overlaps, and those the joint box then reaches, fold into it.
@@ -552,7 +591,7 @@ public final class LitWeb implements ModInitializer {
 		int[] up = {v.x0, v.y0, v.z0}, upSize = {v.sx, v.sy, v.sz}; // the placement's own box, before any fold
 		if (!over.isEmpty()) {
 			List<Volume> pieces = new ArrayList<>();
-			for (Shared o : over) pieces.add(volume(o));
+			for (Shared o : over) pieces.add(volume(o, player, false));
 			if (filled != null) for (Shared o : over) { // the new upload wins where it has a block, as Volume.merge does
 				for (Contents.Want w : wants(o).orElse(List.of())) if (!inside(upBox, w.pos()) || air(v, w.pos())) filled.add(w);
 			}
@@ -560,6 +599,7 @@ public final class LitWeb implements ModInitializer {
 			Volume merged;
 			try {
 				merged = Volume.merge(pieces);
+				spend(player, merged.blocks.length);
 			} catch (IllegalArgumentException e) {
 				throw new IOException("This overlaps " + over.getFirst().name + ", and together they're too large to share. " + e.getMessage());
 			}
@@ -631,7 +671,7 @@ public final class LitWeb implements ModInitializer {
 		if (filled != null) Files.writeString(contents, GSON.toJson(Contents.toJson(filled, server.registryAccess())));
 		else Files.deleteIfExists(contents);
 		shared.put(id, s);
-		loaded.put(id, v);
+		cache(loaded, id, v, LOADED_MAX);
 		wants.put(id, java.util.Optional.ofNullable(filled));
 		if (!gone.isEmpty()) {
 			for (String g : gone) forget(g);
@@ -713,6 +753,7 @@ public final class LitWeb implements ModInitializer {
 		if (box[4] < box[1] || volume > SERVER_READ_MAX) {
 			throw new IOException("Surroundings of " + margin + " blocks are too large to capture (" + volume + " > " + SERVER_READ_MAX + " blocks)");
 		}
+		spend(player, volume);
 		var world = loadedOnly(level);
 		BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
 		Volume t = Volume.ofBoxes(List.of(box));
@@ -753,7 +794,7 @@ public final class LitWeb implements ModInitializer {
 			if (!s.dim.equals(dim) || x < 0 || y < 0 || z < 0 || x >= s.size[0] || y >= s.size[1] || z >= s.size[2]) continue;
 			BlockState want;
 			try {
-				Volume v = volume(s);
+				Volume v = volume(s, player, true); // refused while the placer is in debt: that block goes uncounted
 				want = v.state(v.at(x, y, z));
 			} catch (IOException e) {
 				continue;
@@ -777,15 +818,16 @@ public final class LitWeb implements ModInitializer {
 
 	private void flushContributors() {
 		if (!contributorsDirty || server == null || dir == null) return;
-		contributorsDirty = false;
 		try {
 			for (String id : creditedDirty) {
 				if (shared.containsKey(id)) Files.write(dir.resolve(id + ".credited"), credited.get(id).toByteArray());
 			}
 			creditedDirty.clear();
 			saveIndexAndBroadcast(server);
-		} catch (IOException e) {
-			LOG.warn("Could not save contribution counts", e);
+			contributorsDirty = flushFailed = false;
+		} catch (IOException e) { // stays dirty, so the next flush tries again
+			if (!flushFailed) LOG.warn("Could not save contribution counts; trying again every 5 seconds", e);
+			flushFailed = true;
 		}
 	}
 
@@ -858,7 +900,7 @@ public final class LitWeb implements ModInitializer {
 		for (var e : list) {
 			Pin p = new Pin();
 			p.at = GSON.fromJson(e.getAsJsonObject().get("at"), int[].class);
-			p.text = e.getAsJsonObject().get("text").getAsString().replaceAll("[\\p{Cc}\\u2028\\u2029]+", " ").strip(); // plain text on one line
+			p.text = text(e.getAsJsonObject().get("text").getAsString(), Integer.MAX_VALUE);
 			if (p.at == null || p.at.length != 3 || !inside(p.at, s.size)) throw new IOException("A note must be on a block of the build");
 			if (p.text.isEmpty() || p.text.length() > MAX_PIN) throw new IOException("A note needs 1 to 200 characters");
 			pins.add(p);
@@ -878,11 +920,15 @@ public final class LitWeb implements ModInitializer {
 		return s;
 	}
 
-	private Volume volume(Shared s) throws IOException {
+	/** The share's blocks. Reading them from disk again is charged to payer, and with refuse it waits while payer is in debt. */
+	private Volume volume(Shared s, ServerPlayer payer, boolean refuse) throws IOException {
 		Volume v = loaded.get(s.id);
 		if (v == null) {
+			if (refuse) afford(payer);
+			spend(payer, Volume.MAX_VOLUME); // until it has decoded, then the actual size
 			v = Volume.decode(Files.readAllBytes(dir.resolve(s.id + ".bin")));
-			loaded.put(s.id, v);
+			spend(payer, v.blocks.length - Volume.MAX_VOLUME);
+			cache(loaded, s.id, v, LOADED_MAX);
 		}
 		return v;
 	}
@@ -1026,6 +1072,49 @@ public final class LitWeb implements ModInitializer {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, Reply.TYPE)) send(p, Net.PUSH_LIST, "", listJson(p));
 		}
+	}
+
+	/** Adds v and drops the least recently used other entries until all fit in max blocks; public for the game test. */
+	public static <K> void cache(LinkedHashMap<K, Volume> cache, K id, Volume v, long max) {
+		cache.put(id, v);
+		long total = 0;
+		for (Volume o : cache.values()) total += o.blocks.length;
+		for (var it = cache.values().iterator(); total > max && it.hasNext(); ) {
+			Volume o = it.next();
+			if (o == v) continue;
+			total -= o.blocks.length;
+			it.remove();
+		}
+	}
+
+	/** Plain text on one line, cut to max characters; it goes out to every player with the list. */
+	static String text(String s, int max) {
+		s = s.replaceAll("[\\p{Cc}\\u2028\\u2029]+", " ").strip();
+		int end = Math.min(max, s.length());
+		return s.substring(0, end > 0 && Character.isHighSurrogate(s.charAt(end - 1)) ? end - 1 : end);
+	}
+
+	private long[] allowance(ServerPlayer player) {
+		long now = System.currentTimeMillis();
+		long[] a = allowance.computeIfAbsent(player.getUUID(), k -> new long[] {BURST, now});
+		a[0] = Math.min(BURST, a[0] + Math.max(0, now - a[1]) * REFILL / 1000); // the clock can step back
+		a[1] = now;
+		return a;
+	}
+
+	/** Refuses while an earlier heavy request left the player's allowance in debt; a single request may run it into debt. */
+	private void afford(ServerPlayer player) throws IOException {
+		if (allowance(player)[0] < 0) throw new IOException(BUSY);
+	}
+
+	private void spend(ServerPlayer player, long blocks) {
+		allowance(player)[0] -= blocks;
+	}
+
+	private void sendFile(ServerPlayer player, int req, Path file) throws IOException {
+		afford(player);
+		spend(player, Files.size(file));
+		send(player, req, "", Files.readAllBytes(file));
 	}
 
 	static void send(ServerPlayer player, int req, String error, byte[] data) {
