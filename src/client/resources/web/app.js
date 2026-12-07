@@ -2037,6 +2037,25 @@ function rowHtml({ desc, icon, title, sub, meta = '', action = '', pct, current 
 }
 
 let lastNav = null;
+/**
+ * Replaces what's in `el`, except a text box being typed in: taken off the page, even for a moment, it would lose the
+ * focus and cut off IME composition. Its wrappers stay too, so a box needs the same ones in every render.
+ */
+function redraw(el, html) {
+  const box = document.activeElement;
+  const next = el.cloneNode();
+  next.innerHTML = html;
+  const now = el.contains(box) && box.matches('.mat-filter') && next.querySelector(`#${box.id}`);
+  if (!now) return el.replaceChildren(...next.childNodes);
+  if (box.value !== now.value) box.value = now.value;
+  for (let a = box, b = now; a !== el; a = a.parentNode, b = b.parentNode) {
+    for (const { name, value } of b.attributes) a.setAttribute(name, value);
+    for (const c of [...a.parentNode.childNodes]) if (c !== a) c.remove();
+    while (b.previousSibling) a.parentNode.prepend(b.previousSibling);
+    while (b.nextSibling) a.parentNode.append(b.nextSibling);
+  }
+}
+
 function renderNav() {
   const a = S.api;
   const nav = $('nav');
@@ -2062,14 +2081,10 @@ function renderNav() {
     const focused = row?.dataset.desc;
     const same = () => [...nav.querySelectorAll('[data-desc]')].filter((r) => r.dataset.desc === focused);
     const nth = row ? same().indexOf(row) : -1;
-    const typing = document.activeElement?.id === 'file-filter' ? document.activeElement.selectionStart : -1;
-    nav.innerHTML = lastNav = h;
+    redraw(nav, h);
+    lastNav = h;
     if (toggle) [...nav.querySelectorAll('[data-expand]')].find((b) => b.dataset.expand === toggle)?.focus();
     else if (focused) (same()[nth] || same()[0])?.focus();
-    if (typing >= 0) {
-      $('file-filter')?.focus();
-      $('file-filter')?.setSelectionRange(typing, typing);
-    }
   }
 }
 
@@ -2635,13 +2650,9 @@ function renderInspector() {
   if (SH.tab === 'shaders' && !readOnly) {
     h += renderShaders();
     if (h !== lastInspector) {
-      el.innerHTML = lastInspector = h;
+      redraw(el, h);
+      lastInspector = h;
       el.scrollTop = scrollTop;
-    }
-    const f = $('sh-search');
-    if (f && SH.searchFocus && document.activeElement !== f) {
-      f.focus();
-      f.setSelectionRange(f.value.length, f.value.length);
     }
     return;
   }
@@ -2831,12 +2842,6 @@ function renderInspector() {
         '',
       )}${entityRows}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
 
-  const typing = document.activeElement?.id === 'access-add' ? document.activeElement.selectionStart : -1;
-  const noteEl = ['notes-edit', 'pin-text'].includes(document.activeElement?.id) ? document.activeElement : null;
-  const noting = noteEl && [noteEl.selectionStart, noteEl.selectionEnd, noteEl.scrollTop];
-  const atFocus = document.activeElement?.dataset?.at
-    ? [document.activeElement.id, document.activeElement.selectionStart]
-    : null;
   const farmFocus = farmFocusOf(document.activeElement);
   const tick = document.activeElement?.dataset?.tick;
   // A ticked row that "Hide what I have" removes hands the focus to a neighbour.
@@ -2851,27 +2856,13 @@ function renderInspector() {
     /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle)$/.test(document.activeElement?.id) &&
     document.activeElement.id;
   if (h !== lastInspector) {
-    el.innerHTML = lastInspector = h;
+    redraw(el, h);
+    lastInspector = h;
     el.scrollTop = scrollTop;
   }
   if (S.scrollToAccess && $('access')) {
     S.scrollToAccess = false;
     $('access').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-  const add = $('access-add');
-  if (add && typing >= 0) {
-    add.focus(); // this re-render runs every 2 s while progress updates
-    add.setSelectionRange(typing, typing);
-  }
-  const noteNow = noteEl && $(noteEl.id);
-  if (noting && noteNow && noteNow !== noteEl) {
-    noteNow.focus(); // keep the caret while progress re-renders the panel
-    noteNow.setSelectionRange(noting[0], noting[1]);
-    noteNow.scrollTop = noting[2];
-  }
-  if (atFocus && $(atFocus[0]) && document.activeElement !== $(atFocus[0])) {
-    $(atFocus[0]).focus(); // the 2 s progress re-render would otherwise drop the caret mid-number
-    $(atFocus[0]).setSelectionRange(atFocus[1], atFocus[1]);
   }
   if (farmFocus && document.activeElement === document.body) el.querySelector(farmFocus)?.focus();
   if (tickFocus && document.activeElement === document.body)
@@ -2881,11 +2872,6 @@ function renderInspector() {
       ?.focus({ preventScroll: true }); // the ticked row sinks; the list stays where it was
   // Next re-renders its own button; once the last problem is fixed, the message takes the focus
   if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
-  const f = $('mat-filter');
-  if (f && document.activeElement?.id !== 'mat-filter' && S.matFocus) {
-    f.focus();
-    f.setSelectionRange(f.value.length, f.value.length);
-  }
 }
 
 /** A dimension's name; dimensions from mods and datapacks keep their id. */
@@ -4868,7 +4854,6 @@ $('nav').addEventListener('input', (e) => {
 $('inspector').addEventListener('input', (e) => {
   if (e.target.id === 'mat-filter') {
     S.matQuery = e.target.value;
-    S.matFocus = true;
     renderInspector();
   }
   if (e.target.dataset.at) {
@@ -4903,8 +4888,6 @@ $('inspector').addEventListener('focusout', (e) => {
     S.accessOpen = false;
     e.target.setAttribute('aria-expanded', 'false');
   }
-  if (e.target.id === 'mat-filter') S.matFocus = false;
-  if (e.target.id === 'sh-search') SH.searchFocus = false;
 });
 $('inspector').addEventListener('keydown', (e) => {
   if (e.target.id === 'pin-text' && e.key === 'Enter' && !e.isComposing) savePinDraft();
@@ -5713,7 +5696,6 @@ const SH = {
   byName: new Map(),
   screen: [],
   query: '',
-  searchFocus: false,
   installing: new Set(),
   featured: null,
   tab: 'details',
@@ -6383,7 +6365,6 @@ function shaderChange(t) {
 function shaderInput(t) {
   if (t.id === 'sh-search') {
     SH.query = t.value;
-    SH.searchFocus = true;
     renderInspector();
     return;
   }

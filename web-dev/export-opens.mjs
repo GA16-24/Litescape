@@ -135,6 +135,23 @@ async function check(name, browserType, executablePath) {
         await p.screenshot({ path: join(shots, `${name}-${scheme}.png`) });
       }
       if (scheme === 'dark') {
+        // The box itself has to survive typing: one drawn again loses the focus in Chromium and breaks IME composition.
+        const filter = await p.$('#mat-filter');
+        await filter.click();
+        await p.keyboard.type('spruce');
+        const typed = await filter.evaluate((el) => ({
+          value: el.value,
+          focused: el === document.activeElement,
+          rows: [...document.querySelectorAll('#inspector .m-name')].map((r) => r.textContent),
+        }));
+        if (
+          typed.value !== 'spruce' ||
+          !typed.focused ||
+          !typed.rows.length ||
+          !typed.rows.every((r) => /spruce/i.test(r))
+        )
+          problems.push(`typing "spruce" into the materials filter gives ${JSON.stringify(typed)}`);
+        await p.keyboard.press('Escape');
         // Hover the middle of the build: the card names the block at a position inside the 20×14×19 build.
         const box = await p.locator('#gl').boundingBox();
         let pos = null;
