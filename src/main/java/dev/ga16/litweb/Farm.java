@@ -120,7 +120,7 @@ public final class Farm {
 
 	/**
 	 * The last test's progress as JSON: {id, state, progress, ticks, target, seconds, msBase, msTick, mobs, items: [[id, name, gained]],
-	 * fed: [name of an item the test fed it], afk: whether a stand-in waited, smelting: {furnaces, smelted, top}, error}; top is how many items the furnaces could smelt an hour at most.
+	 * fed: [id of an item the test fed it], afk: whether a stand-in waited, smelting: {furnaces, smelted, top}, error}; top is how many items the furnaces could smelt an hour at most.
 	 */
 	public static String status() {
 		return status;
@@ -498,7 +498,7 @@ public final class Farm {
 		}
 		o.add("items", items);
 		JsonArray fed = new JsonArray();
-		for (Item item : new LinkedHashSet<>(feed.values())) fed.add(item.getDefaultInstance().getHoverName().getString());
+		for (Item item : new LinkedHashSet<>(feed.values())) fed.add(BuiltInRegistries.ITEM.getKey(item).toString());
 		o.add("fed", fed);
 		o.addProperty("afk", afk != null);
 		if (before != null) o.add("smelting", smelting());

@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, normalize } from 'node:path';
-import { blockOf, blocksOf, blockTable, replacements, schematicFiles, viewOf } from '../desktop/farm.js';
+import { blockOf, blocksOf, blockTable, namesOf, replacements, schematicFiles, viewOf } from '../desktop/farm.js';
 import { readSchematic } from '../desktop/litematic.js';
 import { replaceBlocks } from '../desktop/replace.js';
 
@@ -413,7 +413,7 @@ createServer(async (req, res) => {
     if (
       mode === 'phone' &&
       url.pathname.startsWith('/api/') &&
-      !/^\/api\/(state|view|changes|status|portals|players|skin|blocks|block)$/.test(url.pathname)
+      !/^\/api\/(state|view|changes|status|portals|players|skin|blocks|block|names)$/.test(url.pathname)
     )
       return send(403, 'A paired device can only look', 'text/plain');
     if (url.pathname === '/api/phone') {
@@ -527,6 +527,13 @@ createServer(async (req, res) => {
         const table = localTable();
         const b = table && (url.pathname === '/api/blocks' ? blocksOf(table) : blockOf(table, n));
         return b ? send(200, b) : send(404, { error: 'Unknown block' });
+      }
+      case '/api/names': {
+        // From the game test's recording, else from this computer's block table.
+        const code = url.searchParams.get('lang') || '';
+        const recorded = /^[a-z_]+$/.test(code) && (await json(`names-${code}.json`).catch(() => null));
+        const names = recorded || namesOf(localTable(), code);
+        return names ? send(200, names) : send(404, { error: 'Unknown language' });
       }
       case '/api/substitutes': {
         const chunks = [];

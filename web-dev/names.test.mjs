@@ -1,7 +1,15 @@
 // node --test web-dev/names.test.mjs — checks the display names made from block ids.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { containerItems, entityItems, pageTitle, pretty } from '../src/client/resources/web/names.js';
+import {
+  containerItems,
+  entityItems,
+  matches,
+  nameOf,
+  pageTitle,
+  pretty,
+  useNames,
+} from '../src/client/resources/web/names.js';
 
 test('an id becomes title-case words', () => {
   assert.equal(pretty('minecraft:oak_log'), 'Oak Log');
@@ -16,6 +24,17 @@ test('empty words between underscores are skipped', () => {
 
 test('an id with no words keeps the id as its name', () => {
   assert.equal(pretty('examplemod:_'), 'examplemod:_');
+});
+
+test("the game's names come first, and English words and ids still find things", () => {
+  assert.equal(nameOf('minecraft:cherry_stairs'), 'Cherry Stairs');
+  useNames({ 'minecraft:cherry_stairs': '樱花木楼梯', 'minecraft:oak_planks': 'Eichenholzbretter' });
+  assert.equal(nameOf('minecraft:cherry_stairs'), '樱花木楼梯');
+  assert.equal(nameOf('examplemod:copper_pipe'), 'Copper Pipe');
+  assert.equal(nameOf('constructor'), 'Constructor');
+  for (const q of ['eichen', 'oak planks', 'oak_pl']) assert.ok(matches('minecraft:oak_planks', q), q);
+  assert.ok(!matches('minecraft:oak_planks', 'minecraft'), 'the namespace would match everything');
+  useNames({});
 });
 
 test('the title names the open view, then the app', () => {

@@ -707,6 +707,8 @@ export default {
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',
   'The file you opened is unchanged.': 'Открытый файл не изменился.',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    'Названия блоков и предметов из игры на всех языках Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
   "The marks don't show while a shader pack is on.": 'Отметки не видны, пока включён шейдерпак.',
@@ -854,7 +856,6 @@ export default {
   'Your placement': 'Ваше размещение',
   'Your placements': 'Ваши размещения',
   'Your views, the server picker and search.': 'Ваши виды, выбор сервера и поиск.',
-  Zombie: 'Зомби',
   Zoom: 'Масштаб',
   'for {block}': 'вместо {block}',
   'have {have}, need {need}': 'есть {have}, нужно {need}',

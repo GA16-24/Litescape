@@ -188,6 +188,13 @@ for (const [dir, keys] of [
     });
   }
 
+test("the mod has the game's names in each of the page's languages", async () => {
+  const { LANGS, MC_LOCALE } = await import('../src/client/resources/web/translate.js');
+  const java = read('../../java/dev/ga16/litweb/client/Names.java').match(/LANGS = List\.of\(([^)]*)\)/)[1];
+  assert.deepEqual(Object.keys(MC_LOCALE), Object.keys(LANGS));
+  assert.deepEqual(java.match(/\w+/g), Object.values(MC_LOCALE));
+});
+
 test('locales.mjs merges two edits of a locale key by key', async () => {
   const { merge } = await import('./locales.mjs');
   const base = { a: 'A', b: 'B', c: { one: 'C', other: 'Cs' }, d: 'D' };

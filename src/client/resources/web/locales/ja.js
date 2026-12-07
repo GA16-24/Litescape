@@ -686,6 +686,8 @@ export default {
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
   'The file you opened is unchanged.': '開いたファイルは変更されていません。',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
   "The marks don't show while a shader pack is on.": 'シェーダーパックがオンの間はマークが表示されません。',
@@ -828,7 +830,6 @@ export default {
   'Your placement': 'あなたの配置',
   'Your placements': 'あなたの配置',
   'Your views, the server picker and search.': 'ビュー、サーバーの選択、検索。',
-  Zombie: 'ゾンビ',
   Zoom: 'ズーム',
   'for {block}': '{block} の代わり',
   'have {have}, need {need}': '所持 {have}・不足 {need}',

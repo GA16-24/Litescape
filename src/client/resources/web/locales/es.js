@@ -692,6 +692,8 @@ export default {
     'La copia que descargaste en tu última visita. El progreso solo se ve en vivo mientras estás en este servidor.',
   'The farm test stopped: {error}': 'La prueba de granja se detuvo: {error}',
   'The file you opened is unchanged.': 'El archivo que abriste no ha cambiado.',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    'Los nombres de sus bloques y objetos en el juego, en todos los idiomas de Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'El controlador gráfico reinició la vista de shaders. Recarga la página para volver a usar shaders.',
   "The marks don't show while a shader pack is on.": 'Las marcas no se ven mientras hay un paquete de shaders activo.',
@@ -838,7 +840,6 @@ export default {
   'Your placement': 'Tu colocación',
   'Your placements': 'Tus colocaciones',
   'Your views, the server picker and search.': 'Tus vistas, el selector de servidores y la búsqueda.',
-  Zombie: 'Zombi',
   Zoom: 'Zoom',
   'for {block}': 'en lugar de {block}',
   'have {have}, need {need}': 'tengo {have}, faltan {need}',

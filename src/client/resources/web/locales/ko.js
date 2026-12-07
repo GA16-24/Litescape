@@ -681,6 +681,8 @@ export default {
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',
   'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
   "The marks don't show while a shader pack is on.": '셰이더 팩이 켜져 있는 동안에는 표시가 보이지 않습니다.',
@@ -822,7 +824,6 @@ export default {
   'Your placement': '내 배치',
   'Your placements': '내 배치',
   'Your views, the server picker and search.': '보기, 서버 선택기, 검색.',
-  Zombie: '좀비',
   Zoom: '확대/축소',
   'for {block}': '{block} 대신',
   'have {have}, need {need}': '보유 {have}, 필요 {need}',

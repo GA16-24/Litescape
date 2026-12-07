@@ -1,21 +1,7 @@
 // UI text in the reader's language, in the format translate.js describes: locales/<code>.js maps the English text.
-import { choose, LANGS, translator } from './translate.js';
+import { choose, LANGS, MC_LOCALE, translator } from './translate.js';
 
-export { LANGS };
-
-/** Minecraft's locale codes, for shader packs' lang files. */
-export const MC_LOCALE = {
-  en: 'en_us',
-  de: 'de_de',
-  es: 'es_es',
-  fr: 'fr_fr',
-  ja: 'ja_jp',
-  ko: 'ko_kr',
-  'pt-BR': 'pt_br',
-  ru: 'ru_ru',
-  'zh-CN': 'zh_cn',
-  'zh-TW': 'zh_tw',
-};
+export { LANGS, MC_LOCALE };
 
 function pick() {
   let saved = null;
