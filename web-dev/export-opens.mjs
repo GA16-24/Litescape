@@ -155,6 +155,13 @@ async function check(name, browserType, executablePath) {
         await p.waitForTimeout(300);
         const card = await p.textContent('#order-card');
         if (!card.trim()) problems.push('Order mode shows an empty card');
+        await p.focus('#open-palette');
+        await p.keyboard.press('Enter');
+        await p.focus('#pal-1');
+        await p.keyboard.press('Escape');
+        if (await p.isVisible('#palette')) problems.push('Escape on a search result leaves the palette open');
+        else if (!(await p.evaluate(() => document.activeElement.id === 'open-palette')))
+          problems.push("closing the palette doesn't give the focus back to what opened it");
       }
       await ctx.close();
     }
