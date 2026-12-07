@@ -59,7 +59,10 @@ final class Names {
 					LitWeb.LOG.debug("Skipped a broken {} language file in {}", lang, ns, e);
 				}
 		//? if >=1.21.2 {
-		net.minecraft.locale.DeprecatedTranslationsInfo.loadFromDefaultResource().applyToMap(text); // as the game does, or every smithing template is a Smithing Template
+		// The game renames these once the files are in, or every smithing template is a Smithing Template. Its applyToMap drops names a language doesn't have.
+		net.minecraft.locale.DeprecatedTranslationsInfo.loadFromDefaultResource().renamed().forEach((from, to) -> {
+			if (text.containsKey(from)) text.put(to, text.get(from));
+		});
 		//?}
 	}
 
