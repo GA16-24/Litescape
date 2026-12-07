@@ -25,7 +25,7 @@ final class Names {
 	static JsonObject in(String lang) {
 		Map<String, String> text = new HashMap<>();
 		read(LANGS.getFirst(), text);
-		// Music discs, like smithing templates, all have one name. By the English ones, since German calls both nether brick and nether bricks Netherziegel.
+		// Music discs all have one name. By the English ones, since German calls both nether brick and nether bricks Netherziegel.
 		var byName = BuiltInRegistries.ITEM.stream().collect(Collectors.groupingBy(i -> text.getOrDefault(i.getDescriptionId(), i.getDescriptionId())));
 		if (!lang.equals(LANGS.getFirst())) read(lang, text);
 		JsonObject out = new JsonObject();
@@ -58,6 +58,9 @@ final class Names {
 				} catch (IOException | RuntimeException e) {
 					LitWeb.LOG.debug("Skipped a broken {} language file in {}", lang, ns, e);
 				}
+		//? if >=1.21.2 {
+		net.minecraft.locale.DeprecatedTranslationsInfo.loadFromDefaultResource().applyToMap(text); // as the game does, or every smithing template is a Smithing Template
+		//?}
 	}
 
 	private static void add(JsonObject out, Identifier id, @Nullable String name) {

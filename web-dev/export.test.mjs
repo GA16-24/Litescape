@@ -300,11 +300,11 @@ test('the file names what it holds in every language, and nothing else', async (
     code === 'de_de'
       ? { 'minecraft:oak_planks': 'Eichenholzbretter', 'minecraft:leather': 'Leder', 'minecraft:beacon': 'Leuchtfeuer' }
       : code === 'zh_cn'
-        ? { 'minecraft:oak_planks': '橡木木板' }
+        ? { 'minecraft:oak_planks': '橡木木板', 'minecraft:zombie': '僵尸' }
         : null; // a block table without names
   const { data } = await exportOf({ readNames });
   assert.deepEqual(data.names.de, { 'minecraft:oak_planks': 'Eichenholzbretter', 'minecraft:leather': 'Leder' });
-  assert.deepEqual(data.names['zh-CN'], { 'minecraft:oak_planks': '橡木木板' });
+  assert.deepEqual(data.names['zh-CN'], { 'minecraft:oak_planks': '橡木木板', 'minecraft:zombie': '僵尸' });
   assert.deepEqual(Object.keys(data.names), Object.keys(MC_LOCALE));
   assert.deepEqual(data.names.fr, {});
 });

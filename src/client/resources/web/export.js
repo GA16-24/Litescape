@@ -322,7 +322,8 @@ export async function buildPage({
   const payload = {
     files,
     view: v,
-    names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept], readNames),
+    // the zombie is the spawn panel's mob in a view without a spawn rule
+    names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
     state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
