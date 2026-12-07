@@ -33,11 +33,10 @@ test('range sliders are at least 24px across on touch screens', () => {
 });
 
 test('panels that become overlays on a narrow screen can be closed by touch', () => {
-  const px = (block, sel, prop) => +block.match(new RegExp(`(?:^|\\n)\\s*\\${sel} \\{[^}]*?\\b${prop}: (\\d+)px`))?.[1];
   const [, width, narrow] = css.match(/@media \(max-width: (\d+)px\) \{((?:(?!\n\}).)*\.inspector \{.*?)\n\}/s);
   assert.ok(read('app.js').includes(`matchMedia('(max-width: ${width}px)')`), 'app.js and style.css switch together');
   assert.match(narrow, /\.panel-close \{\s*display: grid/);
   for (const [id, file] of Object.entries({ 'close-sidebar': 'index.html', 'close-inspector': 'app.js' }))
     assert.match(read(file), new RegExp(`class="icon-btn panel-close" id="${id}"`));
-  assert.ok(px(narrow, '.inspector', 'top') >= px(css, '.topbar', 'height'), 'the details button stays uncovered');
+  assert.match(narrow, /\.inspector \{\s*top: calc\(var\(--mac-bar, 52px\) \+/, 'the details button stays uncovered');
 });

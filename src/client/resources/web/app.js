@@ -2638,7 +2638,7 @@ function renderInspector() {
   // A phone and an exported page have no shader packs, so no tabs either.
   let h =
     readOnly || EXPORT
-      ? `<div class="tabs tabless"><h3>${t('Details')}</h3>`
+      ? `<div class="tabs tabless"><span>${t('Details')}</span>`
       : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
           ['details', t('Details')],
           ['shaders', t('Shaders')],
@@ -3660,8 +3660,12 @@ function pinBlock(hit) {
   canvas.style.cursor = '';
   S.pinDraft = { at, text: '', k: -1 };
   renderInspector();
-  toggle('inspector', true);
-  $('pin-text')?.focus();
+  // Not before the click this tap ends with, which would press whatever the panel shows under the finger
+  const write = () => {
+    toggle('inspector', true);
+    $('pin-text')?.focus();
+  };
+  canvas.addEventListener('click', write, { once: true });
 }
 
 async function savePins(list) {
@@ -5181,10 +5185,10 @@ async function record(kind) {
     y: S.layerY,
     step: S.step,
   };
-  if (narrow.matches) for (const panel of ['sidebar', 'inspector']) toggle(panel, false); // they'd cover Cancel
   const me = { cancelled: false };
   take = me;
   const back = document.activeElement;
+  if (narrow.matches) for (const panel of ['sidebar', 'inspector']) toggle(panel, false); // they'd cover Cancel
   const held = [$('sidebar'), $('inspector'), $('layers'), document.querySelector('.topbar'), canvas];
   for (const el of held) el.inert = true;
   hideHover();
@@ -5291,6 +5295,7 @@ $('rec-menu').addEventListener('toggle', (e) => {
   m.querySelector('button').focus();
 });
 $('rec-menu').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') e.stopPropagation(); // it closes the menu only
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
   const items = [...$('rec-menu').querySelectorAll('button')];
@@ -5448,8 +5453,10 @@ function toggle(which, force) {
   app.classList.toggle(`no-${which}`, !show);
   btn.setAttribute('aria-pressed', String(show));
   if (!narrow.matches) keepLayout(`litweb.${which}`, show ? '1' : '0');
-  else if (closes) btn.focus();
-  else if (show && which === 'sidebar') $('close-sidebar').focus(); // it covers its button
+  else {
+    document.querySelector('.main').inert = !app.classList.contains('no-sidebar'); // the backdrop covers it
+    if (show || closes) (show && which === 'sidebar' ? $('close-sidebar') : btn).focus();
+  }
   setTimeout(resize, 200);
 }
 /** Shows the panels this window last had. A narrow one starts with both closed, and that isn't kept for a wide one. */
@@ -5462,6 +5469,7 @@ function restorePanels() {
     $('app').classList.toggle(`no-${panel}`, hide);
     $(`toggle-${panel}`).setAttribute('aria-pressed', String(!hide));
   }
+  document.querySelector('.main').inert = false;
 }
 narrow.addEventListener('change', restorePanels);
 
