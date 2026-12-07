@@ -716,9 +716,9 @@ async function open(desc, { force = false, replace = false } = {}) {
   S.desc = desc;
   S.focus = at && { key, at };
   showHash(hashOf(desc), changedView && !replace);
+  if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
-    if (narrow.matches) toggle('sidebar', false);
     // Picking in the view belongs to the view it started in
     S.farmPick = null;
     S.farmAfkBlocked = null;
@@ -2652,8 +2652,10 @@ function renderInspector() {
   if (SH.tab === 'shaders' && !readOnly) {
     h += renderShaders();
     if (h !== lastInspector) {
+      const closing = document.activeElement?.id === 'close-inspector';
       redraw(el, h);
       lastInspector = h;
+      if (closing) $('close-inspector').focus();
       el.scrollTop = scrollTop;
     }
     return;
@@ -4640,10 +4642,7 @@ $('nav').addEventListener('click', (e) => {
   if (e.target.closest('#open-file')) return openFile();
   const row = e.target.closest('[data-desc]');
   if (row && popKey(e)) return openInNewWindow(JSON.parse(row.dataset.desc));
-  if (row) {
-    open(JSON.parse(row.dataset.desc));
-    if (narrow.matches) toggle('sidebar', false);
-  }
+  if (row) open(JSON.parse(row.dataset.desc));
 });
 $('nav').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-desc]')) {
@@ -5506,7 +5505,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
-  if (narrow.matches && !S.pinPick && !S.farmPick && !$('app').classList.contains('no-inspector'))
+  if (narrow.matches && e.isPrimary && !S.pinPick && !S.farmPick && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
   const hit = voxelAt(e);
   if (S.pinPick) return pinBlock(hit);

@@ -2715,6 +2715,7 @@ details.more:not([open]) > summary {
     bottom: 0;
     z-index: 40;
     width: 288px;
+    min-height: 160px;
     box-shadow: var(--shadow);
   }
   .inspector {
@@ -2722,7 +2723,6 @@ details.more:not([open]) > summary {
     right: 8px;
     bottom: calc(8px + var(--toasts, 0px));
     width: min(320px, calc(100vw - 16px));
-    min-height: 160px;
     max-height: none;
   }
   .panel-close {
@@ -2760,8 +2760,12 @@ details.more:not([open]) > summary {
     background: color-mix(in srgb, var(--bg) 60%, transparent);
     animation: fade 0.12s ease;
   }
-  .toasts {
-    max-width: calc(100vw - 32px);
+  .toast {
+    max-width: min(380px, calc(100vw - 32px));
+    overflow-wrap: anywhere;
+  }
+  .layers {
+    bottom: calc(12px + var(--toasts, 0px));
   }
   .nav-head {
     gap: 8px;
@@ -2784,9 +2788,6 @@ details.more:not([open]) > summary {
   }
   .nav-cube {
     bottom: calc(8px + var(--toasts, 0px));
-  }
-  .layers {
-    bottom: calc(12px + var(--toasts, 0px));
   }
   .topbar {
     gap: 6px;
