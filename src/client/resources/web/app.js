@@ -3698,6 +3698,18 @@ function savePinDraft() {
   savePins(list);
 }
 
+/** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */
+function cancelPin() {
+  const k = S.pinDraft?.k ?? -1;
+  S.pinPick = false;
+  S.pinDraft = null;
+  canvas.style.cursor = '';
+  renderInspector();
+  $('inspector')
+    .querySelector(k >= 0 ? `[data-pin-edit="${k}"]` : '[data-pin-add]')
+    ?.focus();
+}
+
 /** The panel's buttons for the notes; true when `el` was one of them. */
 function pinClick(el) {
   const b = el.closest(
@@ -3717,10 +3729,10 @@ function pinClick(el) {
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) savePins(list.filter((_, j) => j !== k));
   else if ('pinSave' in b.dataset) savePinDraft();
+  else if ('pinCancel' in b.dataset) cancelPin();
   else {
-    S.pinPick = 'pinAdd' in b.dataset;
-    S.pinDraft = null;
-    canvas.style.cursor = S.pinPick ? 'crosshair' : '';
+    S.pinPick = true;
+    canvas.style.cursor = 'crosshair';
     renderInspector();
   }
   return true;
@@ -4890,10 +4902,9 @@ $('inspector').addEventListener('focusout', (e) => {
 });
 $('inspector').addEventListener('keydown', (e) => {
   if (e.target.id === 'pin-text' && e.key === 'Enter' && !e.isComposing) savePinDraft();
-  if (e.target.id === 'pin-text' && e.key === 'Escape') {
+  if (S.pinDraft && e.key === 'Escape' && e.target.closest('#pins')) {
     e.stopPropagation();
-    S.pinDraft = null;
-    renderInspector();
+    cancelPin();
   }
   if (e.key === 'Escape' && e.target.id === 'sh-search' && e.target.value) {
     e.stopPropagation();
@@ -6608,8 +6619,10 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
+  const swap = picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
-  palReturn?.focus?.();
+  swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
+  (swap || palReturn)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
 function runPalette(it, e) {
@@ -6647,9 +6660,6 @@ $('palette-input').addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     runPalette(palItems[palSel], e);
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    closePalette();
   }
 });
 $('palette-list').addEventListener('click', (e) => {
@@ -6934,20 +6944,22 @@ document.addEventListener('keydown', (e) => {
     toggle('sidebar');
     return;
   }
-  if (!$('palette').hidden) return;
+  if (!$('palette').hidden) {
+    if (k === 'Escape') {
+      e.preventDefault();
+      closePalette();
+    }
+    return;
+  }
   if (e.target.closest?.('input, textarea') && e.key !== 'Escape') return;
   if (mod || e.altKey) return;
   if (k === 'Escape') {
+    if (!$('server-menu').hidden) return closeServerMenu();
     if (e.target.id === 'mat-filter' || e.target.id === 'file-filter') {
       e.target.blur();
       return;
     }
-    if (S.pinPick) {
-      S.pinPick = false;
-      canvas.style.cursor = '';
-      renderInspector();
-      return;
-    }
+    if (S.pinPick) return cancelPin();
     if (S.farmPick) {
       S.farmPick = null;
       S.farmAfkBlocked = null;
