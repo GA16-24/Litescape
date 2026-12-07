@@ -397,6 +397,9 @@ button {
 .row-action.group-toggle {
   display: inline-flex;
 }
+.request + .group-toggle {
+  margin: 2px 0 8px;
+}
 .group-members {
   margin: 0 0 4px 17px;
   padding-left: 8px;
