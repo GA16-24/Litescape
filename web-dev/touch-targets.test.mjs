@@ -31,3 +31,12 @@ test('controls under 24×24 get a hit area on touch screens', () => {
 test('range sliders are at least 24px across on touch screens', () => {
   assert.match(touch, /input\[type="range"\]\s*\{[^}]*min-width:\s*24px[^}]*min-height:\s*24px/);
 });
+
+test('panels that become overlays on a narrow screen can be closed by touch', () => {
+  const [, width, narrow] = css.match(/@media \(max-width: (\d+)px\) \{((?:(?!\n\}).)*\.inspector \{.*?)\n\}/s);
+  assert.ok(read('app.js').includes(`matchMedia('(max-width: ${width}px)')`), 'app.js and style.css switch together');
+  assert.match(narrow, /\.panel-close \{\s*display: grid/);
+  for (const [id, file] of Object.entries({ 'close-sidebar': 'index.html', 'close-inspector': 'app.js' }))
+    assert.match(read(file), new RegExp(`class="icon-btn panel-close" id="${id}"`));
+  assert.match(narrow, /\.inspector \{\s*top: calc\(var\(--mac-bar, 52px\) \+/, 'the details button stays uncovered');
+});
