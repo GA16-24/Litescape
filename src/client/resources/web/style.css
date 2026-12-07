@@ -174,7 +174,7 @@ button {
   position: relative;
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
-  height: 100vh;
+  height: 100dvh; /* a phone browser's toolbar covers the end of 100vh */
   transition: grid-template-columns 0.18s ease;
 }
 .app.no-sidebar {
@@ -2203,7 +2203,17 @@ button.chip:hover {
   background: var(--raised);
   border-bottom: 1px solid var(--border);
 }
-.tabs button {
+.tabs [role="tablist"] {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+}
+.tabs.tabless,
+.panel-close,
+.scrim {
+  display: none; /* for overlay panels only */
+}
+.tabs [role="tab"] {
   flex: 1;
   height: 28px;
   padding: 0 10px;
@@ -2216,11 +2226,11 @@ button.chip:hover {
   justify-content: center;
   gap: 6px;
 }
-.tabs button:hover {
+.tabs [role="tab"]:hover {
   color: var(--text);
   background: var(--hover);
 }
-.tabs button[aria-selected="true"] {
+.tabs [role="tab"][aria-selected="true"] {
   color: var(--text);
   background: var(--active);
 }
@@ -2321,7 +2331,7 @@ button.chip:hover {
 .switch:focus-visible,
 .pack:focus-visible,
 .opt-link:focus-visible,
-.tabs button:focus-visible {
+.tabs [role="tab"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -2708,15 +2718,85 @@ details.more:not([open]) > summary {
     box-shadow: var(--shadow);
   }
   .inspector {
-    top: 8px;
+    top: 60px; /* under the top bar, whose details button closes it too */
     right: 8px;
-    bottom: 8px;
+    bottom: calc(8px + var(--toasts, 0px));
     width: min(320px, calc(100vw - 16px));
     max-height: none;
+  }
+  .panel-close {
+    display: grid;
+  }
+  .brand-name,
+  .tabless h3 {
+    flex: 1;
+  }
+  .tabs.tabless {
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+  }
+  .tabless h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .app:not(.no-sidebar) .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: color-mix(in srgb, var(--bg) 60%, transparent);
+    animation: fade 0.12s ease;
+  }
+  .toasts {
+    max-width: calc(100vw - 32px);
+  }
+  .nav-head {
+    gap: 8px;
+  }
+  .nav-head .link {
+    flex: none;
+  }
+  .inspector .btn-row {
+    flex-wrap: wrap;
   }
   .chips,
   .hint {
     display: none;
+  }
+}
+@media (max-width: 700px) {
+  /* a toast is as wide as the screen, so what it would cover moves up */
+  .sidebar {
+    bottom: var(--toasts, 0px);
+  }
+  .nav-cube {
+    bottom: calc(8px + var(--toasts, 0px));
+  }
+  .crumbs .muted:has(+ .sep),
+  .crumbs .sep {
+    display: none; /* the build's name needs the room */
+  }
+}
+/* a phone on its side */
+@media (max-height: 500px) {
+  .sidebar {
+    overflow-y: auto;
+  }
+  .brand {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--sidebar);
+  }
+  .nav {
+    flex: none;
+    overflow: visible;
+  }
+  .layers .order-card {
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

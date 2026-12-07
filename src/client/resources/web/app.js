@@ -324,6 +324,7 @@ function applyTheme() {
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
 
+const narrow = matchMedia('(max-width: 900px)'); // style.css makes the panels overlays here
 let needsRender = true;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
@@ -333,7 +334,7 @@ function resize() {
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
   const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
-  inset = innerWidth > 900 && w ? w + 24 : 0; // the card, its right margin and a gutter
+  inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
   renderer.setSize(r.width, r.height, false);
   frameCamera(r.width, r.height, inset);
@@ -717,6 +718,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   showHash(hashOf(desc), changedView && !replace);
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
+    if (narrow.matches) toggle('sidebar', false);
     // Picking in the view belongs to the view it started in
     S.farmPick = null;
     S.farmAfkBlocked = null;
@@ -2636,8 +2638,8 @@ function renderInspector() {
   // A phone and an exported page have no shader packs, so no tabs either.
   let h =
     readOnly || EXPORT
-      ? ''
-      : `<div class="tabs" role="tablist" aria-label="${t('Panel')}">${[
+      ? `<div class="tabs tabless"><h3>${t('Details')}</h3>`
+      : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
           ['details', t('Details')],
           ['shaders', t('Shaders')],
         ]
@@ -2646,6 +2648,7 @@ function renderInspector() {
               `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
           )
           .join('')}</div>`;
+  h += `<button type="button" class="icon-btn panel-close" id="close-inspector" aria-label="${t('Close')}">${ICON.x}</button></div>`;
   if (SH.tab === 'shaders' && !readOnly) {
     h += renderShaders();
     if (h !== lastInspector) {
@@ -2852,7 +2855,7 @@ function renderInspector() {
         .map((n) => `[data-tick="${CSS.escape(n)}"]`)
     : ['mat-hide', 'mat-items'].includes(document.activeElement?.id) && [`#${document.activeElement.id}`];
   const walkFocus =
-    /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle)$/.test(document.activeElement?.id) &&
+    /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle|close-inspector)$/.test(document.activeElement?.id) &&
     document.activeElement.id;
   if (h !== lastInspector) {
     redraw(el, h);
@@ -3657,6 +3660,7 @@ function pinBlock(hit) {
   canvas.style.cursor = '';
   S.pinDraft = { at, text: '', k: -1 };
   renderInspector();
+  toggle('inspector', true);
   $('pin-text')?.focus();
 }
 
@@ -3722,6 +3726,10 @@ function pinClick(el) {
     S.pinDraft = null;
     canvas.style.cursor = S.pinPick ? 'crosshair' : '';
     renderInspector();
+    if (S.pinPick && narrow.matches) {
+      toggle('inspector', false); // it covers the blocks to pick from; pinBlock() brings it back
+      toast(t('Click a block to pin the note to.'));
+    }
   }
   return true;
 }
@@ -4630,7 +4638,7 @@ $('nav').addEventListener('click', (e) => {
   if (row && popKey(e)) return openInNewWindow(JSON.parse(row.dataset.desc));
   if (row) {
     open(JSON.parse(row.dataset.desc));
-    if (innerWidth <= 900) toggle('sidebar', false);
+    if (narrow.matches) toggle('sidebar', false);
   }
 });
 $('nav').addEventListener('keydown', (e) => {
@@ -4653,6 +4661,7 @@ $('inspector').addEventListener('click', (e) => {
   const t = e.target;
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
+  if (t.closest('#close-inspector')) return toggle('inspector', false);
   if (pinClick(t)) return;
   if (shaderClick(t)) return;
   const filter = t.closest('[data-filter]')?.dataset.filter;
@@ -5172,6 +5181,7 @@ async function record(kind) {
     y: S.layerY,
     step: S.step,
   };
+  if (narrow.matches) for (const panel of ['sidebar', 'inspector']) toggle(panel, false); // they'd cover Cancel
   const me = { cancelled: false };
   take = me;
   const back = document.activeElement;
@@ -5431,15 +5441,32 @@ $('export-dialog').addEventListener('close', () => {
 
 function toggle(which, force) {
   const app = $('app');
-  const cls = which === 'sidebar' ? 'no-sidebar' : 'no-inspector';
-  const show = force ?? app.classList.contains(cls);
-  app.classList.toggle(cls, !show);
-  keepLayout(`litweb.${which}`, show ? '1' : '0');
-  $(which === 'sidebar' ? 'toggle-sidebar' : 'toggle-inspector').setAttribute('aria-pressed', String(show));
+  const show = force ?? app.classList.contains(`no-${which}`);
+  const btn = $(`toggle-${which}`);
+  const closes = !show && !app.classList.contains(`no-${which}`);
+  if (show && narrow.matches) toggle(which === 'sidebar' ? 'inspector' : 'sidebar', false); // they'd cover each other
+  app.classList.toggle(`no-${which}`, !show);
+  btn.setAttribute('aria-pressed', String(show));
+  if (!narrow.matches) keepLayout(`litweb.${which}`, show ? '1' : '0');
+  else if (closes) btn.focus();
+  else if (show && which === 'sidebar') $('close-sidebar').focus(); // it covers its button
   setTimeout(resize, 200);
 }
+/** Shows the panels this window last had. A narrow one starts with both closed, and that isn't kept for a wide one. */
+function restorePanels() {
+  for (const panel of ['sidebar', 'inspector']) {
+    let hide = narrow.matches;
+    try {
+      hide ||= sessionStorage.getItem(`litweb.${panel}`) === '0';
+    } catch {}
+    $('app').classList.toggle(`no-${panel}`, hide);
+    $(`toggle-${panel}`).setAttribute('aria-pressed', String(!hide));
+  }
+}
+narrow.addEventListener('change', restorePanels);
 
 $('toggle-sidebar').addEventListener('click', () => toggle('sidebar'));
+for (const id of ['close-sidebar', 'scrim']) $(id).addEventListener('click', () => toggle('sidebar', false));
 $('toggle-inspector').addEventListener('click', () => toggle('inspector'));
 $('act-refresh').addEventListener('click', () => S.desc && open(S.desc, { force: true }));
 $('act-fit').addEventListener('click', fit);
@@ -5471,6 +5498,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
+  if (narrow.matches && !S.pinPick && !S.farmPick && !$('app').classList.contains('no-inspector'))
+    return toggle('inspector', false);
   const hit = voxelAt(e);
   if (S.pinPick) return pinBlock(hit);
   if (entityAhead(hit)) return;
@@ -6956,6 +6985,10 @@ document.addEventListener('keydown', (e) => {
       renderInspector();
       return;
     }
+    if (narrow.matches && !e.defaultPrevented) {
+      const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));
+      if (panel) return toggle(panel, false);
+    }
     if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
@@ -7023,6 +7056,12 @@ function toast(title, body, opts = {}) {
   while ($('toasts').children.length > 3) $('toasts').firstElementChild.remove();
 }
 
+// Narrow layouts keep this much free under the toasts (style.css).
+new ResizeObserver(([e]) => {
+  const h = e.contentRect.height;
+  document.documentElement.style.setProperty('--toasts', `${h && h + 16}px`);
+}).observe($('toasts'));
+
 /** Copies an error toast's text. For 2 s the button's icon and a tooltip say whether that worked. */
 function copyToast(btn, text) {
   const show = (icon, label, state) => {
@@ -7086,10 +7125,6 @@ try {
   // A window's first load copies the last layout, so another window changing it later leaves this one's alone.
   for (const k of LAYOUT)
     if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, localStorage.getItem(k) ?? '');
-  // Set directly, not with toggle(): a narrow window hides its panels without making that the next window's default.
-  const hide = (panel) => sessionStorage.getItem(`litweb.${panel}`) === '0' || innerWidth <= 900;
-  $('app').classList.toggle('no-sidebar', hide('sidebar'));
-  $('app').classList.toggle('no-inspector', hide('inspector'));
   if (sessionStorage.getItem('litweb.tab') === 'shaders' && !EXPORT) SH.tab = 'shaders';
   // The server comes from the address if it names one (a reload, or a window opened from another), else the last pick.
   const q = new URLSearchParams(location.search);
@@ -7109,8 +7144,7 @@ translateDom();
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;
 });
-$('toggle-sidebar').setAttribute('aria-pressed', String(!$('app').classList.contains('no-sidebar')));
-$('toggle-inspector').setAttribute('aria-pressed', String(!$('app').classList.contains('no-inspector')));
+restorePanels();
 if (canPopOut) $('pal-new-window').hidden = false;
 // Another window or tab changed a setting they all share. The view, server and panels stay this window's own.
 addEventListener('storage', (e) => {
