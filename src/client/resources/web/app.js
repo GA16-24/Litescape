@@ -9,7 +9,7 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { containerItems, entityItems, pageTitle, pretty } from './names.js';
-import { claim, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
+import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
@@ -157,7 +157,7 @@ const S = {
   answering: new Map(), // shared id -> accepted | denied, until the polled state shows the server has it
   hidden: new Set(), // "server:sharedId" hidden in this browser, for servers from before share requests
   showHidden: false,
-  expanded: new Map(), // groupKey -> whether the player opened (true) or closed (false) that share group in the sidebar
+  expanded: new Map(), // groupKey -> whether the player opened (true) or closed (false) that share group in the sidebar; 'requests' likewise
   notes: new Map(), // shared id -> notes typed but not saved yet
   portals: new Map(), // shared id -> {list} or {err} from the server's portal check, or {busy}
   linkPick: '', // the schematic picked in Connected parts to connect next
@@ -2192,16 +2192,26 @@ function groupRowHtml(g) {
 function requestsNavHtml() {
   const pending = requests();
   if (!pending.length) return '';
-  let h = `<div class="nav-section"><div class="nav-head">${t('Share requests')}<span class="count">${pending.length}</span></div>`;
-  for (const s of pending)
-    h += `<div class="request">${rowHtml({
-      desc: { type: 'shared', id: s.id },
-      icon: ICON.shared,
-      title: s.name,
-      sub: `${esc(s.ownerName)} · ${dims(s.size)}`,
-      meta: accessBadge(s),
-    })}${answerButtons(s.id, 'sm')}</div>`;
-  return `${h}</div>`;
+  const h = `<div class="nav-section"><div class="nav-head">${t('Share requests')}<span class="count">${pending.length}</span></div>`;
+  const cards = pending.map(
+    (s) =>
+      `<div class="request">${rowHtml({
+        desc: { type: 'shared', id: s.id },
+        icon: ICON.shared,
+        title: s.name,
+        sub: `${esc(s.ownerName)} · ${dims(s.size)}`,
+        meta: accessBadge(s),
+      })}${answerButtons(s.id, 'sm')}</div>`,
+  );
+  if (cards.length > 4) {
+    const open = !!S.expanded.get('requests');
+    const rest = cards.splice(3);
+    cards.push(
+      `<button type="button" class="row-action group-toggle" data-expand="requests" aria-expanded="${open}">${ICON.chevron}${t('{n} more', { n: rest.length })}</button>`,
+    );
+    if (open) cards.push(...rest);
+  }
+  return `${h}${cards.join('')}</div>`;
 }
 const answerButtons = (id, size = '') =>
   readOnly
@@ -2219,12 +2229,18 @@ function announceRequests() {
       action: t('Review'),
       run: () => open({ type: 'shared', id: fresh[0].id }),
     });
-  else if (fresh.length)
-    toast(t('New share requests'), fresh.map((s) => s.name).join(', '), {
+  else if (fresh.length) {
+    let names = fresh
+      .slice(0, 2)
+      .map((s) => clip(s.name, 32))
+      .join(', ');
+    if (fresh.length > 2) names += ` · ${t('{n} more', { n: fresh.length - 2 })}`;
+    toast(t('New share requests'), names, {
       icon: ICON.shared,
       action: t('Review'),
       run: () => open({ type: 'shared', id: fresh[0].id }),
     });
+  }
 }
 
 const NOTIFY = 'Notification' in window;
