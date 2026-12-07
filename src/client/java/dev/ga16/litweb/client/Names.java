@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
@@ -23,15 +24,10 @@ final class Names {
 	/** Item, block, entity, biome and painting texture ids with their names in one of LANGS, or in English where it has none. Any thread. */
 	static JsonObject in(String lang) {
 		Map<String, String> text = new HashMap<>();
-		var resources = Minecraft.getInstance().getResourceManager();
-		for (String code : List.of(LANGS.getFirst(), lang))
-			for (String ns : resources.getNamespaces())
-				for (var file : resources.getResourceStack(Identifier.fromNamespaceAndPath(ns, "lang/" + code + ".json")))
-					try (InputStream in = file.open()) {
-						Language.loadFromJson(in, text::put);
-					} catch (IOException | RuntimeException e) {
-						LitWeb.LOG.debug("Skipped a broken {} language file in {}", code, ns, e);
-					}
+		read(LANGS.getFirst(), text);
+		// Music discs, like smithing templates, all have one name. By the English ones, since German calls both nether brick and nether bricks Netherziegel.
+		var byName = BuiltInRegistries.ITEM.stream().collect(Collectors.groupingBy(i -> text.getOrDefault(i.getDescriptionId(), i.getDescriptionId())));
+		if (!lang.equals(LANGS.getFirst())) read(lang, text);
 		JsonObject out = new JsonObject();
 		text.forEach((key, name) -> {
 			int dot = key.indexOf('.', key.indexOf('.') + 1); // biome.<namespace>.<path>, painting.<namespace>.<path>.title
@@ -48,8 +44,20 @@ final class Names {
 			add(out, id, text.getOrDefault(id.toLanguageKey("block"), text.get(b.getDescriptionId())));
 		}
 		// Last, since the ids are mostly for gathering: minecraft:wheat is Wheat, not Wheat Crops.
-		for (var i : BuiltInRegistries.ITEM) add(out, BuiltInRegistries.ITEM.getKey(i), text.get(i.getDescriptionId()));
+		// Those that share a name get none, so the page tells them apart by their ids.
+		for (var same : byName.values()) if (same.size() == 1) add(out, BuiltInRegistries.ITEM.getKey(same.getFirst()), text.get(same.getFirst().getDescriptionId()));
 		return out;
+	}
+
+	private static void read(String lang, Map<String, String> text) {
+		var resources = Minecraft.getInstance().getResourceManager();
+		for (String ns : resources.getNamespaces())
+			for (var file : resources.getResourceStack(Identifier.fromNamespaceAndPath(ns, "lang/" + lang + ".json")))
+				try (InputStream in = file.open()) {
+					Language.loadFromJson(in, text::put);
+				} catch (IOException | RuntimeException e) {
+					LitWeb.LOG.debug("Skipped a broken {} language file in {}", lang, ns, e);
+				}
 	}
 
 	private static void add(JsonObject out, Identifier id, @Nullable String name) {

@@ -142,7 +142,6 @@ final class Models {
 		out.add("tex", tex);
 		JsonObject rule = new JsonObject();
 		rule.addProperty("id", BuiltInRegistries.ENTITY_TYPE.getKey(spawn.type()).toString());
-		rule.addProperty("mob", spawn.type().getDescription().getString());
 		rule.addProperty("cells", spawn.cells());
 		rule.addProperty("light", spawn.light());
 		out.add("spawnRule", rule);

@@ -843,7 +843,6 @@ export default {
   'Your placement': 'Deine Platzierung',
   'Your placements': 'Deine Platzierungen',
   'Your views, the server picker and search.': 'Deine Ansichten, die Serverauswahl und die Suche.',
-  Zombie: 'Zombie',
   Zoom: 'Zoomen',
   'for {block}': 'statt {block}',
   'have {have}, need {need}': '{have} da, {need} fehlen',

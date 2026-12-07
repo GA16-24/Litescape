@@ -842,7 +842,6 @@ export default {
   'Your placement': 'Seu posicionamento',
   'Your placements': 'Seus posicionamentos',
   'Your views, the server picker and search.': 'Suas visualizações, o seletor de servidor e a pesquisa.',
-  Zombie: 'Zumbi',
   Zoom: 'Zoom',
   'for {block}': 'no lugar de {block}',
   'have {have}, need {need}': 'tenho {have}, faltam {need}',

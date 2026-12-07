@@ -830,7 +830,6 @@ export default {
   'Your placement': 'あなたの配置',
   'Your placements': 'あなたの配置',
   'Your views, the server picker and search.': 'ビュー、サーバーの選択、検索。',
-  Zombie: 'ゾンビ',
   Zoom: 'ズーム',
   'for {block}': '{block} の代わり',
   'have {have}, need {need}': '所持 {have}・不足 {need}',

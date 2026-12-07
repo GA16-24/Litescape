@@ -3235,7 +3235,7 @@ function spawnHtml(sh) {
 /** The view's mob and its light rule, which the game picks for the view's dimension, then how to fix the marks. */
 function spawnText(rule) {
   // Mods from before the rule judged every view for a zombie in the Overworld.
-  const { mob = t('Zombie'), light = 0 } = rule || {};
+  const { id = 'minecraft:zombie', light = 0 } = rule || {};
   const [when, fix] =
     light >= 15
       ? [t('Any light'), t('Cover them or dig them out.')]
@@ -3243,7 +3243,7 @@ function spawnText(rule) {
           light ? t('Block light {l} or less', { l: light }) : t('Block light 0'),
           t('Light them, cover them or dig them out.'),
         ];
-  return `<span><span class="text">${esc(mob)}</span> · ${t('{when}. {fix}', { when, fix })}</span>`;
+  return `<span><span class="text">${esc(nameOf(id))}</span> · ${t('{when}. {fix}', { when, fix })}</span>`;
 }
 
 /** Blocks in the build whose id matches `re`, as ["x,y,z", block id], found once per view. */
@@ -5737,7 +5737,7 @@ function itemsHtml(items) {
     .slice(0, MAX)
     .map(([, n, name, sprite, id]) => {
       const icon = itemIcon(sprite);
-      return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name || nameOf(id))}</div>`;
+      return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name || (id ? nameOf(id) : ''))}</div>`;
     })
     .join(
       '',

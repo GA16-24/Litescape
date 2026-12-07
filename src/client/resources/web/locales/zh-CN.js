@@ -806,7 +806,6 @@ export default {
   'Your placement': '你的放置',
   'Your placements': '你的放置',
   'Your views, the server picker and search.': '你的视图、服务器选择器和搜索。',
-  Zombie: '僵尸',
   Zoom: '缩放',
   'for {block}': '代替 {block}',
   'have {have}, need {need}': '已有 {have}，还需 {need}',

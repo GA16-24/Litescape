@@ -856,7 +856,6 @@ export default {
   'Your placement': 'Ваше размещение',
   'Your placements': 'Ваши размещения',
   'Your views, the server picker and search.': 'Ваши виды, выбор сервера и поиск.',
-  Zombie: 'Зомби',
   Zoom: 'Масштаб',
   'for {block}': 'вместо {block}',
   'have {have}, need {need}': 'есть {have}, нужно {need}',

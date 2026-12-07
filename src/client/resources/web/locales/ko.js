@@ -824,7 +824,6 @@ export default {
   'Your placement': '내 배치',
   'Your placements': '내 배치',
   'Your views, the server picker and search.': '보기, 서버 선택기, 검색.',
-  Zombie: '좀비',
   Zoom: '확대/축소',
   'for {block}': '{block} 대신',
   'have {have}, need {need}': '보유 {have}, 필요 {need}',
