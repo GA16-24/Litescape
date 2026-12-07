@@ -14,6 +14,7 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
+  namesOf,
   replacements,
   SCHEMATIC,
   schematicFiles,
@@ -233,6 +234,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (url.pathname === '/api/blocks') return json(blocksOf(t));
         const b = blockOf(t, q.get('n') ?? '');
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
+      }
+      case '/api/names': {
+        const names = namesOf(table(), q.get('lang'));
+        return names ? json(names) : json({ error: 'Unknown language' }, 404);
       }
       case '/api/file/save':
         return post ? saveReplaced(req, q) : json({ error: 'Use POST' }, 405);

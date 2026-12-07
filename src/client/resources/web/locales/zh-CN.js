@@ -666,6 +666,8 @@ export default {
     '你上次访问时下载的副本。只有在此服务器上时，建造进度才会实时更新。',
   'The farm test stopped: {error}': '农场测试已停止：{error}',
   'The file you opened is unchanged.': '你打开的文件没有改动。',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    '游戏中的方块和物品名称，包含 Litescape 支持的所有语言',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '显卡驱动重置了光影视图。请重新加载页面以再次使用光影。',
   "The marks don't show while a shader pack is on.": '开启光影包时不显示这些标记。',

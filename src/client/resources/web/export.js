@@ -3,7 +3,7 @@
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
 import { pretty } from './names.js';
-import { LANGS } from './translate.js';
+import { LANGS, MC_LOCALE } from './translate.js';
 
 export const WARN_BYTES = 10e6; // more than most chat apps and mail servers take
 export const MAX_BYTES = 100e6;
@@ -78,8 +78,9 @@ export function exportView(view, { name = '', coords = false } = {}) {
       contents[p.map((v, k) => v + at[k]).join(',')] = items.map(([slot, n, , sprite, id]) => [
         slot,
         n,
-        id ? pretty(id) : sprite ? pretty(sprite.slice(sprite.lastIndexOf('/') + 1)) : '',
+        id ? '' : sprite ? pretty(sprite.slice(sprite.lastIndexOf('/') + 1)) : '',
         sprite,
+        ...(id ? [id] : []),
       ]);
   }
   const out = {
@@ -271,13 +272,29 @@ export const fileSwaps = (swaps) =>
     .slice(0, 64)
     .map(([from, to]) => [from, to]);
 
+/** The names of every id the file mentions, in each of the viewer's languages: the reader may not speak the player's. */
+async function fileNames(parts, readNames) {
+  const ids = new Set([...JSON.stringify(parts).matchAll(/"([a-z0-9_.-]+:[a-z0-9_./-]+)"/g)].map((m) => m[1]));
+  const all = await Promise.all(
+    Object.entries(MC_LOCALE).map(async ([l, code]) => {
+      const names = (await readNames(code)) ?? {};
+      return [
+        l,
+        Object.fromEntries([...ids].flatMap((id) => (typeof names[id] === 'string' ? [[id, names[id]]] : []))),
+      ];
+    }),
+  );
+  return Object.fromEntries(all);
+}
+
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
- * has none. Returns { html, bytes, file, textures }.
+ * has none; readNames(code) the game's names in a language, { id: name }, or null. Returns { html, bytes, file, textures, named }.
  */
 export async function buildPage({
   read,
   readTex,
+  readNames = async () => null,
   view,
   name,
   notes = '',
@@ -301,14 +318,16 @@ export async function buildPage({
       if (png) tex[id] = b64encode(png);
     }),
   );
+  const kept = fileSwaps(swaps);
   const payload = {
     files,
     view: v,
+    names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept], readNames),
     state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
     pins: filePins(pins, v.size),
-    swaps: fileSwaps(swaps),
+    swaps: kept,
     coords,
   };
   const packed = b64encode(await gzip(JSON.stringify(payload)));
@@ -333,10 +352,11 @@ export async function buildPage({
     bytes: new TextEncoder().encode(page).length,
     file: fileName(name),
     textures: Object.keys(tex).length,
+    named: Object.values(payload.names).some((names) => Object.keys(names).length),
   };
 }
 
-/** buildPage() for the viewer, which reads its files and textures from the page's own server. */
+/** buildPage() for the viewer, which reads its files, textures and names from the page's own server. */
 const cache = new Map();
 export function exportFromViewer(view, opts) {
   const get = (url, as) => {
@@ -361,5 +381,6 @@ export function exportFromViewer(view, opts) {
       const buf = await get(`tex/${ns}/${path}`, 'arrayBuffer').catch(() => null);
       return buf && new Uint8Array(buf);
     },
+    readNames: (code) => get(`api/names?lang=${code}`, 'json').catch(() => null),
   });
 }

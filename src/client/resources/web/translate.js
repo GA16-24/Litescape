@@ -16,6 +16,20 @@ export const LANGS = {
   'zh-TW': '繁體中文',
 };
 
+/** Minecraft's codes for them, for its names of things and shader packs' lang files. */
+export const MC_LOCALE = {
+  en: 'en_us',
+  de: 'de_de',
+  es: 'es_es',
+  fr: 'fr_fr',
+  ja: 'ja_jp',
+  ko: 'ko_kr',
+  'pt-BR': 'pt_br',
+  ru: 'ru_ru',
+  'zh-CN': 'zh_cn',
+  'zh-TW': 'zh_tw',
+};
+
 /** A browser language tag ("fr-CA", "zh-Hant-HK") to the closest language we have, or null. */
 export function match(tag) {
   if (Object.hasOwn(LANGS, tag)) return tag;

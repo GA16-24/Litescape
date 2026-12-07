@@ -360,9 +360,9 @@ final class Lit {
 					JsonArray item = new JsonArray();
 					item.add(byteOf(tag, "Slot"));
 					item.add(stack.getCount());
-					item.add(stack.getHoverName().getString());
+					item.add(Names.own(stack));
 					item.add(Models.icon(stack));
-					// The hover name can be one a player typed; an exported web page names the item by its id instead.
+					// The name can be one a player typed; an exported web page names the item by its id instead.
 					item.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 					items.add(item);
 					String look = shown == null ? null : looks.item(stack, shown);

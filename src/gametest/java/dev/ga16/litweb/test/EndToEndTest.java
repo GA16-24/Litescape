@@ -267,7 +267,7 @@ public class EndToEndTest implements FabricClientGameTest {
 					&& String.valueOf(vp.getAsJsonObject("layers").get("47,-60,2")).equals("[[1,\"minecraft:entity/decorated_pot/angler_pottery_pattern\",-1],"
 						+ "[3,\"minecraft:entity/decorated_pot/heart_pottery_pattern\",-1]]")
 					&& block(vp, "minecraft:decorated_pot").getAsJsonArray("parts").size() == 4, "banner and pot layers: " + vp.get("layers"));
-				check(hopper.equals("[[0,18,\"Redstone Dust\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"Stick\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
+				check(hopper.equals("[[0,18,\"\",\"minecraft:item/redstone\",\"minecraft:redstone\"],[1,1,\"\",\"minecraft:item/stick\",\"minecraft:stick\"]]"), "hopper contents in the placement view: " + vp.get("contents"));
 				checkEntities(vp, false);
 				JsonArray before = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement)).getAsJsonArray("counts");
 				check(before.get(3).getAsInt() == 8 && before.get(7).getAsInt() == 0, "wrong blocks before accepting birch planks: " + before);
@@ -297,9 +297,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonObject held = st.getAsJsonObject("contents");
 				String shortRows = String.valueOf(held.get(String.valueOf(shortChest))), filterRows = String.valueOf(held.get(String.valueOf(filter)));
 				String dropperRows = String.valueOf(held.get(String.valueOf(dropper)));
-				check(held.size() == 3 && shortRows.startsWith("[[-1,10,\"Iron Ingot\"") && shortRows.endsWith("\"minecraft:iron_ingot\"]]")
-					&& filterRows.startsWith("[[0,1,\"Cobblestone\"") && filterRows.split("\\],\\[").length == 1
-					&& dropperRows.startsWith("[[0,1,\"AAA\"") && dropperRows.contains("],[0,-1,\"Stick\""), "what the containers lack: " + held);
+				check(held.size() == 3 && shortRows.startsWith("[[-1,10,\"\"") && shortRows.endsWith("\"minecraft:iron_ingot\"]]")
+					&& filterRows.startsWith("[[0,1,\"\"") && filterRows.contains("minecraft:cobblestone") && filterRows.split("\\],\\[").length == 1
+					&& dropperRows.startsWith("[[0,1,\"AAA\"") && dropperRows.contains("],[0,-1,\"\""), "what the containers lack: " + held);
 				JsonObject there = st.getAsJsonObject("placed");
 				check(String.valueOf(there.get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\"")
 					&& String.valueOf(there.get(String.valueOf(farm[4]))).equals("\"minecraft:redstone_lamp[lit=false]\""), "the card can say what is really there: " + placed);
@@ -333,7 +333,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(sv.get("terrainFrom").getAsInt() > 1, "surroundings palette follows the schematic's");
 				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
 					"the inventory never reaches the server's shared copy");
-				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("Redstone Dust"), "hopper contents travel with the share");
+				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("minecraft:redstone"), "hopper contents travel with the share");
 				checkEntities(sv, true);
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.
@@ -490,6 +490,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				// And checks them here, in the same order. Each leaves the world and the share as it found them.
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
+				Named.verify(views);
 				Pinned.verify(views);
 				PlacedItems.verify(views);
 				ReplacedFile.verify(views);
@@ -534,6 +535,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			check("distance=7,persistent=false,waterlogged=false".equals(leaf), "block table lists each block's default state: " + leaf);
 			String diamond = saved.has("items") ? saved.getAsJsonObject("items").get("minecraft:diamond").getAsString() : null;
 			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
+			JsonObject names = saved.has("names") ? saved.getAsJsonObject("names") : new JsonObject();
+			check(names.size() == 10 && names.getAsJsonObject("zh_cn").get("minecraft:cherry_stairs").getAsString().equals("樱花木楼梯"), "block table has the viewer's languages: " + names.keySet());
 			String kebab = saved.has("paintings") ? saved.getAsJsonObject("paintings").get("minecraft:kebab").toString() : null;
 			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab), "block table names painting art: " + kebab);
 			checkFrames(saved.getAsJsonObject("frames"));
@@ -711,7 +714,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		collectTextures(view);
 		saveTextures(ctx);
 		check(view.getAsJsonArray("size").toString().equals("[6,6,6]") && view.getAsJsonArray("entities").size() == 3, "sorter view: " + view.get("size") + " " + view.get("entities"));
-		check(String.valueOf(view.getAsJsonObject("contents").get("2,-58,27")).contains("[0,18,\"Iron Ingot\""), "filter hopper kept its items: " + view.get("contents"));
+		check(String.valueOf(view.getAsJsonObject("contents").get("2,-58,27")).contains("minecraft:iron_ingot"), "filter hopper kept its items: " + view.get("contents"));
 		// Only blocks whose removal changes no neighbor's state, so the status has missing blocks and nothing wrong.
 		for (String c : new String[] {"fill 1 -57 27 6 -56 27 air", "fill 1 -60 28 6 -60 28 air", "setblock 1 -60 27 air", "setblock 3 -60 27 air", "setblock 5 -60 27 air"})
 			s.runCommand(c);
@@ -1499,6 +1502,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean() && json(state.body).has("inv"), "a paired device reads the state, the owner's inventory too, marked as a phone");
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");

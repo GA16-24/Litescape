@@ -15,6 +15,7 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
+  namesOf,
   schematicFiles,
   viewOf,
 } from './farm.js';
@@ -41,6 +42,14 @@ test('a farm job refuses what the viewer could not have sent', () => {
   assert.throws(() => job('ticks=72000&feed=0,64,0,minecraft:Raw Iron'), /Unknown item/);
   assert.throws(() => job('ticks=72000&feed=0,64,minecraft:coal'), /Bad coordinates/);
   assert.throws(() => job('ticks=5'), /between/);
+});
+
+test("the block table's names, by language; one saved before it had them gives none", () => {
+  const de = { 'minecraft:stone': 'Stein' };
+  assert.equal(namesOf({ names: { de_de: de } }, 'de_de'), de);
+  assert.equal(namesOf({ names: { de_de: de } }, 'constructor'), null);
+  assert.equal(namesOf({}, 'de_de'), null);
+  assert.equal(namesOf(null, 'de_de'), null); // the game hasn't run yet
 });
 
 test("blocks from an older Minecraft draw in their closest state; only blocks the table doesn't have are listed", () => {

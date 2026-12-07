@@ -1,4 +1,4 @@
-// Readable names made from ids: blocks, items, biomes and dimensions, and the items a schematic's entities need.
+// Readable names of blocks, items, biomes and entities, and the items a schematic's entities need.
 
 /** "minecraft:oak_log" -> "Oak Log". Empty words ("mod:pipe_", "mod:a__b") are skipped, since ids may have them. */
 export const pretty = (n) =>
@@ -8,6 +8,20 @@ export const pretty = (n) =>
     .filter(Boolean)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(' ') || n;
+
+let names = new Map();
+
+/** Takes the game's names in the reader's language, { id: name }, for nameOf. */
+export const useNames = (byId) => {
+  names = new Map(Object.entries(byId));
+};
+
+/** The game's name for an id, or one made from the id without it. */
+export const nameOf = (id) => names.get(id) ?? pretty(id);
+
+/** Whether lower-case text `q` is in an id's name or in the id itself, so the English words find it in any language. */
+export const matches = (id, q) =>
+  [nameOf(id), pretty(id), id.slice(id.indexOf(':') + 1)].some((s) => s.toLowerCase().includes(q));
 
 /** The tab and window title: "(2) Main base · Litescape" with two share requests waiting, "Litescape" with no view open. */
 export const pageTitle = (name, waiting) => `${waiting ? `(${waiting}) ` : ''}${name ? `${name} · ` : ''}Litescape`;
@@ -28,15 +42,15 @@ export function entityItems(entities = []) {
   return [...n].sort((a, b) => b[1] - a[1]);
 }
 
-/** What a view's containers hold, most first, as [[id, count, icon sprite, name], ...]. An exported page's items have no
- * id, only a name made from it, so those count by name. */
+/** What a view's containers hold, most first, as [[id, count, icon sprite, name], ...]. Items without
+ * an id, in pages exported with an older mod, count by name. */
 export function containerItems(contents = {}) {
   const n = new Map();
   for (const items of Object.values(contents))
     for (const [, k, name, sprite, id] of items) {
       const key = id || name;
       const was = n.get(key);
-      n.set(key, [key, (was?.[1] || 0) + k, was?.[2] || sprite, id ? pretty(id) : name]);
+      n.set(key, [key, (was?.[1] || 0) + k, was?.[2] || sprite, id ? nameOf(id) : name]);
     }
   return [...n.values()].sort((a, b) => b[1] - a[1]);
 }

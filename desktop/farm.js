@@ -182,6 +182,9 @@ export function blockOf(table, n) {
   return { states, def: table.defaults[n], tex };
 }
 
+/** The viewer's /api/names: the game's names in one of its languages, or null when the table doesn't have them. */
+export const namesOf = (table, lang) => (Object.hasOwn(table?.names ?? {}, lang) ? table.names[lang] : null);
+
 /**
  * The swaps the viewer sends to save a file, [[palette index in viewOf's answer, block id, properties], ...], as
  * replaceBlocks (replace.js) takes them; null when one isn't a block state the table has.

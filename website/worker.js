@@ -175,6 +175,8 @@ export default {
         return json({ portals: [] }); // the demo cottage has no Nether half to link portals to
       case 'players':
         return json({ players: [] }); // nobody else is in the demo's builds
+      case 'names':
+        return json({}); // no game to read them from, so the viewer makes English ones
       case 'changes':
         return json({ error: 'No earlier copy of this build' }, 404); // a demo visitor never opened an earlier one
       case 'where':

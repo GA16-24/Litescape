@@ -42,7 +42,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
@@ -159,6 +158,11 @@ final class WebServer {
 					case "/api/changes" -> json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
+					case "/api/names" -> {
+						String lang = q.getOrDefault("lang", "");
+						if (!Names.LANGS.contains(lang)) throw new HttpError(404, "Unknown language");
+						json(ex, 200, Names.in(lang));
+					}
 					case "/api/block" -> {
 						var b = blockOf(q.getOrDefault("n", ""));
 						var recipes = askRecipes(Set.of(BuiltInRegistries.ITEM.getKey(b.asItem()).toString()));
@@ -434,7 +438,7 @@ final class WebServer {
 		return o;
 	}
 
-	/** Names of the biomes in a box, most of the box first, from the player's loaded chunks. Client thread. */
+	/** Ids of the biomes in a box, most of the box first, from the player's loaded chunks. Client thread. */
 	private static JsonArray biomes(ClientLevel level, int x0, int y0, int z0, int sx, int sy, int sz) {
 		Map<ResourceKey<Biome>, Integer> n = new HashMap<>();
 		// Biomes are stored per 4×4×4 cell, so read one per cell.
@@ -445,7 +449,7 @@ final class WebServer {
 			}
 		JsonArray out = new JsonArray();
 		n.entrySet().stream().sorted(Map.Entry.<ResourceKey<Biome>, Integer>comparingByValue().reversed())
-			.forEach(e -> out.add(Component.translatable(e.getKey().identifier().toLanguageKey("biome")).getString()));
+			.forEach(e -> out.add(e.getKey().identifier().toString()));
 		return out;
 	}
 
@@ -660,7 +664,7 @@ final class WebServer {
 		return out;
 	}
 
-	/** Contents.json's differences with each item as the page shows it: [slot, missing, name, icon, id], or [slot, ±1] for a crafter's lock. */
+	/** Contents.json's differences with each item as the page shows it: [slot, missing, own name, icon, id], or [slot, ±1] for a crafter's lock. */
 	private static JsonObject forPage(JsonObject c) {
 		if (mc.level == null) return new JsonObject();
 		var ops = mc.level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
@@ -677,7 +681,7 @@ final class WebServer {
 				row.add(a.get(1));
 				if (!a.get(2).isJsonNull()) {
 					ItemStack item = ItemStack.CODEC.parse(ops, a.get(2)).result().orElse(ItemStack.EMPTY);
-					row.add(item.isEmpty() ? "?" : item.getHoverName().getString());
+					row.add(item.isEmpty() ? "?" : Names.own(item));
 					row.add(item.isEmpty() ? "" : Models.icon(item));
 					row.add(item.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(item.getItem()).toString());
 				}

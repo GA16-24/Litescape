@@ -42,14 +42,14 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How every block looks, for the desktop app while Minecraft is closed: ~/.litescape/blocks/&lt;version&gt;/states.json.gz has
- * "states", "defaults", item "items" icons and "looks", "paintings" and "frames"; tex/ the textures; entities.json.gz entity looks.
+ * "states", "defaults", item "items" icons and "looks", "paintings", "frames" and "names"; tex/ the textures; entities.json.gz entity looks.
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	/** Block states turned into models per tick, so the title screen doesn't stall. */
 	private static final int PER_TICK = 2000;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 11;
+	private static final int FORMAT = 12;
 
 	private static String saved = "", entitiesSaved = "";
 	private static volatile boolean writing;
@@ -234,6 +234,9 @@ final class BlockTable {
 		try {
 			delete(tmp);
 			Files.createDirectories(tmp);
+			JsonObject names = new JsonObject();
+			for (String lang : Names.LANGS) names.add(lang, Names.in(lang));
+			table.add("names", names);
 			try (Writer w = new java.io.OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(tmp.resolve("states.json.gz"))), StandardCharsets.UTF_8)) {
 				w.write(table.toString());
 			}

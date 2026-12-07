@@ -693,6 +693,8 @@ export default {
     'Die Kopie von deinem letzten Besuch. Der Baufortschritt ist nur live, solange du auf diesem Server bist.',
   'The farm test stopped: {error}': 'Der Farmtest wurde gestoppt: {error}',
   'The file you opened is unchanged.': 'Die geöffnete Datei bleibt unverändert.',
+  "The game's names for its blocks and items, in all of Litescape's languages":
+    'Die Namen seiner Blöcke und Gegenstände aus dem Spiel, in allen Sprachen von Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Der Grafiktreiber hat die Shader-Ansicht zurückgesetzt. Lade die Seite neu, um Shader wieder zu nutzen.',
   "The marks don't show while a shader pack is on.":

@@ -8,7 +8,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
-import { containerItems, entityItems, pageTitle, pretty } from './names.js';
+import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
@@ -25,6 +25,7 @@ holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
+if (EXPORT) useNames(EXPORT.names[lang]);
 // An exported page starts workers from its packed copies of the files.
 const newWorker = (file, opts) => (EXPORT ? EXPORT.worker(file) : new Worker(file, opts));
 
@@ -706,6 +707,15 @@ function viewUrl(desc) {
   return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
 }
 
+let namesLoad = null;
+/** The game's names in the reader's language, once. Without them (an older mod's block table, the website) ids make English ones. */
+const loadNames = () => {
+  namesLoad ??= api(`api/names?lang=${MC_LOCALE[lang]}`).then(useNames, () => {
+    namesLoad = null; // ask again with the next view
+  });
+  return namesLoad;
+};
+
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
@@ -749,7 +759,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   const big = S.data && !changedView;
   showOverlay(loadingHtml(desc), big);
   try {
-    const data = await api(viewUrl(desc));
+    const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
     if (S.loadingKey !== token) return;
     data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
@@ -818,14 +828,14 @@ function prepare(data, atlas, refit) {
     const [ids, list] = e.t ? [tmids, data.tmats] : [mids, data.mats];
     if (!ids.has(e.n)) {
       ids.set(e.n, list.length);
-      list.push({ n: e.n, item: e.i || e.n, name: pretty(e.n), pal: [], icon: null });
+      list.push({ n: e.n, item: e.i || e.n, name: nameOf(e.n), pal: [], icon: null });
     }
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
-    name: pretty(id),
+    name: nameOf(id),
     total,
     sprite: data.icons?.[id],
   }));
@@ -1202,7 +1212,7 @@ function walkSay(i) {
   return [
     t('Problem {n} of {total}', { n: seek(list, i) + 1, total: list.length }),
     STATUS[S.status[i]].label,
-    t('Should be {block}', { block: pretty(e.n) }),
+    t('Should be {block}', { block: nameOf(e.n) }),
     S.status[i] !== 3 && propsText(e),
     S.status[i] === 8 && contentsLines(innerAt(S.contents, i) || [], t).join(', '),
     S.walk.join(', '),
@@ -1239,14 +1249,14 @@ function walkHtml() {
             ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
             : ''
       }<button type="button" class="icon-btn sm walk-close" aria-label="${t('Close problem')}" data-tip="${t('Close problem')}" data-key="Esc">${ICON.x}</button></div>
-      <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(pretty(e.n))}</b>` })}</span></div>
+      <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(nameOf(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
-      ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(pretty(placed)) })}</div>` : ''}
+      ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(nameOf(placed)) })}</div>` : ''}
       ${contentsHtml(i, st)}
       <div class="walk-at num">${S.walk.join(', ')}</div>
       ${
         st === 3 && placed && subs?.manage && !S.swaps.has(keyOf(S.desc))
-          ? `<button type="button" class="btn" data-accept="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(pretty(placed)), block: esc(pretty(e.n)) })}</button>`
+          ? `<button type="button" class="btn" data-accept="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(nameOf(placed)), block: esc(nameOf(e.n)) })}</button>`
           : ''
       }
     </div>`;
@@ -1307,8 +1317,8 @@ function substitutesHtml() {
   if (!pairs.length) return '';
   let h = `<section class="panel" id="substitutes"><div class="panel-head"><h3>${t('Accepted substitutes')}</h3><span class="row-meta num">${fmt.format(S.counts?.[7] || 0)}</span></div>`;
   for (const [want, use] of pairs)
-    h += `<div class="row"><span class="row-main"><span class="row-title">${esc(pretty(use))}</span><span class="row-sub">${t('for {block}', { block: esc(pretty(want)) })}</span></span>
-      ${s.manage ? `<button type="button" class="row-action" data-unsubstitute="${esc(use)}" data-for="${esc(want)}" data-tip="${t('Stop accepting')}" aria-label="${t('Stop accepting {placed} for {block}', { placed: esc(pretty(use)), block: esc(pretty(want)) })}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.x}</button>` : ''}</div>`;
+    h += `<div class="row"><span class="row-main"><span class="row-title">${esc(nameOf(use))}</span><span class="row-sub">${t('for {block}', { block: esc(nameOf(want)) })}</span></span>
+      ${s.manage ? `<button type="button" class="row-action" data-unsubstitute="${esc(use)}" data-for="${esc(want)}" data-tip="${t('Stop accepting')}" aria-label="${t('Stop accepting {placed} for {block}', { placed: esc(nameOf(use)), block: esc(nameOf(want)) })}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.x}</button>` : ''}</div>`;
   return `${h}<p class="updated" style="margin:0 0 12px">${t(S.desc.type === 'shared' ? 'Count as built for everyone who sees this share. Redstone parts are always checked exactly.' : 'Count as built in this placement. Redstone parts are always checked exactly.')}</p></section>`;
 }
 
@@ -1408,7 +1418,7 @@ function swapsHtml() {
     const m = S.data.mats.find((m) => m.n === n);
     return m ? `<img class="pick-icon" alt="" src="${matIcon(m)}">` : '';
   };
-  const title = (from, to) => t('{from} → {to}', { from: esc(pretty(from)), to: esc(pretty(to)) });
+  const title = (from, to) => t('{from} → {to}', { from: esc(nameOf(from)), to: esc(nameOf(to)) });
   if (EXPORT)
     return EXPORT.swaps?.length
       ? `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3></div>
@@ -1445,7 +1455,7 @@ function swapsHtml() {
     ${list
       .map(
         (w, k) =>
-          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(pretty(w.from)), to: esc(pretty(w.to)) })}">${ICON.x}</button></div>`,
+          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(nameOf(w.from)), to: esc(nameOf(w.to)) })}">${ICON.x}</button></div>`,
       )
       .join('')}${progress}${save}</section>`;
 }
@@ -1519,8 +1529,8 @@ function swapItems(q) {
   const items = [];
   for (const [n, icon, k, be] of rows) {
     if (n === from) continue;
-    const title = pretty(n);
-    const hit = q ? Math.max(score(q, title.toLowerCase()), score(q, n)) : 1;
+    const title = nameOf(n);
+    const hit = q ? Math.max(...[title, pretty(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
@@ -1539,7 +1549,7 @@ function swapItems(q) {
   const order = (x) => group.indexOf(x.group);
   items.sort((x, y) => (q ? y.hit - x.hit : 0) || order(x) - order(y) || x.title.localeCompare(y.title, lang));
   // while typing, the best matches lead whichever group they're in
-  if (q) for (const it of items) it.group = t('Replace {block} with', { block: esc(pretty(from)) });
+  if (q) for (const it of items) it.group = t('Replace {block} with', { block: esc(nameOf(from)) });
   return items.slice(0, 200);
 }
 
@@ -2757,7 +2767,7 @@ function renderInspector() {
   else if (dim === 'minecraft:the_nether')
     facts.push([t('In the Overworld'), [origin[0] * 8, origin[1], origin[2] * 8].join(', ')]);
   // Farms that need a biome (witch huts, drowned, slimes in swamps) are checked against these.
-  if (data.biomes?.length) facts.push([t('Biomes'), data.biomes.join(', ')]);
+  if (data.biomes?.length) facts.push([t('Biomes'), data.biomes.map(nameOf).join(', ')]);
   if (d.type === 'selection') {
     facts.push([t('Source'), t(data.source === 'server' ? 'Server' : 'Your loaded chunks')]);
     if (data.notLoaded) facts.push([t('Not loaded'), t('{n} blocks', { n: data.notLoaded })]);
@@ -2770,7 +2780,7 @@ function renderInspector() {
     facts.push([t('Dimension'), dimName(sh.dim)]);
     facts.push([t('Shared'), new Date(sh.updated).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })]);
   } else if (!a.app) facts.push([t('Dimension'), dimName(a.dim)]); // selections and placements are in the player's
-  if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(pretty).join(', ')]);
+  if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(nameOf).join(', ')]);
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
   if (pl && !readOnly) {
@@ -2812,7 +2822,7 @@ function renderInspector() {
     m.got = ticks.has(m.n) || m.need === 0;
   }
   const mats = data.mats
-    .filter((m) => m.total && (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
+    .filter((m) => m.total && (!q || matches(m.n, q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || (S.status ? y.left - x.left : 0) || y.total - x.total);
   const extra = S.hideItems ? [] : [...data.emats, ...data.cmats];
   for (const m of extra) {
@@ -2822,7 +2832,7 @@ function renderInspector() {
     m.got = ticks.has(m.id) || m.need === 0;
   }
   const emats = extra
-    .filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!S.hideGot || !m.got))
+    .filter((m) => (!q || matches(m.id, q)) && (!S.hideGot || !m.got))
     .sort((x, y) => x.got - y.got || !!x.box - !!y.box || y.total - x.total);
   // Build progress doesn't match entities in the world, and the containers' rows count what to gather, so neither says how many are placed.
   const esub = t(S.status ? 'Entity item, not checked' : 'Entity item');
@@ -3402,7 +3412,7 @@ function farmHtml(d, data) {
     );
     const flipped = farmPicked(data, farmTriggers, S.farmFlip);
     flipped.forEach(([at, n], i) => {
-      h += row('flip', at, i + 1, pretty(n), remove(`data-farm-flip="${at}"`, `${pretty(n)} ${i + 1}`));
+      h += row('flip', at, i + 1, nameOf(n), remove(`data-farm-flip="${at}"`, `${nameOf(n)} ${i + 1}`));
     });
     if (!flipped.length && S.farmPick !== 'flip') h += none(t('None, so the farm runs as built.'));
   }
@@ -3419,16 +3429,16 @@ function farmHtml(d, data) {
     const fed = farmPicked(data, farmContainers, S.farmFeed);
     if (!fed.length && S.farmPick !== 'feed') h += none(t('None, so every container starts empty.'));
     fed.forEach(([at, n], i) => {
-      const name = `${pretty(n)} ${i + 1}`;
+      const name = `${nameOf(n)} ${i + 1}`;
       const items = FEED_ITEMS.map(
         (it) =>
-          `<option value="minecraft:${it}" ${S.farmFeed.get(at) === `minecraft:${it}` ? 'selected' : ''}>${esc(pretty(it))}</option>`,
+          `<option value="minecraft:${it}" ${S.farmFeed.get(at) === `minecraft:${it}` ? 'selected' : ''}>${esc(nameOf(`minecraft:${it}`))}</option>`,
       ).join('');
       h += row(
         'feed',
         at,
         i + 1,
-        pretty(n),
+        nameOf(n),
         `<select class="opt-select" data-farm-feed="${at}" aria-label="${esc(t('Keep {name} full of', { name }))}" ${off}>${items}</select>${remove(`data-farm-unfeed="${at}"`, name)}`,
       );
     });
@@ -3454,7 +3464,7 @@ function farmHtml(d, data) {
     ]
       .map(
         (b) =>
-          `<option value="minecraft:${b}" ${S.farmBiome === `minecraft:${b}` ? 'selected' : ''}>${esc(pretty(b))}</option>`,
+          `<option value="minecraft:${b}" ${S.farmBiome === `minecraft:${b}` ? 'selected' : ''}>${esc(nameOf(`minecraft:${b}`))}</option>`,
       )
       .join('')}</select></div>`;
   if (!f.eula && !S.farm.eula)
@@ -3493,12 +3503,16 @@ function farmHtml(d, data) {
   // What this run was fed, from the server, so changing the rows afterwards doesn't change the results
   if (f.fed?.length)
     h += note(
-      esc(t("{items} go into the farm, so they aren't counted.", { items: new Intl.ListFormat(lang).format(f.fed) })),
+      esc(
+        t("{items} go into the farm, so they aren't counted.", {
+          items: new Intl.ListFormat(lang).format(f.fed.map(nameOf)),
+        }),
+      ),
     );
   h += `<div class="mats" style="margin-bottom:12px">${f.items
-    .map(([id, name, n]) => {
+    .map(([id, , n]) => {
       const on = S.farmTargets.has(id);
-      return `<button type="button" class="mat" data-farm-item="${esc(id)}" aria-pressed="${on}"><span>${on ? ICON.check : ''}</span><span class="m-name">${esc(name)}<span class="m-sub num">${fmt.format(n)}</span></span><span class="m-count">${t('<b class="num">{n}</b> an hour', { n: rate(n) })}</span></button>`;
+      return `<button type="button" class="mat" data-farm-item="${esc(id)}" aria-pressed="${on}"><span>${on ? ICON.check : ''}</span><span class="m-name">${esc(nameOf(id))}<span class="m-sub num">${fmt.format(n)}</span></span><span class="m-count">${t('<b class="num">{n}</b> an hour', { n: rate(n) })}</span></button>`;
     })
     .join('')}</div>`;
 
@@ -3808,7 +3822,7 @@ const CHANGE_KINDS = [
 const changeKind = (x, k) => (!x.was[k] ? 0 : !x.now[k] ? 1 : 2);
 /** "minecraft:oak_stairs[facing=east]" as its name and its properties, the way the walk shows a block. */
 const stateParts = (s) => [
-  pretty(s.split('[')[0]),
+  nameOf(s.split('[')[0]),
   s.includes('[') ? propsText({ p: s.slice(s.indexOf('[') + 1, -1) }) : '',
 ];
 
@@ -3925,9 +3939,11 @@ function changesHtml() {
       : p(t('No blocks changed.'));
     if (total && !x.at) h += p(t('Too many changes to outline one by one.'));
   }
-  const mats = Object.entries(x.materials).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]));
+  const mats = Object.entries(x.materials).sort(
+    (a, b) => Math.abs(b[1]) - Math.abs(a[1]) || nameOf(a[0]).localeCompare(nameOf(b[0]), lang),
+  );
   if (mats.length)
-    h += `<h4 class="change-head">${t('Materials')}</h4><dl class="facts">${mats.map(([id, n]) => `<dt>${esc(pretty(id))}</dt><dd>${n > 0 ? '+' : '−'}${fmt.format(Math.abs(n))}</dd>`).join('')}</dl>`;
+    h += `<h4 class="change-head">${t('Materials')}</h4><dl class="facts">${mats.map(([id, n]) => `<dt>${esc(nameOf(id))}</dt><dd>${n > 0 ? '+' : '−'}${fmt.format(Math.abs(n))}</dd>`).join('')}</dl>`;
   if (x.at?.length) {
     const lines = c.k >= 0 ? changeText(c.k) : null;
     const kind = lines && CHANGE_KINDS[changeKind(x, c.k)];
@@ -4038,9 +4054,9 @@ function renderFarmMarks() {
   if (S.farmAfk) mark(S.farmAfk, 0.6, 1.8, 'afk', esc(t('AFK spot'))); // a player's size
   if (S.farmAfkBlocked) mark(S.farmAfkBlocked.at, 1.04, 1.04, 'blocked', esc(S.farmAfkBlocked.block));
   for (const [i, [at, n]] of farmPicked(d, farmTriggers, S.farmFlip).entries())
-    mark(at, 1.04, 1.04, 'flip', num(i + 1, pretty(n), at));
+    mark(at, 1.04, 1.04, 'flip', num(i + 1, nameOf(n), at));
   for (const [i, [at]] of farmPicked(d, farmContainers, S.farmFeed).entries())
-    mark(at, 1.04, 1.04, 'feed', num(i + 1, pretty(S.farmFeed.get(at)), at));
+    mark(at, 1.04, 1.04, 'feed', num(i + 1, nameOf(S.farmFeed.get(at)), at));
   if (S.farmPick === 'flip') candidates(farmTriggers(d), S.farmFlip);
   if (S.farmPick === 'feed') candidates(farmContainers(d), S.farmFeed);
 }
@@ -4051,7 +4067,7 @@ function farmClick(hit) {
   const d = S.data;
   const at = [d.origin[0] + hit.x, d.origin[1] + hit.y, d.origin[2] + hit.z];
   const block = blockAtWorld(d, at);
-  const clicked = pretty(block.n);
+  const clicked = nameOf(block.n);
   const refuse = t("{block} can't be picked here.", { block: clicked });
   S.farmRefused = '';
   if (S.farmPick === 'afk') {
@@ -4065,7 +4081,7 @@ function farmClick(hit) {
       return true;
     }
     const blocked = [feet, [at[0], at[1] + 2, at[2]]].find((p) => blockAtWorld(d, p)?.collides);
-    S.farmAfkBlocked = blocked && { block: pretty(blockAtWorld(d, blocked).n), at: blocked.join(',') };
+    S.farmAfkBlocked = blocked && { block: nameOf(blockAtWorld(d, blocked).n), at: blocked.join(',') };
     if (!blocked) {
       S.farmAfk = feet.join(',');
       S.farmAfkOn = clicked;
@@ -4357,11 +4373,11 @@ function rawCounts(data) {
   }
   for (const m of S.hideItems ? [] : data.emats) need.set(m.id, (need.get(m.id) || 0) + m.total); // progress doesn't track entities
   const { raw, left } = rawMaterials(need, rec.items);
-  const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || nameOf(a[0]).localeCompare(nameOf(b[0]), lang));
   const r = { raw: sorted(raw), left: sorted(left) };
   r.note = r.left.length
     ? t('Each craft is rounded up. Left over: {items}', {
-        items: r.left.map(([id, n]) => `${fmt.format(n)} ${pretty(id)}`).join(', '),
+        items: r.left.map(([id, n]) => `${fmt.format(n)} ${nameOf(id)}`).join(', '),
       })
     : '';
   return r;
@@ -4371,7 +4387,7 @@ function rawHtml(data, q) {
   const r = rawCounts(data);
   if (!r)
     return `<section class="panel">${matHeadHtml(null)}<div class="mats-more">${t('Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.')}</div></section>`;
-  const rows = r.raw.filter(([id]) => !q || pretty(id).toLowerCase().includes(q));
+  const rows = r.raw.filter(([id]) => !q || matches(id, q));
   const icon = (id) => {
     const m = data.mats.find((m) => m.n === id);
     const src = m ? matIcon(m) : itemIcon(data.recipes.items[id]?.i);
@@ -4380,7 +4396,7 @@ function rawHtml(data, q) {
   return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
     .map(
       ([id, n]) =>
-        `<div class="mat">${icon(id)}<span class="m-name">${esc(pretty(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
+        `<div class="mat">${icon(id)}<span class="m-name">${esc(nameOf(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
     )
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
     S.status
@@ -5127,7 +5143,7 @@ function copyMaterials() {
     )
     .concat((S.hideItems ? [] : d.cmats).map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
-  if (r) rows = r.raw.map(([id, n]) => `${pretty(id)}\t${n}\t${stacks(n)}`);
+  if (r) rows = r.raw.map(([id, n]) => `${nameOf(id)}\t${n}\t${stacks(n)}`);
   navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
@@ -5436,10 +5452,11 @@ function renderExport() {
       <li>${ICON.check}<span>${t('The blocks of {name}, its materials and what its containers hold', { name: `<b>${esc(name)}</b>` })}</span></li>
       ${
         EXP.swaps.length
-          ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: pretty(from), to: pretty(to) })))) })}</span></li>`
+          ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`
           : ''
       }
       <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
     ${switches ? `<div class="set-card">${switches}</div>` : ''}
@@ -5644,7 +5661,7 @@ function pick() {
   const card = $('hover');
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
-  card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(pretty(e.n))}</div>
+  card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
     ${props && !S.farmPick ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.farmPick ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
@@ -5670,8 +5687,11 @@ function placedHtml(st, placed) {
   if (!placed || (st !== 1 && st !== 3 && st !== 7 && st !== 8)) return '';
   const [n, p] = placed.split('[');
   const props = p ? `  ${propsText({ p: p.slice(0, -1) })}` : '';
-  return `<div class="hc-sub">${t('Placed: {block}', { block: esc(pretty(n) + props) })}</div>`;
+  return `<div class="hc-sub">${t('Placed: {block}', { block: esc(nameOf(n) + props) })}</div>`;
 }
+
+/** A painting's title, or a name made from its texture id without it. */
+const artName = (id) => (nameOf(id) === pretty(id) ? pretty(id.slice(id.lastIndexOf('/') + 1)) : nameOf(id));
 
 /** Hover for an entity: its kind, a painting's art, where it is and what it holds. */
 function showEntity(e) {
@@ -5683,9 +5703,9 @@ function showEntity(e) {
   S.hover = null;
   needsRender = true;
   const card = $('hover');
-  const items = (e.items || []).map(([id, n]) => [0, n, pretty(id), d.icons?.[id]]);
-  card.innerHTML = `<div class="hc-title">${icon ? `<img alt="" src="${icon}" width="16" height="16" style="image-rendering:pixelated">` : ''}${esc(pretty(e.id))}</div>
-    ${typeof e.art?.[0] === 'string' ? `<div class="hc-sub">${esc(pretty(e.art[0].slice(e.art[0].lastIndexOf('/') + 1)))}</div>` : ''}
+  const items = (e.items || []).map(([id, n]) => [0, n, '', d.icons?.[id], id]);
+  card.innerHTML = `<div class="hc-title">${icon ? `<img alt="" src="${icon}" width="16" height="16" style="image-rendering:pixelated">` : ''}${esc(nameOf(e.id))}</div>
+    ${typeof e.art?.[0] === 'string' ? `<div class="hc-sub">${esc(artName(e.art[0]))}</div>` : ''}
     ${S.farmPick ? '' : `<div class="hc-pos">${e.pos.map(Math.floor).join(', ')}</div>`}
     ${itemsHtml(items)}
     ${S.status ? `<div class="hc-status">${t("Build progress doesn't check entities")}</div>` : ''}`;
@@ -5709,15 +5729,15 @@ function itemIcon(sprite) {
   return m ? `tex/${m[1]}/${m[2]}` : '';
 }
 
-/** What a container in the schematic holds: [[slot, count, name, icon sprite], ...]. */
+/** What a container in the schematic holds: [[slot, count, own name or '', icon sprite, id], ...]. */
 function itemsHtml(items) {
   if (!items?.length) return '';
   const MAX = 9;
   return `<div class="hc-items">${items
     .slice(0, MAX)
-    .map(([, n, name, sprite]) => {
+    .map(([, n, name, sprite, id]) => {
       const icon = itemIcon(sprite);
-      return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name)}</div>`;
+      return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name || nameOf(id))}</div>`;
     })
     .join(
       '',
@@ -6662,7 +6682,7 @@ function openPalette(q, pick = null) {
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
-  const label = picking ? t('Replace {block} with…', { block: pretty(picking.from) }) : t('Search views and commands…');
+  const label = picking ? t('Replace {block} with…', { block: nameOf(picking.from) }) : t('Search views and commands…');
   input.placeholder = label;
   input.setAttribute('aria-label', label);
   palSel = 0;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildPage, fileName } from '../src/client/resources/web/export.js';
+import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const FX = new URL('../website/fixtures/', import.meta.url);
@@ -128,9 +129,10 @@ test('an export has no world coordinates, player names or server details by defa
     `the export has a world X or Z: ${text.match(/.{40}(100|199|200)\d\d\d.{20}/)}`,
   );
   // Items are named after their kind, since a name can be one a player typed or a player's own.
+  // The fixtures' items and those two have no id, so they keep a name made from their icon.
   assert.deepEqual(
-    data.view.contents['7,3,12'].map((i) => i[2]),
-    ['Redstone', 'Stick', 'Player Head', 'Bread', 'Oak Stairs', 'Name Tag'],
+    data.view.contents['7,3,12'].map((i) => i[4] ?? i[2]),
+    ['Redstone', 'Stick', 'Player Head', 'Bread', 'minecraft:oak_stairs', 'minecraft:name_tag'],
   );
   // Entity positions count from the build's corner too.
   assert.deepEqual(data.view.entities, [
@@ -291,6 +293,20 @@ test('pinned notes go in as a block of the build and plain text, nothing else', 
     { at: [2, 2, 2], text: 'two lines' },
   ]);
   assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
+});
+
+test('the file names what it holds in every language, and nothing else', async () => {
+  const readNames = async (code) =>
+    code === 'de_de'
+      ? { 'minecraft:oak_planks': 'Eichenholzbretter', 'minecraft:leather': 'Leder', 'minecraft:beacon': 'Leuchtfeuer' }
+      : code === 'zh_cn'
+        ? { 'minecraft:oak_planks': '橡木木板' }
+        : null; // a block table without names
+  const { data } = await exportOf({ readNames });
+  assert.deepEqual(data.names.de, { 'minecraft:oak_planks': 'Eichenholzbretter', 'minecraft:leather': 'Leder' });
+  assert.deepEqual(data.names['zh-CN'], { 'minecraft:oak_planks': '橡木木板' });
+  assert.deepEqual(Object.keys(data.names), Object.keys(MC_LOCALE));
+  assert.deepEqual(data.names.fr, {});
 });
 
 test("the view's swaps go in as pairs of block ids, nothing else", async () => {
