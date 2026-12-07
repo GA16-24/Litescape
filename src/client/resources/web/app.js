@@ -2134,8 +2134,7 @@ function sharedNavHtml() {
   return `${h}</div>`;
 }
 
-const dimNote = (s) =>
-  isLive() && s.dim !== S.api.dim ? ` · ${esc(s.dim.replace('minecraft:', '').replace('the_', ''))}` : '';
+const dimNote = (s) => (isLive() && s.dim !== S.api.dim ? ` · ${esc(dimName(s.dim))}` : '');
 function shareAction(s) {
   const hid = isHidden(s);
   return s.mine || (s.answer && (!isLive() || readOnly))
@@ -2526,7 +2525,7 @@ function renderFoot() {
       { theirs: old.version, mine: old.mine },
     );
   $('foot').innerHTML =
-    `<div class="foot-line">${ICON.user}<b>${esc(a.player)}</b><span>· ${esc(a.dim.replace('minecraft:', ''))}</span></div>
+    `<div class="foot-line">${ICON.user}<b>${esc(a.player)}</b><span>· ${esc(dimName(a.dim))}</span></div>
     <div class="foot-line">${ICON.server}<span>${server}</span></div>${note ? `<p class="foot-note">${esc(note)}</p>` : ''}`;
 }
 
@@ -2736,9 +2735,9 @@ function renderInspector() {
   if (sh) {
     facts.push([t('Shared by'), sh.mine ? t('You') : sh.ownerName]);
     if (!sh.manage || !isLive()) facts.push([t('Visible to'), accessText(sh)]);
-    facts.push([t('Dimension'), sh.dim.replace('minecraft:', '')]);
+    facts.push([t('Dimension'), dimName(sh.dim)]);
     facts.push([t('Shared'), new Date(sh.updated).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })]);
-  } else if (!a.app) facts.push([t('Dimension'), a.dim.replace('minecraft:', '')]); // selections and placements are in the player's
+  } else if (!a.app) facts.push([t('Dimension'), dimName(a.dim)]); // selections and placements are in the player's
   if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(pretty).join(', ')]);
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
@@ -3441,7 +3440,7 @@ function farmHtml(d, data) {
     .join('')}</div>`;
   const dims = Object.keys(BIOMES);
   h += `<div class="sh-field"><span>${t('Dimension')}</span><select class="opt-select" id="farm-dim" aria-label="${t('Dimension')}" ${off}>${dims
-    .map((k) => `<option value="${k}" ${S.farmDim === k ? 'selected' : ''}>${esc(pretty(k))}</option>`)
+    .map((k) => `<option value="${k}" ${S.farmDim === k ? 'selected' : ''}>${esc(dimName(k))}</option>`)
     .join('')}</select></div>
     <div class="sh-field"><span>${t('Biome')}</span><select class="opt-select" id="farm-biome" aria-label="${t('Biome')}" ${off}>${BIOMES[
       S.farmDim
