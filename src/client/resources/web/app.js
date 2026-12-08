@@ -1079,8 +1079,10 @@ function focusBlock() {
   const f = S.focus;
   if (!f || f.key !== keyOf(S.desc) || !S.data) return;
   S.focus = null;
+  const { origin, size } = S.data;
+  if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
   turn = null;
-  const [ox, oy, oz] = S.data.origin;
+  const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
   if (f.at[1] - oy < y0 || f.at[1] - oy > y1) setLayer('all'); // the layer slider hid the exit
   const c = new THREE.Vector3(f.at[0] - ox + 0.5, f.at[1] - oy + 0.5, f.at[2] - oz + 0.5);
@@ -1790,6 +1792,7 @@ let reloadTimer = 0;
 function onState() {
   const a = S.api;
   const live = a.inWorld ? a.server?.key || '' : null;
+  const started = S.liveKey === undefined;
   // Joining a server switches the page to it, unless it's the one already on screen or this is the first poll.
   if (live && S.liveKey !== undefined && live !== S.liveKey && live !== S.viewing) resetView(null);
   S.liveKey = live;
@@ -1825,6 +1828,12 @@ function onState() {
   }
   if (!S.desc) {
     const fromHash = parseHash();
+    if (started && isLive() && fromHash?.id && !exists(fromHash))
+      toast(
+        t('This view is gone'),
+        t('The placement was removed or is no longer shared. Pick another one from the sidebar.'),
+        { icon: ICON.alert },
+      );
     const first =
       fromHash && exists(fromHash)
         ? fromHash
