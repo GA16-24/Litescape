@@ -40,7 +40,8 @@ import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
 const PORTS = Array.from({ length: 10 }, (_, i) => 8723 + i);
 
-async function alive(url) {
+/** busy: also true for a game too slow to answer. Its main thread does, and can be stuck for seconds loading a world. */
+async function alive(url, busy = false) {
   try {
     // The header tells the game this app is installed, so /litweb opens it instead of a browser tab.
     const res = await fetch(`${url}api/state`, {
@@ -48,8 +49,8 @@ async function alive(url) {
       signal: AbortSignal.timeout(1000),
     });
     return res.ok;
-  } catch {
-    return false;
+  } catch (e) {
+    return busy && e.name === 'TimeoutError';
   }
 }
 
@@ -709,7 +710,7 @@ app.whenReady().then(async () => {
 
   // Follows the game if it restarts on another port.
   const tick = async () => {
-    const url = current && (await alive(current)) ? current : await findViewer();
+    const url = current && (await alive(current, true)) ? current : await findViewer();
     if (url !== current) {
       current = url;
       for (const w of viewers.keys()) follow(w);
