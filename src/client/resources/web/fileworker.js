@@ -12,6 +12,34 @@ const KNOWN = [DAMAGED, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
 /** An error whose message is for the visitor; files.js translates it. */
 class Told extends Error {}
 
+/** The bytes at `address`, which must be on this site: a page that fetched any address could be made to show anything. */
+async function download(address) {
+  const failed = () => new Told("Couldn't download this build. Check your connection and try again.");
+  postMessage({ progress: 0 });
+  const res = await fetch(address, { mode: 'same-origin' }).catch(() => {
+    throw failed();
+  });
+  if (res.status === 404) throw new Told("This build doesn't exist. Check that the link is complete.");
+  if (res.status === 410) throw new Told('This build was removed');
+  if (res.status === 413) throw new Told(TOO_LARGE);
+  if (!res.ok) throw failed();
+  const total = +res.headers.get('Content-Length') || 0;
+  if (total > MAX_FILE) throw new Told(TOO_LARGE);
+  const chunks = [];
+  let got = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => {
+      throw failed();
+    });
+    if (done) return new Blob(chunks);
+    chunks.push(value);
+    got += value.length;
+    if (got > MAX_FILE) throw new Told(TOO_LARGE);
+    if (total) postMessage({ progress: got / total });
+  }
+}
+
 /** The visitor's file, read whole first, so one that changed or moved since it was picked isn't called damaged. */
 async function pick(file) {
   if (file.size > MAX_FILE) throw new Told(TOO_LARGE);
@@ -24,7 +52,8 @@ async function pick(file) {
 
 self.onmessage = async ({ data: { id, source } }) => {
   try {
-    const blob = await pick(source);
+    const blob = typeof source === 'string' ? await download(source) : await pick(source);
+    postMessage({ progress: 1 });
     const s = parse(await unpack(blob.stream(), MAX_UNPACKED));
     const view = { ...viewOf(s, tableFor(s.palette), id, [0, 0, 0]), palettes: s.palettes };
     postMessage({ view }, [s.blocks.buffer]);

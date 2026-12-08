@@ -1,14 +1,27 @@
-// A page with no game, app or server behind it, which its host marks with <meta name="litescape-files">: the visitor opens
-// schematic files of their own, which never leave their device. It answers app.js in the mod's place, as the desktop
-// app's Farm Test window does.
+// A page with no game, app or server behind it, which its host marks with <meta name="litescape-files">. Empty, the
+// visitor opens files of their own, which never leave their device. With an address on the same site, the page shows that
+// one file, called what <meta name="litescape-name"> says. It answers app.js in the mod's place, as the desktop app's Farm
+// Test window does.
 
 import { t } from './i18n.js';
 import { SCHEMATIC } from './schematic.js';
 
-// app.js sets these: opened(id) when a file is picked or dropped, and refused(why) when it isn't a schematic.
-export const hooks = { opened: () => {}, refused: () => {} };
+const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
+const address = meta('litescape-files');
+
+/** Whether the page shows one file its host named, so there's nothing to open and no list. */
+export const single = !!address;
+
+// app.js sets these: progress(0 to 1) while a file downloads, opened(id) when one is picked or dropped, and refused(why)
+// when it isn't a schematic.
+export const hooks = { progress: () => {}, opened: () => {}, refused: () => {} };
 
 const files = new Map();
+// The address, not location.hash, names what's shown, so a link can't make the page show another file.
+if (single) {
+  const { href } = new URL(address, location);
+  files.set(href, { id: href, name: meta('litescape-name').trim(), source: href });
+}
 
 /** Lists the schematics among `list` (a FileList), and returns the first one's id. */
 function add(list) {
@@ -36,17 +49,24 @@ input.onchange = () => {
   if (id) hooks.opened(id);
 };
 
-let reader;
 function read(file) {
-  reader?.terminate(); // another file was picked meanwhile
   const worker = new Worker(new URL('./fileworker.js', import.meta.url), { type: 'module' });
-  reader = worker;
   return new Promise((done, fail) => {
-    worker.onmessage = ({ data: { error, view } }) => {
+    worker.onmessage = ({ data: { progress, error, view } }) => {
+      if (progress !== undefined) return hooks.progress(progress);
       if (error) return fail(new Error(t(error)));
+      file.name ||= view.name?.trim() || t('Untitled');
       done({ ...view, modified: file.modified });
     };
-    worker.onerror = () => fail(new Error(t("This file couldn't be read. It may be too large for this device.")));
+    // A worker that ran out of memory says why; one whose script couldn't be fetched, as when offline, doesn't.
+    worker.onerror = (e) =>
+      fail(
+        new Error(
+          single && e.message === undefined
+            ? t("Couldn't download this build. Check your connection and try again.")
+            : t("This file couldn't be read. It may be too large for this device."),
+        ),
+      );
     worker.postMessage({ id: file.id, source: file.source });
   }).finally(() => worker.terminate());
 }
@@ -58,7 +78,7 @@ export async function api(path) {
   if (url.pathname === '/api/state')
     return { app: true, look: 'open', inWorld: false, servers: [], files: [...files.values()] };
   if (url.pathname === '/api/view' && file) return read(file);
-  if (url.pathname === '/api/app/open') {
+  if (url.pathname === '/api/app/open' && !single) {
     input.click();
     return {}; // hooks.opened has the file once it's picked
   }
@@ -66,11 +86,13 @@ export async function api(path) {
 }
 
 const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+// Dropped on a dialog, or where there's nothing to open, a file does nothing.
+const ignored = () => single || document.querySelector('dialog[open]');
 const mark = (on) => document.documentElement.classList.toggle('dropping', on);
 addEventListener('dragover', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault(); // or the browser opens the file itself, in place of the page
-  mark(!document.querySelector('dialog[open]'));
+  mark(!ignored());
 });
 addEventListener('dragleave', (e) => {
   if (!e.relatedTarget) mark(false); // out of the window
@@ -79,7 +101,7 @@ addEventListener('drop', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   mark(false);
-  if (document.querySelector('dialog[open]')) return;
+  if (ignored()) return;
   const id = add([...e.dataTransfer.files].filter((f) => !/\.(jar|zip)$/i.test(f.name)));
   if (id) hooks.opened(id);
 });

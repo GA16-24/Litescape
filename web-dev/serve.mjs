@@ -608,10 +608,26 @@ createServer(async (req, res) => {
       );
       return send(200, png, 'image/png');
     }
-    // The viewer with nothing behind it, for the visitor's own schematic files (files.js).
+    // The website's page for schematic files (files.js): /files lets you open your own, /files?show=<name> shows one from
+    // the folder given as a third argument, as a page that names one file does. ?status=410 and the like fail instead.
     if (url.pathname === '/files') {
+      const show = url.searchParams.get('show');
       const html = await readFile(join(root, 'index.html'), 'utf8');
-      return send(200, html.replace('<head>', '<head><meta name="litescape-files" content="">'), 'text/html');
+      const tag = `<meta name="litescape-files" content="${show ? `/files/${encodeURIComponent(show)}${url.search}` : ''}">`;
+      return send(200, html.replace('<head>', `<head>${tag.replace(/&/g, '&amp;')}`), 'text/html');
+    }
+    if (url.pathname.startsWith('/files/')) {
+      const status = +url.searchParams.get('status');
+      if (status) return send(status, {});
+      const f = join(process.argv[4], basename(decodeURIComponent(url.pathname)));
+      const data = await readFile(f);
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
+      // In slices, so the download's progress shows.
+      for (let i = 0; i < data.length; i += 65536) {
+        res.write(data.subarray(i, i + 65536));
+        await new Promise((r) => setTimeout(r, +url.searchParams.get('slow') || 0));
+      }
+      return res.end();
     }
     const file = join(root, normalize(url.pathname === '/' ? '/index.html' : url.pathname));
     send(200, await readFile(file), types[extname(file)] || 'application/octet-stream');

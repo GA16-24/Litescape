@@ -754,7 +754,8 @@ async function open(desc, { force = false, replace = false } = {}) {
   const changedView = key !== keyOf(S.desc);
   S.desc = desc;
   S.focus = at && { key, at };
-  if (!EXPORT) showHash(hashOf(desc), changedView && !replace); // it has one view, and may not name it inside a frame
+  // A page with one view has nothing to name, and an exported one may not inside a frame.
+  if (!EXPORT && !FILES?.single) showHash(hashOf(desc), changedView && !replace);
   if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
@@ -2053,7 +2054,7 @@ function showError(desc, msg) {
     <div class="empty-icon" style="color:var(--danger)">${ICON.alert}</div>
     <h2>${t("Couldn't load this view")}</h2>
     <p>${esc(nice)}</p>
-    <div class="btn-row"><button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button>${FILES ? `<button class="btn" data-open-file>${t('Open file…')}</button>` : ''}</div></div>`);
+    <div class="btn-row"><button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button>${FILES && !FILES.single ? `<button class="btn" data-open-file>${t('Open file…')}</button>` : ''}</div></div>`);
 }
 function emptyHtml(kind) {
   if (kind === 'files' && FILES)
@@ -2142,11 +2143,13 @@ function renderNav() {
   $('toggle-sidebar').classList.toggle('dot', requests().length > 0); // shows while the sidebar is closed
   const h = EXPORT
     ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: dims(EXPORT.view.size) })}</div>`
-    : a.app
-      ? filesNavHtml(a)
-      : isLive()
-        ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
-        : savedNoteHtml() + sharedNavHtml();
+    : FILES?.single
+      ? ''
+      : a.app
+        ? filesNavHtml(a)
+        : isLive()
+          ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
+          : savedNoteHtml() + sharedNavHtml();
   if (h !== lastNav) {
     redraw(nav, h);
     lastNav = h;
@@ -2605,7 +2608,7 @@ function renderFoot() {
   }
   if (a?.app) {
     $('foot').innerHTML = FILES
-      ? `<div>${t('Files open on this device and are never uploaded.')}</div><div class="foot-line">${t('Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>', { url: SITE })}</div>`
+      ? `${FILES.single ? '' : `<div>${t('Files open on this device and are never uploaded.')}</div>`}<div class="foot-line">${t('Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>', { url: SITE })}</div>`
       : '';
     return;
   }
@@ -2658,6 +2661,7 @@ function renderTop() {
     data = S.data;
   let crumbs = '';
   if (EXPORT) crumbs = `<strong>${esc(EXPORT.view.name)}</strong>`;
+  else if (d && a && FILES?.single) crumbs = `<strong>${esc(viewName(d))}</strong>`;
   else if (d && a) {
     const group =
       d.type === 'shared'
@@ -7138,7 +7142,7 @@ const KEYS = [
     rows.filter(
       ([label, ...keys]) =>
         !NO_GAME ||
-        ((FILES || label !== t('Back or forward between views')) &&
+        (((FILES && !FILES.single) || label !== t('Back or forward between views')) &&
           !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
     ),
   ])
@@ -7379,7 +7383,7 @@ document.addEventListener('keydown', (e) => {
   const top = S.data.size[1] - 1;
   const act = {
     f: fit,
-    r: () => open(S.desc, { force: true }),
+    r: () => e.repeat || open(S.desc, { force: true }),
     s: e.shiftKey ? copyScreenshot : screenshot,
     i: () => toggle('inspector'),
     b: () => setBlueprint(camera === persp && S.preset),
@@ -7511,7 +7515,7 @@ try {
   if (localStorage.getItem('litweb.matMode') === 'raw') S.matMode = 'raw';
   S.hideItems = localStorage.getItem('litweb.hideItems') === '1';
 } catch {}
-if (!EXPORT) history.replaceState(null, '', pageUrl() + location.hash);
+if (!EXPORT && !FILES) history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 if (window.litescape && NOTIFY && Notification.permission === 'default') Notification.requestPermission(); // the app grants it without asking
@@ -7544,7 +7548,7 @@ addEventListener('storage', (e) => {
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
-  if (EXPORT) return;
+  if (EXPORT || FILES?.single) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.
@@ -7579,6 +7583,14 @@ resize();
 requestAnimationFrame(frame);
 if (FILES)
   Object.assign(FILES.hooks, {
+    progress: (p) =>
+      setLoadingText(
+        p >= 1
+          ? t('Reading the file…')
+          : p
+            ? t('Downloading… {pct}%', { pct: Math.floor(p * 100) })
+            : t('Downloading…'),
+      ),
     opened: showFile,
     refused: (why) => toast(t("Couldn't open the file"), why, { error: true }),
   });

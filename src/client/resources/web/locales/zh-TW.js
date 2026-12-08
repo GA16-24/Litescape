@@ -148,6 +148,7 @@ export default {
   "Couldn't connect the part": '無法連結該部分',
   "Couldn't copy": '無法複製',
   "Couldn't disconnect the part": '無法取消連結該部分',
+  "Couldn't download this build. Check your connection and try again.": '無法下載此建築。請檢查網路連線後再試一次。',
   "Couldn't get {name}": '無法取得 {name}',
   "Couldn't list the blocks": '無法列出方塊',
   "Couldn't load it in Litematica": '無法載入 Litematica',
@@ -188,6 +189,8 @@ export default {
   'Done: note {n}': '已完成：備註 {n}',
   'Download is too large': '下載的檔案太大',
   'Downloading the shared schematic…': '正在下載分享的投影…',
+  'Downloading…': '正在下載…',
+  'Downloading… {pct}%': '正在下載… {pct}%',
   Drag: '拖曳',
   'Drag to orbit · Right-drag to pan · Scroll to zoom': '拖曳以旋轉 · 右鍵拖曳以平移 · 滾動滾輪以縮放',
   'Each craft is rounded up. Left over: {items}': '每次合成無條件進位。剩餘：{items}',
@@ -744,9 +747,11 @@ export default {
     '此瀏覽器無法執行光影包。需要支援浮點渲染目標的 WebGL 2。',
   "This browser can't show notifications.": '此瀏覽器無法顯示通知。',
   'This browser no longer has {name}': '此瀏覽器中已沒有 {name}',
+  "This build doesn't exist. Check that the link is complete.": '此建築不存在。請檢查連結是否完整。',
   'This build is different from the copy you opened before.': '這個建築和你之前開啟的副本不同。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建築一次顯示的方塊太多，這台裝置無法負荷。請嘗試較小的部分，或使用 Litescape 應用程式。',
+  'This build was removed': '此建築已被移除',
   "This computer isn't on a local network": '這台電腦不在區域網路中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '這個農場讓每刻多花 {ms} 毫秒，佔一刻允許的 50 毫秒的 {pct}%。',

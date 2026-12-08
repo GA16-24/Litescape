@@ -152,6 +152,8 @@ export default {
   "Couldn't connect the part": 'Impossible de connecter la partie',
   "Couldn't copy": 'Impossible de copier',
   "Couldn't disconnect the part": 'Impossible de déconnecter la partie',
+  "Couldn't download this build. Check your connection and try again.":
+    'Impossible de télécharger cette construction. Vérifiez votre connexion et réessayez.',
   "Couldn't get {name}": 'Impossible d’obtenir {name}',
   "Couldn't list the blocks": 'Impossible de lister les blocs',
   "Couldn't load it in Litematica": 'Impossible de la charger dans Litematica',
@@ -193,6 +195,8 @@ export default {
   'Done: note {n}': 'Faite : note {n}',
   'Download is too large': 'Le téléchargement est trop volumineux',
   'Downloading the shared schematic…': 'Téléchargement de la schématique partagée…',
+  'Downloading…': 'Téléchargement…',
+  'Downloading… {pct}%': 'Téléchargement… {pct} %',
   Drag: 'Glisser',
   'Drag to orbit · Right-drag to pan · Scroll to zoom':
     'Glisser pour pivoter · Glisser avec clic droit pour déplacer · Molette pour zoomer',
@@ -786,10 +790,13 @@ export default {
     'Ce navigateur ne peut pas exécuter de packs de shaders. Il faut WebGL 2 avec des cibles de rendu en virgule flottante.',
   "This browser can't show notifications.": 'Ce navigateur ne peut pas afficher de notifications.',
   'This browser no longer has {name}': "Ce navigateur n'a plus {name}",
+  "This build doesn't exist. Check that the link is complete.":
+    "Cette construction n'existe pas. Vérifiez que le lien est complet.",
   'This build is different from the copy you opened before.':
     'Cette construction diffère de la copie que vous avez ouverte avant.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     "Cette construction affiche trop de blocs à la fois pour cet appareil. Essayez une partie plus petite, ou l'application Litescape.",
+  'This build was removed': 'Cette construction a été supprimée',
   "This computer isn't on a local network": 'Cet ordinateur n’est sur aucun réseau local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Cette ferme ajoute {ms} ms à chaque tick, soit {pct} % des 50 ms que peut durer un tick.',
