@@ -1,3 +1,4 @@
+import { loadImage, skinUrl, textureUrl } from './assets.js';
 import { shelves } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
@@ -393,25 +394,6 @@ function frame(now) {
   syncCube();
 }
 
-const texCache = new Map(); // id -> Promise<HTMLImageElement|null>
-function loadImage(id) {
-  if (!texCache.has(id)) {
-    const [ns, path] = id.split(':');
-    const src = EXPORT ? EXPORT.tex[id] : `tex/${ns}/${path}`;
-    texCache.set(
-      id,
-      new Promise((res) => {
-        if (!src) return res(null);
-        const img = new Image();
-        img.onload = () => res(img);
-        img.onerror = () => res(null);
-        img.src = src;
-      }),
-    );
-  }
-  return texCache.get(id);
-}
-
 /** The per-block quads block entities add: layers (banner patterns, sherds), sign text and what campfires and shelves show. */
 function blockEntityQuads(data) {
   const out = layerQuads(data);
@@ -609,7 +591,7 @@ function remesh() {
 let entityMeshes = new THREE.Group();
 const entityTex = new Map();
 function spriteTexture(sprite) {
-  const url = itemIcon(sprite);
+  const url = textureUrl(sprite);
   if (!url) return null;
   if (!entityTex.has(url)) {
     const tex = new THREE.TextureLoader().load(url, () => {
@@ -1534,7 +1516,7 @@ function swapItems(q) {
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
-    const src = itemIcon(icon);
+    const src = textureUrl(icon);
     items.push({
       group: group[k !== keys ? 2 : kind(n) === kind(from) ? 0 : keys ? 1 : 2],
       icon: src ? `<img class="pick-icon" alt="" src="${src}">` : '',
@@ -2839,7 +2821,7 @@ function renderInspector() {
   const csub = t('In containers');
   const entityRows = emats
     .map((m) => {
-      const icon = itemIcon(m.sprite);
+      const icon = textureUrl(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
       const sub = [m.box ? csub : esub, held].filter(Boolean).join(' · ');
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
@@ -4191,7 +4173,7 @@ async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin
 /** A player's face, cropped from their skin; the initial shows until it loads, or if it can't. */
 const hueOf = (uuid) => [...uuid].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 7);
 function avatar(uuid, name) {
-  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('api/skin?uuid=${encodeURIComponent(uuid)}')"></i></span>`;
+  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('${skinUrl(uuid)}')"></i></span>`;
 }
 
 const ACCESS = [
@@ -4390,7 +4372,7 @@ function rawHtml(data, q) {
   const rows = r.raw.filter(([id]) => !q || matches(id, q));
   const icon = (id) => {
     const m = data.mats.find((m) => m.n === id);
-    const src = m ? matIcon(m) : itemIcon(data.recipes.items[id]?.i);
+    const src = m ? matIcon(m) : textureUrl(data.recipes.items[id]?.i);
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
   return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
@@ -5696,7 +5678,7 @@ const artName = (id) => (nameOf(id) === pretty(id) ? pretty(id.slice(id.lastInde
 /** Hover for an entity: its kind, a painting's art, where it is and what it holds. */
 function showEntity(e) {
   const d = S.data;
-  const icon = itemIcon(d.icons?.[e.id]);
+  const icon = textureUrl(d.icons?.[e.id]);
   cursor.position.set(...e.pos.map((v, k) => v - d.origin[k] + (k === 1 && e.face == null ? 0.5 : 0)));
   cursor.scale.setScalar(0.6);
   cursor.visible = true;
@@ -5722,13 +5704,6 @@ function placeCard(card) {
   card.style.left = `${Math.min(r.width - inset - w - 8, x + 16)}px`;
   card.style.top = `${y + 16 + h > r.height ? y - h - 12 : y + 16}px`;
 }
-/** The /tex/ URL of an item's icon sprite ("minecraft:item/redstone"), or '' when it has none. */
-function itemIcon(sprite) {
-  const m = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(sprite || '');
-  if (EXPORT) return m && Object.hasOwn(EXPORT.tex, sprite) ? EXPORT.tex[sprite] : '';
-  return m ? `tex/${m[1]}/${m[2]}` : '';
-}
-
 /** What a container in the schematic holds: [[slot, count, own name or '', icon sprite, id], ...]. */
 function itemsHtml(items) {
   if (!items?.length) return '';
@@ -5736,7 +5711,7 @@ function itemsHtml(items) {
   return `<div class="hc-items">${items
     .slice(0, MAX)
     .map(([, n, name, sprite, id]) => {
-      const icon = itemIcon(sprite);
+      const icon = textureUrl(sprite);
       return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name || (id ? nameOf(id) : ''))}</div>`;
     })
     .join(
