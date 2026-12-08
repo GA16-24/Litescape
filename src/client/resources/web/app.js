@@ -1,6 +1,6 @@
 import { shelves } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
+import { exportFromViewer, fileName, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
@@ -5169,12 +5169,12 @@ function screenshot() {
   if (!S.data) return;
   shotBlob().then((blob) => {
     const a = document.createElement('a');
-    const name = (S.data.name || findShared(S.desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
+    const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
     a.href = URL.createObjectURL(blob);
-    a.download = `${name}.png`;
+    a.download = file;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(t('Screenshot saved'), `${name}.png`);
+    toast(t('Screenshot saved'), file);
   });
 }
 
@@ -5293,8 +5293,8 @@ async function record(kind) {
     const cut = video.full;
     const blob = await video.stop();
     video = null;
-    const name = (data.name || findShared(desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
-    const file = `${name}-${kind}.${blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+    const type = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const file = fileName(data.name || findShared(desc.id)?.name, `-${kind}.${type}`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = file;
