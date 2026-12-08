@@ -367,6 +367,10 @@ const LIVE = ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'r
 export const farmRunning = (status, server, sentTo) =>
   LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
 
+/** The farm test `status`, as failed with `error` once the server it runs on is gone without reporting its end. */
+export const unlessLost = (status, server, sentTo, error) =>
+  LIVE.includes(status.state) && !farmRunning(status, server, sentTo) ? { ...status, state: 'error', error } : status;
+
 /**
  * Keeps the computer (not the display) awake while live() is true, through Electron's powerSaveBlocker. Call the
  * returned sync() when a test may have started or ended, and on a timer for the endings only the server knows about.

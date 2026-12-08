@@ -149,7 +149,7 @@ export function acceptEula(dir) {
 
 /**
  * One server process. `onChange` gets { state } on each change, { line } per log line, and { farm } or { load } from
- * the mod's LITWEB-FARM and LITWEB-LOAD lines, which are also emitted as 'farm' and 'load' events.
+ * the mod's LITWEB-FARM and LITWEB-LOAD lines, also emitted as 'farm' and 'load'. Emits 'crashed' if it ends on its own.
  */
 export class LocalServer extends EventEmitter {
   state = 'stopped'; // stopped, installing, starting, running, stopping
@@ -223,8 +223,10 @@ export class LocalServer extends EventEmitter {
     proc.on('error', (e) => this.#line(`Couldn't start Java: ${e.message}`));
     proc.on('close', (code) => {
       this.#line(`Server stopped (exit code ${code}).`);
+      const crashed = this.state !== 'stopping';
       this.#proc = null;
       this.#set('stopped');
+      if (crashed) this.emit('crashed');
     });
   }
 

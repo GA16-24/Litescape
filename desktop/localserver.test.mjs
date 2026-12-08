@@ -24,6 +24,7 @@ while read line; do
   echo "got $line"
   [ "$line" = "litweb-farm run" ] && echo '[Server thread/INFO]: LITWEB-FARM {"id":"f1","state":"running","ticks":40}'
   [ "$line" = stop ] && exit 0
+  [ "$line" = crash ] && exit 1
 done
 `,
   );
@@ -160,4 +161,17 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   assert.deepEqual(states, ['installing', 'starting', 'running', 'stopping', 'stopped']);
   assert.equal(server.running, false);
   await assert.rejects(server.whenRunning(), /stopped/);
+
+  let crashes = 0;
+  server.on('crashed', () => crashes++);
+  await server.start(dir, mod, fakeJava(tmp, 25));
+  await server.whenRunning();
+  await server.stop();
+  assert.equal(crashes, 0, 'it was told to stop');
+  await server.start(dir, mod, fakeJava(tmp, 25));
+  await server.whenRunning();
+  const crashed = new Promise((resolve) => server.once('crashed', resolve));
+  server.send('crash');
+  await crashed;
+  assert.equal(server.state, 'stopped');
 });
