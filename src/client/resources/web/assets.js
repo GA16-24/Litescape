@@ -11,7 +11,8 @@ const game = {
 
 /** The open look, Litescape's own textures, where no game is behind the page: files next to index.html, so any web host can serve them. */
 const open = {
-  texture: (id) => (id.startsWith('litescape:') ? '' : `tex/${id.replace(':', '/')}.png`),
+  // Of Litescape's own sprites, only the recorder's armor trims (Recorder.java) are files.
+  texture: (id) => (/^litescape:(?!paletted\/)/.test(id) ? '' : `tex/${id.replace(':', '/')}.png`),
   skin: () => '',
 };
 
