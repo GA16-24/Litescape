@@ -5800,6 +5800,7 @@ if (iris)
     SH.error = t('The graphics driver reset the shader view. Reload the page to use shaders again.');
     SH.live = false;
     syncShaderView();
+    remesh(); // the plain view draws its own meshes
     renderInspector();
   };
 
@@ -5904,7 +5905,7 @@ function renderInspectorTabsOnly() {
 let compileSeq = 0;
 async function compileShaders() {
   const id = SH.settings.pack;
-  if (!iris || !id) return;
+  if (!iris || iris.lost || !id) return;
   const seq = ++compileSeq;
   SH.status = 'compiling';
   SH.error = null;
@@ -6250,7 +6251,7 @@ function renderShaders() {
   else if (SH.status === 'compiling')
     lead = `<span class="spinner xs"></span>${t('Compiling {name}…', { name: esc(name) })}`;
   else if (SH.status === 'error')
-    lead = `<span class="sh-bad">${esc(SH.error)}</span> <button type="button" class="link" data-sh="retry">${ICON.retry}${t('Try again')}</button>`;
+    lead = `<span class="sh-bad">${esc(SH.error)}</span>${iris.lost ? '' : ` <button type="button" class="link" data-sh="retry">${ICON.retry}${t('Try again')}</button>`}`;
   else if (SH.status === 'ready') {
     lead = t(st.enabled ? 'Running <b>{name}</b>.' : '<b>{name}</b> is ready. Turn shaders on to see it.', {
       name: esc(name),
