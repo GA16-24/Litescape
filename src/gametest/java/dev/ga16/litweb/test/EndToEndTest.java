@@ -124,6 +124,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			ProcessHandle.current().parent().ifPresent(p -> System.setProperty("litweb.appPid", String.valueOf(p.pid())));
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
+				// A dead player gets no more block changes, and this one can spawn in the cottage's wall (before 26.1) or fall too far in Builders.
+				sp.getServer().runCommand("gamemode creative @a");
 				// Grass under the lamp and the observer would turn to dirt at a random moment and change the placement counts.
 				//? if >=1.21.11 {
 				sp.getServer().runCommand("gamerule random_tick_speed 0");
@@ -530,6 +532,10 @@ public class EndToEndTest implements FabricClientGameTest {
 			check(lever != null && !lever.getAsJsonArray("q").isEmpty() && !lever.get("collides").getAsBoolean()
 				&& states.getAsJsonObject("minecraft:stone").get("collides").getAsBoolean() && Files.exists(table.resolve("tex/minecraft/block/lever.png")),
 				"block table for the desktop app, with what a player can stand in");
+			int water = states.getAsJsonObject("minecraft:water[level=0]").getAsJsonObject("f").get("c").getAsInt();
+			int cauldron = 0;
+			for (JsonElement q : states.getAsJsonObject("minecraft:water_cauldron[level=3]").getAsJsonArray("q")) cauldron = Math.max(cauldron, q.getAsJsonArray().get(2).getAsInt());
+			check(water == 0x3F76E4 && cauldron == 0x3F76E4, "water is blue in the block table, which has no biome: " + water + ", in a cauldron: " + cauldron);
 			// Old schematics' states missing a property are drawn in the block's default state.
 			String leaf = saved.has("defaults") ? saved.getAsJsonObject("defaults").get("minecraft:oak_leaves").getAsString() : null;
 			check("distance=7,persistent=false,waterlogged=false".equals(leaf), "block table lists each block's default state: " + leaf);

@@ -35,7 +35,7 @@ export async function check(file, force = false, now = Date.now()) {
   const age = now - state.checked; // negative after the clock went back: ask again
   if (!force && state.latest && age >= 0 && age < DAY) return state.latest;
   try {
-    const { tag_name } = await (await get(LATEST)).json();
+    const { tag_name } = await get(LATEST);
     // The tag comes from the network and ends up on screen: only a plain version counts.
     const latest = /^v?(\d+(?:\.\d+)*)$/.exec(tag_name)?.[1];
     if (!latest) throw new Error(t('GitHub sent an odd release tag: {tag}', { tag: String(tag_name).slice(0, 40) }));

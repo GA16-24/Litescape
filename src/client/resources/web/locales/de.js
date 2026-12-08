@@ -298,9 +298,12 @@ export default {
   'Levers and buttons to use': 'Zu betätigende Hebel und Knöpfe',
   Light: 'Hell',
   'Light them, cover them or dig them out.': 'Beleuchte sie, decke sie ab oder grab sie weg.',
+  "Litescape can't save there. Choose another folder.":
+    'Litescape kann dort nicht speichern. Wähle einen anderen Ordner.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape startet in der Sprache deines Browsers. Eine Änderung lädt die Seite neu.',
   'Litescape version': 'Litescape-Version',
+  "Litescape's own look": 'Litescapes eigener Look',
   Live: 'Live',
   'Load in Litematica': 'In Litematica laden',
   'Loaded chunks': 'Geladene Chunks',
@@ -495,6 +498,8 @@ export default {
   'QR code for pairing a phone': 'QR-Code zum Koppeln eines Handys',
   Rain: 'Regen',
   'Rates per hour, build order, how to turn it on': 'Rate pro Stunde, Bauablauf, wie man sie einschaltet',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'Lieber einen Link verschicken? Wir denken darüber nach, aber das gibt es noch nicht. <a href="{url}" target="_blank" rel="noreferrer">Sag uns auf unserer Website, ob du es nutzen würdest</a>.',
   'Raw materials': 'Rohstoffe',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     'Rohstoffe nutzen die Rezepte des Servers, auf dem du spielst. Öffne diesen Bau in einer Einzelspielerwelt oder auf einem Server mit Litescape.',
@@ -689,9 +694,13 @@ export default {
     'Der Bau, den du offen hast, ist vollständig platziert. Im Hintergrund prüft Litescape den Fortschritt etwa alle 30 Sekunden.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     'Die Blocktexturen des Baus ({n}) aus dem Ressourcenpaket, mit dem du ihn ansiehst. Das sind Spieltexturen von Minecraft oder dem Paket.',
+  "The build's block textures ({n}), in Litescape's own look":
+    'Die Blocktexturen des Baus ({n}) in Litescapes eigenem Look',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Die Kopie von deinem letzten Besuch. Der Baufortschritt ist nur live, solange du auf diesem Server bist.',
   'The farm test stopped: {error}': 'Der Farmtest wurde gestoppt: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'Die Datei wurde verschoben oder gelöscht. Wähle eine andere in der Seitenleiste.',
   'The file you opened is unchanged.': 'Die geöffnete Datei bleibt unverändert.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Die Namen seiner Blöcke und Gegenstände aus dem Spiel, in allen Sprachen von Litescape',
@@ -753,6 +762,7 @@ export default {
     'Diese Schematic wurde ohne ihre Litematica-Platzierung geteilt. Bitte den Besitzer, die Kopie zu aktualisieren.',
   'This screen is empty.': 'Diese Seite ist leer.',
   "This server doesn't let you capture surroundings": 'Dieser Server erlaubt dir nicht, die Umgebung zu erfassen',
+  "This server doesn't let you see build progress.": 'Auf diesem Server darfst du den Baufortschritt nicht sehen.',
   "This server doesn't let you show where you are.": 'Dieser Server lässt dich nicht zeigen, wo du bist.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'Dieser Server erlaubt dir nicht mehr, die Umgebung zu erfassen, daher kann sie der Verschiebung nicht folgen. Entferne sie zuerst im Bereich Umgebung.',

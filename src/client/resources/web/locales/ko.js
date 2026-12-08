@@ -292,9 +292,11 @@ export default {
   'Levers and buttons to use': '사용할 레버와 버튼',
   Light: '밝게',
   'Light them, cover them or dig them out.': '밝히거나 덮거나 파내세요.',
+  "Litescape can't save there. Choose another folder.": '그곳에는 저장할 수 없어요. 다른 폴더를 고르세요.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape는 브라우저 언어로 시작합니다. 변경하면 페이지를 다시 불러옵니다.',
   'Litescape version': 'Litescape 버전',
+  "Litescape's own look": 'Litescape 자체 스타일',
   Live: '실시간',
   'Load in Litematica': 'Litematica에 불러오기',
   'Loaded chunks': '로드된 청크',
@@ -486,6 +488,8 @@ export default {
   'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
   Rain: '비',
   'Rates per hour, build order, how to turn it on': '시간당 효율, 건설 순서, 작동 방법',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    '링크로 보내고 싶으신가요? 생각 중이지만 아직 없는 기능입니다. <a href="{url}" target="_blank" rel="noreferrer">쓰고 싶다면 저희 웹사이트에서 알려 주세요</a>.',
   'Raw materials': '원재료',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '원재료는 플레이 중인 서버의 레시피를 사용합니다. 싱글플레이 월드나 Litescape를 실행하는 서버에서 이 건축물을 여세요.',
@@ -677,9 +681,12 @@ export default {
     '열어 둔 건축물이 모두 배치되었을 때. 백그라운드에서는 Litescape가 약 30초마다 진행 상황을 확인해요.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '건축물이 쓰는 블록 텍스처({n}개). 보고 있는 리소스 팩의 것이며, Minecraft나 팩의 게임 텍스처입니다.',
+  "The build's block textures ({n}), in Litescape's own look": '건축물의 블록 텍스처({n}개), Litescape 자체 스타일',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    '파일이 이동되었거나 삭제되었어요. 사이드바에서 다른 파일을 고르세요.',
   'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',
@@ -735,6 +742,7 @@ export default {
     '이 설계도는 Litematica 배치 없이 공유되었습니다. 소유자에게 사본 업데이트를 요청하세요.',
   'This screen is empty.': '이 화면은 비어 있어요.',
   "This server doesn't let you capture surroundings": '이 서버에서는 주변을 담을 수 없어요',
+  "This server doesn't let you see build progress.": '이 서버에서는 건설 진행 상황을 볼 수 없어요.',
   "This server doesn't let you show where you are.": '이 서버에서는 위치를 보여 줄 수 없어요.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     '이 서버에서 더 이상 주변을 담을 수 없어서 주변이 이동을 따라갈 수 없어요. 먼저 주변 패널에서 주변을 제거하세요.',

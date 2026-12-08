@@ -85,6 +85,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
       - name: Release jar in a production client and dedicated server
         run: .github/retry-downloads.sh ./gradlew ":$LINE:productionTest" "-Ptest_minecraft=$MINECRAFT" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
+      # Anyone can download this: no textures, skins or name lists, which are Minecraft's own files.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -93,7 +94,8 @@ jobs:
             versions/${{ matrix.line }}/build/reports/
             versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/logs/
             versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/screenshots/
-            versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/litweb-fixtures/
+            versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/litweb-fixtures/*.json
+            !versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/litweb-fixtures/names-*.json
             versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/server/logs/
           if-no-files-found: ignore
           retention-days: 7

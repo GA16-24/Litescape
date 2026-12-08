@@ -62,6 +62,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.GrassColor;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
@@ -80,6 +81,7 @@ import org.joml.Vector3fc;
  * sprite, so the browser can rebuild its own texture atlas. Must run on the client thread.
  */
 final class Models {
+	private static final int PLAINS_WATER = 0x3F76E4;
 	private final Minecraft mc = Minecraft.getInstance();
 	/** Null when viewing a remembered server from the menus; tints then use their default colors. */
 	private final @Nullable ClientLevel level;
@@ -251,6 +253,7 @@ final class Models {
 			f.addProperty("c", color == -1 ? -1 : color & 0xFFFFFF);
 			f.addProperty("l", layer(ItemBlockRenderTypes.getRenderLayer(fluid)));
 			*///?}
+			if (level == null && "water".equals(f.get("k").getAsString())) f.addProperty("c", PLAINS_WATER); // white without a biome
 			f.addProperty("h", fluid.getOwnHeight());
 			o.add("f", f);
 		}
@@ -364,6 +367,7 @@ final class Models {
 		int tint = -1;
 		if (q.isTinted()) {
 			int color = mc.getBlockColors().getColor(state, level, level == null ? null : tintPos, q.tintIndex());
+			if (level == null) color = menuTint(state, color);
 			if (color != -1) tint = color & 0xFFFFFF;
 		}
 		int layer = layer(ItemBlockRenderTypes.getChunkRenderType(state));
@@ -403,6 +407,12 @@ final class Models {
 		return a;
 	}
 
+	/** The game's tint outside a world, or the plains' for blocks it leaves white there because theirs comes from the biome. */
+	private static int menuTint(BlockState state, int color) {
+		if ((color & 0xFFFFFF) != 0xFFFFFF) return color;
+		return state.is(Blocks.WATER_CAULDRON) ? PLAINS_WATER : state.is(Blocks.SUGAR_CANE) ? GrassColor.getDefaultColor() : color;
+	}
+
 	private static JsonArray header(int tex, int cull, int tint, int layer, Direction shade) {
 		JsonArray a = new JsonArray();
 		a.add(tex);
@@ -415,7 +425,7 @@ final class Models {
 
 	//? if >=26.1 {
 	private int tint(BlockTintSource src, BlockState state) {
-		return (level == null ? src.color(state) : src.colorInWorld(state, level, tintPos)) & 0xFFFFFF;
+		return (level == null ? menuTint(state, src.color(state)) : src.colorInWorld(state, level, tintPos)) & 0xFFFFFF;
 	}
 	//?} elif >=1.21.6 {
 	/*/^* The web app's layers, 26.1's: 0 solid, 1 cutout, 2 translucent. By name, since older versions have more of them. ^/

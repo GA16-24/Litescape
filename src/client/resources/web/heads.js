@@ -1,5 +1,6 @@
 // Players' heads where they stand in the view: one InstancedMesh for every head and one for every hat layer, however
 // many players there are. Each player's row in one atlas holds the 64×16 strip of their skin with the head and the hat.
+import { skinUrl } from './assets.js';
 import * as THREE from './vendor/three.module.min.js';
 
 export const MAX = 64; // shortcut: players past this many in one view go unshown; grow the atlas if a server needs more.
@@ -152,7 +153,7 @@ export class Heads {
       this.tex.needsUpdate = true;
       this.onSkin?.();
     };
-    img.src = `api/skin?uuid=${encodeURIComponent(h.uuid)}`;
+    img.src = skinUrl(h.uuid);
   }
 
   /** Moves the heads along their glides; true when one moved, so the view draws again. */

@@ -2,6 +2,7 @@
 // ES modules and fetch don't load from file://, so everything goes in the file: index.html with style.css inline,
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
+import { textureUrl } from './assets.js';
 import { pretty } from './names.js';
 import { LANGS, MC_LOCALE } from './translate.js';
 
@@ -189,13 +190,13 @@ export function texturesOf(view) {
 }
 
 /** A file name from the view's name, safe on Windows, macOS and Linux. */
-export const fileName = (name) =>
+export const fileName = (name, end = '.html') =>
   `${
-    String(name)
+    String(name || '')
       .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
       .replace(/^[\s.]+|[\s.]+$/g, '')
       .slice(0, 80) || 'Litescape build'
-  }.html`;
+  }${end}`;
 
 const escHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -302,6 +303,7 @@ export async function buildPage({
   swaps = [],
   coords = false,
   version = '',
+  look,
 }) {
   const v = exportView(view, { name, coords });
   const [files, html, css, logo] = await Promise.all([
@@ -324,7 +326,7 @@ export async function buildPage({
     view: v,
     // the zombie is the spawn panel's mob in a view without a spawn rule
     names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
-    state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
+    state: { app: true, inWorld: false, servers: [], version, look, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
     pins: filePins(pins, v.size),
@@ -378,8 +380,8 @@ export function exportFromViewer(view, opts) {
     view,
     read: (f) => get(f, 'text'),
     readTex: async (id) => {
-      const [ns, path] = id.split(':');
-      const buf = await get(`tex/${ns}/${path}`, 'arrayBuffer').catch(() => null);
+      const url = textureUrl(id);
+      const buf = url && (await get(url, 'arrayBuffer').catch(() => null));
       return buf && new Uint8Array(buf);
     },
     readNames: (code) => get(`api/names?lang=${code}`, 'json').catch(() => null),

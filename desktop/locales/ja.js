@@ -25,6 +25,7 @@ export default {
   "Couldn't check for updates": 'アップデートを確認できませんでした',
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   "Couldn't open {name}": '{name} を開けませんでした',
+  "Couldn't reach {host}": '{host}に接続できませんでした',
   'Create Litescape instance': 'Litescape インスタンスを作成',
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
     '「作成」を押すと、Fabric、Fabric API、MaLiLib、Litematica と MOD を入れた Litescape プロファイルが Minecraft Launcher に追加されます。新しいプロファイルが上書きされないよう、先に Minecraft Launcher を閉じてください。',
@@ -52,6 +53,8 @@ export default {
   'Install the mod': 'MOD を導入',
   'Install {version}': '{version} をインストール',
   'Instance folders': 'インスタンスフォルダー',
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    'メモリ不足が繰り返し発生しました。非常に大きな設計図には、このコンピューターのメモリでは足りないことがあります。',
   Later: '後で',
   'Litematica schematic': 'Litematica 設計図',
   'Litescape Wiki': 'Litescape Wiki',
@@ -61,6 +64,7 @@ export default {
     'Litescape は一般的なランチャーのインスタンスを自動で見つけます。表示されない場合は、ここにフォルダーを追加してください。',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape は Litematica (.litematic)、WorldEdit (.schem)、ストラクチャー (.nbt) の設計図を開きます。',
+  'Litescape reloaded it, but it kept stopping ({reason}).': '再読み込みしましたが、停止を繰り返しました（{reason}）。',
   'Litescape {current} is the newest version.': 'Litescape {current} が最新バージョンです。',
   'Litescape {version} installed': 'Litescape {version} 導入済み',
   'Litescape {version} is out': 'Litescape {version} が公開されました',
@@ -142,12 +146,14 @@ export default {
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     'この設計図は 16,777,216 ブロックを超えています。Litescape が表示できる上限です',
+  'This window stopped working': 'このウィンドウは動作を停止しました',
   'Tick time': 'ティック時間',
   'Ticks per second': '毎秒ティック数',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     '参加するには、Minecraft で「マルチプレイ」を開き、「ダイレクト接続」を選んで <code>localhost</code> と入力します。ゲーム内でコマンドを使うには、下で <code>op &lt;自分の名前&gt;</code> を実行してください。',
   'Toggle Developer Tools': '開発者ツールの切り替え',
   'Toggle Full Screen': 'フルスクリーンの切り替え',
+  'Try again': '再試行',
   Undo: '元に戻す',
   Unfreeze: '再開',
   View: '表示',

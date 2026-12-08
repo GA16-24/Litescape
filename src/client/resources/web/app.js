@@ -1,6 +1,7 @@
+import { loadImage, skinUrl, textureUrl, useLook } from './assets.js';
 import { shelves } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
+import { exportFromViewer, fileName, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
@@ -14,7 +15,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
-import { byOwner, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
+import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -393,25 +394,6 @@ function frame(now) {
   syncCube();
 }
 
-const texCache = new Map(); // id -> Promise<HTMLImageElement|null>
-function loadImage(id) {
-  if (!texCache.has(id)) {
-    const [ns, path] = id.split(':');
-    const src = EXPORT ? EXPORT.tex[id] : `tex/${ns}/${path}`;
-    texCache.set(
-      id,
-      new Promise((res) => {
-        if (!src) return res(null);
-        const img = new Image();
-        img.onload = () => res(img);
-        img.onerror = () => res(null);
-        img.src = src;
-      }),
-    );
-  }
-  return texCache.get(id);
-}
-
 /** The per-block quads block entities add: layers (banner patterns, sherds), sign text and what campfires and shelves show. */
 function blockEntityQuads(data) {
   const out = layerQuads(data);
@@ -439,9 +421,10 @@ async function buildAtlas(tex) {
     if (img)
       g.drawImage(img, 0, 0, t.w, t.h, x, y, t.w, t.h); // first frame of animated strips
     else {
-      g.fillStyle = '#f0f';
+      // A block the open look has no texture for is only unfinished; in the game's look something is wrong.
+      g.fillStyle = openLook() ? '#8a8a8a' : '#f0f';
       g.fillRect(x, y, t.w, t.h);
-      g.fillStyle = '#000';
+      g.fillStyle = openLook() ? '#7e7e7e' : '#000';
       g.fillRect(x, y, t.w / 2, t.h / 2);
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
@@ -486,6 +469,8 @@ const findShared = (id) => sharedList().find((s) => s.id === id);
 const answerOf = (s) => S.answering.get(s.id) || s.answer;
 const isHidden = (s) => (s.answer ? answerOf(s) === 'denied' : S.hidden.has(`${viewServer()}:${s.id}`));
 const isPending = (s) => !s.mine && s.access !== 'private' && answerOf(s) === 'pending';
+// The shares you hid that this page can show again.
+const denied = () => (isLive() && !readOnly ? sharedList().filter((s) => s.answer && isHidden(s)) : []);
 // The share requests the sidebar lists, waiting for an answer.
 const requests = () => (isLive() && !S.api.app ? sharedList().filter(isPending) : []);
 function setHidden(id, on) {
@@ -607,13 +592,21 @@ function remesh() {
 }
 
 let entityMeshes = new THREE.Group();
-const entityTex = new Map();
+const entityTex = new Map(); // URL -> THREE.Texture, or null when there's nothing there
+let redrawEntities;
 function spriteTexture(sprite) {
-  const url = itemIcon(sprite);
+  const url = textureUrl(sprite);
   if (!url) return null;
   if (!entityTex.has(url)) {
-    const tex = new THREE.TextureLoader().load(url, () => {
-      needsRender = true;
+    const tex = new THREE.Texture();
+    loadImage(sprite).then((img) => {
+      if (img) {
+        tex.image = img;
+        tex.needsUpdate = needsRender = true;
+      } else {
+        entityTex.set(url, null);
+        if (S.data) redrawEntities(); // as dots
+      }
     });
     tex.magFilter = tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
@@ -625,6 +618,7 @@ function spriteTexture(sprite) {
 
 /** Entities in the shown layers; build order, an isolated material and the progress filters are about blocks only. */
 function showEntities(y0, y1, order) {
+  redrawEntities = () => showEntities(y0, y1, order);
   const d = S.data;
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
@@ -725,7 +719,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   const changedView = key !== keyOf(S.desc);
   S.desc = desc;
   S.focus = at && { key, at };
-  showHash(hashOf(desc), changedView && !replace);
+  if (!EXPORT) showHash(hashOf(desc), changedView && !replace); // it has one view, and may not name it inside a frame
   if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
@@ -849,6 +843,10 @@ function prepare(data, atlas, refit) {
   }));
   data.atlas = atlas;
   data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.whole.subarray(i * 4, i * 4 + 4)]]));
+  if (S.iso >= 0) {
+    const only = S.data?.mats[S.iso]?.n;
+    S.iso = data.mats.findIndex((m) => m.n === only); // the new copy lists its materials in another order
+  }
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';
@@ -1079,8 +1077,10 @@ function focusBlock() {
   const f = S.focus;
   if (!f || f.key !== keyOf(S.desc) || !S.data) return;
   S.focus = null;
+  const { origin, size } = S.data;
+  if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
   turn = null;
-  const [ox, oy, oz] = S.data.origin;
+  const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
   if (f.at[1] - oy < y0 || f.at[1] - oy > y1) setLayer('all'); // the layer slider hid the exit
   const c = new THREE.Vector3(f.at[0] - ox + 0.5, f.at[1] - oy + 0.5, f.at[2] - oz + 0.5);
@@ -1534,7 +1534,7 @@ function swapItems(q) {
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
-    const src = itemIcon(icon);
+    const src = textureUrl(icon);
     items.push({
       group: group[k !== keys ? 2 : kind(n) === kind(from) ? 0 : keys ? 1 : 2],
       icon: src ? `<img class="pick-icon" alt="" src="${src}">` : '',
@@ -1606,12 +1606,16 @@ async function pollStatus(now) {
     }
   } catch (err) {
     if (err.message !== 'rate-limited') {
-      S.statusErr = err.message;
+      S.statusErr = checkError(err);
       if (!pressing()) renderInspector();
     }
   }
   statusTimer = setTimeout(pollStatus, 2000);
 }
+
+/** Why the server didn't check the world, for build progress and portals, which share a setting there. */
+const checkError = (err) =>
+  err.message === 'no-permission' ? t("This server doesn't let you see build progress.") : err.message;
 
 const NEAR = 8; // blocks around the view's box a head still shows in; the server uses the same for others (LitWeb.NEAR)
 /** Who stands in the view now: you, from your own game, and the players the server sends for a shared build. */
@@ -1750,6 +1754,18 @@ function matIcon(m) {
 
 /** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
 let readOnly = false;
+/** No game is behind the page, so it shows Litescape's own textures and block shapes. */
+const openLook = () => S.api?.look === 'open';
+// An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
+document.addEventListener(
+  'error',
+  (e) => {
+    if (e.target.tagName === 'IMG' && openLook()) e.target.style.visibility = 'hidden';
+  },
+  true,
+);
+// Shader packs come from the game, and the mod translates them.
+const noShaders = () => EXPORT || readOnly || openLook();
 let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
 
 async function pollState() {
@@ -1758,13 +1774,14 @@ async function pollState() {
     const wasConnected = S.connected;
     if (a.phone) {
       readOnly = true;
-      $('app').classList.add('read-only');
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
       a.litematica = false;
       for (const sh of a.shared || []) sh.manage = false;
       if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
     S.api = a;
+    document.documentElement.classList.toggle('no-shaders', noShaders());
+    if (useLook(a.look) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();
@@ -1778,6 +1795,7 @@ async function pollState() {
     noticeShares();
   } catch {
     S.connected = false;
+    if (!S.data) S.loadingKey = null; // a view that didn't load is opened again once it reconnects
     if (readOnly) showUnpaired();
     else if (!S.data) showOffline();
     renderAll();
@@ -1790,6 +1808,7 @@ let reloadTimer = 0;
 function onState() {
   const a = S.api;
   const live = a.inWorld ? a.server?.key || '' : null;
+  const started = S.liveKey === undefined;
   // Joining a server switches the page to it, unless it's the one already on screen or this is the first poll.
   if (live && S.liveKey !== undefined && live !== S.liveKey && live !== S.viewing) resetView(null);
   S.liveKey = live;
@@ -1825,6 +1844,12 @@ function onState() {
   }
   if (!S.desc) {
     const fromHash = parseHash();
+    if (started && isLive() && fromHash?.id && !exists(fromHash))
+      toast(
+        t('This view is gone'),
+        t('The placement was removed or is no longer shared. Pick another one from the sidebar.'),
+        { icon: ICON.alert },
+      );
     const first =
       fromHash && exists(fromHash)
         ? fromHash
@@ -1913,9 +1938,11 @@ function clearScene() {
   needsRender = true;
 }
 
+let lastOverlay = null;
 function showOverlay(html, translucent = false) {
   const o = $('overlay');
-  o.innerHTML = html;
+  if (html === lastOverlay && !o.hidden) return; // shown again every second; its buttons keep the focus and clicks
+  o.innerHTML = lastOverlay = html;
   o.hidden = false;
   o.classList.toggle('translucent', translucent);
   $('layers').hidden = $('nav-cube').hidden = true;
@@ -1933,6 +1960,7 @@ function hideOverlayIfLoaded() {
   renderLayers();
 }
 function setLoadingText(t) {
+  lastOverlay = null;
   const el = $('overlay').querySelector('.loading-text');
   if (el) el.textContent = t;
 }
@@ -2003,7 +2031,7 @@ function emptyHtml(kind) {
     return `<div class="empty">
     <div class="empty-icon">${ICON.placement}</div>
     <h2>${t('This view is gone')}</h2>
-    <p>${t('The placement was removed or is no longer shared. Pick another one from the sidebar.')}</p>
+    <p>${S.api?.app ? t('The file was moved or deleted. Pick another one from the sidebar.') : t('The placement was removed or is no longer shared. Pick another one from the sidebar.')}</p>
     <div class="btn-row"><button class="btn" data-palette>${t('Browse views')} <kbd class="kbd">${MOD} K</kbd></button></div></div>`;
   return `<div class="empty">
     <div class="empty-icon">${ICON.selection}</div>
@@ -2602,6 +2630,7 @@ function renderTop() {
     crumbs = `<span class="muted">${group}</span>${name ? `<span class="sep">/</span><strong>${esc(name)}</strong>` : ''}`;
   }
   $('crumbs').innerHTML = crumbs;
+  $('look-note').hidden = !data || !openLook();
   renderTitle();
   let chips = '';
   if (data && d) {
@@ -2661,21 +2690,20 @@ function renderInspector() {
     return;
   }
   const scrollTop = el.scrollTop;
-  // A phone and an exported page have no shader packs, so no tabs either.
-  let h =
-    readOnly || EXPORT
-      ? `<div class="tabs tabless"><span>${t('Details')}</span>`
-      : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
-          ['details', t('Details')],
-          ['shaders', t('Shaders')],
-        ]
-          .map(
-            ([k, l]) =>
-              `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
-          )
-          .join('')}</div>`;
+  // Without shader packs there's one tab, so no tabs either.
+  let h = noShaders()
+    ? `<div class="tabs tabless"><span>${t('Details')}</span>`
+    : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
+        ['details', t('Details')],
+        ['shaders', t('Shaders')],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
+        )
+        .join('')}</div>`;
   h += `<button type="button" class="icon-btn panel-close" id="close-inspector" aria-label="${t('Close')}">${ICON.x}</button></div>`;
-  if (SH.tab === 'shaders' && !readOnly) {
+  if (SH.tab === 'shaders' && !noShaders()) {
     h += renderShaders();
     if (h !== lastInspector) {
       const closing = document.activeElement?.id === 'close-inspector';
@@ -2839,7 +2867,7 @@ function renderInspector() {
   const csub = t('In containers');
   const entityRows = emats
     .map((m) => {
-      const icon = itemIcon(m.sprite);
+      const icon = textureUrl(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
       const sub = [m.box ? csub : esub, held].filter(Boolean).join(' · ');
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
@@ -3016,7 +3044,7 @@ async function checkPortals(id, retry) {
       setTimeout(() => S.portals.get(id)?.busy && checkPortals(id, true), 2100);
       return;
     }
-    S.portals.set(id, { err: err.message });
+    S.portals.set(id, { err: checkError(err) });
   }
   renderInspector();
 }
@@ -3599,7 +3627,7 @@ function pinSource() {
     edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
   }; // older servers have no pins
 }
-const localPins = (key) => JSON.parse(localStorage.getItem('litweb.pins') || '{}')[key] || [];
+const localPins = (key) => stored('litweb.pins')[key] || [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3719,10 +3747,10 @@ async function savePins(list) {
       renderInspector();
     }
   } else {
-    const all = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
+    const all = stored('litweb.pins');
     if (pins.length) all[keyOf(S.desc)] = pins;
     else delete all[keyOf(S.desc)];
-    localStorage.setItem('litweb.pins', JSON.stringify(all));
+    store('litweb.pins', all);
   }
   S.pinDraft = null;
   renderInspector();
@@ -3733,7 +3761,8 @@ function savePinDraft() {
   const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
   const list = [...pinSource().list];
-  if (dr.k >= 0) list[dr.k] = { at: dr.at, text };
+  const k = dr.k < 0 ? -1 : editedPin(list, dr);
+  if (k >= 0) list[k] = { at: dr.at, text };
   else list.push({ at: dr.at, text });
   savePins(list);
 }
@@ -3764,7 +3793,7 @@ function pinClick(el) {
     const again = 'pinGo' in b.dataset ? `[data-pin-go="${k}"]` : `[data-pin-done="${b.dataset.pinDone}"]`;
     $('inspector').querySelector(again)?.focus(); // the panel was drawn again
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...list[k], k };
+    S.pinDraft = { ...list[k], k, was: list[k].text };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) savePins(list.filter((_, j) => j !== k));
@@ -4191,7 +4220,8 @@ async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin
 /** A player's face, cropped from their skin; the initial shows until it loads, or if it can't. */
 const hueOf = (uuid) => [...uuid].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 7);
 function avatar(uuid, name) {
-  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('api/skin?uuid=${encodeURIComponent(uuid)}')"></i></span>`;
+  const skin = skinUrl(uuid);
+  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}${skin && `<i style="--skin:url('${skin}')"></i>`}</span>`;
 }
 
 const ACCESS = [
@@ -4390,7 +4420,7 @@ function rawHtml(data, q) {
   const rows = r.raw.filter(([id]) => !q || matches(id, q));
   const icon = (id) => {
     const m = data.mats.find((m) => m.n === id);
-    const src = m ? matIcon(m) : itemIcon(data.recipes.items[id]?.i);
+    const src = m ? matIcon(m) : textureUrl(data.recipes.items[id]?.i);
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
   return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
@@ -4922,9 +4952,12 @@ $('inspector').addEventListener('input', (e) => {
   }
   if (e.target.id === 'notes-edit') {
     const id = e.target.dataset.for;
-    S.notes.set(id, e.target.value);
+    const saved = findShared(id)?.notes || '';
+    if (e.target.value === saved)
+      S.notes.delete(id); // nothing of yours left that newer notes should wait for
+    else S.notes.set(id, e.target.value);
     // No re-render per keystroke: that would cut off IME composition.
-    $('save-notes').disabled = S.busy.has(`notes:${id}`) || e.target.value.trim() === (findShared(id)?.notes || '');
+    $('save-notes').disabled = S.busy.has(`notes:${id}`) || e.target.value.trim() === saved;
   }
   if (e.target.id === 'access-add') {
     S.accessQuery = e.target.value;
@@ -5110,19 +5143,35 @@ async function unshare(sharedId, placementId) {
   }
 }
 
+// Where the browser blocks site data, or an exported page is shown inside another site, it lasts until a reload.
+const unsaved = {};
+function stored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}');
+  } catch {
+    return unsaved[key] || {};
+  }
+}
+function store(key, value) {
+  unsaved[key] = value;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 /** Materials ticked off as gathered, per schematic, in this browser only. */
 const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
 function gathered() {
-  return new Set(JSON.parse(localStorage.getItem('litweb.gathered') || '{}')[gatheredKey()]);
+  return new Set(stored('litweb.gathered')[gatheredKey()]);
 }
 function setGathered(n, on) {
-  const all = JSON.parse(localStorage.getItem('litweb.gathered') || '{}');
+  const all = stored('litweb.gathered');
   const set = new Set(all[gatheredKey()]);
   if (on) set.add(n);
   else set.delete(n);
   all[gatheredKey()] = [...set];
   if (!set.size) delete all[gatheredKey()];
-  localStorage.setItem('litweb.gathered', JSON.stringify(all));
+  store('litweb.gathered', all);
   renderInspector();
 }
 
@@ -5169,12 +5218,12 @@ function screenshot() {
   if (!S.data) return;
   shotBlob().then((blob) => {
     const a = document.createElement('a');
-    const name = (S.data.name || findShared(S.desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
+    const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
     a.href = URL.createObjectURL(blob);
-    a.download = `${name}.png`;
+    a.download = file;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(t('Screenshot saved'), `${name}.png`);
+    toast(t('Screenshot saved'), file);
   });
 }
 
@@ -5293,8 +5342,8 @@ async function record(kind) {
     const cut = video.full;
     const blob = await video.stop();
     video = null;
-    const name = (data.name || findShared(desc.id)?.name || 'view').replace(/[^\w-]+/g, '_');
-    const file = `${name}-${kind}.${blob.type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+    const type = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const file = fileName(data.name || findShared(desc.id)?.name, `-${kind}.${type}`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = file;
@@ -5378,6 +5427,12 @@ function openExport() {
     pins: pins.list.filter((p) => p.at.every((v, a) => v >= 0 && v < pinBox(S.data)[1][a])),
     withPins: !pins.sh || !!pins.sh.manage, // yours go along; someone else's share's only when you choose
   });
+  // Not in the website's demo: the count is of people using the app.
+  if (location.origin !== SITE)
+    $('export-ask').innerHTML = t(
+      'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.',
+      { url: `${SITE}/links?from=export` },
+    );
   $('export-dialog').returnValue = '';
   $('export-dialog').showModal(); // Cancel comes first, so it has the focus
   buildExport();
@@ -5399,6 +5454,7 @@ async function buildExport() {
       coords: EXP.coords,
       swaps: EXP.swaps.map(({ from, to }) => [from, to]),
       version: S.api.version,
+      look: S.api.look,
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
@@ -5455,7 +5511,7 @@ function renderExport() {
           ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`
           : ''
       }
-      <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      <li>${ICON.check}<span>${t(openLook() ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
@@ -5544,7 +5600,7 @@ canvas.addEventListener('pointerleave', () => {
   hideHover();
 });
 canvas.addEventListener('pointerdown', (e) => {
-  downAt = [e.clientX, e.clientY];
+  downAt = e.isPrimary ? [e.clientX, e.clientY] : null; // a second finger makes it a pinch, not a tap
   hideHint();
 });
 canvas.addEventListener('pointerup', (e) => {
@@ -5696,7 +5752,7 @@ const artName = (id) => (nameOf(id) === pretty(id) ? pretty(id.slice(id.lastInde
 /** Hover for an entity: its kind, a painting's art, where it is and what it holds. */
 function showEntity(e) {
   const d = S.data;
-  const icon = itemIcon(d.icons?.[e.id]);
+  const icon = textureUrl(d.icons?.[e.id]);
   cursor.position.set(...e.pos.map((v, k) => v - d.origin[k] + (k === 1 && e.face == null ? 0.5 : 0)));
   cursor.scale.setScalar(0.6);
   cursor.visible = true;
@@ -5719,16 +5775,9 @@ function placeCard(card) {
     y = lastMouse.clientY - r.top;
   const w = card.offsetWidth,
     h = card.offsetHeight;
-  card.style.left = `${Math.min(r.width - inset - w - 8, x + 16)}px`;
-  card.style.top = `${y + 16 + h > r.height ? y - h - 12 : y + 16}px`;
+  card.style.left = `${Math.max(8, Math.min(r.width - inset - w - 8, x + 16))}px`;
+  card.style.top = `${y + 16 + h > r.height ? Math.max(8, y - h - 12) : y + 16}px`;
 }
-/** The /tex/ URL of an item's icon sprite ("minecraft:item/redstone"), or '' when it has none. */
-function itemIcon(sprite) {
-  const m = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(sprite || '');
-  if (EXPORT) return m && Object.hasOwn(EXPORT.tex, sprite) ? EXPORT.tex[sprite] : '';
-  return m ? `tex/${m[1]}/${m[2]}` : '';
-}
-
 /** What a container in the schematic holds: [[slot, count, own name or '', icon sprite, id], ...]. */
 function itemsHtml(items) {
   if (!items?.length) return '';
@@ -5736,7 +5785,7 @@ function itemsHtml(items) {
   return `<div class="hc-items">${items
     .slice(0, MAX)
     .map(([, n, name, sprite, id]) => {
-      const icon = itemIcon(sprite);
+      const icon = textureUrl(sprite);
       return `<div><span class="hc-n num">${n}×</span>${icon ? `<i class="hc-icon" style="background-image:url(${icon})"></i>` : ''}${esc(name || (id ? nameOf(id) : ''))}</div>`;
     })
     .join(
@@ -5797,6 +5846,7 @@ if (iris)
     SH.error = t('The graphics driver reset the shader view. Reload the page to use shaders again.');
     SH.live = false;
     syncShaderView();
+    remesh(); // the plain view draws its own meshes
     renderInspector();
   };
 
@@ -5901,7 +5951,7 @@ function renderInspectorTabsOnly() {
 let compileSeq = 0;
 async function compileShaders() {
   const id = SH.settings.pack;
-  if (!iris || !id) return;
+  if (!iris || iris.lost || !id) return;
   const seq = ++compileSeq;
   SH.status = 'compiling';
   SH.error = null;
@@ -5986,8 +6036,7 @@ function saveShaderSettings() {
 }
 
 function setShaderEnabled(on) {
-  if (readOnly) return; // V and the toolbar button; a phone has no shader packs
-  if (!S.data) return;
+  if (noShaders() || !S.data) return; // V and the toolbar button
   if (on && !iris) {
     toast(t("This browser can't run shader packs"), t('It needs WebGL 2 with floating-point render targets.'), {
       error: true,
@@ -6019,6 +6068,7 @@ function setTab(t) {
 function selectPack(id) {
   if (!iris) return;
   const changed = id !== SH.settings.pack;
+  if (changed) SH.schema = []; // the last pack's settings, until this one's are here
   SH.settings.pack = id;
   SH.settings.enabled = true;
   SH.screen = [];
@@ -6246,7 +6296,7 @@ function renderShaders() {
   else if (SH.status === 'compiling')
     lead = `<span class="spinner xs"></span>${t('Compiling {name}…', { name: esc(name) })}`;
   else if (SH.status === 'error')
-    lead = `<span class="sh-bad">${esc(SH.error)}</span> <button type="button" class="link" data-sh="retry">${ICON.retry}${t('Try again')}</button>`;
+    lead = `<span class="sh-bad">${esc(SH.error)}</span>${iris.lost ? '' : ` <button type="button" class="link" data-sh="retry">${ICON.retry}${t('Try again')}</button>`}`;
   else if (SH.status === 'ready') {
     lead = t(st.enabled ? 'Running <b>{name}</b>.' : '<b>{name}</b> is ready. Turn shaders on to see it.', {
       name: esc(name),
@@ -6309,7 +6359,7 @@ function renderShaders() {
     </section>`;
   }
 
-  if (st.pack && SH.status !== 'error' && SH.schema.length) {
+  if (st.pack && SH.schema.length) {
     const modified = SH.schema.filter((o) => SH.values[o.n] !== o.d).length;
     const profs = profiles();
     const cur = profs.length ? currentProfile() : null;
@@ -6522,13 +6572,13 @@ const COMMANDS = () => {
     has && { title: t('Copy material list'), icon: ICON.copy, run: copyMaterials },
     has &&
       iris &&
-      !readOnly && {
+      !noShaders() && {
         title: t(SH.settings.enabled ? 'Turn shaders off' : 'Turn shaders on'),
         key: 'V',
         icon: ICON.sparkle,
         run: () => setShaderEnabled(!SH.settings.enabled),
       },
-    has && !readOnly && !EXPORT && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
+    has && !noShaders() && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
     ...(has && iris
       ? (SH.list?.packs || [])
           .filter((p) => p.id !== SH.settings.pack || !SH.settings.enabled)
@@ -6832,7 +6882,7 @@ $('set-keys').innerHTML = KEYS.map(
     `<h3>${group}</h3><div class="set-card">${rows
       .map(
         ([label, ...keys]) =>
-          `<div class="set-row"><div class="set-text"><span>${label}</span></div><span class="set-keys">${keys.map((k) => `<kbd class="kbd">${k}</kbd>`).join('')}</span></div>`,
+          `<div class="set-row${label === t('Shaders on or off') ? ' shaders-key' : ''}"><div class="set-text"><span>${label}</span></div><span class="set-keys">${keys.map((k) => `<kbd class="kbd">${k}</kbd>`).join('')}</span></div>`,
       )
       .join('')}</div>`,
 ).join('');
@@ -6849,7 +6899,7 @@ function syncSettings() {
   $('set-sidebar').setAttribute('aria-checked', String(!app.contains('no-sidebar')));
   $('set-have-need').setAttribute('aria-checked', String(S.haveNeed));
   $('set-details').setAttribute('aria-checked', String(!app.contains('no-inspector')));
-  const n = S.hidden.size;
+  const n = S.hidden.size + denied().length;
   $('set-hidden-n').textContent = n
     ? t('{n} views are hidden from the sidebar, across your servers.', { n })
     : t('Nothing is hidden. Hide a view from its menu in the sidebar.');
@@ -6971,6 +7021,7 @@ $('set-have-need').addEventListener('click', () => {
 });
 $('set-unhide').addEventListener('click', () => {
   S.hidden.clear();
+  for (const s of denied()) answer(s.id, true);
   try {
     localStorage.setItem('litweb.hidden', '[]');
   } catch {}
@@ -7023,7 +7074,8 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.target.closest?.('input, textarea') && e.key !== 'Escape') return;
+  // Keys a control uses itself aren't shortcuts too: typing, picking in a dropdown, moving through a list
+  if (e.key !== 'Escape' && (e.defaultPrevented || e.target.closest?.('input, textarea, select'))) return;
   if (mod || e.altKey) return;
   if (k === 'Escape') {
     if (!$('server-menu').hidden) return closeServerMenu();
@@ -7066,7 +7118,7 @@ document.addEventListener('keydown', (e) => {
     b: () => setBlueprint(camera === persp && S.preset),
     l: () => setLayer({ all: 'below', below: 'single', single: 'order', order: 'all' }[S.layerMode]),
     g: () => S.status && toggleGhosts(),
-    v: () => !EXPORT && setShaderEnabled(!SH.settings.enabled),
+    v: () => setShaderEnabled(!SH.settings.enabled),
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
@@ -7191,7 +7243,7 @@ try {
   if (localStorage.getItem('litweb.matMode') === 'raw') S.matMode = 'raw';
   S.hideItems = localStorage.getItem('litweb.hideItems') === '1';
 } catch {}
-history.replaceState(null, '', pageUrl() + location.hash);
+if (!EXPORT) history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 if (window.litescape && NOTIFY && Notification.permission === 'default') Notification.requestPermission(); // the app grants it without asking
@@ -7224,6 +7276,7 @@ addEventListener('storage', (e) => {
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
+  if (EXPORT) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.

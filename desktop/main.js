@@ -374,7 +374,10 @@ function setupServer(mod, mods) {
 }
 
 function openServer() {
-  if (serverWin && !serverWin.isDestroyed()) return serverWin.focus();
+  if (serverWin && !serverWin.isDestroyed()) {
+    if (serverWin.isMinimized()) serverWin.restore();
+    return serverWin.focus();
+  }
   serverWin = new BrowserWindow({
     width: 760,
     height: 640,

@@ -245,6 +245,14 @@ h1 {
     background var(--motion),
     border-color var(--motion);
 }
+button.btn {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.btn:disabled {
+  pointer-events: none;
+}
 .btn:hover {
   border-color: var(--muted);
   transform: translateY(-1px);

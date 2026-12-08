@@ -7,8 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { viewOf as fileView, originOf } from '../src/client/resources/web/fileview.js';
 import { t } from './i18n.js';
-import { blockId, stateKey } from './litematic.js';
+import { stateKey } from './litematic.js';
+
+export { blockOf, blocksOf } from '../src/client/resources/web/fileview.js';
 
 /**
  * Where the mod saved how every block looks (BlockTable.java): the folder of Minecraft version `mc`, or while the game
@@ -105,98 +108,6 @@ export function argFiles(argv, cwd) {
   });
 }
 
-/** The schematic's bottom goes at Y 64 in the test world, lower if it wouldn't fit under the build limit. */
-export const originOf = (size) => [0, Math.max(-64, Math.min(64, 320 - size[1])), 0];
-
-// Blocks renamed since 1.13 (the DataFixer's renames, only those whose old id no longer exists).
-const RENAMED = {
-  'minecraft:sign': 'minecraft:oak_sign', // 1.14
-  'minecraft:wall_sign': 'minecraft:oak_wall_sign', // 1.14
-  'minecraft:grass_path': 'minecraft:dirt_path', // 1.17
-  'minecraft:grass': 'minecraft:short_grass', // 1.20.3
-  'minecraft:chain': 'minecraft:iron_chain', // 1.21.9
-};
-const WALL_SIDE = { true: 'low', false: 'none' }; // walls before 1.16 had boolean sides
-
-const props = (p) => Object.fromEntries(p ? p.split(',').map((kv) => kv.split('=')) : []);
-const byBlock = new WeakMap();
-
-/**
- * The table's state closest to one saved by an older Minecraft: the most properties in common, then the most of the block's
- * defaults, so a property added since takes its default and a value that's gone falls back to it. Null for unknown blocks.
- */
-function closest(table, st) {
-  if (!byBlock.has(table)) {
-    const m = new Map();
-    for (const e of Object.values(table.states)) {
-      if (!m.has(e.n)) m.set(e.n, []);
-      m.get(e.n).push([e, props(e.p)]);
-    }
-    byBlock.set(table, m);
-  }
-  const blocks = byBlock.get(table);
-  const n = RENAMED[blockId(st)] ?? blockId(st);
-  const states = blocks.get(n);
-  if (!states) return null;
-  const want = { ...(st.properties ?? st.Properties) };
-  if (n.endsWith('_wall')) for (const k of ['north', 'east', 'south', 'west']) want[k] = WALL_SIDE[want[k]] ?? want[k];
-  const def = props(table.defaults?.[n]);
-  let best = null;
-  let bestScore = -1;
-  for (const [e, p] of states) {
-    let score = 0;
-    // A table saved before the mod listed defaults has none; false is the usual default (waterlogged, powered, …).
-    for (const k in p) score += (p[k] === want[k]) * 100 + (p[k] === (def[k] ?? 'false'));
-    if (score > bestScore) [best, bestScore] = [e, score];
-  }
-  return best;
-}
-
-/** A palette entry from the table, its texture indices renumbered by texOf. */
-function withTex(e, texOf) {
-  if (e.air) return e;
-  const out = { ...e, q: e.q.map(([t, ...rest]) => [texOf(t), ...rest]) };
-  if (e.f) out.f = { ...e.f, t: texOf(e.f.t) };
-  return out;
-}
-
-/** Collects the table textures a reply uses: `tex` lists them, and `texOf` gives a table index's place in it. */
-function texList(table) {
-  const used = new Map();
-  const tex = [];
-  const texOf = (i) => {
-    if (!used.has(i)) {
-      used.set(i, tex.length);
-      tex.push(table.tex[i]);
-    }
-    return used.get(i);
-  };
-  return { tex, texOf };
-}
-
-/** The viewer's /api/blocks, as the mod's WebServer.blocks lists them: every block the table draws with a model. */
-export function blocksOf(table) {
-  const blocks = [];
-  for (const [n, p] of Object.entries(table.defaults ?? {})) {
-    const key = p ? `${n}[${p}]` : n;
-    const e = Object.hasOwn(table.states, key) ? table.states[key] : null;
-    if (!e || e.air || e.fallback) continue;
-    const icon = table.items?.[e.i ?? n] || table.tex[e.q[0]?.[0]]?.id || '';
-    blocks.push([n, icon, p.replace(/=[^,]*/g, ''), e.be ?? '']);
-  }
-  return { blocks };
-}
-
-/** The viewer's /api/block: every state of block `n` as palette entries, or null when the table doesn't have it. */
-export function blockOf(table, n) {
-  if (!Object.hasOwn(table.defaults ?? {}, n)) return null;
-  const { tex, texOf } = texList(table);
-  const states = Object.entries(table.states)
-    .filter(([k]) => k === n || k.startsWith(`${n}[`))
-    .map(([, e]) => withTex(e, texOf));
-  return { states, def: table.defaults[n], tex };
-}
-
 /** The viewer's /api/names: the game's names in one of its languages, or null when the table doesn't have them. */
 export const namesOf = (table, lang) => (Object.hasOwn(table?.names ?? {}, lang) ? table.names[lang] : null);
 
@@ -214,105 +125,10 @@ export function replacements(s, table, list) {
   return states.size ? states : null;
 }
 
-/** The viewer's /api/view answer for a schematic, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
+/** The viewer's /api/view answer for a schematic. */
 export function viewOf(s, table, id) {
-  const { tex, texOf } = texList(table);
-  const unknown = new Set();
-  const palette = s.palette.map((st) => {
-    const key = stateKey(st);
-    // hasOwn: an id like "constructor" would otherwise find Object's own properties.
-    const e = (Object.hasOwn(table.states, key) ? table.states[key] : null) ?? closest(table, st);
-    if (!e) {
-      const n = blockId(st);
-      unknown.add(n);
-      const p = stateKey(st).slice(n.length + 1, -1);
-      return {
-        n,
-        p,
-        air: false,
-        opaque: false,
-        selfCull: false,
-        light: 0,
-        spawnOn: false,
-        spawnIn: false,
-        q: [],
-      };
-    }
-    return withTex(e, texOf);
-  });
-  const origin = originOf(s.size);
-  return {
-    type: 'file',
-    id,
-    name: s.name,
-    source: 'file',
-    origin,
-    size: s.size,
-    contents: {},
-    entities: s.entities.map(({ variant, kind, ...e }) => {
-      const art = variant && table.paintings && Object.hasOwn(table.paintings, variant) && table.paintings[variant];
-      const held = heldLook(e, table);
-      const look = kindLook(kind, table);
-      return {
-        ...e,
-        ...(art && { art }),
-        ...(held && { held }),
-        ...(look && { look }),
-        ...(e.pos && { pos: e.pos.map((v, k) => v + origin[k]) }),
-      };
-    }),
-    icons: iconsOf(s.entities, table),
-    looks: looksOf(s.entities, table),
-    ...(table.frames && s.entities.some((e) => e.id.endsWith('item_frame')) && { frames: table.frames }),
-    ...blockEntityExtras(s.blockEntities, origin),
-    blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
-    palette,
-    tex,
-    biomes: [],
-    unknown: [...unknown],
-  };
-}
-
-/** The view's "signs" and "layers" from the file's block entities, keyed by world position like the mod's. */
-function blockEntityExtras(list = [], origin) {
-  const signs = {},
-    layers = {};
-  for (const { pos, sign, layers: l } of list) {
-    const key = pos.map((v, k) => v + origin[k]).join(',');
-    if (sign) signs[key] = sign;
-    if (l) layers[key] = l;
-  }
-  return { ...(Object.keys(signs).length && { signs }), ...(Object.keys(layers).length && { layers }) };
-}
-
-/** The look of a frame's item from the block table: the plain item's, since a file's item components aren't read. */
-function heldLook(e, table) {
-  const id = /^minecraft:(glow_)?item_frame$/.test(e.id) && e.items?.[0]?.[0];
-  return id && id !== 'minecraft:filled_map' && table.looks && Object.hasOwn(table.looks, id) ? id : undefined;
-}
-
-/** The look of the entity's kind from the block table, the same for every armor stand that has the same flags. */
-function kindLook(kind, table) {
-  return kind && table.entities && Object.hasOwn(table.entities, kind) ? `entity ${kind}` : undefined;
-}
-
-/** The block table's looks the entities' frames hold, by item id, and the entities' own, by "entity " and their kind. */
-function looksOf(entities, table) {
-  const looks = {};
-  for (const e of entities) {
-    const id = heldLook(e, table);
-    if (id) looks[id] = table.looks[id];
-    if (kindLook(e.kind, table)) looks[`entity ${e.kind}`] = table.entities[e.kind];
-  }
-  return looks;
-}
-
-/** The icon sprite of each item id the entities name, from the block table's items (older tables have none). */
-function iconsOf(entities, table) {
-  const icons = {};
-  for (const id of entities.flatMap((e) => [e.id, ...(e.items || []).map(([item]) => item)]))
-    if (table.items && Object.hasOwn(table.items, id)) icons[id] = table.items[id];
-  return icons;
+  const { blocks, ...view } = fileView(s, table, id);
+  return { ...view, blocks: Buffer.from(blocks.buffer, blocks.byteOffset, blocks.byteLength).toString('base64') };
 }
 
 const DIMENSIONS = ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'];

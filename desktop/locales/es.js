@@ -26,6 +26,7 @@ export default {
   "Couldn't check for updates": 'No se pudo buscar actualizaciones',
   "Couldn't open some of the files": 'No se pudieron abrir algunos de los archivos',
   "Couldn't open {name}": 'No se pudo abrir {name}',
+  "Couldn't reach {host}": 'No se pudo conectar con {host}',
   'Create Litescape instance': 'Crear instancia de Litescape',
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
     'Crear añade al Minecraft Launcher un perfil de Litescape con Fabric, Fabric API, MaLiLib, Litematica y el mod. Cierra antes el Minecraft Launcher para que no sobrescriba el nuevo perfil.',
@@ -53,6 +54,8 @@ export default {
   'Install the mod': 'Instalar el mod',
   'Install {version}': 'Instalar {version}',
   'Instance folders': 'Carpetas de instancias',
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    'Se quedaba sin memoria una y otra vez. Un esquema muy grande puede necesitar más memoria de la que tiene este ordenador.',
   Later: 'Más tarde',
   'Litematica schematic': 'Esquemático de Litematica',
   'Litescape Wiki': 'Wiki de Litescape',
@@ -62,6 +65,8 @@ export default {
     'Litescape encuentra solo las instancias de los launchers habituales. Añade aquí una carpeta si la tuya no aparece.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape abre esquemas de Litematica (.litematic), de WorldEdit (.schem) y estructuras (.nbt).',
+  'Litescape reloaded it, but it kept stopping ({reason}).':
+    'Litescape la ha recargado, pero ha seguido fallando ({reason}).',
   'Litescape {current} is the newest version.': 'Litescape {current} es la versión más reciente.',
   'Litescape {version} installed': 'Litescape {version} instalado',
   'Litescape {version} is out': 'Ya está disponible Litescape {version}',
@@ -145,12 +150,14 @@ export default {
     'Este esquema tiene más de 32.768 tipos de bloques, el máximo que Litescape puede mostrar',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     'Este esquema tiene más de 16.777.216 bloques, el máximo que Litescape puede mostrar',
+  'This window stopped working': 'Esta ventana ha dejado de funcionar',
   'Tick time': 'Duración del tick',
   'Ticks per second': 'Ticks por segundo',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     'Para unirte, abre Multijugador en Minecraft, elige Conexión directa e introduce <code>localhost</code>. Para usar comandos en el juego, ejecuta <code>op &lt;tu nombre&gt;</code> abajo.',
   'Toggle Developer Tools': 'Herramientas de desarrollo',
   'Toggle Full Screen': 'Pantalla completa',
+  'Try again': 'Reintentar',
   Undo: 'Deshacer',
   Unfreeze: 'Descongelar',
   View: 'Ver',

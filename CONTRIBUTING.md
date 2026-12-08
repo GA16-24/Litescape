@@ -99,6 +99,16 @@ For the web dev server, shader dev server and fixtures, see the Development sect
 - Server reads must only touch chunks that are already loaded. Never load or generate terrain on behalf of a request.
 - `README.md` is also the [Modrinth page](https://modrinth.com/mod/litescape). Every merge that changes it or `src/main/resources/assets/litweb/icon.png` pushes both there (`.github/workflows/modrinth.yml`), so write the README for players and link to repo files with relative paths.
 
+## Reading the hosted-links count
+
+The site's [/links](https://litescapemc.pages.dev/links) page asks whether people want hosted links. To read its totals, log in to the maintainer's Cloudflare account with `npx wrangler@4.168.0 login`, then:
+
+```sh
+npx wrangler@4.168.0 d1 execute litescape-links --remote --config website/wrangler.jsonc --command "SELECT * FROM counts"
+```
+
+`opened` is how many browsers came from the app's export dialog, `wanted` how many pressed "I'd use this". Both are approximate. A browser counts once until its site data is cleared, and each running copy of the Worker stops counting an address after five of each in an hour. It remembers that only in memory, so a determined person can still push the numbers up.
+
 ## Parallel PRs
 
 Several PRs are often open at once, so new code goes where other PRs aren't also adding things.

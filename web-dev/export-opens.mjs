@@ -47,6 +47,19 @@ async function check(name, browserType, executablePath) {
     const page = await fixturePage({ swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']] });
     const file = join(dir, 'Cottage.html');
     writeFileSync(file, page.html);
+    // Inside another site's frame the page has no storage and can't name its view in the address bar.
+    const framed = await browser.newPage();
+    framed.on('pageerror', (e) => problems.push(`in a sandboxed frame: ${e.message}`));
+    const frame = join(dir, 'frame.html');
+    writeFileSync(frame, '<iframe sandbox="allow-scripts" src="Cottage.html" width="900" height="600"></iframe>');
+    await framed.goto(`file://${frame}`);
+    await framed
+      .frameLocator('iframe')
+      .locator('#inspector .mat-tick')
+      .first()
+      .waitFor({ state: 'attached', timeout: 20000 })
+      .catch(() => problems.push('in a sandboxed frame: the details panel stays empty'));
+    await framed.close();
     for (const scheme of ['dark', 'light']) {
       // Light runs in German: the page picks the browser's language from the locales it carries.
       const locale = scheme === 'light' ? 'de-DE' : 'en-US';
@@ -172,6 +185,12 @@ async function check(name, browserType, executablePath) {
         await p.waitForTimeout(300);
         const card = await p.textContent('#order-card');
         if (!card.trim()) problems.push('Order mode shows an empty card');
+        // Moving through the sidebar's rows isn't also the layer shortcut.
+        await p.click('[data-mode=all]');
+        await p.focus('#nav [data-desc]');
+        await p.keyboard.press('ArrowDown');
+        if (!(await p.isVisible('[data-mode=all][aria-checked=true]')))
+          problems.push('an arrow key in the sidebar changes the layers shown');
         await p.focus('#open-palette');
         await p.keyboard.press('Enter');
         await p.focus('#pal-1');

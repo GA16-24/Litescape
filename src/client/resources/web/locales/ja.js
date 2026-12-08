@@ -295,9 +295,11 @@ export default {
   'Levers and buttons to use': '使うレバーとボタン',
   Light: 'ライト',
   'Light them, cover them or dig them out.': '明かりを置くか、覆うか、掘り取ってください。',
+  "Litescape can't save there. Choose another folder.": 'そこには保存できません。別のフォルダーを選んでください。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape はブラウザの言語で起動します。変更するとページが再読み込みされます。',
   'Litescape version': 'Litescape のバージョン',
+  "Litescape's own look": 'Litescape独自の見た目',
   Live: 'リアルタイム',
   'Load in Litematica': 'Litematica に読み込む',
   'Loaded chunks': '読み込み済みチャンク',
@@ -490,6 +492,8 @@ export default {
   'QR code for pairing a phone': 'スマホをペアリングするための QR コード',
   Rain: '雨',
   'Rates per hour, build order, how to turn it on': '1時間あたりの効率、建築の順番、起動の手順',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'リンクで送りたいですか？検討中ですが、まだない機能です。<a href="{url}" target="_blank" rel="noreferrer">使いたい方は、私たちのWebサイトで教えてください</a>。',
   'Raw materials': '原材料',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '原材料はプレイ中のサーバーのレシピを使います。シングルプレイのワールドか、Litescape を導入したサーバーでこの建築を開いてください。',
@@ -682,9 +686,13 @@ export default {
     '開いている建築がすべて配置されたとき。バックグラウンドでは、Litescape は 約 30 秒ごとに進捗を確認します。',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建築が使うブロックテクスチャ（{n}個）。表示中のリソースパックのもので、Minecraftまたはパックのゲームテクスチャです。',
+  "The build's block textures ({n}), in Litescape's own look":
+    '建築が使うブロックテクスチャ（{n}個）。Litescape独自の見た目です。',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'ファイルが移動または削除されました。サイドバーから別のものを選んでください。',
   'The file you opened is unchanged.': '開いたファイルは変更されていません。',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',
@@ -740,6 +748,7 @@ export default {
     'この設計図は Litematica の配置なしで共有されています。所有者にコピーの更新を頼んでください。',
   'This screen is empty.': 'この画面には何もありません。',
   "This server doesn't let you capture surroundings": 'このサーバーでは周辺を取り込めません',
+  "This server doesn't let you see build progress.": 'このサーバーでは建築の進捗を見られません。',
   "This server doesn't let you show where you are.": 'このサーバーでは居場所を表示できません。',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'このサーバーでは周辺を取り込めなくなったため、周辺は移動に追従できません。先に周辺パネルで削除してください。',

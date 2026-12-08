@@ -288,9 +288,11 @@ export default {
   'Levers and buttons to use': '要使用的拉桿和按鈕',
   Light: '淺色',
   'Light them, cover them or dig them out.': '點亮、覆蓋或挖掉它們。',
+  "Litescape can't save there. Choose another folder.": 'Litescape 無法儲存到該位置。請選擇其他資料夾。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape 預設使用瀏覽器的語言。變更後頁面會重新載入。',
   'Litescape version': 'Litescape 版本',
+  "Litescape's own look": 'Litescape 自帶外觀',
   Live: '即時',
   'Load in Litematica': '載入 Litematica',
   'Loaded chunks': '已載入的區塊',
@@ -475,6 +477,8 @@ export default {
   'QR code for pairing a phone': '用來配對手機的 QR 碼',
   Rain: '雨天',
   'Rates per hour, build order, how to turn it on': '每小時產量、建造順序、啟動步驟',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    '想直接傳連結？我們在考慮，但目前還沒有這個功能。<a href="{url}" target="_blank" rel="noreferrer">如果你會用，到我們的網站告訴我們</a>。',
   'Raw materials': '原材料',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '原材料使用你所在伺服器的配方。請在單人世界或執行 Litescape 的伺服器中開啟此建築。',
@@ -661,9 +665,11 @@ export default {
     '你開啟的建築全部放置完成時。在背景中，Litescape 大約每 30 秒檢查一次進度。',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建築用到的方塊材質（{n} 個），來自你正在使用的資源包。這些是 Minecraft 或該資源包的遊戲材質。',
+  "The build's block textures ({n}), in Litescape's own look": '建築用到的方塊材質（{n} 個），採用 Litescape 自帶外觀',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',
   'The farm test stopped: {error}': '農場測試已停止：{error}',
+  'The file was moved or deleted. Pick another one from the sidebar.': '此檔案已被移動或刪除。請從側邊欄選擇其他檔案。',
   'The file you opened is unchanged.': '你開啟的檔案沒有變動。',
   "The game's names for its blocks and items, in all of Litescape's languages":
     '遊戲中的方塊和物品名稱，包含 Litescape 支援的所有語言',
@@ -717,6 +723,7 @@ export default {
     '這個投影分享時沒有附帶 Litematica 放置。請讓擁有者更新副本。',
   'This screen is empty.': '此畫面是空的。',
   "This server doesn't let you capture surroundings": '此伺服器不允許你擷取周圍環境',
+  "This server doesn't let you see build progress.": '此伺服器不允許你查看建造進度。',
   "This server doesn't let you show where you are.": '此伺服器不允許顯示你的位置。',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     '此伺服器已不再允許你擷取周圍環境，因此無法隨移動更新。請先在周圍環境面板中移除它。',

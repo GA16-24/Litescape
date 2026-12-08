@@ -309,9 +309,12 @@ export default {
   'Levers and buttons to use': 'Рычаги и кнопки для запуска',
   Light: 'Светлая',
   'Light them, cover them or dig them out.': 'Осветите их, накройте или выкопайте.',
+  "Litescape can't save there. Choose another folder.":
+    'Litescape не может сохранить файл туда. Выберите другую папку.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape запускается на языке браузера. После смены языка страница перезагрузится.',
   'Litescape version': 'Версия Litescape',
+  "Litescape's own look": 'Собственный стиль Litescape',
   Live: 'Вживую',
   'Load in Litematica': 'Загрузить в Litematica',
   'Loaded chunks': 'Загруженные чанки',
@@ -505,6 +508,8 @@ export default {
   'QR code for pairing a phone': 'QR-код для подключения телефона',
   Rain: 'Дождь',
   'Rates per hour, build order, how to turn it on': 'Выход в час, порядок постройки, как запустить',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'Хотите отправить ссылку? Мы об этом думаем, но пока такого нет. <a href="{url}" target="_blank" rel="noreferrer">Отметьте на нашем сайте, если стали бы пользоваться</a>.',
   'Raw materials': 'Сырьё',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     'Сырьё считается по рецептам сервера, на котором вы играете. Откройте эту постройку в одиночном мире или на сервере с Litescape.',
@@ -703,9 +708,13 @@ export default {
     'Открытая постройка полностью размещена. В фоне Litescape проверяет прогресс примерно каждые 30 секунд.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     'Текстуры блоков постройки ({n}) из пакета ресурсов, с которым вы её смотрите. Это игровые текстуры Minecraft или пакета.',
+  "The build's block textures ({n}), in Litescape's own look":
+    'Текстуры блоков постройки ({n}) в собственном стиле Litescape',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'Файл перемещён или удалён. Выберите другой на боковой панели.',
   'The file you opened is unchanged.': 'Открытый файл не изменился.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Названия блоков и предметов из игры на всех языках Litescape',
@@ -762,6 +771,7 @@ export default {
     'Эту схематику опубликовали без размещения Litematica. Попросите владельца обновить копию.',
   'This screen is empty.': 'Этот экран пуст.',
   "This server doesn't let you capture surroundings": 'Этот сервер не разрешает вам захватывать окрестности',
+  "This server doesn't let you see build progress.": 'Этот сервер не разрешает вам смотреть прогресс постройки.',
   "This server doesn't let you show where you are.": 'Этот сервер не позволяет показывать, где вы.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'Этот сервер больше не разрешает вам захватывать окрестности, поэтому они не могут переместиться вместе со схемой. Сначала удалите их на панели «Окрестности».',
