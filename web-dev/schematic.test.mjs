@@ -134,10 +134,6 @@ test('lists of millions of nothing are passed over quickly', () => {
   for (const name of ['entities', 'BlockEntities', 'Items'])
     assert.equal(read(structure(tag(9, name, list(10, [empty], empty.length)))).size[0], 2);
   assert.equal(read(structure(tag(9, 'x', list(1, [empty], empty.length)))), TOO_LARGE);
-  // Blank signs, which aren't kept: a million took ten seconds.
-  const sign = compound(...['x', 'y', 'z'].map((k) => tag(3, k, i32(0))), tag(8, 'Text1', str('')));
-  const signs = Buffer.concat(Array(500_000).fill(sign));
-  assert.equal(read(structure(tag(9, 'BlockEntities', list(10, [signs], 500_000))), 4000).size[0], 2);
   // A block's "nbt" that is an array, not block entity data: copied field by field it would be millions of fields.
   for (const [type, n] of [
     [7, empty.length],
@@ -145,6 +141,19 @@ test('lists of millions of nothing are passed over quickly', () => {
   ]) {
     const nbt = tag(type, 'nbt', Buffer.concat([i32(n), empty]));
     assert.equal(read(file(sizeTag(1, 1, 1), palette('a:b'), blocks(block(0, 0, 0, 0, nbt)))).size[0], 1);
+  }
+});
+
+test("blank signs, which aren't kept: a million took ten seconds, and so did fewer with long text", () => {
+  const sign = (Text1) => ({ x: 0, y: 0, z: 0, Text1 });
+  for (const [blank, most] of [
+    ['', 65_536],
+    [' '.repeat(65_000), 1100],
+  ]) {
+    const keep = blockEntityReader();
+    assert.ok(keep(sign('hi')).sign);
+    for (let i = 0; i < most; i++) assert.equal(keep(sign(blank)), null);
+    assert.equal(keep(sign('hi')), null);
   }
 });
 

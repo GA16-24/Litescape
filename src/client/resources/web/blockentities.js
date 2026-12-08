@@ -63,7 +63,7 @@ const CODES = {
 // millions of them can't fill the app's memory.
 const MAX_SIGNS = 2048,
   MAX_LAYERED = 16384;
-const MAX_READ = 65536; // signs read to find those with text: a blank one isn't kept, but takes as long
+const MAX_READ = 65536; // signs and thousands of letters read to find those with text: a blank one takes as long
 // Each kind of pattern and sherd is a texture to download. The game has under 70.
 const MAX_PATTERNS = 256;
 // Characters and differently styled runs a line keeps: a sign shows 90 font pixels of it, the narrowest letter takes 2.
@@ -78,7 +78,7 @@ export function blockEntityReader() {
   const patterns = new Set();
   const known = ([, id]) => patterns.has(id) || (patterns.size < MAX_PATTERNS && patterns.add(id));
   return (e) => {
-    if (hasText(e)) read++;
+    read += textSize(e);
     const out = blockEntityOf(e, signs < MAX_SIGNS && read <= MAX_READ, layered < MAX_LAYERED);
     if (out?.sign) signs++;
     if (out?.layers) {
@@ -91,7 +91,14 @@ export function blockEntityReader() {
 }
 
 const tagsOf = (e) => (compound(e.Data) ? e.Data : e);
-const hasText = (e) => compound(e) && ['front_text', 'back_text', 'Text1'].some((k) => k in tagsOf(e));
+/** What reading the block entity's text counts toward MAX_READ. */
+function textSize(e) {
+  if (!compound(e)) return 0;
+  const { front_text, back_text, Text1, Text2, Text3, Text4 } = tagsOf(e);
+  const sides = [front_text?.messages, back_text?.messages, [Text1, Text2, Text3, Text4]].filter(Array.isArray);
+  const lines = sides.flat().filter((l) => l !== undefined);
+  return lines.length && 1 + lines.reduce((n, l) => n + (l?.length || 0), 0) / 1024;
+}
 
 /**
  * A block entity from any of the three formats as { pos, sign, layers }, or null when it has none of them. Litematica
