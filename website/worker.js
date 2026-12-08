@@ -90,6 +90,7 @@ function demoState() {
   const s0 = state.shared[0];
   return {
     ...state,
+    look: 'open', // no game files on the site
     singleplayer: false,
     shared: [
       ...shared,
@@ -145,8 +146,6 @@ const json = (body, code = 200) =>
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    // The viewer asks for tex/<ns>/<path> without the extension, as the mod's own server answers it.
-    if (url.pathname.startsWith('/demo/tex/')) return env.ASSETS.fetch(new URL(`${url.pathname}.png`, url));
     if (!url.pathname.startsWith('/demo/api/')) return env.ASSETS.fetch(req);
     const path = url.pathname.slice('/demo/api/'.length);
     if (path.startsWith('shaders'))
@@ -165,11 +164,6 @@ export default {
         if (url.searchParams.get('id') === SORTER) return json(status(statusSorter, 1 / 3));
         const s = statuses[url.searchParams.get('type')];
         return s ? json(status(s)) : json({ error: 'Unknown type' }, 404);
-      }
-      case 'skin': {
-        const id = url.searchParams.get('uuid') || '';
-        if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: 'Bad player id' }, 400);
-        return env.ASSETS.fetch(new URL(`/demo/skins/${id}.png`, url));
       }
       case 'portals':
         return json({ portals: [] }); // the demo cottage has no Nether half to link portals to

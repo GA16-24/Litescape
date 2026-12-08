@@ -8,6 +8,7 @@ on:
     paths:
       - website/**
       - src/client/resources/web/**
+      - open-look/**
       - .github/workflows/website.yml
   workflow_dispatch:
 
@@ -34,8 +35,10 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Copy the viewer and fixture textures into website/public/demo
+      - name: Copy the viewer and the open look's textures into website/public/demo
         run: node website/build.mjs
+      - name: None of Minecraft's own files are in it
+        run: node website/check.mjs
       - name: Deploy
         working-directory: website
         env:
