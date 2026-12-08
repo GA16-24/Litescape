@@ -5544,7 +5544,7 @@ canvas.addEventListener('pointerleave', () => {
   hideHover();
 });
 canvas.addEventListener('pointerdown', (e) => {
-  downAt = [e.clientX, e.clientY];
+  downAt = e.isPrimary ? [e.clientX, e.clientY] : null; // a second finger makes it a pinch, not a tap
   hideHint();
 });
 canvas.addEventListener('pointerup', (e) => {
