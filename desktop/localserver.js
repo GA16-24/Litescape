@@ -176,9 +176,13 @@ export class LocalServer extends EventEmitter {
 
   #line(line) {
     const report = /\bLITWEB-(FARM|LOAD) (\{.*\})$/.exec(line);
-    if (report) {
+    let value = null;
+    try {
+      value = report && JSON.parse(report[2]);
+    } catch {} // a chat message that looks like a report
+    if (value) {
       const key = report[1].toLowerCase();
-      this[key] = JSON.parse(report[2]);
+      this[key] = value;
       this.#onChange({ [key]: this[key] });
       this.emit(key, this[key]);
       return;
@@ -220,6 +224,7 @@ export class LocalServer extends EventEmitter {
         for (const l of lines) this.#line(l);
       });
     }
+    proc.stdin.on('error', () => {}); // a command sent as the server goes down; 'close' follows
     proc.on('error', (e) => this.#line(`Couldn't start Java: ${e.message}`));
     proc.on('close', (code) => {
       this.#line(`Server stopped (exit code ${code}).`);
