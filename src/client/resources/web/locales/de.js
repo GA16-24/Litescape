@@ -301,6 +301,7 @@ export default {
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape startet in der Sprache deines Browsers. Eine Änderung lädt die Seite neu.',
   'Litescape version': 'Litescape-Version',
+  "Litescape's own look": 'Litescapes eigener Look',
   Live: 'Live',
   'Load in Litematica': 'In Litematica laden',
   'Loaded chunks': 'Geladene Chunks',
@@ -691,6 +692,8 @@ export default {
     'Der Bau, den du offen hast, ist vollständig platziert. Im Hintergrund prüft Litescape den Fortschritt etwa alle 30 Sekunden.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     'Die Blocktexturen des Baus ({n}) aus dem Ressourcenpaket, mit dem du ihn ansiehst. Das sind Spieltexturen von Minecraft oder dem Paket.',
+  "The build's block textures ({n}), in Litescape's own look":
+    'Die Blocktexturen des Baus ({n}) in Litescapes eigenem Look',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Die Kopie von deinem letzten Besuch. Der Baufortschritt ist nur live, solange du auf diesem Server bist.',
   'The farm test stopped: {error}': 'Der Farmtest wurde gestoppt: {error}',

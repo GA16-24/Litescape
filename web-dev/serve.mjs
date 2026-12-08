@@ -1,7 +1,7 @@
-// Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures and a build in progress, no Minecraft
-// needed: node web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes the k-th; /dev?event=
-// request (&n=10)|update|done|dip|change|walkers|changes (&kind=moved|apart|many) fires an event (see each below).
-// /api/shaders/* goes to ./gradlew :26.3:shaderDev on port 8195 (glslang).
+// Serves the web app with the API from `./gradlew :26.3:runClientGameTest`'s fixtures, no Minecraft needed: node
+// web-dev/serve.mjs [port] [fixturesDir]. PROBLEMS=<n> seeds n problems; /dev?fix=<k> fixes the k-th; /dev?event=request (&n=10)|
+// update|done|dip|change|walkers|changes (&kind=moved|apart|many) fires an event (see each below). /api/shaders/* goes to
+// ./gradlew :26.3:shaderDev on port 8195. OPEN_LOOK=<dir> shows the open look with <dir>/minecraft/block/stone.png and so on.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -29,6 +29,8 @@ const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));
 let mode = 'full'; // full | offline | noworld | menu | empty | older | phone | app (toggle with /dev?mode=...)
 let olderVersion; // /dev?mode=older&version=0.3.3: the version that older server says it runs; older servers don't say
 const started = Date.now();
+const openLook = process.env.OPEN_LOOK;
+const look = openLook && 'open';
 // Phone access in Settings (Phone.java), with one paired tablet. mode=phone serves the page as that tablet sees it.
 const phone = { on: false, keep: false };
 const phoneJson = () =>
@@ -431,6 +433,7 @@ createServer(async (req, res) => {
             app: true,
             inWorld: false,
             version: state.version,
+            look,
             servers: [],
             files: appFiles().map(({ id, name, modified }) => ({ id, name, modified })),
           });
@@ -446,7 +449,7 @@ createServer(async (req, res) => {
           const servers = st.servers.map((s) => (s.key === server.key ? { ...s, ...server } : s));
           return send(200, { ...st, server, servers, singleplayer: false, olderServer });
         }
-        return send(200, { ...withContributors(state), phone: mode === 'phone' || undefined });
+        return send(200, { ...withContributors(state), phone: mode === 'phone' || undefined, look });
       case '/api/view': {
         await new Promise((r) => setTimeout(r, 250));
         if (url.searchParams.get('type') === 'file') {
@@ -595,6 +598,8 @@ createServer(async (req, res) => {
       if (!/^[0-9a-f-]{36}$/.test(id)) return send(400, { error: 'Bad player id' });
       return send(200, await readFile(join(fx, 'skins', `${id}.png`)), 'image/png');
     }
+    if (openLook && url.pathname.startsWith('/tex/'))
+      return send(200, await readFile(join(openLook, normalize(url.pathname.slice(4)))), 'image/png');
     if (url.pathname.startsWith('/tex/')) {
       const png = await readFile(`${join(fx, normalize(url.pathname))}.png`).catch(() =>
         localTable()

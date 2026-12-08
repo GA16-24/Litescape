@@ -9,13 +9,20 @@ const game = {
   skin: (uuid) => `api/skin?uuid=${encodeURIComponent(uuid)}`,
 };
 
+/** The open look, Litescape's own textures, where no game is behind the page: files next to index.html, so any web host can serve them. */
+const open = {
+  texture: (id) => (id.startsWith('litescape:') ? '' : `tex/${id.replace(':', '/')}.png`),
+  skin: () => '',
+};
+
 /** A page saved with Export as web page: the textures it carries, as data: URLs. */
 const exported = (tex) => ({
   texture: (id) => (Object.hasOwn(tex, id) ? tex[id] : ''),
   skin: () => '',
 });
 
-const source = globalThis.litescapeExport ? exported(globalThis.litescapeExport.tex) : game;
+const page = globalThis.litescapeExport ? exported(globalThis.litescapeExport.tex) : null;
+let source = page ?? game;
 
 /** The URL of a sprite ("minecraft:block/stone", "minecraft:item/redstone"), or ''. */
 export const textureUrl = (id) => (SPRITE.test(id) ? source.texture(id) : '');
@@ -40,4 +47,13 @@ export function loadImage(id) {
     );
   }
   return images.get(id);
+}
+
+/** Draws with the look the page's state asks for ('open', or the game's); true when that's another one than before. */
+export function useLook(look) {
+  const next = page ?? (look === 'open' ? open : game);
+  if (next === source) return false;
+  source = next;
+  images.clear();
+  return true;
 }
