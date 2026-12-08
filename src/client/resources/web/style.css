@@ -491,7 +491,8 @@ button {
   color: var(--text);
   background: var(--active);
 }
-.icon-btn:disabled {
+.icon-btn:disabled,
+.icon-btn[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
   background: none;
@@ -2344,7 +2345,8 @@ button.chip:hover {
 .switch[aria-checked="true"]::after {
   transform: translateX(12px);
 }
-.switch:disabled {
+.switch:disabled,
+.switch[aria-disabled="true"] {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -2481,7 +2483,8 @@ button.chip:hover {
   width: 13px;
   height: 13px;
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }

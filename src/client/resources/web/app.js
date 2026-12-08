@@ -15,6 +15,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
+import { redraw } from './redraw.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
@@ -1248,7 +1249,7 @@ function walkHtml() {
           : STATUS[st]
             ? `<span class="sw" style="background:${STATUS[st].color}"></span>${STATUS[st].label}`
             : ''
-      }<button type="button" class="icon-btn sm walk-close" aria-label="${t('Close problem')}" data-tip="${t('Close problem')}" data-key="Esc">${ICON.x}</button></div>
+      }<button type="button" class="icon-btn sm walk-close" id="walk-close" aria-label="${t('Close problem')}" data-tip="${t('Close problem')}" data-key="Esc">${ICON.x}</button></div>
       <div class="walk-block"><img alt="" src="${matIcon(d.mats[e.mid])}" width="16" height="16"><span>${t('Should be {block}', { block: `<b>${esc(nameOf(e.n))}</b>` })}</span></div>
       ${props && st !== 3 ? `<div class="walk-props">${esc(props)}</div>` : ''}
       ${placed && (st === 3 || st === 7) ? `<div>${t('Placed: {block}', { block: esc(nameOf(placed)) })}</div>` : ''}
@@ -2077,25 +2078,6 @@ function rowHtml({ desc, icon, title, sub, meta = '', action = '', pct, current 
 }
 
 let lastNav = null;
-/**
- * Replaces what's in `el`, except a text box being typed in: taken off the page, even for a moment, it would lose the
- * focus and cut off IME composition. Its wrappers stay too, so a box needs the same ones in every render.
- */
-function redraw(el, html) {
-  const box = document.activeElement;
-  const next = el.cloneNode();
-  next.innerHTML = html;
-  const now = el.contains(box) && box.matches('.mat-filter') && next.querySelector(`#${box.id}`);
-  if (!now) return el.replaceChildren(...next.childNodes);
-  if (box.value !== now.value) box.value = now.value;
-  for (let a = box, b = now; a !== el; a = a.parentNode, b = b.parentNode) {
-    for (const { name, value } of b.attributes) a.setAttribute(name, value);
-    for (const c of [...a.parentNode.childNodes]) if (c !== a) c.remove();
-    while (b.previousSibling) a.parentNode.prepend(b.previousSibling);
-    while (b.nextSibling) a.parentNode.append(b.nextSibling);
-  }
-}
-
 function renderNav() {
   const a = S.api;
   const nav = $('nav');
@@ -2115,16 +2097,8 @@ function renderNav() {
         ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
         : savedNoteHtml() + sharedNavHtml();
   if (h !== lastNav) {
-    // re-rendering every poll would drop keyboard focus; a share can be listed twice, so remember which one
-    const toggle = document.activeElement?.closest?.('#nav [data-expand]')?.dataset.expand;
-    const row = document.activeElement?.closest?.('#nav [data-desc]');
-    const focused = row?.dataset.desc;
-    const same = () => [...nav.querySelectorAll('[data-desc]')].filter((r) => r.dataset.desc === focused);
-    const nth = row ? same().indexOf(row) : -1;
     redraw(nav, h);
     lastNav = h;
-    if (toggle) [...nav.querySelectorAll('[data-expand]')].find((b) => b.dataset.expand === toggle)?.focus();
-    else if (focused) (same()[nth] || same()[0])?.focus();
   }
 }
 
@@ -2706,10 +2680,8 @@ function renderInspector() {
   if (SH.tab === 'shaders' && !noShaders()) {
     h += renderShaders();
     if (h !== lastInspector) {
-      const closing = document.activeElement?.id === 'close-inspector';
       redraw(el, h);
       lastInspector = h;
-      if (closing) $('close-inspector').focus();
       el.scrollTop = scrollTop;
     }
     return;
@@ -2900,19 +2872,7 @@ function renderInspector() {
         '',
       )}${entityRows}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
 
-  const farmFocus = farmFocusOf(document.activeElement);
-  const tick = document.activeElement?.dataset?.tick;
-  // A ticked row that "Hide what I have" removes hands the focus to a neighbour.
-  const row = tick && document.activeElement.closest('.mat-row');
-  const near = (r) => r?.querySelector('.mat-tick')?.dataset.tick;
-  const tickFocus = tick
-    ? [tick, near(row.nextElementSibling), near(row.previousElementSibling)]
-        .filter(Boolean)
-        .map((n) => `[data-tick="${CSS.escape(n)}"]`)
-    : ['mat-hide', 'mat-items'].includes(document.activeElement?.id) && [`#${document.activeElement.id}`];
-  const walkFocus =
-    /^(walk-(prev|next|done)|change-(prev|next)|changes-toggle|close-inspector)$/.test(document.activeElement?.id) &&
-    document.activeElement.id;
+  const walking = /^walk-(prev|next)$/.test(document.activeElement?.id);
   if (h !== lastInspector) {
     redraw(el, h);
     lastInspector = h;
@@ -2922,14 +2882,7 @@ function renderInspector() {
     S.scrollToAccess = false;
     $('access').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
-  if (farmFocus && document.activeElement === document.body) el.querySelector(farmFocus)?.focus();
-  if (tickFocus && document.activeElement === document.body)
-    tickFocus
-      .map((sel) => el.querySelector(sel))
-      .find(Boolean)
-      ?.focus({ preventScroll: true }); // the ticked row sinks; the list stays where it was
-  // Next re-renders its own button; once the last problem is fixed, the message takes the focus
-  if (walkFocus && document.activeElement === document.body) ($(walkFocus) || $('walk-done'))?.focus();
+  if (walking) $('walk-done')?.focus(); // the last problem is fixed, and the buttons are gone
 }
 
 /** A dimension's name; dimensions from mods and datapacks keep their id. */
@@ -2966,7 +2919,7 @@ function partsHtml(sh) {
       const pick = mine.some((s) => s.id === S.linkPick) ? S.linkPick : mine[0].id;
       const busy = S.busy.has(`link:${sh.id}`);
       h += `<div class="part-add"><select class="opt-select" id="link-pick" aria-label="${t('Add a part')}">${mine.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? ' selected' : ''}>${esc(dimName(s.dim))} · ${esc(s.name)}</option>`).join('')}</select>
-        <button class="btn" data-link="${esc(pick)}" data-for="${esc(sh.id)}" ${busy ? 'disabled' : ''}>${ICON.plug}${t('Connect')}</button></div>`;
+        <button class="btn" id="link-add" data-link="${esc(pick)}" data-for="${esc(sh.id)}" ${busy ? 'disabled' : ''}>${ICON.plug}${t('Connect')}</button></div>`;
     }
     h += '</section>';
   }
@@ -3135,7 +3088,7 @@ function loadHtml(sh) {
   if (!sh.placement)
     return `<p class="updated" style="margin:0 0 12px">${t('{name} needs to update the copy before you can load it in Litematica.', { name: esc(sh.ownerName) })}</p>`;
   const busy = S.busy.has(`load:${sh.id}`);
-  return `<div class="btn-row" style="margin:0 0 6px"><button class="btn ${sh.inGame ? '' : 'primary'}" data-load="${esc(sh.id)}" ${sh.inGame ? 'data-unload' : ''} ${busy ? 'disabled' : ''}>${sh.inGame ? ICON.stop + t('Remove from Litematica') : ICON.download + t(busy ? 'Loading…' : 'Load in Litematica')}</button></div>
+  return `<div class="btn-row" style="margin:0 0 6px"><button class="btn ${sh.inGame ? '' : 'primary'}" id="load" data-load="${esc(sh.id)}" ${sh.inGame ? 'data-unload' : ''} ${busy ? 'disabled' : ''}>${sh.inGame ? ICON.stop + t('Remove from Litematica') : ICON.download + t(busy ? 'Loading…' : 'Load in Litematica')}</button></div>
     <p class="updated" style="margin:0 0 12px">${t(sh.inGame ? 'It shows in game as a Litematica placement. Load it again after the owner updates it.' : 'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.')}</p>`;
 }
 
@@ -3297,22 +3250,6 @@ const farmTriggers = (d) => farmFind(d, 'triggers', /^minecraft:(lever|\w+_butto
 // Furnaces aren't here: each of their slots has a job, so they're fed through hoppers like in a real build.
 const farmContainers = (d) =>
   farmFind(d, 'containers', /^minecraft:(chest|trapped_chest|barrel|hopper|dropper|dispenser|(\w+_)?shulker_box)$/);
-/**
- * Where keyboard focus in the farm panel goes after the panel is rebuilt: the same control, or after a remove button
- * goes, its picker's Choose in 3D.
- */
-function farmFocusOf(el) {
-  if (!el?.closest?.('#farm')) return null;
-  const d = el.dataset;
-  if (d.farmFeed) return `[data-farm-feed="${d.farmFeed}"]`;
-  if (d.farmUnfeed) return '#farm-pick-feed';
-  if (d.farmFlip) return '#farm-pick-flip';
-  if (el.id === 'farm-clear-afk') return '#farm-pick-afk';
-  if (d.farmTicks) return `[data-farm-ticks="${d.farmTicks}"]`;
-  if (d.farmItem) return `[data-farm-item="${d.farmItem}"]`;
-  return el.id ? `#${el.id}` : null;
-}
-
 /** The picked blocks (`picked` is a Set or Map keyed "x,y,z") as ["x,y,z", block id], numbered in the order they were picked. */
 function farmPicked(d, find, picked) {
   const names = new Map(find(d));
@@ -3732,12 +3669,15 @@ async function savePins(list) {
   const { sh, off } = pinSource();
   const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
   S.pinOpen = -1; // the numbers may have moved
+  const focused = () => $('pins')?.contains(document.activeElement);
+  let here = focused();
   if (sh) {
     S.busy.add('pins');
     renderInspector();
     try {
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins }) });
       S.api = await api('api/state'); // the server pushed the new list before it replied
+      here = focused(); // before a deleted note's button goes
       onState();
     } catch (err) {
       toast(t("Couldn't save the notes"), err.message, { error: true });
@@ -3752,6 +3692,7 @@ async function savePins(list) {
     else delete all[keyOf(S.desc)];
     store('litweb.pins', all);
   }
+  if (here) return cancelPin(); // which keeps the focus among the notes
   S.pinDraft = null;
   renderInspector();
 }
@@ -3790,19 +3731,20 @@ function pinClick(el) {
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
     if ('pinGo' in b.dataset) goPin(k);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
-    const again = 'pinGo' in b.dataset ? `[data-pin-go="${k}"]` : `[data-pin-done="${b.dataset.pinDone}"]`;
-    $('inspector').querySelector(again)?.focus(); // the panel was drawn again
   } else if ('pinEdit' in b.dataset) {
     S.pinDraft = { ...list[k], k, was: list[k].text };
     renderInspector();
     $('pin-text')?.focus();
-  } else if ('pinDel' in b.dataset) savePins(list.filter((_, j) => j !== k));
-  else if ('pinSave' in b.dataset) savePinDraft();
+  } else if ('pinDel' in b.dataset) {
+    if (!b.matches(':focus-visible')) b.blur(); // after a click, Enter would delete the note that moves up here
+    savePins(list.filter((_, j) => j !== k));
+  } else if ('pinSave' in b.dataset) savePinDraft();
   else if ('pinCancel' in b.dataset) cancelPin();
   else {
     S.pinPick = true;
     canvas.style.cursor = 'crosshair';
     renderInspector();
+    $('inspector').querySelector('[data-pin-cancel]')?.focus();
     if (S.pinPick && narrow.matches) {
       toggle('inspector', false); // it covers the blocks to pick from; pinBlock() brings it back
       toast(t('Click a block to pin the note to.'));
@@ -4678,6 +4620,15 @@ $('layer-slider').addEventListener('input', (e) =>
     : setLayer(S.layerMode === 'all' ? 'below' : null, +e.target.value),
 );
 
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!e.target.closest?.('button[aria-disabled="true"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+  true,
+);
 $('nav').addEventListener('click', (e) => {
   const ans = e.target.closest('[data-answer]');
   if (ans) {
@@ -4707,7 +4658,6 @@ $('nav').addEventListener('click', (e) => {
   const share = e.target.closest('[data-share]');
   if (share) {
     e.stopPropagation();
-    if (share.getAttribute('aria-disabled') === 'true') return;
     const p = S.api.placements.find((x) => x.id === share.dataset.share);
     if (p?.sharedId) open({ type: 'placement', id: p.id });
     else sharePlacement(share.dataset.share);
@@ -4736,6 +4686,8 @@ $('nav').addEventListener('keydown', (e) => {
 
 $('inspector').addEventListener('click', (e) => {
   const t = e.target;
+  // After a click, the arrow keys are for the layers: here they could share a private build with everyone
+  if (t.matches('[type="radio"]:not(:focus-visible)')) t.blur();
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
   if (t.closest('#close-inspector')) return toggle('inspector', false);
@@ -4792,7 +4744,6 @@ $('inspector').addEventListener('click', (e) => {
   if (ans) return answer(ans.dataset.answer, ans.dataset.accept === 'true');
   const mg = t.closest('[data-margin]');
   if (mg) {
-    if (mg.getAttribute('aria-disabled') === 'true') return;
     S.margin.set(mg.dataset.for, +mg.dataset.margin);
     return renderInspector();
   }
@@ -4849,13 +4800,15 @@ $('inspector').addEventListener('click', (e) => {
   if (unfeed) {
     S.farmFeed.delete(unfeed);
     renderFarmMarks();
-    return renderInspector();
+    renderInspector();
+    return $('farm-pick-feed').focus();
   }
   if (t.closest('#farm-clear-afk')) {
     S.farmAfk = null;
     S.farmAfkBlocked = null;
     renderFarmMarks();
-    return renderInspector();
+    renderInspector();
+    return $('farm-pick-afk').focus();
   }
   const ticks = t.closest('[data-farm-ticks]')?.dataset.farmTicks;
   if (ticks) {
@@ -4866,7 +4819,8 @@ $('inspector').addEventListener('click', (e) => {
   if (ff) {
     S.farmFlip.delete(ff); // its row's remove button
     renderFarmMarks();
-    return renderInspector();
+    renderInspector();
+    return $('farm-pick-flip').focus();
   }
   const fi = t.closest('[data-farm-item]')?.dataset.farmItem;
   if (fi) {
@@ -4895,7 +4849,11 @@ $('inspector').addEventListener('mousedown', (e) => {
   if (e.target.closest('[data-add-player]')) e.preventDefault(); // keep focus in the field so the list stays open
 });
 $('inspector').addEventListener('change', (e) => {
-  if (e.target.id === 'link-pick') S.linkPick = e.target.value;
+  if (e.target.matches(':is(select, [type="range"]):not(:focus-visible)')) e.target.blur(); // see click, above
+  if (e.target.id === 'link-pick') {
+    S.linkPick = e.target.value;
+    renderInspector(); // Connect connects that one
+  }
   if (e.target.dataset.tick) return setGathered(e.target.dataset.tick, e.target.checked);
   if (e.target.id === 'mat-hide') {
     S.hideGot = e.target.checked;
