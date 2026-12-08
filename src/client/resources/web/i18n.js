@@ -8,7 +8,8 @@ function pick() {
   try {
     saved = localStorage.getItem('litweb.lang');
   } catch {}
-  return choose(saved, navigator.languages || [navigator.language]);
+  // data-lang is the desktop app's language, which farmwindow.js sets.
+  return choose(saved, [document.documentElement.dataset.lang, ...(navigator.languages || [navigator.language])]);
 }
 
 export const lang = pick();
