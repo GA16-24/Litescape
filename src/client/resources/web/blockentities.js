@@ -2,7 +2,8 @@
 // mod sends (Lit.java's "signs" and "layers"). Everything here comes from an untrusted file.
 
 const compound = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array);
-const ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+// No part made of dots alone: patterns become texture addresses, which mustn't climb out of tex/.
+const ID = /^(?!\.+:)[a-z0-9_.-]{1,64}:(?!(?:.*\/)?\.+(?:\/|$))[a-z0-9_./-]{1,128}$/;
 const idOf = (v) => (typeof v !== 'string' ? '' : v.includes(':') ? v : `minecraft:${v}`);
 
 // DyeColor's texture diffuse color (a banner layer's tint) and text color (a sign's), by name. The tables have no
@@ -62,6 +63,9 @@ const CODES = {
 // millions of them can't fill the app's memory.
 const MAX_SIGNS = 2048,
   MAX_LAYERED = 16384;
+const MAX_READ = 65536; // signs and thousands of letters read to find those with text: a blank one takes as long
+// Each kind of pattern and sherd is a texture to download. The game has under 70.
+const MAX_PATTERNS = 256;
 // Characters and differently styled runs a line keeps: a sign shows 90 font pixels of it, the narrowest letter takes 2.
 const MAX_LINE = 96,
   MAX_RUNS = 32;
@@ -69,13 +73,31 @@ const MAX_LINE = 96,
 /** blockEntityOf for one file, which keeps its first MAX_SIGNS signs and MAX_LAYERED banners and pots. */
 export function blockEntityReader() {
   let signs = 0,
+    read = 0,
     layered = 0;
+  const patterns = new Set();
+  const known = ([, id]) => patterns.has(id) || (patterns.size < MAX_PATTERNS && patterns.add(id));
   return (e) => {
-    const out = blockEntityOf(e, signs < MAX_SIGNS, layered < MAX_LAYERED);
+    read += textSize(e);
+    const out = blockEntityOf(e, signs < MAX_SIGNS && read <= MAX_READ, layered < MAX_LAYERED);
     if (out?.sign) signs++;
-    if (out?.layers) layered++;
-    return out;
+    if (out?.layers) {
+      out.layers = out.layers.filter(known);
+      if (out.layers.length) layered++;
+      else delete out.layers;
+    }
+    return out?.sign || out?.layers ? out : null;
   };
+}
+
+const tagsOf = (e) => (compound(e.Data) ? e.Data : e);
+/** What reading the block entity's text counts toward MAX_READ. */
+function textSize(e) {
+  if (!compound(e)) return 0;
+  const { front_text, back_text, Text1, Text2, Text3, Text4 } = tagsOf(e);
+  const sides = [front_text?.messages, back_text?.messages, [Text1, Text2, Text3, Text4]].filter(Array.isArray);
+  const lines = sides.flat().filter((l) => l !== undefined);
+  return lines.length && 1 + lines.reduce((n, l) => n + (l?.length || 0), 0) / 1024;
 }
 
 /**
@@ -84,7 +106,7 @@ export function blockEntityReader() {
  */
 export function blockEntityOf(e, withSign = true, withLayers = true) {
   if (!compound(e)) return null;
-  const tag = compound(e.Data) ? e.Data : e;
+  const tag = tagsOf(e);
   const pos = Array.isArray(e.Pos) ? [...e.Pos] : [e.x, e.y, e.z];
   if (pos.length !== 3 || !pos.every(Number.isInteger)) return null;
   const sign = withSign && signOf(tag),
