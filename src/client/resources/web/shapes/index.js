@@ -128,7 +128,7 @@ export function tableFor(list) {
   return { states, defaults, tex: textures.list };
 }
 
-/** Every state of every block, or of the named ones: about 36,000 in all. */
+/** Every state of every block, or of the named ones. */
 export function allStates(ids = BLOCKS.keys()) {
   return [...ids].flatMap((id) =>
     BLOCKS.get(id)

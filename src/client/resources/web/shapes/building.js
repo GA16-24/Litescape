@@ -217,24 +217,17 @@ const bambooGate = (t, p) => {
   };
 };
 
-/** Glass: two wide faces, with its own narrow picture along the edges. */
+/** Glass: one picture across the block, the same through both sides, with a narrow picture of its own along the edges. */
 function pane(id, p) {
   const glass = id.replace(/_pane$/, '');
   const edge = `${id}_top`;
   const strip = [edge, [7, 0, 9, 16]];
   const joined = SIDES.filter((s) => on(p[s]));
-  const arms = joined.flatMap((s) =>
-    turn(
-      box([7, 0, 0, 9, 16, 7], {
-        w: [glass, [16, 0, 9, 16]],
-        e: glass,
-        n: strip,
-        u: [edge, [7, 0, 9, 7]],
-        d: [edge, [7, 0, 9, 7]],
-      }),
-      s,
-    ),
-  );
+  const arms = joined.flatMap((s) => {
+    const [a, b] = s === 'north' || s === 'east' ? [9, 16] : [7, 0];
+    const end = [edge, [7, 0, 9, 7]];
+    return turn(box([7, 0, 0, 9, 16, 7], { e: [glass, [a, 0, b, 16]], w: [glass, [b, 0, a, 16]], n: strip, end }), s);
+  });
   const open = Object.fromEntries(SIDES.filter((s) => !on(p[s])).map((s) => [s[0], glass]));
   return [...box([7, 0, 7, 9, 16, 9], { ...open, end: [edge, [7, 7, 9, 9]] }), ...arms];
 }
@@ -247,7 +240,7 @@ function bars(id, p) {
   const arm = (s) => {
     const [a, b] = s === 'north' || s === 'east' ? [8, 16] : [8, 0];
     const flat = box([8, 0, 0, 8, 16, 8], { e: [t, [a, 0, b, 16]], w: [t, [b, 0, a, 16]] });
-    return turn([...flat, ...box([7, 0, 0, 9, 16, 0], { n: t, s: t }), ...caps(0, 7)], s);
+    return turn([...flat, ...box([7, 0, 0, 9, 16, 0], { n: t }), ...caps(0, 7)], s);
   };
   const [near, far] = [
     [t, [7, 0, 9, 16]],

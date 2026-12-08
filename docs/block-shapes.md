@@ -9,7 +9,7 @@ import { tableFor } from './shapes/index.js';
 const table = tableFor([{ id: 'minecraft:oak_stairs', properties: { facing: 'east' } }]);
 ```
 
-`tableFor` takes the states of a schematic's palette (`id` and `properties`, or `Name` and `Properties`) and returns a block table in the mod's format, with `states`, `defaults` and `tex`. It leaves out blocks it has no shape for. Nothing is prebuilt: a schematic's table takes a few milliseconds, and the code is far smaller than the table for all 36,000 states. The modules use nothing from the browser, so a worker or Node can import them too.
+`tableFor` takes the states of a schematic's palette (`id` and `properties`, or `Name` and `Properties`) and returns a block table in the mod's format, with `states`, `defaults` and `tex`. It leaves out blocks it has no shape for. The table has only the states asked for, so a list of what a block could be changed to needs `tableFor(allStates(['oak_stairs']))`. Nothing is prebuilt: a schematic's table takes a few milliseconds, and the code is far smaller than the table for all 36,000 states. The modules use nothing from the browser, so a worker or Node can import them too.
 
 ### The table
 
@@ -67,4 +67,6 @@ Grass, leaves and water have gray textures that the game colors by biome. Litesc
 
 ## Known differences
 
-Blocks the game turns at random, such as stone and sand, always stand the same way.
+- Blocks the game turns at random, such as stone and sand, always stand the same way.
+- Doors, trapdoors, fences, glass panes, bars and logs lying on their side show another part of their texture on some faces, mostly the narrow ones. On fence gates it's most faces, though the texture is plain planks.
+- Walls and bars differ a little where their pieces meet: some hidden faces are drawn, and a few small ones are missing.

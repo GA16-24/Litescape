@@ -30,6 +30,9 @@ test('every state of every block is a table entry the viewer can draw', () => {
       assert.equal(q.length, 25, key);
       assert.ok(q.every(Number.isFinite), key);
       assert.ok(tex[q[0]], key);
+      // On the block's edge and looking in, it would flicker against the block next to it.
+      const onEdge = [0, 1, 2].some((c) => [0, 1].some((edge) => corners(q).every((v) => v[c] === edge)));
+      assert.ok(q[1] >= 0 || !onEdge, `${key} has a face looking in from its edge`);
       for (const [x, y, z, u, v] of corners(q)) {
         // A picture read past its edge shows whatever texture lies next to it.
         assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `${key} reads ${tex[q[0]].id} at ${u}, ${v}`);
@@ -92,6 +95,12 @@ test('a waterlogged block holds water, and glass is see-through', () => {
   assert.ok(entry('red_stained_glass').q.every((q) => q[3] === 2));
   assert.ok(entry('stone').q.every((q) => q[3] === 0));
   assert.ok(entry('oak_leaves').q.every((q) => q[3] === 1 && q[2] > 0));
+});
+
+test('a straight glass pane shows its picture once, from edge to edge', () => {
+  const wide = entry('glass_pane[north=true,south=true]').q.filter((q) => q[4] === 5);
+  for (const [, , z, u] of wide.flatMap(corners)) assert.equal(u, 1 - z);
+  assert.equal(Math.min(...wide.flatMap(corners).map((v) => v[3])), 0);
 });
 
 test('states from older Minecraft and other mods', () => {

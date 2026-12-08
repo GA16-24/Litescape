@@ -8,7 +8,6 @@ const LIGHT = [
     15,
   ],
   [/^(copper_)?(wall_)?torch$|^end_rod$/, 14],
-  [/^copper_wall_torch$/, 14],
   [/^(soul_fire|soul_torch|soul_wall_torch|soul_lantern|crying_obsidian)$/, 10],
   [/^nether_portal$/, 11],
   [/^(enchanting_table|ender_chest)$/, 7],
@@ -134,4 +133,5 @@ export const size = (texture) => SIZES.find(([re]) => re.test(texture)).slice(1)
 const SEE_THROUGH =
   /glass(_pane_top)?$|^(ice|frosted_ice_\d|slime_block|honey_block_.*|nether_portal|water_still|tripwire)$/;
 /** How the viewer draws a texture: 0 solid, 1 with holes, 2 see-through. */
-export const layer = (texture, opaque) => (SEE_THROUGH.test(texture) ? 2 : opaque ? 0 : 1);
+export const layer = (texture, opaque) =>
+  SEE_THROUGH.test(texture) ? 2 : opaque && !/_overlay$/.test(texture) ? 0 : 1;
