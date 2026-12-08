@@ -20,7 +20,7 @@ import {
   schematicFiles,
   viewOf,
 } from './farm.js';
-import { t } from './i18n.js';
+import { lang, t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import {
   DAMAGED,
@@ -277,8 +277,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return new Response('Not found', { status: 404 });
       }
     }
-    const data = mod && readZipEntry(mod.file, `web${rel}`);
+    let data = mod && readZipEntry(mod.file, `web${rel}`);
     if (!data) return new Response('Not found', { status: 404 });
+    // The viewer opens in the app's language until the player picks one in this window (i18n.js).
+    if (rel === '/index.html') data = data.toString().replace('<html', `<html data-lang="${lang}"`);
     return new Response(data, { headers: { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream' } });
   }
 
