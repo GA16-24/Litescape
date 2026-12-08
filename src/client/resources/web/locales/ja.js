@@ -740,6 +740,7 @@ export default {
     'この設計図は Litematica の配置なしで共有されています。所有者にコピーの更新を頼んでください。',
   'This screen is empty.': 'この画面には何もありません。',
   "This server doesn't let you capture surroundings": 'このサーバーでは周辺を取り込めません',
+  "This server doesn't let you see build progress.": 'このサーバーでは建築の進捗を見られません。',
   "This server doesn't let you show where you are.": 'このサーバーでは居場所を表示できません。',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'このサーバーでは周辺を取り込めなくなったため、周辺は移動に追従できません。先に周辺パネルで削除してください。',

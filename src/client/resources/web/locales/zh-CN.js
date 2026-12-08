@@ -718,6 +718,7 @@ export default {
     '这个投影共享时没有附带 Litematica 放置。请让所有者更新副本。',
   'This screen is empty.': '此页面为空。',
   "This server doesn't let you capture surroundings": '此服务器不允许你捕获周边环境',
+  "This server doesn't let you see build progress.": '此服务器不允许你查看建造进度。',
   "This server doesn't let you show where you are.": '此服务器不允许显示你的位置。',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     '此服务器已不再允许你捕获周边环境，因此它无法随移动更新。请先在周边环境面板中移除它。',

@@ -762,6 +762,7 @@ export default {
     'Эту схематику опубликовали без размещения Litematica. Попросите владельца обновить копию.',
   'This screen is empty.': 'Этот экран пуст.',
   "This server doesn't let you capture surroundings": 'Этот сервер не разрешает вам захватывать окрестности',
+  "This server doesn't let you see build progress.": 'Этот сервер не разрешает вам смотреть прогресс постройки.',
   "This server doesn't let you show where you are.": 'Этот сервер не позволяет показывать, где вы.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'Этот сервер больше не разрешает вам захватывать окрестности, поэтому они не могут переместиться вместе со схемой. Сначала удалите их на панели «Окрестности».',

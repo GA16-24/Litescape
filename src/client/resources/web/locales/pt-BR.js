@@ -752,6 +752,7 @@ export default {
     'Esta schematic foi compartilhada sem o posicionamento do Litematica. Peça ao dono para atualizar a cópia.',
   'This screen is empty.': 'Esta tela está vazia.',
   "This server doesn't let you capture surroundings": 'Este servidor não permite que você capture os arredores',
+  "This server doesn't let you see build progress.": 'Este servidor não deixa você ver o progresso da construção.',
   "This server doesn't let you show where you are.": 'Este servidor não deixa você mostrar onde está.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     'Este servidor não permite mais que você capture os arredores, então eles não podem acompanhar a mudança. Remova-os primeiro no painel Arredores.',
