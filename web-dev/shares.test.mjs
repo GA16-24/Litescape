@@ -2,7 +2,14 @@
 // which shares the sidebar groups as the same build at the same spot.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byOwner, groupShares, mergesWith, ownerLabel, primary } from '../src/client/resources/web/shares.js';
+import {
+  byOwner,
+  editedPin,
+  groupShares,
+  mergesWith,
+  ownerLabel,
+  primary,
+} from '../src/client/resources/web/shares.js';
 
 const share = (name, origin, size) => ({ name, origin, size });
 const names = (l) => l.map((s) => s.name);
@@ -130,4 +137,14 @@ test('a share that changes leaves its group, and a group of one is a plain share
   assert.deepEqual(ids(groupShares(g)), [['alice', 'bob']]);
   assert.deepEqual(ids(groupShares([g[0], { ...g[1], hash: 'updated' }])), [['alice'], ['bob']]);
   assert.deepEqual(ids(groupShares([g[0]])), [['alice']]);
+});
+
+test("an edited note is found again after someone else's changes", () => {
+  const [one, two, three] = ['one', 'two', 'three'].map((text, i) => ({ at: [i, 1, 1], text }));
+  const draft = { at: [1, 1, 1], was: 'two' };
+  assert.equal(editedPin([one, two, three], draft), 1);
+  assert.equal(editedPin([two, three], draft), 0); // the first was removed
+  assert.equal(editedPin([one, { at: [1, 1, 1], text: 'other' }, two], draft), 2); // two notes on its block
+  assert.equal(editedPin([one, { ...two, text: 'changed' }], draft), 1); // someone else edited it too
+  assert.equal(editedPin([one, three], draft), -1); // it was removed
 });

@@ -47,3 +47,13 @@ export const byOwner = (group) =>
 /** Two names, then "+n" for the rest. */
 export const ownerLabel = (names) =>
   names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+
+/**
+ * Where an edited note on a block is in `list` now, or -1 if someone removed it: other people may have added, removed or
+ * changed notes since the edit began. `was` is its text back then.
+ */
+export function editedPin(list, { at, was }) {
+  const here = (p) => String(p.at) === String(at);
+  const k = list.findIndex((p) => here(p) && p.text === was);
+  return k >= 0 ? k : list.findIndex(here);
+}
