@@ -259,5 +259,20 @@ test('creates a Minecraft Launcher instance and downloads the dependencies it la
   const [litescape] = scan({ vanilla: [mc] }, [], []).filter((i) => i.name === 'Litescape');
   assert.equal(litescape.blocker, null);
   assert.deepEqual(litescape.missing, []);
+
+  // Again for the same Minecraft version keeps the mods. From an older version, its Fabric API and Litematica go, and
+  // the player's own mods stay.
+  jar(path.join(dir, 'mods', 'sodium.jar'), { id: 'sodium', version: '1.0.0' });
+  await createInstance(mc, '26.3');
+  assert.equal(fs.readdirSync(path.join(dir, 'mods')).length, 4);
+  // The Microsoft Store launcher has its own profiles.
+  const store = path.join(mc, 'launcher_profiles_microsoft_store.json');
+  write(store, { profiles: { litescape: { name: 'Litescape', lastVersionId: 'fabric-loader-0.19.0-26.2' } } });
+  fs.rmSync(path.join(mc, 'launcher_profiles.json'));
+  await createInstance(mc, '26.3');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), ['sodium.jar']);
+  const inStore = JSON.parse(fs.readFileSync(store, 'utf8')).profiles.litescape;
+  assert.equal(inStore.lastVersionId, 'fabric-loader-0.20.1-26.3');
+  assert.equal(fs.existsSync(path.join(mc, 'launcher_profiles.json')), false);
   fs.rmSync(tmp, { recursive: true });
 });
