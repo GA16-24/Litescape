@@ -890,7 +890,11 @@ button {
   background: var(--scene);
   color: var(--faint);
   font-size: 12px;
+  pointer-events: none;
   z-index: 1;
+}
+.stage:has(.order-card:not([hidden])) .look-note {
+  display: none; /* the card needs the room on a phone */
 }
 
 .layers {

@@ -1737,6 +1737,12 @@ function matIcon(m) {
 let readOnly = false;
 /** No game is behind the page, so it shows Litescape's own textures and block shapes. */
 const openLook = () => S.api?.look === 'open';
+// An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
+document.addEventListener(
+  'error',
+  (e) => e.target.tagName === 'IMG' && openLook() && e.target.removeAttribute('src'),
+  true,
+);
 // Shader packs come from the game, and the mod translates them.
 const noShaders = () => EXPORT || readOnly || openLook();
 let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
@@ -1747,7 +1753,6 @@ async function pollState() {
     const wasConnected = S.connected;
     if (a.phone) {
       readOnly = true;
-      $('app').classList.add('read-only');
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
       a.litematica = false;
       for (const sh of a.shared || []) sh.manage = false;
