@@ -439,7 +439,7 @@ export default function wood(add) {
   add('block/bamboo_shelf', (r) => shelf(r, bamboo));
   add('block/bamboo_fence', (r) => {
     const t = canes(r, 'cfba59', { wide: 4, knots: 2 });
-    return t.lift(4, 4, -0.5, 9, 3).clear(8, 0, 8, 4).clear(4, 7, 9, 9).clear(15, 4, 1, 12);
+    return t.lift(4, 4, -0.5, 9, 3);
   });
   add('block/bamboo_fence_gate', (r) =>
     canes(r, 'ceba58', { wide: 2, knots: 1 }).lift(2, 1, 0.5, 12, 2).clear(2, 14, 12, 2).clear(2, 0, 12, 1),

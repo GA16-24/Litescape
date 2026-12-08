@@ -109,4 +109,4 @@ Several PRs are often open at once, so new code goes where other PRs aren't also
 
 ## License
 
-By contributing, you agree that your work is released under the [MIT License](LICENSE).
+By contributing, you agree that your work is released under the [MIT License](LICENSE), and the images the [open look](open-look/README.md#license) draws under CC0.

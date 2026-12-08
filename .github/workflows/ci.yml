@@ -166,14 +166,16 @@ jobs:
       - name: Comments (four lines at most, no section dividers or commented-out code)
         if: ${{ !cancelled() }}
         run: node .github/comments.mjs
-      - name: The open look covers Minecraft 26.3, keeps its colors and isn't like its textures
+      - name: The open look covers Minecraft 1.21.1 and 26.3, keeps their colors and isn't like their textures
         if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
         env:
-          JAR: e877b6a07acd633fb3bb475002175cec036e7b87
+          JARS: 30c73b1c5da787909b2f73340419fdf13b9def88 e877b6a07acd633fb3bb475002175cec036e7b87
         run: |
-          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/client.jar" "https://piston-data.mojang.com/v1/objects/$JAR/client.jar"
-          echo "$JAR  $RUNNER_TEMP/client.jar" | sha1sum -c
-          node open-look/check.mjs "$RUNNER_TEMP/client.jar"
+          for jar in $JARS; do
+            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/client.jar" "https://piston-data.mojang.com/v1/objects/$jar/client.jar"
+            echo "$jar  $RUNNER_TEMP/client.jar" | sha1sum -c
+            node open-look/check.mjs "$RUNNER_TEMP/client.jar"
+          done
       # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
       - name: Install headless browsers
         id: browsers

@@ -188,6 +188,13 @@ function armor(roll, color, kind) {
   return t;
 }
 
+/** The name Recorder.java gives a 26.3 trim: Java's Objects.hash of its pattern's and its palette's ids. */
+function paletted(pattern, palette) {
+  const hash = (s) => [...s].reduce((n, c) => (Math.imul(31, n) + c.charCodeAt(0)) | 0, 0);
+  const id = (path) => Math.imul(31, hash('minecraft')) + hash(path);
+  return ((Math.imul(31, 31 + id(pattern)) + id(palette)) >>> 0).toString(16);
+}
+
 export default function sheets(add, tile) {
   const put = (n, fn) => add(`entity/${n}`, fn);
 
@@ -517,7 +524,7 @@ export default function sheets(add, tile) {
         t.settle = false;
         return t.each((x, y) => worn.solid(x, y) && !worn.solid(x, y + 1) && t.dot(x, y, c));
       });
-  // Trims on worn armor, which versions before 26.3 color under fixed names: the smithing template's mark on the chest
+  // Trims on worn armor, under the names versions before 1.21.2, before 26.3 and since have: the smithing template's mark on the chest
   // and the helmet, and a line along each edge.
   const trim = (pattern, color, sheet) => () => {
     const t = new Tile(64, 32);
@@ -551,6 +558,10 @@ export default function sheets(add, tile) {
         const part = sheet === 'humanoid' ? '' : '_leggings';
         add(`trims/entity/${sheet}/${pattern}${name}`, trim(pattern, c, sheet));
         add(`trims/models/armor/${pattern}${part}${name}`, trim(pattern, c, sheet));
+        add(
+          `litescape:paletted/${paletted(`trims/entity/${sheet}/${pattern}`, `trim/${name.slice(1)}`)}`,
+          trim(pattern, c, sheet),
+        );
       }
   // Signs and beds, as versions before 26.2 lay them out.
   for (const [w, o] of Object.entries({ ...WOODS, bamboo: { plank: 'c1ad52', bark: '7f903c' } })) {

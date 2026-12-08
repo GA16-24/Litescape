@@ -45,6 +45,11 @@ test('the command writes every texture under the name the viewer asks for', () =
     const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.png'));
     assert.equal(files.length, names.length);
     assert.deepEqual(readFileSync(join(dir, 'minecraft/block/stone.png')), drawPng('block/stone'));
+    // As the mod recorded a chestplate with a gold sentry trim on 26.3.
+    assert.deepEqual(
+      readFileSync(join(dir, 'litescape/paletted/c71b02eb.png')),
+      drawPng('trims/entity/humanoid/sentry_gold'),
+    );
   } finally {
     rmSync(dir, { recursive: true });
   }

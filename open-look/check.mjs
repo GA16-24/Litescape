@@ -149,8 +149,8 @@ const LAYOUT = {
   'entity/chest_boat/birch': 0.82,
   'entity/chest_boat/cherry': 0.89,
   'entity/chest_boat/pale_oak': 0.9,
-  'entity/shield/shield_base': 0.85,
-  'entity/shield_base': 0.85,
+  'entity/shield/shield_base': 0.87,
+  'entity/shield_base': 0.87,
   'entity/signs/cherry': 0.89,
   'entity/signs/pale_oak': 0.82,
   // A few pixels of light beside a few of metal or wood.

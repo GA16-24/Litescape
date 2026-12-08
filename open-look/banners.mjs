@@ -67,7 +67,7 @@ function cloth(t, test, w, h, tone = () => 0) {
     for (let x = 0; x < w; x++) {
       const v = test(x, y, w, h);
       if (!v) continue;
-      const alpha = v === true ? 255 : Math.round(v * 255);
+      const alpha = Math.round(v * 255);
       t.dot(1 + x, 1 + y, 'f4f4f4', tone(x, y), alpha).dot(2 + w + (w - 1 - x), 1 + y, 'f4f4f4', tone(x, y), alpha);
     }
   return t;
@@ -88,7 +88,16 @@ export default function banners(add) {
         ? t.rect(1, 0, 40, 1, 'f4f4f4').rect(0, 1, 1, 40, 'f4f4f4').rect(21, 1, 1, 40, 'f4f4f4', -1)
         : t;
     });
-    add(`entity/shield/${n}`, () => cloth(blank(), test, 12, 22));
+    // On a shield, the front inside the rim.
+    add(`entity/shield/${n}`, () => {
+      const t = blank();
+      for (let y = 0; y < 20; y++)
+        for (let x = 0; x < 10; x++) {
+          const v = test(x, y, 10, 20);
+          if (v) t.dot(2 + x, 2 + y, 'f4f4f4', 0, Math.round(v * 255));
+        }
+      return t;
+    });
   }
   const shield = (plain) => (r) => {
     const t = new Tile(64);
@@ -97,13 +106,11 @@ export default function banners(add) {
     boardsOn(t, r, '7a5a34')(14, 1, 12, 22);
     t.rect(1, 0, 24, 1, 'a9acb0').rect(0, 1, 1, 22, 'a9acb0').rect(13, 1, 1, 22, 'a9acb0', -1);
     boardsOn(t, r, '6a4a28')(26, 0, 16, 12);
-    if (plain)
-      t.rect(1, 1, 12, 1, 'a9acb0', 1)
-        .rect(1, 22, 12, 1, 'a9acb0', -1)
-        .rect(1, 1, 1, 22, 'a9acb0', 1)
-        .rect(12, 1, 1, 22, 'a9acb0', -1)
-        .rect(6, 10, 2, 3, 'a9acb0');
-    return t;
+    t.rect(1, 1, 12, 1, 'a9acb0', 1)
+      .rect(1, 22, 12, 1, 'a9acb0', -1)
+      .rect(1, 1, 1, 22, 'a9acb0', 1)
+      .rect(12, 1, 1, 22, 'a9acb0', -1);
+    return plain ? t.rect(6, 10, 2, 3, 'a9acb0') : t;
   };
   for (const p of ['shield/', '']) {
     add(`entity/${p}shield_base`, shield(false));

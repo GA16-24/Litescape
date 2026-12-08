@@ -290,11 +290,13 @@ export default function redstone(add) {
   });
   add('block/tripwire', () => {
     const t = blank();
-    for (let x = 0; x < 16; x++)
-      t.dot(x, 4, '9a9a9a', 0.6)
-        .dot(x, 5, '7a7a7a', x % 3 === 0 ? 0.6 : -0.6)
-        .dot(x, 6, '8a8a8a', 0.4)
-        .dot(x, 7, '747474', x % 4 === 0 ? 0.6 : -0.6);
+    // Versions before 26.1 take the string from the top four rows.
+    for (const y of [0, 4])
+      for (let x = 0; x < 16; x++)
+        t.dot(x, y, '9a9a9a', 0.6)
+          .dot(x, y + 1, '7a7a7a', x % 3 === 0 ? 0.6 : -0.6)
+          .dot(x, y + 2, '8a8a8a', 0.4)
+          .dot(x, y + 3, '747474', x % 4 === 0 ? 0.6 : -0.6);
     return t;
   });
   add('block/tripwire_hook', () => {
