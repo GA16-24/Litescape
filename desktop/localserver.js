@@ -149,7 +149,7 @@ export function acceptEula(dir) {
 
 /**
  * One server process. `onChange` gets { state } on each change, { line } per log line, and { farm } or { load } from
- * the mod's LITWEB-FARM and LITWEB-LOAD lines, which are also emitted as 'farm' and 'load' events.
+ * the mod's LITWEB-FARM and LITWEB-LOAD lines, also emitted as 'farm' and 'load'. Emits 'crashed' if it ends on its own.
  */
 export class LocalServer extends EventEmitter {
   state = 'stopped'; // stopped, installing, starting, running, stopping
@@ -176,9 +176,13 @@ export class LocalServer extends EventEmitter {
 
   #line(line) {
     const report = /\bLITWEB-(FARM|LOAD) (\{.*\})$/.exec(line);
-    if (report) {
+    let value = null;
+    try {
+      value = report && JSON.parse(report[2]);
+    } catch {} // a chat message that looks like a report
+    if (value) {
       const key = report[1].toLowerCase();
-      this[key] = JSON.parse(report[2]);
+      this[key] = value;
       this.#onChange({ [key]: this[key] });
       this.emit(key, this[key]);
       return;
@@ -220,11 +224,14 @@ export class LocalServer extends EventEmitter {
         for (const l of lines) this.#line(l);
       });
     }
+    proc.stdin.on('error', () => {}); // a command sent as the server goes down; 'close' follows
     proc.on('error', (e) => this.#line(`Couldn't start Java: ${e.message}`));
     proc.on('close', (code) => {
       this.#line(`Server stopped (exit code ${code}).`);
+      const crashed = this.state !== 'stopping';
       this.#proc = null;
       this.#set('stopped');
+      if (crashed) this.emit('crashed');
     });
   }
 

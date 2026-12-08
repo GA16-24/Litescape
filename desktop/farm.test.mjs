@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import {
   argFiles,
   blockOf,
+  blocksDir,
   blocksOf,
   blockTable,
   farmNotice,
@@ -17,6 +18,7 @@ import {
   keepAwake,
   namesOf,
   schematicFiles,
+  unlessLost,
   viewOf,
 } from './farm.js';
 
@@ -227,6 +229,19 @@ function farmTest() {
   return t;
 }
 
+test('a farm test whose server is gone has failed, and one that ended keeps its result', () => {
+  const up = { running: true, starts: 2 };
+  const running = { id: 'f1', state: 'running', ticks: 40 };
+  const lost = { ...running, state: 'error', error: 'gone' };
+  assert.equal(unlessLost(running, up, 2, 'gone'), running);
+  assert.deepEqual(unlessLost(running, { running: false, starts: 2 }, 2, 'gone'), lost);
+  assert.deepEqual(unlessLost(running, up, 1, 'gone'), lost, 'the server was started again since');
+  const starting = { state: 'server' };
+  assert.equal(unlessLost(starting, { running: false, starts: 0 }, undefined, 'gone'), starting);
+  const done = { id: 'f1', state: 'done' };
+  assert.equal(unlessLost(done, { running: false, starts: 2 }, 2, 'gone'), done);
+});
+
 const ENDINGS = {
   finishes: (t) => t.to({ state: 'done' }),
   'fails on the server': (t) => t.to({ state: 'error', error: 'Unknown block' }),
@@ -335,6 +350,27 @@ test('a file the player opened stays listed however many newer files the folders
   } finally {
     fs.rmSync(dir, { recursive: true });
     fs.rmSync(elsewhere, { recursive: true });
+  }
+});
+
+test('blocks look as in the wanted Minecraft version, or else the one last played', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  const root = path.join(home, '.litescape', 'blocks');
+  const save = (mc, time) => {
+    fs.mkdirSync(path.join(root, mc), { recursive: true });
+    fs.writeFileSync(path.join(root, mc, 'key.txt'), '');
+    fs.utimesSync(path.join(root, mc, 'key.txt'), time, time);
+  };
+  try {
+    assert.equal(blocksDir('26.3', home), path.join(root, '26.3'));
+    save('1.21.11', 200);
+    save('26.1', 100);
+    save('1.21.8.tmp', 400); // half-written
+    assert.equal(blocksDir('26.3', home), path.join(root, '1.21.11'));
+    save('26.3', 50);
+    assert.equal(blocksDir('26.3', home), path.join(root, '26.3'));
+  } finally {
+    fs.rmSync(home, { recursive: true });
   }
 });
 
