@@ -90,6 +90,10 @@ const SERVER = [
   'This file is too large to open',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show',
+  // fileworker.js, which files.js translates
+  "Couldn't download this build. Check your connection and try again.",
+  "This build doesn't exist. Check that the link is complete.",
+  'This build was removed',
 ];
 
 const KEYS = new Set([

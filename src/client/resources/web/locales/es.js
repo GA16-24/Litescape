@@ -153,6 +153,8 @@ export default {
   "Couldn't connect the part": 'No se pudo conectar la parte',
   "Couldn't copy": 'No se pudo copiar',
   "Couldn't disconnect the part": 'No se pudo desconectar la parte',
+  "Couldn't download this build. Check your connection and try again.":
+    'No se pudo descargar esta construcción. Comprueba tu conexión e inténtalo de nuevo.',
   "Couldn't get {name}": 'No se pudo obtener {name}',
   "Couldn't list the blocks": 'No se pudo listar los bloques',
   "Couldn't load it in Litematica": 'No se pudo cargar en Litematica',
@@ -194,6 +196,8 @@ export default {
   'Done: note {n}': 'Hecha: nota {n}',
   'Download is too large': 'La descarga es demasiado grande',
   'Downloading the shared schematic…': 'Descargando el esquema compartido…',
+  'Downloading…': 'Descargando…',
+  'Downloading… {pct}%': 'Descargando… {pct}%',
   Drag: 'Arrastrar',
   'Drag to orbit · Right-drag to pan · Scroll to zoom':
     'Arrastra para orbitar · Arrastra con clic derecho para desplazar · Rueda para hacer zoom',
@@ -780,10 +784,13 @@ export default {
     'Este navegador no puede ejecutar paquetes de shaders. Necesita WebGL 2 con objetivos de renderizado de coma flotante.',
   "This browser can't show notifications.": 'Este navegador no puede mostrar notificaciones.',
   'This browser no longer has {name}': 'Este navegador ya no tiene {name}',
+  "This build doesn't exist. Check that the link is complete.":
+    'Esta construcción no existe. Comprueba que el enlace esté completo.',
   'This build is different from the copy you opened before.':
     'Esta construcción es distinta de la copia que abriste antes.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'Esta construcción muestra demasiados bloques a la vez para este dispositivo. Prueba con una parte más pequeña o con la aplicación Litescape.',
+  'This build was removed': 'Esta construcción se eliminó',
   "This computer isn't on a local network": 'Este ordenador no está en una red local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Esta granja añade {ms} ms a cada tick, el {pct} % de los 50 ms que puede durar un tick.',

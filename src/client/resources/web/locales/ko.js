@@ -152,6 +152,8 @@ export default {
   "Couldn't connect the part": '부분을 연결하지 못했어요',
   "Couldn't copy": '복사하지 못했어요',
   "Couldn't disconnect the part": '부분의 연결을 끊지 못했어요',
+  "Couldn't download this build. Check your connection and try again.":
+    '이 건축물을 다운로드할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
   "Couldn't get {name}": '{name}을(를) 받지 못했어요',
   "Couldn't list the blocks": '블록 목록을 가져오지 못했습니다',
   "Couldn't load it in Litematica": 'Litematica에 불러오지 못했습니다',
@@ -192,6 +194,8 @@ export default {
   'Done: note {n}': '완료: 메모 {n}',
   'Download is too large': '다운로드 파일이 너무 커요',
   'Downloading the shared schematic…': '공유된 설계도 내려받는 중…',
+  'Downloading…': '다운로드 중…',
+  'Downloading… {pct}%': '다운로드 중… {pct}%',
   Drag: '드래그',
   'Drag to orbit · Right-drag to pan · Scroll to zoom': '드래그로 회전 · 우클릭 드래그로 이동 · 스크롤로 확대/축소',
   'Each craft is rounded up. Left over: {items}': '제작할 때마다 올림합니다. 남는 것: {items}',
@@ -764,9 +768,12 @@ export default {
     '이 브라우저에서는 셰이더 팩을 실행할 수 없어요. 부동소수점 렌더 타깃을 지원하는 WebGL 2가 필요해요.',
   "This browser can't show notifications.": '이 브라우저는 알림을 표시할 수 없어요.',
   'This browser no longer has {name}': '이 브라우저에 {name} 파일이 더 이상 없습니다',
+  "This build doesn't exist. Check that the link is complete.":
+    '이 건축물은 존재하지 않습니다. 링크가 잘리지 않았는지 확인하세요.',
   'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '이 건축물은 이 기기에서 한 번에 보여주기에 블록이 너무 많습니다. 더 작은 부분이나 Litescape 앱으로 시도해 보세요.',
+  'This build was removed': '이 건축물은 삭제되었습니다',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '이 농장은 틱마다 {ms} ms를 더합니다. 한 틱에 허용되는 50 ms의 {pct}%입니다.',

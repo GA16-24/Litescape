@@ -148,6 +148,7 @@ export default {
   "Couldn't connect the part": '无法关联该部分',
   "Couldn't copy": '无法复制',
   "Couldn't disconnect the part": '无法取消关联该部分',
+  "Couldn't download this build. Check your connection and try again.": '无法下载此建筑。请检查网络连接后重试。',
   "Couldn't get {name}": '无法获取 {name}',
   "Couldn't list the blocks": '无法列出方块',
   "Couldn't load it in Litematica": '无法加载到 Litematica',
@@ -188,6 +189,8 @@ export default {
   'Done: note {n}': '已完成：备注 {n}',
   'Download is too large': '下载的文件过大',
   'Downloading the shared schematic…': '正在下载共享的投影…',
+  'Downloading…': '正在下载…',
+  'Downloading… {pct}%': '正在下载… {pct}%',
   Drag: '拖动',
   'Drag to orbit · Right-drag to pan · Scroll to zoom': '拖动旋转 · 右键拖动平移 · 滚轮缩放',
   'Each craft is rounded up. Left over: {items}': '每次合成向上取整。剩余：{items}',
@@ -744,9 +747,11 @@ export default {
     '此浏览器无法运行光影包。需要支持浮点渲染目标的 WebGL 2。',
   "This browser can't show notifications.": '此浏览器无法显示通知。',
   'This browser no longer has {name}': '此浏览器中已没有 {name}',
+  "This build doesn't exist. Check that the link is complete.": '此建筑不存在。请检查链接是否完整。',
   'This build is different from the copy you opened before.': '这个建筑和你之前打开的副本不同。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建筑一次显示的方块太多，这台设备无法承受。请尝试较小的部分，或使用 Litescape 应用。',
+  'This build was removed': '此建筑已被移除',
   "This computer isn't on a local network": '这台电脑不在局域网中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '这个农场让每刻多花 {ms} 毫秒，占一刻允许的 50 毫秒的 {pct}%。',

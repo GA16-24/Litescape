@@ -154,6 +154,8 @@ export default {
   "Couldn't connect the part": 'パーツをつなげられませんでした',
   "Couldn't copy": 'コピーできませんでした',
   "Couldn't disconnect the part": 'パーツを切り離せませんでした',
+  "Couldn't download this build. Check your connection and try again.":
+    'この建築をダウンロードできませんでした。接続を確認して、もう一度お試しください。',
   "Couldn't get {name}": '{name} を入手できませんでした',
   "Couldn't list the blocks": 'ブロックの一覧を取得できませんでした',
   "Couldn't load it in Litematica": 'Litematica に読み込めませんでした',
@@ -194,6 +196,8 @@ export default {
   'Done: note {n}': '完了: メモ {n}',
   'Download is too large': 'ダウンロードが大きすぎます',
   'Downloading the shared schematic…': '共有された設計図をダウンロード中…',
+  'Downloading…': 'ダウンロード中…',
+  'Downloading… {pct}%': 'ダウンロード中… {pct}%',
   Drag: 'ドラッグ',
   'Drag to orbit · Right-drag to pan · Scroll to zoom': 'ドラッグで回転 · 右ドラッグで移動 · スクロールでズーム',
   'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
@@ -772,9 +776,12 @@ export default {
     'このブラウザーではシェーダーパックを実行できません。浮動小数点レンダーターゲットに対応した WebGL 2 が必要です。',
   "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
   'This browser no longer has {name}': 'このブラウザには{name}がもうありません',
+  "This build doesn't exist. Check that the link is complete.":
+    'この建築は存在しません。リンクが途中で切れていないか確認してください。',
   'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'この建築は、この端末で一度に表示するにはブロックが多すぎます。もっと小さい部分か、Litescape アプリで試してください。',
+  'This build was removed': 'この建築は削除されました',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'この装置は毎ティック {ms} ms を追加します。1ティックに許される 50 ms の {pct}% です。',

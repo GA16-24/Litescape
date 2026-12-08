@@ -153,6 +153,8 @@ export default {
   "Couldn't connect the part": 'Не удалось связать часть',
   "Couldn't copy": 'Не удалось скопировать',
   "Couldn't disconnect the part": 'Не удалось отвязать часть',
+  "Couldn't download this build. Check your connection and try again.":
+    'Не удалось скачать эту постройку. Проверьте подключение и попробуйте ещё раз.',
   "Couldn't get {name}": 'Не удалось скачать {name}',
   "Couldn't list the blocks": 'Не удалось получить список блоков',
   "Couldn't load it in Litematica": 'Не удалось загрузить в Litematica',
@@ -194,6 +196,8 @@ export default {
   'Done: note {n}': 'Готово: заметка {n}',
   'Download is too large': 'Файл слишком большой',
   'Downloading the shared schematic…': 'Загрузка опубликованной схемы…',
+  'Downloading…': 'Скачивание…',
+  'Downloading… {pct}%': 'Скачивание… {pct}%',
   Drag: 'Перетаскивание',
   'Drag to orbit · Right-drag to pan · Scroll to zoom':
     'Тяните, чтобы вращать · Правой кнопкой — сдвигать · Колёсиком — масштабировать',
@@ -793,10 +797,12 @@ export default {
     'Этот браузер не может запускать шейдерпаки. Нужен WebGL 2 с поддержкой рендеринга в текстуры с плавающей точкой.',
   "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
   'This browser no longer has {name}': 'В этом браузере больше нет файла {name}',
+  "This build doesn't exist. Check that the link is complete.": 'Такой постройки нет. Проверьте, что ссылка полная.',
   'This build is different from the copy you opened before.':
     'Эта постройка отличается от копии, которую вы открывали раньше.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'В этой постройке видно слишком много блоков сразу для этого устройства. Попробуйте часть поменьше или приложение Litescape.',
+  'This build was removed': 'Эта постройка удалена',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Эта ферма добавляет {ms} мс к каждому тику — {pct}% от 50 мс, которые может длиться тик.',
