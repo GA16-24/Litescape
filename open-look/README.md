@@ -28,7 +28,7 @@ The code and its textures were written by Claude (Opus 5.5) for this project, an
 
 Any two textures are alike above 0.75 now and then: it happens to 1 pair in 200 of the game's own block textures picked at random. The ones here that go over it do so because of where the block's shape puts its parts, such as a pale cover over dark legs on a bed. Each was looked at next to the game's, and `LAYOUT` in `check.mjs` lists them with the reason and how alike each may be. `COLORS` does the same for colors. If you add one, look at both up close first. When the drawing is what's alike, redraw it.
 
-The check doesn't compare the outlines of cut-outs, since the block's model decides most of them. Look at a new one beside the game's.
+The check doesn't compare outlines, since a block's model decides most of them. Look at a new cut-out, icon or letter beside the game's.
 
 ## Adding a Minecraft version
 
