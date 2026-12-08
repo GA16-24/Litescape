@@ -1,0 +1,10 @@
+The images the code in this folder draws ("the open look") are dedicated to the public domain under CC0 1.0 Universal.
+
+To the extent possible under law, the Litescape contributors have waived all copyright and related or neighboring rights
+to them. You can copy, change and share them, also commercially, without asking.
+
+The full text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+SPDX-License-Identifier: CC0-1.0
+
+The code itself is under the MIT license in the repository's root folder. Minecraft is a trademark of Mojang Synergies AB;
+its block and item names are used here only as file names, so that programs can find the images.
