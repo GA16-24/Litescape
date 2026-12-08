@@ -33,6 +33,45 @@ export async function fixturePage(opts = {}) {
   });
 }
 
+/** Draws a panel again around the control with the focus, and returns what went wrong. */
+async function redrawProblems(p) {
+  await p.setContent('<div id="el"></div>');
+  return p.evaluate(
+    async (code) => {
+      const { redraw } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+      const wrong = [];
+      const el = document.getElementById('el');
+      const is = (want, what) => {
+        const a = document.activeElement;
+        const got = `${a.id}${a.localName === 'select' ? `=${a.value}` : ''}${a.ariaDisabled ? ' (disabled)' : ''}`;
+        if (got !== want) wrong.push(`${what}, the focus is on ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+      };
+      const pick = (v) =>
+        `<select id="pick">${['a', 'b', 'c'].map((o) => `<option value="${o}"${o === v ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+      redraw(el, pick('a'));
+      document.getElementById('pick').focus();
+      redraw(el, pick('b'));
+      is('pick=b', 'after a dropdown changed');
+      const buttons = (off) => `<input id="box"><button id="go" ${off}>Go</button><button id="stop">Stop</button>`;
+      redraw(el, buttons(''));
+      document.getElementById('go').focus();
+      redraw(el, buttons('disabled'));
+      is('go (disabled)', 'while a button works');
+      redraw(el, buttons(''));
+      is('go', 'after a button worked');
+      redraw(el, buttons('').replace('id="go"', 'id="gone"'));
+      is('', 'after a button went away');
+      const rows = (ids) => ids.map((id) => `<div id="${id}" data-desc="${id}" tabindex="0">${id}</div>`).join('');
+      redraw(el, rows(['one', 'two', 'three']));
+      document.getElementById('two').focus();
+      redraw(el, rows(['one', 'three']));
+      is('three', 'after a row went away');
+      return wrong;
+    },
+    readFileSync(new URL('redraw.js', WEB), 'utf8'),
+  );
+}
+
 async function check(name, browserType, executablePath) {
   // Headless Firefox on Linux has no GL at all, so under a virtual display (CI runs xvfb-run) it opens a window and
   // uses Mesa's software GL, which it would otherwise refuse.
@@ -44,6 +83,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
+    problems.push(...(await redrawProblems(await browser.newPage())));
     const page = await fixturePage({ swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']] });
     const file = join(dir, 'Cottage.html');
     writeFileSync(file, page.html);
@@ -165,6 +205,22 @@ async function check(name, browserType, executablePath) {
         )
           problems.push(`typing "spruce" into the materials filter gives ${JSON.stringify(typed)}`);
         await p.keyboard.press('Escape');
+        // Using a control draws the panel again, and it keeps the focus even when its row moves.
+        for (const [sel, key] of [
+          ['#mat-items', 'Space'],
+          ['.mat-tick', 'Space'],
+          ['[data-mat]', 'Enter'],
+        ]) {
+          await p.focus(`#inspector ${sel}`);
+          const was = await p.evaluate(() =>
+            JSON.stringify([document.activeElement.id, document.activeElement.dataset]),
+          );
+          for (let twice = 0; twice < 2; twice++) await p.keyboard.press(key);
+          const now = await p.evaluate(() =>
+            JSON.stringify([document.activeElement.id, document.activeElement.dataset]),
+          );
+          if (now !== was) problems.push(`pressing ${key} on ${sel} moves the focus from ${was} to ${now}`);
+        }
         // Hover the middle of the build: the card names the block at a position inside the 20×14×19 build.
         const box = await p.locator('#gl').boundingBox();
         let pos = null;
