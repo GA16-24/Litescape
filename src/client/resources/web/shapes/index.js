@@ -2,7 +2,7 @@
 // docs/block-shapes.md says how they were made and describes the block table they come in.
 
 import { BUILDING } from './building.js';
-import { DECOR } from './decor.js';
+import { DECOR, FRAMES } from './decor.js';
 import * as facts from './facts.js';
 import { WATER } from './palette.js';
 import { PLANTS } from './plants.js';
@@ -111,11 +111,18 @@ function resolve(name, given = {}) {
   return { id, p };
 }
 
+const frames = Object.fromEntries(
+  Object.entries(FRAMES).map(([id, quads]) => [
+    `minecraft:${id}`,
+    quads.map((q) => pack(q, `minecraft:block/${q.t}`, 0)),
+  ]),
+);
+
 const keyOf = (pairs) => pairs.map(([k, v]) => `${k}=${v}`).join(',');
 
 /**
  * A block table for the states of a schematic, [{ id or Name, properties or Properties }, …]: "states" by their key in the
- * file, "defaults" and "tex", like the mod's table. Blocks there's no shape for (a mod's) aren't in it.
+ * file, "defaults", "tex" and "frames", like the mod's table. Blocks there's no shape for (a mod's) aren't in it.
  */
 export function tableFor(list) {
   const textures = new Textures();
@@ -130,7 +137,7 @@ export function tableFor(list) {
     states[props ? `${name}[${props}]` : name] ??= entry(found.id, found.p, textures);
     defaults[`minecraft:${found.id}`] = keyOf(BLOCKS.get(found.id).props.map(([k, [v]]) => [k, v]));
   }
-  return { states, defaults, tex: textures.list };
+  return { states, defaults, tex: textures.list, frames };
 }
 
 /** Every state of every block, or of the named ones. */

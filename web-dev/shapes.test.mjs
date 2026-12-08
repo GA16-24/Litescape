@@ -10,8 +10,22 @@ const state = (text) => {
     properties: Object.fromEntries(props ? props.split(',').map((p) => p.split('=')) : []),
   };
 };
+const DIRS = [
+  [0, -1, 0],
+  [0, 1, 0],
+  [0, 0, -1],
+  [0, 0, 1],
+  [-1, 0, 0],
+  [1, 0, 0],
+];
 const entry = (text) => Object.values(tableFor([state(text)]).states)[0];
 const corners = (q) => [0, 1, 2, 3].map((k) => q.slice(5 + k * 5, 10 + k * 5));
+/** The way a rectangular face looks, as long as its area. */
+const normal = (q) => {
+  const [a, b, c] = corners(q);
+  const [e1, e2] = [b, c].map((p) => [0, 1, 2].map((k) => p[k] - a[k]));
+  return [0, 1, 2].map((k) => e1[(k + 1) % 3] * e2[(k + 2) % 3] - e1[(k + 2) % 3] * e2[(k + 1) % 3]);
+};
 /** The space a shape takes up: [x0, y0, z0, x1, y1, z1] in pixels. */
 const bounds = (quads) =>
   [Math.min, Math.max].flatMap((edge) =>
@@ -49,22 +63,11 @@ test('every state of every block is a table entry the viewer can draw', () => {
 test("a cube's faces look out, and each is hidden by a solid block on its side", () => {
   const { q } = entry('stone');
   assert.deepEqual(q.map((f) => f[1]).sort(), [0, 1, 2, 3, 4, 5]);
-  for (const f of q) {
-    const [a, b, c] = corners(f);
-    const [e1, e2] = [b, c].map((p) => [0, 1, 2].map((k) => p[k] - a[k]));
-    const out = [0, 1, 2].map((k) => e1[(k + 1) % 3] * e2[(k + 2) % 3] - e1[(k + 2) % 3] * e2[(k + 1) % 3]);
+  for (const f of q)
     assert.deepEqual(
-      out.map((n) => Math.round(n) + 0),
-      [
-        [0, -1, 0],
-        [0, 1, 0],
-        [0, 0, -1],
-        [0, 0, 1],
-        [-1, 0, 0],
-        [1, 0, 0],
-      ][f[1]],
+      normal(f).map((n) => Math.round(n) + 0),
+      DIRS[f[1]],
     );
-  }
 });
 
 test('shapes follow the state', () => {
@@ -127,6 +130,45 @@ test('patterns, sherds and text have somewhere to go', () => {
   assert.equal(sign.length, 26);
   // The front's text is in front of the board, which hangs on the north side.
   assert.ok(sign[2] > 0.1 && sign[2] < 0.2, `${sign}`);
+});
+
+test('item frames hang on the south side and look north', () => {
+  const { frames } = tableFor([]);
+  assert.deepEqual(
+    Object.keys(frames).sort(),
+    ['glow_item_frame', 'glow_item_frame_map', 'item_frame', 'item_frame_map'].map((id) => `minecraft:${id}`),
+  );
+  for (const [id, quads] of Object.entries(frames)) {
+    const map = id.endsWith('_map');
+    const back = id.replace('minecraft:', 'minecraft:block/').replace('_map', '');
+    assert.deepEqual([...new Set(quads.map((q) => q[0]))].sort(), ['minecraft:block/birch_planks', back].sort());
+    assert.deepEqual(bounds(quads), map ? [0, 0, 15, 16, 16, 16] : [2, 2, 15, 14, 14, 16], id);
+    const wide = map ? 1 : 0.75;
+    for (const q of quads) {
+      assert.equal(q.length, 25);
+      assert.ok(corners(q).every(([, , , u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1));
+    }
+    // The faces that look north, and those that look south, cover the frame once, so none overlap or look the wrong way.
+    for (const s of [-1, 1]) {
+      const area = quads.reduce((sum, q) => sum + Math.max(0, normal(q)[2] * s), 0);
+      assert.ok(Math.abs(area - wide * wide) < 1e-6, `${id} covers ${area}`);
+    }
+    // Each outer edge has faces all along it that look out.
+    const [lo, hi] = [(1 - wide) / 2, (1 + wide) / 2];
+    for (const [c, edge, s] of [
+      [0, lo, -1],
+      [0, hi, 1],
+      [1, lo, -1],
+      [1, hi, 1],
+    ]) {
+      const on = quads.filter((q) => corners(q).every((v) => v[c] === edge));
+      const area = on.reduce((sum, q) => sum + normal(q)[c] * s, 0);
+      assert.ok(Math.abs(area - wide / 16) < 1e-6, `${id}'s edge ${area}`);
+    }
+    // The back is behind the border, and the item, up to 1/64 behind the border's front, is in front of it.
+    const [leather] = quads.filter((q) => q[0] === back && normal(q)[2] < 0);
+    assert.ok(corners(leather).every((v) => v[2] > 15 / 16 + 1 / 64 && v[2] < 1));
+  }
 });
 
 test('a waterlogged block holds water, and glass is see-through', () => {
