@@ -88,6 +88,8 @@ for (const [key, g] of Object.entries(game.states)) {
   for (const f of ['i', 'be', 'opaque', 'selfCull', 'light', 'spawnOn', 'spawnIn', 'open', 'collides'])
     if (g[f] !== o[f]) differs(f, g.n);
   if (g.f?.k !== o.f?.k) differs('f', g.n);
+  const seeThrough = (e) => e.q.some((q) => q[3] === 2);
+  if (!g.fallback && g.q.length && seeThrough(g) !== seeThrough(o)) differs('see-through', g.n);
   // What the mod doesn't know it leaves out or draws as a plain box, so there's nothing to compare.
   if (g.fallback || !g.q.length) continue;
   const b = blocks.get(g.n) ?? blocks.set(g.n, { n: 0, sum: [0, 0, 0], whole: [0, 0, 0] }).get(g.n);

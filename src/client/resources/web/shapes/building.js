@@ -170,12 +170,12 @@ const RAILS = [
   [7, 6, 0, 9, 9, 6],
   [7, 12, 0, 9, 15, 6],
 ];
-const fence = (post, p, rail = post) => [...box(POST, post), ...toSides(p, on, RAILS, rail)];
-const bambooFence = (t, p) =>
-  fence({ side: [t, [0, 0, 4, 16]], end: [t, [4, 0, 8, 4]] }, p, {
-    side: [t, [9, 0, 15, 3]],
-    end: [t, [9, 1, 15, 3], 1],
-  });
+const fence = (skin, p) => [...box(POST, skin), ...toSides(p, on, RAILS, skin)];
+function bambooFence(t, p) {
+  const post = box(POST, { side: [t, [0, 0, 4, 16]], end: [t, [4, 0, 8, 4]] });
+  const rails = RAILS.flatMap((r) => box(r, { side: [t, [9, 0, 15, 3]], end: [t, [9, 1, 15, 3], 1] }));
+  return [...post, ...SIDES.filter((s) => on(p[s])).flatMap((s) => turn(rails, s))];
+}
 
 function wall(skin, p) {
   const s = typeof skin === 'string' ? skin : skin.side;
@@ -228,8 +228,10 @@ function pane(id, p) {
     const end = [edge, [7, 0, 9, 7]];
     return turn(box([7, 0, 0, 9, 16, 7], { e: [glass, [a, 0, b, 16]], w: [glass, [b, 0, a, 16]], n: strip, end }), s);
   });
-  const open = Object.fromEntries(SIDES.filter((s) => !on(p[s])).map((s) => [s[0], glass]));
-  return [...box([7, 0, 7, 9, 16, 9], { ...open, end: [edge, [7, 7, 9, 9]] }), ...arms];
+  const back = [glass, [9, 0, 7, 16]];
+  const post = { n: back, s: glass, w: back, e: glass, end: [edge, [7, 7, 9, 9]] };
+  for (const s of joined) post[s[0]] = null;
+  return [...box([7, 0, 7, 9, 16, 9], post), ...arms];
 }
 
 /** Iron and copper bars are flat pictures, the same through both sides, each with a narrow edge of its own. */
@@ -264,7 +266,7 @@ function door(id, p) {
   const west = left !== on(p.open);
   const [a, b] = west ? [0, 16] : [16, 0];
   const edge = [t, [0, 0, 3, 16]];
-  const end = [t, [13, 0, 16, 3], 1];
+  const end = [t, [13, 0, 16, 16], 1];
   const leaf = box([0, 0, 13, 16, 16, 16], {
     s: [t, [a, 0, b, 16]],
     n: [t, [b, 0, a, 16]],

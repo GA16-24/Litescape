@@ -24,7 +24,7 @@ const table = tableFor([{ id: 'minecraft:oak_stairs', properties: { facing: 'eas
 | `q`                                               | Its faces: `[texture, cull, tint, layer, shade, ...]`, then x, y, z, u, v for four corners, counterclockwise from outside, with a block and a texture both 0 to 1 |
 | `f`                                               | The fluid in it: its kind, texture, color, layer and height                                                                                                       |
 
-In a face, `texture` is an index into `tex`. `cull` and `shade` are sides: down, up, north, south, west, east are 0 to 5, and a `cull` of -1 is never hidden. `tint` is a color, or -1. `layer` is 0 for solid, 1 for a texture with holes, 2 for see-through. `defaults` has each block's default properties, and `tex` the textures' ids and sizes.
+In a face, `texture` is an index into `tex`. `cull` and `shade` are sides: down, up, north, south, west, east are 0 to 5, and a `cull` of -1 is never hidden. `tint` is a color, or -1. `layer` is 0 for solid, 1 for a texture with holes, 2 for see-through. `defaults` has each block's default properties, and `tex` the textures' ids and their sizes in the game; a resource pack's pictures can be larger.
 
 One table covers every supported Minecraft version. Minecraft 26.3 has every block and state of the older versions except `chain` (now `iron_chain`) and the creaking heart's old properties. Texture names are 26.3's.
 
@@ -68,5 +68,5 @@ Grass, leaves and water have gray textures that the game colors by biome. Litesc
 ## Known differences
 
 - Blocks the game turns at random, such as stone and sand, always stand the same way.
-- Doors, trapdoors, fences, glass panes, bars and logs lying on their side show another part of their texture on some faces, mostly the narrow ones. On fence gates it's most faces, though the texture is plain planks.
+- Doors, trapdoors, fences, glass panes, bars, chiseled bookshelves, mushroom blocks and logs lying on their side show another part of their texture on some faces, mostly the narrow ones. On fence gates it's most faces, though the texture is plain planks.
 - Walls and bars differ a little where their pieces meet: some hidden faces are drawn, and a few small ones are missing.
