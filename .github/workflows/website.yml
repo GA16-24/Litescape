@@ -8,6 +8,7 @@ on:
     paths:
       - website/**
       - src/client/resources/web/**
+      - open-look/**
       - .github/workflows/website.yml
   workflow_dispatch:
 
@@ -34,8 +35,17 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Copy the viewer and fixture textures into website/public/demo
+      - name: Copy the viewer and the open look's textures into website/public/demo
         run: node website/build.mjs
+      - name: None of Minecraft 1.21.1's and 26.3's own files are in it
+        env:
+          JARS: 30c73b1c5da787909b2f73340419fdf13b9def88 e877b6a07acd633fb3bb475002175cec036e7b87
+        run: |
+          for jar in $JARS; do
+            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$jar.jar" "https://piston-data.mojang.com/v1/objects/$jar/client.jar"
+            echo "$jar  $RUNNER_TEMP/$jar.jar" | sha1sum -c
+          done
+          node website/check.mjs "$RUNNER_TEMP"/*.jar
       - name: Deploy
         working-directory: website
         env:

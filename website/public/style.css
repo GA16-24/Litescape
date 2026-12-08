@@ -131,7 +131,7 @@ p {
   --c: var(--ok);
 }
 .legend .blk.ok {
-  background: url(/demo/tex/minecraft/block/oak_planks) 0 0 / 100% 100%;
+  background: url(/demo/tex/minecraft/block/oak_planks.png) 0 0 / 100% 100%;
   image-rendering: pixelated;
 }
 .blk.missing {
