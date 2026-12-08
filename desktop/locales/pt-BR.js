@@ -25,6 +25,7 @@ export default {
   "Couldn't check for updates": 'Não foi possível procurar atualizações',
   "Couldn't open some of the files": 'Não foi possível abrir alguns dos arquivos',
   "Couldn't open {name}": 'Não foi possível abrir {name}',
+  "Couldn't reach {host}": 'Não foi possível conectar a {host}',
   'Create Litescape instance': 'Criar instância do Litescape',
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
     '“Criar” adiciona ao Minecraft Launcher um perfil do Litescape com Fabric, Fabric API, MaLiLib, Litematica e o mod. Feche o Minecraft Launcher antes para ele não sobrescrever o novo perfil.',
