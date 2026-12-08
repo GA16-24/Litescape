@@ -532,9 +532,9 @@ async function api(path, opts) {
 const worker = newWorker('mesher.js');
 let meshSeq = 0;
 worker.onmessage = (e) => {
-  if (e.data.seq !== meshSeq) return; // a newer request is on its way
+  if (e.data.seq !== meshSeq || !S.data) return; // a newer request or another view is on its way
   if (e.data.failed) {
-    if (S.layerMode === 'single')
+    if (S.layerMode === 'single' || S.data.size[1] === 1)
       return showError(
         S.desc,
         t('This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.'),
@@ -595,7 +595,7 @@ function remesh() {
   meshQueued = true;
   requestAnimationFrame(() => {
     meshQueued = false;
-    const _d = S.data;
+    if (!S.data) return; // another view is loading
     const [y0, y1] = layerRange();
     const order = S.layerMode === 'order' ? steps() : null;
     showEntities(y0, y1, S.layerMode === 'order');
@@ -963,7 +963,7 @@ function buildHelpers(data) {
   }
   const [sx, , sz] = data.size;
   const n = Math.ceil(Math.max(sx, sz) / 2) * 2 + 16;
-  gridHelper = new THREE.GridHelper(n, n);
+  gridHelper = new THREE.GridHelper(n, Math.min(n, 4096)); // a file can be one row of millions of blocks
   gridHelper.position.set(sx / 2, 0, sz / 2);
   setGridColors();
   scene.add(gridHelper);
@@ -5325,7 +5325,8 @@ async function record(kind) {
     $('rec-bar').setAttribute('aria-valuenow', String(Math.round(p * 100)));
     $('rec-bar').firstElementChild.style.width = `${p * 100}%`;
   };
-  const stale = () => S.data !== data || shaderOn() !== shaded;
+  // A timelapse leaves the order when a stage of it has too many blocks for this device.
+  const stale = () => S.data !== data || shaderOn() !== shaded || (kind === 'timelapse' && S.layerMode !== 'order');
   const changed = () => new Error(t('The view changed, so the recording stopped.'));
   const title = kind === 'turntable' ? t('Recording turntable') : t('Recording build timelapse');
   // Waits a frame at a time until ready(); false once the take is cancelled. Throws if the view changes meanwhile.
