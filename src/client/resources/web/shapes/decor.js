@@ -506,6 +506,27 @@ function shelf(id, p) {
 const portal = (p) =>
   turn(box([0, 0, 6, 16, 16, 10], { n: 'nether_portal', s: 'nether_portal' }, flat), p.axis === 'z' ? 1 : 0);
 
+/** An item frame facing north, `gap` pixels from the block's edges: a bar turned to all four sides, and the back they hold. */
+const frame = (back, gap) => [
+  ...[0, 90, 180, 270].flatMap((a) =>
+    spin(
+      // The next bar covers its east end.
+      box([gap, 15 - gap, 15, 15 - gap, 16 - gap, 16], { e: null, side: 'birch_planks', end: 'birch_planks' }),
+      'z',
+      a,
+    ),
+  ),
+  ...box([gap + 1, gap + 1, 15.5, 15 - gap, 15 - gap, 16], { n: back, s: back }),
+];
+
+/** Item frames, which are entities. The ones that hold a map cover the whole block. */
+export const FRAMES = Object.fromEntries(
+  ['item_frame', 'glow_item_frame'].flatMap((id) => [
+    [id, frame(id, 2)],
+    [`${id}_map`, frame(id, 0)],
+  ]),
+);
+
 export const DECOR = [
   [['lantern', 'soul_lantern', ...copper('%copper_lantern')], 'hanging waterlogged', (id, p) => lantern(plain(id), p)],
   [['iron_chain', ...copper('%copper_chain')], 'axis=y|x|z waterlogged', (id, p) => chain(plain(id), p)],

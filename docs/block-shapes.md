@@ -9,7 +9,7 @@ import { tableFor } from './shapes/index.js';
 const table = tableFor([{ id: 'minecraft:oak_stairs', properties: { facing: 'east' } }]);
 ```
 
-`tableFor` takes the states of a schematic's palette (`id` and `properties`, or `Name` and `Properties`) and returns a block table in the mod's format, with `states`, `defaults` and `tex`. It leaves out blocks it has no shape for. The table has only the states asked for, so a list of what a block could be changed to needs `tableFor(allStates(['oak_stairs']))`. Nothing is prebuilt: a schematic's table takes a few milliseconds, and the code is far smaller than the table for all 36,000 states. The modules use nothing from the browser, so a worker or Node can import them too.
+`tableFor` takes the states of a schematic's palette (`id` and `properties`, or `Name` and `Properties`) and returns a block table in the mod's format, with `states`, `defaults`, `tex` and `frames`. It leaves out blocks it has no shape for. The table has only the states asked for, so a list of what a block could be changed to needs `tableFor(allStates(['oak_stairs']))`. Nothing is prebuilt: a schematic's table takes a few milliseconds, and the code is far smaller than the table for all 36,000 states. The modules use nothing from the browser, so a worker or Node can import them too.
 
 ### The table
 
@@ -27,6 +27,8 @@ const table = tableFor([{ id: 'minecraft:oak_stairs', properties: { facing: 'eas
 | `sign`                                            | Where a sign's text goes: four corners of the front and of the back, 24 numbers, then a line's width and height in the text's own units                           |
 
 In a face, `texture` is an index into `tex`. `cull` and `shade` are sides: down, up, north, south, west, east are 0 to 5, and a `cull` of -1 is never hidden. `tint` is a color, or -1. `layer` is 0 for solid, 1 for a texture with holes, 2 for see-through. `defaults` has each block's default properties, and `tex` the textures' ids and their sizes in the game; a resource pack's pictures can be larger.
+
+`frames` has the item frames, which are entities: `minecraft:item_frame`, `minecraft:glow_item_frame`, and each with `_map` added for one that holds a map. Each is a list of faces like `q`, but with the texture's id instead of its index. They look north, with their back on the block's south side.
 
 One table covers every supported Minecraft version. Minecraft 26.3 has every block and state of the older versions except `chain` (now `iron_chain`) and the creaking heart's old properties, and both still get a shape. Texture names are 26.3's.
 
@@ -58,6 +60,7 @@ All of it so far was written by Claude, an AI model, from what it knows about th
 | `building.js`                          | General knowledge of the blocks. For the bamboo fence and gate, also a look at the block in the game and at its texture, to see which part of the texture goes on which face                                                                                                                                                                                                                                                                                           |
 | `redstone.js`, `plants.js`, `decor.js` | General knowledge of the blocks. For the shelf, shelf mushroom, sniffer egg, dried ghast, pitcher plant, propagule, cocoa, small dripleaf and potted azalea, also a look at the block in the game and at its texture                                                                                                                                                                                                                                                   |
 | `special.js`                           | General knowledge of the blocks. The sizes of the parts of chests, banners, heads, bells, shulker boxes and pots, and the places of their faces in the texture, have to be the game's for its textures to fit. Where the parts sit on each other is from knowing the game too. How these blocks stand and where a sign's text goes follow the mod's own code (`Special.java`), which poses them as the game does. For signs and straw beds, also a look at the texture |
+| Item frames, in `decor.js`             | General knowledge of item frames: their size, the planks around a leather back, and that the back is set in. How they hang and where the item goes follow the viewer's own code (`entities.js`). They were written without seeing the recorded frames or comparing with them                                                                                                                                                                                           |
 
 The result was then compared with the shapes the mod records on a developer's computer, and corrected where it differed. `web-dev/shapes-check.mjs` does that: it prints how much of each block agrees, never the game's numbers. While the shapes were being written, a variant of it also said how much of each side agreed and whether a texture had to be turned or mirrored to match. None of the recorded data is in this repo.
 
