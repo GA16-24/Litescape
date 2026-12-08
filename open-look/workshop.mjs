@@ -23,7 +23,7 @@ export function frame(t, roll, color, w = 2) {
     .lift(w, w + 1, -1.4, 1, 15 - 2 * w);
 }
 /** Machine stone: a dressed block with a sunk face. */
-export const casing = (r, color, face = true) => {
+const casing = (r, color, face = true) => {
   const t = slab(r, color, { face: 0.5 });
   return face ? t.lift(0, 4, -1.2, 16, 1).lift(0, 5, 0.9, 16, 1) : t;
 };
@@ -71,6 +71,27 @@ export function torch(flame, glow, wood = '7a5c36') {
   t.dot(7, 13, wood, -0.6);
   return t.dot(7, 6, glow, 1).dot(8, 6, glow, 0).dot(7, 7, flame, 0.6).dot(8, 7, flame, -1);
 }
+
+/** Shulker boxes by dye; '' is the undyed one. */
+export const SHULKERS = {
+  '': '976797',
+  black: '19191e',
+  blue: '2c2e8c',
+  brown: '6a4224',
+  cyan: '147987',
+  gray: '373b3e',
+  green: '4f641f',
+  light_blue: '31a3d4',
+  light_gray: '7c7c73',
+  lime: '63ac17',
+  magenta: 'ad36a3',
+  orange: 'ea6a08',
+  pink: 'e67a9d',
+  purple: '67209c',
+  red: '8c1f1e',
+  white: 'd7dcdd',
+  yellow: 'f8bc1d',
+};
 
 export default function workshop(add) {
   // Benches.
@@ -352,26 +373,7 @@ export default function workshop(add) {
   add('block/barrel_top', lid('947044', 0));
   add('block/barrel_top_open', lid('7a5830', 1));
   add('block/barrel_bottom', (r) => lid('7c5c36', 0)(r).rect(7, 7, 2, 3, '7c5c36', 0));
-  const DYE = {
-    '': '976797',
-    black: '19191e',
-    blue: '2c2e8c',
-    brown: '6a4224',
-    cyan: '147987',
-    gray: '373b3e',
-    green: '4f641f',
-    light_blue: '31a3d4',
-    light_gray: '7c7c73',
-    lime: '63ac17',
-    magenta: 'ad36a3',
-    orange: 'ea6a08',
-    pink: 'e67a9d',
-    purple: '67209c',
-    red: '8c1f1e',
-    white: 'd7dcdd',
-    yellow: 'f8bc1d',
-  };
-  for (const [n, c] of Object.entries(DYE))
+  for (const [n, c] of Object.entries(SHULKERS))
     add(`block/${n ? `${n}_` : ''}shulker_box`, (r) => slab(r, c, { face: 0.3 }).bevel(4, 4, 8, 8, -1.2, 1));
 
   // Vessels.

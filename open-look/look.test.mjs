@@ -8,11 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { draw, drawPng, names } from './look.mjs';
 
 test('every texture shows something, and comes out the same each time', () => {
-  // Layers with nothing on them: dust without a signal, a map without marks, a child's leather without trim.
+  // Layers with nothing on them: dust without a signal, a map without marks.
   const empty = names.filter(
-    (n) =>
-      !/redstone_dust_overlay|map_markings|baby.leather_overlay/.test(n) &&
-      !draw(n).rgba.some((v, i) => i % 4 === 3 && v),
+    (n) => !/redstone_dust_overlay|map_markings/.test(n) && !draw(n).rgba.some((v, i) => i % 4 === 3 && v),
   );
   assert.deepEqual(empty, []);
   assert.deepEqual(

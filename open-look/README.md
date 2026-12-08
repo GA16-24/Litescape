@@ -1,12 +1,12 @@
 # The open look
 
-Litescape's own textures for Minecraft's blocks, items, banners, signs, chests and paintings. With them the viewer can draw a build without any of the game's files.
+Litescape's own textures for Minecraft's blocks, items, banners, signs, chests, armor and paintings. With them the viewer can draw a build without any of the game's files.
 
 ```sh
 node open-look/build.mjs <folder>
 ```
 
-This writes about 2,560 PNG files, 550 kB in all, as `<folder>/minecraft/block/stone.png` and so on: the names and sizes the viewer asks for. It takes a second and needs Node 24 and nothing else. The images aren't committed. Whatever ships them runs the command while it's being built, so a change to a texture is reviewed as code and the files can't fall behind it. They stay separate files because a page only loads the ones its build uses, about 250 bytes each.
+This writes about 3,700 PNG files, 750 kB in all, as `<folder>/minecraft/block/stone.png` and so on: the names and sizes the viewer asks for. It takes a second and needs Node 24 and nothing else. The images aren't committed. Whatever ships them runs the command while it's being built, so a change to a texture is reviewed as code and the files can't fall behind it. They stay separate files because a page only loads the ones its build uses, about 200 bytes each.
 
 ## How it's made
 
@@ -22,11 +22,11 @@ The code and its textures were written by Claude (Opus 5.5) for this project, an
 
 `check.mjs` compares the set with the game's textures, given a Minecraft client jar. It reads the game's images only to compute numbers, and never writes anything from them. CI runs it on the newest version. It fails when:
 
-- the game has a texture the viewer draws and the look doesn't
+- the game has a texture the viewer draws and the look doesn't, or draws in another size
 - a texture's average color is too far from the game's, since a build should keep its colors
 - a texture's pattern of light and dark comes out more than 0.75 like the game's, where 1 is the same and 0 is unrelated
 
-Any two textures are alike above 0.75 now and then: it happens to 1 pair in 200 of the game's own block textures picked at random. The ones here that go over it do so because of where the block's shape puts its parts, such as a pale cover over dark legs on a bed. Each was looked at next to the game's, and `PARTS` in `check.mjs` lists them with the reason. If you add one, look at both up close first. When the drawing is what's alike, redraw it.
+Any two textures are alike above 0.75 now and then: it happens to 1 pair in 200 of the game's own block textures picked at random. The ones here that go over it do so because of where the block's shape puts its parts, such as a pale cover over dark legs on a bed. Each was looked at next to the game's, and `LAYOUT` in `check.mjs` lists them with the reason and how alike each may be. `COLORS` does the same for colors. If you add one, look at both up close first. When the drawing is what's alike, redraw it.
 
 ## Adding a Minecraft version
 
@@ -36,7 +36,7 @@ node open-look/check.mjs ~/.gradle/caches/fabric-loom/26.3/minecraft-client.jar
 
 Run it on the new version's jar, which a Gradle build downloads. It prints a line for each new texture that has no painter. Paint those from what the block is, run it again for colors, and look at the result in a build. Then point the download in `.github/workflows/ci.yml` at the new jar. Textures of older versions stay, so one set serves every version.
 
-Armor trims that the mod mixes while the game runs have no fixed name, so the look can't draw them.
+From 26.3 on, the mod names the trims on worn armor after their contents while the game runs, so the look can't draw those.
 
 ## License
 

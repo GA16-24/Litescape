@@ -257,7 +257,7 @@ export function doorBottom(roll, color, style, metal = BRASS, hinge = IRON) {
   return t.dot(12, 1, metal, 1).dot(13, 1, metal, -1).dot(12, 2, metal, -2);
 }
 
-export function trapdoor(roll, color, style) {
+function trapdoor(roll, color, style) {
   const t = planks(roll, color);
   t.lift(0, 0, 0.8, 16, 2).lift(0, 14, -0.4, 16, 2).bevel(0, 0, 16, 16, 1.4, -2);
   if (style === 'panel') panel(panel(t, 2, 2, 5, 12), 9, 2, 5, 12);
@@ -293,7 +293,7 @@ function sign(roll, w) {
 }
 
 /** A painted board to write on: three planks inside a raised frame, calm in the middle so text stays readable. */
-export function signBoard(roll, color, w, h) {
+function signBoard(roll, color, w, h) {
   const t = new Tile(w, h).fill(color);
   for (let y = 1; y < h - 1; y++) {
     const line = (y - 1) % 4;

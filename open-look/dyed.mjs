@@ -149,7 +149,7 @@ function candle(roll, color, lit) {
 
 /** Candles and beds that aren't the shade of their wool. */
 const WAX = { blue: '3850ac', gray: '525f62', black: '28273c', yellow: 'd6a936' };
-const COVERS = { blue: '415ab9', gray: '5d6a6e', light_blue: '2aa0d6', green: '5c7c18' };
+export const COVERS = { blue: '415ab9', gray: '5d6a6e', light_blue: '2aa0d6', green: '567418' };
 const LEG = '94733f';
 /** A bed: the cover in its color over a pale sheet, on wooden legs. */
 function bed(add, dye, [cloth]) {

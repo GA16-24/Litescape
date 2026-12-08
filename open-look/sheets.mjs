@@ -6,6 +6,7 @@ import { mix, Tile } from './paint.mjs';
 import { shape } from './sprites.mjs';
 import { mottle, strokes } from './surfaces.mjs';
 import { WOODS } from './wood.mjs';
+import { SHULKERS } from './workshop.mjs';
 
 const IRON = 'b5b7ba';
 const SLATE = '4c5160';
@@ -277,16 +278,28 @@ export default function sheets(add, tile) {
     });
     return t;
   });
-  for (const [p, c] of Object.entries(COPPER))
-    put(`copper_golem/copper_golem${p ? `_${p.slice(0, -1)}` : ''}`, (r) => {
-      const t = mottle(new Tile(64).fill(c), r, { by: 0.3, fx: 16, fy: 16 });
-      t.lift(10, 14, -1.4, 8, 1)
-        .rect(11, 11, 2, 2, '2a1a14')
-        .rect(15, 11, 2, 2, '2a1a14')
-        .dot(11, 11, 'ffd695')
-        .dot(15, 11, 'ffd695');
-      return t.rect(10, 13, 8, 1, mix(c, '000000', 0.2));
-    });
+  for (const [p, c] of Object.entries(COPPER)) {
+    const golem = (r) => {
+      const t = new Tile(64);
+      const copper = face(t, r, c, { by: 0.4, light: 1.4, dark: -1.8 });
+      for (const [u, v, w, h, d] of [
+        [0, 0, 8, 5, 10],
+        [0, 15, 8, 6, 6],
+        [36, 16, 3, 10, 4],
+        [50, 16, 3, 10, 4],
+        [0, 27, 4, 5, 4],
+        [16, 27, 4, 5, 4],
+        [56, 0, 2, 3, 2],
+        [37, 8, 2, 4, 2],
+        [37, 0, 4, 4, 4],
+      ])
+        box(u, v, w, h, d, copper);
+      for (const x of [11, 15]) t.rect(x, 11, 2, 2, '2a1a14').dot(x, 11, 'ffd695');
+      return t.rect(11, 14, 6, 1, mix(c, '000000', 0.3)).lift(7, 23, -1.6, 6, 1);
+    };
+    put(`copper_golem/${p}copper_golem`, golem); // before 26.1
+    if (p) put(`copper_golem/copper_golem_${p.slice(0, -1)}`, golem);
+  }
 
   // Heads.
   const heads = (h, skin, look, key, hair) => (r) => head(new Tile(64, h), r, skin, look, key, hair);
@@ -390,9 +403,7 @@ export default function sheets(add, tile) {
     }
     return t;
   };
-  put('shulker/shulker', shulker('946994'));
-  for (const [dye, [wool, concrete]] of Object.entries(DYES))
-    put(`shulker/shulker_${dye}`, shulker(mix(wool, concrete, 0.45)));
+  for (const [dye, c] of Object.entries(SHULKERS)) put(`shulker/shulker${dye && `_${dye}`}`, shulker(c));
   put('bell/bell_body', (r) => {
     const t = new Tile(32);
     const gold = face(t, r, 'e8bb42', { by: 0.4, light: 1.6, dark: -2 });
@@ -443,32 +454,44 @@ export default function sheets(add, tile) {
       });
     });
 
-  // What armor stands wear.
+  // What armor stands wear and hold. Minecraft 1.21.1 has its armor and elytra under other names.
+  const worn = (n, sheet, paint) => {
+    put(`equipment/${sheet}/${n}`, paint);
+    const [, metal, over = ''] = n.match(/^([a-z]+?)(?:_scute)?(_overlay)?$/);
+    if (n !== 'copper') add(`models/armor/${metal}_layer_${sheet === 'humanoid' ? 1 : 2}${over}`, paint);
+  };
   for (const [n, c] of Object.entries(ARMOR)) {
-    put(`equipment/humanoid/${n}`, (r) => armor(r, c, 'humanoid'));
-    if (n !== 'turtle_scute') put(`equipment/humanoid_leggings/${n}`, (r) => armor(r, c, 'leggings'));
-    put(`equipment/humanoid_baby/${n}`, (r) => mottle(new Tile(64).fill(c), r, { by: 0.3, fx: 16, fy: 16 }));
+    worn(n, 'humanoid', (r) => armor(r, c, 'humanoid'));
+    if (n !== 'turtle_scute') worn(n, 'humanoid_leggings', (r) => armor(r, c, 'leggings'));
   }
-  put('equipment/humanoid_baby/leather_overlay', () => new Tile(64));
-  put('equipment/humanoid/leather_overlay', () => {
-    const t = new Tile(64, 32);
-    return t
+  worn('leather_overlay', 'humanoid', () =>
+    new Tile(64, 32)
       .rect(20, 28, 8, 1, '5a3a24')
       .rect(0, 31, 16, 1, '5a3a24')
       .rect(0, 11, 32, 1, '5a3a24', -1)
-      .clear(8, 11, 8, 1);
-  });
-  put('equipment/humanoid_leggings/leather_overlay', () => new Tile(64, 32).rect(16, 28, 24, 1, '5a3a24'));
-  put('equipment/wings/elytra', (r) => {
-    const t = new Tile(64, 32);
-    box(22, 0, 10, 20, 2, (x, y, w, h) => {
-      for (let j = 0; j < h; j++)
-        for (let k = 0; k < w; k++) t.dot(x + k, y + j, '8a8a94', (k + Math.floor(j / 3)) % 3 === 0 ? -1.4 : 0.4);
+      .clear(8, 11, 8, 1),
+  );
+  worn('leather_overlay', 'humanoid_leggings', () => new Tile(64, 32).rect(16, 28, 24, 1, '5a3a24'));
+  for (const n of ['equipment/wings/elytra', 'elytra'])
+    put(n, (r) => {
+      const t = new Tile(64, 32);
+      box(22, 0, 10, 20, 2, (x, y, w, h) => {
+        for (let j = 0; j < h; j++)
+          for (let k = 0; k < w; k++) t.dot(x + k, y + j, '8a8a94', (k + Math.floor(j / 3)) % 3 === 0 ? -1.4 : 0.4);
+      });
+      return strokes(t, r, { n: 10, len: [2, 4], by: 0.8, down: true, box: [22, 2, 24, 20] });
     });
-    return strokes(t, r, { n: 10, len: [2, 4], by: 0.8, down: true, box: [22, 2, 24, 20] });
-  });
+  for (const n of ['trident/trident', 'trident'])
+    put(n, (r) => {
+      const t = new Tile(32);
+      const prongs = face(t, r, '7fd4c4', { by: 0.4, light: 1.2, dark: -1.6 });
+      box(0, 6, 1, 25, 1, face(t, r, '3f8f86', { by: 0.6, light: 1, dark: -1.2 }));
+      box(4, 0, 3, 2, 1, prongs);
+      box(0, 0, 1, 4, 1, prongs);
+      box(4, 3, 1, 4, 1, prongs);
+      return t;
+    });
   const TRIMS = {
-    '': 'c8c8c8',
     _amethyst: '9a5cc6',
     _copper: 'b4684d',
     _copper_darker: '8a4a34',
@@ -494,6 +517,41 @@ export default function sheets(add, tile) {
         t.settle = false;
         return t.each((x, y) => worn.solid(x, y) && !worn.solid(x, y + 1) && t.dot(x, y, c));
       });
+  // Trims on worn armor, which versions before 26.3 color under fixed names: the smithing template's mark on the chest
+  // and the helmet, and a line along each edge.
+  const trim = (pattern, color, sheet) => () => {
+    const t = new Tile(64, 32);
+    t.settle = false;
+    const suit = tile(`entity/equipment/${sheet}/iron`);
+    const on = (x, y, tone = 0) => suit.solid(x, y) && t.dot(x, y, color, tone);
+    const line = (x, y, w) => {
+      for (let k = 0; k < w; k++) on(x + k, y, k % 4 === 3 ? -1.2 : 0.6);
+    };
+    const template = tile(`item/${pattern}_armor_trim_smithing_template`);
+    const mark = (x0, y0, rows) =>
+      template.each((x, y, i) => template.ink[i] === 2 && y < 4 + rows && on(x0 + x - 4, y0 + y - 4, x > 7 ? -1 : 0.6));
+    if (sheet === 'humanoid') {
+      for (const x of [20, 32]) mark(x, 21, 7);
+      mark(8, 8, 3);
+      line(0, 15, 32);
+      line(40, 23, 16);
+      line(0, 27, 16);
+    } else {
+      line(16, 28, 24);
+      line(0, 21, 16);
+      for (const x of [4, 12]) mark(x - 1, 22, 5);
+    }
+    return t;
+  };
+  for (const pattern of 'bolt coast dune eye flow host raiser rib sentry shaper silence snout spire tide vex ward wayfinder wild'.split(
+    ' ',
+  ))
+    for (const [name, c] of Object.entries(TRIMS))
+      for (const sheet of ['humanoid', 'humanoid_leggings']) {
+        const part = sheet === 'humanoid' ? '' : '_leggings';
+        add(`trims/entity/${sheet}/${pattern}${name}`, trim(pattern, c, sheet));
+        add(`trims/models/armor/${pattern}${part}${name}`, trim(pattern, c, sheet));
+      }
   // Signs and beds, as versions before 26.2 lay them out.
   for (const [w, o] of Object.entries({ ...WOODS, bamboo: { plank: 'c1ad52', bark: '7f903c' } })) {
     put(`signs/${w}`, (r) => {
@@ -509,7 +567,7 @@ export default function sheets(add, tile) {
           for (let k = 0; k < fw; k++)
             if ((j % 3 === 0) === (k % 2 === 1) || fw > 4) t.dot(x + k, y + j, SLATE, j % 3 === 0 ? 1 : -0.6);
       };
-      box(0, 0, 16, 2, 4, boards(t, r, o.bark, { size: 4 }));
+      box(0, 0, 16, 2, 4, boards(t, r, o.core ?? o.plank, { size: 4 }));
       box(0, 12, 14, 10, 2, boards(t, r, o.plank, { across: true }));
       for (const [u, n] of [
         [0, 3],

@@ -2,8 +2,8 @@
 // so one set of rules (cool shadows, warm lights, light from the top left) holds for every texture.
 import { crc32, deflateSync } from 'node:zlib';
 
-export const hex = (s) => [0, 2, 4].map((i) => Number.parseInt(s.slice(i, i + 2), 16));
-export const toHex = (rgb) =>
+const hex = (s) => [0, 2, 4].map((i) => Number.parseInt(s.slice(i, i + 2), 16));
+const toHex = (rgb) =>
   rgb
     .map((v) =>
       Math.round(Math.max(0, Math.min(255, v)))
@@ -14,7 +14,7 @@ export const toHex = (rgb) =>
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** sRGB 0-255 to OKLab, and back. */
-export function toLab(rgb) {
+function toLab(rgb) {
   const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -25,7 +25,7 @@ export function toLab(rgb) {
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
 }
-export function fromLab([L, a, b]) {
+function fromLab([L, a, b]) {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;

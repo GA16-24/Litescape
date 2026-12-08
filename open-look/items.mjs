@@ -1,6 +1,6 @@
 // Item icons: what chests, item frames and the materials list show.
 
-import { DYES } from './dyed.mjs';
+import { COVERS, DYES } from './dyed.mjs';
 import { COPPER } from './metal.mjs';
 import { mix } from './paint.mjs';
 import { blank, icon, relief, round, rows, shape } from './sprites.mjs';
@@ -226,15 +226,15 @@ const OUT = {
     mmmmmm......
     mmmm........`),
   dish: rows(`
-    .....mmm......
-    ....mlmmm.....
-    ...mlmmmmmm...
-    ..mmmmlmmmmm..
-    bbmmmmmmmmmmbb
-    bbbbbbbbbbbbbb
+    .....mmmm.....
+    ...mmlmmmmm...
+    ..mlmmmmmmmm..
+    .mmmmmmlmmmmm.
+    .mmlmmmmmmmmm.
+    bmmmmmmmmmmmmb
+    bbbmmmmmmmmbbb
     .bbbbbbbbbbbb.
-    ..bbbbbbbbbb..
-    ....bbbbbb....`),
+    ...bbbbbbbb...`),
   pile: rows(`
     ......mm.....
     ....mmmmm....
@@ -1266,8 +1266,9 @@ export default function items(add, tile) {
     blaze_powder: 'e08c1c',
   }))
     put(n, dust(c));
-  for (const [dye, [wool]] of Object.entries(DYES)) {
-    simple(`${dye}_dye`, 'dish', { m: mix(wool, '808080', 0.1), l: [mix(wool, 'ffffff', 0.3), 0], b: '9a7a5c' });
+  for (const [dye, [cloth]] of Object.entries(DYES)) {
+    const wool = COVERS[dye] ?? cloth;
+    simple(`${dye}_dye`, 'dish', { m: wool, l: [mix(wool, 'ffffff', 0.3), 0], b: '9a7a5c' });
     put(`${dye}_bundle`, () => icon(OUT.bag, { b: wool, s: ['d9c9a8', 1] }));
     put(`${dye}_candle`, () => icon(OUT.candle, { c: wool, k: ['3a322c', 0], f: ['3a322c', 1] }));
     put(`${dye}_cushion`, () => icon(OUT.cushion, { m: wool, d: [mix(wool, '000000', 0.2), 0] }));
@@ -1446,14 +1447,14 @@ export default function items(add, tile) {
     ocelot: 'ecc078 5a4020 spots',
     panda: 'e4e4e4 26262a bands',
     parched: 'a89a78 5a4c34 eyes',
-    parrot: 'd8382c f0c83a beak',
+    parrot: 'b8343a e0a83a beak',
     phantom: '5c6a94 8ae060 eyes',
     pig: 'f09a98 c45c60 snout',
     piglin_brute: 'd8925c 2c2a2c bands',
     piglin: 'e0985c f0d048 eyes',
     pillager: '7f8484 4a2c2c bands',
     polar_bear: 'f0eeea b8b4ae belly',
-    pufferfish: 'e8b83a 4a6a8a spots',
+    pufferfish: 'd8b45a 4a7a9a spots',
     rabbit: 'b08460 7a5438 ears',
     ravager: '6f7874 3a3a3c bands',
     salmon: 'a85048 5a6a50 belly',
@@ -1464,7 +1465,7 @@ export default function items(add, tile) {
     skeleton: 'cacaca 4a4a4a eyes',
     slime: '74c45c 3f7a38 eyes',
     sniffer: '8a3a2c 4f7a4c bands',
-    snow_golem: 'eef4f4 e08a2c belly',
+    snow_golem: 'e0e0d4 d87c1c belly',
     spider: '3f352c c0241c eyes',
     squid: '4f6a8a 8aa0b4 belly',
     stray: '7f9a9c c8d8d8 eyes',
@@ -1472,12 +1473,12 @@ export default function items(add, tile) {
     sulfur_cube: 'e4d89c b09a3c eyes',
     tadpole: '5a4a40 241c18 belly',
     trader_llama: 'e4c48c 3a6a94 bands',
-    tropical_fish: 'f07a2c f4f4f0 bands',
+    tropical_fish: 'd0745a f0e4dc bands',
     turtle: '58a85c e0dcb0 spots',
     vex: '8ca8c0 5a6c80 eyes',
     villager: 'a0685c 5a3a2c bands',
     vindicator: '6f7878 3a5054 bands',
-    wandering_trader: '3a5a9c d8a44a bands',
+    wandering_trader: '4a5a86 a8783a bands',
     warden: '123a44 3ad8dc spots',
     witch: '4a2c5c 5aa04c bands',
     wither_skeleton: '2c2c2c 6a6a68 eyes',
@@ -1622,7 +1623,7 @@ export default function items(add, tile) {
     );
   const books = {
     book: ['7a4a2a', null],
-    enchanted_book: ['7a3a5c', 'd8b0f0'],
+    enchanted_book: ['7c4434', 'd8b0f0'],
     written_book: ['8a3a30', null],
     writable_book: ['8a5a3c', null],
     knowledge_book: ['4f9a50', null],
@@ -1787,7 +1788,7 @@ export default function items(add, tile) {
     return t;
   });
   simple('carrot', 'root', { m: 'e88a24', g: ['4c9a34', 1] });
-  simple('golden_carrot', 'root', { m: 'f0c23a', g: ['c9a03a', 1] });
+  simple('golden_carrot', 'root', { m: 'd8a634', g: ['c9a03a', 1] });
   simple('beetroot', 'root', { m: 'a8383a', g: ['5a9a34', 1] });
   simple(
     'potato',
@@ -2553,6 +2554,10 @@ export default function items(add, tile) {
         '....kkkk....',
         '....kkkk....',
       ],
-      { y: [mix('5a5548', 'f7e52a', lit), 1], w: [mix('6a665a', 'fffb9a', lit), 0], k: ['a8a050', 1] },
+      {
+        y: [mix('5a5548', n === 'light' ? 'f7e52a' : 'f6e88a', lit), 1],
+        w: [mix('6a665a', n === 'light' ? 'fffb9a' : 'fffde0', lit), 0],
+        k: ['a8a050', 1],
+      },
     );
 }

@@ -30,13 +30,6 @@ export function shape(t, text, key, x0 = 0, y0 = 0, { by = 1, edge = 0, flip = f
   });
   return t;
 }
-export const sprite = (text, key, o = {}) => {
-  const list = rows(text);
-  const t = new Tile(o.w ?? 16, o.h ?? o.w ?? 16);
-  t.settle = false;
-  return shape(t, list, key, o.x ?? 0, o.y ?? 0, o);
-};
-
 /** A tile that keeps the tones it's given: for plants and icons, where a color covers only a few pixels. */
 export const blank = (w = 16, h = w) => {
   const t = new Tile(w, h);
