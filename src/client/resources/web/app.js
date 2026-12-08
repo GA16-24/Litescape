@@ -725,7 +725,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   const changedView = key !== keyOf(S.desc);
   S.desc = desc;
   S.focus = at && { key, at };
-  showHash(hashOf(desc), changedView && !replace);
+  if (!EXPORT) showHash(hashOf(desc), changedView && !replace); // it has one view, and may not name it inside a frame
   if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
   if (!force && !changedView && S.data) return focusBlock();
   if (changedView) {
@@ -3599,7 +3599,7 @@ function pinSource() {
     edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
   }; // older servers have no pins
 }
-const localPins = (key) => JSON.parse(localStorage.getItem('litweb.pins') || '{}')[key] || [];
+const localPins = (key) => stored('litweb.pins')[key] || [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3719,10 +3719,10 @@ async function savePins(list) {
       renderInspector();
     }
   } else {
-    const all = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
+    const all = stored('litweb.pins');
     if (pins.length) all[keyOf(S.desc)] = pins;
     else delete all[keyOf(S.desc)];
-    localStorage.setItem('litweb.pins', JSON.stringify(all));
+    store('litweb.pins', all);
   }
   S.pinDraft = null;
   renderInspector();
@@ -5110,19 +5110,35 @@ async function unshare(sharedId, placementId) {
   }
 }
 
+// Where the browser blocks site data, or an exported page is shown inside another site, it lasts until a reload.
+const unsaved = {};
+function stored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}');
+  } catch {
+    return unsaved[key] || {};
+  }
+}
+function store(key, value) {
+  unsaved[key] = value;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 /** Materials ticked off as gathered, per schematic, in this browser only. */
 const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
 function gathered() {
-  return new Set(JSON.parse(localStorage.getItem('litweb.gathered') || '{}')[gatheredKey()]);
+  return new Set(stored('litweb.gathered')[gatheredKey()]);
 }
 function setGathered(n, on) {
-  const all = JSON.parse(localStorage.getItem('litweb.gathered') || '{}');
+  const all = stored('litweb.gathered');
   const set = new Set(all[gatheredKey()]);
   if (on) set.add(n);
   else set.delete(n);
   all[gatheredKey()] = [...set];
   if (!set.size) delete all[gatheredKey()];
-  localStorage.setItem('litweb.gathered', JSON.stringify(all));
+  store('litweb.gathered', all);
   renderInspector();
 }
 
@@ -7191,7 +7207,7 @@ try {
   if (localStorage.getItem('litweb.matMode') === 'raw') S.matMode = 'raw';
   S.hideItems = localStorage.getItem('litweb.hideItems') === '1';
 } catch {}
-history.replaceState(null, '', pageUrl() + location.hash);
+if (!EXPORT) history.replaceState(null, '', pageUrl() + location.hash);
 window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 if (window.litescape && NOTIFY && Notification.permission === 'default') Notification.requestPermission(); // the app grants it without asking
@@ -7224,6 +7240,7 @@ addEventListener('storage', (e) => {
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
+  if (EXPORT) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.
