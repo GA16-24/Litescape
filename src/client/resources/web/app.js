@@ -833,6 +833,10 @@ function prepare(data, atlas, refit) {
   }));
   data.atlas = atlas;
   data.rects = Object.fromEntries(data.tex.map((t, i) => [t.id, [...atlas.whole.subarray(i * 4, i * 4 + 4)]]));
+  if (S.iso >= 0) {
+    const only = S.data?.mats[S.iso]?.n;
+    S.iso = data.mats.findIndex((m) => m.n === only); // the new copy lists its materials in another order
+  }
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';
