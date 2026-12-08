@@ -8,7 +8,7 @@ export const STEMS = { crimson: 'stem', warped: 'stem' };
 const AGES = ['', 'exposed_', 'weathered_', 'oxidized_'];
 
 /** "%_wool" for every color: white_wool, orange_wool, … */
-const fill = (list) => (pattern) => pattern.split(' ').flatMap((p) => list.map((w) => p.replace('%', w)));
+const fill = (list) => (pattern) => pattern.split(' ').flatMap((p) => list.map((w) => p.replaceAll('%', w)));
 export const colors = fill(COLORS);
 export const woods = fill(WOODS);
 /** "%copper_grate" for every age of copper, waxed or not. */
