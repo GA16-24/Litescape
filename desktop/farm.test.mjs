@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import {
   argFiles,
   blockOf,
+  blocksDir,
   blocksOf,
   blockTable,
   farmNotice,
@@ -335,6 +336,27 @@ test('a file the player opened stays listed however many newer files the folders
   } finally {
     fs.rmSync(dir, { recursive: true });
     fs.rmSync(elsewhere, { recursive: true });
+  }
+});
+
+test('blocks look as in the wanted Minecraft version, or else the one last played', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  const root = path.join(home, '.litescape', 'blocks');
+  const save = (mc, time) => {
+    fs.mkdirSync(path.join(root, mc), { recursive: true });
+    fs.writeFileSync(path.join(root, mc, 'key.txt'), '');
+    fs.utimesSync(path.join(root, mc, 'key.txt'), time, time);
+  };
+  try {
+    assert.equal(blocksDir('26.3', home), path.join(root, '26.3'));
+    save('1.21.11', 200);
+    save('26.1', 100);
+    save('1.21.8.tmp', 400); // half-written
+    assert.equal(blocksDir('26.3', home), path.join(root, '1.21.11'));
+    save('26.3', 50);
+    assert.equal(blocksDir('26.3', home), path.join(root, '26.3'));
+  } finally {
+    fs.rmSync(home, { recursive: true });
   }
 });
 

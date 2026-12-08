@@ -10,8 +10,23 @@ import zlib from 'node:zlib';
 import { t } from './i18n.js';
 import { blockId, stateKey } from './litematic.js';
 
-/** Where the mod saves how every block looks (BlockTable.java); it's written while Minecraft runs. */
-export const blocksDir = (mc, home = os.homedir()) => path.join(home, '.litescape', 'blocks', mc);
+/**
+ * Where the mod saved how every block looks (BlockTable.java): the folder of Minecraft version `mc`, or while the game
+ * hasn't written that, of the version the player ran last.
+ */
+export function blocksDir(mc, home = os.homedir()) {
+  const root = path.join(home, '.litescape', 'blocks');
+  const saved = (dir) => fs.statSync(path.join(dir, 'key.txt'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  const dir = path.join(root, mc);
+  if (saved(dir)) return dir;
+  let names = [];
+  try {
+    names = fs.readdirSync(root);
+  } catch {}
+  // The game writes a version's folder as <version>.tmp first.
+  const dirs = names.filter((n) => !n.endsWith('.tmp')).map((n) => path.join(root, n));
+  return dirs.filter(saved).sort((a, b) => saved(b) - saved(a))[0] ?? dir;
+}
 
 let cached = null;
 /** The block table in `dir` (blocksDir), or null until the game has run once with the mod. Reloaded when the game rewrites it. */
