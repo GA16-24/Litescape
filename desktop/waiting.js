@@ -60,8 +60,11 @@ function render({ mod, instances }) {
   list.replaceChildren(...instances.map((i) => row(i)));
 }
 
+let busy = false;
 async function act(action, arg) {
-  error.textContent = '';
+  if (busy) return; // the window got the focus back during an install
+  busy = true;
+  if (action !== 'instances') error.textContent = '';
   for (const b of document.querySelectorAll('button')) b.disabled = true;
   const before = summary.textContent;
   if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
@@ -74,7 +77,9 @@ async function act(action, arg) {
     error.textContent = /^E[A-Z]+:/.test(message)
       ? t('{error}. If Minecraft is running in that instance, close it and try again.', { error: message })
       : t('{error}.', { error: message });
+    error.scrollIntoView({ block: 'nearest' }); // it's below the list
   } finally {
+    busy = false;
     for (const b of document.querySelectorAll('button')) b.disabled = false;
   }
 }
