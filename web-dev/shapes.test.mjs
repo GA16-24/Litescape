@@ -20,7 +20,7 @@ const bounds = (quads) =>
 
 test('every state of every block is a table entry the viewer can draw', () => {
   const { states, tex } = tableFor(allStates());
-  assert.ok(Object.keys(states).length > 15000);
+  assert.ok(Object.keys(states).length > 30000);
   for (const [key, e] of Object.entries(states)) {
     if (e.air) continue;
     for (const f of ['opaque', 'selfCull', 'spawnOn', 'spawnIn', 'open', 'collides'])
@@ -89,6 +89,18 @@ test('shapes follow the state', () => {
   assert.equal(entry('oak_slab[type=top]').opaque, false);
 });
 
+test('a shape turns with its block', () => {
+  // An extended piston's body lies away from where it faces, and a wall torch reaches toward it.
+  assert.deepEqual(bounds(entry('piston[facing=east,extended=true]').q), [0, 0, 0, 12, 16, 16]);
+  assert.deepEqual(bounds(entry('piston[facing=up,extended=true]').q), [0, 0, 0, 16, 12, 16]);
+  assert.deepEqual(bounds(entry('piston[facing=down,extended=true]').q), [0, 4, 0, 16, 16, 16]);
+  const [x0, , z0, x1, , z1] = bounds(entry('wall_torch[facing=east]').q);
+  assert.ok(x0 < 1 && x1 < 8 && z0 === 7 && z1 === 9, `${[x0, z0, x1, z1]}`);
+  // Dust runs only to the sides it joins, and up the walls it climbs.
+  assert.ok(bounds(entry('redstone_wire[north=side,south=side]').q)[4] < 1);
+  assert.equal(bounds(entry('redstone_wire[north=up,south=side]').q)[4], 16);
+});
+
 test('a waterlogged block holds water, and glass is see-through', () => {
   assert.equal(entry('oak_slab[waterlogged=true]').f.k, 'water');
   assert.equal(entry('oak_slab[waterlogged=false]').f, undefined);
@@ -98,7 +110,7 @@ test('a waterlogged block holds water, and glass is see-through', () => {
 });
 
 test('a straight glass pane shows its picture once, from edge to edge', () => {
-  const wide = entry('glass_pane[north=true,south=true]').q.filter((q) => q[4] === 5);
+  const wide = entry('glass_pane[north=true,south=true]').q.filter((q) => q[4] >= 4);
   for (const [, , z, u] of wide.flatMap(corners)) assert.equal(u, 1 - z);
   assert.equal(Math.min(...wide.flatMap(corners).map((v) => v[3])), 0);
 });

@@ -2,9 +2,12 @@
 // docs/block-shapes.md says how they were made and describes the block table they come in.
 
 import { BUILDING } from './building.js';
+import { DECOR } from './decor.js';
 import * as facts from './facts.js';
 import { WATER } from './palette.js';
+import { PLANTS } from './plants.js';
 import { pack } from './quads.js';
+import { REDSTONE } from './redstone.js';
 
 /** "age=0-3 lit facing=north|south" as [['age', ['0', …]], …], sorted by name; the first value is the default. */
 function properties(text) {
@@ -20,7 +23,7 @@ function properties(text) {
 }
 
 const BLOCKS = new Map();
-for (const [names, props, draw, known = {}] of BUILDING)
+for (const [names, props, draw, known = {}] of [...BUILDING, ...PLANTS, ...REDSTONE, ...DECOR])
   for (const id of typeof names === 'string' ? names.split(/\s+/) : names) {
     if (BLOCKS.has(id)) throw new Error(`Two shapes for ${id}`);
     BLOCKS.set(id, { props: properties(props), draw, known });

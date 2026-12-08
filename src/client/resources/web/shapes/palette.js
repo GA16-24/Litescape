@@ -20,15 +20,20 @@ export const plain = (id) => id.replace(/^(waxed|infested)_/, '');
 /** A property's value, "true" or "false" in a block's state. */
 export const on = (v) => v === 'true';
 export const SIDES = ['north', 'east', 'south', 'west'];
+export const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' };
 
 // Properties many blocks have, with the default first.
 export const FACING = 'facing=north|south|west|east';
 export const FACING6 = 'facing=north|east|south|west|up|down';
+export const FACING_UP = 'facing=up|north|east|south|west|down';
 
 // What the viewer needs to know about a block (index.js).
 export const full = { opaque: true };
 export const clear = { selfCull: true };
 export const through = { through: true };
+
+/** For a quad that's as bright whichever way it faces. */
+export const flat = { flat: true };
 
 /** A cube's faces: a front, sides and ends. */
 export const front = (f, side, end = side) => ({ n: f, side, end });
@@ -38,6 +43,8 @@ export const sided = (id, d = `${id}_top`) => ({ side: `${id}_side`, u: `${id}_t
 // Grass, leaves and water have gray textures that the game colors by biome. These are one mild green summer for everywhere.
 export const GRASS = 0x86b953;
 export const WATER = 0x3f78dc;
+export const LILY = 0x62b04a;
+export const LITTER = 0xa0703c;
 export const LEAVES = {
   oak: 0x6cb53c,
   jungle: 0x55a92f,
@@ -47,6 +54,13 @@ export const LEAVES = {
   spruce: 0x5c9163,
   birch: 0x84a556,
 };
+
+const mix = (a, b, k) =>
+  [16, 8, 0].reduce((c, s) => c | (Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s), 0);
+/** Redstone dust, from unpowered to full power. */
+export const dust = (power) => (power === 0 ? 0x520505 : mix(0x780808, 0xff3214, power / 15));
+/** A melon or pumpkin stem, from a green sprout to a ripe yellow one. */
+export const stem = (age) => mix(0x2fc02c, 0xdcc228, age / 7);
 
 const MATERIALS = {
   petrified_oak: 'oak_planks',
