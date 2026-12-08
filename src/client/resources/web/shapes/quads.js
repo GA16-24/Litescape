@@ -45,9 +45,8 @@ function face(f, at, skin, look) {
 }
 
 /**
- * A box from corner to corner, [x0, y0, z0, x1, y1, z1]. `skin` is one texture for all six faces, or an object naming
- * faces: d, u, n, s, w, e, or `side` and `end` for the ones not named. A face nothing names isn't drawn.
- * `look` is added to every quad: { tint: 0xRRGGBB, flat: true for one that isn't shaded by its direction }.
+ * A box, [x0, y0, z0, x1, y1, z1]. `skin` is one texture, or { d, u, n, s, w, e, side, end }, where `side` and `end` stand in
+ * for faces not named and the rest aren't drawn. `look` is added to every quad: { tint, flat: not shaded by its direction }.
  */
 export function box(at, skin, look) {
   const one = typeof skin === 'string' || Array.isArray(skin);

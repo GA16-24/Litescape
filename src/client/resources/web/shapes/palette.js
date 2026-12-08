@@ -1,6 +1,6 @@
 // The names blocks are made from, the textures they share and Litescape's own colors for what the game colors by biome.
 
-export const COLORS =
+const COLORS =
   'white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split(' ');
 export const WOODS =
   'oak spruce birch jungle acacia cherry dark_oak pale_oak mangrove poplar bamboo crimson warped'.split(' ');
