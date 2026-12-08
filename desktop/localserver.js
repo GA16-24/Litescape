@@ -58,7 +58,7 @@ export function javaDirs(
 
 function javaVersion(bin) {
   return new Promise((resolve) => {
-    execFile(bin, ['-version'], { timeout: 10000 }, (err, stdout, stderr) => {
+    execFile(bin, ['-version'], { timeout: 10000, windowsHide: true }, (err, stdout, stderr) => {
       const m = /version "(?:1\.)?(\d+)/.exec(`${stderr}${stdout}`);
       resolve(err || !m ? null : Number(m[1]));
     });
@@ -208,7 +208,7 @@ export class LocalServer extends EventEmitter {
       path.basename(jar),
       'nogui',
     ];
-    const proc = spawn(java, args, { cwd: dir });
+    const proc = spawn(java, args, { cwd: dir, windowsHide: true }); // or Windows opens a console
     this.#proc = proc;
     this.starts++;
     for (const stream of [proc.stdout, proc.stderr]) {

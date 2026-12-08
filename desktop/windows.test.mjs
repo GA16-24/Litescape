@@ -128,6 +128,18 @@ test('every window shows the waiting page while the game is gone, and its own vi
   assert.equal(third.webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
 });
 
+test('Test Server… brings back its minimized window', () => {
+  item('Test Server…').click();
+  const server = BrowserWindow.getAllWindows().find((w) => w.opts.title === 'Test Server');
+  let restored = 0;
+  server.isMinimized = () => true;
+  server.restore = () => restored++;
+  item('Test Server…').click();
+  assert.equal(restored, 1);
+  assert.equal(BrowserWindow.getAllWindows().filter((w) => w.opts.title === 'Test Server').length, 1);
+  server.close();
+});
+
 test('any viewer window sets the theme, other windows do not', () => {
   const [, second] = viewers();
   const settings = new BrowserWindow({ title: 'Settings' });
