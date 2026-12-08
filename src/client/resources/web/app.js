@@ -486,6 +486,8 @@ const findShared = (id) => sharedList().find((s) => s.id === id);
 const answerOf = (s) => S.answering.get(s.id) || s.answer;
 const isHidden = (s) => (s.answer ? answerOf(s) === 'denied' : S.hidden.has(`${viewServer()}:${s.id}`));
 const isPending = (s) => !s.mine && s.access !== 'private' && answerOf(s) === 'pending';
+// The shares you hid that this page can show again.
+const denied = () => (isLive() && !readOnly ? sharedList().filter((s) => s.answer && isHidden(s)) : []);
 // The share requests the sidebar lists, waiting for an answer.
 const requests = () => (isLive() && !S.api.app ? sharedList().filter(isPending) : []);
 function setHidden(id, on) {
@@ -6865,7 +6867,7 @@ function syncSettings() {
   $('set-sidebar').setAttribute('aria-checked', String(!app.contains('no-sidebar')));
   $('set-have-need').setAttribute('aria-checked', String(S.haveNeed));
   $('set-details').setAttribute('aria-checked', String(!app.contains('no-inspector')));
-  const n = S.hidden.size;
+  const n = S.hidden.size + denied().length;
   $('set-hidden-n').textContent = n
     ? t('{n} views are hidden from the sidebar, across your servers.', { n })
     : t('Nothing is hidden. Hide a view from its menu in the sidebar.');
@@ -6987,6 +6989,7 @@ $('set-have-need').addEventListener('click', () => {
 });
 $('set-unhide').addEventListener('click', () => {
   S.hidden.clear();
+  for (const s of denied()) answer(s.id, true);
   try {
     localStorage.setItem('litweb.hidden', '[]');
   } catch {}
