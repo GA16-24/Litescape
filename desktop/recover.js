@@ -2,13 +2,10 @@
 // in a row waits twice as long, up to 32 s; once a page has lived a minute the count starts over. After LIMIT reloads
 // in a row it stops and shows why, so a page that dies as it loads doesn't loop.
 
+import { lang, t } from './i18n.js';
+
 export const LIMIT = 3;
 const CALM = 60000;
-const WHY = {
-  oom: 'ran out of memory. A very large schematic can need more memory than this computer has',
-  crashed: 'crashed',
-  killed: 'was stopped by the system or another program',
-};
 
 /** wc: a window's webContents. */
 export function reloadOnCrash(wc) {
@@ -44,7 +41,11 @@ export function reloadOnCrash(wc) {
 
 // history.back() returns to the page that died, which a link from a data: page can't do for the bundled file: pages.
 export function gaveUp(reason) {
-  const html = `<!doctype html><meta charset="utf-8"><title>Litescape</title>
+  const why =
+    reason === 'oom'
+      ? t('It kept running out of memory. A very large schematic can need more memory than this computer has.')
+      : t('Litescape reloaded it, but it kept stopping ({reason}).', { reason });
+  const html = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>Litescape</title>
 <style>
   :root { color-scheme: light dark; --bg: #f6f7f9; --fg: #171a21; --muted: #5d6472; --accent: #4f6ef7; }
   @media (prefers-color-scheme: dark) { :root { --bg: #171a21; --fg: #e8eaf0; --muted: #9aa1ae; --accent: #6e8bff; } }
@@ -57,8 +58,8 @@ export function gaveUp(reason) {
   button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent);
     color: #fff; cursor: pointer; }
 </style>
-<main><h1>This window stopped working</h1>
-<p>Its page ${WHY[reason] ?? `stopped (${reason})`}. Litescape reloaded it, and it kept stopping.</p>
-<button onclick="history.back()">Try again</button></main>`;
+<main><h1>${t('This window stopped working')}</h1>
+<p>${why}</p>
+<button onclick="history.back()">${t('Try again')}</button></main>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }

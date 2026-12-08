@@ -53,6 +53,8 @@ export default {
   'Install the mod': '모드 설치',
   'Install {version}': '{version} 설치',
   'Instance folders': '인스턴스 폴더',
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    '메모리가 계속 부족했어요. 아주 큰 설계도는 이 컴퓨터보다 더 많은 메모리가 필요할 수 있어요.',
   Later: '나중에',
   'Litematica schematic': 'Litematica 설계도',
   'Litescape Wiki': 'Litescape 위키',
@@ -62,6 +64,7 @@ export default {
     'Litescape는 흔히 쓰는 런처의 인스턴스를 알아서 찾습니다. 목록에 없다면 여기서 폴더를 추가하세요.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape는 Litematica(.litematic), WorldEdit(.schem), 구조물(.nbt) 설계도를 엽니다.',
+  'Litescape reloaded it, but it kept stopping ({reason}).': '다시 불러왔지만 계속 멈췄어요({reason}).',
   'Litescape {current} is the newest version.': 'Litescape {current}이(가) 최신 버전입니다.',
   'Litescape {version} installed': 'Litescape {version} 설치됨',
   'Litescape {version} is out': 'Litescape {version} 출시',
@@ -143,12 +146,14 @@ export default {
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'This window stopped working': '이 창이 작동을 멈췄어요',
   'Tick time': '틱 시간',
   'Ticks per second': '초당 틱',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     '접속하려면 Minecraft에서 멀티플레이를 열고 직접 연결을 고른 뒤 <code>localhost</code>를 입력하세요. 게임에서 명령어를 쓰려면 아래에서 <code>op &lt;내 이름&gt;</code>을 실행하세요.',
   'Toggle Developer Tools': '개발자 도구',
   'Toggle Full Screen': '전체 화면',
+  'Try again': '다시 시도',
   Undo: '실행 취소',
   Unfreeze: '정지 해제',
   View: '보기',

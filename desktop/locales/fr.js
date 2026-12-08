@@ -54,6 +54,8 @@ export default {
   'Install the mod': 'Installer le mod',
   'Install {version}': 'Installer {version}',
   'Instance folders': "Dossiers d'instance",
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    'Elle manquait de mémoire à chaque fois. Une très grande schématique peut demander plus de mémoire que n’en possède cet ordinateur.',
   Later: 'Plus tard',
   'Litematica schematic': 'Schématique Litematica',
   'Litescape Wiki': 'Wiki Litescape',
@@ -63,6 +65,8 @@ export default {
     "Litescape trouve tout seul les instances des launchers courants. Ajoutez un dossier ici si la vôtre n'apparaît pas.",
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape ouvre les schématiques Litematica (.litematic), WorldEdit (.schem) et les structures (.nbt).',
+  'Litescape reloaded it, but it kept stopping ({reason}).':
+    'Litescape l’a rechargée, mais elle a continué de s’arrêter ({reason}).',
   'Litescape {current} is the newest version.': 'Litescape {current} est la version la plus récente.',
   'Litescape {version} installed': 'Litescape {version} installé',
   'Litescape {version} is out': 'Litescape {version} est disponible',
@@ -146,12 +150,14 @@ export default {
     'Cette schématique compte plus de 32 768 sortes de blocs, le maximum que Litescape peut afficher',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     'Cette schématique dépasse 16 777 216 blocs, le maximum que Litescape peut afficher',
+  'This window stopped working': 'Cette fenêtre a cessé de fonctionner',
   'Tick time': 'Durée de tick',
   'Ticks per second': 'Ticks par seconde',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     'Pour rejoindre, ouvrez Multijoueur dans Minecraft, choisissez Connexion directe et saisissez <code>localhost</code>. Pour utiliser des commandes en jeu, lancez <code>op &lt;votre pseudo&gt;</code> ci-dessous.',
   'Toggle Developer Tools': 'Outils de développement',
   'Toggle Full Screen': 'Plein écran',
+  'Try again': 'Réessayer',
   Undo: 'Annuler',
   Unfreeze: 'Dégeler',
   View: 'Affichage',
