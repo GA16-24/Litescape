@@ -39,7 +39,7 @@ function tags(b, p) {
   for (let t = b[p]; t !== 0; t = b[p]) {
     const at = p + 3 + b.readUInt16BE(p + 1);
     const tag = { type: t, head: p, at, end: end(b, t, at) };
-    out.set(b.toString('utf8', p + 3, at), tag);
+    out.set(b.toString('latin1', p + 3, at), tag); // keeps names apart that aren't valid UTF-8, like Java's emoji
     p = tag.end;
   }
   return out;

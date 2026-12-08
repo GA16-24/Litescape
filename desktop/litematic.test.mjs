@@ -127,6 +127,16 @@ function pack(values, bits) {
   return new BigInt64Array(longs.buffer);
 }
 
+test('reads emoji the way Java writes them, and plain UTF-8', () => {
+  const read = (bytes) => {
+    const name = Buffer.from([10, 0, 0, 8, 0, 4, ...Buffer.from('Name'), 0, bytes.length]);
+    return readNbt(zlib.gzipSync(Buffer.concat([name, bytes, Buffer.from([0])]))).Name;
+  };
+  const java = Buffer.from([0xed, 0xa0, 0xbc, 0xed, 0xbf, 0xa0]); // 🏠 as two surrogates
+  assert.equal(read(Buffer.concat([Buffer.from('My é 家 '), java])), 'My é 家 🏠');
+  assert.equal(read(Buffer.from('🏠')), '🏠');
+});
+
 test('stateKey sorts properties like the game, in both of its formats', () => {
   assert.equal(stateKey({ Name: 'minecraft:dirt' }), 'minecraft:dirt');
   assert.equal(

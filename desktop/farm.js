@@ -84,7 +84,13 @@ export function schematicFiles(dirs, extra = []) {
     }
   };
   const newest = () => [...found.values()].sort((a, b) => b.modified - a.modified);
-  for (const dir of new Set(dirs)) walk(dir, 0);
+  const seen = new Set(); // instances can share one folder through links
+  for (const dir of dirs) {
+    const real = fs.existsSync(dir) && fs.realpathSync(dir);
+    if (!real || seen.has(real)) continue;
+    seen.add(real);
+    walk(dir, 0);
+  }
   const walked = newest().slice(0, 500);
   found.clear();
   for (const f of walked) found.set(f.id, f);
