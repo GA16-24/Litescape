@@ -1,5 +1,6 @@
 // The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures the way
 // web-dev/serve.mjs does it.
+// The fixtures' block shapes aren't the game test's, which are the game's own: they're from tableFor in shapes/index.js.
 // Stateless: progress loops on the clock, and edits made in the demo (access, notes, substitutes, shares) aren't kept.
 import { count } from './count.js';
 import state from './fixtures/state.json';
