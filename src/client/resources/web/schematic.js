@@ -6,7 +6,7 @@
 import { blockEntityReader } from './blockentities.js';
 
 // The readers' messages for the player. The app's dialog and the viewer's api() translate them, so keep them in step
-// with reason() in farmwindow.js and SERVER in web-dev/i18n.test.mjs.
+// with reason() in desktop/farmwindow.js and SERVER in web-dev/i18n.test.mjs.
 export const DAMAGED = "This file is damaged, or it isn't a schematic";
 export const TOO_LARGE = 'This file is too large to open';
 export const TOO_MANY_BLOCKS = 'This schematic is larger than 16,777,216 blocks, the most Litescape can show';
@@ -24,12 +24,39 @@ const MAX_SEEN = 64_000_000;
 const MAX_DEPTH = 512; // Minecraft's own limit
 // The fewest bytes each tag type's payload takes, so a list's length is checked against what's left before allocating.
 const MIN_SIZE = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
+const NO_LONGS = new BigInt64Array(0); // shared, since a file can hold millions of empty arrays
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
+/** Gunzips a ReadableStream of bytes into a Uint8Array of at most `max`, stopping a gzip bomb as it goes past. */
+export async function unpack(stream, max = MAX_NBT) {
+  const chunks = [];
+  let length = 0;
+  try {
+    const reader = stream.pipeThrough(new DecompressionStream('gzip')).getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      length += r.value.length;
+      if (length > max) {
+        reader.cancel().catch(() => {});
+        throw new Error(TOO_LARGE);
+      }
+      chunks.push(r.value);
+    }
+  } catch (e) {
+    throw e.message === TOO_LARGE ? e : new Error(DAMAGED, { cause: e });
+  }
+  const out = new Uint8Array(length);
+  let p = 0;
+  for (const c of chunks) {
+    out.set(c, p);
+    p += c.length;
+  }
+  return out;
+}
+
 /** Parses NBT (a Uint8Array) into plain values (longs and long arrays as BigInts). A list or int array in `skipped` is checked
- * but left out; a list in `mapped` holds mapped[name](each element), one tag apiece; a root list in `streamed` goes an
+ * but left out; a list in `mapped` holds what mapped[name](each element) returns, unless null; a root list in `streamed` goes an
  * element at a time to what streamed[name](length, type, bytes left) returns. Throws DAMAGED for anything malformed or
- * truncated, TOO_LARGE past the caps above, or a streamed function's TOO_MANY_BLOCKS. */
+ * truncated, TOO_LARGE past the caps on tags, or a streamed function's TOO_MANY_BLOCKS. */
 export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let p = 0;
@@ -101,8 +128,8 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
               continue;
             }
             // Only lists and int arrays, which is what the skipped fields are: a region (a compound named by the
-            // player) or a block property (a string) may share a name with one.
-            const skip = (t === 9 || t === 11) && skipped.has(k);
+            // player) or a block property (a string) may share a name with one. A mapped list is never an int array.
+            const skip = (t === 9 || t === 11) && (skipped.has(k) || Object.hasOwn(mapped, k));
             room(1, t, !skip);
             if (skip) pass(t);
             else o[k] = read(t);
@@ -117,9 +144,12 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
       case 12: {
         const n = read(3);
         room(n, 4, false);
-        const a = new BigInt64Array(n);
-        for (let i = 0; i < n; i++) a[i] = read(4);
-        return a;
+        if (!n) return NO_LONGS;
+        // Two 32-bit halves at a time: a BigInt per long takes seconds in a big build. Typed arrays are little-endian.
+        const from = skip(n * 8);
+        const a = new Uint32Array(n * 2);
+        for (let i = 0; i < n * 2; i++) a[i ^ 1] = view.getUint32(from + i * 4);
+        return new BigInt64Array(a.buffer);
       }
       default:
         throw new Error(DAMAGED);
@@ -143,14 +173,18 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
     const t = read(1);
     const n = read(3);
     room(n, t, false);
-    return nested(() =>
-      Array.from({ length: n }, () => {
+    return nested(() => {
+      const out = [];
+      for (let i = 0; i < n; i++) {
         const kept = tags;
         const v = fn(read(t));
-        tags = kept + 1;
-        return v;
-      }),
-    );
+        tags = kept;
+        if (!v) continue;
+        if (++tags > MAX_TAGS) throw new Error(TOO_LARGE);
+        out.push(v);
+      }
+      return out;
+    });
   };
   /** Moves past a tag of `type`, checking it the way read() does, without keeping anything. */
   const pass = (type) => {
@@ -219,7 +253,9 @@ export function stateKey(s) {
 // container's (a chest's, a shulker box's in it): often most of a storage build's tags.
 const SKIP = new Set(['PendingBlockTicks', 'PendingFluidTicks', 'PreviewImageData', 'Items']);
 
-const ITEM_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+const ITEM_ID = /^[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}$/;
+const MAX_ENTITIES = 20_000; // the viewer makes an object for each
+const FAR = 16_777_216; // blocks from the file's corner, as long as a build can be
 const SLOTS = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand', 'body', 'saddle'];
 const itemId = (id) => (typeof id !== 'string' ? '' : id.includes(':') ? id : `minecraft:${id}`);
 
@@ -250,7 +286,7 @@ export function entityOf(e) {
   if (tag.Health !== undefined && id !== 'minecraft:armor_stand') return null; // a mob
   // One boat entity with a Type until 1.21.2 (none is oak); named like later versions, after its item.
   if (id === 'minecraft:boat' || id === 'minecraft:chest_boat') {
-    const wood = typeof tag.Type === 'string' && /^[a-z_]+$/.test(tag.Type) ? tag.Type : 'oak';
+    const wood = typeof tag.Type === 'string' && /^[a-z_]{1,64}$/.test(tag.Type) ? tag.Type : 'oak';
     const chest = id === 'minecraft:chest_boat' ? '_chest' : '';
     id = `minecraft:${wood}${chest}${wood === 'bamboo' ? '_raft' : '_boat'}`;
   }
@@ -289,17 +325,26 @@ export function entityOf(e) {
   return out;
 }
 
-// Entity lists: Litematica's per region, Sponge's and a structure's at the top. Block entities keep only what the viewer
-// draws, up to a cap per file (blockEntityReader).
-const lists = (be) => ({ Entities: entityOf, entities: entityOf, TileEntities: be, BlockEntities: be });
+// Entity lists: Litematica's per region, Sponge's and a structure's at the top, up to a cap per file. Block entities keep
+// only what the viewer draws, with caps of their own (blockEntityReader).
+const lists = (be) => {
+  let left = MAX_ENTITIES;
+  const entity = (e) => {
+    const out = left > 0 ? entityOf(e) : null;
+    if (out) left--;
+    return out;
+  };
+  return { Entities: entity, entities: entity, TileEntities: be, BlockEntities: be };
+};
 /** The list's block entities, with positions moved by `by`. */
 const blockEntitiesOf = (list, by = [0, 0, 0]) =>
   (Array.isArray(list) ? list.filter((e) => e?.pos) : []).map((e) => ({ ...e, pos: e.pos.map((v, k) => v + by[k]) }));
-/** The list's entities, with positions moved by `by` (Litematica's are from their region's corner). */
+/** The list's entities, with positions moved by `by` (Litematica's are from their region's corner); one FAR off has none. */
 const entitiesOf = (list, by = [0, 0, 0]) =>
-  (Array.isArray(list) ? list.filter(Boolean) : []).map((e) =>
-    e.pos ? { ...e, pos: e.pos.map((v, k) => Math.round((v + by[k]) * 1000) / 1000) } : e,
-  );
+  (Array.isArray(list) ? list.filter(Boolean) : []).map(({ pos, ...e }) => {
+    const at = pos?.map((v, k) => Math.round((v + by[k]) * 1000) / 1000);
+    return at?.every((v) => Math.abs(v) < FAR) ? { ...e, pos: at } : e;
+  });
 
 /**
  * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array, entities }, regions merged (later
@@ -316,8 +361,9 @@ function litematicOf(root) {
     if (!compound(r) || !compound(r.Size) || !compound(r.Position)) throw new Error(DAMAGED);
     const { Size, Position, BlockStatePalette: palette } = r;
     const xyz = ['x', 'y', 'z'];
-    // Int tags only: a long would be a BigInt, which the sums below can't mix with numbers.
-    if (![...xyz.map((k) => Size[k]), ...xyz.map((k) => Position[k])].every(Number.isInteger)) throw new Error(DAMAGED);
+    // Ints only: a long would be a BigInt, which the sums below can't mix with numbers, and they'd lose a big double's ones.
+    const int = (v) => Number.isInteger(v) && v === (v | 0);
+    if (![...xyz.map((k) => Size[k]), ...xyz.map((k) => Position[k])].every(int)) throw new Error(DAMAGED);
     const size = xyz.map((k) => Math.abs(Size[k]));
     // A negative size grows the region the other way from its position.
     const min = xyz.map((k) => Position[k] + (Size[k] < 0 ? Size[k] + 1 : 0));
@@ -351,20 +397,20 @@ function litematicOf(root) {
     min,
   } of regions) {
     const ids = r.BlockStatePalette.map(add);
-    // Litematica packs entries back to back, so one can span two longs.
-    const bits = BigInt(Math.max(2, 32 - Math.clz32(r.BlockStatePalette.length - 1)));
-    const mask = (1n << bits) - 1n;
-    const longs = new BigUint64Array(r.BlockStates.buffer, r.BlockStates.byteOffset, r.BlockStates.length);
+    // Litematica packs entries back to back, so one can span two words.
+    const bits = Math.max(2, 32 - Math.clz32(r.BlockStatePalette.length - 1));
+    const mask = 2 ** bits - 1;
+    const words = new Uint32Array(r.BlockStates.buffer, r.BlockStates.byteOffset, r.BlockStates.length * 2);
+    let start = 0;
     for (let y = 0; y < ry; y++)
       for (let z = 0; z < rz; z++)
         for (let x = 0; x < rx; x++) {
-          const i = BigInt((y * rz + z) * rx + x);
-          const start = i * bits;
-          const word = Number(start >> 6n);
-          const off = start & 63n;
-          let v = longs[word] >> off;
-          if (off + bits > 64n) v |= longs[word + 1] << (64n - off);
-          const id = ids[Number(v & mask)];
+          const word = Math.floor(start / 32);
+          const off = start % 32;
+          let v = words[word] >>> off;
+          if (off + bits > 32) v |= words[word + 1] << (32 - off);
+          start += bits;
+          const id = ids[v & mask];
           if (id) blocks[((y + min[1] - lo[1]) * size[2] + z + min[2] - lo[2]) * size[0] + x + min[0] - lo[0]] = id;
         }
   }
@@ -384,10 +430,13 @@ function litematicOf(root) {
   return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities, blockEntities };
 }
 
+const MAX_TEXT = 256; // a string tag can hold 65,535 characters, which no page should show
+const MAX_STATE = 1024; // the same for a block state, whose name the materials list shows
+
 /** Name and author if they're strings, and the data version if it's an int, so the view's JSON never meets a BigInt. */
 const metadata = (m, dataVersion) => ({
-  name: typeof m?.Name === 'string' ? m.Name : '',
-  author: typeof m?.Author === 'string' ? m.Author : '',
+  name: typeof m?.Name === 'string' ? m.Name.slice(0, MAX_TEXT).toWellFormed() : '',
+  author: typeof m?.Author === 'string' ? m.Author.slice(0, MAX_TEXT).toWellFormed() : '',
   dataVersion: Number.isInteger(dataVersion) ? dataVersion : 0,
 });
 
@@ -400,6 +449,7 @@ function paletteBuilder() {
   const index = new Map([['minecraft:air', 0]]);
   const add = (s) => {
     const key = stateKey(s);
+    if (key.length > MAX_STATE) throw new Error(DAMAGED);
     if (!index.has(key)) {
       // The farm test's server (Volume) numbers block states with signed shorts.
       if (palette.length === 32768) throw new Error(TOO_MANY_KINDS);
@@ -515,7 +565,7 @@ function structureBlocks(blockEntityOf) {
       list.raw.set(pos, list.count * 4);
       list.raw[list.count * 4 + 3] = state;
       list.count++;
-      const e = b.nbt && blockEntityOf({ ...b.nbt, x: pos[0], y: pos[1], z: pos[2] });
+      const e = compound(b.nbt) && blockEntityOf({ ...b.nbt, x: pos[0], y: pos[1], z: pos[2] });
       if (e) list.blockEntities.push(e);
     };
   };

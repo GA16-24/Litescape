@@ -2,7 +2,8 @@
 // mod sends (Lit.java's "signs" and "layers"). Everything here comes from an untrusted file.
 
 const compound = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array);
-const ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
+// No part made of dots alone: patterns become texture addresses, which mustn't climb out of tex/.
+const ID = /^(?!\.+:)[a-z0-9_.-]{1,64}:(?!(?:.*\/)?\.+(?:\/|$))[a-z0-9_./-]{1,128}$/;
 const idOf = (v) => (typeof v !== 'string' ? '' : v.includes(':') ? v : `minecraft:${v}`);
 
 // DyeColor's texture diffuse color (a banner layer's tint) and text color (a sign's), by name. The tables have no
@@ -62,6 +63,9 @@ const CODES = {
 // millions of them can't fill the app's memory.
 const MAX_SIGNS = 2048,
   MAX_LAYERED = 16384;
+const MAX_READ = 65536; // signs read to find those with text: a blank one isn't kept, but takes as long
+// Each kind of pattern and sherd is a texture to download. The game has under 70.
+const MAX_PATTERNS = 256;
 // Characters and differently styled runs a line keeps: a sign shows 90 font pixels of it, the narrowest letter takes 2.
 const MAX_LINE = 96,
   MAX_RUNS = 32;
@@ -69,14 +73,25 @@ const MAX_LINE = 96,
 /** blockEntityOf for one file, which keeps its first MAX_SIGNS signs and MAX_LAYERED banners and pots. */
 export function blockEntityReader() {
   let signs = 0,
+    read = 0,
     layered = 0;
+  const patterns = new Set();
+  const known = ([, id]) => patterns.has(id) || (patterns.size < MAX_PATTERNS && patterns.add(id));
   return (e) => {
-    const out = blockEntityOf(e, signs < MAX_SIGNS, layered < MAX_LAYERED);
+    if (hasText(e)) read++;
+    const out = blockEntityOf(e, signs < MAX_SIGNS && read <= MAX_READ, layered < MAX_LAYERED);
     if (out?.sign) signs++;
-    if (out?.layers) layered++;
-    return out;
+    if (out?.layers) {
+      out.layers = out.layers.filter(known);
+      if (out.layers.length) layered++;
+      else delete out.layers;
+    }
+    return out?.sign || out?.layers ? out : null;
   };
 }
+
+const tagsOf = (e) => (compound(e.Data) ? e.Data : e);
+const hasText = (e) => compound(e) && ['front_text', 'back_text', 'Text1'].some((k) => k in tagsOf(e));
 
 /**
  * A block entity from any of the three formats as { pos, sign, layers }, or null when it has none of them. Litematica
@@ -84,7 +99,7 @@ export function blockEntityReader() {
  */
 export function blockEntityOf(e, withSign = true, withLayers = true) {
   if (!compound(e)) return null;
-  const tag = compound(e.Data) ? e.Data : e;
+  const tag = tagsOf(e);
   const pos = Array.isArray(e.Pos) ? [...e.Pos] : [e.x, e.y, e.z];
   if (pos.length !== 3 || !pos.every(Number.isInteger)) return null;
   const sign = withSign && signOf(tag),
