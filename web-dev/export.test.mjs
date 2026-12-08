@@ -336,6 +336,8 @@ test('the file name works on every system', () => {
   assert.equal(fileName('a/b\\c:d*e?f"g|h'), 'a b c d e f g h.html');
   assert.equal(fileName('...'), 'Litescape build.html');
   assert.equal(fileName(''), 'Litescape build.html');
+  assert.equal(fileName(undefined, '.png'), 'Litescape build.png');
+  assert.equal(fileName('樱花小屋', '-turntable.webm'), '樱花小屋-turntable.webm');
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 

@@ -190,13 +190,13 @@ export function texturesOf(view) {
 }
 
 /** A file name from the view's name, safe on Windows, macOS and Linux. */
-export const fileName = (name) =>
+export const fileName = (name, end = '.html') =>
   `${
-    String(name)
+    String(name || '')
       .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
       .replace(/^[\s.]+|[\s.]+$/g, '')
       .slice(0, 80) || 'Litescape build'
-  }.html`;
+  }${end}`;
 
 const escHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
