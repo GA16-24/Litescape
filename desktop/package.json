@@ -20,30 +20,8 @@
   "build": {
     "appId": "dev.ga16.litescape",
     "files": [
-      "main.js",
-      "backforward.js",
-      "bounds.js",
-      "drop.cjs",
-      "farm.js",
-      "farmwindow.js",
-      "i18n.js",
-      "instances.js",
-      "litematic.js",
-      "locales/*.js",
-      "localserver.js",
-      "menu.js",
-      "recover.js",
-      "savefile.js",
-      "logo.svg",
-      "preload.cjs",
-      "server.html",
-      "server.js",
-      "settings.html",
-      "settings.js",
-      "update.js",
-      "waiting.html",
-      "waiting.js",
-      "windows.js"
+      "*.{js,cjs,html,svg}",
+      "locales/*.js"
     ],
     "extraResources": [
       {

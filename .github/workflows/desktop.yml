@@ -9,7 +9,8 @@ on:
   push:
     tags: ["desktop-v*"]
   pull_request:
-    paths: ["desktop/**", "src/client/resources/web/translate.js", ".github/workflows/desktop.yml"]
+    paths:
+      ["desktop/**", "src/client/resources/web/translate.js", "web-dev/app-starts.mjs", ".github/workflows/desktop.yml"]
 
 permissions: {}
 
@@ -73,14 +74,20 @@ jobs:
           name: mod-jar
           path: build/libs
       - run: npm ci
-      - name: Install rpmbuild for the .rpm packages
+      - name: Install rpmbuild for the .rpm packages, and a virtual display
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y rpm
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb
       - name: Tag matches package.json version
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: test "desktop-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm run dist
+      - name: The packaged app starts
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          npm ci --prefix ../web-dev
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node ../web-dev/app-starts.mjs; else node ../web-dev/app-starts.mjs; fi
       # Release builds are ~550 MB per run, too much to keep for every PR push.
       - if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7.0.2
