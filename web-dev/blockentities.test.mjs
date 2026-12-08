@@ -1,8 +1,8 @@
-// node --test desktop/blockentities.test.mjs — sign text, banner patterns and pot sherds from schematic files, in the
+// node --test web-dev/blockentities.test.mjs — sign text, banner patterns and pot sherds from schematic files, in the
 // shapes the mod sends.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockEntityOf, blockEntityReader, segments } from './blockentities.js';
+import { blockEntityOf, blockEntityReader, segments } from '../src/client/resources/web/blockentities.js';
 
 test('a line in each format the game has saved: JSON before 1.21.5, a string or a component after', () => {
   assert.deepEqual(segments('"Hi"', true), [['Hi', -1, 0]]);

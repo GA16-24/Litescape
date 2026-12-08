@@ -47,6 +47,18 @@
     ],
     "extraResources": [
       {
+        "from": "../src/client/resources/web/blockentities.js",
+        "to": "src/client/resources/web/blockentities.js"
+      },
+      {
+        "from": "../src/client/resources/web/fileview.js",
+        "to": "src/client/resources/web/fileview.js"
+      },
+      {
+        "from": "../src/client/resources/web/schematic.js",
+        "to": "src/client/resources/web/schematic.js"
+      },
+      {
         "from": "../src/client/resources/web/translate.js",
         "to": "src/client/resources/web/translate.js"
       },
