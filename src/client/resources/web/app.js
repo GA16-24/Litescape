@@ -1778,6 +1778,7 @@ async function pollState() {
     noticeShares();
   } catch {
     S.connected = false;
+    if (!S.data) S.loadingKey = null; // a view that didn't load is opened again once it reconnects
     if (readOnly) showUnpaired();
     else if (!S.data) showOffline();
     renderAll();
@@ -1913,9 +1914,11 @@ function clearScene() {
   needsRender = true;
 }
 
+let lastOverlay = null;
 function showOverlay(html, translucent = false) {
   const o = $('overlay');
-  o.innerHTML = html;
+  if (html === lastOverlay && !o.hidden) return; // shown again every second; its buttons keep the focus and clicks
+  o.innerHTML = lastOverlay = html;
   o.hidden = false;
   o.classList.toggle('translucent', translucent);
   $('layers').hidden = $('nav-cube').hidden = true;
@@ -1933,6 +1936,7 @@ function hideOverlayIfLoaded() {
   renderLayers();
 }
 function setLoadingText(t) {
+  lastOverlay = null;
   const el = $('overlay').querySelector('.loading-text');
   if (el) el.textContent = t;
 }
