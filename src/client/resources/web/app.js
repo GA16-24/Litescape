@@ -534,11 +534,15 @@ let meshSeq = 0;
 worker.onmessage = (e) => {
   if (e.data.seq !== meshSeq || !S.data) return; // a newer request or another view is on its way
   if (e.data.failed) {
-    if (S.layerMode === 'single' || S.data.size[1] === 1)
+    if (S.layerMode === 'single' || S.data.size[1] === 1) {
+      S.data = null;
+      clearScene();
+      renderAll();
       return showError(
         S.desc,
         t('This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.'),
       );
+    }
     toast(t('Too many blocks to show at once'), t('Litescape shows one layer of this build instead.'), {
       icon: ICON.alert,
     });
@@ -770,6 +774,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.layerMode = 'all';
     S.walk = null;
     S.data = null;
+    meshSeq++; // what the worker is still drawing is the previous view's
     S.vis = null; // never show the previous view's blocks under the new name
     hlUniform.value = -1;
     clearScene();

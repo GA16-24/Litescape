@@ -36,8 +36,11 @@ input.onchange = () => {
   if (id) hooks.opened(id);
 };
 
+let reader;
 function read(file) {
+  reader?.terminate(); // another file was picked meanwhile
   const worker = new Worker(new URL('./fileworker.js', import.meta.url), { type: 'module' });
+  reader = worker;
   return new Promise((done, fail) => {
     worker.onmessage = ({ data: { error, view } }) => {
       if (error) return fail(new Error(t(error)));
@@ -67,7 +70,7 @@ const mark = (on) => document.documentElement.classList.toggle('dropping', on);
 addEventListener('dragover', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault(); // or the browser opens the file itself, in place of the page
-  mark(true);
+  mark(!document.querySelector('dialog[open]'));
 });
 addEventListener('dragleave', (e) => {
   if (!e.relatedTarget) mark(false); // out of the window
@@ -76,6 +79,7 @@ addEventListener('drop', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   mark(false);
+  if (document.querySelector('dialog[open]')) return;
   const id = add([...e.dataTransfer.files].filter((f) => !/\.(jar|zip)$/i.test(f.name)));
   if (id) hooks.opened(id);
 });
