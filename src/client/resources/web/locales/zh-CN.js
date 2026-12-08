@@ -292,6 +292,7 @@ export default {
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape 默认使用浏览器的语言。更改后页面会重新加载。',
   'Litescape version': 'Litescape 版本',
+  "Litescape's own look": 'Litescape 自带外观',
   Live: '实时',
   'Load in Litematica': '加载到 Litematica',
   'Loaded chunks': '已加载的区块',
@@ -665,6 +666,7 @@ export default {
     '你打开的建筑全部放置完成时。在后台时，Litescape 大约每 30 秒检查一次进度。',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建筑用到的方块纹理（{n} 个），来自你正在使用的资源包。这些是 Minecraft 或该资源包的游戏纹理。',
+  "The build's block textures ({n}), in Litescape's own look": '建筑用到的方块纹理（{n} 个），采用 Litescape 自带外观',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次访问时下载的副本。只有在此服务器上时，建造进度才会实时更新。',
   'The farm test stopped: {error}': '农场测试已停止：{error}',

@@ -303,6 +303,7 @@ export async function buildPage({
   swaps = [],
   coords = false,
   version = '',
+  look,
 }) {
   const v = exportView(view, { name, coords });
   const [files, html, css, logo] = await Promise.all([
@@ -325,7 +326,7 @@ export async function buildPage({
     view: v,
     // the zombie is the spawn panel's mob in a view without a spawn rule
     names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
-    state: { app: true, inWorld: false, servers: [], version, files: [{ id: 'export', name: v.name }] },
+    state: { app: true, inWorld: false, servers: [], version, look, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
     pins: filePins(pins, v.size),

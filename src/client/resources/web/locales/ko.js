@@ -296,6 +296,7 @@ export default {
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape는 브라우저 언어로 시작합니다. 변경하면 페이지를 다시 불러옵니다.',
   'Litescape version': 'Litescape 버전',
+  "Litescape's own look": 'Litescape 자체 스타일',
   Live: '실시간',
   'Load in Litematica': 'Litematica에 불러오기',
   'Loaded chunks': '로드된 청크',
@@ -680,6 +681,7 @@ export default {
     '열어 둔 건축물이 모두 배치되었을 때. 백그라운드에서는 Litescape가 약 30초마다 진행 상황을 확인해요.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '건축물이 쓰는 블록 텍스처({n}개). 보고 있는 리소스 팩의 것이며, Minecraft나 팩의 게임 텍스처입니다.',
+  "The build's block textures ({n}), in Litescape's own look": '건축물의 블록 텍스처({n}개), Litescape 자체 스타일',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',

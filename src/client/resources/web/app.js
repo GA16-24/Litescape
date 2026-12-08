@@ -1,4 +1,4 @@
-import { loadImage, skinUrl, textureUrl } from './assets.js';
+import { loadImage, skinUrl, textureUrl, useLook } from './assets.js';
 import { shelves } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
@@ -421,9 +421,10 @@ async function buildAtlas(tex) {
     if (img)
       g.drawImage(img, 0, 0, t.w, t.h, x, y, t.w, t.h); // first frame of animated strips
     else {
-      g.fillStyle = '#f0f';
+      // A block the open look has no texture for is only unfinished; in the game's look something is wrong.
+      g.fillStyle = openLook() ? '#8a8a8a' : '#f0f';
       g.fillRect(x, y, t.w, t.h);
-      g.fillStyle = '#000';
+      g.fillStyle = openLook() ? '#7e7e7e' : '#000';
       g.fillRect(x, y, t.w / 2, t.h / 2);
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
@@ -591,13 +592,21 @@ function remesh() {
 }
 
 let entityMeshes = new THREE.Group();
-const entityTex = new Map();
+const entityTex = new Map(); // URL -> THREE.Texture, or null when there's nothing there
+let redrawEntities;
 function spriteTexture(sprite) {
   const url = textureUrl(sprite);
   if (!url) return null;
   if (!entityTex.has(url)) {
-    const tex = new THREE.TextureLoader().load(url, () => {
-      needsRender = true;
+    const tex = new THREE.Texture();
+    loadImage(sprite).then((img) => {
+      if (img) {
+        tex.image = img;
+        tex.needsUpdate = needsRender = true;
+      } else {
+        entityTex.set(url, null);
+        if (S.data) redrawEntities(); // as dots
+      }
     });
     tex.magFilter = tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
@@ -609,6 +618,7 @@ function spriteTexture(sprite) {
 
 /** Entities in the shown layers; build order, an isolated material and the progress filters are about blocks only. */
 function showEntities(y0, y1, order) {
+  redrawEntities = () => showEntities(y0, y1, order);
   const d = S.data;
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
@@ -1744,6 +1754,18 @@ function matIcon(m) {
 
 /** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
 let readOnly = false;
+/** No game is behind the page, so it shows Litescape's own textures and block shapes. */
+const openLook = () => S.api?.look === 'open';
+// An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
+document.addEventListener(
+  'error',
+  (e) => {
+    if (e.target.tagName === 'IMG' && openLook()) e.target.style.visibility = 'hidden';
+  },
+  true,
+);
+// Shader packs come from the game, and the mod translates them.
+const noShaders = () => EXPORT || readOnly || openLook();
 let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
 
 async function pollState() {
@@ -1752,13 +1774,14 @@ async function pollState() {
     const wasConnected = S.connected;
     if (a.phone) {
       readOnly = true;
-      $('app').classList.add('read-only');
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
       a.litematica = false;
       for (const sh of a.shared || []) sh.manage = false;
       if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
     S.api = a;
+    document.documentElement.classList.toggle('no-shaders', noShaders());
+    if (useLook(a.look) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();
@@ -2607,6 +2630,7 @@ function renderTop() {
     crumbs = `<span class="muted">${group}</span>${name ? `<span class="sep">/</span><strong>${esc(name)}</strong>` : ''}`;
   }
   $('crumbs').innerHTML = crumbs;
+  $('look-note').hidden = !data || !openLook();
   renderTitle();
   let chips = '';
   if (data && d) {
@@ -2666,21 +2690,20 @@ function renderInspector() {
     return;
   }
   const scrollTop = el.scrollTop;
-  // A phone and an exported page have no shader packs, so no tabs either.
-  let h =
-    readOnly || EXPORT
-      ? `<div class="tabs tabless"><span>${t('Details')}</span>`
-      : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
-          ['details', t('Details')],
-          ['shaders', t('Shaders')],
-        ]
-          .map(
-            ([k, l]) =>
-              `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
-          )
-          .join('')}</div>`;
+  // Without shader packs there's one tab, so no tabs either.
+  let h = noShaders()
+    ? `<div class="tabs tabless"><span>${t('Details')}</span>`
+    : `<div class="tabs"><div role="tablist" aria-label="${t('Panel')}">${[
+        ['details', t('Details')],
+        ['shaders', t('Shaders')],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" role="tab" id="tab-${k}" aria-selected="${SH.tab === k}" aria-controls="inspector" tabindex="${SH.tab === k ? 0 : -1}" data-tab="${k}">${l}${k === 'shaders' && SH.settings.enabled ? `<span class="tab-dot" aria-label="${t('on')}"></span>` : ''}</button>`,
+        )
+        .join('')}</div>`;
   h += `<button type="button" class="icon-btn panel-close" id="close-inspector" aria-label="${t('Close')}">${ICON.x}</button></div>`;
-  if (SH.tab === 'shaders' && !readOnly) {
+  if (SH.tab === 'shaders' && !noShaders()) {
     h += renderShaders();
     if (h !== lastInspector) {
       const closing = document.activeElement?.id === 'close-inspector';
@@ -4197,7 +4220,8 @@ async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin
 /** A player's face, cropped from their skin; the initial shows until it loads, or if it can't. */
 const hueOf = (uuid) => [...uuid].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) % 360, 7);
 function avatar(uuid, name) {
-  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}<i style="--skin:url('${skinUrl(uuid)}')"></i></span>`;
+  const skin = skinUrl(uuid);
+  return `<span class="avatar" style="--h:${hueOf(uuid)}" aria-hidden="true">${esc((name || '?')[0].toUpperCase())}${skin && `<i style="--skin:url('${skin}')"></i>`}</span>`;
 }
 
 const ACCESS = [
@@ -5430,6 +5454,7 @@ async function buildExport() {
       coords: EXP.coords,
       swaps: EXP.swaps.map(({ from, to }) => [from, to]),
       version: S.api.version,
+      look: S.api.look,
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
@@ -5486,7 +5511,7 @@ function renderExport() {
           ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`
           : ''
       }
-      <li>${ICON.check}<span>${t("The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      <li>${ICON.check}<span>${t(openLook() ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
@@ -6011,8 +6036,7 @@ function saveShaderSettings() {
 }
 
 function setShaderEnabled(on) {
-  if (readOnly) return; // V and the toolbar button; a phone has no shader packs
-  if (!S.data) return;
+  if (noShaders() || !S.data) return; // V and the toolbar button
   if (on && !iris) {
     toast(t("This browser can't run shader packs"), t('It needs WebGL 2 with floating-point render targets.'), {
       error: true,
@@ -6548,13 +6572,13 @@ const COMMANDS = () => {
     has && { title: t('Copy material list'), icon: ICON.copy, run: copyMaterials },
     has &&
       iris &&
-      !readOnly && {
+      !noShaders() && {
         title: t(SH.settings.enabled ? 'Turn shaders off' : 'Turn shaders on'),
         key: 'V',
         icon: ICON.sparkle,
         run: () => setShaderEnabled(!SH.settings.enabled),
       },
-    has && !readOnly && !EXPORT && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
+    has && !noShaders() && { title: t('Open shader settings'), icon: ICON.sparkle, run: openShaderTab },
     ...(has && iris
       ? (SH.list?.packs || [])
           .filter((p) => p.id !== SH.settings.pack || !SH.settings.enabled)
@@ -6858,7 +6882,7 @@ $('set-keys').innerHTML = KEYS.map(
     `<h3>${group}</h3><div class="set-card">${rows
       .map(
         ([label, ...keys]) =>
-          `<div class="set-row"><div class="set-text"><span>${label}</span></div><span class="set-keys">${keys.map((k) => `<kbd class="kbd">${k}</kbd>`).join('')}</span></div>`,
+          `<div class="set-row${label === t('Shaders on or off') ? ' shaders-key' : ''}"><div class="set-text"><span>${label}</span></div><span class="set-keys">${keys.map((k) => `<kbd class="kbd">${k}</kbd>`).join('')}</span></div>`,
       )
       .join('')}</div>`,
 ).join('');
@@ -7094,7 +7118,7 @@ document.addEventListener('keydown', (e) => {
     b: () => setBlueprint(camera === persp && S.preset),
     l: () => setLayer({ all: 'below', below: 'single', single: 'order', order: 'all' }[S.layerMode]),
     g: () => S.status && toggleGhosts(),
-    v: () => !EXPORT && setShaderEnabled(!SH.settings.enabled),
+    v: () => setShaderEnabled(!SH.settings.enabled),
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),

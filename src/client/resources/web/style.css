@@ -880,6 +880,23 @@ button {
   z-index: 1;
 }
 
+.look-note {
+  position: absolute;
+  left: 104px;
+  bottom: 46px; /* above the hint */
+  padding: 2px 8px;
+  border-radius: 6px;
+  max-width: calc(100% - 164px - var(--inset, 0px)); /* beside the layer slider on a phone */
+  background: var(--scene);
+  color: var(--faint);
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 1;
+}
+.stage:has(.order-card:not([hidden])) .look-note {
+  display: none; /* the card needs the room on a phone */
+}
+
 .layers {
   position: absolute;
   right: calc(12px + var(--inset, 0px));
@@ -2783,6 +2800,9 @@ details.more:not([open]) > summary {
   .hint {
     display: none;
   }
+  .look-note {
+    bottom: 22px;
+  }
 }
 @media (max-width: 700px) {
   /* a toast is as wide as the screen, so what it would cover moves up */
@@ -2791,6 +2811,9 @@ details.more:not([open]) > summary {
   }
   .nav-cube {
     bottom: calc(8px + var(--toasts, 0px));
+  }
+  .look-note {
+    bottom: calc(22px + var(--toasts, 0px));
   }
   .topbar {
     gap: 6px;
@@ -3313,12 +3336,11 @@ details.more:not([open]) > summary {
   width: calc(100% - var(--inset, 0px));
 }
 /* They would sit still while the take moves the camera */
-.stage.recording :is(.hint, .nav-cube, .farm-tags) {
+.stage.recording :is(.hint, .look-note, .nav-cube, .farm-tags) {
   display: none;
 }
-/* A paired phone or tablet only looks (Phone.java), so the shader controls go. */
-.read-only #act-shaders,
-.read-only #set-shaders-row {
+/* Shader packs need the game: a paired phone (Phone.java) and a page in the open look have none. */
+.no-shaders :is(#act-shaders, #set-shaders-row, .shaders-key) {
   display: none;
 }
 .phone-pair {

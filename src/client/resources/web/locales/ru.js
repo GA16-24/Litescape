@@ -314,6 +314,7 @@ export default {
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape запускается на языке браузера. После смены языка страница перезагрузится.',
   'Litescape version': 'Версия Litescape',
+  "Litescape's own look": 'Собственный стиль Litescape',
   Live: 'Вживую',
   'Load in Litematica': 'Загрузить в Litematica',
   'Loaded chunks': 'Загруженные чанки',
@@ -707,6 +708,8 @@ export default {
     'Открытая постройка полностью размещена. В фоне Litescape проверяет прогресс примерно каждые 30 секунд.',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     'Текстуры блоков постройки ({n}) из пакета ресурсов, с которым вы её смотрите. Это игровые текстуры Minecraft или пакета.',
+  "The build's block textures ({n}), in Litescape's own look":
+    'Текстуры блоков постройки ({n}) в собственном стиле Litescape',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',

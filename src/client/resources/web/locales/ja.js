@@ -299,6 +299,7 @@ export default {
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape はブラウザの言語で起動します。変更するとページが再読み込みされます。',
   'Litescape version': 'Litescape のバージョン',
+  "Litescape's own look": 'Litescape独自の見た目',
   Live: 'リアルタイム',
   'Load in Litematica': 'Litematica に読み込む',
   'Loaded chunks': '読み込み済みチャンク',
@@ -685,6 +686,8 @@ export default {
     '開いている建築がすべて配置されたとき。バックグラウンドでは、Litescape は 約 30 秒ごとに進捗を確認します。',
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建築が使うブロックテクスチャ（{n}個）。表示中のリソースパックのもので、Minecraftまたはパックのゲームテクスチャです。',
+  "The build's block textures ({n}), in Litescape's own look":
+    '建築が使うブロックテクスチャ（{n}個）。Litescape独自の見た目です。',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
