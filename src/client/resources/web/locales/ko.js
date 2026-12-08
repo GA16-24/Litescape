@@ -213,6 +213,7 @@ export default {
   'Extra {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 초과',
   Faded: '흐리게',
   'Farm test': '농장 테스트',
+  'Files open on this device and are never uploaded.': '파일은 이 기기에서 열리며 업로드되지 않습니다.',
   'Filter {n} files': { other: '파일 {n}개 필터' },
   'Filter {n} materials': { other: '재료 {n}개 필터' },
   'Find it in game where it was shared.': '게임에서 공유된 위치에 있습니다.',
@@ -300,6 +301,11 @@ export default {
   Light: '밝게',
   'Light them, cover them or dig them out.': '밝히거나 덮거나 파내세요.',
   "Litescape can't save there. Choose another folder.": '그곳에는 저장할 수 없어요. 다른 폴더를 고르세요.',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    'Litescape가 모르는 블록이라 단순한 정육면체로 표시됩니다.',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape는 Litematica(.litematic), WorldEdit(.schem), 구조물(.nbt) 설계도를 엽니다.',
+  'Litescape shows one layer of this build instead.': '대신 이 건축물의 한 레이어만 표시합니다.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape는 브라우저 언어로 시작합니다. 변경하면 페이지를 다시 불러옵니다.',
   'Litescape version': 'Litescape 버전',
@@ -378,6 +384,7 @@ export default {
   Noon: '정오',
   'Not available in an exported page': '내보낸 페이지에서는 쓸 수 없습니다',
   'Not available in the browser': '브라우저에서 사용할 수 없음',
+  'Not available without Minecraft': 'Minecraft 없이는 쓸 수 없습니다',
   'Not built or not loaded': '안 지었거나 로드 안 됨',
   'Not built yet': '아직 안 지음',
   'Not connected to your computer': '컴퓨터에 연결되지 않음',
@@ -432,6 +439,7 @@ export default {
   'Only you can see it so far.': '아직은 나만 볼 수 있어요.',
   'Only {name}': '{name}만',
   'Open Shaders': '셰이더 열기',
+  'Open a schematic': '설계도 열기',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     '싱글플레이 월드를 열거나 서버에 접속하세요. 들어가는 즉시 선택 영역과 배치가 여기에 표시돼요.',
   'Open file…': '파일 열기…',
@@ -470,6 +478,8 @@ export default {
     '휴대폰 접근은 로컬 네트워크에서 암호화되지 않은 HTTP를 사용합니다. 카페나 학교 같은 공유 Wi-Fi에서 트래픽을 엿볼 수 있는 사람은 연결 코드를 읽고 휴대폰이 보는 내용을 볼 수 있습니다. 집 Wi-Fi처럼 믿을 수 있는 네트워크에서만 켜세요.',
   'Phone and tablet access': '휴대폰 및 태블릿 접근',
   'Phone or tablet': '휴대폰 또는 태블릿',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    '.litematic, .schem, .nbt 파일을 고르거나 여기에 끌어다 놓으세요. 파일은 이 기기에서 열리며 업로드되지 않습니다.',
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '아래에서 팩을 고르세요. Iris와 같은 팩을 이 페이지에서 바로 실행해요.',
   'Pick a shader pack': '셰이더 팩을 고르세요',
@@ -512,6 +522,7 @@ export default {
   'Read from the server': '서버에서 읽음',
   'Reading blocks from the server…': '서버에서 블록 읽는 중…',
   'Reading loaded chunks…': '로드된 청크 읽는 중…',
+  'Reading the file…': '파일 읽는 중…',
   'Reading your placement…': '내 배치 읽는 중…',
   'Ready to activate: all {n} redstone and container blocks are right.':
     '가동 준비 완료: 레드스톤·보관함 블록 {n}개가 모두 올바릅니다.',
@@ -716,6 +727,8 @@ export default {
     'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    '열 수 있는 가장 큰 건축물은 공기를 포함해 16,777,216블록입니다(예: 256×256×256).',
   "The marks don't show while a shader pack is on.": '셰이더 팩이 켜져 있는 동안에는 표시가 보이지 않습니다.',
   'The owner of a schematic you accepted updates its copy.': '수락한 설계도의 주인이 사본을 업데이트할 때.',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -752,10 +765,14 @@ export default {
   "This browser can't show notifications.": '이 브라우저는 알림을 표시할 수 없어요.',
   'This browser no longer has {name}': '이 브라우저에 {name} 파일이 더 이상 없습니다',
   'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    '이 건축물은 이 기기에서 한 번에 보여주기에 블록이 너무 많습니다. 더 작은 부분이나 Litescape 앱으로 시도해 보세요.',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '이 농장은 틱마다 {ms} ms를 더합니다. 한 틱에 허용되는 50 ms의 {pct}%입니다.',
   'This file changed since you opened it': '파일을 연 뒤에 내용이 바뀌었습니다',
+  "This file couldn't be read. It may be too large for this device.":
+    '이 파일을 읽을 수 없습니다. 이 기기에는 너무 큰 파일일 수 있습니다.',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -790,6 +807,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     '너무 커서 보낼 수 없습니다. 건축물의 더 작은 부분을 내보내세요.',
   'Too large: {n} blocks, the limit is {max}': '너무 커요: 블록 {n}개, 한도는 {max}개',
+  'Too many blocks to show at once': '한 번에 표시하기에는 블록이 너무 많습니다',
   'Too many changes to outline one by one.': '변경이 너무 많아 하나씩 표시할 수 없습니다.',
   Top: '위',
   'Torches, doors and other attached blocks': '횃불, 문 등 다른 블록에 붙이는 블록',
@@ -934,6 +952,7 @@ export default {
   '{n} shulkers': { other: '셜커 상자 {n}개' },
   '{n} stacks': { other: '{n}세트' },
   '{n} to fix': '고칠 것 {n}',
+  '{n} unknown blocks': { other: '알 수 없는 블록 {n}개' },
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '모든 서버에서 보기 {n}개가 사이드바에서 숨겨져 있습니다.',
   },

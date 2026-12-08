@@ -608,6 +608,11 @@ createServer(async (req, res) => {
       );
       return send(200, png, 'image/png');
     }
+    // The viewer with nothing behind it, for the visitor's own schematic files (files.js).
+    if (url.pathname === '/files') {
+      const html = await readFile(join(root, 'index.html'), 'utf8');
+      return send(200, html.replace('<head>', '<head><meta name="litescape-files" content="">'), 'text/html');
+    }
     const file = join(root, normalize(url.pathname === '/' ? '/index.html' : url.pathname));
     send(200, await readFile(file), types[extname(file)] || 'application/octet-stream');
   } catch (e) {

@@ -1,0 +1,81 @@
+// A page with no game, app or server behind it, which its host marks with <meta name="litescape-files">: the visitor opens
+// schematic files of their own, which never leave their device. It answers app.js in the mod's place, as the desktop
+// app's Farm Test window does.
+
+import { t } from './i18n.js';
+import { SCHEMATIC } from './schematic.js';
+
+// app.js sets these: opened(id) when a file is picked or dropped, and refused(why) when it isn't a schematic.
+export const hooks = { opened: () => {}, refused: () => {} };
+
+const files = new Map();
+
+/** Lists the schematics among `list` (a FileList), and returns the first one's id. */
+function add(list) {
+  const found = [...list].filter((f) => SCHEMATIC.test(f.name));
+  let first;
+  for (const f of found) {
+    // The same for the same file next time, so the notes and ticks kept in this browser find it again.
+    const id = `${f.name}:${f.size}:${f.lastModified}`;
+    first ??= id;
+    const name = f.name.replace(/\.litematic$/i, '');
+    files.set(id, { id, name, modified: f.lastModified, source: f });
+  }
+  if (list.length && !found.length)
+    hooks.refused(t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'));
+  return first;
+}
+
+// No `accept`: phones don't know these extensions, and would grey out every file.
+const input = document.createElement('input');
+input.type = 'file';
+input.multiple = true;
+input.onchange = () => {
+  const id = add(input.files);
+  input.value = ''; // so picking the same file again is a change
+  if (id) hooks.opened(id);
+};
+
+function read(file) {
+  const worker = new Worker(new URL('./fileworker.js', import.meta.url), { type: 'module' });
+  return new Promise((done, fail) => {
+    worker.onmessage = ({ data: { error, view } }) => {
+      if (error) return fail(new Error(t(error)));
+      done({ ...view, modified: file.modified });
+    };
+    worker.onerror = () => fail(new Error(t("This file couldn't be read. It may be too large for this device.")));
+    worker.postMessage({ id: file.id, source: file.source });
+  }).finally(() => worker.terminate());
+}
+
+/** What app.js asks the mod for, as far as a page without one has it. */
+export async function api(path) {
+  const url = new URL(path, 'http://x/');
+  const file = files.get(url.searchParams.get('id'));
+  if (url.pathname === '/api/state')
+    return { app: true, look: 'open', inWorld: false, servers: [], files: [...files.values()] };
+  if (url.pathname === '/api/view' && file) return read(file);
+  if (url.pathname === '/api/app/open') {
+    input.click();
+    return {}; // hooks.opened has the file once it's picked
+  }
+  throw new Error(t('Not available without Minecraft'));
+}
+
+const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+const mark = (on) => document.documentElement.classList.toggle('dropping', on);
+addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); // or the browser opens the file itself, in place of the page
+  mark(true);
+});
+addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) mark(false); // out of the window
+});
+addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  mark(false);
+  const id = add([...e.dataTransfer.files].filter((f) => !/\.(jar|zip)$/i.test(f.name)));
+  if (id) hooks.opened(id);
+});

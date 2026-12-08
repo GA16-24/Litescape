@@ -9,6 +9,7 @@ export const hashOf = (desc) => `#/${desc.type}${desc.id ? `/${encodeURIComponen
  */
 export function showHash(hash, picked, { location, history } = globalThis) {
   if (location.hash === hash) return;
-  if (picked && location.hash) history.pushState(null, '', hash);
-  else history.replaceState(null, '', hash);
+  const url = location.pathname + location.search + hash; // the hash alone would go by the page's <base>, if it has one
+  if (picked && location.hash) history.pushState(null, '', url);
+  else history.replaceState(null, '', url);
 }

@@ -35,6 +35,7 @@ const EN = {
   'You and {n} players': { one: 'You and {n} player', other: 'You and {n} players' },
   '{owner} and {n} others': { one: '{owner} and {n} other', other: '{owner} and {n} others' },
   '{owner}, you and {n} others': { one: '{owner}, you and {n} other', other: '{owner}, you and {n} others' },
+  '{n} unknown blocks': { one: '{n} unknown block', other: '{n} unknown blocks' },
   '{n} blocks': { one: '{n} block', other: '{n} blocks' },
   '{n} shulkers': { one: '{n} shulker', other: '{n} shulkers' },
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },

@@ -216,6 +216,8 @@ export default {
   'Extra {n} {item} in slot {slot}': 'Sobram {n} {item} no espaço {slot}',
   Faded: 'Esmaecidos',
   'Farm test': 'Teste de farm',
+  'Files open on this device and are never uploaded.':
+    'Os arquivos são abertos neste dispositivo e nunca são enviados.',
   'Filter {n} files': { one: 'Filtrar {n} arquivo', other: 'Filtrar {n} arquivos' },
   'Filter {n} materials': { one: 'Filtrar {n} material', other: 'Filtrar {n} materiais' },
   'Find it in game where it was shared.': 'Ela está no jogo onde foi compartilhada.',
@@ -307,6 +309,11 @@ export default {
   Light: 'Claro',
   'Light them, cover them or dig them out.': 'Ilumine, cubra ou remova esses blocos.',
   "Litescape can't save there. Choose another folder.": 'O Litescape não consegue salvar aí. Escolha outra pasta.',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    'O Litescape não conhece estes blocos, então eles aparecem como cubos lisos.',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'O Litescape abre esquemáticos do Litematica (.litematic), do WorldEdit (.schem) e estruturas (.nbt).',
+  'Litescape shows one layer of this build instead.': 'O Litescape mostra uma camada desta construção no lugar.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'O Litescape começa no idioma do seu navegador. Mudar recarrega a página.',
   'Litescape version': 'Versão do Litescape',
@@ -385,6 +392,7 @@ export default {
   Noon: 'Meio-dia',
   'Not available in an exported page': 'Indisponível em uma página exportada',
   'Not available in the browser': 'Indisponível no navegador',
+  'Not available without Minecraft': 'Não disponível sem o Minecraft',
   'Not built or not loaded': 'Não construído ou não carregado',
   'Not built yet': 'Ainda não construído',
   'Not connected to your computer': 'Não conectado ao seu computador',
@@ -441,6 +449,7 @@ export default {
   'Only you can see it so far.': 'Por enquanto, só você pode ver.',
   'Only {name}': 'Só {name}',
   'Open Shaders': 'Abrir Shaders',
+  'Open a schematic': 'Abrir um esquemático',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     'Abra um mundo de Um jogador ou entre em um servidor. Sua seleção e seus posicionamentos aparecem aqui assim que você entrar.',
   'Open file…': 'Abrir arquivo…',
@@ -479,6 +488,8 @@ export default {
     'O acesso pelo celular usa HTTP sem criptografia na sua rede local. Qualquer pessoa na mesma rede que consiga ver o tráfego, como no Wi-Fi de um café, de uma escola ou outro Wi-Fi compartilhado, poderia ler o código de pareamento e ver o que o celular vê. Ligue só em uma rede em que você confia, como o Wi-Fi da sua casa.',
   'Phone and tablet access': 'Acesso por celular e tablet',
   'Phone or tablet': 'Celular ou tablet',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    'Escolha um arquivo .litematic, .schem ou .nbt, ou solte um aqui. Os arquivos são abertos neste dispositivo e nunca são enviados.',
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     'Escolha um pacote abaixo. Ele roda aqui mesmo na página, com os mesmos pacotes do Iris.',
   'Pick a shader pack': 'Escolha um pacote de shaders',
@@ -521,6 +532,7 @@ export default {
   'Read from the server': 'Lido do servidor',
   'Reading blocks from the server…': 'Lendo blocos do servidor…',
   'Reading loaded chunks…': 'Lendo chunks carregados…',
+  'Reading the file…': 'Lendo o arquivo…',
   'Reading your placement…': 'Lendo seu posicionamento…',
   'Ready to activate: all {n} redstone and container blocks are right.':
     'Pronto para ligar: todos os {n} blocos de redstone e contêineres estão certos.',
@@ -729,6 +741,8 @@ export default {
     'Os nomes dos blocos e itens no jogo, em todos os idiomas do Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'O driver gráfico reiniciou a visualização de shaders. Recarregue a página para usar shaders de novo.',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    'A maior construção que abre tem 16.777.216 blocos contando o ar, por exemplo 256×256×256.',
   "The marks don't show while a shader pack is on.":
     'As marcas não aparecem enquanto um pacote de shaders estiver ativo.',
   'The owner of a schematic you accepted updates its copy.':
@@ -771,10 +785,14 @@ export default {
   'This browser no longer has {name}': 'Este navegador não tem mais {name}',
   'This build is different from the copy you opened before.':
     'Esta construção está diferente da cópia que você abriu antes.',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    'Esta construção mostra blocos demais de uma vez para este dispositivo. Tente uma parte menor ou o aplicativo Litescape.',
   "This computer isn't on a local network": 'Este computador não está em uma rede local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Esta farm adiciona {ms} ms a cada tick, {pct}% dos 50 ms que um tick pode levar.',
   'This file changed since you opened it': 'O arquivo mudou desde que você o abriu',
+  "This file couldn't be read. It may be too large for this device.":
+    'Não foi possível ler este arquivo. Talvez ele seja grande demais para este dispositivo.',
   "This file is damaged, or it isn't a schematic": 'Este arquivo está danificado ou não é um esquemático',
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -810,6 +828,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     'Grande demais para enviar. Exporte uma parte menor da construção.',
   'Too large: {n} blocks, the limit is {max}': 'Grande demais: {n} blocos, o limite é {max}',
+  'Too many blocks to show at once': 'Blocos demais de uma vez',
   'Too many changes to outline one by one.': 'Alterações demais para contornar uma a uma.',
   Top: 'Cima',
   'Torches, doors and other attached blocks': 'Tochas, portas e outros blocos presos',
@@ -957,6 +976,7 @@ export default {
   '{n} shulkers': { one: '{n} caixa de shulker', other: '{n} caixas de shulker' },
   '{n} stacks': { one: '{n} pack', other: '{n} packs' },
   '{n} to fix': '{n} para corrigir',
+  '{n} unknown blocks': { one: '{n} bloco desconhecido', other: '{n} blocos desconhecidos' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} visualização está oculta na barra lateral, em todos os seus servidores.',
     other: '{n} visualizações estão ocultas na barra lateral, em todos os seus servidores.',
