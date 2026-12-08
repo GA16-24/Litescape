@@ -124,6 +124,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			ProcessHandle.current().parent().ifPresent(p -> System.setProperty("litweb.appPid", String.valueOf(p.pid())));
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
+				// A dead player gets no more block changes, and this one can spawn in the cottage's wall (before 26.1) or fall too far in Builders.
+				sp.getServer().runCommand("gamemode creative @a");
 				// Grass under the lamp and the observer would turn to dirt at a random moment and change the placement counts.
 				//? if >=1.21.11 {
 				sp.getServer().runCommand("gamerule random_tick_speed 0");
