@@ -1,4 +1,4 @@
-// Litescape's own block shapes: how a block looks, worked out from its name and state, with nothing taken from the game.
+// Litescape's own block shapes: how a block looks, worked out from its name and state, without the game's files.
 // docs/block-shapes.md says how they were made and describes the block table they come in.
 
 import { BUILDING } from './building.js';
@@ -8,6 +8,7 @@ import { WATER } from './palette.js';
 import { PLANTS } from './plants.js';
 import { pack } from './quads.js';
 import { REDSTONE } from './redstone.js';
+import { SPECIAL } from './special.js';
 
 /** "age=0-3 lit facing=north|south" as [['age', ['0', …]], …], sorted by name; the first value is the default. */
 function properties(text) {
@@ -23,7 +24,7 @@ function properties(text) {
 }
 
 const BLOCKS = new Map();
-for (const [names, props, draw, known = {}] of [...BUILDING, ...PLANTS, ...REDSTONE, ...DECOR])
+for (const [names, props, draw, known = {}] of [...BUILDING, ...PLANTS, ...REDSTONE, ...DECOR, ...SPECIAL])
   for (const id of typeof names === 'string' ? names.split(/\s+/) : names) {
     if (BLOCKS.has(id)) throw new Error(`Two shapes for ${id}`);
     BLOCKS.set(id, { props: properties(props), draw, known });
@@ -76,6 +77,7 @@ function entry(id, p, textures) {
   out.spawnIn = through && !fluid && !facts.keepsClear(id);
   out.open = through && !fluid;
   out.collides = !through;
+  Object.assign(out, known.extra?.(id, p));
   if (fluid) {
     const [k, eighths] = fluid;
     const water = k === 'water';

@@ -62,6 +62,26 @@ export const dust = (power) => (power === 0 ? 0x520505 : mix(0x780808, 0xff3214,
 /** A melon or pumpkin stem, from a green sprout to a ripe yellow one. */
 export const stem = (age) => mix(0x2fc02c, 0xdcc228, age / 7);
 
+/** Banners' colors, the same as the patterns on them have (desktop/blockentities.js, the mod's Lit.java). */
+export const DYES = {
+  white: 0xf9fffe,
+  orange: 0xf9801d,
+  magenta: 0xc74ebd,
+  light_blue: 0x3ab3da,
+  yellow: 0xfed83d,
+  lime: 0x80c71f,
+  pink: 0xf38baa,
+  gray: 0x474f52,
+  light_gray: 0x9d9d97,
+  cyan: 0x169c9c,
+  purple: 0x8932b8,
+  blue: 0x3c44aa,
+  brown: 0x835432,
+  green: 0x5e7c16,
+  red: 0xb02e26,
+  black: 0x1d1d21,
+};
+
 const MATERIALS = {
   petrified_oak: 'oak_planks',
   quartz: { side: 'quartz_block_side', end: 'quartz_block_top' },
