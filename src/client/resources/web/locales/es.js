@@ -495,6 +495,8 @@ export default {
   'QR code for pairing a phone': 'Código QR para emparejar un móvil',
   Rain: 'Lluvia',
   'Rates per hour, build order, how to turn it on': 'Tasas por hora, orden de construcción, cómo encenderla',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    '¿Prefieres enviar un enlace? Lo estamos pensando, pero todavía no existe. <a href="{url}" target="_blank" rel="noreferrer">Dinos en nuestra web si lo usarías</a>.',
   'Raw materials': 'Materias primas',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     'Las materias primas usan las recetas del servidor en el que juegas. Abre esta construcción en un mundo de un jugador o en un servidor con Litescape.',

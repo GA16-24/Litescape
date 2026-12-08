@@ -475,6 +475,8 @@ export default {
   'QR code for pairing a phone': '用于配对手机的二维码',
   Rain: '雨天',
   'Rates per hour, build order, how to turn it on': '每小时产量、建造顺序、启动步骤',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    '想直接发链接？我们在考虑，但现在还没有这个功能。<a href="{url}" target="_blank" rel="noreferrer">如果你会用，到我们的网站告诉我们</a>。',
   'Raw materials': '原材料',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '原材料使用你所在服务器的配方。请在单人世界或运行 Litescape 的服务器中打开此建筑。',

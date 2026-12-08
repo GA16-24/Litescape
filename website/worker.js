@@ -1,6 +1,7 @@
 // The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures the way
 // web-dev/serve.mjs does it.
 // Stateless: progress loops on the clock, and edits made in the demo (access, notes, substitutes, shares) aren't kept.
+import { count } from './count.js';
 import state from './fixtures/state.json';
 import statusPlacement from './fixtures/status-placement.json';
 import statusShared from './fixtures/status-shared.json';
@@ -147,6 +148,7 @@ export default {
     const url = new URL(req.url);
     // The viewer asks for tex/<ns>/<path> without the extension, as the mod's own server answers it.
     if (url.pathname.startsWith('/demo/tex/')) return env.ASSETS.fetch(new URL(`${url.pathname}.png`, url));
+    if (url.pathname.startsWith('/api/links/')) return count(req, env);
     if (!url.pathname.startsWith('/demo/api/')) return env.ASSETS.fetch(req);
     const path = url.pathname.slice('/demo/api/'.length);
     if (path.startsWith('shaders'))

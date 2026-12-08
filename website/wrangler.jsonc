@@ -2,5 +2,13 @@
   // Cloudflare Pages project, served at https://litescapemc.pages.dev. Deployed by .github/workflows/website.yml.
   "name": "litescapemc",
   "compatibility_date": "2026-11-23",
-  "pages_build_output_dir": "./public"
+  "pages_build_output_dir": "./public",
+  // The two totals from /links: CREATE TABLE counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL)
+  "d1_databases": [
+    {
+      "binding": "LINKS",
+      "database_name": "litescape-links",
+      "database_id": "53413ff0-c308-4a81-9723-8b6464844903"
+    }
+  ]
 }
