@@ -486,6 +486,8 @@ export default {
   'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
   Rain: '비',
   'Rates per hour, build order, how to turn it on': '시간당 효율, 건설 순서, 작동 방법',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    '링크로 보내고 싶으신가요? 생각 중이지만 아직 없는 기능입니다. <a href="{url}" target="_blank" rel="noreferrer">쓰고 싶다면 저희 웹사이트에서 알려 주세요</a>.',
   'Raw materials': '원재료',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '원재료는 플레이 중인 서버의 레시피를 사용합니다. 싱글플레이 월드나 Litescape를 실행하는 서버에서 이 건축물을 여세요.',

@@ -490,6 +490,8 @@ export default {
   'QR code for pairing a phone': 'スマホをペアリングするための QR コード',
   Rain: '雨',
   'Rates per hour, build order, how to turn it on': '1時間あたりの効率、建築の順番、起動の手順',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'リンクで送りたいですか？検討中ですが、まだない機能です。<a href="{url}" target="_blank" rel="noreferrer">使いたい方は、私たちのWebサイトで教えてください</a>。',
   'Raw materials': '原材料',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     '原材料はプレイ中のサーバーのレシピを使います。シングルプレイのワールドか、Litescape を導入したサーバーでこの建築を開いてください。',

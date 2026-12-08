@@ -495,6 +495,8 @@ export default {
   Rain: 'Pluie',
   'Rates per hour, build order, how to turn it on':
     'Rendement par heure, ordre de construction, comment la mettre en marche',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'Vous préférez envoyer un lien ? Nous y réfléchissons, mais ça n’existe pas encore. <a href="{url}" target="_blank" rel="noreferrer">Dites-nous sur notre site web si vous l’utiliseriez</a>.',
   'Raw materials': 'Matières premières',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     'Les matières premières utilisent les recettes du serveur où vous jouez. Ouvrez cette construction dans un monde solo ou sur un serveur qui utilise Litescape.',

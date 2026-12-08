@@ -505,6 +505,8 @@ export default {
   'QR code for pairing a phone': 'QR-код для подключения телефона',
   Rain: 'Дождь',
   'Rates per hour, build order, how to turn it on': 'Выход в час, порядок постройки, как запустить',
+  'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.':
+    'Хотите отправить ссылку? Мы об этом думаем, но пока такого нет. <a href="{url}" target="_blank" rel="noreferrer">Отметьте на нашем сайте, если стали бы пользоваться</a>.',
   'Raw materials': 'Сырьё',
   'Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.':
     'Сырьё считается по рецептам сервера, на котором вы играете. Откройте эту постройку в одиночном мире или на сервере с Litescape.',
