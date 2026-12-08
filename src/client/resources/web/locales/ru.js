@@ -309,6 +309,8 @@ export default {
   'Levers and buttons to use': 'Рычаги и кнопки для запуска',
   Light: 'Светлая',
   'Light them, cover them or dig them out.': 'Осветите их, накройте или выкопайте.',
+  "Litescape can't save there. Choose another folder.":
+    'Litescape не может сохранить файл туда. Выберите другую папку.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape запускается на языке браузера. После смены языка страница перезагрузится.',
   'Litescape version': 'Версия Litescape',
@@ -708,6 +710,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'Файл перемещён или удалён. Выберите другой на боковой панели.',
   'The file you opened is unchanged.': 'Открытый файл не изменился.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Названия блоков и предметов из игры на всех языках Litescape',

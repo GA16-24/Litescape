@@ -295,6 +295,7 @@ export default {
   'Levers and buttons to use': '使うレバーとボタン',
   Light: 'ライト',
   'Light them, cover them or dig them out.': '明かりを置くか、覆うか、掘り取ってください。',
+  "Litescape can't save there. Choose another folder.": 'そこには保存できません。別のフォルダーを選んでください。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape はブラウザの言語で起動します。変更するとページが再読み込みされます。',
   'Litescape version': 'Litescape のバージョン',
@@ -687,6 +688,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'ファイルが移動または削除されました。サイドバーから別のものを選んでください。',
   'The file you opened is unchanged.': '開いたファイルは変更されていません。',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',

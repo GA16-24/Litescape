@@ -288,6 +288,7 @@ export default {
   'Levers and buttons to use': '要使用的拉桿和按鈕',
   Light: '淺色',
   'Light them, cover them or dig them out.': '點亮、覆蓋或挖掉它們。',
+  "Litescape can't save there. Choose another folder.": 'Litescape 無法儲存到該位置。請選擇其他資料夾。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape 預設使用瀏覽器的語言。變更後頁面會重新載入。',
   'Litescape version': 'Litescape 版本',
@@ -666,6 +667,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',
   'The farm test stopped: {error}': '農場測試已停止：{error}',
+  'The file was moved or deleted. Pick another one from the sidebar.': '此檔案已被移動或刪除。請從側邊欄選擇其他檔案。',
   'The file you opened is unchanged.': '你開啟的檔案沒有變動。',
   "The game's names for its blocks and items, in all of Litescape's languages":
     '遊戲中的方塊和物品名稱，包含 Litescape 支援的所有語言',
