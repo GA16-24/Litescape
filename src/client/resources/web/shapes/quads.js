@@ -60,7 +60,48 @@ export function box(at, skin, look) {
 
 export const cube = (skin, look) => box([0, 0, 0, 16, 16, 16], skin, look);
 
+/** A flat picture between two upright edges, x0,z0 to x1,z1, seen from both sides. */
+export function sheet([x0, z0, x1, z1], [y0, y1], t, uv = [0, 16 - y1, 16, 16 - y0], look = undefined) {
+  const v = (a, b) => [
+    [a[0], y1, a[1], a[2], uv[1]],
+    [a[0], y0, a[1], a[2], uv[3]],
+    [b[0], y0, b[1], b[2], uv[3]],
+    [b[0], y1, b[1], b[2], uv[1]],
+  ];
+  const a = [x0, z0, uv[0]],
+    b = [x1, z1, uv[2]];
+  const back = [x0, z0, uv[2]],
+    rest = [x1, z1, uv[0]];
+  return [
+    { t, v: v(a, b), ...look },
+    { t, v: v(rest, back), ...look },
+  ];
+}
+
+/** A flat picture lying at height y, seen from above and below. */
+export const mat = (y, t, look, at = [0, 0, 16, 16]) =>
+  box([at[0], y, at[1], at[2], y, at[3]], { u: t, d: [t, [at[0], at[3], at[2], at[1]]] }, look);
+
+/** The same shape seen from inside, for blocks with holes in their sides. */
+export const inside = (quads) => quads.map((q) => ({ ...q, v: [...q.v].reverse() }));
+
 const each = (quads, move) => quads.map((q) => ({ ...q, v: q.v.map(([x, y, z, u, v]) => [...move(x, y, z), u, v]) }));
+
+export const shift = (quads, dx, dy, dz) => each(quads, (x, y, z) => [x + dx, y + dy, z + dz]);
+
+/** Turns a shape about a line through `at`, in degrees, counterclockwise seen from the axis's positive end. */
+export function spin(quads, axis, degrees, at = [8, 8, 8]) {
+  const a = (degrees * Math.PI) / 180;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const i = 'xyz'.indexOf(axis);
+  const [j, k] = [(i + 1) % 3, (i + 2) % 3];
+  return each(quads, (...p) => {
+    const [pj, pk] = [p[j] - at[j], p[k] - at[k]];
+    p[j] = at[j] + pj * c - pk * s;
+    p[k] = at[k] + pj * s + pk * c;
+    return p;
+  });
+}
 
 const QUARTERS = { north: 0, east: 1, south: 2, west: 3 };
 
@@ -76,10 +117,15 @@ export function turn(quads, facing) {
 
 /** A shape made pointing up, laid down to point north. */
 export const lay = (quads) => each(quads, (x, y, z) => [x, z, 16 - y]);
+/** A shape made facing north, stood up to face up. */
+export const raise = (quads) => each(quads, (x, y, z) => [x, 16 - z, y]);
 
 /** A shape made pointing up, pointed along one of the six directions. */
 export const point = (quads, facing) =>
   facing === 'up' ? quads : facing === 'down' ? lay(lay(quads)) : turn(lay(quads), facing);
+/** A shape made facing north, faced along one of the six directions. */
+export const aim = (quads, facing) =>
+  facing === 'up' ? raise(quads) : facing === 'down' ? lay(quads) : turn(quads, facing);
 /** A shape made upright, along an axis. */
 export const along = (quads, axis) => (axis === 'y' ? quads : axis === 'z' ? lay(quads) : turn(lay(quads), 'east'));
 
@@ -95,12 +141,13 @@ const round = (n) => Math.round(n * 10000) / 10000 + 0;
 
 /**
  * A quad as the viewer takes it: [texture, cull, tint, layer, shade, then x, y, z, u, v for each corner]. It's hidden by a
- * solid block next to it (cull) when it lies on the block's edge.
+ * solid block next to it (cull) when it lies on the block's edge. One looking in from there is moved in, or they'd flicker.
  */
 export function pack(q, texture, layer) {
   const f = facing(q.v);
   const axis = STEP[f].findIndex(Boolean);
   const edge = STEP[f][axis] > 0 ? 16 : 0;
-  const cull = q.v.every((p) => Math.abs(p[axis] - edge) < 1e-4) ? f : -1;
-  return [texture, cull, q.tint ?? -1, layer, q.flat ? 1 : f, ...q.v.flat().map((n) => round(n / 16))];
+  const at = (n) => q.v.every((p) => Math.abs(p[axis] - n) < 1e-4);
+  const v = at(16 - edge) ? q.v.map((p) => p.with(axis, p[axis] + STEP[f][axis] / 10)) : q.v;
+  return [texture, at(edge) ? f : -1, q.tint ?? -1, layer, q.flat ? 1 : f, ...v.flat().map((n) => round(n / 16))];
 }
