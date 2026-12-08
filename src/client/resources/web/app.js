@@ -6019,6 +6019,7 @@ function setTab(t) {
 function selectPack(id) {
   if (!iris) return;
   const changed = id !== SH.settings.pack;
+  if (changed) SH.schema = []; // the last pack's settings, until this one's are here
   SH.settings.pack = id;
   SH.settings.enabled = true;
   SH.screen = [];
@@ -6309,7 +6310,7 @@ function renderShaders() {
     </section>`;
   }
 
-  if (st.pack && SH.status !== 'error' && SH.schema.length) {
+  if (st.pack && SH.schema.length) {
     const modified = SH.schema.filter((o) => SH.values[o.n] !== o.d).length;
     const profs = profiles();
     const cur = profs.length ? currentProfile() : null;
