@@ -37,8 +37,22 @@
         "to": "src/client/resources/web/schematic.js"
       },
       {
+        "from": "../src/client/resources/web/shapes",
+        "to": "src/client/resources/web/shapes"
+      },
+      {
         "from": "../src/client/resources/web/translate.js",
         "to": "src/client/resources/web/translate.js"
+      },
+      {
+        "from": "../open-look",
+        "to": "open-look",
+        "filter": [
+          "*.mjs",
+          "!*.test.mjs",
+          "!build.mjs",
+          "!check.mjs"
+        ]
       },
       {
         "from": "../build/libs",

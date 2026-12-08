@@ -89,7 +89,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       };
     return listed.files;
   };
-  const table = () => mod && blockTable(blocksDir(mcBase(mod.mc)));
+  /** How blocks look in the game, or null while it hasn't saved that, or not whole. The window shows the open look then. */
+  const table = () => {
+    try {
+      return mod && blockTable(blocksDir(mcBase(mod.mc)));
+    } catch {
+      return null;
+    }
+  };
+  const openLook = () => import('./openlook.js');
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
   let farmWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
@@ -183,9 +191,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     // Read again: the listing is cached, and the page's palette indices only fit the version it opened.
     const { gz, modified } = readSchematicFile(file.path);
     if (String(modified) !== q.get('modified')) return json({ error: 'This file changed since you opened it' }, 409);
-    const known = table();
+    const known = table() ?? (await openLook()).openBlocks();
     // A table from before block entity types were saved would drop every swapped block's items and text.
-    if (!Object.values(known?.states ?? {}).some((e) => e.be))
+    if (!Object.values(known.states).some((e) => e.be))
       return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
     const states = replacements(parse(gz), known, (await req.json().catch(() => null))?.states);
     if (!states) return json({ error: 'Unknown block in a swap' }, 400);
@@ -224,6 +232,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/state':
         return json({
           app: true,
+          look: table() ? undefined : 'open',
           inWorld: false,
           version: mod?.version,
           servers: [],
@@ -232,17 +241,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const t = table();
-        if (!t) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
         const s = readSchematic(file.path);
+        const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
         return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified, palettes });
       }
       case '/api/blocks':
       case '/api/block': {
-        const t = table();
-        if (!t) return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
+        const t = table() ?? (await openLook()).openBlocks();
         if (url.pathname === '/api/blocks') return json(blocksOf(t));
         const b = blockOf(t, q.get('n') ?? '');
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
@@ -275,16 +282,17 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
-  function file(url) {
+  async function file(url) {
     const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
     if (rel.includes('..')) return new Response('Not found', { status: 404 });
     if (rel.startsWith('/tex/')) {
-      const t = table();
-      if (!t) return new Response('Not found', { status: 404 });
       try {
-        return new Response(fs.readFileSync(path.join(t.dir, 'tex', `${rel.slice(5)}.png`)), {
-          headers: { 'Content-Type': 'image/png' },
-        });
+        // The page asks for the open look's textures with .png (assets.js).
+        const [, open] = /^\/tex\/minecraft\/(.+)\.png$/.exec(rel) ?? [];
+        const png = open
+          ? (await openLook()).drawPng(open)
+          : fs.readFileSync(path.join(table().dir, 'tex', `${rel.slice(5)}.png`));
+        return new Response(png, { headers: { 'Content-Type': 'image/png' } });
       } catch {
         return new Response('Not found', { status: 404 });
       }
@@ -300,7 +308,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const url = new URL(req.url);
     if (url.host !== 'viewer') return new Response('Not found', { status: 404 });
     try {
-      return url.pathname.startsWith('/api/') ? await api(req, url) : file(url);
+      return url.pathname.startsWith('/api/') ? await api(req, url) : await file(url);
     } catch (e) {
       return json({ error: unreadable(e) || e.message }, 500);
     }
@@ -409,8 +417,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   // paths of a real drop only, so no page can name a file the player didn't drop.
   for (const s of [session.defaultSession, session.fromPartition(PARTITION)])
     s.registerPreloadScript({ type: 'frame', filePath: path.join(import.meta.dirname, 'drop.cjs') });
-  ipcMain.on('open-files', (_e, paths) => {
-    if (Array.isArray(paths) && paths.every((p) => typeof p === 'string')) openFiles(paths);
+  ipcMain.on('open-files', (e, paths) => {
+    if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string')) return;
+    // In the open look the viewer takes a game file or resource pack itself, for its textures.
+    const taken = e.sender === farmWin?.webContents && !table();
+    const rest = taken ? paths.filter((p) => !/\.(jar|zip)$/i.test(p)) : paths;
+    if (rest.length) openFiles(rest);
   });
   return { openFarm, openFiles };
 }
