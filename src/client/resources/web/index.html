@@ -123,7 +123,7 @@
           </div>
           <div class="hover-card order-card" id="order-card" role="status" hidden></div>
         </div>
-        <div class="look-note" id="look-note" hidden>Litescape's own look</div>
+        <div class="look-note" id="look-note" hidden></div>
         <div class="hint" id="hint">Drag to orbit · Right-drag to pan · Scroll to zoom</div>
       </section>
     </main>
@@ -223,6 +223,14 @@
           <label class="scheme"><input type="radio" name="scheme" value="dark"><span class="pv-wrap" aria-hidden="true"><span class="pv dark"><i class="pv-side"><b></b><b></b><b></b></i><i class="pv-block"></i><i class="pv-card"><b></b><b></b><b></b></i></span></span>Dark</label>
         </div>
         <p class="set-note">System follows your computer's light or dark mode. The choice is saved in this browser.</p>
+        <h3 data-open-look>Textures</h3>
+        <div class="set-card" data-open-look>
+          <div class="set-row">
+            <div class="set-text"><span id="set-look-now"></span><p>What blocks and items are drawn with.</p></div>
+            <button class="btn" id="set-look" type="button">Change</button>
+          </div>
+        </div>
+        <p class="set-note" data-open-look>Shader packs need the game, so this page has none.</p>
       </section>
       <section data-page="notify" data-no-export hidden>
         <h3>Notify me about</h3>
@@ -281,6 +289,15 @@
       </div>
     </form>
   </dialog>
+
+  <dialog class="confirm look" id="look-dialog" aria-labelledby="look-title">
+    <form method="dialog">
+      <h2 id="look-title">Use my Minecraft textures</h2>
+      <div id="look-body"></div>
+      <div class="btn-row"><button type="submit" class="btn">Close</button></div>
+    </form>
+  </dialog>
+  <input type="file" id="look-file" accept=".jar,.zip" hidden>
 
   <dialog class="confirm export" id="export-dialog" aria-labelledby="export-title">
     <form method="dialog">

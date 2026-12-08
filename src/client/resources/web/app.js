@@ -1,7 +1,7 @@
-import { loadImage, skinUrl, textureUrl, useLook } from './assets.js';
-import { shelves } from './atlas.js';
+import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
+import { shelves, slots } from './atlas.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, fileName, MAX_BYTES, SITE, WARN_BYTES } from './export.js';
+import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
@@ -12,6 +12,7 @@ import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
+import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
@@ -407,7 +408,10 @@ function blockEntityQuads(data) {
 
 async function buildAtlas(tex) {
   const imgs = await Promise.all(tex.map((t) => t.img ?? loadImage(t.id))); // img: one painted here (signs.js)
-  const at = shelves(tex);
+  // Without the game (or in a page exported without it), the images can be another size than the view was recorded with.
+  const noGame = !!S.api?.look;
+  const size = noGame ? slots(tex, imgs, Math.min(4096, renderer.capabilities.maxTextureSize)) : tex;
+  const at = shelves(size);
   const c = document.createElement('canvas');
   c.width = at.width;
   c.height = at.height;
@@ -418,21 +422,22 @@ async function buildAtlas(tex) {
   tex.forEach((t, i) => {
     const [x, y] = at.pos[i];
     const img = imgs[i];
-    if (img)
-      g.drawImage(img, 0, 0, t.w, t.h, x, y, t.w, t.h); // first frame of animated strips
-    else {
+    const { w, h } = size[i];
+    const px = img && noGame ? img.width / t.w : 1; // the image's pixels to one of the view's
+    if (img) {
+      g.imageSmoothingEnabled = w < t.w * px;
+      g.drawImage(img, 0, 0, t.w * px, t.h * px, x, y, w, h); // first frame of animated strips
+    } else {
       // A block the open look has no texture for is only unfinished; in the game's look something is wrong.
-      g.fillStyle = openLook() ? '#8a8a8a' : '#f0f';
+      g.fillStyle = noGame ? '#8a8a8a' : '#f0f';
       g.fillRect(x, y, t.w, t.h);
-      g.fillStyle = openLook() ? '#7e7e7e' : '#000';
+      g.fillStyle = noGame ? '#7e7e7e' : '#000';
       g.fillRect(x, y, t.w / 2, t.h / 2);
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
-    rects.set([x / c.width, y / c.height, (x + t.w) / c.width, (y + t.h) / c.height], i * 4);
-    whole.set(
-      [x / c.width, y / c.height, (x + (img?.width ?? t.w)) / c.width, (y + (img?.height ?? t.h)) / c.height],
-      i * 4,
-    );
+    rects.set([x / c.width, y / c.height, (x + w) / c.width, (y + h) / c.height], i * 4);
+    const [fw, fh] = img ? [(img.width * w) / (t.w * px), (img.height * h) / (t.h * px)] : [w, h];
+    whole.set([x / c.width, y / c.height, (x + fw) / c.width, (y + fh) / c.height], i * 4);
   });
   return { canvas: c, rects, whole };
 }
@@ -793,6 +798,8 @@ async function show(desc, data, token, changedView) {
     data.swapped = data.palette.reduce((a, e, i) => a + (e !== original[i] ? count[i] : 0), 0);
   }
   setLoadingText(t('Loading textures…'));
+  await OWN.ready;
+  if (OWN.on) await unpack([...texturesOf(data), 'minecraft:font/ascii']);
   // Textures only block-entity layers (banner patterns, sherds) and recorded looks use, sized from their images.
   // One that doesn't load is left out, so what uses it is skipped rather than drawn as the missing-texture pattern.
   for (const [id, img] of await Promise.all(layerTextures(data).map(async (id) => [id, await loadImage(id)])))
@@ -1374,19 +1381,22 @@ function blocksToPick() {
   return blockList;
 }
 
-/** Redraws the open view from its download with this window's swaps, without downloading it again. */
-async function reswap() {
+/** Redraws the open view from its download with this window's swaps, without downloading it again; false when that failed. */
+async function reswap(failed = t("Couldn't replace the block")) {
   const raw = S.raw,
     desc = S.desc;
-  if (!raw || raw.key !== keyOf(desc)) return;
+  if (!raw || raw.key !== keyOf(desc)) return true;
   S.loadingKey = `${raw.key}:${Date.now()}`;
   const token = S.loadingKey;
   S.iso = -1;
   try {
     await show(desc, { ...raw.data }, token, false);
   } catch (err) {
-    if (S.loadingKey === token) toast(t("Couldn't replace the block"), err.message, { error: true });
+    if (S.loadingKey !== token) return true;
+    toast(failed, err.message, { error: true });
+    return false;
   }
+  return true;
 }
 
 async function swapTo(from, to) {
@@ -1781,6 +1791,8 @@ async function pollState() {
     }
     S.api = a;
     document.documentElement.classList.toggle('no-shaders', noShaders());
+    document.documentElement.classList.toggle('open-look', openLook());
+    if (openLook()) OWN.ready ??= restoreOwn();
     if (useLook(a.look) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
@@ -2630,7 +2642,7 @@ function renderTop() {
     crumbs = `<span class="muted">${group}</span>${name ? `<span class="sep">/</span><strong>${esc(name)}</strong>` : ''}`;
   }
   $('crumbs').innerHTML = crumbs;
-  $('look-note').hidden = !data || !openLook();
+  renderLook();
   renderTitle();
   let chips = '';
   if (data && d) {
@@ -5411,6 +5423,230 @@ const sizeText = (bytes) =>
     maximumFractionDigits: bytes < 1e6 ? 0 : 1,
   }).format(bytes / (bytes < 1e6 ? 1e3 : 1e6));
 
+// "Use my Minecraft textures": the textures in a visitor's own game file or resource pack, over the open look (pack.js).
+const OWN = {
+  name: '', // of the file last picked
+  pack: null, // that file, read
+  on: false, // its textures are showing
+  ready: null, // settles once the file kept from the last visit is read; a view waits for it
+  busy: false,
+  error: '',
+};
+// A phone has no game file to pick.
+const noFile = matchMedia('(pointer: coarse) and (hover: none)');
+const launchers = ['Minecraft Launcher', 'Prism Launcher', 'Modrinth App', 'CurseForge'];
+const isWin = /Win/.test(navigator.platform);
+const jarFolders = isMac
+  ? [
+      '~/Library/Application Support/minecraft/versions',
+      '~/Library/Application Support/PrismLauncher/libraries/com/mojang/minecraft',
+      '~/Library/Application Support/ModrinthApp/meta/versions',
+      '~/Documents/curseforge/minecraft/Install/versions',
+    ]
+  : isWin
+    ? [
+        '%APPDATA%\\.minecraft\\versions',
+        '%APPDATA%\\PrismLauncher\\libraries\\com\\mojang\\minecraft',
+        '%APPDATA%\\ModrinthApp\\meta\\versions',
+        '%USERPROFILE%\\curseforge\\minecraft\\Install\\versions',
+      ]
+    : [
+        '~/.minecraft/versions',
+        '~/.local/share/PrismLauncher/libraries/com/mojang/minecraft',
+        '~/.local/share/ModrinthApp/meta/versions',
+        '~/curseforge/minecraft/Install/versions',
+      ];
+let launcher = 0;
+
+/** The file's textures showed at the last visit, so show them again, if the browser still has the file. */
+async function restoreOwn() {
+  let name = null;
+  try {
+    name = localStorage.getItem('litweb.textures');
+  } catch {}
+  if (!name) return;
+  await loadKept();
+  if (OWN.pack) {
+    OWN.on = true;
+    usePack(OWN.pack);
+    return;
+  }
+  rememberOwn(false);
+  toast(t('This browser no longer has {name}', { name }), t('Pick it again to see your Minecraft textures.'), {
+    icon: ICON.folder,
+    action: t('Choose file…'),
+    run: openLookDialog,
+  });
+}
+
+/** Reads the file kept in this browser, if there is one. A browser that never answers mustn't hold up the build. */
+async function loadKept() {
+  try {
+    const kept = await Promise.race([keptFile(), new Promise((_, fail) => setTimeout(fail, 3000))]);
+    if (kept) Object.assign(OWN, { pack: await readPack(kept.file), name: kept.name });
+  } catch {}
+}
+
+function rememberOwn(on) {
+  try {
+    if (on) localStorage.setItem('litweb.textures', OWN.name);
+    else localStorage.removeItem('litweb.textures');
+  } catch {}
+}
+
+/** Switches the open view between the file's textures and the open look. */
+async function showOwn(on) {
+  OWN.on = on;
+  rememberOwn(false);
+  usePack(on ? OWN.pack : null);
+  renderLook();
+  const ok = await reswap(on ? t("Couldn't read {name}.", { name: OWN.name }) : undefined);
+  if (on && OWN.on && ok) rememberOwn(true); // once it showed, so a file that breaks the page isn't back after a reload
+  return ok;
+}
+
+async function pickOwn(file) {
+  if (OWN.busy) return;
+  Object.assign(OWN, { busy: true, error: '' });
+  renderLook();
+  const { name } = file;
+  let pack = null;
+  try {
+    pack = await readPack(file);
+  } catch (err) {
+    OWN.error =
+      err.message === 'not-zip'
+        ? t("{name} isn't a Minecraft .jar or a resource pack .zip.", { name })
+        : err.message === 'no-textures'
+          ? t(
+              '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.',
+              {
+                name,
+              },
+            )
+          : t("Couldn't read {name}.", { name });
+  }
+  OWN.busy = false;
+  if (!pack) return openLookDialog();
+  Object.assign(OWN, { name, pack });
+  $('look-dialog').close();
+  const kept = keepFile(file).then(
+    () => true,
+    () => false,
+  );
+  if (!(await showOwn(true))) return showOwn(false);
+  const ids = (S.data?.tex || []).filter((x) => !x.img);
+  const n = ids.filter((x) => pack.has(x.id)).length;
+  toast(
+    t('Showing the textures in {name}', { name }),
+    n < ids.length
+      ? t("It has {n} of this build's {total} textures. The rest are Litescape's own.", { n, total: ids.length })
+      : '',
+  );
+  if (!(await kept)) {
+    rememberOwn(false);
+    forgetFile().catch(() => {}); // the one kept before
+    toast(t("This browser can't keep the file"), t('Pick it again the next time you open this page.'));
+  }
+}
+
+async function forgetOwn() {
+  await forgetFile().catch(() => {}); // a browser that can't keep files has none to forget
+  const was = OWN.on;
+  Object.assign(OWN, { pack: null, name: '', error: '' });
+  if (was) showOwn(false);
+  else renderLook();
+}
+
+async function openLookDialog() {
+  if (!OWN.pack && !noFile.matches) await loadKept();
+  renderLook();
+  if (!$('look-dialog').open) $('look-dialog').showModal();
+}
+
+const shownLook = new Map(); // element id -> the HTML last put in it
+/** What says which look is showing: the note on the view, the row in Settings and the dialog. */
+function renderLook() {
+  const own = OWN.on && t('Textures from {name}', { name: esc(OWN.name) });
+  const look = t("Litescape's own look");
+  const put = (id, html) => {
+    if (shownLook.get(id) === html) return;
+    const focused = $(id).contains(document.activeElement) && document.activeElement.id;
+    $(id).innerHTML = html;
+    shownLook.set(id, html);
+    if (focused) ($(focused) || $('look-pick'))?.focus();
+  };
+  $('look-note').hidden = !S.data || !openLook();
+  put(
+    'look-note',
+    noFile.matches
+      ? `<button type="button" class="link" data-look>${look}</button>`
+      : `<span>${own || look}</span><button type="button" class="link" data-look>${own ? t('Change') : t('Use my Minecraft textures')}</button>`,
+  );
+  put('set-look-now', own || look);
+  put('look-title', noFile.matches ? look : t('Use my Minecraft textures'));
+  put('look-body', lookHtml());
+}
+
+function lookHtml() {
+  if (noFile.matches)
+    return `<p>${t("This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.")}</p>`;
+  const error = OWN.error ? `<p class="look-error" role="alert">${esc(OWN.error)}</p>` : '';
+  const promise = t('The file stays on this device. Nothing is uploaded.');
+  if (OWN.pack)
+    return `<div class="set-card"><div class="set-row"><div class="set-text"><span id="look-on-l">${t('Textures from {name}', { name: esc(OWN.name) })}</span><p>${t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.")}</p></div><button type="button" class="switch" role="switch" id="look-on" aria-checked="${OWN.on}" aria-labelledby="look-on-l"></button></div></div>
+      <p class="set-note">${promise}</p>${error}
+      <div class="btn-row look-btns"><button type="button" class="btn" id="look-pick">${t('Choose another file…')}</button><button type="button" class="btn" id="look-forget">${t('Forget this file')}</button></div>`;
+  const path = jarFolders[launcher];
+  const how = isMac
+    ? t('Press Choose file, then ⇧⌘G. Paste this and press Return:')
+    : isWin
+      ? t('Press Choose file. Paste this in the File name box and press Enter:')
+      : t('Press Choose file, then Ctrl+L. Paste this and press Enter:');
+  return `<p>${t("See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.")} <b>${promise}</b></p>
+    <div class="look-drop"><button type="button" class="btn primary" id="look-pick">${t('Choose file…')}</button><span>${t('or drop it here')}</span></div>${error}
+    <h3 id="look-where-l">${t("Where the game's .jar is")}</h3>
+    <select class="opt-select" id="look-where" aria-labelledby="look-where-l">${launchers.map((l, i) => `<option value="${i}"${i === launcher ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <p>${how}</p>
+    <div class="look-path"><code>${esc(path)}</code>${navigator.clipboard ? `<button type="button" class="icon-btn sm" id="look-copy" aria-label="${t('Copy')}" data-tip="${t('Copy')}">${ICON.copy}</button>` : ''}</div>
+    <p>${t('Then open the folder of your Minecraft version and pick the .jar in it.')}</p>`;
+}
+
+$('look-note').addEventListener('click', (e) => e.target.closest('[data-look]') && openLookDialog());
+$('set-look').addEventListener('click', openLookDialog);
+$('look-body').addEventListener('click', (e) => {
+  const id = e.target.closest('button')?.id;
+  if (id === 'look-pick') $('look-file').click();
+  else if (id === 'look-forget') forgetOwn();
+  else if (id === 'look-copy') copyToast(e.target.closest('button'), jarFolders[launcher]);
+  else if (id === 'look-on') showOwn(!OWN.on);
+});
+$('look-body').addEventListener('change', (e) => {
+  launcher = +e.target.value;
+  renderLook();
+});
+$('look-file').addEventListener('change', (e) => {
+  const [file] = e.target.files;
+  e.target.value = ''; // so picking the same file again counts as a change
+  if (file) pickOwn(file);
+});
+$('look-dialog').addEventListener('close', () => {
+  OWN.error = '';
+  if (document.activeElement === document.body) $('look-note').querySelector('button').focus(); // it was drawn again
+});
+const dropsFile = (e) => openLook() && !noFile.matches && e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', (e) => {
+  if (dropsFile(e)) e.preventDefault();
+});
+addEventListener('drop', (e) => {
+  if (!dropsFile(e)) return;
+  // Elsewhere on the page other files, such as schematics, aren't this dialog's.
+  const file = [...e.dataTransfer.files].find((f) => $('look-dialog').open || /\.(jar|zip)$/i.test(f.name));
+  if (!file) return;
+  e.preventDefault();
+  if (!document.querySelector('dialog[open]:not(#look-dialog)')) pickOwn(file);
+});
+
 /** Opens the export dialog and builds the file, so it can say what's in it and how big it is before it's saved. */
 function openExport() {
   if (!S.data || EXPORT) return;
@@ -5454,7 +5690,7 @@ async function buildExport() {
       coords: EXP.coords,
       swaps: EXP.swaps.map(({ from, to }) => [from, to]),
       version: S.api.version,
-      look: S.api.look,
+      look: OWN.on ? 'file' : S.api.look,
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
@@ -5511,7 +5747,7 @@ function renderExport() {
           ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`
           : ''
       }
-      <li>${ICON.check}<span>${t(openLook() ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      <li>${ICON.check}<span>${t(openLook() && !OWN.on ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
@@ -6569,6 +6805,7 @@ const COMMANDS = () => {
       icon: ICON.eye,
       run: toggleGhosts,
     },
+    openLook() && !noFile.matches && { title: t('Use my Minecraft textures'), icon: ICON.folder, run: openLookDialog },
     has && { title: t('Copy material list'), icon: ICON.copy, run: copyMaterials },
     has &&
       iris &&
@@ -7171,6 +7408,7 @@ new ResizeObserver(([e]) => {
 
 /** Copies an error toast's text. For 2 s the button's icon and a tooltip say whether that worked. */
 function copyToast(btn, text) {
+  btn.label ??= btn.getAttribute('aria-label');
   const show = (icon, label, state) => {
     btn.innerHTML = icon;
     btn.setAttribute('aria-label', label);
@@ -7185,7 +7423,7 @@ function copyToast(btn, text) {
     showTip(btn);
     clearTimeout(btn.reset);
     btn.reset = setTimeout(() => {
-      show(ICON.copy, t('Copy error message'), '');
+      show(ICON.copy, btn.label, '');
       $('announce').textContent = '';
       if (tipOf === btn) $('tooltip').hidden = true;
     }, 2000);

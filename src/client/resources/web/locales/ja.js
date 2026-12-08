@@ -83,6 +83,7 @@ export default {
   'Capture {m} blocks': '周囲{m}ブロックを取り込む',
   'Captured {when}. {done} of {total} chunks.': '{when}に取り込み。チャンク：{done}/{total}。',
   'Capturing…': '取り込み中…',
+  Change: '変更',
   'Change {n} of {total}': '変更 {n} / {total}',
   Changed: '変更',
   Changes: '変更一覧',
@@ -93,8 +94,10 @@ export default {
     'このビューのブロックだけを調べます。周辺を含めて共有すると、周りの地形も調べられます。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '周りで取り込んだ{m}ブロック分の周辺を調べます。トラップタワーでは、待機場所から128ブロック以内をすべて湧き潰しする必要があります。',
+  'Choose another file…': '別のファイルを選ぶ…',
   "Choose another name: Litescape doesn't change the file you opened":
     '別の名前を選んでください。Litescape は開いたファイルを変更しません',
+  'Choose file…': 'ファイルを選ぶ…',
   'Choose in 3D': '3D で選ぶ',
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
   'Choose who': '公開範囲を選ぶ',
@@ -159,6 +162,7 @@ export default {
   "Couldn't open the file": 'ファイルを開けませんでした',
   "Couldn't open the folder": 'フォルダーを開けませんでした',
   "Couldn't read the shared placement": '共有された配置を読み込めませんでした',
+  "Couldn't read {name}.": '{name}を読み込めませんでした。',
   "Couldn't record the video": '動画を録画できませんでした',
   "Couldn't remove it": '削除できませんでした',
   "Couldn't replace the block": 'ブロックを置き換えられませんでした',
@@ -220,6 +224,7 @@ export default {
   'For the blocks not placed yet, plus every entity item.':
     'まだ置いていないブロックと、すべてのエンティティ用アイテムの分です。',
   'For the blocks not placed yet.': 'まだ置いていないブロックの分です。',
+  'Forget this file': 'このファイルを忘れる',
   'From Modrinth': 'Modrinth から',
   'From server': 'サーバーから',
   'From the east': '東から',
@@ -262,6 +267,8 @@ export default {
   'Include surroundings': '周辺を含める',
   'Install Litescape on the server to see what other players are building.':
     'サーバーに Litescape を導入すると、他のプレイヤーが建築しているものを見られます。',
+  "It has {n} of this build's {total} textures. The rest are Litescape's own.":
+    'この建築の{total}個のテクスチャのうち{n}個があります。残りはLitescape独自のものです。',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
     '移動してサイズも変わったため、ブロックを対応づけられません。資材だけを比較します。',
   'It moved, so the two copies are lined up by their corner.': '移動したため、2つのコピーを角で揃えて比較します。',
@@ -470,6 +477,8 @@ export default {
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '下からパックを選んでください。Iris と同じパックを、このページ上でそのまま実行します。',
   'Pick a shader pack': 'シェーダーパックを選択',
+  'Pick it again the next time you open this page.': '次にこのページを開いたときに、もう一度選んでください。',
+  'Pick it again to see your Minecraft textures.': 'Minecraftのテクスチャを表示するには、もう一度選んでください。',
   'Pick the players who can see it.': '閲覧できるプレイヤーを選んでください。',
   'Pin a note': 'メモを付ける',
   'Placed correctly': '正しく設置済み',
@@ -483,6 +492,12 @@ export default {
   Position: '位置',
   'Positions are where the build is in the world.': '位置はワールド内での建築の場所です。',
   Preferences: '環境設定',
+  'Press Choose file, then Ctrl+L. Paste this and press Enter:':
+    '「ファイルを選ぶ」を押してからCtrl+Lを押し、これを貼り付けてEnterを押します:',
+  'Press Choose file, then ⇧⌘G. Paste this and press Return:':
+    '「ファイルを選ぶ」を押してから⇧⌘Gを押し、これを貼り付けてReturnを押します:',
+  'Press Choose file. Paste this in the File name box and press Enter:':
+    '「ファイルを選ぶ」を押し、これを「ファイル名」欄に貼り付けてEnterを押します:',
   'Press Esc to show everything': 'Esc ですべて表示',
   'Previous change': '前の変更',
   'Previous problem': '前の問題',
@@ -573,6 +588,8 @@ export default {
   'Search views and commands': 'ビューとコマンドを検索',
   'Search views and commands…': 'ビューとコマンドを検索…',
   'Search {n} settings': '{n}件の設定を検索',
+  "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
+    '自分のMinecraftのテクスチャで建築を見られます。ゲームの.jarファイルか、リソースパックの.zipを選んでください。',
   Select: '選択',
   'Select an area in Minecraft': 'Minecraft で範囲を選択',
   'Select the items you farm to add up their rate.': '集めたいアイテムを選ぶと、その合計の効率が表示されます。',
@@ -589,6 +606,8 @@ export default {
   'Settings sections': '設定のセクション',
   'Shader pack': 'シェーダーパック',
   'Shader pack is too large': 'シェーダーパックが大きすぎます',
+  'Shader packs need the game, so this page has none.':
+    'シェーダーパックにはゲームが必要なため、このページでは使えません。',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'シェーダーパック、その設定、時刻は詳細パネルのシェーダータブにあります。',
   'Shader profile: {name}': 'シェーダーのプロファイル：{name}',
@@ -632,6 +651,7 @@ export default {
   Showing: '表示中',
   'Showing only {name}': '{name} のみ表示中',
   'Showing the first of {n}': '{n} 個のうち最初のものを表示',
+  'Showing the textures in {name}': '{name}のテクスチャを表示しています',
   'Side buttons': 'サイドボタン',
   Sidebar: 'サイドバー',
   'Similar blocks': '似たブロック',
@@ -672,6 +692,10 @@ export default {
   System: 'システム',
   "System follows your computer's light or dark mode. The choice is saved in this browser.":
     '「システム」はコンピューターのライト／ダークモードに従います。選択はこのブラウザに保存されます。',
+  Textures: 'テクスチャ',
+  'Textures from {name}': '{name}のテクスチャ',
+  "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
+    '含まれていないテクスチャとブロックの形は、Litescape独自のものです。',
   'That is more than a whole tick, so any server running it lags.':
     '1ティック分を超えているため、これを動かすサーバーは必ずラグります。',
   'That placement no longer exists': 'その配置はもう存在しません',
@@ -691,6 +715,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',
   'The farm test stopped: {error}': '装置テストが止まりました：{error}',
+  'The file stays on this device. Nothing is uploaded.': 'ファイルはこの端末から出ません。何もアップロードされません。',
   'The file was moved or deleted. Pick another one from the sidebar.':
     'ファイルが移動または削除されました。サイドバーから別のものを選んでください。',
   'The file you opened is unchanged.': '開いたファイルは変更されていません。',
@@ -716,6 +741,8 @@ export default {
     'このサーバーではオペレーターしか範囲を読み取れません。オペレーターに頼むか、config/litweb-server.properties の region-read を変更してください。',
   'The view changed, so the recording stopped.': '表示が変わったため、録画を止めました。',
   'The {n} numbered notes pinned to blocks.': 'ブロックに付けた番号付きのメモ {n} 件。',
+  'Then open the folder of your Minecraft version and pick the .jar in it.':
+    '次に、お使いのMinecraftバージョンのフォルダを開き、中の.jarを選びます。',
   "There's nothing to stand on at the {block}.": '{block}の上には立てません。',
   'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
     'これらのブロックは、このページを保存する前に Litescape で置き換えられました。設計図そのものには元のブロックが残っています。',
@@ -725,10 +752,12 @@ export default {
   "They show only while you're in another window. Click one to open that view.":
     'ほかのウィンドウを使っているときだけ表示されます。クリックするとそのビューを開きます。',
   "This browser can't copy images": 'このブラウザーでは画像をコピーできません',
+  "This browser can't keep the file": 'このブラウザはファイルを保存しておけません',
   "This browser can't run shader packs": 'このブラウザーではシェーダーパックを実行できません',
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'このブラウザーではシェーダーパックを実行できません。浮動小数点レンダーターゲットに対応した WebGL 2 が必要です。',
   "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
+  'This browser no longer has {name}': 'このブラウザには{name}がもうありません',
   'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
@@ -736,6 +765,8 @@ export default {
   'This file changed since you opened it': '開いた後にこのファイルが変更されました',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
+  "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
+    'このページは、MinecraftのものではなくLitescape独自のテクスチャとブロックの形で建築を描いています。Minecraftの入ったパソコンでは、代わりにゲームのテクスチャを使えます。',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
     'このページは Litescape MOD が配信しています。MOD を導入した Minecraft を起動すると、自動で再接続します。',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
@@ -794,6 +825,7 @@ export default {
   'Updated just now': 'たった今更新',
   'Updated schematics': '更新された設計図',
   'Updated {n}s ago': '{n}秒前に更新',
+  'Use my Minecraft textures': '自分のMinecraftのテクスチャを使う',
   'Use shader pack: {name}': 'シェーダーパックを使用：{name}',
   'Use shaders': 'シェーダーを使う',
   'Use whole numbers for X, Y and Z.': 'X・Y・Z には整数を入力してください。',
@@ -809,9 +841,11 @@ export default {
     '水は下と周りのブロックを置いてから入れます。建築の上に流れないようにするためです。',
   Weather: '天気',
   'Web page saved': 'Webページを保存しました',
+  'What blocks and items are drawn with.': 'ブロックやアイテムを描くのに使うものです。',
   'What builders should know about this block': 'このブロックについて建築する人が知っておくべきこと',
   'What changed': '変更内容',
   'What the designer wrote for builders.': 'デザイナーが建築する人向けに書いたこと。',
+  "Where the game's .jar is": 'ゲームの.jarの場所',
   'Who can see it stays the same.': '公開範囲は変わりません。',
   'With the blocks replaced in this view: {list}': 'このビューで置き換えたブロック付き: {list}',
   'Working out the build order…': '建築順を計算中…',
@@ -848,6 +882,7 @@ export default {
   'just now': 'たった今',
   'ms per tick': 'ms／ティック',
   on: 'オン',
+  'or drop it here': 'またはここにドロップ',
   placed: '設置済み',
   placement: '配置',
   'selected items an hour': '選んだアイテム／時間',
@@ -866,7 +901,11 @@ export default {
   '{m} blocks around it, {n} blocks in all': '周囲{m}ブロック、合計{n}ブロック',
   '{name} (replaced)': '{name}（置き換え済み）',
   '{name} failed': '{name} でエラー',
+  '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
+    '{name}にはブロックのテクスチャがありません。FabricやForgeのものではなく、Minecraftのバージョン名がついた.jarを選んでください。',
   '{name} installed': '{name} を導入しました',
+  "{name} isn't a Minecraft .jar or a resource pack .zip.":
+    '{name}は、Minecraftの.jarでもリソースパックの.zipでもありません。',
   '{name} needs to update the copy before you can load it in Litematica.':
     'Litematica に読み込むには、{name} がコピーを更新する必要があります。',
   '{name} updated a shared schematic': '{name} さんが共有の設計図を更新しました',

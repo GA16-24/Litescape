@@ -33,3 +33,34 @@ test('an exported page loads only the textures it carries, whichever look they a
   assert.equal(a.textureUrl('minecraft:block/dirt'), '');
   assert.equal(a.skinUrl('x'), '');
 });
+
+test("a visitor's own file comes first, and what it lacks comes from the open look", async () => {
+  const a = await import(`${ASSETS}?own`);
+  a.useLook('open');
+  a.usePack({ png: async (id) => (id === STONE ? new Blob(['png']) : null) });
+  await a.unpack([STONE, 'minecraft:block/dirt']);
+  assert.match(a.textureUrl(STONE), /^blob:/);
+  assert.equal(a.textureUrl('minecraft:block/dirt'), 'tex/minecraft/block/dirt.png');
+  a.useLook(undefined); // the desktop app found the game's textures
+  assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone');
+  a.useLook('open');
+  a.usePack(null);
+  await a.unpack([STONE]);
+  assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone.png');
+});
+
+test("a texture loaded before the file had its turn doesn't stay", async () => {
+  globalThis.Image = class {
+    set src(url) {
+      this.url = url;
+      queueMicrotask(() => this.onload());
+    }
+  };
+  const a = await import(`${ASSETS}?late`);
+  a.useLook('open');
+  a.usePack({ png: async () => new Blob(['png']) });
+  assert.equal((await a.loadImage(STONE)).url, 'tex/minecraft/block/stone.png'); // a block replaced in the view
+  await a.unpack([STONE]); // and put back
+  assert.match((await a.loadImage(STONE)).url, /^blob:/);
+  delete globalThis.Image;
+});

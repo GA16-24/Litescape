@@ -17,3 +17,18 @@ export function shelves(tex) {
   }
   return { width, height: Math.max(16, y + row), pos };
 }
+
+/**
+ * Each texture's { w, h } in the atlas. The images found (the open look's, a visitor's pack's) can be finer or coarser than
+ * the view's sizes: up to 4× those, and the widest shrink until the atlas is within `max`.
+ */
+export function slots(tex, imgs, max) {
+  for (let widest = 1024; ; widest /= 2) {
+    const out = tex.map((t, i) => {
+      const k = t.img || !imgs[i] ? 1 : Math.min(4, imgs[i].width / t.w, widest / t.w);
+      return { w: Math.max(1, Math.round(t.w * k)), h: Math.max(1, Math.round(t.h * k)) };
+    });
+    const at = shelves(out);
+    if (widest <= 16 || Math.max(at.width, at.height) <= max) return out;
+  }
+}
