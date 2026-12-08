@@ -171,9 +171,12 @@ function subdirs(dir) {
 
 // Each reader returns { launcher, name, dir, mc, fabric }; mc and fabric are null when unknown.
 
+// The second is the Microsoft Store launcher's.
+const PROFILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
+
 function vanilla(root) {
   const out = [];
-  for (const f of ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json']) {
+  for (const f of PROFILES) {
     for (const p of Object.values(readJson(path.join(root, f))?.profiles ?? {})) {
       const id = p.lastVersionId ?? '';
       const fabric = /^fabric-loader-[^-]+-(.+)$/.exec(id);
@@ -387,9 +390,8 @@ export async function installDeps(dir, mc, deps = DEPS) {
 
 /** Adds a "Litescape" Fabric profile with its own game folder to the Minecraft Launcher, like Fabric's installer. */
 export async function createInstance(root, mc) {
-  const file = path.join(root, 'launcher_profiles.json');
-  const json = readJson(file);
-  if (!json) throw new Error(t('Minecraft Launcher not found. Install it and open it once, then try again'));
+  const files = PROFILES.map((f) => path.join(root, f)).filter((f) => readJson(f));
+  if (!files.length) throw new Error(t('Minecraft Launcher not found. Install it and open it once, then try again'));
   const meta = `https://meta.fabricmc.net/v2/versions/loader/${mc}`;
   const loaders = await (await get(meta)).json();
   const loader = (loaders.find((l) => l.loader.stable) ?? loaders[0])?.loader.version;
@@ -406,17 +408,24 @@ export async function createInstance(root, mc) {
 
   const gameDir = path.join(root, 'litescape');
   const now = new Date().toISOString();
-  json.profiles ??= {};
-  json.profiles.litescape = {
-    created: now,
-    ...json.profiles.litescape,
-    name: 'Litescape',
-    type: 'custom',
-    lastUsed: now,
-    lastVersionId: id,
-    gameDir,
-  };
-  fs.writeFileSync(file, JSON.stringify(json, null, 2));
+  for (const file of files) {
+    const json = readJson(file);
+    json.profiles ??= {};
+    const old = json.profiles.litescape;
+    // One made for another Minecraft version: its mods would stop this one from starting, so installDeps gets new ones.
+    if (old && !old.lastVersionId?.endsWith(`-${mc}`))
+      for (const j of jars(gameDir)) if (DEPS.some((d) => j.ids.includes(d))) fs.rmSync(j.file);
+    json.profiles.litescape = {
+      created: now,
+      ...old,
+      name: 'Litescape',
+      type: 'custom',
+      lastUsed: now,
+      lastVersionId: id,
+      gameDir,
+    };
+    fs.writeFileSync(file, JSON.stringify(json, null, 2));
+  }
   fs.mkdirSync(gameDir, { recursive: true });
   return gameDir;
 }
