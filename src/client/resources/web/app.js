@@ -592,13 +592,21 @@ function remesh() {
 }
 
 let entityMeshes = new THREE.Group();
-const entityTex = new Map();
+const entityTex = new Map(); // URL -> THREE.Texture, or null when there's nothing there
+let redrawEntities;
 function spriteTexture(sprite) {
   const url = textureUrl(sprite);
   if (!url) return null;
   if (!entityTex.has(url)) {
-    const tex = new THREE.TextureLoader().load(url, () => {
-      needsRender = true;
+    const tex = new THREE.Texture();
+    loadImage(sprite).then((img) => {
+      if (img) {
+        tex.image = img;
+        tex.needsUpdate = needsRender = true;
+      } else {
+        entityTex.set(url, null);
+        if (S.data) redrawEntities(); // as dots
+      }
     });
     tex.magFilter = tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
@@ -610,6 +618,7 @@ function spriteTexture(sprite) {
 
 /** Entities in the shown layers; build order, an isolated material and the progress filters are about blocks only. */
 function showEntities(y0, y1, order) {
+  redrawEntities = () => showEntities(y0, y1, order);
   const d = S.data;
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
@@ -1740,7 +1749,9 @@ const openLook = () => S.api?.look === 'open';
 // An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
 document.addEventListener(
   'error',
-  (e) => e.target.tagName === 'IMG' && openLook() && e.target.removeAttribute('src'),
+  (e) => {
+    if (e.target.tagName === 'IMG' && openLook()) e.target.style.visibility = 'hidden';
+  },
   true,
 );
 // Shader packs come from the game, and the mod translates them.
