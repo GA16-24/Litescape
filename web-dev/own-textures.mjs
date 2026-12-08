@@ -21,7 +21,7 @@ const JAR = {
   buffer: zip({ [at('oak_planks')]: PINK, [at('dirt')]: Buffer.from('not a picture') }),
 };
 
-const received = []; // requests that carried data, as the server saw them
+let received = 0; // requests that carried data, as the server saw them
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
   let body = 0;
@@ -29,7 +29,7 @@ const server = createServer((req, res) => {
     body += d.length;
   });
   req.on('end', () => {
-    if (body || req.method !== 'GET') received.push(`${req.method} ${req.url} with ${body} bytes`);
+    if (body || req.method !== 'GET') received++;
     const send = (type, data) => res.writeHead(200, { 'Content-Type': type }).end(data);
     const json = (o) => send('application/json', JSON.stringify(o));
     if (pathname === '/api/state')
@@ -198,7 +198,7 @@ async function check(name, browserType, executablePath) {
     } else expect(name === 'firefox', "the phone's page doesn't know it's on a phone"); // Firefox can't pretend to be one
 
     expect(!sent.length, `sent: ${sent.join(', ')}`);
-    expect(!received.length, `the server got ${received.join(', ')}`);
+    expect(!received, `the server got ${received} requests with data`);
   } finally {
     await browser.close();
   }
