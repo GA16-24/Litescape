@@ -7,9 +7,10 @@ test('a 64px texture takes its own space, not every block texture', () => {
   const tex = [...Array(40)].map(() => ({ w: 16, h: 16 }));
   tex.push({ w: 64, h: 64 });
   const a = shelves(tex);
-  assert.deepEqual(a.pos[40], [0, 0]);
-  assert.ok(a.width * a.height <= 2 * (40 * 256 + 4096), `${a.width}×${a.height}`);
-  const boxes = tex.map((t, i) => [...a.pos[i], t.w, t.h]);
+  assert.deepEqual(a.pos[40], [1, 1]);
+  assert.ok(a.width * a.height <= 2 * (40 * 18 ** 2 + 66 ** 2), `${a.width}×${a.height}`);
+  // Each with the pixel around it that the viewer fills with the texture's own edges.
+  const boxes = tex.map((t, i) => [a.pos[i][0] - 1, a.pos[i][1] - 1, t.w + 2, t.h + 2]);
   for (const [x, y, w, h] of boxes) assert.ok(x + w <= a.width && y + h <= a.height);
   for (let i = 0; i < boxes.length; i++)
     for (let j = i + 1; j < boxes.length; j++) {

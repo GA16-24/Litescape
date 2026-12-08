@@ -435,12 +435,15 @@ async function buildAtlas(tex) {
     const px = img && noGame ? img.width / t.w : 1; // the image's pixels to one of the view's
     if (img) {
       g.imageSmoothingEnabled = w < t.w * px;
-      g.drawImage(img, 0, 0, t.w * px, t.h * px, x, y, w, h); // first frame of animated strips
+      // The first frame of animated strips, over a border of its own edges: sampling at a block's edge can land just outside.
+      g.drawImage(img, 0, 0, t.w * px, t.h * px, x - 1, y - 1, w + 2, h + 2);
+      g.clearRect(x, y, w, h);
+      g.drawImage(img, 0, 0, t.w * px, t.h * px, x, y, w, h);
     } else {
       // A block the open look has no texture for is only unfinished; in the game's look something is wrong.
       const plain = noGame || t.id === 'litescape:unknown';
       g.fillStyle = plain ? '#8a8a8a' : '#f0f';
-      g.fillRect(x, y, t.w, t.h);
+      g.fillRect(x - 1, y - 1, t.w + 2, t.h + 2);
       g.fillStyle = plain ? '#7e7e7e' : '#000';
       g.fillRect(x, y, t.w / 2, t.h / 2);
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
