@@ -25,6 +25,7 @@ export default {
   "Couldn't check for updates": 'アップデートを確認できませんでした',
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   "Couldn't open {name}": '{name} を開けませんでした',
+  "Couldn't reach {host}": '{host}に接続できませんでした',
   'Create Litescape instance': 'Litescape インスタンスを作成',
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
     '「作成」を押すと、Fabric、Fabric API、MaLiLib、Litematica と MOD を入れた Litescape プロファイルが Minecraft Launcher に追加されます。新しいプロファイルが上書きされないよう、先に Minecraft Launcher を閉じてください。',

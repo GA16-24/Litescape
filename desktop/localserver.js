@@ -94,14 +94,12 @@ export async function setupServer(dir, mod) {
     for (const n of fs.readdirSync(dir)) if (/^fabric-server-.*\.jar$/.test(n)) fs.rmSync(path.join(dir, n));
     for (const j of jars(dir)) if (j.ids.includes('fabric-api')) fs.rmSync(j.file);
     const stable = (list) => (list.find((v) => v.stable) ?? list[0])?.version;
-    const loader = stable(
-      (await (await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).json()).map((l) => l.loader),
-    );
-    const installer = stable(await (await get('https://meta.fabricmc.net/v2/versions/installer')).json());
+    const loader = stable((await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).map((l) => l.loader));
+    const installer = stable(await get('https://meta.fabricmc.net/v2/versions/installer'));
     if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
     if (![loader, installer].every((v) => /^[\w.+-]+$/.test(v))) throw new Error('Fabric meta sent an odd version');
     const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/${installer}/server/jar`;
-    fs.writeFileSync(`${jar}.part`, Buffer.from(await (await get(url)).arrayBuffer()));
+    fs.writeFileSync(`${jar}.part`, Buffer.from(await get(url, 'arrayBuffer')));
     fs.renameSync(`${jar}.part`, jar);
   }
   await installDeps(dir, mc, ['fabric-api']); // Litematica and MaLiLib are client-only

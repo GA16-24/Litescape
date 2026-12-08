@@ -25,6 +25,7 @@ export default {
   "Couldn't check for updates": '無法檢查更新',
   "Couldn't open some of the files": '有些檔案無法開啟',
   "Couldn't open {name}": '無法開啟 {name}',
+  "Couldn't reach {host}": '無法連線到 {host}',
   'Create Litescape instance': '建立 Litescape 實例',
   "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
     '「建立」會在 Minecraft Launcher 中加入一個 Litescape 設定檔，裝有 Fabric、Fabric API、MaLiLib、Litematica 和本模組。請先關閉 Minecraft Launcher，以免它覆寫新設定檔。',

@@ -53,7 +53,9 @@ test('check: a failure keeps the last answer, throws with none or when forced, a
   });
   assert.equal(await check(file, false, DAY), '0.4.0');
   assert.equal(calls.length, 1); // it did ask
-  await assert.rejects(check(file, true, DAY), /fetch failed/);
+  await assert.rejects(check(file, true, DAY), { message: "Couldn't reach api.github.com" });
+  github(() => new Response('<!DOCTYPE html>Sign in to Wi-Fi'));
+  await assert.rejects(check(file, true, DAY), { message: "Couldn't reach api.github.com" });
   github('<b>v9</b>');
   await assert.rejects(check(file, true, DAY), /odd release tag/);
   assert.equal(await check(file, false, DAY), '0.4.0');

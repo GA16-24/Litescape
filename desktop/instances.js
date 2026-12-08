@@ -358,11 +358,19 @@ export function uninstall(dir) {
   for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) fs.rmSync(j.file);
 }
 
-export async function get(url) {
+/** Downloads `url` and reads it as `type`, a method of Response. Its errors are for the player. */
+export async function get(url, type = 'json') {
   const init = { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) };
-  const res = await (net ? net.fetch(url, init) : fetch(url, init));
-  if (!res.ok) throw new Error(t('{host} answered {status}', { host: new URL(url).host, status: String(res.status) }));
-  return res;
+  const { host } = new URL(url);
+  let res;
+  try {
+    res = await (net ? net.fetch(url, init) : fetch(url, init));
+    if (res.ok) return await res[type]();
+  } catch (e) {
+    // Offline, cut off, or a Wi-Fi sign-in page in place of the JSON
+    throw new Error(t("Couldn't reach {host}", { host }), { cause: e });
+  }
+  throw new Error(t('{host} answered {status}', { host, status: String(res.status) }));
 }
 
 /** Downloads the newest Fabric build of each dependency the instance lacks from Modrinth, checking its hash. */
@@ -372,12 +380,12 @@ export async function installDeps(dir, mc, deps = DEPS) {
   const have = jars(dir).flatMap((j) => j.ids);
   for (const slug of deps.filter((d) => !have.includes(d))) {
     const q = new URLSearchParams({ loaders: '["fabric"]', game_versions: JSON.stringify([mc]) });
-    const versions = await (await get(`https://api.modrinth.com/v2/project/${slug}/version?${q}`)).json();
+    const versions = await get(`https://api.modrinth.com/v2/project/${slug}/version?${q}`);
     // Newest first, betas included: Fabric API's build for a new Minecraft version is often still marked beta.
     const file = versions[0]?.files.find((f) => f.primary) ?? versions[0]?.files[0];
     if (!file) throw new Error(t('Modrinth has no {mod} for Minecraft {mc} yet', { mod: slug, mc }));
     if (!file.url.startsWith('https://cdn.modrinth.com/')) throw new Error(`Modrinth sent ${slug} from ${file.url}`);
-    const data = Buffer.from(await (await get(file.url)).arrayBuffer());
+    const data = Buffer.from(await get(file.url, 'arrayBuffer'));
     if (crypto.createHash('sha512').update(data).digest('hex') !== file.hashes.sha512) {
       throw new Error(`${file.filename} from Modrinth failed its checksum`);
     }
@@ -393,11 +401,11 @@ export async function createInstance(root, mc) {
   const files = PROFILES.map((f) => path.join(root, f)).filter((f) => readJson(f));
   if (!files.length) throw new Error(t('Minecraft Launcher not found. Install it and open it once, then try again'));
   const meta = `https://meta.fabricmc.net/v2/versions/loader/${mc}`;
-  const loaders = await (await get(meta)).json();
+  const loaders = await get(meta);
   const loader = (loaders.find((l) => l.loader.stable) ?? loaders[0])?.loader.version;
   if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
   if (!/^[\w.+-]+$/.test(loader)) throw new Error(`Fabric meta sent an odd loader version: ${loader}`);
-  const profile = await (await get(`${meta}/${loader}/profile/json`)).json();
+  const profile = await get(`${meta}/${loader}/profile/json`);
   // The folder name comes from versions we checked, never from the response, so it can't point outside versions/.
   const id = `fabric-loader-${loader}-${mc}`;
   if (profile.id !== id) throw new Error(`Fabric meta sent profile ${profile.id}, expected ${id}`);
