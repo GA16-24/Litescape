@@ -77,7 +77,7 @@ You need JDK 25 and Node 24. Gradle downloads JDK 21 for the 1.21.x tests if you
 
 # Web app: lint, format, import order (warnings fail), then unit tests
 npx @biomejs/biome@2.6.6 ci --error-on-warnings .
-node --test 'web-dev/*.test.mjs'
+node --test 'web-dev/*.test.mjs' 'open-look/*.test.mjs'
 
 # Comments in .js, .mjs, .java and .css: four lines at most, no section dividers, no commented-out code
 node .github/comments.mjs
@@ -91,7 +91,7 @@ For the web dev server, shader dev server and fixtures, see the Development sect
 
 ## Project conventions
 
-- The mod is one jar for client and server, built once per Litematica release line from the folders in `versions/`. `src/` is written for the newest Minecraft version. Code that differs on older versions goes in [Stonecutter](https://stonecutter.kikugie.dev/) comments (`//? if <1.21.5 {`), and `./gradlew build` compiles every version. A new Minecraft version gets a `versions/<line>/gradle.properties` with a `test.<version>` line for each version it covers, an entry in `settings.gradle`, and a rerun of `node .github/minecraft-advisories.mjs`, which lists the advisories in that Minecraft's own libraries for Dependency review.
+- The mod is one jar for client and server, built once per Litematica release line from the folders in `versions/`. `src/` is written for the newest Minecraft version. Code that differs on older versions goes in [Stonecutter](https://stonecutter.kikugie.dev/) comments (`//? if <1.21.5 {`), and `./gradlew build` compiles every version. A new Minecraft version gets a `versions/<line>/gradle.properties` with a `test.<version>` line for each version it covers, an entry in `settings.gradle`, and a rerun of `node .github/minecraft-advisories.mjs`, which lists the advisories in that Minecraft's own libraries for Dependency review. Its new blocks need textures in the [open look](open-look/README.md#adding-a-minecraft-version).
 - Default to no comment. Write one only for something the code can't show and a reader would break without: a security check, a race, a Minecraft, OS or browser quirk, or an invariant another file relies on. Keep it to one line where you can and four at most, counting the `/**` and `*/` lines. Don't describe the fix you just made or record history; git has that.
 - Code in `src/main` runs on both sides, so it can't touch client classes. Client-only code goes in `src/client`.
 - The web app is plain ES modules with no build step. Don't add a bundler, framework or npm dependency. `vendor/` holds third-party code and is excluded from Biome. Don't edit it.
@@ -119,4 +119,4 @@ Several PRs are often open at once, so new code goes where other PRs aren't also
 
 ## License
 
-By contributing, you agree that your work is released under the [MIT License](LICENSE).
+By contributing, you agree that your work is released under the [MIT License](LICENSE), and the images the [open look](open-look/README.md#license) draws under CC0.

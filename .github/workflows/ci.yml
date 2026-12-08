@@ -164,10 +164,20 @@ jobs:
           node-version: 24
       - name: Node tests
         if: ${{ !cancelled() }} # report test results even when Biome already failed
-        run: node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' '.github/*.test.mjs'
+        run: node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' 'open-look/*.test.mjs' '.github/*.test.mjs'
       - name: Comments (four lines at most, no section dividers or commented-out code)
         if: ${{ !cancelled() }}
         run: node .github/comments.mjs
+      - name: The open look covers Minecraft 1.21.1 and 26.3, keeps their colors and isn't like their textures
+        if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+        env:
+          JARS: 30c73b1c5da787909b2f73340419fdf13b9def88 e877b6a07acd633fb3bb475002175cec036e7b87
+        run: |
+          for jar in $JARS; do
+            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/client.jar" "https://piston-data.mojang.com/v1/objects/$jar/client.jar"
+            echo "$jar  $RUNNER_TEMP/client.jar" | sha1sum -c
+            node open-look/check.mjs "$RUNNER_TEMP/client.jar"
+          done
       # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
       - name: Install headless browsers
         id: browsers
