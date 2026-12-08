@@ -80,6 +80,7 @@ export default {
   'Capture {m} blocks': '擷取周圍 {m} 格',
   'Captured {when}. {done} of {total} chunks.': '{when}擷取。區塊：{done}/{total}。',
   'Capturing…': '擷取中…',
+  Change: '變更',
   'Change {n} of {total}': '第 {n}/{total} 處變更',
   Changed: '已變更',
   Changes: '變更',
@@ -90,7 +91,9 @@ export default {
     '只檢查此視圖中的方塊。連同周圍環境一起分享，即可檢查周圍的地形。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '檢查周圍已擷取的 {m} 格周圍環境。刷怪塔要求掛機點 128 格內全部防刷。',
+  'Choose another file…': '選擇其他檔案…',
   "Choose another name: Litescape doesn't change the file you opened": '請換個名稱：Litescape 不會變更你開啟的檔案',
+  'Choose file…': '選擇檔案…',
   'Choose in 3D': '在 3D 中選擇',
   'Choose one you have, or get a popular one.': '選擇你已有的光影包，或取得熱門光影包。',
   'Choose who': '選擇可查看的人',
@@ -153,6 +156,7 @@ export default {
   "Couldn't open the file": '無法開啟檔案',
   "Couldn't open the folder": '無法開啟資料夾',
   "Couldn't read the shared placement": '無法讀取分享的放置',
+  "Couldn't read {name}.": '無法讀取 {name}。',
   "Couldn't record the video": '無法錄製影片',
   "Couldn't remove it": '無法移除',
   "Couldn't replace the block": '無法替換方塊',
@@ -213,6 +217,7 @@ export default {
   Fixed: '已修正',
   'For the blocks not placed yet, plus every entity item.': '僅計算尚未放置的方塊，以及全部實體物品。',
   'For the blocks not placed yet.': '僅計算尚未放置的方塊。',
+  'Forget this file': '移除此檔案',
   'From Modrinth': '來自 Modrinth',
   'From server': '來自伺服器',
   'From the east': '從東面',
@@ -255,6 +260,8 @@ export default {
   'Include surroundings': '包含周圍環境',
   'Install Litescape on the server to see what other players are building.':
     '在伺服器上安裝 Litescape，就能看到其他玩家正在建造什麼。',
+  "It has {n} of this build's {total} textures. The rest are Litescape's own.":
+    '其中包含此建築 {total} 個材質中的 {n} 個，其餘使用 Litescape 自帶的。',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
     '它被移動且改變了大小，無法對齊方塊，只比較材料。',
   'It moved, so the two copies are lined up by their corner.': '它被移動了，兩個副本依角落對齊比較。',
@@ -456,6 +463,8 @@ export default {
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '從下方選擇光影包。它會直接在頁面中執行，使用與 Iris 相同的光影包。',
   'Pick a shader pack': '選擇光影包',
+  'Pick it again the next time you open this page.': '下次開啟此頁面時請重新選擇。',
+  'Pick it again to see your Minecraft textures.': '重新選擇該檔案即可看到你的 Minecraft 材質。',
   'Pick the players who can see it.': '選擇可以查看的玩家。',
   'Pin a note': '釘一則備註',
   'Placed correctly': '已正確放置',
@@ -468,6 +477,11 @@ export default {
   Position: '位置',
   'Positions are where the build is in the world.': '位置是建築在世界中的位置。',
   Preferences: '偏好設定',
+  'Press Choose file, then Ctrl+L. Paste this and press Enter:':
+    '點「選擇檔案」，再按 Ctrl+L，貼上下面的路徑並按 Enter：',
+  'Press Choose file, then ⇧⌘G. Paste this and press Return:': '點「選擇檔案」，再按 ⇧⌘G，貼上下面的路徑並按 Return：',
+  'Press Choose file. Paste this in the File name box and press Enter:':
+    '點「選擇檔案」，把下面的路徑貼到「檔案名稱」欄並按 Enter：',
   'Press Esc to show everything': '按 Esc 顯示全部',
   'Previous change': '上一處變更',
   'Previous problem': '上一個問題',
@@ -556,6 +570,8 @@ export default {
   'Search views and commands': '搜尋檢視和指令',
   'Search views and commands…': '搜尋檢視和指令…',
   'Search {n} settings': '搜尋 {n} 項設定',
+  "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
+    '用你自己 Minecraft 的材質檢視建築：選擇遊戲的 .jar 檔案，或資源包 .zip。',
   Select: '選擇',
   'Select an area in Minecraft': '在 Minecraft 中選取區域',
   'Select the items you farm to add up their rate.': '選擇你要刷的物品，即可合計它們的效率。',
@@ -572,6 +588,7 @@ export default {
   'Settings sections': '設定區段',
   'Shader pack': '光影包',
   'Shader pack is too large': '光影包太大',
+  'Shader packs need the game, so this page has none.': '光影包需要遊戲才能執行，因此此頁面沒有光影包。',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '光影包、光影包設定和遊戲時間都在詳細資訊面板的「光影」分頁中。',
   'Shader profile: {name}': '光影設定檔：{name}',
@@ -614,6 +631,7 @@ export default {
   Showing: '目前顯示',
   'Showing only {name}': '只顯示 {name}',
   'Showing the first of {n}': '顯示 {n} 個中的第一個',
+  'Showing the textures in {name}': '正在顯示 {name} 中的材質',
   'Side buttons': '側鍵',
   Sidebar: '側邊欄',
   'Similar blocks': '相似方塊',
@@ -653,6 +671,10 @@ export default {
   System: '跟隨系統',
   "System follows your computer's light or dark mode. The choice is saved in this browser.":
     '「跟隨系統」會使用電腦的淺色或深色模式。你的選擇會儲存在此瀏覽器中。',
+  Textures: '材質',
+  'Textures from {name}': '來自 {name} 的材質',
+  "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
+    '檔案中沒有的材質以及方塊形狀使用 Litescape 自帶的。',
   'That is more than a whole tick, so any server running it lags.': '這已超過一整刻，執行它的伺服器都會卡頓。',
   'That placement no longer exists': '此放置已不存在',
   'That schematic file is gone': '那個投影檔案已不存在',
@@ -669,6 +691,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',
   'The farm test stopped: {error}': '農場測試已停止：{error}',
+  'The file stays on this device. Nothing is uploaded.': '檔案只留在此裝置上，不會上傳任何內容。',
   'The file was moved or deleted. Pick another one from the sidebar.': '此檔案已被移動或刪除。請從側邊欄選擇其他檔案。',
   'The file you opened is unchanged.': '你開啟的檔案沒有變動。',
   "The game's names for its blocks and items, in all of Litescape's languages":
@@ -692,6 +715,8 @@ export default {
     '此伺服器只允許管理員讀取區域。請洽詢管理員，或修改 config/litweb-server.properties 中的 region-read。',
   'The view changed, so the recording stopped.': '檢視已變更，錄製已停止。',
   'The {n} numbered notes pinned to blocks.': '釘在方塊上的 {n} 則編號備註。',
+  'Then open the folder of your Minecraft version and pick the .jar in it.':
+    '然後開啟你所用 Minecraft 版本的資料夾，選擇其中的 .jar。',
   "There's nothing to stand on at the {block}.": '{block}上無法站立。',
   'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
     '這些方塊是在儲存此頁面之前在 Litescape 中替換的。投影本身仍然是原來的方塊。',
@@ -700,10 +725,12 @@ export default {
   "They show only while you're in another window. Click one to open that view.":
     '僅在你使用其他視窗時顯示。點擊通知即可開啟對應的檢視。',
   "This browser can't copy images": '此瀏覽器無法複製圖片',
+  "This browser can't keep the file": '此瀏覽器無法保留該檔案',
   "This browser can't run shader packs": '此瀏覽器無法執行光影包',
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     '此瀏覽器無法執行光影包。需要支援浮點渲染目標的 WebGL 2。',
   "This browser can't show notifications.": '此瀏覽器無法顯示通知。',
+  'This browser no longer has {name}': '此瀏覽器中已沒有 {name}',
   'This build is different from the copy you opened before.': '這個建築和你之前開啟的副本不同。',
   "This computer isn't on a local network": '這台電腦不在區域網路中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
@@ -711,6 +738,8 @@ export default {
   'This file changed since you opened it': '這個檔案在你開啟後已被變更',
   "This file is damaged, or it isn't a schematic": '此檔案已損壞，或者不是投影',
   'This file is too large to open': '此檔案太大，無法開啟',
+  "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
+    '此頁面使用 Litescape 自帶的材質和方塊形狀繪製建築，而不是 Minecraft 的。在裝有 Minecraft 的電腦上，可以改用你遊戲裡的材質。',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
     '此頁面由 Litescape 模組提供。啟動已安裝此模組的 Minecraft 後，頁面會自動重新連線。',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
@@ -767,6 +796,7 @@ export default {
   'Updated just now': '剛剛更新',
   'Updated schematics': '更新的投影',
   'Updated {n}s ago': '{n} 秒前更新',
+  'Use my Minecraft textures': '使用我的 Minecraft 材質',
   'Use shader pack: {name}': '使用光影包：{name}',
   'Use shaders': '使用光影',
   'Use whole numbers for X, Y and Z.': 'X、Y、Z 請填寫整數。',
@@ -782,9 +812,11 @@ export default {
     '先放好下方和四周的方塊再倒水，以免水流到建築上。',
   Weather: '天氣',
   'Web page saved': '網頁已儲存',
+  'What blocks and items are drawn with.': '繪製方塊和物品所用的材質。',
   'What builders should know about this block': '建造者需要知道的關於這個方塊的事',
   'What changed': '有哪些變更',
   'What the designer wrote for builders.': '設計者寫給建造者的說明。',
+  "Where the game's .jar is": '遊戲 .jar 的位置',
   'Who can see it stays the same.': '可查看的人維持不變。',
   'With the blocks replaced in this view: {list}': '包含此檢視中替換的方塊：{list}',
   'Working out the build order…': '正在計算建造順序…',
@@ -821,6 +853,7 @@ export default {
   'just now': '剛剛',
   'ms per tick': '毫秒 / 刻',
   on: '已開啟',
+  'or drop it here': '或拖放到這裡',
   placed: '已放置',
   placement: '放置',
   'selected items an hour': '所選物品 / 小時',
@@ -838,7 +871,10 @@ export default {
   '{m} blocks around it, {n} blocks in all': '周圍 {m} 格，共 {n} 個方塊',
   '{name} (replaced)': '{name}（已替換）',
   '{name} failed': '{name} 發生錯誤',
+  '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
+    '{name} 中沒有方塊材質。請選擇以 Minecraft 版本命名的 .jar，而不是 Fabric 或 Forge 的。',
   '{name} installed': '已安裝 {name}',
+  "{name} isn't a Minecraft .jar or a resource pack .zip.": '{name} 不是 Minecraft 的 .jar，也不是資源包 .zip。',
   '{name} needs to update the copy before you can load it in Litematica.':
     '{name} 需要更新副本，你才能把它載入 Litematica。',
   '{name} updated a shared schematic': '{name} 更新了一個分享的投影',

@@ -23,9 +23,11 @@ const exported = (tex) => ({
 
 const page = globalThis.litescapeExport ? exported(globalThis.litescapeExport.tex) : null;
 let source = page ?? game;
+let pack = null; // a visitor's own game file (pack.js), drawn over the open look: what it lacks still comes from there
+const unpacked = new Map(); // sprite id -> blob: URL of the file's texture
 
 /** The URL of a sprite ("minecraft:block/stone", "minecraft:item/redstone"), or ''. */
-export const textureUrl = (id) => (SPRITE.test(id) ? source.texture(id) : '');
+export const textureUrl = (id) => (SPRITE.test(id) ? (source !== game && unpacked.get(id)) || source.texture(id) : '');
 
 /** The URL of a player's skin, or ''. */
 export const skinUrl = (uuid) => source.skin(uuid);
@@ -41,7 +43,11 @@ export function loadImage(id) {
         if (!src) return res(null);
         const img = new Image();
         img.onload = () => res(img);
-        img.onerror = () => res(null);
+        img.onerror = () => {
+          // A texture the file has but the browser can't read is one it doesn't have.
+          if (!unpacked.delete(id)) return res(null);
+          img.src = textureUrl(id);
+        };
         img.src = src;
       }),
     );
@@ -56,4 +62,26 @@ export function useLook(look) {
   source = next;
   images.clear();
   return true;
+}
+
+/** Draws with a visitor's own game file, as read by pack.js, or with null without one. */
+export function usePack(read) {
+  for (const url of unpacked.values()) URL.revokeObjectURL(url);
+  unpacked.clear();
+  images.clear();
+  pack = read;
+}
+
+/** Unpacks what the visitor's file has of `ids`, before a view draws them. */
+export async function unpack(ids) {
+  const from = pack;
+  if (!from) return;
+  await Promise.all(
+    ids.map(async (id) => {
+      const png = unpacked.has(id) ? null : await from.png(id);
+      if (!png || from !== pack || unpacked.has(id)) return;
+      unpacked.set(id, URL.createObjectURL(png));
+      images.delete(id); // loaded from the open look, for a block the view no longer had
+    }),
+  );
 }

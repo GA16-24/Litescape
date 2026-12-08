@@ -82,6 +82,7 @@ export default {
   'Capture {m} blocks': 'Захватить радиус {m} бл.',
   'Captured {when}. {done} of {total} chunks.': 'Захвачено: {when}. Чанков: {done} из {total}.',
   'Capturing…': 'Захват…',
+  Change: 'Изменить',
   'Change {n} of {total}': 'Изменение {n} из {total}',
   Changed: 'Изменено',
   Changes: 'Изменения',
@@ -92,8 +93,10 @@ export default {
     'Проверяет только блоки в этом виде. Поделитесь им с окрестностями, чтобы проверить местность вокруг.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Проверяет захваченные окрестности на {m} блоков вокруг. Для фермы всё в радиусе 128 блоков от места, где вы стоите, должно быть защищено от спавна.',
+  'Choose another file…': 'Выбрать другой файл…',
   "Choose another name: Litescape doesn't change the file you opened":
     'Выберите другое имя: Litescape не меняет открытый файл',
+  'Choose file…': 'Выбрать файл…',
   'Choose in 3D': 'Выбрать в 3D',
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
   'Choose who': 'Выбрать, кому',
@@ -158,6 +161,7 @@ export default {
   "Couldn't open the file": 'Не удалось открыть файл',
   "Couldn't open the folder": 'Не удалось открыть папку',
   "Couldn't read the shared placement": 'Не удалось прочитать опубликованное размещение',
+  "Couldn't read {name}.": 'Не удалось прочитать {name}.',
   "Couldn't record the video": 'Не удалось записать видео',
   "Couldn't remove it": 'Не удалось убрать',
   "Couldn't replace the block": 'Не удалось заменить блок',
@@ -231,6 +235,7 @@ export default {
   'For the blocks not placed yet, plus every entity item.':
     'Для ещё не поставленных блоков и всех предметов для сущностей.',
   'For the blocks not placed yet.': 'Для ещё не поставленных блоков.',
+  'Forget this file': 'Забыть этот файл',
   'From Modrinth': 'С Modrinth',
   'From server': 'С сервера',
   'From the east': 'С востока',
@@ -273,6 +278,8 @@ export default {
   'Include surroundings': 'Захватить окрестности',
   'Install Litescape on the server to see what other players are building.':
     'Установите Litescape на сервер, чтобы видеть, что строят другие игроки.',
+  "It has {n} of this build's {total} textures. The rest are Litescape's own.":
+    'В файле есть текстуры этой постройки: {n} из {total}. Остальные — собственные текстуры Litescape.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
     'Постройку переместили и изменили её размер, поэтому блоки нельзя сопоставить. Сравниваются только материалы.',
   'It moved, so the two copies are lined up by their corner.':
@@ -486,6 +493,8 @@ export default {
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     'Выберите пак ниже. Он работает прямо на странице, с теми же паками, что и Iris.',
   'Pick a shader pack': 'Выберите шейдерпак',
+  'Pick it again the next time you open this page.': 'Выберите его снова, когда в следующий раз откроете эту страницу.',
+  'Pick it again to see your Minecraft textures.': 'Выберите его снова, чтобы видеть свои текстуры Minecraft.',
   'Pick the players who can see it.': 'Выберите игроков, которым это будет видно.',
   'Pin a note': 'Прикрепить заметку',
   'Placed correctly': 'Поставлено верно',
@@ -499,6 +508,12 @@ export default {
   Position: 'Позиция',
   'Positions are where the build is in the world.': 'Позиции показывают, где постройка стоит в мире.',
   Preferences: 'Параметры',
+  'Press Choose file, then Ctrl+L. Paste this and press Enter:':
+    'Нажмите «Выбрать файл», затем Ctrl+L. Вставьте это и нажмите Enter:',
+  'Press Choose file, then ⇧⌘G. Paste this and press Return:':
+    'Нажмите «Выбрать файл», затем ⇧⌘G. Вставьте это и нажмите Return:',
+  'Press Choose file. Paste this in the File name box and press Enter:':
+    'Нажмите «Выбрать файл». Вставьте это в поле «Имя файла» и нажмите Enter:',
   'Press Esc to show everything': 'Нажмите Esc, чтобы показать всё',
   'Previous change': 'Предыдущее изменение',
   'Previous problem': 'Предыдущая ошибка',
@@ -594,6 +609,8 @@ export default {
     one: 'Поиск среди {n} настройки',
     other: 'Поиск среди {n} настройки',
   },
+  "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
+    'Смотрите постройки с текстурами своего Minecraft: выберите .jar-файл игры или .zip пакета ресурсов.',
   Select: 'Выбрать',
   'Select an area in Minecraft': 'Выделите область в Minecraft',
   'Select the items you farm to add up their rate.': 'Выберите предметы, которые фармите, чтобы сложить их выход.',
@@ -610,6 +627,7 @@ export default {
   'Settings sections': 'Разделы настроек',
   'Shader pack': 'Шейдерпак',
   'Shader pack is too large': 'Шейдерпак слишком большой',
+  'Shader packs need the game, so this page has none.': 'Для шейдерпаков нужна игра, поэтому на этой странице их нет.',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'Шейдерпаки, их настройки и время суток находятся на вкладке «Шейдеры» панели сведений.',
   'Shader profile: {name}': 'Профиль шейдеров: {name}',
@@ -653,6 +671,7 @@ export default {
   Showing: 'Показан',
   'Showing only {name}': 'Показано только: {name}',
   'Showing the first of {n}': 'Показана первая из {n}',
+  'Showing the textures in {name}': 'Показаны текстуры из {name}',
   'Side buttons': 'Боковые кнопки',
   Sidebar: 'Боковая панель',
   'Similar blocks': 'Похожие блоки',
@@ -693,6 +712,10 @@ export default {
   System: 'Как в системе',
   "System follows your computer's light or dark mode. The choice is saved in this browser.":
     '«Как в системе» следует светлому или тёмному режиму компьютера. Выбор сохраняется в этом браузере.',
+  Textures: 'Текстуры',
+  'Textures from {name}': 'Текстуры из {name}',
+  "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
+    'Недостающие текстуры и формы блоков — собственные, от Litescape.',
   'That is more than a whole tick, so any server running it lags.':
     'Это больше целого тика, так что любой сервер с ней будет лагать.',
   'That placement no longer exists': 'Этого размещения больше нет',
@@ -713,6 +736,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
   'The farm test stopped: {error}': 'Тест фермы остановлен: {error}',
+  'The file stays on this device. Nothing is uploaded.':
+    'Файл остаётся на этом устройстве. Ничего никуда не отправляется.',
   'The file was moved or deleted. Pick another one from the sidebar.':
     'Файл перемещён или удалён. Выберите другой на боковой панели.',
   'The file you opened is unchanged.': 'Открытый файл не изменился.',
@@ -738,6 +763,8 @@ export default {
     'На этом сервере читать области могут только операторы. Попросите оператора или измените region-read в config/litweb-server.properties.',
   'The view changed, so the recording stopped.': 'Вид изменился, поэтому запись остановлена.',
   'The {n} numbered notes pinned to blocks.': 'Пронумерованные заметки на блоках: {n}.',
+  'Then open the folder of your Minecraft version and pick the .jar in it.':
+    'Затем откройте папку своей версии Minecraft и выберите .jar в ней.',
   "There's nothing to stand on at the {block}.": 'На блоке «{block}» нельзя стоять.',
   'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
     'Эти блоки были заменены в Litescape перед сохранением страницы. В самой схематике остались исходные блоки.',
@@ -747,10 +774,12 @@ export default {
   "They show only while you're in another window. Click one to open that view.":
     'Они появляются, только пока вы в другом окне. Нажмите на уведомление, чтобы открыть этот вид.',
   "This browser can't copy images": 'Этот браузер не может копировать изображения',
+  "This browser can't keep the file": 'Этот браузер не может сохранить файл',
   "This browser can't run shader packs": 'Этот браузер не может запускать шейдерпаки',
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'Этот браузер не может запускать шейдерпаки. Нужен WebGL 2 с поддержкой рендеринга в текстуры с плавающей точкой.',
   "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
+  'This browser no longer has {name}': 'В этом браузере больше нет файла {name}',
   'This build is different from the copy you opened before.':
     'Эта постройка отличается от копии, которую вы открывали раньше.',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
@@ -759,6 +788,8 @@ export default {
   'This file changed since you opened it': 'Файл изменился с тех пор, как вы его открыли',
   "This file is damaged, or it isn't a schematic": 'Этот файл повреждён или не является схемой',
   'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
+  "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
+    'Эта страница рисует постройки с собственными текстурами и формами блоков Litescape, а не с текстурами Minecraft. На компьютере, где есть Minecraft, она может использовать текстуры вашей игры.',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
     'Эту страницу открывает мод Litescape. Запустите Minecraft с установленным модом, и страница переподключится сама.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
@@ -816,6 +847,7 @@ export default {
   'Updated just now': 'Обновлено только что',
   'Updated schematics': 'Обновлённые схемы',
   'Updated {n}s ago': 'Обновлено {n} с назад',
+  'Use my Minecraft textures': 'Использовать мои текстуры Minecraft',
   'Use shader pack: {name}': 'Использовать шейдерпак: {name}',
   'Use shaders': 'Использовать шейдеры',
   'Use whole numbers for X, Y and Z.': 'Укажите целые числа для X, Y и Z.',
@@ -831,9 +863,11 @@ export default {
     'Воду наливают, когда блоки под ней и вокруг уже стоят, чтобы она не растеклась по постройке.',
   Weather: 'Погода',
   'Web page saved': 'Веб-страница сохранена',
+  'What blocks and items are drawn with.': 'Чем рисуются блоки и предметы.',
   'What builders should know about this block': 'Что строителям нужно знать об этом блоке',
   'What changed': 'Что изменилось',
   'What the designer wrote for builders.': 'Что автор проекта написал для строителей.',
+  "Where the game's .jar is": 'Где лежит .jar игры',
   'Who can see it stays the same.': 'Доступ не изменился.',
   'With the blocks replaced in this view: {list}': 'С блоками, заменёнными в этом виде: {list}',
   'Working out the build order…': 'Вычисляется порядок постройки…',
@@ -875,6 +909,7 @@ export default {
   'just now': 'только что',
   'ms per tick': 'мс за тик',
   on: 'вкл.',
+  'or drop it here': 'или перетащите его сюда',
   placed: 'поставлено',
   placement: 'размещение',
   'selected items an hour': 'выбранных предметов в час',
@@ -893,7 +928,10 @@ export default {
   '{m} blocks around it, {n} blocks in all': 'Радиус {m} бл., всего блоков: {n}',
   '{name} (replaced)': '{name} (с заменой)',
   '{name} failed': 'Ошибка: {name}',
+  '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
+    'В {name} нет текстур блоков. Выберите .jar с названием версии Minecraft, а не файл Fabric или Forge.',
   '{name} installed': '{name} установлен',
+  "{name} isn't a Minecraft .jar or a resource pack .zip.": '{name} — это не .jar Minecraft и не .zip пакета ресурсов.',
   '{name} needs to update the copy before you can load it in Litematica.':
     'Чтобы загрузить её в Litematica, {name} должен обновить копию.',
   '{name} updated a shared schematic': '{name}: опубликованная схема обновлена',

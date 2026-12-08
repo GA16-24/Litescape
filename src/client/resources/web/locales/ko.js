@@ -81,6 +81,7 @@ export default {
   'Capture {m} blocks': '주변 {m}블록 담기',
   'Captured {when}. {done} of {total} chunks.': '담은 시점: {when}. 청크 {total}개 중 {done}개.',
   'Capturing…': '담는 중…',
+  Change: '변경',
   'Change {n} of {total}': '변경 {n}/{total}',
   Changed: '바뀜',
   Changes: '변경 사항',
@@ -91,8 +92,10 @@ export default {
     '이 보기의 블록만 확인합니다. 주변을 포함해 공유하면 주위 지형도 확인할 수 있습니다.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '주변에서 캡처한 {m}블록 범위를 확인합니다. 농장은 대기 위치에서 128블록 안을 모두 스폰 방지해야 합니다.',
+  'Choose another file…': '다른 파일 선택…',
   "Choose another name: Litescape doesn't change the file you opened":
     '다른 이름을 고르세요. Litescape는 연 파일을 바꾸지 않습니다',
+  'Choose file…': '파일 선택…',
   'Choose in 3D': '3D에서 선택',
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
   'Choose who': '공개 대상 선택',
@@ -157,6 +160,7 @@ export default {
   "Couldn't open the file": '파일을 열 수 없습니다',
   "Couldn't open the folder": '폴더를 열지 못했어요',
   "Couldn't read the shared placement": '공유된 배치를 읽지 못했습니다',
+  "Couldn't read {name}.": '{name}을(를) 읽지 못했습니다.',
   "Couldn't record the video": '동영상을 녹화하지 못했어요',
   "Couldn't remove it": '제거하지 못했습니다',
   "Couldn't replace the block": '블록을 바꾸지 못했습니다',
@@ -217,6 +221,7 @@ export default {
   Fixed: '고쳐짐',
   'For the blocks not placed yet, plus every entity item.': '아직 놓지 않은 블록과 모든 엔티티 아이템 기준입니다.',
   'For the blocks not placed yet.': '아직 놓지 않은 블록 기준입니다.',
+  'Forget this file': '이 파일 잊기',
   'From Modrinth': 'Modrinth에서',
   'From server': '서버에서',
   'From the east': '동쪽에서',
@@ -259,6 +264,8 @@ export default {
   'Include surroundings': '주변 포함',
   'Install Litescape on the server to see what other players are building.':
     '다른 플레이어가 무엇을 짓는지 보려면 서버에 Litescape를 설치하세요.',
+  "It has {n} of this build's {total} textures. The rest are Litescape's own.":
+    '이 건축물의 텍스처 {total}개 중 {n}개가 들어 있습니다. 나머지는 Litescape 자체 텍스처입니다.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
     '옮겨지고 크기도 바뀌어서 블록을 맞춰 볼 수 없습니다. 재료만 비교합니다.',
   'It moved, so the two copies are lined up by their corner.': '옮겨져서 두 사본을 모서리 기준으로 맞춥니다.',
@@ -466,6 +473,8 @@ export default {
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '아래에서 팩을 고르세요. Iris와 같은 팩을 이 페이지에서 바로 실행해요.',
   'Pick a shader pack': '셰이더 팩을 고르세요',
+  'Pick it again the next time you open this page.': '다음에 이 페이지를 열 때 다시 선택하세요.',
+  'Pick it again to see your Minecraft textures.': 'Minecraft 텍스처를 보려면 다시 선택하세요.',
   'Pick the players who can see it.': '볼 수 있는 플레이어를 고르세요.',
   'Pin a note': '메모 붙이기',
   'Placed correctly': '올바르게 배치됨',
@@ -479,6 +488,12 @@ export default {
   Position: '위치',
   'Positions are where the build is in the world.': '위치는 건축물이 월드에 있는 곳입니다.',
   Preferences: '환경설정',
+  'Press Choose file, then Ctrl+L. Paste this and press Enter:':
+    '파일 선택을 누른 다음 Ctrl+L을 누르세요. 아래를 붙여넣고 Enter를 누르세요:',
+  'Press Choose file, then ⇧⌘G. Paste this and press Return:':
+    '파일 선택을 누른 다음 ⇧⌘G를 누르세요. 아래를 붙여넣고 Return을 누르세요:',
+  'Press Choose file. Paste this in the File name box and press Enter:':
+    '파일 선택을 누르세요. 파일 이름 칸에 아래를 붙여넣고 Enter를 누르세요:',
   'Press Esc to show everything': 'Esc를 누르면 전부 표시돼요',
   'Previous change': '이전 변경',
   'Previous problem': '이전 문제',
@@ -568,6 +583,8 @@ export default {
   'Search views and commands': '보기 및 명령 검색',
   'Search views and commands…': '보기 및 명령 검색…',
   'Search {n} settings': { other: '설정 {n}개 검색' },
+  "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
+    '내 Minecraft의 텍스처로 건축물을 볼 수 있습니다. 게임의 .jar 파일이나 리소스 팩 .zip을 선택하세요.',
   Select: '선택',
   'Select an area in Minecraft': 'Minecraft에서 영역을 선택하세요',
   'Select the items you farm to add up their rate.': '농사짓는 아이템을 선택하면 효율을 합산합니다.',
@@ -584,6 +601,7 @@ export default {
   'Settings sections': '설정 섹션',
   'Shader pack': '셰이더 팩',
   'Shader pack is too large': '셰이더 팩이 너무 커요',
+  'Shader packs need the game, so this page has none.': '셰이더 팩은 게임이 있어야 해서 이 페이지에서는 쓸 수 없어요.',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '셰이더 팩, 팩 설정, 시간대는 세부 정보 패널의 셰이더 탭에 있습니다.',
   'Shader profile: {name}': '셰이더 프로필: {name}',
@@ -627,6 +645,7 @@ export default {
   Showing: '표시 중',
   'Showing only {name}': '{name}만 표시 중',
   'Showing the first of {n}': '{n}개 중 첫 번째를 표시',
+  'Showing the textures in {name}': '{name}의 텍스처를 표시합니다',
   'Side buttons': '측면 버튼',
   Sidebar: '사이드바',
   'Similar blocks': '비슷한 블록',
@@ -667,6 +686,10 @@ export default {
   System: '시스템',
   "System follows your computer's light or dark mode. The choice is saved in this browser.":
     '시스템은 컴퓨터의 밝은 모드 또는 어두운 모드를 따릅니다. 선택은 이 브라우저에 저장됩니다.',
+  Textures: '텍스처',
+  'Textures from {name}': '{name}의 텍스처',
+  "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
+    '파일에 없는 텍스처와 블록 모양은 Litescape 자체의 것입니다.',
   'That is more than a whole tick, so any server running it lags.':
     '한 틱 전체보다 길어서, 이걸 돌리는 서버는 모두 렉이 걸립니다.',
   'That placement no longer exists': '그 배치는 더 이상 없어요',
@@ -685,6 +708,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',
+  'The file stays on this device. Nothing is uploaded.': '파일은 이 기기에만 남습니다. 아무것도 업로드되지 않습니다.',
   'The file was moved or deleted. Pick another one from the sidebar.':
     '파일이 이동되었거나 삭제되었어요. 사이드바에서 다른 파일을 고르세요.',
   'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
@@ -710,6 +734,8 @@ export default {
     '이 서버는 관리자만 영역을 읽을 수 있어요. 관리자에게 요청하거나 config/litweb-server.properties에서 region-read를 바꾸세요.',
   'The view changed, so the recording stopped.': '보기가 바뀌어서 녹화를 멈췄어요.',
   'The {n} numbered notes pinned to blocks.': '블록에 붙인 번호 메모 {n}개.',
+  'Then open the folder of your Minecraft version and pick the .jar in it.':
+    '그런 다음 사용 중인 Minecraft 버전 폴더를 열고 안에 있는 .jar를 선택하세요.',
   "There's nothing to stand on at the {block}.": '{block} 위에는 설 수 없습니다.',
   'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
     '이 블록들은 페이지를 저장하기 전에 Litescape에서 교체되었습니다. 설계도 자체에는 원래 블록이 그대로 있습니다.',
@@ -719,10 +745,12 @@ export default {
   "They show only while you're in another window. Click one to open that view.":
     '다른 창을 쓰고 있을 때만 표시돼요. 클릭하면 해당 보기를 열어요.',
   "This browser can't copy images": '이 브라우저에서는 이미지를 복사할 수 없어요',
+  "This browser can't keep the file": '이 브라우저는 파일을 보관할 수 없습니다',
   "This browser can't run shader packs": '이 브라우저에서는 셰이더 팩을 실행할 수 없어요',
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     '이 브라우저에서는 셰이더 팩을 실행할 수 없어요. 부동소수점 렌더 타깃을 지원하는 WebGL 2가 필요해요.',
   "This browser can't show notifications.": '이 브라우저는 알림을 표시할 수 없어요.',
+  'This browser no longer has {name}': '이 브라우저에 {name} 파일이 더 이상 없습니다',
   'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
@@ -730,6 +758,8 @@ export default {
   'This file changed since you opened it': '파일을 연 뒤에 내용이 바뀌었습니다',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
+  "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
+    '이 페이지는 Minecraft가 아니라 Litescape 자체 텍스처와 블록 모양으로 건축물을 그립니다. Minecraft가 있는 컴퓨터에서는 게임의 텍스처를 대신 쓸 수 있습니다.',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
     '이 페이지는 Litescape 모드가 제공해요. 모드를 설치한 상태로 Minecraft를 실행하면 페이지가 자동으로 다시 연결돼요.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
@@ -787,6 +817,7 @@ export default {
   'Updated just now': '방금 업데이트됨',
   'Updated schematics': '업데이트된 설계도',
   'Updated {n}s ago': '{n}초 전 업데이트됨',
+  'Use my Minecraft textures': '내 Minecraft 텍스처 사용',
   'Use shader pack: {name}': '셰이더 팩 사용: {name}',
   'Use shaders': '셰이더 사용',
   'Use whole numbers for X, Y and Z.': 'X, Y, Z에는 정수를 입력하세요.',
@@ -802,9 +833,11 @@ export default {
     '물은 아래와 주변 블록을 놓은 뒤에 붓습니다. 건축물 위로 흐르지 않게 하기 위해서입니다.',
   Weather: '날씨',
   'Web page saved': '웹 페이지를 저장했습니다',
+  'What blocks and items are drawn with.': '블록과 아이템을 그릴 때 쓰는 것입니다.',
   'What builders should know about this block': '이 블록에 대해 건축하는 사람이 알아야 할 것',
   'What changed': '바뀐 점',
   'What the designer wrote for builders.': '디자이너가 건축하는 사람을 위해 쓴 내용.',
+  "Where the game's .jar is": '게임의 .jar가 있는 곳',
   'Who can see it stays the same.': '공개 범위는 그대로예요.',
   'With the blocks replaced in this view: {list}': '이 보기에서 교체한 블록 포함: {list}',
   'Working out the build order…': '건축 순서를 계산하는 중…',
@@ -841,6 +874,7 @@ export default {
   'just now': '방금',
   'ms per tick': '틱당 ms',
   on: '켜짐',
+  'or drop it here': '또는 여기에 놓으세요',
   placed: '배치됨',
   placement: '배치',
   'selected items an hour': '선택한 아이템 / 시간',
@@ -859,7 +893,11 @@ export default {
   '{m} blocks around it, {n} blocks in all': '주변 {m}블록, 총 {n}블록',
   '{name} (replaced)': '{name} (교체됨)',
   '{name} failed': '{name} 실패',
+  '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
+    '{name}에는 블록 텍스처가 없습니다. Fabric이나 Forge용이 아니라 Minecraft 버전 이름이 붙은 .jar를 선택하세요.',
   '{name} installed': '{name} 설치됨',
+  "{name} isn't a Minecraft .jar or a resource pack .zip.":
+    '{name}은(는) Minecraft .jar나 리소스 팩 .zip 파일이 아닙니다.',
   '{name} needs to update the copy before you can load it in Litematica.':
     'Litematica에 불러오려면 {name} 님이 사본을 업데이트해야 합니다.',
   '{name} updated a shared schematic': '{name} 님이 공유 설계도를 업데이트했어요',

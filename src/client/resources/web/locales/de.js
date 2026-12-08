@@ -82,6 +82,7 @@ export default {
   'Capture {m} blocks': '{m} Blöcke erfassen',
   'Captured {when}. {done} of {total} chunks.': 'Erfasst: {when}. {done} von {total} Chunks.',
   'Capturing…': 'Wird erfasst…',
+  Change: 'Ändern',
   'Change {n} of {total}': 'Änderung {n} von {total}',
   Changed: 'Geändert',
   Changes: 'Änderungen',
@@ -92,8 +93,10 @@ export default {
     'Prüft nur die Blöcke in dieser Ansicht. Teile sie mit Umgebung, um das Land darum zu prüfen.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Prüft die {m} Blöcke Umgebung, die darum erfasst wurden. Eine Farm braucht alles im Umkreis von 128 Blöcken um deinen Standplatz spawnsicher.',
+  'Choose another file…': 'Andere Datei wählen…',
   "Choose another name: Litescape doesn't change the file you opened":
     'Wähle einen anderen Namen: Litescape ändert die geöffnete Datei nicht',
+  'Choose file…': 'Datei wählen…',
   'Choose in 3D': 'In 3D wählen',
   'Choose one you have, or get a popular one.': 'Nimm eins, das du hast, oder hol dir ein beliebtes.',
   'Choose who': 'Spieler wählen',
@@ -158,6 +161,7 @@ export default {
   "Couldn't open the file": 'Die Datei konnte nicht geöffnet werden',
   "Couldn't open the folder": 'Ordner konnte nicht geöffnet werden',
   "Couldn't read the shared placement": 'Die geteilte Platzierung konnte nicht gelesen werden',
+  "Couldn't read {name}.": '{name} konnte nicht gelesen werden.',
   "Couldn't record the video": 'Video konnte nicht aufgenommen werden',
   "Couldn't remove it": 'Konnte nicht entfernt werden',
   "Couldn't replace the block": 'Der Block konnte nicht ersetzt werden',
@@ -221,6 +225,7 @@ export default {
   'For the blocks not placed yet, plus every entity item.':
     'Für die noch nicht gesetzten Blöcke, dazu jedes Item für Entitäten.',
   'For the blocks not placed yet.': 'Für die noch nicht gesetzten Blöcke.',
+  'Forget this file': 'Datei vergessen',
   'From Modrinth': 'Von Modrinth',
   'From server': 'Vom Server',
   'From the east': 'Von Osten',
@@ -263,6 +268,8 @@ export default {
   'Include surroundings': 'Umgebung mitnehmen',
   'Install Litescape on the server to see what other players are building.':
     'Installiere Litescape auf dem Server, um zu sehen, was andere Spieler bauen.',
+  "It has {n} of this build's {total} textures. The rest are Litescape's own.":
+    'Die Datei hat {n} der {total} Texturen dieses Baus. Die übrigen sind von Litescape.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
     'Er wurde verschoben und hat jetzt eine andere Größe, daher lassen sich seine Blöcke nicht zuordnen. Nur die Materialien werden verglichen.',
   'It moved, so the two copies are lined up by their corner.':
@@ -476,6 +483,8 @@ export default {
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     'Wähle unten ein Pack. Es läuft direkt hier auf der Seite, mit denselben Packs wie Iris.',
   'Pick a shader pack': 'Wähle ein Shaderpack',
+  'Pick it again the next time you open this page.': 'Wähle sie beim nächsten Öffnen dieser Seite noch einmal.',
+  'Pick it again to see your Minecraft textures.': 'Wähle die Datei noch einmal, um deine Minecraft-Texturen zu sehen.',
   'Pick the players who can see it.': 'Wähle die Spieler, die sie sehen können.',
   'Pin a note': 'Notiz anheften',
   'Placed correctly': 'Richtig platziert',
@@ -489,6 +498,12 @@ export default {
   Position: 'Position',
   'Positions are where the build is in the world.': 'Positionen zeigen, wo der Bau in der Welt steht.',
   Preferences: 'Voreinstellungen',
+  'Press Choose file, then Ctrl+L. Paste this and press Enter:':
+    'Klicke auf „Datei wählen“ und drücke Strg+L. Füge das hier ein und drücke die Eingabetaste:',
+  'Press Choose file, then ⇧⌘G. Paste this and press Return:':
+    'Klicke auf „Datei wählen“ und drücke ⇧⌘G. Füge das hier ein und drücke die Eingabetaste:',
+  'Press Choose file. Paste this in the File name box and press Enter:':
+    'Klicke auf „Datei wählen“. Füge das hier ins Feld „Dateiname“ ein und drücke die Eingabetaste:',
   'Press Esc to show everything': 'Drücke Esc, um alles anzuzeigen',
   'Previous change': 'Vorherige Änderung',
   'Previous problem': 'Vorheriges Problem',
@@ -579,6 +594,8 @@ export default {
   'Search views and commands': 'Ansichten und Befehle suchen',
   'Search views and commands…': 'Ansichten und Befehle suchen…',
   'Search {n} settings': { one: '{n} Einstellung durchsuchen', other: '{n} Einstellungen durchsuchen' },
+  "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
+    'Sieh dir Bauwerke mit den Texturen deines eigenen Minecraft an: Wähle die .jar-Datei des Spiels oder ein Ressourcenpaket als .zip.',
   Select: 'Auswählen',
   'Select an area in Minecraft': 'Wähle in Minecraft einen Bereich aus',
   'Select the items you farm to add up their rate.':
@@ -596,6 +613,8 @@ export default {
   'Settings sections': 'Einstellungsbereiche',
   'Shader pack': 'Shaderpack',
   'Shader pack is too large': 'Das Shaderpack ist zu groß',
+  'Shader packs need the game, so this page has none.':
+    'Shaderpacks brauchen das Spiel, deshalb gibt es auf dieser Seite keine.',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'Shaderpacks, ihre Einstellungen und die Tageszeit findest du im Shader-Tab des Detailbereichs.',
   'Shader profile: {name}': 'Shader-Profil: {name}',
@@ -639,6 +658,7 @@ export default {
   Showing: 'Wird angezeigt',
   'Showing only {name}': 'Nur {name} wird angezeigt',
   'Showing the first of {n}': 'Die erste von {n} wird gezeigt',
+  'Showing the textures in {name}': 'Die Texturen aus {name} werden gezeigt',
   'Side buttons': 'Seitentasten',
   Sidebar: 'Seitenleiste',
   'Similar blocks': 'Ähnliche Blöcke',
@@ -679,6 +699,10 @@ export default {
   System: 'System',
   "System follows your computer's light or dark mode. The choice is saved in this browser.":
     'System folgt dem hellen oder dunklen Modus deines Computers. Die Auswahl wird in diesem Browser gespeichert.',
+  Textures: 'Texturen',
+  'Textures from {name}': 'Texturen aus {name}',
+  "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
+    'Texturen, die darin fehlen, und die Formen der Blöcke sind von Litescape.',
   'That is more than a whole tick, so any server running it lags.':
     'Das ist mehr als ein ganzer Tick, also laggt jeder Server, auf dem sie läuft.',
   'That placement no longer exists': 'Diese Platzierung gibt es nicht mehr',
@@ -699,6 +723,7 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Die Kopie von deinem letzten Besuch. Der Baufortschritt ist nur live, solange du auf diesem Server bist.',
   'The farm test stopped: {error}': 'Der Farmtest wurde gestoppt: {error}',
+  'The file stays on this device. Nothing is uploaded.': 'Die Datei bleibt auf diesem Gerät. Nichts wird hochgeladen.',
   'The file was moved or deleted. Pick another one from the sidebar.':
     'Die Datei wurde verschoben oder gelöscht. Wähle eine andere in der Seitenleiste.',
   'The file you opened is unchanged.': 'Die geöffnete Datei bleibt unverändert.',
@@ -729,6 +754,8 @@ export default {
     one: 'Die {n} nummerierte Notiz an einem Block.',
     other: 'Die {n} nummerierten Notizen an Blöcken.',
   },
+  'Then open the folder of your Minecraft version and pick the .jar in it.':
+    'Öffne dann den Ordner deiner Minecraft-Version und wähle die .jar darin.',
   "There's nothing to stand on at the {block}.": 'Auf {block} kann man nicht stehen.',
   'These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.':
     'Diese Blöcke wurden in Litescape ersetzt, bevor die Seite gespeichert wurde. Die Schematic selbst hat noch die ursprünglichen Blöcke.',
@@ -738,10 +765,12 @@ export default {
   "They show only while you're in another window. Click one to open that view.":
     'Sie erscheinen nur, während du in einem anderen Fenster bist. Klicke auf eine, um diese Ansicht zu öffnen.',
   "This browser can't copy images": 'Dieser Browser kann keine Bilder kopieren',
+  "This browser can't keep the file": 'Dieser Browser kann die Datei nicht behalten',
   "This browser can't run shader packs": 'Dieser Browser kann keine Shaderpacks ausführen',
   "This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.":
     'Dieser Browser kann keine Shaderpacks ausführen. Er braucht WebGL 2 mit Gleitkomma-Renderzielen.',
   "This browser can't show notifications.": 'Dieser Browser kann keine Benachrichtigungen anzeigen.',
+  'This browser no longer has {name}': 'Dieser Browser hat {name} nicht mehr',
   'This build is different from the copy you opened before.':
     'Dieser Bau unterscheidet sich von der Kopie, die du vorher geöffnet hast.',
   "This computer isn't on a local network": 'Dieser Computer ist in keinem lokalen Netzwerk',
@@ -750,6 +779,8 @@ export default {
   'This file changed since you opened it': 'Die Datei hat sich geändert, seit du sie geöffnet hast',
   "This file is damaged, or it isn't a schematic": 'Diese Datei ist beschädigt oder keine Schematic',
   'This file is too large to open': 'Diese Datei ist zu groß zum Öffnen',
+  "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
+    'Diese Seite zeichnet Bauwerke mit Litescapes eigenen Texturen und Blockformen, nicht mit denen von Minecraft. Auf einem Computer mit Minecraft kann sie stattdessen die Texturen deines Spiels verwenden.',
   'This page is served by the Litescape mod. Start Minecraft with the mod installed and this page reconnects on its own.':
     'Diese Seite kommt von der Litescape-Mod. Starte Minecraft mit installierter Mod, dann verbindet sich die Seite von selbst wieder.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
@@ -808,6 +839,7 @@ export default {
   'Updated just now': 'Gerade eben aktualisiert',
   'Updated schematics': 'Aktualisierte Schematics',
   'Updated {n}s ago': 'Vor {n} s aktualisiert',
+  'Use my Minecraft textures': 'Meine Minecraft-Texturen verwenden',
   'Use shader pack: {name}': 'Shaderpack verwenden: {name}',
   'Use shaders': 'Shader nutzen',
   'Use whole numbers for X, Y and Z.': 'Gib für X, Y und Z ganze Zahlen ein.',
@@ -823,9 +855,11 @@ export default {
     'Wasser kommt hinein, sobald die Blöcke darunter und daneben stehen, damit es nicht über den Bau fließt.',
   Weather: 'Wetter',
   'Web page saved': 'Webseite gespeichert',
+  'What blocks and items are drawn with.': 'Womit Blöcke und Gegenstände gezeichnet werden.',
   'What builders should know about this block': 'Was Bauende über diesen Block wissen sollten',
   'What changed': 'Was sich geändert hat',
   'What the designer wrote for builders.': 'Was der Designer für die Bauenden geschrieben hat.',
+  "Where the game's .jar is": 'Wo die .jar des Spiels liegt',
   'Who can see it stays the same.': 'Wer sie sehen kann, bleibt gleich.',
   'With the blocks replaced in this view: {list}': 'Mit den in dieser Ansicht ersetzten Blöcken: {list}',
   'Working out the build order…': 'Baureihenfolge wird berechnet…',
@@ -862,6 +896,7 @@ export default {
   'just now': 'gerade eben',
   'ms per tick': 'ms pro Tick',
   on: 'an',
+  'or drop it here': 'oder hierher ziehen',
   placed: 'platziert',
   placement: 'Platzierung',
   'selected items an hour': 'ausgewählte Items pro Stunde',
@@ -880,7 +915,11 @@ export default {
   '{m} blocks around it, {n} blocks in all': '{m} Blöcke drumherum, {n} Blöcke insgesamt',
   '{name} (replaced)': '{name} (ersetzt)',
   '{name} failed': '{name} fehlgeschlagen',
+  '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
+    '{name} enthält keine Blocktexturen. Wähle die .jar, die nach einer Minecraft-Version benannt ist, nicht die von Fabric oder Forge.',
   '{name} installed': '{name} installiert',
+  "{name} isn't a Minecraft .jar or a resource pack .zip.":
+    '{name} ist keine Minecraft-.jar und kein Ressourcenpaket als .zip.',
   '{name} needs to update the copy before you can load it in Litematica.':
     '{name} muss die Kopie aktualisieren, bevor du sie in Litematica laden kannst.',
   '{name} updated a shared schematic': '{name} hat eine geteilte Schematic aktualisiert',

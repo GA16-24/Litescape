@@ -893,6 +893,19 @@ button {
   font-size: 12px;
   pointer-events: none;
   z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.look-note[hidden],
+:root:not(.open-look) [data-open-look] {
+  display: none;
+}
+.look-note span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .stage:has(.order-card:not([hidden])) .look-note {
   display: none; /* the card needs the room on a phone */
@@ -3419,6 +3432,63 @@ details.more:not([open]) > summary {
 .export .export-size b {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+@media (pointer: coarse) and (hover: none) {
+  #set-look {
+    display: none; /* a phone has no game file to pick */
+  }
+}
+.look-note .link {
+  pointer-events: auto;
+  color: var(--accent);
+}
+.look h3 {
+  margin: 20px 0 8px;
+  font-size: 13px;
+}
+.look-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.look .look-error {
+  margin: 12px 0 0;
+  color: var(--wrong);
+}
+.look .set-note {
+  margin: 10px 2px 0;
+}
+.look .opt-select {
+  max-width: none;
+  height: 32px;
+  margin-bottom: 12px;
+}
+.look p:has(+ .look-path) {
+  margin-bottom: 6px;
+}
+.look-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 8px;
+  background: var(--raised);
+}
+.look-path code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: all;
+}
+.look .look-btns {
+  justify-content: flex-start;
+  margin: 16px 0;
 }
 /* An exported page has no Minecraft or server behind it, so what needs one isn't there. */
 .exported [data-no-export] {

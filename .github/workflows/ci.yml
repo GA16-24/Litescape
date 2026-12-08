@@ -181,6 +181,10 @@ jobs:
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         timeout-minutes: 5
         run: xvfb-run -a node web-dev/export-opens.mjs chromium firefox webkit
+      - name: A visitor's own textures show and stay on their device
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        timeout-minutes: 5
+        run: xvfb-run -a node web-dev/own-textures.mjs chromium firefox webkit
 
   secrets:
     name: Secret scan (full history)

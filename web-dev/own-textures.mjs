@@ -1,0 +1,233 @@
+// Opens the viewer in the open look in headless browsers, gives it a made-up game file, and checks that its textures show,
+// that they're remembered and forgotten, and that nothing is sent anywhere. Run like export-opens.mjs:
+//   node web-dev/own-textures.mjs [chromium|firefox|webkit ...]   (default: all that launch)
+import { readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { png, zip } from './zip.mjs';
+
+const WEB = new URL('../src/client/resources/web/', import.meta.url);
+const wanted = process.argv.slice(2);
+const view = JSON.parse(readFileSync(new URL('../website/fixtures/view-selection.json', import.meta.url), 'utf8'));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const GREY = png(16, 16, [128, 128, 128]);
+const PINK = png(32, 32, [255, 0, 200], [255, 255, 255]); // twice the size the view was recorded with
+const at = (id) => `assets/minecraft/textures/block/${id}.png`;
+const JAR = {
+  name: '26.3.jar',
+  mimeType: 'application/java-archive',
+  buffer: zip({ [at('oak_planks')]: PINK, [at('dirt')]: Buffer.from('not a picture') }),
+};
+
+let received = 0; // requests that carried data, as the server saw them
+const server = createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://x');
+  let body = 0;
+  req.on('data', (d) => {
+    body += d.length;
+  });
+  req.on('end', () => {
+    if (body || req.method !== 'GET') received++;
+    const send = (type, data) => res.writeHead(200, { 'Content-Type': type }).end(data);
+    const json = (o) => send('application/json', JSON.stringify(o));
+    if (pathname === '/api/state')
+      return json({ app: true, look: 'open', inWorld: false, servers: [], files: [{ id: 'a', name: 'Cottage' }] });
+    if (pathname === '/api/view') return json({ ...view, type: 'file', id: 'a' });
+    if (pathname.startsWith('/tex/') && pathname.endsWith('.png')) return send('image/png', GREY);
+    try {
+      const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+      send(types[extname(file)], readFileSync(new URL(file, WEB)));
+    } catch {
+      res.writeHead(404).end('{}');
+    }
+  });
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+
+async function check(name, browserType, executablePath) {
+  const browser = await browserType.launch({
+    executablePath,
+    headless: !(name === 'firefox' && process.platform === 'linux' && process.env.CI && process.env.DISPLAY),
+    firefoxUserPrefs: { 'webgl.force-enabled': true },
+  });
+  const problems = [];
+  const expect = (ok, problem) => ok || problems.push(problem);
+  try {
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(20000);
+    const sent = [];
+    p.on('pageerror', (e) => problems.push(e.message));
+    p.on('websocket', (w) => sent.push(`a socket to ${w.url()}`));
+    ctx.on('request', (r) => {
+      const blob = r.url().startsWith(`blob:${ORIGIN}/`);
+      const ours = r.url().startsWith(`${ORIGIN}/`) && r.method() === 'GET' && !r.postData() && r.url().length < 200;
+      if (!blob && !ours) sent.push(`${r.method()} ${r.url().slice(0, 200)}`);
+    });
+    const loaded = async () => {
+      await p.waitForSelector('#look-note:not([hidden])');
+      await p.waitForFunction(() => document.getElementById('overlay').hidden);
+      await p.waitForTimeout(500);
+    };
+    const note = () => p.textContent('#look-note');
+    // How much of the view is the file's pink
+    const pink = async (page = p) =>
+      page.evaluate(
+        async (shot) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${shot}`;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 0; i < px.length; i += 4) n += px[i] > 90 && px[i + 1] < 60 && px[i + 2] > 60;
+          return n / (px.length / 4);
+        },
+        (await page.locator('#gl').screenshot()).toString('base64'),
+      );
+
+    await p.goto(`${ORIGIN}/`);
+    await loaded();
+    expect((await note()).startsWith("Litescape's own look"), `the open look says ${await note()}`);
+    expect((await pink()) < 0.001, 'the view is pink before a file is picked');
+    expect(!(await p.isVisible('#act-shaders')), 'the shaders button shows without a game');
+
+    await p.click('#look-note button');
+    await p.focus('#look-pick');
+    const focused = () => p.evaluate(() => document.activeElement.id);
+    await p.setInputFiles('#look-file', { name: 'cat.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('meow') });
+    await p.waitForSelector('.look-error');
+    expect((await focused()) === 'look-pick', `after a refused file the focus is on "${await focused()}"`);
+    expect(/cat\.jpg isn't/.test(await p.textContent('.look-error')), "a picture isn't refused");
+    await p.setInputFiles('#look-file', { ...JAR, name: 'fabric.jar', buffer: zip({ 'a.json': Buffer.from('{}') }) });
+    await p.waitForFunction(() => /fabric\.jar has no/.test(document.querySelector('.look-error')?.textContent));
+    await p.setInputFiles('#look-file', JAR);
+    await p.waitForSelector('.toast:has-text("Showing the textures in 26.3.jar")');
+    await loaded();
+    expect(/Textures from 26\.3\.jar/.test(await note()), `with a file the page says ${await note()}`);
+    const toast = await p.textContent('.toast:has-text("Showing")');
+    expect(/It has 2 of this build's \d+ textures/.test(toast), `the toast says ${toast}`);
+    expect((await pink()) > 0.01, "the file's texture doesn't show");
+
+    // A page exported and a picture taken now hold the file's textures, and stay here too.
+    await p.click('#act-export');
+    await p.waitForSelector('#export-save:not([disabled])');
+    expect(
+      /from the resource pack you're viewing with/.test(await p.textContent('#export-body')),
+      "the export doesn't say it holds game textures",
+    );
+    const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
+    const other = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+    const file = join(tmpdir(), `litescape-export-${process.pid}.html`);
+    await saved.saveAs(file);
+    await other.goto(pathToFileURL(file).href);
+    await other.waitForFunction(() => document.getElementById('overlay')?.hidden);
+    await other.waitForTimeout(500);
+    expect((await pink(other)) > 0.01, "an exported page doesn't show the whole of the file's texture");
+    expect(!(await other.isVisible('#look-note')), "an exported page calls the file's textures Litescape's");
+    await other.close();
+    rmSync(file);
+    if (await p.isVisible('#export-save')) await p.keyboard.press('Escape');
+    const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#act-shot')]);
+    await shot.cancel();
+
+    const unkept = await p.evaluate(() => !localStorage.getItem('litweb.textures'));
+    await p.reload();
+    await loaded();
+    if (unkept) {
+      // WebKit's test contexts are private windows, which store no files.
+      expect(name === 'webkit', "the browser couldn't keep the file");
+      expect((await note()).startsWith("Litescape's own look"), `after a reload without the file: ${await note()}`);
+      await p.click('#look-note button');
+      await p.setInputFiles('#look-file', JAR);
+      await p.waitForSelector('.toast:has-text("Showing")');
+    } else expect((await pink()) > 0.01, "after a reload the file's texture doesn't show");
+    await p.click('#look-note button');
+    await p.click('#look-on');
+    await p.click('#look-dialog [type=submit]');
+    await loaded();
+    expect((await pink()) < 0.001, 'switching back to the open look leaves the file showing');
+    await p.click('#look-note button');
+    await p.click('#look-on');
+    await p.click('#look-forget');
+    await p.waitForSelector('.look-drop');
+    if (name !== 'webkit') expect((await focused()) === 'look-pick', `after forgetting: focus on "${await focused()}"`); // a click doesn't focus a button there
+    await p.reload();
+    await loaded();
+    expect((await note()).startsWith("Litescape's own look"), `after forgetting the file: ${await note()}`);
+    await p.click('#look-note button');
+    await p.waitForSelector('#look-dialog[open]');
+    expect(await p.isVisible('.look-drop'), 'the file is still there after forgetting it');
+    await p.click('#look-dialog [type=submit]');
+
+    // Dropped on the page, with the dialog closed
+    const buffer = JAR.buffer.toString('base64');
+    await p.evaluate((b64) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'dropped.zip'));
+      document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    }, buffer);
+    await p.waitForSelector('.toast:has-text("dropped.zip")');
+    await ctx.close();
+
+    const phone = await browser.newContext({
+      locale: 'en-US',
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      ...(name !== 'firefox' && { isMobile: true }),
+    });
+    const q = await phone.newPage();
+    await q.goto(`${ORIGIN}/`);
+    await q.waitForSelector('#look-note:not([hidden])');
+    if (await q.evaluate(() => matchMedia('(pointer: coarse) and (hover: none)').matches)) {
+      expect((await q.textContent('#look-note')) === "Litescape's own look", 'a phone is offered a file to pick');
+      await q.click('#look-note button');
+      await q.waitForSelector('#look-dialog[open]');
+      expect(!(await q.isVisible('#look-pick')), 'a phone has a button that picks a file');
+      expect((await q.textContent('#look-title')) === "Litescape's own look", "a phone's dialog offers a file to pick");
+      await q.click('#look-dialog [type=submit]');
+      const change = await q.evaluate(() => getComputedStyle(document.getElementById('set-look')).display);
+      expect(change === 'none', 'a phone can change its textures in Settings');
+    } else expect(name === 'firefox', "the phone's page doesn't know it's on a phone"); // Firefox can't pretend to be one
+
+    expect(!sent.length, `sent: ${sent.join(', ')}`);
+    expect(!received, `the server got ${received} requests with data`);
+  } finally {
+    await browser.close();
+  }
+  return problems;
+}
+
+const pw = await import('playwright-core');
+let ran = 0;
+for (const name of wanted.length ? wanted : ['chromium', 'firefox', 'webkit']) {
+  let problems;
+  try {
+    problems = await check(name, pw[name], process.env[name.toUpperCase()]);
+  } catch (e) {
+    if (/Executable doesn't exist|Failed to launch/.test(e.message) && !wanted.length) {
+      console.log(`- ${name}: not installed, skipped`);
+      continue;
+    }
+    problems = [e.message];
+  }
+  ran++;
+  if (problems.length) process.exitCode = 1;
+  console.log(
+    problems.length
+      ? `✖ ${name}:\n  ${problems.join('\n  ')}`
+      : `✔ ${name}: your own textures show, stay on the device, and can be forgotten`,
+  );
+}
+server.close();
+if (!ran) {
+  console.log('No browser launched');
+  process.exitCode = 1;
+}
