@@ -36,7 +36,7 @@ The check doesn't compare outlines, since a block's model decides most of them. 
 node open-look/check.mjs ~/.gradle/caches/fabric-loom/26.3/minecraft-client.jar
 ```
 
-Run it on the new version's jar, which a Gradle build downloads. It prints a line for each new texture that has no painter. Paint those from what the block is, run it again for colors, and look at the result in a build. Then put the new jar in the place of the last one in `.github/workflows/ci.yml`. Textures of older versions stay, so one set serves every version.
+Run it on the new version's jar, which a Gradle build downloads. It prints a line for each new texture that has no painter. Paint those from what the block is, run it again for colors, and look at the result in a build. Then put the new jar in the place of the last one in `.github/workflows/ci.yml` and `.github/workflows/website.yml`. Textures of older versions stay, so one set serves every version.
 
 ## License
 

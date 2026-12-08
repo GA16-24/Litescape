@@ -1,8 +1,8 @@
 // node --test web-dev/entities.test.mjs — the entity shapes the 3D view draws, and how few meshes they take.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { beats, entityGroup, pickEntity, placement } from '../src/client/resources/web/entities.js';
+import { tableFor } from '../src/client/resources/web/shapes/index.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
 
 const textures = new Map();
@@ -11,8 +11,7 @@ const texture = (sprite) => {
   if (!textures.has(sprite)) textures.set(sprite, new THREE.Texture());
   return textures.get(sprite);
 };
-// The game's frame models as the website's Item Sorter recorded them.
-const { frames } = JSON.parse(readFileSync(new URL('../website/fixtures/view-sorter.json', import.meta.url), 'utf8'));
+const { frames } = tableFor([]);
 const icons = {
   'minecraft:diamond': 'minecraft:item/diamond',
   'minecraft:chest_minecart': 'minecraft:item/chest_minecart',
@@ -176,8 +175,12 @@ test('a map hangs in the map frame, a whole block wide, and turns by quarters', 
 });
 
 test('a frame without a model in the view keeps the plate, and one with a bad facing hangs north', () => {
-  const glow = entityGroup([{ ...hung(3), id: 'minecraft:glow_item_frame' }], [0, 0, 0], { icons, frames, texture });
-  assert.equal(glow.children.length, 1, 'the sorter fixture has no glow frame model, so the old plate draws');
+  const glow = entityGroup([{ ...hung(3), id: 'minecraft:glow_item_frame' }], [0, 0, 0], {
+    icons,
+    frames: {},
+    texture,
+  });
+  assert.equal(glow.children.length, 1, 'the view has no glow frame model, so the old plate draws');
   const lost = { ...hung(2, { items: [['minecraft:diamond', 1]] }), face: 9 };
   for (const v of vertices(entityGroup([lost], [0, 0, 0], { icons, frames, texture })).flat())
     assert.ok([v.x, v.y, v.z].every(Number.isFinite), 'no NaN corner');
