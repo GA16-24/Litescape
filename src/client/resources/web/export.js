@@ -2,6 +2,7 @@
 // ES modules and fetch don't load from file://, so everything goes in the file: index.html with style.css inline,
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
+import { textureUrl } from './assets.js';
 import { pretty } from './names.js';
 import { LANGS, MC_LOCALE } from './translate.js';
 
@@ -378,8 +379,8 @@ export function exportFromViewer(view, opts) {
     view,
     read: (f) => get(f, 'text'),
     readTex: async (id) => {
-      const [ns, path] = id.split(':');
-      const buf = await get(`tex/${ns}/${path}`, 'arrayBuffer').catch(() => null);
+      const url = textureUrl(id);
+      const buf = url && (await get(url, 'arrayBuffer').catch(() => null));
       return buf && new Uint8Array(buf);
     },
     readNames: (code) => get(`api/names?lang=${code}`, 'json').catch(() => null),
