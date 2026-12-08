@@ -18,6 +18,7 @@ import {
   replacements,
   SCHEMATIC,
   schematicFiles,
+  unlessLost,
   viewOf,
 } from './farm.js';
 import { t } from './i18n.js';
@@ -93,9 +94,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   let farmWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
   const latest = () =>
-    run && run.state === 'sent' && server.farm && (server.farm.id === run.id || server.farm.state === 'error')
-      ? server.farm
-      : run;
+    run &&
+    unlessLost(
+      run.state === 'sent' && server.farm && (server.farm.id === run.id || server.farm.state === 'error')
+        ? server.farm
+        : run,
+      server,
+      run.sentTo,
+      t('The test server stopped. Its log is in the Test Server window'),
+    );
 
   const focused = () => farmWin !== null && !farmWin.isDestroyed() && farmWin.isFocused();
   let note = null; // kept, or Electron may collect it and drop its click handler
@@ -114,6 +121,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     note.show();
   }
   server.on('farm', noticeEnd);
+  server.on('crashed', noticeEnd);
 
   const farmStatus = () => {
     const f = latest();
@@ -147,9 +155,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       try {
         if (!server.running) await startServer();
         await server.whenRunning();
+        if (run !== mine) return; // stopped or replaced while the server started
         fs.mkdirSync(path.join(serverDir(), 'litweb-farm'), { recursive: true });
         fs.writeFileSync(path.join(serverDir(), 'litweb-farm', 'job.json'), JSON.stringify(job));
-        if (run !== mine) return; // stopped or replaced while the server started
         server.farm = null;
         mine.state = 'sent';
         mine.sentTo = server.starts;

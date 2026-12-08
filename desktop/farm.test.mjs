@@ -17,6 +17,7 @@ import {
   keepAwake,
   namesOf,
   schematicFiles,
+  unlessLost,
   viewOf,
 } from './farm.js';
 
@@ -226,6 +227,19 @@ function farmTest() {
   };
   return t;
 }
+
+test('a farm test whose server is gone has failed, and one that ended keeps its result', () => {
+  const up = { running: true, starts: 2 };
+  const running = { id: 'f1', state: 'running', ticks: 40 };
+  const lost = { ...running, state: 'error', error: 'gone' };
+  assert.equal(unlessLost(running, up, 2, 'gone'), running);
+  assert.deepEqual(unlessLost(running, { running: false, starts: 2 }, 2, 'gone'), lost);
+  assert.deepEqual(unlessLost(running, up, 1, 'gone'), lost, 'the server was started again since');
+  const starting = { state: 'server' };
+  assert.equal(unlessLost(starting, { running: false, starts: 0 }, undefined, 'gone'), starting);
+  const done = { id: 'f1', state: 'done' };
+  assert.equal(unlessLost(done, { running: false, starts: 2 }, 2, 'gone'), done);
+});
 
 const ENDINGS = {
   finishes: (t) => t.to({ state: 'done' }),
