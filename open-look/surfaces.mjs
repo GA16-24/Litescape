@@ -236,12 +236,11 @@ export function powder(roll, color, { by = 1 } = {}) {
 }
 
 /** A metal or mineral block: a bright rim, a plate inside it and a glint. */
-export function ingot(roll, color, { plate = true, glint = 1, rows = 0 } = {}) {
+export function ingot(roll, color, { plate = true, glint = 1 } = {}) {
   const t = plain(color);
   mottle(t, roll, { by: 0.25, fx: 3, fy: 3, fine: 0.2 });
   t.bevel(0, 0, 16, 16, 2.2, -2.4);
   if (plate) t.bevel(2, 2, 12, 12, -1.4, 1.2).lift(3, 3, 0.6, 10, 10);
-  for (let k = 1; k <= rows; k++) t.lift(3, Math.round((k * 12) / (rows + 1)) + 2, -1.2, 10, 1);
   for (let k = 0; k < 5 * glint; k++) t.lift(4 + k, 8 - k, 1.6).lift(5 + k, 9 - k, 0.9);
   return t;
 }

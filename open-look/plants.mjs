@@ -206,12 +206,12 @@ function wheat(r, stage) {
 }
 
 /** A vine: wandering strands set with leaves. */
-function vine(r, color, { strands = [2, 6, 10, 14], from = 0, to = 16, leafy = 0.5, stalk = color, size = 2 } = {}) {
+function vine(r, color, { strands = [2, 6, 10, 14], to = 16, leafy = 0.5, stalk = color, size = 2 } = {}) {
   const t = blank();
   for (const x0 of strands) {
     let x = x0;
-    const end = to === 16 ? 16 : Math.max(from + 4, to + r.int(-4, 2));
-    for (let y = from; y < end; y++) {
+    const end = to === 16 ? 16 : Math.max(4, to + r.int(-4, 2));
+    for (let y = 0; y < end; y++) {
       t.dot(x, y, stalk, -0.6);
       if (r() < leafy) {
         const d = r.pick([-1, 1]);
@@ -225,7 +225,8 @@ function vine(r, color, { strands = [2, 6, 10, 14], from = 0, to = 16, leafy = 0
 }
 
 /** A branching coral, growing up from the middle of the floor. */
-function branches(r, color, { n = 5, thick = 2, knob = 0, t = blank(), top = 2 } = {}) {
+function branches(r, color, { n = 5, thick = 2, knob = 0, top = 2 } = {}) {
+  const t = blank();
   for (let k = 0; k < n; k++) {
     const aim = n === 1 ? 0 : (k / (n - 1)) * 2 - 1;
     let x = 7 + aim * 1.5;
@@ -697,7 +698,7 @@ export default function plants(add) {
     const t = blank();
     t.rect(0, 0, w, w, c).bevel(0, 0, w, w, 1.2, -1.2);
     t.rect(16 - w, 4, w, h, c).bevel(16 - w, 4, w, h, 1.4, -1.6);
-    if (w === 4) t.paste(t.copy(), 0, 0).rect(11, 4, 4, h, c).bevel(11, 4, 4, h, 1.4, -1.6);
+    if (w === 4) t.rect(11, 4, 4, h, c).bevel(11, 4, 4, h, 1.4, -1.6);
     if (w === 6) t.rect(9, 4, 6, h, c).bevel(9, 4, 6, h, 1.4, -1.6).clear(15, 4, 1, h);
     const x0 = w === 4 ? 11 : w === 6 ? 9 : 8;
     for (let x = x0 + 1; x < x0 + w - 1; x += 2) t.lift(x, 5, -1.2, 1, h - 2);

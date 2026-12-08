@@ -18,11 +18,11 @@ export function dirt(roll, color = DIRT) {
   return t;
 }
 /** Grass seen from above: short blades, each a light tip over a dark foot. */
-function turf(roll, color, { by = 1, n = 26 } = {}) {
+function turf(roll, color, { by = 1 } = {}) {
   const t = mottle(new Tile().fill(color), roll, { by: 0.6 * by, fx: 4, fy: 4, fine: 0.3 });
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < 26; k++) {
     const x = Math.floor(k * 9.9 + roll() * 2) % 16;
-    const y = Math.floor((k * 16) / n + roll() * 2);
+    const y = Math.floor((k * 16) / 26 + roll() * 2);
     t.lift(x, y, 1.8 * by)
       .lift(x, y + 1, 1 * by)
       .lift(x, y + 2, -1.4 * by)

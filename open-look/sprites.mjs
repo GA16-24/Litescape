@@ -9,10 +9,10 @@ export const rows = (text) =>
 
 /**
  * Paints a shape. key: letter -> color or [color, tone]; a dot is see-through. Every patch of one letter is lit along
- * its top and left and shaded along its bottom and right; edge darkens the shape's whole outline.
+ * its top and left and shaded along its bottom and right.
  */
-export function shape(t, text, key, x0 = 0, y0 = 0, { by = 1, edge = 0, flip = false } = {}) {
-  const list = (Array.isArray(text) ? text : rows(text)).map((r) => (flip ? [...r].reverse().join('') : r));
+export function shape(t, text, key, x0 = 0, y0 = 0, { by = 1 } = {}) {
+  const list = Array.isArray(text) ? text : rows(text);
   const at = (x, y) => list[y]?.[x] ?? '.';
   list.forEach((row, y) => {
     [...row].forEach((ch, x) => {
@@ -21,11 +21,7 @@ export function shape(t, text, key, x0 = 0, y0 = 0, { by = 1, edge = 0, flip = f
       const [color, tone = 0, alpha = 255] = Array.isArray(k) ? k : [k];
       const other = (dx, dy) => (at(x + dx, y + dy) !== ch ? 1 : 0);
       const light = Math.max(other(0, -1), other(-1, 0)) - Math.max(other(0, 1), other(1, 0));
-      const out = ['0,-1', '0,1', '-1,0', '1,0'].some((d) => {
-        const [dx, dy] = d.split(',').map(Number);
-        return !key[at(x + dx, y + dy)];
-      });
-      t.dot(x0 + x, y0 + y, color, tone + light * 1.3 * by - (out ? edge : 0), alpha);
+      t.dot(x0 + x, y0 + y, color, tone + light * 1.3 * by, alpha);
     });
   });
   return t;
@@ -49,11 +45,12 @@ export function blade(t, x, y, h, lean, color, { wide = 0, dark = -1.8, tip = 1.
   return t;
 }
 /** A tuft of blades fanning out from the ground. */
-export function tuft(r, color, { n = 10, h = [6, 13], spread = 6, lean = 4, t = blank(), y = 15, wide = 0.5 } = {}) {
+export function tuft(r, color, { n = 10, h = [6, 13], spread = 6, lean = 4, wide = 0.5 } = {}) {
+  const t = blank();
   for (const k of r.shuffle(Array.from({ length: n }, (_, j) => j))) {
     const u = n === 1 ? 0 : (k / (n - 1)) * 2 - 1;
     const tall = h[1] - Math.abs(u) * (h[1] - h[0]) * 0.6 - r() * (h[1] - h[0]) * 0.5;
-    blade(t, Math.round(7.5 + u * spread), y, Math.round(tall), Math.round(u * lean + r.pick([-1, 0, 1])), color, {
+    blade(t, Math.round(7.5 + u * spread), 15, Math.round(tall), Math.round(u * lean + r.pick([-1, 0, 1])), color, {
       wide,
       dark: -2 + r.pick([0, 0.6]),
     });
@@ -109,11 +106,12 @@ export function icon(text, key, { by = 1, after } = {}) {
   relief(t, by);
   return after ? (after(t) ?? t) : t;
 }
-/** A round or egg-shaped icon; test(x, y) gives how far out a pixel is, 1 being the rim. */
-export function round(color, { cx = 7.5, cy = 7.5, rx = 6, ry = rx, egg = 0, t = blank() } = {}) {
+/** A round or egg-shaped icon. */
+export function round(color, { cy = 7.5, rx = 6, ry = rx, egg = 0 } = {}) {
+  const t = blank();
   t.each((x, y) => {
     const v = (y - cy) / ry;
-    const u = (x - cx) / (rx * (1 + egg * v));
+    const u = (x - 7.5) / (rx * (1 + egg * v));
     if (u * u + v * v <= 1.02) t.dot(x, y, color, u + v < -0.5 ? 1.2 : u + v > 0.7 ? -1.2 : 0);
   });
   return t;

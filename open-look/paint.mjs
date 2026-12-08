@@ -190,19 +190,13 @@ export class Tile {
     return this;
   }
   /** Copies another tile's painted pixels onto this one. */
-  paste(from, x0 = 0, y0 = 0, { x = 0, y = 0, w = from.w, h = from.h, flipX = false, flipY = false, tone = 0 } = {}) {
+  paste(from, x0 = 0, y0 = 0, { x = 0, y = 0, w = from.w, h = from.h, tone = 0 } = {}) {
     for (let j = 0; j < h; j++)
       for (let k = 0; k < w; k++) {
-        const s = from.i(x + (flipX ? w - 1 - k : k), y + (flipY ? h - 1 - j : j));
+        const s = from.i(x + k, y + j);
         if (from.ink[s]) this.dot(x0 + k, y0 + j, from.inks[from.ink[s]], from.tone[s] + tone, from.alpha[from.ink[s]]);
       }
     return this;
-  }
-  copy() {
-    const out = new Tile(this.w, this.h).paste(this);
-    out.contrast = this.contrast;
-    out.settle = this.settle;
-    return out;
   }
   /** A light top-left edge and a dark bottom-right one around a rectangle. */
   bevel(x = 0, y = 0, w = this.w, h = this.h, light = 1.5, dark = -2) {

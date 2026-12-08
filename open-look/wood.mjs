@@ -5,8 +5,7 @@ import { bark, fibres, knit, leaves, mottle, planks, rings, strokes } from './su
 const IRON = '6f6e72';
 const BRASS = 'c9a24a';
 
-/** plank: boards. bark: the log's side. core: the stripped log. leafs: doors and trapdoors, when they're another shade.
-  look: how hard the tones are. */
+/** plank: boards. bark: the log's side. core: the stripped log. leafs: doors and trapdoors, when they're another shade. */
 export const WOODS = {
   oak: { plank: 'a3834f', leafs: '8e7040', bark: '6d5434', core: 'b09057', top: '9b7e4b', door: 'panes', trap: 'four' },
   spruce: { plank: '745632', bark: '3c2713', core: '755b36', top: '6f5432', door: 'straps', trap: 'boards' },

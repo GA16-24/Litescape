@@ -26,10 +26,10 @@ function box(u, v, w, h, d, paint) {
 }
 /** A plain face: its color, a little mottled, lit and shaded along its edges. */
 const face =
-  (t, roll, color, { by = 0.5, light = 1.2, dark = -1.6, flip = false } = {}) =>
+  (t, roll, color, { by = 0.5, light = 1.2, dark = -1.6 } = {}) =>
   (x, y, w, h) => {
     for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) t.dot(x + k, y + j, color, roll.pick([-by, 0, 0, by]));
-    if (w > 2 && h > 2) t.bevel(x, y, w, h, flip ? dark : light, flip ? light : dark);
+    if (w > 2 && h > 2) t.bevel(x, y, w, h, light, dark);
   };
 /** A face of boards running along its longer side, size pixels wide. */
 export const boards =

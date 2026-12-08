@@ -4,6 +4,7 @@
 import { BADGES } from './items.mjs';
 import { Tile } from './paint.mjs';
 import { boards as boardsOn } from './sheets.mjs';
+import { blank } from './sprites.mjs';
 
 const half = (v, n) => v + 0.5 < n / 2;
 /** How far along a slope from the top left (0) to the bottom right (1) a pixel is, and the other way. */
@@ -46,15 +47,14 @@ const SHAPES = {
   stripe_middle: (_x, y, _w, h) => Math.abs(y + 0.5 - h / 2) < h * 0.13,
   stripe_downright: (x, y, w, h) => Math.abs(fall(x, y, w, h)) < 0.17,
   stripe_downleft: (x, y, w, h) => Math.abs(rise(x, y, w, h)) < 0.17,
-  triangle_bottom: (x, y, w, h) => h - y > 0 && Math.abs(x + 0.5 - w / 2) < (y - h * 0.52) * (w / h) * 1.06,
+  triangle_bottom: (x, y, w, h) => Math.abs(x + 0.5 - w / 2) < (y - h * 0.52) * (w / h) * 1.06,
   triangle_top: (x, y, w, h) => Math.abs(x + 0.5 - w / 2) < (h * 0.48 - y) * (w / h) * 1.06,
   triangles_bottom: (x, y, w, h) => tooth(x, h - 1 - y, w),
   triangles_top: (x, y, w) => tooth(x, y, w),
 };
-const NAMES = { ...SHAPES };
 for (const n of ['creeper', 'skull', 'flower', 'mojang', 'globe', 'piglin', 'flow', 'guster']) {
   const rows = BADGES[n];
-  NAMES[n] = (x, y, w, h) => {
+  SHAPES[n] = (x, y, w, h) => {
     const s = w > 14 ? 2 : 1;
     const [k, j] = [Math.floor((x - (w - 7 * s) / 2) / s), Math.floor((y - (h - 7 * s) / 2) / s)];
     return rows[j]?.[k] === '#';
@@ -72,25 +72,20 @@ function cloth(t, test, w, h, tone = () => 0) {
     }
   return t;
 }
-const blank = () => {
-  const t = new Tile(64);
-  t.settle = false;
-  return t;
-};
 // Cloth hangs in soft folds.
 const folds = (x, y) => [0.4, 0.2, 0, -0.5][Math.floor((x + y * 0.1) / 2) % 4];
 
 export default function banners(add) {
-  for (const [n, test] of Object.entries(NAMES)) {
+  for (const [n, test] of Object.entries(SHAPES)) {
     add(`entity/banner/${n}`, () => {
-      const t = cloth(blank(), test, 20, 40, n === 'base' ? folds : undefined);
+      const t = cloth(blank(64), test, 20, 40, n === 'base' ? folds : undefined);
       return n === 'base'
         ? t.rect(1, 0, 40, 1, 'f4f4f4').rect(0, 1, 1, 40, 'f4f4f4').rect(21, 1, 1, 40, 'f4f4f4', -1)
         : t;
     });
     // On a shield, the front inside the rim.
     add(`entity/shield/${n}`, () => {
-      const t = blank();
+      const t = blank(64);
       for (let y = 0; y < 20; y++)
         for (let x = 0; x < 10; x++) {
           const v = test(x, y, 10, 20);
