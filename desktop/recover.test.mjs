@@ -68,7 +68,7 @@ function giveUp(wc, reason = 'oom') {
 test('a page that keeps dying backs off, then shows why instead of reloading again', () => {
   const wc = page();
   giveUp(wc);
-  assert.match(decodeURIComponent(wc.did.at(-1)), /ran out of memory.*history\.back\(\)/s);
+  assert.match(decodeURIComponent(wc.did.at(-1)), /running out of memory.*history\.back\(\)/s);
   // the error page dying too is reloaded in place, so Try again still has the viewer to go back to, backing off
   for (const wait of [16000, 32000, 32000]) {
     const before = wc.did.length;

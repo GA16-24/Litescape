@@ -52,6 +52,8 @@ export default {
   'Install the mod': '安裝模組',
   'Install {version}': '安裝 {version}',
   'Instance folders': '實例資料夾',
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    '它反覆耗盡記憶體。非常大的投影可能需要比這台電腦更多的記憶體。',
   Later: '稍後',
   'Litematica schematic': 'Litematica 投影',
   'Litescape Wiki': 'Litescape Wiki',
@@ -61,6 +63,7 @@ export default {
     'Litescape 會自動找到常見啟動器的實例。如果你的實例沒有列出，請在這裡加入它的資料夾。',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape 可以開啟 Litematica (.litematic)、WorldEdit (.schem) 和結構 (.nbt) 投影。',
+  'Litescape reloaded it, but it kept stopping ({reason}).': 'Litescape 已重新載入，但它仍反覆停止（{reason}）。',
   'Litescape {current} is the newest version.': 'Litescape {current} 是最新版本。',
   'Litescape {version} installed': '已安裝 Litescape {version}',
   'Litescape {version} is out': 'Litescape {version} 已發布',
@@ -139,12 +142,14 @@ export default {
     '此投影有超過 32,768 種方塊，這是 Litescape 能顯示的上限',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     '此投影超過 16,777,216 個方塊，這是 Litescape 能顯示的上限',
+  'This window stopped working': '此視窗已停止運作',
   'Tick time': '每刻耗時',
   'Ticks per second': '每秒刻數',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     '要加入，請在 Minecraft 中開啟「多人遊戲」，選擇「直接連線」並輸入 <code>localhost</code>。要在遊戲中使用指令，請在下方執行 <code>op &lt;你的名稱&gt;</code>。',
   'Toggle Developer Tools': '切換開發者工具',
   'Toggle Full Screen': '切換全螢幕',
+  'Try again': '再試一次',
   Undo: '還原',
   Unfreeze: '解除凍結',
   View: '檢視',

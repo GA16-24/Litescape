@@ -52,6 +52,8 @@ export default {
   'Install the mod': 'Установить мод',
   'Install {version}': 'Установить {version}',
   'Instance folders': 'Папки сборок',
+  'It kept running out of memory. A very large schematic can need more memory than this computer has.':
+    'Ему постоянно не хватало памяти. Очень большой схеме может потребоваться больше памяти, чем есть у этого компьютера.',
   Later: 'Позже',
   'Litematica schematic': 'Схема Litematica',
   'Litescape Wiki': 'Вики Litescape',
@@ -61,6 +63,8 @@ export default {
     'Litescape сам находит сборки из обычных лаунчеров. Добавьте папку здесь, если вашей нет в списке.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape открывает схемы Litematica (.litematic), WorldEdit (.schem) и структуры (.nbt).',
+  'Litescape reloaded it, but it kept stopping ({reason}).':
+    'Litescape перезагрузил его, но оно снова останавливалось ({reason}).',
   'Litescape {current} is the newest version.': 'Litescape {current} — последняя версия.',
   'Litescape {version} installed': 'Litescape {version} установлен',
   'Litescape {version} is out': 'Вышел Litescape {version}',
@@ -148,12 +152,14 @@ export default {
     'В этой схеме больше 32 768 видов блоков — это предел, который может показать Litescape',
   'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
     'В этой схеме больше 16 777 216 блоков — это предел, который может показать Litescape',
+  'This window stopped working': 'Это окно перестало работать',
   'Tick time': 'Время тика',
   'Ticks per second': 'Тиков в секунду',
   'To join, open Multiplayer in Minecraft, choose Direct Connection and enter <code>localhost</code>. To use commands in the game, run <code>op &lt;your name&gt;</code> below.':
     'Чтобы зайти, откройте «Сетевую игру» в Minecraft, выберите «Прямое подключение» и введите <code>localhost</code>. Чтобы использовать команды в игре, выполните ниже <code>op &lt;ваш ник&gt;</code>.',
   'Toggle Developer Tools': 'Инструменты разработчика',
   'Toggle Full Screen': 'Полноэкранный режим',
+  'Try again': 'Попробовать снова',
   Undo: 'Отменить',
   Unfreeze: 'Разморозить',
   View: 'Вид',
