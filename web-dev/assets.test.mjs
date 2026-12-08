@@ -19,6 +19,7 @@ test('without a game the page loads the open look and no skins', async () => {
   assert.equal(a.useLook('open'), false); // every state poll names the look; only a change reloads the view
   assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone.png');
   assert.equal(a.textureUrl('litescape:unknown'), '');
+  assert.equal(a.textureUrl('litescape:paletted/1a2b'), 'tex/litescape/paletted/1a2b.png');
   assert.equal(a.skinUrl('x'), '');
   assert.equal(a.useLook(undefined), true);
   assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone');

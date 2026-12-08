@@ -25,7 +25,13 @@ function loaded() {
 
 test('the package has every file the app loads, and no others', () => {
   // i18n.js imports ../src/…/translate.js, which is beside app.asar in the packaged app.
-  const beside = build.extraResources.filter((r) => r.from.endsWith('.js')).map((r) => `../${r.to}`);
+  const beside = build.extraResources
+    .filter((r) => r.to !== 'mod')
+    .flatMap(({ from, to, filter = ['*'] }) => {
+      if (from.endsWith('.js')) return `../${to}`;
+      const not = filter.filter((f) => f.startsWith('!')).map((f) => f.slice(1));
+      return fs.globSync(filter, { cwd: path.join(here, from), exclude: not }).map((f) => `../${to}/${f}`);
+    });
   const packaged = [...fs.globSync(build.files, { cwd: here }), ...beside];
   assert.deepEqual(packaged.sort(), loaded());
 });
