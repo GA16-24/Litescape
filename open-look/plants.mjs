@@ -412,7 +412,7 @@ export default function plants(add) {
   add('block/closed_eyeblossom', () => flower({ head: 'cup', color: '74696c', y: 4, green: '66605f', sprigs: 3 }));
   add('block/open_eyeblossom_emissive', () => shape(blank(), HEADS.eye, { o: 'ee8a26' }, 4, 2));
   add('block/pink_petals', (r) => petals(r, 'f7b5db', 'e57fb8', 'fbe9a0'));
-  add('block/wildflowers', (r) => petals(r, 'f2dc76', 'f5f2ea', 'e8a83a', 0.3));
+  add('block/wildflowers', (r) => petals(r, 'f2dc76', 'f5f2ea', 'e8a83a'));
   function petals(r, c, d, eye) {
     const t = blank();
     for (const [x, y, k] of [
