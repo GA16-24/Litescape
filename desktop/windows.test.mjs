@@ -28,8 +28,13 @@ test('a window goes back to its view only on the same address', () => {
 });
 
 const VIEWER = 'http://127.0.0.1:8723/';
-let serving = false; // whether the stub game answers on 8723
-globalThis.fetch = async (url) => ({ ok: serving && String(url).startsWith(VIEWER), json: async () => ({}) });
+let serving = false; // whether the stub game answers on 8723, or 'stuck' when it takes too long
+let polls = 0;
+globalThis.fetch = async (url) => {
+  polls++;
+  if (serving === 'stuck') throw new DOMException('timed out', 'TimeoutError');
+  return { ok: serving && String(url).startsWith(VIEWER), json: async () => ({}) };
+};
 process.getSystemVersion = () => '1';
 // tick() polls every 2 s; the test makes that 5 ms. No timer keeps the test process alive.
 const { setTimeout: later, setInterval: every } = globalThis;
@@ -61,6 +66,15 @@ test('the app opens one viewer window, on the waiting page until the game serves
   assert.equal(main.webContents.getURL(), 'file:///app/waiting.html');
   serving = true;
   await until(() => main.webContents.getURL() === VIEWER);
+});
+
+test('a game too slow to answer keeps its viewer open', async () => {
+  const [main] = viewers();
+  serving = 'stuck';
+  const from = polls;
+  await until(() => polls > from + 3);
+  assert.equal(main.webContents.getURL(), VIEWER);
+  serving = true;
 });
 
 test('File > New Window opens the front viewer window on its view', async () => {
