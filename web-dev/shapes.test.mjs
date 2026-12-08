@@ -20,7 +20,7 @@ const bounds = (quads) =>
 
 test('every state of every block is a table entry the viewer can draw', () => {
   const { states, tex } = tableFor(allStates());
-  assert.ok(Object.keys(states).length > 30000);
+  assert.ok(Object.keys(states).length > 35000);
   for (const [key, e] of Object.entries(states)) {
     if (e.air) continue;
     for (const f of ['opaque', 'selfCull', 'spawnOn', 'spawnIn', 'open', 'collides'])
@@ -30,9 +30,10 @@ test('every state of every block is a table entry the viewer can draw', () => {
       assert.equal(q.length, 25, key);
       assert.ok(q.every(Number.isFinite), key);
       assert.ok(tex[q[0]], key);
-      // On the block's edge and looking in, it would flicker against the block next to it.
+      // The block next to it hides a face on the edge. One looking in would flicker there, and one sticking out still shows.
       const onEdge = [0, 1, 2].some((c) => [0, 1].some((edge) => corners(q).every((v) => v[c] === edge)));
-      assert.ok(q[1] >= 0 || !onEdge, `${key} has a face looking in from its edge`);
+      const within = corners(q).every((v) => v.slice(0, 3).every((n) => n >= 0 && n <= 1));
+      assert.equal(q[1] >= 0, onEdge && within, `${key} has a face that's hidden wrongly`);
       for (const [x, y, z, u, v] of corners(q)) {
         // A picture read past its edge shows whatever texture lies next to it.
         assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `${key} reads ${tex[q[0]].id} at ${u}, ${v}`);
@@ -99,6 +100,33 @@ test('a shape turns with its block', () => {
   // Dust runs only to the sides it joins, and up the walls it climbs.
   assert.ok(bounds(entry('redstone_wire[north=side,south=side]').q)[4] < 1);
   assert.equal(bounds(entry('redstone_wire[north=up,south=side]').q)[4], 16);
+});
+
+test('patterns, sherds and text have somewhere to go', () => {
+  for (const [block, picture, faces] of [
+    ['red_banner', 'entity/banner/base', [6]],
+    ['red_wall_banner', 'entity/banner/base', [6]],
+    ['decorated_pot', 'entity/decorated_pot/decorated_pot_side', [1, 1, 1, 1]],
+  ]) {
+    const { states, tex } = tableFor([state(block)]);
+    const [{ q, parts }] = Object.values(states);
+    assert.deepEqual(
+      parts.map(([, n]) => n),
+      faces,
+    );
+    for (const [first, n] of parts)
+      for (const f of q.slice(first, first + n)) assert.equal(tex[f[0]].id, `minecraft:${picture}`);
+  }
+  // A pot's sides: back, left, right, front.
+  const pot = entry('decorated_pot[facing=north]');
+  assert.deepEqual(
+    pot.parts.map(([k]) => pot.q[k][4]),
+    [2, 4, 5, 3],
+  );
+  const sign = entry('oak_wall_sign[facing=south]').sign;
+  assert.equal(sign.length, 26);
+  // The front's text is in front of the board, which hangs on the north side.
+  assert.ok(sign[2] > 0.1 && sign[2] < 0.2, `${sign}`);
 });
 
 test('a waterlogged block holds water, and glass is see-through', () => {

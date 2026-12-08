@@ -82,12 +82,34 @@ export function sheet([x0, z0, x1, z1], [y0, y1], t, uv = [0, 16 - y1, 16, 16 - 
 export const mat = (y, t, look, at = [0, 0, 16, 16]) =>
   box([at[0], y, at[1], at[2], y, at[3]], { u: t, d: [t, [at[0], at[3], at[2], at[1]]] }, look);
 
+/**
+ * A box in the layout of a mob's or chest's picture, w by h by d pixels: its faces unfolded from pixel (ou, ov) of a picture
+ * tw by th pixels, the ends above a row of sides. Mobs' pictures have their feet up, so theirs are spun over afterwards.
+ */
+export function part([x, y, z], [w, h, d], [ou, ov], [t, tw, th], grow = 0) {
+  const at = (u, v, uw, vh, upsideDown) => {
+    const [u0, v0, u1, v1] = [(ou + u) / tw, (ov + v) / th, (ou + u + uw) / tw, (ov + v + vh) / th].map((n) => n * 16);
+    return [t, upsideDown ? [u1, v1, u0, v0] : [u0, v0, u1, v1]];
+  };
+  const [, [u0, v0, u1, v1]] = at(d + w, 0, w, d);
+  return box([x - grow, y - grow, z - grow, x + w + grow, y + h + grow, z + d + grow], {
+    d: at(d, 0, w, d),
+    u: [t, [u0, v1, u1, v0]],
+    w: at(0, d, d, h, true),
+    n: at(d, d, w, h, true),
+    e: at(d + w, d, d, h, true),
+    s: at(d + w + d, d, w, h, true),
+  });
+}
+
 /** The same shape seen from inside, for blocks with holes in their sides. */
 export const inside = (quads) => quads.map((q) => ({ ...q, v: [...q.v].reverse() }));
 
 const each = (quads, move) => quads.map((q) => ({ ...q, v: q.v.map(([x, y, z, u, v]) => [...move(x, y, z), u, v]) }));
 
 export const shift = (quads, dx, dy, dz) => each(quads, (x, y, z) => [x + dx, y + dy, z + dz]);
+
+export const scale = (quads, k) => each(quads, (x, y, z) => [x * k, y * k, z * k]);
 
 /** Turns a shape about a line through `at`, in degrees, counterclockwise seen from the axis's positive end. */
 export function spin(quads, axis, degrees, at = [8, 8, 8]) {
@@ -141,7 +163,7 @@ const round = (n) => Math.round(n * 10000) / 10000 + 0;
 
 /**
  * A quad as the viewer takes it: [texture, cull, tint, layer, shade, then x, y, z, u, v for each corner]. It's hidden by a
- * solid block next to it (cull) when it lies on the block's edge. One looking in from there is moved in, or they'd flicker.
+ * solid block next to it (cull) when it lies on the block's edge, within it. One looking in from there is moved in, or they'd flicker.
  */
 export function pack(q, texture, layer) {
   const f = facing(q.v);
@@ -149,5 +171,13 @@ export function pack(q, texture, layer) {
   const edge = STEP[f][axis] > 0 ? 16 : 0;
   const at = (n) => q.v.every((p) => Math.abs(p[axis] - n) < 1e-4);
   const v = at(16 - edge) ? q.v.map((p) => p.with(axis, p[axis] + STEP[f][axis] / 10)) : q.v;
-  return [texture, at(edge) ? f : -1, q.tint ?? -1, layer, q.flat ? 1 : f, ...v.flat().map((n) => round(n / 16))];
+  const within = q.v.every((p) => p.slice(0, 3).every((n) => n > -1e-4 && n < 16 + 1e-4));
+  return [
+    texture,
+    within && at(edge) ? f : -1,
+    q.tint ?? -1,
+    layer,
+    q.flat ? 1 : f,
+    ...v.flat().map((n) => round(n / 16)),
+  ];
 }
