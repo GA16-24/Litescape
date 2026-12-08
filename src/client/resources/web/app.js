@@ -1594,12 +1594,16 @@ async function pollStatus(now) {
     }
   } catch (err) {
     if (err.message !== 'rate-limited') {
-      S.statusErr = err.message;
+      S.statusErr = checkError(err);
       if (!pressing()) renderInspector();
     }
   }
   statusTimer = setTimeout(pollStatus, 2000);
 }
+
+/** Why the server didn't check the world, for build progress and portals, which share a setting there. */
+const checkError = (err) =>
+  err.message === 'no-permission' ? t("This server doesn't let you see build progress.") : err.message;
 
 const NEAR = 8; // blocks around the view's box a head still shows in; the server uses the same for others (LitWeb.NEAR)
 /** Who stands in the view now: you, from your own game, and the players the server sends for a shared build. */
@@ -3008,7 +3012,7 @@ async function checkPortals(id, retry) {
       setTimeout(() => S.portals.get(id)?.busy && checkPortals(id, true), 2100);
       return;
     }
-    S.portals.set(id, { err: err.message });
+    S.portals.set(id, { err: checkError(err) });
   }
   renderInspector();
 }

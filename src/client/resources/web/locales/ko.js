@@ -740,6 +740,7 @@ export default {
     '이 설계도는 Litematica 배치 없이 공유되었습니다. 소유자에게 사본 업데이트를 요청하세요.',
   'This screen is empty.': '이 화면은 비어 있어요.',
   "This server doesn't let you capture surroundings": '이 서버에서는 주변을 담을 수 없어요',
+  "This server doesn't let you see build progress.": '이 서버에서는 건설 진행 상황을 볼 수 없어요.',
   "This server doesn't let you show where you are.": '이 서버에서는 위치를 보여 줄 수 없어요.',
   "This server no longer lets you capture surroundings, so they can't follow the move. Remove them in the Surroundings panel first.":
     '이 서버에서 더 이상 주변을 담을 수 없어서 주변이 이동을 따라갈 수 없어요. 먼저 주변 패널에서 주변을 제거하세요.',
