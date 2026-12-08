@@ -1,7 +1,7 @@
 // Block entities the viewer draws from a schematic file: sign text, banner patterns and pot sherds, in the shapes the
 // mod sends (Lit.java's "signs" and "layers"). Everything here comes from an untrusted file.
 
-const compound = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !Buffer.isBuffer(v);
+const compound = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array);
 const ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 const idOf = (v) => (typeof v !== 'string' ? '' : v.includes(':') ? v : `minecraft:${v}`);
 
