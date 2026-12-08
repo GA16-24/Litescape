@@ -14,7 +14,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
-import { byOwner, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
+import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -3733,7 +3733,8 @@ function savePinDraft() {
   const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
   const list = [...pinSource().list];
-  if (dr.k >= 0) list[dr.k] = { at: dr.at, text };
+  const k = dr.k < 0 ? -1 : editedPin(list, dr);
+  if (k >= 0) list[k] = { at: dr.at, text };
   else list.push({ at: dr.at, text });
   savePins(list);
 }
@@ -3764,7 +3765,7 @@ function pinClick(el) {
     const again = 'pinGo' in b.dataset ? `[data-pin-go="${k}"]` : `[data-pin-done="${b.dataset.pinDone}"]`;
     $('inspector').querySelector(again)?.focus(); // the panel was drawn again
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...list[k], k };
+    S.pinDraft = { ...list[k], k, was: list[k].text };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) savePins(list.filter((_, j) => j !== k));
@@ -4922,9 +4923,12 @@ $('inspector').addEventListener('input', (e) => {
   }
   if (e.target.id === 'notes-edit') {
     const id = e.target.dataset.for;
-    S.notes.set(id, e.target.value);
+    const saved = findShared(id)?.notes || '';
+    if (e.target.value === saved)
+      S.notes.delete(id); // nothing of yours left that newer notes should wait for
+    else S.notes.set(id, e.target.value);
     // No re-render per keystroke: that would cut off IME composition.
-    $('save-notes').disabled = S.busy.has(`notes:${id}`) || e.target.value.trim() === (findShared(id)?.notes || '');
+    $('save-notes').disabled = S.busy.has(`notes:${id}`) || e.target.value.trim() === saved;
   }
   if (e.target.id === 'access-add') {
     S.accessQuery = e.target.value;
