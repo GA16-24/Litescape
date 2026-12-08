@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><input id=f type=file multiple><script>
+// A visitor's own client jar or pack zip: read in the browser, kept in IndexedDB, nothing sent anywhere.
+const T=/^assets\/minecraft\/(textures\/(block|entity|item|painting|font)\/.*\.png|models\/block\/.*\.json|blockstates\/.*\.json)$/;
+async function readZip(file){const tail=new DataView(await file.slice(Math.max(0,file.size-66000)).arrayBuffer());let e=tail.byteLength-22;while(e>=0&&tail.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('not a zip');
+ const size=tail.getUint32(e+12,true),off=tail.getUint32(e+16,true);const cb=await file.slice(off,off+size).arrayBuffer(),c=new DataView(cb),out=new Map();
+ const all=await file.arrayBuffer(),d=new DataView(all);
+ for(let p=0;p+46<=size;){const m=c.getUint16(p+10,true),cs=c.getUint32(p+20,true),us=c.getUint32(p+24,true),n=c.getUint16(p+28,true),x=c.getUint16(p+30,true),k=c.getUint16(p+32,true),lo=c.getUint32(p+42,true);const name=new TextDecoder().decode(new Uint8Array(cb,p+46,n));p+=46+n+x+k;
+  if(!T.test(name)||us>4e6)continue;const s=lo+30+d.getUint16(lo+26,true)+d.getUint16(lo+28,true);const raw=new Uint8Array(all,s,cs);
+  out.set(name,m===0?raw.slice():new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))}
+ return out}
+const db=()=>new Promise((y,n)=>{const r=indexedDB.open('own',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+async function save(m){const d=await db();return new Promise((y,n)=>{const t=d.transaction('t','readwrite');t.objectStore('t').put(m,'pack');t.oncomplete=y;t.onerror=()=>n(t.error)})}
+async function load(){const d=await db();return new Promise((y,n)=>{const r=d.transaction('t').objectStore('t').get('pack');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)})}
+window.run=async()=>{const t0=performance.now();const m=await readZip(f.files[0]);const t1=performance.now();await save(m);const t2=performance.now();let b=0;for(const v of m.values())b+=v.length;const img=await createImageBitmap(new Blob([m.get('assets/minecraft/textures/block/oak_planks.png')]));return{files:m.size,MB:+(b/1e6).toFixed(1),read:Math.round(t1-t0),save:Math.round(t2-t1),px:img.width}}
+window.again=async()=>{const t=performance.now();const m=await load();return{files:m?.size,ms:Math.round(performance.now()-t)}}
+</script>
