@@ -78,7 +78,9 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
   };
   const str = () => {
     const n = view.getUint16(skip(2));
-    return utf8.decode(b.subarray(skip(n), p));
+    const bytes = b.subarray(skip(n), p);
+    const s = utf8.decode(bytes);
+    return s.includes('\ufffd') ? javaString(bytes) : s;
   };
   const nested = (fn) => {
     if (++depth > MAX_DEPTH) throw new Error(DAMAGED);
@@ -225,6 +227,18 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
   } catch (e) {
     throw e.message === TOO_LARGE || e.message === TOO_MANY_BLOCKS ? e : new Error(DAMAGED, { cause: e });
   }
+}
+
+/** Java's own UTF-8, which NBT is in. It differs for emoji, each half of whose UTF-16 is written as three bytes. */
+function javaString(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; ) {
+    let c = bytes[i++];
+    if (c >= 0xe0) c = ((c & 0xf) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+    else if (c >= 0x80) c = ((c & 0x1f) << 6) | (bytes[i++] & 0x3f);
+    s += String.fromCharCode(c);
+  }
+  return s;
 }
 
 /** Whether `v` is a compound from readNbt, not a list, an array tag or a number. */

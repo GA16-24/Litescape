@@ -374,6 +374,23 @@ test('blocks look as in the wanted Minecraft version, or else the one last playe
   }
 });
 
+test('a folder two instances link to is listed once', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'shared'));
+    fs.writeFileSync(path.join(dir, 'shared', 'farm.litematic'), '');
+    const links = ['a', 'b'].map((n) => path.join(dir, n));
+    for (const l of links) fs.symlinkSync('shared', l);
+    const files = schematicFiles([...links, path.join(dir, 'missing')]);
+    assert.deepEqual(
+      files.map((f) => f.path),
+      [path.join(dir, 'a', 'farm.litematic')],
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
 test('the block table takes entity looks saved for it, and a broken entities file leaves them out', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litweb-table-'));
   try {
