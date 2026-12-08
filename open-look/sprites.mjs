@@ -11,8 +11,7 @@ export const rows = (text) =>
  * Paints a shape. key: letter -> color or [color, tone]; a dot is see-through. Every patch of one letter is lit along
  * its top and left and shaded along its bottom and right.
  */
-export function shape(t, text, key, x0 = 0, y0 = 0, { by = 1 } = {}) {
-  const list = Array.isArray(text) ? text : rows(text);
+export function shape(t, list, key, x0 = 0, y0 = 0, { by = 1 } = {}) {
   const at = (x, y) => list[y]?.[x] ?? '.';
   list.forEach((row, y) => {
     [...row].forEach((ch, x) => {
@@ -98,8 +97,7 @@ export function relief(t, by = 1) {
   return t;
 }
 /** An icon from rows of letters, centered, then given relief. */
-export function icon(text, key, { by = 1, after } = {}) {
-  const list = Array.isArray(text) ? text : rows(text);
+export function icon(list, key, { by = 1, after } = {}) {
   const t = blank();
   const w = Math.max(...list.map((r) => r.length));
   t.art(list, key, Math.floor((16 - w) / 2), Math.floor((16 - list.length) / 2));

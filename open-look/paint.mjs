@@ -183,8 +183,7 @@ export class Tile {
     rows.forEach((row, y) => {
       [...row].forEach((ch, x) => {
         const k = key[ch];
-        if (k === null) this.clear(x0 + x, y0 + y);
-        else if (k) this.dot(x0 + x, y0 + y, ...(Array.isArray(k) ? k : [k]));
+        if (k) this.dot(x0 + x, y0 + y, ...(Array.isArray(k) ? k : [k]));
       });
     });
     return this;

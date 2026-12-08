@@ -309,8 +309,8 @@ export default function redstone(add) {
   add('block/tripwire_hook', () => {
     const t = blank();
     t.rect(5, 3, 6, 6, '9a9a9a').bevel(5, 3, 6, 6, 1.4, -1.6).clear(7, 5, 2, 2);
-    for (let y = 9; y < 16; y++) t.dot(7, y, '8f7046', 0.8).dot(8, y, '8f7046', -1.2);
-    return t;
+    for (let y = 9; y < 13; y++) t.dot(7, y, '8f7046', 0.8).dot(8, y, '8f7046', -1.2);
+    return t.rect(4, 12, 8, 3, '8f7046').bevel(4, 12, 8, 3, 1.2, -1.4);
   });
   const solar = (c, line2) => (r) => {
     const t = mottle(new Tile().fill(c), r, { by: 0.25 });

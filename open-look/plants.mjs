@@ -68,31 +68,15 @@ const HEADS = {
     #######
     #.###.#`),
 };
-function flower({ head, color, eye = color, green = GREEN, y = 4, heads = 1, sprigs = 2, foot = 15 }) {
+function flower({ head, color, eye = color, green = GREEN, y = 4, sprigs = 2, foot = 15 }) {
   const t = blank();
   const art = HEADS[head];
-  const spots =
-    heads === 1
-      ? [[7, y]]
-      : [
-          [7, y],
-          [3, y + 4],
-          [11, y + 3],
-          [5, y + 1],
-        ].slice(0, heads);
-  for (const [x, top] of spots) {
-    let px = x;
-    for (let k = top + art.length - 1; k <= foot; k++) {
-      t.dot(px, k, green, k % 5 === 0 ? 1 : 0);
-      if (k > 9 && px !== 7) px += px < 7 ? 1 : -1;
-    }
-  }
+  for (let k = y + art.length - 1; k <= foot; k++) t.dot(7, k, green, k % 5 === 0 ? 1 : 0);
   if (sprigs > 0) leaf(t, 6, foot - 1, -1, 4, green);
   if (sprigs > 1) leaf(t, 8, foot - 3, 1, 4, green);
   if (sprigs > 2) blade(t, 5, foot, 7, -2, green, { wide: 0.5 });
   if (sprigs > 3) blade(t, 9, foot, 6, 2, green, { wide: 0.5 });
-  for (const [x, top] of spots) shape(t, art, { '#': color, o: [eye, 0.5] }, x - Math.floor(art[0].length / 2), top);
-  return t;
+  return shape(t, art, { '#': color, o: [eye, 0.5] }, 7 - Math.floor(art[0].length / 2), y);
 }
 
 /** A little round-headed, pointed or spreading tree. */
@@ -281,16 +265,14 @@ function crystals(color, list) {
   return t;
 }
 
-function mushroom(_r, cap, { wide = 6, spots, y = 9 } = {}) {
+function mushroom(cap, y, spots) {
   const t = blank();
   t.rect(7, y + 3, 2, 13 - y, 'd9cdb8').lift(8, y + 3, -1.2, 1, 13 - y);
-  const x = 8 - Math.floor(wide / 2);
-  const row = (inset) => '.'.repeat(inset) + '#'.repeat(wide - 2 * inset) + '.'.repeat(inset);
-  shape(t, wide < 8 ? [1, 0, 0].map(row) : [3, 1, 0, 0].map(row), { '#': cap }, x, y - (wide < 8 ? 0 : 1));
+  shape(t, ['...##...', '.######.', '########', '########'], { '#': cap }, 4, y - 1);
   if (spots)
-    t.dot(x + 1, y + 1, spots, 1)
-      .dot(x + 4, y, spots, 1)
-      .dot(x + 5, y + 2, spots);
+    t.dot(5, y + 1, spots, 1)
+      .dot(8, y, spots, 1)
+      .dot(9, y + 2, spots);
   return t;
 }
 
@@ -1084,8 +1066,8 @@ export default function plants(add) {
   add('block/chorus_flower_dead', chorus('5d395b', '84627f'));
 
   // Fungi.
-  add('block/red_mushroom', (r) => mushroom(r, 'd9281f', { spots: 'e8a8a0', y: 9, wide: 8 }));
-  add('block/brown_mushroom', (r) => mushroom(r, '95694a', { wide: 8, y: 10 }));
+  add('block/red_mushroom', () => mushroom('d9281f', 9, 'e8a8a0'));
+  add('block/brown_mushroom', () => mushroom('95694a', 10));
   const fungus = (cap, stalk, spot, y) => () => {
     const t = blank()
       .rect(7, y + 4, 2, 12 - y, stalk)

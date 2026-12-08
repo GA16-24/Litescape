@@ -10,7 +10,7 @@ This writes about 4,300 PNG files, 850 kB in all, as `<folder>/minecraft/block/s
 
 ## How it's made
 
-Every texture is drawn by the code in this folder. No image goes in: no game texture, no resource pack, no AI-generated picture, and nothing traced, recolored or scaled down from one. What a block is made of, its color and its layout were written down by hand, and the drawing is ours.
+Every texture is drawn by the code in this folder. No image goes in: no game texture, no resource pack, no AI-generated picture, and nothing traced, recolored or scaled down from one. What a block is made of, its color and where its model puts its parts were written into the code, and the drawing is ours. Colors were then tuned until each texture's average came close to the game's, using the numbers `check.mjs` prints.
 
 - `paint.mjs` has the rules all textures share. A picture is painted in tones of a few named colors; shadows lean violet, lights lean yellow, and light comes from the top left. Random choices are seeded by the texture's name, so it comes out the same every time.
 - `surfaces.mjs` paints materials (planks, stone, bricks, bark, wool) and `sprites.mjs` turns rows of letters into shaded cut-outs.
