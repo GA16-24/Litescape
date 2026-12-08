@@ -2003,7 +2003,7 @@ function emptyHtml(kind) {
     return `<div class="empty">
     <div class="empty-icon">${ICON.placement}</div>
     <h2>${t('This view is gone')}</h2>
-    <p>${t('The placement was removed or is no longer shared. Pick another one from the sidebar.')}</p>
+    <p>${S.api?.app ? t('The file was moved or deleted. Pick another one from the sidebar.') : t('The placement was removed or is no longer shared. Pick another one from the sidebar.')}</p>
     <div class="btn-row"><button class="btn" data-palette>${t('Browse views')} <kbd class="kbd">${MOD} K</kbd></button></div></div>`;
   return `<div class="empty">
     <div class="empty-icon">${ICON.selection}</div>

@@ -292,6 +292,7 @@ export default {
   'Levers and buttons to use': '사용할 레버와 버튼',
   Light: '밝게',
   'Light them, cover them or dig them out.': '밝히거나 덮거나 파내세요.',
+  "Litescape can't save there. Choose another folder.": '그곳에는 저장할 수 없어요. 다른 폴더를 고르세요.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape는 브라우저 언어로 시작합니다. 변경하면 페이지를 다시 불러옵니다.',
   'Litescape version': 'Litescape 버전',
@@ -680,6 +681,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
   'The farm test stopped: {error}': '농장 테스트가 멈췄습니다: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    '파일이 이동되었거나 삭제되었어요. 사이드바에서 다른 파일을 고르세요.',
   'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',

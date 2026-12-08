@@ -298,6 +298,8 @@ export default {
   'Levers and buttons to use': 'Zu betätigende Hebel und Knöpfe',
   Light: 'Hell',
   'Light them, cover them or dig them out.': 'Beleuchte sie, decke sie ab oder grab sie weg.',
+  "Litescape can't save there. Choose another folder.":
+    'Litescape kann dort nicht speichern. Wähle einen anderen Ordner.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape startet in der Sprache deines Browsers. Eine Änderung lädt die Seite neu.',
   'Litescape version': 'Litescape-Version',
@@ -692,6 +694,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Die Kopie von deinem letzten Besuch. Der Baufortschritt ist nur live, solange du auf diesem Server bist.',
   'The farm test stopped: {error}': 'Der Farmtest wurde gestoppt: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'Die Datei wurde verschoben oder gelöscht. Wähle eine andere in der Seitenleiste.',
   'The file you opened is unchanged.': 'Die geöffnete Datei bleibt unverändert.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Die Namen seiner Blöcke und Gegenstände aus dem Spiel, in allen Sprachen von Litescape',

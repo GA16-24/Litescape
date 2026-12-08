@@ -299,6 +299,7 @@ export default {
   'Levers and buttons to use': 'Alavancas e botões a usar',
   Light: 'Claro',
   'Light them, cover them or dig them out.': 'Ilumine, cubra ou remova esses blocos.',
+  "Litescape can't save there. Choose another folder.": 'O Litescape não consegue salvar aí. Escolha outra pasta.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'O Litescape começa no idioma do seu navegador. Mudar recarrega a página.',
   'Litescape version': 'Versão do Litescape',
@@ -691,6 +692,8 @@ export default {
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'A cópia que você baixou na sua última visita. O progresso só fica ao vivo enquanto você está neste servidor.',
   'The farm test stopped: {error}': 'O teste de farm parou: {error}',
+  'The file was moved or deleted. Pick another one from the sidebar.':
+    'O arquivo foi movido ou excluído. Escolha outro na barra lateral.',
   'The file you opened is unchanged.': 'O arquivo que você abriu não mudou.',
   "The game's names for its blocks and items, in all of Litescape's languages":
     'Os nomes dos blocos e itens no jogo, em todos os idiomas do Litescape',

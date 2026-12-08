@@ -201,7 +201,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     };
     if (real(dest) === real(file.path))
       return json({ error: "Choose another name: Litescape doesn't change the file you opened" }, 409);
-    fs.writeFileSync(dest, out);
+    try {
+      fs.writeFileSync(dest, out);
+    } catch {
+      return json({ error: "Litescape can't save there. Choose another folder." }, 500);
+    }
     return json({ id: openFiles([dest], false) });
   }
 
@@ -288,7 +292,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     try {
       return url.pathname.startsWith('/api/') ? await api(req, url) : file(url);
     } catch (e) {
-      return json({ error: e.message }, 500);
+      return json({ error: unreadable(e) || e.message }, 500);
     }
   });
 
@@ -327,16 +331,21 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     farmWin.loadURL(`${ORIGIN}/index.html${hash}`);
   }
 
+  /** What the player should read when the system won't let the app read a file, or false for any other error. */
+  const unreadable = (e) =>
+    /^E[A-Z]+$/.test(e.code) &&
+    t("Litescape can't read this file. Check that it still exists and that you're allowed to open it.");
+
   /** A reader's error as the player should read it. Its own messages are listed so the i18n test finds them. */
   const reason = (e) =>
-    /^E[A-Z]+$/.test(e.code)
-      ? t("Litescape can't read this file. Check that it still exists and that you're allowed to open it.")
-      : ({
-          [DAMAGED]: t("This file is damaged, or it isn't a schematic"),
-          [TOO_LARGE]: t('This file is too large to open'),
-          [TOO_MANY_BLOCKS]: t('This schematic is larger than 16,777,216 blocks, the most Litescape can show'),
-          [TOO_MANY_KINDS]: t('This schematic has more than 32,768 kinds of blocks, the most Litescape can show'),
-        }[e.message] ?? e.message);
+    unreadable(e) ||
+    ({
+      [DAMAGED]: t("This file is damaged, or it isn't a schematic"),
+      [TOO_LARGE]: t('This file is too large to open'),
+      [TOO_MANY_BLOCKS]: t('This schematic is larger than 16,777,216 blocks, the most Litescape can show'),
+      [TOO_MANY_KINDS]: t('This schematic has more than 32,768 kinds of blocks, the most Litescape can show'),
+    }[e.message] ??
+      e.message);
 
   /**
    * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
@@ -369,13 +378,16 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (id && show) openFarm(id);
     if (failed.length) {
       const name = (p) => path.basename(p);
+      // Ten, so the box fits on the screen
+      const lines = failed.slice(0, 10).map(([p, why]) => `${name(p)}: ${why}`);
+      if (failed.length > 10) lines.push('…');
       const box = {
         type: 'warning',
         message:
           failed.length === 1
             ? t("Couldn't open {name}", { name: name(failed[0][0]) })
             : t("Couldn't open some of the files"),
-        detail: failed.length === 1 ? failed[0][1] : failed.map(([p, why]) => `${name(p)}: ${why}`).join('\n'),
+        detail: failed.length === 1 ? failed[0][1] : lines.join('\n'),
       };
       const parent = BrowserWindow.getFocusedWindow();
       (parent ? dialog.showMessageBox(parent, box) : dialog.showMessageBox(box)).catch(() => {});

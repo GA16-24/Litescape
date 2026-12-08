@@ -75,6 +75,7 @@ const SERVER = [
   'Only .litematic files can be saved with replaced blocks',
   'This file changed since you opened it',
   "Choose another name: Litescape doesn't change the file you opened",
+  "Litescape can't save there. Choose another folder.",
   'A view can have at most 64 swaps',
   'Only the owner or an operator can pin notes',
   'A build can have at most 50 notes',
