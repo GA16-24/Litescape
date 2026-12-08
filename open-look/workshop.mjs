@@ -475,7 +475,7 @@ export default function workshop(add) {
       if (d > 4.6 && d < 6) t.lift(x, y, x + y < 11 ? 1 : -1);
       if (d < 2.2) t.dot(x, y, '4c3520', d < 1 ? 1 : -0.6);
     });
-    return t.clear(12, 0, 4, 16).clear(0, 12, 16, 4).clear(0, 0).clear(11, 0).clear(0, 11).clear(11, 11);
+    return t.clear(12, 0, 4, 16).clear(0, 12, 16, 4);
   });
   add('block/grindstone_pivot', (r) =>
     fibres(r, '4a3018').bevel(0, 0, 6, 6, 1.4, -1.6).clear(10, 0, 6, 16).clear(0, 6, 16, 10),
