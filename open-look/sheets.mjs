@@ -116,7 +116,7 @@ function boat(roll, p, withChest, raft) {
     const c = chest(roll, { wood: 'a2702c', rim: '4a3320' });
     const part = (x, y, w, h) =>
       t
-        .paste(c, x, y, { x: 14, y: 33, w, h })
+        .paste(c, x, y, { x: 14, y: h > 10 ? 1 : 33, w, h })
         .rect(x, y, w, 1, '4a3320')
         .rect(x, y + h - 1, w, 1, '4a3320')
         .rect(x, y, 1, h, '4a3320')

@@ -9,32 +9,39 @@ const STONE = '767575';
 const TIE = '73542f';
 const STEEL = 'a2a0a0';
 
-/** A track running up the tile: ties across, two rails along it. A middle rail is added when a color is given. */
+/** A track running up the tile: broad ties across, two rails along it. A middle rail is added when a color is given. */
 function track(mid, { rail = STEEL, lit = false, plate } = {}) {
   const t = blank();
-  for (const y of [1, 5, 9, 13])
-    for (let x = 1; x < 15; x++) t.dot(x, y, TIE, 1 + ((x * 3) % 4 === 0 ? 0.5 : 0)).dot(x, y + 1, TIE, -1.2);
-  if (plate) t.rect(5, 4, 6, 8, plate).bevel(5, 4, 6, 8, 1.4, -1.6);
+  for (const y of [1, 6, 11])
+    for (let x = 0; x < 16; x++)
+      t.dot(x, y, TIE, 1.2)
+        .dot(x, y + 1, TIE, (x * 5) % 7 < 2 ? -0.8 : 0)
+        .dot(x, y + 2, TIE, -1.6);
+  if (plate) t.rect(6, 4, 4, 7, plate).bevel(6, 4, 4, 7, 1.4, -1.6);
   if (mid)
     for (let y = 0; y < 16; y++)
-      t.dot(7, y, mid, (lit ? 1.6 : 0) + (y % 4 === 0 ? -1 : 0)).dot(
+      t.dot(7, y, mid, (lit ? 1.6 : 0) + (y % 5 === 4 ? -1 : 0)).dot(
         8,
         y,
         mid,
-        (lit ? 0.6 : -1.2) + (y % 4 === 0 ? -1 : 0),
+        (lit ? 0.6 : -1.2) + (y % 5 === 4 ? -1 : 0),
       );
-  for (const x of [2, 12]) for (let y = 0; y < 16; y++) t.dot(x, y, rail, 1.2).dot(x + 1, y, rail, -1.8);
+  for (const x of [3, 11]) for (let y = 0; y < 16; y++) t.dot(x, y, rail, 1.2).dot(x + 1, y, rail, -1.8);
   return t;
 }
 function bend() {
   const t = blank();
-  // Around the bottom right corner: rails at radius 13 and 3.5, ties along the spokes.
-  for (const a of [0.14, 0.42, 0.72, 1, 1.3, 1.5])
-    for (let d = 1.5; d < 15; d += 0.4)
-      t.dot(Math.round(15.5 - Math.cos(a) * d), Math.round(15.5 - Math.sin(a) * d), TIE, 0.5);
+  // Around the bottom right corner: the same rails, ties along the spokes.
+  for (const a of [0.26, 0.79, 1.31])
+    t.each((x, y) => {
+      const [dx, dy] = [15.5 - x, 15.5 - y];
+      const off = dy * Math.cos(a) - dx * Math.sin(a);
+      const d = Math.hypot(dx, dy);
+      if (d > 2.4 && d < 16 && Math.abs(off) < Math.min(1.6, d / 7)) t.dot(x, y, TIE, off * 1.2);
+    });
   t.each((x, y) => {
     const d = Math.hypot(15.5 - x, 15.5 - y);
-    for (const r of [2.6, 12.6])
+    for (const r of [3, 11])
       if (d >= r && d < r + 1) t.dot(x, y, STEEL, -1.8);
       else if (d >= r + 1 && d < r + 2) t.dot(x, y, STEEL, 1.2);
   });
@@ -170,7 +177,7 @@ export default function redstone(add) {
     add(`block/powered_rail${s}`, () => track(on ? 'c83a26' : '7c2e22', { rail: 'bb9d55', lit: on }));
     add(`block/activator_rail${s}`, () => {
       const t = track(null, {});
-      for (const y of [0, 4, 8, 12]) t.rect(6, y, 4, 2, on ? 'e23a24' : '6a1c14', 0).lift(6, y, on ? 1.4 : 0.6, 4, 1);
+      for (const y of [4, 9, 14]) t.rect(6, y, 4, 2, on ? 'e23a24' : '6a1c14', 0).lift(6, y, on ? 1.4 : 0.6, 4, 1);
       return t;
     });
     add(`block/detector_rail${s}`, () => track(null, { plate: on ? 'b8443a' : '8a8584' }));

@@ -223,6 +223,8 @@ const game = textures(process.argv[2]);
 const bad = [];
 const rows = [];
 for (const [name, file] of game) {
+  const dye = name.match(/^(?:trims\/color_palettes|palettes\/trim)\/(?!trim_palette)(.+)/)?.[1];
+  if (dye && !names.includes(`trims/entity/humanoid/coast_${dye}`)) bad.push(`${name} is a trim color without paint`);
   if (!DRAWN.test(name) || UNDRAWN.test(name)) continue;
   if (!names.includes(asked(name))) {
     bad.push(`${name} has no painter`);
