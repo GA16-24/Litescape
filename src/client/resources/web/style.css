@@ -594,6 +594,17 @@ button {
   background: var(--scene);
   z-index: 2;
 }
+/* Where a file dragged over the page can be dropped: files.js. */
+.dropping body::after {
+  content: "";
+  position: fixed;
+  inset: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+  z-index: 100;
+}
 .overlay.translucent {
   background: color-mix(in srgb, var(--scene) 55%, transparent);
   backdrop-filter: blur(2px);

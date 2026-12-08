@@ -7,6 +7,8 @@ import { hashOf, showHash } from '../src/client/resources/web/hash.js';
 function browser(hash = '') {
   const b = { entries: [hash], at: 0 };
   b.location = {
+    pathname: '',
+    search: '',
     get hash() {
       return b.entries[b.at];
     },

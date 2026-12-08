@@ -16,6 +16,8 @@ const GLOW = -2;
 // Status codes from Volume.java: 1 ok, 2 missing, 3 wrong block, 4 wrong state, 5 not loaded, 6 wrong redstone setting.
 const STATUS_TINT = { 3: [1, 0.33, 0.3], 4: [1, 0.72, 0.25], 6: [0.85, 0.35, 1], 8: [0.96, 0.45, 0.71] };
 
+const TOO_MANY = 'More faces than this device can draw';
+
 let V = null;
 
 self.onmessage = (e) => {
@@ -33,7 +35,14 @@ self.onmessage = (e) => {
     return;
   }
   if (m.type === 'mesh' && V) {
-    const out = build(m.opts);
+    let out;
+    try {
+      out = build(m.opts);
+    } catch (e) {
+      if (m.opts.maxFaces === Infinity) throw e;
+      console.error(e); // TOO_MANY, or the browser is out of memory
+      return self.postMessage({ seq: m.seq, failed: true });
+    }
     out.seq = m.seq;
     out.iris = !!m.opts.iris;
     const transfer = [out.vis.buffer];
@@ -124,10 +133,12 @@ function build(o) {
   const iris = o.iris;
   const groups = [group(iris), group(iris), group(iris)];
   const col = [0, 0, 0];
+  let faces = 0;
   const light = iris ? lightOf(vis) : null;
 
   const emit = (G, x, y, z, q, off, r, g2, b2, pidv, i, e) => {
     // q: [tex, cull, tint, layer, shade, x,y,z,u,v ×4]
+    if (++faces > o.maxFaces) throw new Error(TOO_MANY);
     const t = q[off] * 4;
     const u0 = rects[t],
       v0 = rects[t + 1],

@@ -95,38 +95,67 @@ export function blockOf(table, n) {
   return { states, def: table.defaults[n], tex };
 }
 
-/** The viewer's /api/view answer for a schematic, blocks as a Uint16Array, with only the textures it uses. Blocks the table doesn't have at all stay invisible. */
-export function viewOf(s, table, id) {
+const AIR = /^minecraft:((cave_|void_)?air|structure_void)$/;
+// A whole block's faces (down, up, north, south, west, east), each corner as x, y, z bits from the texture's top left.
+const FACES = [
+  '001 000 100 101',
+  '010 011 111 110',
+  '110 100 000 010',
+  '011 001 101 111',
+  '010 000 001 011',
+  '111 101 100 110',
+];
+const UV = [
+  [0, 0],
+  [0, 1],
+  [1, 1],
+  [1, 0],
+];
+/** A plain cube for a block no table knows, in a shade of its own so two kinds tell apart. `t` is its tile's index. */
+function placeholder(n, t) {
+  const h = [...n].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+  const tint = 0xa0a0a0 + (h & 0x3f3f3f);
+  return FACES.map((f, side) => [
+    ...[t, side, tint, 0, side],
+    ...f.split(' ').flatMap((at, k) => [...[...at].map(Number), ...UV[k]]),
+  ]);
+}
+
+/** The viewer's /api/view answer for a schematic, blocks as a Uint16Array, with only the textures it uses. Blocks the table doesn't have at all show as plain cubes. */
+export function viewOf(s, table, id, origin = originOf(s.size)) {
   const { tex, texOf } = texList(table);
   const unknown = new Set();
+  let tile = -1; // the placeholder's texture, which the viewer paints itself
   const palette = s.palette.map((st) => {
     const key = stateKey(st);
     // hasOwn: an id like "constructor" would otherwise find Object's own properties.
     const e = (Object.hasOwn(table.states, key) ? table.states[key] : null) ?? closest(table, st);
     if (!e) {
       const n = blockId(st);
+      if (AIR.test(n)) return { n, p: '', air: true };
       unknown.add(n);
+      if (tile < 0) tile = tex.push({ id: 'litescape:unknown', w: 16, h: 16 }) - 1;
       const p = stateKey(st).slice(n.length + 1, -1);
       return {
         n,
         p,
         air: false,
-        opaque: false,
+        opaque: true,
         selfCull: false,
         light: 0,
         spawnOn: false,
         spawnIn: false,
-        q: [],
+        q: placeholder(n, tile),
       };
     }
     return withTex(e, texOf);
   });
-  const origin = originOf(s.size);
   return {
     type: 'file',
     id,
     name: s.name,
     source: 'file',
+    dataVersion: s.dataVersion,
     origin,
     size: s.size,
     contents: {},

@@ -43,6 +43,8 @@ function b64encode(bytes) {
  * locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner. */
 export function exportView(view, { name = '', coords = false } = {}) {
   let { size, blocks, palette, origin } = view;
+  if (ArrayBuffer.isView(blocks))
+    blocks = b64encode(new Uint8Array(blocks.buffer, blocks.byteOffset, blocks.byteLength));
   if (view.inner) {
     const [dx, dy, dz, ix, iy, iz] = view.inner;
     const [sx, , sz] = size;

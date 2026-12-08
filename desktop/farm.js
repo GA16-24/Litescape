@@ -8,10 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { viewOf as fileView, originOf } from '../src/client/resources/web/fileview.js';
+import { SCHEMATIC } from '../src/client/resources/web/schematic.js';
 import { t } from './i18n.js';
 import { stateKey } from './litematic.js';
 
 export { blockOf, blocksOf } from '../src/client/resources/web/fileview.js';
+export { SCHEMATIC } from '../src/client/resources/web/schematic.js';
 
 /**
  * Where the mod saved how every block looks (BlockTable.java): the folder of Minecraft version `mc`, or while the game
@@ -55,8 +57,6 @@ export function blockTable(dir) {
   }
   return cached;
 }
-
-export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 
 /**
  * Every schematic file under the folders, newest first, as { id, name, path, modified }, up to 500, and then every one of

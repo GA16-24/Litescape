@@ -104,7 +104,7 @@ test("blocks from an older Minecraft draw in their closest state; only blocks th
     [
       ['minecraft:air', '', undefined],
       ['minecraft:stone', '', 1],
-      ['create:cogwheel', 'axis=y', 0],
+      ['create:cogwheel', 'axis=y', 6],
       ['minecraft:oak_leaves', 'distance=1,persistent=true,waterlogged=false', 1],
       ['minecraft:oak_leaves', 'distance=7,persistent=true,waterlogged=true', 1],
       ['minecraft:short_grass', '', 1],

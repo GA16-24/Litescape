@@ -215,6 +215,8 @@ export default {
   'Extra {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個多い',
   Faded: '薄く表示',
   'Farm test': '装置テスト',
+  'Files open on this device and are never uploaded.':
+    'ファイルはこの端末で開かれ、アップロードされることはありません。',
   'Filter {n} files': '{n}個のファイルを絞り込み',
   'Filter {n} materials': '{n}種類の資材を絞り込み',
   'Find it in game where it was shared.': 'ゲーム内の共有された場所にあります。',
@@ -303,6 +305,11 @@ export default {
   Light: 'ライト',
   'Light them, cover them or dig them out.': '明かりを置くか、覆うか、掘り取ってください。',
   "Litescape can't save there. Choose another folder.": 'そこには保存できません。別のフォルダーを選んでください。',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    'Litescape が知らないブロックなので、無地の立方体で表示されます。',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape は Litematica (.litematic)、WorldEdit (.schem)、ストラクチャー (.nbt) の設計図を開きます。',
+  'Litescape shows one layer of this build instead.': '代わりに、この建築の 1 レイヤーだけを表示します。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape はブラウザの言語で起動します。変更するとページが再読み込みされます。',
   'Litescape version': 'Litescape のバージョン',
@@ -380,6 +387,7 @@ export default {
   Noon: '正午',
   'Not available in an exported page': 'エクスポートしたページでは使えません',
   'Not available in the browser': 'ブラウザーでは使用不可',
+  'Not available without Minecraft': 'Minecraft なしでは使えません',
   'Not built or not loaded': '未建設か未読み込み',
   'Not built yet': '未建設',
   'Not connected to your computer': 'パソコンに接続されていません',
@@ -436,6 +444,7 @@ export default {
   'Only you can see it so far.': '今は自分にしか見えません。',
   'Only {name}': '{name} のみ',
   'Open Shaders': 'シェーダーを開く',
+  'Open a schematic': '設計図を開く',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     'シングルプレイのワールドを開くか、サーバーに参加してください。入るとすぐに選択範囲と配置がここに表示されます。',
   'Open file…': 'ファイルを開く…',
@@ -474,6 +483,8 @@ export default {
     'スマホからのアクセスはローカルネットワーク上の暗号化されていない HTTP を使います。カフェや学校などの共有 Wi-Fi で通信をのぞける人なら、ペアリングコードを読み取り、スマホと同じ内容を見られる可能性があります。自宅の Wi-Fi など、信頼できるネットワークでだけオンにしてください。',
   'Phone and tablet access': 'スマホとタブレットからのアクセス',
   'Phone or tablet': 'スマホまたはタブレット',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    '.litematic、.schem、.nbt ファイルを選ぶか、ここにドロップしてください。ファイルはこの端末で開かれ、アップロードされることはありません。',
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '下からパックを選んでください。Iris と同じパックを、このページ上でそのまま実行します。',
   'Pick a shader pack': 'シェーダーパックを選択',
@@ -516,6 +527,7 @@ export default {
   'Read from the server': 'サーバーから読み取り',
   'Reading blocks from the server…': 'サーバーからブロックを読み込み中…',
   'Reading loaded chunks…': '読み込み済みのチャンクを読み取り中…',
+  'Reading the file…': 'ファイルを読み込み中…',
   'Reading your placement…': '配置を読み込み中…',
   'Ready to activate: all {n} redstone and container blocks are right.':
     '起動できます：レッドストーンとコンテナのブロック {n} 個はすべて正しく設置されています。',
@@ -723,6 +735,8 @@ export default {
     'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    '開ける建築は、空気を含めて最大 16,777,216 ブロック（例：256×256×256）です。',
   "The marks don't show while a shader pack is on.": 'シェーダーパックがオンの間はマークが表示されません。',
   'The owner of a schematic you accepted updates its copy.': '承認した設計図の所有者がコピーを更新したとき。',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -759,10 +773,14 @@ export default {
   "This browser can't show notifications.": 'このブラウザは通知を表示できません。',
   'This browser no longer has {name}': 'このブラウザには{name}がもうありません',
   'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    'この建築は、この端末で一度に表示するにはブロックが多すぎます。もっと小さい部分か、Litescape アプリで試してください。',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'この装置は毎ティック {ms} ms を追加します。1ティックに許される 50 ms の {pct}% です。',
   'This file changed since you opened it': '開いた後にこのファイルが変更されました',
+  "This file couldn't be read. It may be too large for this device.":
+    'このファイルを読み込めませんでした。この端末には大きすぎるのかもしれません。',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -798,6 +816,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     '大きすぎて送れません。建築のもっと小さい部分をエクスポートしてください。',
   'Too large: {n} blocks, the limit is {max}': '大きすぎます：{n}ブロック（上限は{max}）',
+  'Too many blocks to show at once': '一度に表示するにはブロックが多すぎます',
   'Too many changes to outline one by one.': '変更が多すぎて1つずつ枠で示せません。',
   Top: '上',
   'Torches, doors and other attached blocks': '松明、ドアなど他のブロックに付けるブロック',
@@ -941,6 +960,7 @@ export default {
   '{n} shulkers': '{n}シュルカーボックス',
   '{n} stacks': '{n}スタック',
   '{n} to fix': '要修正 {n}',
+  '{n} unknown blocks': '不明なブロック {n} 個',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '{n} 件のビューがサイドバーで非表示になっています（すべてのサーバー）。',
   },

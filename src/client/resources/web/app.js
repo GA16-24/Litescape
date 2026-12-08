@@ -22,6 +22,7 @@ import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
+import { releaseOf } from './versions.js';
 import { built, contentsLines, problems, seek, stepFrom } from './walk.js';
 
 holdImeKeys(window);
@@ -29,6 +30,13 @@ holdImeKeys(window);
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
 if (EXPORT) useNames(EXPORT.names[lang]);
+// Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
+const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
+const NO_GAME = !!(EXPORT || FILES);
+if (FILES) {
+  document.documentElement.classList.add('exported');
+  document.getElementById('act-export').removeAttribute('data-no-export');
+}
 // An exported page starts workers from its packed copies of the files.
 const newWorker = (file, opts) => (EXPORT ? EXPORT.worker(file) : new Worker(file, opts));
 
@@ -430,9 +438,10 @@ async function buildAtlas(tex) {
       g.drawImage(img, 0, 0, t.w * px, t.h * px, x, y, w, h); // first frame of animated strips
     } else {
       // A block the open look has no texture for is only unfinished; in the game's look something is wrong.
-      g.fillStyle = noGame ? '#8a8a8a' : '#f0f';
+      const plain = noGame || t.id === 'litescape:unknown';
+      g.fillStyle = plain ? '#8a8a8a' : '#f0f';
       g.fillRect(x, y, t.w, t.h);
-      g.fillStyle = noGame ? '#7e7e7e' : '#000';
+      g.fillStyle = plain ? '#7e7e7e' : '#000';
       g.fillRect(x, y, t.w / 2, t.h / 2);
       g.fillRect(x + t.w / 2, y + t.h / 2, t.w / 2, t.h / 2);
     }
@@ -513,6 +522,7 @@ async function api(path, opts) {
     if (!body) throw new Error(t('Not available in an exported page'));
     return structuredClone(body); // open() adds its own fields to the view
   }
+  if (FILES) return FILES.api(path);
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error ? t(body.error) : `${r.status} ${r.statusText}`);
@@ -522,7 +532,22 @@ async function api(path, opts) {
 const worker = newWorker('mesher.js');
 let meshSeq = 0;
 worker.onmessage = (e) => {
-  if (e.data.seq !== meshSeq) return; // a newer request is on its way
+  if (e.data.seq !== meshSeq || !S.data) return; // a newer request or another view is on its way
+  if (e.data.failed) {
+    if (S.layerMode === 'single' || S.data.size[1] === 1) {
+      S.data = null;
+      clearScene();
+      renderAll();
+      return showError(
+        S.desc,
+        t('This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.'),
+      );
+    }
+    toast(t('Too many blocks to show at once'), t('Litescape shows one layer of this build instead.'), {
+      icon: ICON.alert,
+    });
+    return setLayer('single');
+  }
   S.vis = e.data.vis;
   syncPins(); // markers need to know which blocks show
   meshes.forEach((m) => {
@@ -565,13 +590,16 @@ worker.onmessage = (e) => {
   if (!meshQueued) meshesShown++;
 };
 
+// 132 bytes a face, and the graphics card keeps its own copy: past this a web page risks being closed by the browser.
+const MAX_FACES = !FILES ? Infinity : matchMedia('(pointer: coarse)').matches ? 2e6 : 8e6;
+
 let meshQueued = false;
 function remesh() {
   if (meshQueued || !S.data) return;
   meshQueued = true;
   requestAnimationFrame(() => {
     meshQueued = false;
-    const _d = S.data;
+    if (!S.data) return; // another view is loading
     const [y0, y1] = layerRange();
     const order = S.layerMode === 'order' ? steps() : null;
     showEntities(y0, y1, S.layerMode === 'order');
@@ -591,6 +619,7 @@ function remesh() {
         status: S.status,
         iris: shaderWanted(),
         separateAo: !!iris?.separateAo,
+        maxFaces: MAX_FACES,
       },
     });
     setGridY(y0);
@@ -745,6 +774,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.layerMode = 'all';
     S.walk = null;
     S.data = null;
+    meshSeq++; // what the worker is still drawing is the previous view's
     S.vis = null; // never show the previous view's blocks under the new name
     hlUniform.value = -1;
     clearScene();
@@ -761,7 +791,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   try {
     const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
     if (S.loadingKey !== token) return;
-    data.blocks16 = new Uint16Array(b64(data.blocks).buffer);
+    data.blocks16 = FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer);
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
   } catch (err) {
@@ -938,7 +968,7 @@ function buildHelpers(data) {
   }
   const [sx, , sz] = data.size;
   const n = Math.ceil(Math.max(sx, sz) / 2) * 2 + 16;
-  gridHelper = new THREE.GridHelper(n, n);
+  gridHelper = new THREE.GridHelper(n, Math.min(n, 4096)); // a file can be one row of millions of blocks
   gridHelper.position.set(sx / 2, 0, sz / 2);
   setGridColors();
   scene.add(gridHelper);
@@ -1814,7 +1844,7 @@ async function pollState() {
     renderAll();
   }
   if ($('settings').open && !readOnly) syncPhone(); // devices' last-seen times
-  if (!EXPORT) setTimeout(pollState, 1000); // an exported page's state never changes
+  if (!NO_GAME) setTimeout(pollState, 1000); // without a game the state changes only when the visitor opens a file
 }
 
 let reloadTimer = 0;
@@ -1985,7 +2015,9 @@ function loadingHtml(desc) {
         ? t('Downloading the shared schematic…')
         : desc.type === 'placement'
           ? t('Reading your placement…')
-          : t('Reading loaded chunks…');
+          : desc.type === 'file'
+            ? t('Reading the file…')
+            : t('Reading loaded chunks…');
   return `<div class="loading"><div class="spinner"></div><div class="loading-text">${what}</div></div>`;
 }
 function showOffline() {
@@ -2021,9 +2053,16 @@ function showError(desc, msg) {
     <div class="empty-icon" style="color:var(--danger)">${ICON.alert}</div>
     <h2>${t("Couldn't load this view")}</h2>
     <p>${esc(nice)}</p>
-    <div class="btn-row"><button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button></div></div>`);
+    <div class="btn-row"><button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button>${FILES ? `<button class="btn" data-open-file>${t('Open file…')}</button>` : ''}</div></div>`);
 }
 function emptyHtml(kind) {
+  if (kind === 'files' && FILES)
+    return `<div class="empty">
+    <div class="empty-icon">${ICON.placement}</div>
+    <h2>${t('Open a schematic')}</h2>
+    <p>${t('Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.')}</p>
+    <div class="btn-row"><button class="btn primary" data-open-file>${t('Open file…')}</button></div>
+    <p class="updated">${t('The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.')}</p></div>`;
   if (kind === 'files')
     return `<div class="empty">
     <div class="empty-icon">${ICON.placement}</div>
@@ -2134,14 +2173,16 @@ function filesNavHtml(a) {
   return `${h}</div>`;
 }
 
+async function showFile(id) {
+  S.api = await api('api/state');
+  renderNav();
+  open({ type: 'file', id });
+}
+
 async function openFile() {
   try {
     const { id } = await api('api/app/open', { method: 'POST' });
-    if (id) {
-      S.api = await api('api/state');
-      onState();
-      open({ type: 'file', id });
-    }
+    if (id) await showFile(id);
   } catch (err) {
     toast(t("Couldn't open the file"), err.message, { error: true });
   }
@@ -2515,7 +2556,8 @@ function resetView(key) {
   history.replaceState(null, '', pageUrl());
 }
 /** The page's address without a view. The query names this window's server, so a reload or a new window keeps it. */
-const pageUrl = () => `${location.pathname}?${new URLSearchParams({ server: S.server || '' })}`;
+const pageUrl = () =>
+  location.pathname + (FILES ? location.search : `?${new URLSearchParams({ server: S.server || '' })}`);
 function pickServer(key) {
   closeServerMenu();
   if (key === viewServer()) return;
@@ -2562,7 +2604,9 @@ function renderFoot() {
     return;
   }
   if (a?.app) {
-    $('foot').innerHTML = '';
+    $('foot').innerHTML = FILES
+      ? `<div>${t('Files open on this device and are never uploaded.')}</div><div class="foot-line">${t('Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>', { url: SITE })}</div>`
+      : '';
     return;
   }
   if (!a?.inWorld) {
@@ -2599,6 +2643,13 @@ const viewName = (d) =>
 function renderTitle() {
   document.title = pageTitle(S.desc && S.api ? viewName(S.desc) : '', requests().length);
 }
+
+/** The view's materials with no look of their own (viewOf's `unknown`), less those replaced in this window. */
+function unknownBlocks(d) {
+  const unknown = new Set(d.unknown);
+  return d.mats.filter((m) => unknown.has(m.n) && m.total);
+}
+const totalOf = (mats) => mats.reduce((n, m) => n + m.total, 0);
 
 let lastChips = null;
 function renderTop() {
@@ -2640,6 +2691,9 @@ function renderTop() {
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
+    const unknown = totalOf(unknownBlocks(data));
+    if (unknown)
+      chips += `<span class="chip warn" data-tip="${esc(t("Litescape doesn't know these blocks, so they show as plain cubes."))}">${t('{n} unknown blocks', { n: unknown })}</span>`;
     if (S.connected === false) chips += `<span class="chip warn">${t('Offline')}</span>`;
     if (S.swaps.has(keyOf(d)))
       chips += `<span class="chip accent" data-tip="${t('Blocks are replaced in this window only. See Replaced in this view.')}">${ICON.swap}${t('Modified')}</span>`;
@@ -2767,7 +2821,7 @@ function renderInspector() {
     [t('Blocks'), fmt.format(data.nonAir)],
   ];
   // An export without world coordinates counts from 0, 0, 0, which says nothing worth a row.
-  if (!EXPORT || EXPORT.coords)
+  if (EXPORT ? EXPORT.coords : !FILES)
     facts.push(
       [t('Origin'), origin.join(', ')],
       [t('Y levels'), t('{min} to {max}', { min: origin[1], max: origin[1] + height })],
@@ -2792,7 +2846,14 @@ function renderInspector() {
     facts.push([t('Dimension'), dimName(sh.dim)]);
     facts.push([t('Shared'), new Date(sh.updated).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })]);
   } else if (!a.app) facts.push([t('Dimension'), dimName(a.dim)]); // selections and placements are in the player's
-  if (data.unknown?.length) facts.push([t('Unknown blocks'), data.unknown.map(nameOf).join(', ')]);
+  const made = releaseOf(data.dataVersion);
+  if (made) facts.push(['Minecraft', made]);
+  const unknown = unknownBlocks(data);
+  if (unknown.length) {
+    const names = unknown.slice(0, 8).map((m) => m.name);
+    if (unknown.length > 8) names.push(t('{n} more', { n: fmt.format(unknown.length - 8) }));
+    facts.push([t('Unknown blocks'), `${fmt.format(totalOf(unknown))} · ${names.join(', ')}`]);
+  }
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
   if (pl && !readOnly) {
@@ -2817,7 +2878,7 @@ function renderInspector() {
   if (shared) h += partsHtml(shared);
   if (shared) h += surroundingsHtml(shared);
   h += spawnHtml(shared);
-  if (d.type === 'file' && !EXPORT) h += farmHtml(d, data); // farm tests run on the Litescape app's test server
+  if (d.type === 'file' && !NO_GAME) h += farmHtml(d, data); // farm tests run on the Litescape app's test server
   if (shared?.manage && isLive()) h += accessHtml(shared);
   h += hereHtml(shared);
   if (shared) h += contributorsHtml(shared, a.player);
@@ -2850,6 +2911,7 @@ function renderInspector() {
   const esub = t(S.status ? 'Entity item, not checked' : 'Entity item');
   const csub = t('In containers');
   const entityRows = emats
+    .slice(0, 300)
     .map((m) => {
       const icon = textureUrl(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
@@ -2857,7 +2919,8 @@ function renderInspector() {
       return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
     })
     .join('');
-  if (S.matMode === 'raw') h += rawHtml(data, q);
+  const hiddenRows = Math.max(0, mats.length - 300) + Math.max(0, emats.length - 300);
+  if (S.matMode === 'raw' && hasRaw()) h += rawHtml(data, q);
   else
     h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>${hideItemsHtml(data.emats.length + data.cmats.length)}`)}
     <div class="mats">${mats
@@ -2878,11 +2941,11 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${EXPORT ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
       })
       .join(
         '',
-      )}${entityRows}${mats.length > 300 ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: mats.length - 300 })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
+      )}${entityRows}${hiddenRows ? `<div class="mats-more">${t('{n} more. Filter to find them.', { n: hiddenRows })}</div>` : ''}${!mats.length && !emats.length ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div></section>`;
 
   const walking = /^walk-(prev|next)$/.test(document.activeElement?.id);
   if (h !== lastInspector) {
@@ -3218,7 +3281,7 @@ function spawnHtml(sh) {
     <div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" id="spawn-marks" aria-checked="${S.spawn}" aria-label="${label}"></button></div>`;
   if (S.spawn) {
     h += `<p class="updated" style="margin:0 0 8px">${spawnText(S.data?.spawnRule)}</p>`;
-    h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : EXPORT ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
+    h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : NO_GAME ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
     if (shaderOn())
       h += `<p class="updated" style="margin:0 0 8px">${t("The marks don't show while a shader pack is on.")}</p>`;
   }
@@ -4331,17 +4394,23 @@ const hideItemsHtml = (n) =>
     ? `<label class="mat-hide" data-tip="${t('Entity items and what containers hold')}"><input type="checkbox" id="mat-items" ${S.hideItems ? 'checked' : ''}>${t('Hide items')}</label>`
     : '';
 
+/** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
+const hasRaw = () => !NO_GAME || !!S.data.recipes;
 function matHeadHtml(n, extra = '') {
   return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : `<button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>`}</div>
-    <div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
-      ['blocks', t('Blocks')],
-      ['raw', t('Raw materials')],
-    ]
-      .map(
-        ([k, l]) =>
-          `<button type="button" role="radio" aria-checked="${S.matMode === k}" data-mat-mode="${k}">${l}</button>`,
-      )
-      .join('')}</div>
+    ${
+      hasRaw()
+        ? `<div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
+            ['blocks', t('Blocks')],
+            ['raw', t('Raw materials')],
+          ]
+            .map(
+              ([k, l]) =>
+                `<button type="button" role="radio" aria-checked="${S.matMode === k}" data-mat-mode="${k}">${l}</button>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
@@ -5261,7 +5330,8 @@ async function record(kind) {
     $('rec-bar').setAttribute('aria-valuenow', String(Math.round(p * 100)));
     $('rec-bar').firstElementChild.style.width = `${p * 100}%`;
   };
-  const stale = () => S.data !== data || shaderOn() !== shaded;
+  // A timelapse leaves the order when a stage of it has too many blocks for this device.
+  const stale = () => S.data !== data || shaderOn() !== shaded || (kind === 'timelapse' && S.layerMode !== 'order');
   const changed = () => new Error(t('The view changed, so the recording stopped.'));
   const title = kind === 'turntable' ? t('Recording turntable') : t('Recording build timelapse');
   // Waits a frame at a time until ready(); false once the take is cancelled. Throws if the view changes meanwhile.
@@ -6026,8 +6096,8 @@ const SH = {
   tab: 'details',
 };
 let iris = null;
-// Shader packs come from the player's game, so an exported page has none.
-if (!EXPORT)
+// Shader packs come from the player's game, so a page without one has none.
+if (!NO_GAME)
   try {
     iris = new Iris($('gl-iris'));
     if (!iris.supported) iris = null;
@@ -7062,13 +7132,14 @@ const KEYS = [
     ],
   ],
 ]
-  // An exported page has no shaders, no build progress and one view, so these keys do nothing there.
+  // Without a game there are no shaders and no build progress, and an exported page has one view: these keys do nothing.
   .map(([group, rows]) => [
     group,
     rows.filter(
       ([label, ...keys]) =>
-        !EXPORT ||
-        (label !== t('Back or forward between views') && !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
+        !NO_GAME ||
+        ((FILES || label !== t('Back or forward between views')) &&
+          !keys.some((k) => ['V', 'G', '1', '2', '3', 'N'].includes(k))),
     ),
   ])
   .filter(([, rows]) => rows.length);
@@ -7101,6 +7172,7 @@ function syncSettings() {
   $('set-unhide').disabled = !n;
   $('set-shaders').disabled = $('app').classList.contains('idle'); // no view open, so no details panel
   $('set-version').textContent = S.api?.version || '';
+  $('set-about').hidden = !S.api?.version; // only the mod knows its version
   const perm = NOTIFY ? Notification.permission : 'none';
   for (const sw of document.querySelectorAll('[data-notify]')) {
     sw.setAttribute('aria-checked', String(wants(sw.dataset.notify)));
@@ -7428,7 +7500,7 @@ try {
   // A window's first load copies the last layout, so another window changing it later leaves this one's alone.
   for (const k of LAYOUT)
     if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, localStorage.getItem(k) ?? '');
-  if (sessionStorage.getItem('litweb.tab') === 'shaders' && !EXPORT) SH.tab = 'shaders';
+  if (sessionStorage.getItem('litweb.tab') === 'shaders' && !NO_GAME) SH.tab = 'shaders';
   // The server comes from the address if it names one (a reload, or a window opened from another), else the last pick.
   const q = new URLSearchParams(location.search);
   S.server = q.has('server') ? q.get('server') || null : localStorage.getItem('litweb.server');
@@ -7505,7 +7577,12 @@ setInterval(() => {
 applyTheme();
 resize();
 requestAnimationFrame(frame);
+if (FILES)
+  Object.assign(FILES.hooks, {
+    opened: showFile,
+    refused: (why) => toast(t("Couldn't open the file"), why, { error: true }),
+  });
 pollState();
-if (!EXPORT) pollPlayers();
+if (!NO_GAME) pollPlayers();
 pollFarm();
 loadShaderIndex();

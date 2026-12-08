@@ -215,6 +215,8 @@ export default {
   'Extra {n} {item} in slot {slot}': '{n} {item} en trop dans l’emplacement {slot}',
   Faded: 'Estompés',
   'Farm test': 'Test de ferme',
+  'Files open on this device and are never uploaded.':
+    "Les fichiers s'ouvrent sur cet appareil et ne sont jamais envoyés.",
   'Filter {n} files': { one: 'Filtrer {n} fichier', other: 'Filtrer {n} fichiers' },
   'Filter {n} materials': { one: 'Filtrer {n} matériau', other: 'Filtrer {n} matériaux' },
   'Find it in game where it was shared.': 'Vous la trouverez en jeu là où elle a été partagée.',
@@ -307,6 +309,11 @@ export default {
   'Light them, cover them or dig them out.': 'Éclairez-les, couvrez-les ou retirez-les.',
   "Litescape can't save there. Choose another folder.":
     'Litescape ne peut pas enregistrer à cet endroit. Choisissez un autre dossier.',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    "Litescape ne connaît pas ces blocs, ils s'affichent donc comme de simples cubes.",
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape ouvre les schématiques Litematica (.litematic), WorldEdit (.schem) et les structures (.nbt).',
+  'Litescape shows one layer of this build instead.': 'Litescape affiche une seule couche de cette construction.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape démarre dans la langue de votre navigateur. La changer recharge la page.',
   'Litescape version': 'Version de Litescape',
@@ -385,6 +392,7 @@ export default {
   Noon: 'Midi',
   'Not available in an exported page': 'Indisponible dans une page exportée',
   'Not available in the browser': 'Indisponible dans le navigateur',
+  'Not available without Minecraft': 'Indisponible sans Minecraft',
   'Not built or not loaded': 'Pas construit ou pas chargé',
   'Not built yet': 'Pas encore construit',
   'Not connected to your computer': 'Pas connecté à ton ordinateur',
@@ -441,6 +449,7 @@ export default {
   'Only you can see it so far.': 'Pour l’instant, vous seul pouvez le voir.',
   'Only {name}': '{name} uniquement',
   'Open Shaders': 'Ouvrir les shaders',
+  'Open a schematic': 'Ouvrir une schématique',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     'Ouvrez un monde solo ou rejoignez un serveur. Votre sélection et vos placements apparaîtront ici dès que vous y serez.',
   'Open file…': 'Ouvrir un fichier…',
@@ -479,6 +488,8 @@ export default {
     'L’accès depuis le téléphone utilise HTTP non chiffré sur ton réseau local. Toute personne sur le même réseau capable d’observer son trafic, par exemple sur le Wi-Fi d’un café, d’une école ou un autre Wi-Fi partagé, pourrait lire le code d’association et voir ce que voit le téléphone. Ne l’active que sur un réseau de confiance, comme ton Wi-Fi à la maison.',
   'Phone and tablet access': 'Accès depuis un téléphone ou une tablette',
   'Phone or tablet': 'Téléphone ou tablette',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    "Choisissez un fichier .litematic, .schem ou .nbt, ou déposez-le ici. Les fichiers s'ouvrent sur cet appareil et ne sont jamais envoyés.",
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     'Choisissez un pack ci-dessous. Il s’exécute directement dans la page, avec les mêmes packs qu’Iris.',
   'Pick a shader pack': 'Choisissez un pack de shaders',
@@ -523,6 +534,7 @@ export default {
   'Read from the server': 'Lu depuis le serveur',
   'Reading blocks from the server…': 'Lecture des blocs sur le serveur…',
   'Reading loaded chunks…': 'Lecture des tronçons chargés…',
+  'Reading the file…': 'Lecture du fichier…',
   'Reading your placement…': 'Lecture de votre placement…',
   'Ready to activate: all {n} redstone and container blocks are right.':
     'Prêt à activer : les {n} blocs de redstone et conteneurs sont corrects.',
@@ -732,6 +744,8 @@ export default {
     'Les noms de ses blocs et objets dans le jeu, dans toutes les langues de Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Le pilote graphique a réinitialisé la vue des shaders. Rechargez la page pour réutiliser les shaders.',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    "La plus grande construction qui s'ouvre compte 16 777 216 blocs avec l'air, par exemple 256×256×256.",
   "The marks don't show while a shader pack is on.":
     "Les marques ne s'affichent pas quand un pack de shaders est actif.",
   'The owner of a schematic you accepted updates its copy.':
@@ -774,10 +788,14 @@ export default {
   'This browser no longer has {name}': "Ce navigateur n'a plus {name}",
   'This build is different from the copy you opened before.':
     'Cette construction diffère de la copie que vous avez ouverte avant.',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    "Cette construction affiche trop de blocs à la fois pour cet appareil. Essayez une partie plus petite, ou l'application Litescape.",
   "This computer isn't on a local network": 'Cet ordinateur n’est sur aucun réseau local',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Cette ferme ajoute {ms} ms à chaque tick, soit {pct} % des 50 ms que peut durer un tick.',
   'This file changed since you opened it': 'Le fichier a changé depuis que vous l’avez ouvert',
+  "This file couldn't be read. It may be too large for this device.":
+    "Ce fichier n'a pas pu être lu. Il est peut-être trop volumineux pour cet appareil.",
   "This file is damaged, or it isn't a schematic": "Ce fichier est endommagé, ou ce n'est pas une schématique",
   'This file is too large to open': 'Ce fichier est trop volumineux pour être ouvert',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -814,6 +832,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     'Trop gros pour être envoyé. Exportez une plus petite partie de la construction.',
   'Too large: {n} blocks, the limit is {max}': 'Trop grand : {n} blocs, la limite est de {max}',
+  'Too many blocks to show at once': 'Trop de blocs à la fois',
   'Too many changes to outline one by one.': 'Trop de modifications pour les entourer une par une.',
   Top: 'Dessus',
   'Torches, doors and other attached blocks': 'Torches, portes et autres blocs accrochés',
@@ -961,6 +980,7 @@ export default {
   '{n} shulkers': { one: '{n} boîte de shulker', other: '{n} boîtes de shulker' },
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },
   '{n} to fix': '{n} à corriger',
+  '{n} unknown blocks': { one: '{n} bloc inconnu', other: '{n} blocs inconnus' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} vue est masquée dans la barre latérale, sur tous vos serveurs.',
     other: '{n} vues sont masquées dans la barre latérale, sur tous vos serveurs.',

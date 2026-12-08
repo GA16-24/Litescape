@@ -209,6 +209,7 @@ export default {
   'Extra {n} {item} in slot {slot}': '第 {slot} 格多出 {n} 个{item}',
   Faded: '淡化',
   'Farm test': '农场测试',
+  'Files open on this device and are never uploaded.': '文件在此设备上打开，绝不会上传。',
   'Filter {n} files': '筛选 {n} 个文件',
   'Filter {n} materials': '筛选 {n} 种材料',
   'Find it in game where it was shared.': '在游戏中共享它的位置即可找到。',
@@ -296,6 +297,11 @@ export default {
   Light: '浅色',
   'Light them, cover them or dig them out.': '点亮、覆盖或挖掉它们。',
   "Litescape can't save there. Choose another folder.": 'Litescape 无法保存到该位置。请选择其他文件夹。',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    'Litescape 不认识这些方块，因此显示为普通立方体。',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape 可以打开 Litematica (.litematic)、WorldEdit (.schem) 和结构 (.nbt) 投影。',
+  'Litescape shows one layer of this build instead.': 'Litescape 改为只显示这个建筑的一层。',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape 默认使用浏览器的语言。更改后页面会重新加载。',
   'Litescape version': 'Litescape 版本',
@@ -370,6 +376,7 @@ export default {
   Noon: '正午',
   'Not available in an exported page': '导出的页面中不可用',
   'Not available in the browser': '在浏览器中不可用',
+  'Not available without Minecraft': '没有 Minecraft 时不可用',
   'Not built or not loaded': '未建造或未加载',
   'Not built yet': '尚未建造',
   'Not connected to your computer': '未连接到你的电脑',
@@ -422,6 +429,7 @@ export default {
   'Only you can see it so far.': '目前只有你能看到。',
   'Only {name}': '仅 {name}',
   'Open Shaders': '打开光影',
+  'Open a schematic': '打开投影',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     '打开单人游戏世界或加入服务器。进入后，你的选区和放置会显示在这里。',
   'Open file…': '打开文件…',
@@ -460,6 +468,8 @@ export default {
     '手机访问在你的局域网中使用未加密的 HTTP。在咖啡馆、学校或其他共享 Wi-Fi 上，能看到网络流量的人可能读取配对码，并看到手机看到的内容。请只在你信任的网络中开启，比如家里的 Wi-Fi。',
   'Phone and tablet access': '手机和平板访问',
   'Phone or tablet': '手机或平板',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    '选择 .litematic、.schem 或 .nbt 文件，或将文件拖放到这里。文件在此设备上打开，绝不会上传。',
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     '在下方选择一个光影包。它直接在页面中运行，与 Iris 使用相同的光影包。',
   'Pick a shader pack': '选择光影包',
@@ -499,6 +509,7 @@ export default {
   'Read from the server': '从服务器读取',
   'Reading blocks from the server…': '正在从服务器读取方块…',
   'Reading loaded chunks…': '正在读取已加载的区块…',
+  'Reading the file…': '正在读取文件…',
   'Reading your placement…': '正在读取你的放置…',
   'Ready to activate: all {n} redstone and container blocks are right.': '可以启动：全部 {n} 个红石和容器方块都正确。',
   Recapture: '重新捕获',
@@ -698,6 +709,8 @@ export default {
     '游戏中的方块和物品名称，包含 Litescape 支持的所有语言',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '显卡驱动重置了光影视图。请重新加载页面以再次使用光影。',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    '可打开的最大建筑为 16,777,216 个方块（含空气），例如 256×256×256。',
   "The marks don't show while a shader pack is on.": '开启光影包时不显示这些标记。',
   'The owner of a schematic you accepted updates its copy.': '你接受的投影被其所有者更新副本时。',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -732,10 +745,13 @@ export default {
   "This browser can't show notifications.": '此浏览器无法显示通知。',
   'This browser no longer has {name}': '此浏览器中已没有 {name}',
   'This build is different from the copy you opened before.': '这个建筑和你之前打开的副本不同。',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    '此建筑一次显示的方块太多，这台设备无法承受。请尝试较小的部分，或使用 Litescape 应用。',
   "This computer isn't on a local network": '这台电脑不在局域网中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '这个农场让每刻多花 {ms} 毫秒，占一刻允许的 50 毫秒的 {pct}%。',
   'This file changed since you opened it': '这个文件在你打开后已被改动',
+  "This file couldn't be read. It may be too large for this device.": '无法读取此文件。对这台设备来说它可能太大了。',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -769,6 +785,7 @@ export default {
   'Toggle sidebar': '切换侧边栏',
   'Too big to send. Export a smaller part of the build.': '太大，无法发送。请导出建筑的一小部分。',
   'Too large: {n} blocks, the limit is {max}': '太大：{n} 个方块，上限为 {max}',
+  'Too many blocks to show at once': '一次显示的方块太多',
   'Too many changes to outline one by one.': '改动太多，无法逐个描边。',
   Top: '顶部',
   'Torches, doors and other attached blocks': '火把、门等依附放置的方块',
@@ -910,6 +927,7 @@ export default {
   '{n} shulkers': '{n} 潜影盒',
   '{n} stacks': '{n} 组',
   '{n} to fix': '{n} 处需修正',
+  '{n} unknown blocks': '{n} 个未知方块',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '在你的所有服务器上，有 {n} 个视图已从侧边栏隐藏。',
   },

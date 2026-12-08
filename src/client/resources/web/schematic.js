@@ -12,6 +12,8 @@ export const TOO_LARGE = 'This file is too large to open';
 export const TOO_MANY_BLOCKS = 'This schematic is larger than 16,777,216 blocks, the most Litescape can show';
 export const TOO_MANY_KINDS = 'This schematic has more than 32,768 kinds of blocks, the most Litescape can show';
 
+export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
+
 // The viewer draws at most 16,777,216 blocks; even then a .litematic packs to a few dozen MB, so these leave room for
 // block entities without letting a small gzip bomb or a list of millions of empty tags take the app's memory.
 export const MAX_FILE = 256 * 2 ** 20;

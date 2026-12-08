@@ -216,6 +216,7 @@ export default {
   'Extra {n} {item} in slot {slot}': 'Лишнее в слоте {slot}: {item} ×{n}',
   Faded: 'Бледно',
   'Farm test': 'Тест фермы',
+  'Files open on this device and are never uploaded.': 'Файлы открываются на этом устройстве и никуда не загружаются.',
   'Filter {n} files': {
     few: 'Поиск среди {n} файлов',
     many: 'Поиск среди {n} файлов',
@@ -318,6 +319,11 @@ export default {
   'Light them, cover them or dig them out.': 'Осветите их, накройте или выкопайте.',
   "Litescape can't save there. Choose another folder.":
     'Litescape не может сохранить файл туда. Выберите другую папку.',
+  "Litescape doesn't know these blocks, so they show as plain cubes.":
+    'Litescape не знает эти блоки, поэтому они показаны простыми кубами.',
+  'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
+    'Litescape открывает схемы Litematica (.litematic), WorldEdit (.schem) и структуры (.nbt).',
+  'Litescape shows one layer of this build instead.': 'Вместо этого Litescape показывает один слой постройки.',
   "Litescape starts in your browser's language. Changing it reloads the page.":
     'Litescape запускается на языке браузера. После смены языка страница перезагрузится.',
   'Litescape version': 'Версия Litescape',
@@ -396,6 +402,7 @@ export default {
   Noon: 'Полдень',
   'Not available in an exported page': 'Недоступно на экспортированной странице',
   'Not available in the browser': 'Недоступно в браузере',
+  'Not available without Minecraft': 'Недоступно без Minecraft',
   'Not built or not loaded': 'Не построен или не загружен',
   'Not built yet': 'Ещё не построен',
   'Not connected to your computer': 'Нет связи с компьютером',
@@ -451,6 +458,7 @@ export default {
   'Only you can see it so far.': 'Пока это видите только вы.',
   'Only {name}': 'Только {name}',
   'Open Shaders': 'Открыть шейдеры',
+  'Open a schematic': 'Открыть схему',
   "Open a singleplayer world or join a server. Your selection and placements show up here as soon as you're in.":
     'Откройте одиночный мир или зайдите на сервер. Ваше выделение и размещения появятся здесь, как только вы войдёте.',
   'Open file…': 'Открыть файл…',
@@ -490,6 +498,8 @@ export default {
     'Доступ с телефона работает по незашифрованному HTTP в вашей локальной сети. Любой в той же сети, кто может видеть её трафик, например в Wi-Fi кафе, школы или другой общей сети, сможет прочитать код подключения и увидеть то же, что телефон. Включайте его только в сети, которой доверяете, например в домашнем Wi-Fi.',
   'Phone and tablet access': 'Доступ с телефона и планшета',
   'Phone or tablet': 'Телефон или планшет',
+  'Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.':
+    'Выберите файл .litematic, .schem или .nbt либо перетащите его сюда. Файлы открываются на этом устройстве и никуда не загружаются.',
   'Pick a pack below. It runs right here in the page, using the same packs as Iris.':
     'Выберите пак ниже. Он работает прямо на странице, с теми же паками, что и Iris.',
   'Pick a shader pack': 'Выберите шейдерпак',
@@ -532,6 +542,7 @@ export default {
   'Read from the server': 'Прочитано с сервера',
   'Reading blocks from the server…': 'Чтение блоков с сервера…',
   'Reading loaded chunks…': 'Чтение загруженных чанков…',
+  'Reading the file…': 'Чтение файла…',
   'Reading your placement…': 'Чтение вашего размещения…',
   'Ready to activate: all {n} redstone and container blocks are right.':
     'Можно включать: все {n} блоков редстоуна и хранилищ стоят правильно.',
@@ -745,6 +756,8 @@ export default {
     'Названия блоков и предметов из игры на всех языках Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
+  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
+    'Самая большая постройка, которую можно открыть, — 16 777 216 блоков вместе с воздухом, например 256×256×256.',
   "The marks don't show while a shader pack is on.": 'Отметки не видны, пока включён шейдерпак.',
   'The owner of a schematic you accepted updates its copy.': 'Владелец принятой вами схемы обновляет её копию.',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -782,10 +795,14 @@ export default {
   'This browser no longer has {name}': 'В этом браузере больше нет файла {name}',
   'This build is different from the copy you opened before.':
     'Эта постройка отличается от копии, которую вы открывали раньше.',
+  'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
+    'В этой постройке видно слишком много блоков сразу для этого устройства. Попробуйте часть поменьше или приложение Litescape.',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Эта ферма добавляет {ms} мс к каждому тику — {pct}% от 50 мс, которые может длиться тик.',
   'This file changed since you opened it': 'Файл изменился с тех пор, как вы его открыли',
+  "This file couldn't be read. It may be too large for this device.":
+    'Не удалось прочитать этот файл. Возможно, он слишком большой для этого устройства.',
   "This file is damaged, or it isn't a schematic": 'Этот файл повреждён или не является схемой',
   'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -820,6 +837,7 @@ export default {
   'Too big to send. Export a smaller part of the build.':
     'Слишком большой, чтобы отправить. Экспортируйте меньшую часть постройки.',
   'Too large: {n} blocks, the limit is {max}': 'Слишком много блоков: {n}, предел — {max}',
+  'Too many blocks to show at once': 'Слишком много блоков сразу',
   'Too many changes to outline one by one.': 'Слишком много изменений, чтобы обвести каждое.',
   Top: 'Сверху',
   'Torches, doors and other attached blocks': 'Факелы, двери и другие прикреплённые блоки',
@@ -994,6 +1012,12 @@ export default {
   '{n} shulkers': { few: '{n} шалкера', many: '{n} шалкеров', one: '{n} шалкер', other: '{n} шалкера' },
   '{n} stacks': { few: '{n} стака', many: '{n} стаков', one: '{n} стак', other: '{n} стака' },
   '{n} to fix': 'Исправить: {n}',
+  '{n} unknown blocks': {
+    few: '{n} неизвестных блока',
+    many: '{n} неизвестных блоков',
+    one: '{n} неизвестный блок',
+    other: '{n} неизвестного блока',
+  },
   '{n} views are hidden from the sidebar, across your servers.': {
     few: '{n} вида скрыты с боковой панели на всех ваших серверах.',
     many: '{n} видов скрыто с боковой панели на всех ваших серверах.',
