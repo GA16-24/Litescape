@@ -7023,7 +7023,8 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.target.closest?.('input, textarea') && e.key !== 'Escape') return;
+  // Keys a control uses itself aren't shortcuts too: typing, picking in a dropdown, moving through a list
+  if (e.key !== 'Escape' && (e.defaultPrevented || e.target.closest?.('input, textarea, select'))) return;
   if (mod || e.altKey) return;
   if (k === 'Escape') {
     if (!$('server-menu').hidden) return closeServerMenu();

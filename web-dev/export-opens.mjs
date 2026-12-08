@@ -172,6 +172,12 @@ async function check(name, browserType, executablePath) {
         await p.waitForTimeout(300);
         const card = await p.textContent('#order-card');
         if (!card.trim()) problems.push('Order mode shows an empty card');
+        // Moving through the sidebar's rows isn't also the layer shortcut.
+        await p.click('[data-mode=all]');
+        await p.focus('#nav [data-desc]');
+        await p.keyboard.press('ArrowDown');
+        if (!(await p.isVisible('[data-mode=all][aria-checked=true]')))
+          problems.push('an arrow key in the sidebar changes the layers shown');
         await p.focus('#open-palette');
         await p.keyboard.press('Enter');
         await p.focus('#pal-1');
