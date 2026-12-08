@@ -16,7 +16,8 @@ test("a schematic shows without the game's files, and a mod's blocks are listed 
   assert.ok(view.palette[0].q.length);
   assert.deepEqual(view.unknown, ['amod:lamp']);
   assert.ok(view.tex.length);
-  for (const { id } of view.tex) assert.equal(png(id), 'PNG', id);
+  // The viewer paints the unknown block's texture itself.
+  for (const { id } of view.tex) if (id !== 'litescape:unknown') assert.equal(png(id), 'PNG', id);
   assert.equal(png(view.icons['minecraft:diamond']), 'PNG');
 });
 
