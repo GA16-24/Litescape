@@ -5741,8 +5741,8 @@ function placeCard(card) {
     y = lastMouse.clientY - r.top;
   const w = card.offsetWidth,
     h = card.offsetHeight;
-  card.style.left = `${Math.min(r.width - inset - w - 8, x + 16)}px`;
-  card.style.top = `${y + 16 + h > r.height ? y - h - 12 : y + 16}px`;
+  card.style.left = `${Math.max(8, Math.min(r.width - inset - w - 8, x + 16))}px`;
+  card.style.top = `${y + 16 + h > r.height ? Math.max(8, y - h - 12) : y + 16}px`;
 }
 /** What a container in the schematic holds: [[slot, count, own name or '', icon sprite, id], ...]. */
 function itemsHtml(items) {
