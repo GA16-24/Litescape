@@ -107,7 +107,7 @@ The site's [/links](https://litescapemc.pages.dev/links) page asks whether peopl
 npx wrangler@4.168.0 d1 execute litescape-links --remote --config website/wrangler.jsonc --command "SELECT * FROM counts"
 ```
 
-`opened` is how many browsers came from the app's export dialog, `wanted` how many pressed "I'd use this", including people who found the page through the site's demo. Both are approximate. A browser counts once until its site data is cleared, and the site stops counting an address after five of each in an hour. It remembers that only in memory, so a determined person can still push the numbers up.
+`opened` is how many browsers came from the app's export dialog, `wanted` how many pressed "I'd use this". Both are approximate. A browser counts once until its site data is cleared, and each running copy of the Worker stops counting an address after five of each in an hour. It remembers that only in memory, so a determined person can still push the numbers up.
 
 ## Parallel PRs
 

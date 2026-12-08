@@ -5378,11 +5378,12 @@ function openExport() {
     pins: pins.list.filter((p) => p.at.every((v, a) => v >= 0 && v < pinBox(S.data)[1][a])),
     withPins: !pins.sh || !!pins.sh.manage, // yours go along; someone else's share's only when you choose
   });
-  // The website's demo isn't the app, so it goes without the marker the page counts.
-  $('export-ask').innerHTML = t(
-    'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.',
-    { url: `${SITE}/links${location.origin === SITE ? '' : '?from=export'}` },
-  );
+  // Not in the website's demo: the count is of people using the app.
+  if (location.origin !== SITE)
+    $('export-ask').innerHTML = t(
+      'Rather send a link? We\'re thinking about it, but it doesn\'t exist yet. <a href="{url}" target="_blank" rel="noreferrer">Tell us on our website if you\'d use it</a>.',
+      { url: `${SITE}/links?from=export` },
+    );
   $('export-dialog').returnValue = '';
   $('export-dialog').showModal(); // Cancel comes first, so it has the focus
   buildExport();
