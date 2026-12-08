@@ -1,0 +1,3 @@
+# The page for schematic files talks to this site only, so a file opened in it has nowhere else to go.
+/view/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' blob:; base-uri 'self'; frame-ancestors 'none'

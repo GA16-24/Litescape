@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      - name: Copy the viewer and the open look's textures into website/public/demo
+      - name: Build the demo and the page for schematic files
         run: node website/build.mjs
       - name: None of Minecraft 1.21.1's and 26.3's own files are in it
         env:
