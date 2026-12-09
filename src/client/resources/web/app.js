@@ -550,6 +550,7 @@ worker.onmessage = (e) => {
   const m = e.data;
   if (m.gen !== meshGen || !S.data) return;
   if (m.failed) {
+    if (m.seq !== meshSeq) return; // a newer request may fit; the mesher draws every chunk again for it
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();

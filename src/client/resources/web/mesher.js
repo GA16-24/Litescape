@@ -246,7 +246,7 @@ function chunk(o, vis, light, at, size, count) {
   let faces = 0;
   const [ax, ay, az] = at;
 
-  const emit = (G, x, y, z, q, off, r, g2, b2, pidv, i, e, p) => {
+  const emit = (G, x, y, z, q, off, r, g2, b2, pidv, e, p) => {
     // q: [tex, cull, tint, layer, shade, x,y,z,u,v ×4]
     if (++faces % 4096 === 0) count(faces);
     const t = q[off] * 4;
@@ -255,7 +255,7 @@ function chunk(o, vis, light, at, size, count) {
       du = rects[t + 2] - u0,
       dv = rects[t + 3] - v0;
     const base = G.verts;
-    if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, i, e, p);
+    if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p);
     for (let k = 0; k < 4; k++) {
       const j = off + 5 + k * 5;
       G.pos.push(x - ax + q[j]);
@@ -291,14 +291,14 @@ function chunk(o, vis, light, at, size, count) {
     return !!ne && (ne.opaque || (np === p && e.selfCull));
   };
 
-  const quadsOf = (q, i, x, y, z, e, p, gi, tintS) => {
+  const quadsOf = (q, x, y, z, e, p, gi, tintS) => {
     for (let off = 0; off < q.length; off += 25) {
       const cull = q[off + 1];
       if (cull >= 0 && occludes(cull, x, y, z, e, p, gi)) continue;
       const G = gi === 2 ? groups[2] : q[off + 3] === 2 ? groups[1] : groups[0];
       (iris ? irisColor : shadeColor)(q[off + 2], q[off + 4], tintS, col);
       if (e.t && o.terrain === 'faded') fade(col);
-      emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, i, e, p);
+      emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, e, p);
     }
   };
 
@@ -315,9 +315,9 @@ function chunk(o, vis, light, at, size, count) {
             const e = pal[p];
             const i = (y * sz + z) * sx + x;
             const tintS = STATUS_TINT[st ? st[i] : 0];
-            quadsOf(e.q, i, x, y, z, e, p, gi, tintS);
+            quadsOf(e.q, x, y, z, e, p, gi, tintS);
             // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
-            if (V.extra?.has(i)) quadsOf(V.extra.get(i), i, x, y, z, e, p, gi, tintS);
+            if (V.extra?.has(i)) quadsOf(V.extra.get(i), x, y, z, e, p, gi, tintS);
             const f = e.f;
             if (!f) continue;
             const ka = y + 1 < sy ? slotAt(x, y + 1, z) : -1;
@@ -336,11 +336,11 @@ function chunk(o, vis, light, at, size, count) {
               const G = gi === 2 ? groups[2] : f.l === 2 ? groups[1] : groups[0];
               (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
               if (e.t && o.terrain === 'faded') fade(col);
-              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e, p);
+              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
               // and its back, as the game draws fluid faces from inside the fluid too
               for (let c = 0; c < 5; c++)
                 [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
-              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e, p);
+              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
             }
           }
     },
@@ -358,7 +358,7 @@ function chunk(o, vis, light, at, size, count) {
     }),
   };
 
-  function irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, _i, e, p) {
+  function irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p) {
     const P = (k, c) => q[off + 5 + k * 5 + c];
     // Normal from the first triangle; tangent along +u.
     const e1 = [P(1, 0) - P(0, 0), P(1, 1) - P(0, 1), P(1, 2) - P(0, 2)],

@@ -60,8 +60,8 @@ export function set(b, x, y, z, p) {
   b.data[(s << 12) | ((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] = p;
 }
 
-/** The box as sent between threads: its data cut to the sections in use. */
-export const packed = (b) => ({ size: b.size, at: b.at, data: b.data.subarray(0, b.used * 4096), used: b.used });
+/** The box as sent between threads: a copy of its data cut to the sections in use, so the spare room isn't sent. */
+export const packed = (b) => ({ size: b.size, at: b.at, data: b.data.slice(0, b.used * 4096), used: b.used });
 
 /** Sections from a whole box of blocks, as the mod sends them. */
 export function fromDense(size, blocks) {
