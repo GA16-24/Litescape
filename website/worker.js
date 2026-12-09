@@ -1,7 +1,6 @@
-// The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures the way
-// web-dev/serve.mjs does it.
-// The fixtures' block shapes aren't the game test's, which are the game's own: they're from tableFor in shapes/index.js.
-// DEMO_LOOK in wrangler.jsonc picks the demo's textures: Minecraft's, which build.mjs puts in public/demo/game/, or the open look.
+// The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures as serve.mjs
+// does, but with block shapes from tableFor in shapes/index.js, not the game's. DEMO_LOOK in wrangler.jsonc picks the
+// textures: Minecraft's, which build.mjs puts in public/demo/game/, or the open look.
 // Stateless: progress loops on the clock, and edits made in the demo (access, notes, substitutes, shares) aren't kept.
 import { count } from './count.js';
 import state from './fixtures/state.json';
