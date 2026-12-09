@@ -198,6 +198,26 @@ test('reads and merges regions, including packed entries that span longs and neg
   assert.equal(stateKey(s.palette[0]), 'minecraft:air');
 });
 
+test("where regions overlap, a later region's blocks win and its air leaves the earlier blocks alone", () => {
+  // Region a fills 20×1×1 with stone, across two sections; b lies over x 15 to 18 with air, dirt, air, dirt.
+  const a = { Position: { x: 0, y: 0, z: 0 }, Size: { x: 20, y: 1, z: 1 } };
+  const b = { Position: { x: 15, y: 0, z: 0 }, Size: { x: 4, y: 1, z: 1 } };
+  const s = readLitematic(
+    nbt({
+      Regions: {
+        a: { ...a, BlockStatePalette: [{ Name: 'minecraft:stone' }], BlockStates: pack(Array(20).fill(0), 2) },
+        b: {
+          ...b,
+          BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:dirt' }],
+          BlockStates: pack([0, 1, 0, 1], 2),
+        },
+      },
+    }),
+  );
+  const names = [...toDense(s.blocks)].map((i) => stateKey(s.palette[i]).replace('minecraft:', ''));
+  assert.deepEqual(names.slice(14), ['stone', 'stone', 'dirt', 'stone', 'dirt', 'stone']);
+});
+
 test('rejects files that are not schematics', () => {
   assert.throws(() => readLitematic(nbt({ Data: {} })), { message: DAMAGED });
   assert.throws(() => readLitematic(nbt({ Regions: {} })), { message: DAMAGED });
