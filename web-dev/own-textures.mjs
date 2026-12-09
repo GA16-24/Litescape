@@ -14,6 +14,7 @@ const view = JSON.parse(readFileSync(new URL('../website/fixtures/view-selection
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const GREY = png(16, 16, [128, 128, 128]);
 const PINK = png(32, 32, [255, 0, 200], [255, 255, 255]); // twice the size the view was recorded with
+const NAMED = '<meta name="litescape-textures" content="Minecraft 26.3">'; // a page whose host says where its textures come from
 const at = (id) => `assets/minecraft/textures/block/${id}.png`;
 const JAR = {
   name: '26.3.jar',
@@ -37,6 +38,8 @@ const server = createServer((req, res) => {
     if (pathname === '/api/view') return json({ ...view, type: 'file', id: 'a' });
     if (pathname.startsWith('/tex/') && pathname.endsWith('.png')) return send('image/png', GREY);
     try {
+      if (pathname === '/named.html')
+        return send('text/html', readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', `$&${NAMED}`));
       const file = pathname === '/' ? 'index.html' : pathname.slice(1);
       send(types[extname(file)], readFileSync(new URL(file, WEB)));
     } catch {
@@ -93,6 +96,12 @@ async function check(name, browserType, executablePath) {
         (await page.locator('#gl').screenshot()).toString('base64'),
       );
 
+    await p.goto(`${ORIGIN}/named.html`);
+    await loaded();
+    expect(
+      (await note()) === 'Textures from Minecraft 26.3Use my Minecraft textures',
+      `a page that names its textures says ${await note()}`,
+    );
     await p.goto(`${ORIGIN}/`);
     await loaded();
     expect((await note()).startsWith("Litescape's own look"), `the open look says ${await note()}`);
@@ -195,6 +204,10 @@ async function check(name, browserType, executablePath) {
       await q.click('#look-dialog [type=submit]');
       const change = await q.evaluate(() => getComputedStyle(document.getElementById('set-look')).display);
       expect(change === 'none', 'a phone can change its textures in Settings');
+      await q.goto(`${ORIGIN}/named.html`);
+      await q.waitForSelector('#look-note:not([hidden])');
+      const named = await q.textContent('#look-note');
+      expect(named === 'Textures from Minecraft 26.3', `a phone on a page that names its textures sees ${named}`);
     } else expect(name === 'firefox', "the phone's page doesn't know it's on a phone"); // Firefox can't pretend to be one
 
     expect(!sent.length, `sent: ${sent.join(', ')}`);
