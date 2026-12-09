@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { viewOf as fileView, originOf } from '../src/client/resources/web/fileview.js';
 import { SCHEMATIC } from '../src/client/resources/web/schematic.js';
+import { toDense } from '../src/client/resources/web/sections.js';
 import { t } from './i18n.js';
 import { stateKey } from './litematic.js';
 
@@ -131,11 +132,18 @@ export function replacements(s, table, list) {
   return states.size ? states : null;
 }
 
-/** The viewer's /api/view answer for a schematic. */
-export function viewOf(s, table, id) {
+/**
+ * The viewer's /api/view answer for a schematic read when the file was last `modified`. Its blocks come as bytes from
+ * `sections` (sectionsBody), whose address names that version: a big build's base64 is too long for a string.
+ */
+export function viewOf(s, table, id, modified) {
   const { blocks, ...view } = fileView(s, table, id);
-  return { ...view, blocks: Buffer.from(blocks.buffer, blocks.byteOffset, blocks.byteLength).toString('base64') };
+  return { ...view, sections: `api/view/sections?id=${encodeURIComponent(id)}&modified=${modified}` };
 }
+
+const bytes = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+/** A schematic's blocks for /api/view/sections, as fromBytes in sections.js reads them. */
+export const sectionsBody = (s) => Buffer.concat([bytes(s.blocks.at), bytes(s.blocks.data)]);
 
 const DIMENSIONS = ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'];
 const xyz = (s) => {
@@ -159,7 +167,7 @@ export function jobOf(s, id, q) {
     size: s.size,
     palette: s.palette,
     dataVersion: s.dataVersion,
-    blocks: Buffer.from(s.blocks.buffer, s.blocks.byteOffset, s.blocks.byteLength).toString('base64'),
+    blocks: bytes(toDense(s.blocks)).toString('base64'),
     afk: q.get('afk') ? xyz(q.get('afk')) : null,
     flips: (q.get('flip') || '').split(';').filter(Boolean).map(xyz),
     // "x,y,z,minecraft:item;…": containers the test keeps full

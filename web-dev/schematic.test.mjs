@@ -14,6 +14,7 @@ import {
   TOO_MANY_KINDS,
   unpack,
 } from '../src/client/resources/web/schematic.js';
+import { toDense } from '../src/client/resources/web/sections.js';
 
 const MESSAGES = [DAMAGED, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
 const LIMIT = 16_777_216;
@@ -119,7 +120,7 @@ test('nesting deeper than the game allows', () => {
 
 test('more blocks, or more kinds of block, than the viewer draws', () => {
   const all = (x, y, z) => file(sizeTag(x, y, z), palette('minecraft:stone'), blocks());
-  assert.equal(read(all(256, 256, 256)).blocks.length, LIMIT);
+  assert.deepEqual(read(all(256, 256, 256)).size, [256, 256, 256]);
   assert.equal(read(all(256, 256, 257)), TOO_MANY_BLOCKS);
   assert.equal(read(all(2 ** 31 - 1, 2 ** 31 - 1, 2 ** 31 - 1)), TOO_MANY_BLOCKS);
   assert.equal(read(all(0, 5, 5)), DAMAGED);
@@ -265,9 +266,10 @@ test('randomly damaged files are read or refused, and never anything else', () =
       continue;
     }
     const [x, y, z] = s.size;
-    assert.equal(s.blocks.length, x * y * z);
-    assert.ok(s.blocks.length <= LIMIT && s.palette.length <= 32_768);
-    assert.ok(s.blocks.every((i) => i < s.palette.length));
+    const blocks = toDense(s.blocks);
+    assert.equal(blocks.length, x * y * z);
+    assert.ok(blocks.length <= LIMIT && s.palette.length <= 32_768);
+    assert.ok(blocks.every((i) => i < s.palette.length));
     const v = viewOf(s, table, 'x');
     assert.equal(v.palette.length, s.palette.length);
     JSON.stringify({ ...v, blocks: 0 }); // the app sends it as JSON, which a BigInt would break

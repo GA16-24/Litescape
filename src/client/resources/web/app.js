@@ -17,7 +17,7 @@ import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
-import { blockAt, blockXYZ, counts, eachBlock, fromDense, slot } from './sections.js';
+import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot } from './sections.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
@@ -456,6 +456,16 @@ async function buildAtlas(tex) {
   return { canvas: c, rects, whole };
 }
 
+/** A downloaded view's blocks in sections, however they came: read on this page, as bytes from the desktop app, or
+ * one per position in base64 from the mod and an exported page. */
+async function sectionsOf(d) {
+  if (d.blocks?.at instanceof Int32Array) return d.blocks;
+  if (!d.sections) return fromDense(d.size, new Uint16Array(b64(d.blocks).buffer));
+  const r = await fetch(d.sections);
+  if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
+  return fromBytes(d.size, await r.arrayBuffer());
+}
+
 function b64(s) {
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
@@ -824,8 +834,10 @@ async function open(desc, { force = false, replace = false } = {}) {
   try {
     const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
     if (S.loadingKey !== token) return;
-    data.sec = fromDense(data.size, FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer));
+    data.sec = await sectionsOf(data);
+    if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
+    delete data.sections;
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
   } catch (err) {
@@ -5735,7 +5747,12 @@ async function buildExport() {
   EXP.error = '';
   renderExport();
   try {
-    EXP.raw ||= await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
+    if (!EXP.raw) {
+      const raw = await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
+      raw.blocks = await sectionsOf(raw);
+      delete raw.sections;
+      EXP.raw = raw;
+    }
     const view = { ...EXP.raw };
     if (EXP.swaps.length) await withSwaps(view, EXP.swaps);
     const page = await exportFromViewer(view, {

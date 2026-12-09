@@ -18,6 +18,7 @@ import {
   replacements,
   SCHEMATIC,
   schematicFiles,
+  sectionsBody,
   unlessLost,
   viewOf,
 } from './farm.js';
@@ -149,6 +150,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     () => farmWin !== null && !farmWin.isDestroyed() && farmRunning(farmStatus(), server, run?.sentTo),
   );
 
+  // The file read last, so opening one (checked, then its view, then its blocks) reads it once. Let go once its blocks
+  // are sent: a big build's take hundreds of MB.
+  let held = null;
+  function readOnce(p) {
+    const modified = fs.statSync(p).mtimeMs;
+    if (held?.path !== p || held.modified !== modified) held = { path: p, modified, s: readSchematic(p) };
+    return held.s;
+  }
+
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
@@ -241,11 +251,24 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const s = readSchematic(file.path);
+        const s = readOnce(file.path);
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
-        return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified, palettes });
+        const v = viewOf(s, t, file.id, held.modified);
+        return json({ ...v, name: s.name || file.name, modified: file.modified, palettes });
+      }
+      case '/api/view/sections': {
+        const file = files().find((f) => f.id === q.get('id'));
+        if (!file) return json({ error: 'That schematic file is gone' }, 404);
+        const s = readOnce(file.path);
+        if (String(held.modified) !== q.get('modified'))
+          return json({ error: 'This file changed since you opened it' }, 409);
+        const body = sectionsBody(s);
+        held = null;
+        return new Response(body, {
+          headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
+        });
       }
       case '/api/blocks':
       case '/api/block': {
@@ -378,7 +401,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           throw new Error(
             t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'),
           );
-        readSchematic(p);
+        readOnce(p);
         ok.push(p);
       } catch (e) {
         failed.push([p, reason(e)]);
