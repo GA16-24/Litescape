@@ -37,7 +37,7 @@ jobs:
           node-version: 24
       - name: Build the demo and the page for schematic files
         run: node website/build.mjs
-      - name: None of Minecraft 1.21.1's and 26.3's own files are in it
+      - name: None of Minecraft 1.21.1's and 26.3's own files are in it, outside the demo's textures
         env:
           JARS: 30c73b1c5da787909b2f73340419fdf13b9def88 e877b6a07acd633fb3bb475002175cec036e7b87
         run: |

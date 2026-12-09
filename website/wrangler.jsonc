@@ -3,6 +3,11 @@
   "name": "litescapemc",
   "compatibility_date": "2026-11-23",
   "pages_build_output_dir": "./public",
+  "vars": {
+    // What the demo at /demo/ draws with: "minecraft" for the game's own textures and player skins, which build.mjs
+    // takes from Mojang's client jar (none are in this repo), or "open" for Litescape's own look. One deploy switches it.
+    "DEMO_LOOK": "minecraft"
+  },
   // The two totals from /links: CREATE TABLE counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL)
   "d1_databases": [
     {

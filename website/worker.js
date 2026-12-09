@@ -1,6 +1,7 @@
 // The /demo/ viewer's API on Cloudflare Pages (public/_worker.js), answered from the game test's fixtures the way
 // web-dev/serve.mjs does it.
 // The fixtures' block shapes aren't the game test's, which are the game's own: they're from tableFor in shapes/index.js.
+// DEMO_LOOK in wrangler.jsonc picks the demo's textures: Minecraft's, which build.mjs puts in public/demo/game/, or the open look.
 // Stateless: progress loops on the clock, and edits made in the demo (access, notes, substitutes, shares) aren't kept.
 import { count } from './count.js';
 import state from './fixtures/state.json';
@@ -42,7 +43,7 @@ function status(s, perStep = PER_STEP) {
 }
 
 // Two more players help as progress advances, plus someone else's share and a pending share request.
-function demoState() {
+function demoState(env) {
   const now = Date.now();
   // Alice and bob place the blocks the progress loop marks placed, two to one.
   const placed = Math.min(step() * PER_STEP, MISSING);
@@ -92,7 +93,7 @@ function demoState() {
   const s0 = state.shared[0];
   return {
     ...state,
-    look: 'open', // no game files on the site
+    ...(env.DEMO_LOOK === 'open' && { look: 'open' }),
     singleplayer: false,
     shared: [
       ...shared,
@@ -148,6 +149,12 @@ const json = (body, code = 200) =>
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/demo/tex/')) {
+      if (url.pathname.endsWith('.png')) return env.ASSETS.fetch(req); // the open look's, which the viewer names as files
+      // Without the extension, as the mod's own server answers it: the game's texture, or else the open look's.
+      const game = await env.ASSETS.fetch(new URL(`/demo/game${url.pathname.slice('/demo'.length)}.png`, url));
+      return game.ok ? game : env.ASSETS.fetch(new URL(`${url.pathname}.png`, url));
+    }
     if (url.pathname.startsWith('/api/links/')) return count(req, env);
     if (!url.pathname.startsWith('/demo/api/')) return env.ASSETS.fetch(req);
     const path = url.pathname.slice('/demo/api/'.length);
@@ -155,7 +162,7 @@ export default {
       return json({ error: 'Shader packs need Minecraft running. Install the mod to try them.' }, 503);
     switch (path) {
       case 'state':
-        return json(demoState());
+        return json(demoState(env));
       case 'view': {
         const v = url.searchParams.get('id') === SORTER ? viewSorter : views[url.searchParams.get('type')];
         // Of the remembered server's schematics, only the lighthouse was opened there before.
@@ -167,6 +174,11 @@ export default {
         if (url.searchParams.get('id') === SORTER) return json(status(statusSorter, 1 / 3));
         const s = statuses[url.searchParams.get('type')];
         return s ? json(status(s)) : json({ error: 'Unknown type' }, 404);
+      }
+      case 'skin': {
+        const id = url.searchParams.get('uuid') || '';
+        if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: 'Bad player id' }, 400);
+        return env.ASSETS.fetch(new URL(`/demo/game/skins/${id}.png`, url));
       }
       case 'portals':
         return json({ portals: [] }); // the demo cottage has no Nether half to link portals to
