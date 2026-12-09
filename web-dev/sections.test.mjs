@@ -10,7 +10,6 @@ import {
   sections,
   set,
   slot,
-  toDense,
 } from '../src/client/resources/web/sections.js';
 
 /** A box of `size` with a block at about one position in `every`, palette indices 1 to 5. */
@@ -24,8 +23,7 @@ test('a box that is no multiple of 16 reads back block for block', () => {
   const size = [37, 20, 18];
   const dense = box(size, 7);
   const b = fromDense(size, dense);
-  assert.deepEqual(toDense(b), dense);
-  for (let i = 0; i < dense.length; i += 3) assert.equal(blockAt(b, i), dense[i]);
+  for (let i = 0; i < dense.length; i++) assert.equal(blockAt(b, i), dense[i]);
   assert.equal(blockXYZ(b, 36, 19, 17), dense.at(-1));
 });
 
@@ -47,18 +45,13 @@ test('sections of air take no room, and eachBlock visits every block once with i
   assert.equal(slot(b, 64 * 64 * 32), -1); // a position in a section of air
 });
 
-test('set asks before taking a new section, and air in an air section takes none', () => {
+test('set takes a section only for a block that is not air', () => {
   const b = sections([32, 16, 16]);
-  const asked = [];
-  set(b, 0, 0, 0, 0, (n) => asked.push(n));
+  set(b, 0, 0, 0, 0);
   assert.equal(b.used, 0);
-  set(b, 20, 0, 0, 4, (n) => asked.push(n));
-  set(b, 21, 0, 0, 4, (n) => asked.push(n));
-  assert.deepEqual(asked, [1]);
-  assert.throws(() =>
-    set(b, 0, 0, 0, 1, () => {
-      throw new Error('too big');
-    }),
-  );
+  set(b, 20, 0, 0, 4);
+  set(b, 21, 0, 0, 4);
+  assert.equal(b.used, 1);
   assert.equal(blockXYZ(b, 20, 0, 0), 4);
+  assert.equal(blockXYZ(b, 0, 0, 0), 0);
 });

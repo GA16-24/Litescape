@@ -12,7 +12,7 @@ export function sections(size) {
 }
 
 /** The section number of the block at x, y, z. */
-export const sectionOf = (b, x, y, z) => {
+const sectionOf = (b, x, y, z) => {
   const [cx, , cz] = grid(b.size);
   return ((y >> 4) * cz + (z >> 4)) * cx + (x >> 4);
 };
@@ -44,16 +44,12 @@ export const blockXYZ = (b, x, y, z) => {
   return k < 0 ? 0 : b.data[k];
 };
 
-/**
- * Puts block p at x, y, z, making room for its section if it was all air. `room(sections)` is asked before the box
- * holds more sections and throws when that's more than the device can take. Setting air in an air section adds none.
- */
-export function set(b, x, y, z, p, room = () => {}) {
+/** Puts block p at x, y, z, making room for its section if it was all air. Air in an air section adds none. */
+export function set(b, x, y, z, p) {
   const c = sectionOf(b, x, y, z);
   let s = b.at[c];
   if (s < 0) {
     if (!p) return;
-    room(b.used + 1);
     if (b.used * 4096 === b.data.length) {
       const more = new Uint16Array(Math.max(4096 * 8, b.data.length * 2));
       more.set(b.data);
@@ -74,16 +70,6 @@ export function fromDense(size, blocks) {
   for (let y = 0, i = 0; y < sy; y++)
     for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++, i++) if (blocks[i]) set(b, x, y, z, blocks[i]);
   return packed(b);
-}
-
-/** The whole box of blocks, for what needs one (an exported page, the farm test's server). */
-export function toDense(b) {
-  const [sx, sy, sz] = b.size;
-  const out = new Uint16Array(sx * sy * sz);
-  eachBlock(b, (i, p) => {
-    out[i] = p;
-  });
-  return out;
 }
 
 /**

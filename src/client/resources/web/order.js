@@ -80,8 +80,9 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
   };
   const placed = new Uint8Array(data.length); // 1 placed or terrain, 2 queued
   const stage = new Uint16Array(data.length).fill(0xffff);
-  // Keys sort lower first; each holds its cell's index, key % n.
-  const keys = [];
+  // Keys sort lower first; each holds its cell's index, key % n. A typed array: a plain one stops at 2^27 entries.
+  const keys = new Float64Array(data.length);
+  let nk = 0;
   for (let gy = 0, c = 0; gy < sy; gy += 16)
     for (let gz = 0; gz < sz; gz += 16)
       for (let gx = 0; gx < sx; gx += 16, c++) {
@@ -93,11 +94,10 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
               const p = data[k];
               if (palette[p]?.t && solid[p]) placed[k] = 1; // captured surroundings are already there to build against
               const r = rules[p];
-              if (!r.skip) keys.push((r.phase * sy + y) * n + (y * sz + z) * sx + x);
+              if (!r.skip) keys[nk++] = (r.phase * sy + y) * n + (y * sz + z) * sx + x;
             }
       }
-  const cells = Float64Array.from(keys).sort();
-  keys.length = 0;
+  const cells = keys.subarray(0, nk).sort();
   const cellAt = (k) => cells[k] % n;
   /** The cell the block at i hangs on, or -1. */
   const hostOf = (i, x, y, z) => {
