@@ -54,49 +54,80 @@ export function rule(e) {
   return { phase: NEEDS_WATER.test(n) ? 3 : ACTIVATE.test(n) ? 1 : 0, host: host || null, gravity };
 }
 
-/** Orders the blocks of a volume indexed (y * sz + z) * sx + x, grouped in stages. Returns
+/** Orders the blocks of a volume in sections (sections.js), indexed (y * sz + z) * sx + x. Returns
  * {order: cell indices in build order, flags: per entry of order, starts: where each stage begins in order, plus its end,
- *  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per cell, -1 when not placed by hand}. */
+ *  values: per stage (phase * sy + y) * 2 + 1 when its blocks hang on others, rank: stage per slot of the sections,
+ *  0xffff when not placed by hand}. Only the blocks get arrays, so a big box of air costs nothing. */
 export function buildOrder({ sx, sy, sz, blocks, palette }) {
   const n = sx * sy * sz;
+  const { at: sec, data } = blocks;
+  const cx = (sx + 15) >> 4,
+    cz = (sz + 15) >> 4;
   const rules = palette.map(rule);
   const solidAt = (e) => e && !e.air && !/^(minecraft:)?(water|lava|bubble_column)$/.test(e.n);
-  const rank = new Int32Array(n).fill(-1);
-  const key = new Float64Array(n); // lower goes first
-  const placed = new Uint8Array(n); // 1 placed or terrain, 2 queued
-  const host = new Int32Array(n).fill(-1);
-  const cells = [];
-  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? -1 : (y * sz + z) * sx + x);
+  const solid = palette.map(solidAt);
+  /** The slot of the block at x, y, z, or -1 outside the box or in a section of air. */
+  const slotAt = (x, y, z) => {
+    if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
+    const s = sec[((y >> 4) * cz + (z >> 4)) * cx + (x >> 4)];
+    return s < 0 ? -1 : (s << 12) | ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+  };
+  const xyz = (i) => {
+    const x = i % sx;
+    const r = (i - x) / sx;
+    const z = r % sz;
+    return [x, (r - z) / sz, z];
+  };
+  const placed = new Uint8Array(data.length); // 1 placed or terrain, 2 queued
+  const stage = new Uint16Array(data.length).fill(0xffff);
+  // Keys sort lower first; each holds its cell's index, key % n.
+  const keys = [];
+  for (let gy = 0, c = 0; gy < sy; gy += 16)
+    for (let gz = 0; gz < sz; gz += 16)
+      for (let gx = 0; gx < sx; gx += 16, c++) {
+        const s = sec[c];
+        if (s < 0) continue;
+        for (let y = gy; y < Math.min(gy + 16, sy); y++)
+          for (let z = gz; z < Math.min(gz + 16, sz); z++)
+            for (let x = gx, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < Math.min(gx + 16, sx); x++, k++) {
+              const p = data[k];
+              if (palette[p]?.t && solid[p]) placed[k] = 1; // captured surroundings are already there to build against
+              const r = rules[p];
+              if (!r.skip) keys.push((r.phase * sy + y) * n + (y * sz + z) * sx + x);
+            }
+      }
+  const cells = Float64Array.from(keys).sort();
+  keys.length = 0;
+  const cellAt = (k) => cells[k] % n;
+  /** The cell the block at i hangs on, or -1. */
+  const hostOf = (i, x, y, z) => {
+    const h = rules[data[slotAt(x, y, z)]].host;
+    if (!h) return -1;
+    const j = slotAt(x + h[0], y + h[1], z + h[2]);
+    return j >= 0 && solid[data[j]] ? i + h[0] + (h[1] * sz + h[2]) * sx : -1;
+  };
+  const placedAt = (i) => {
+    const [x, y, z] = xyz(i);
+    return placed[slotAt(x, y, z)];
+  };
+  const keyOf = (i) => {
+    const [x, y, z] = xyz(i);
+    return (rules[data[slotAt(x, y, z)]].phase * sy + y) * n + i;
+  };
 
-  for (let i = 0; i < n; i++) {
-    const e = palette[blocks[i]];
-    if (e?.t && solidAt(e)) placed[i] = 1; // captured surroundings are already there to build against
-    const r = rules[blocks[i]];
-    if (r.skip) continue;
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / (sx * sz)) | 0;
-    key[i] = (r.phase * sy + y) * n + i;
-    if (r.host) {
-      const h = at(x + r.host[0], y + r.host[1], z + r.host[2]);
-      if (h >= 0 && solidAt(palette[blocks[h]])) host[i] = h;
-    }
-    cells.push(i);
-  }
-  cells.sort((a, b) => key[a] - key[b]);
-
-  // Min-heap of placeable cells by key.
+  // Min-heap of placeable cells' keys.
   const heap = [];
-  const push = (i) => {
-    placed[i] = 2;
-    let c = heap.push(i) - 1;
+  const push = (i, k) => {
+    placed[k] = 2;
+    const key = keyOf(i);
+    let c = heap.push(key) - 1;
     while (c > 0) {
       const p = (c - 1) >> 1;
-      if (key[heap[p]] <= key[i]) break;
+      if (heap[p] <= key) break;
       heap[c] = heap[p];
       c = p;
     }
-    heap[c] = i;
+    heap[c] = key;
   };
   const pop = () => {
     const top = heap[0],
@@ -106,39 +137,43 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
       for (;;) {
         let m = 2 * c + 1;
         if (m >= heap.length) break;
-        if (m + 1 < heap.length && key[heap[m + 1]] < key[heap[m]]) m++;
-        if (key[heap[m]] >= key[last]) break;
+        if (m + 1 < heap.length && heap[m + 1] < heap[m]) m++;
+        if (heap[m] >= last) break;
         heap[c] = heap[m];
         c = m;
       }
       heap[c] = last;
     }
-    return top;
+    return top % n;
   };
   const DIRS = [BELOW, ABOVE, [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
-  const ready = (i) => {
-    if (host[i] >= 0) return placed[host[i]] === 1;
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / (sx * sz)) | 0;
+  const ready = (i, x, y, z) => {
+    const h = hostOf(i, x, y, z);
+    if (h >= 0) return placedAt(h) === 1;
     if (y === 0) return true; // the bottom layer sits on the ground
     for (const d of DIRS) {
-      const j = at(x + d[0], y + d[1], z + d[2]);
-      if (j >= 0 && placed[j] === 1 && solidAt(palette[blocks[j]])) return true;
+      const j = slotAt(x + d[0], y + d[1], z + d[2]);
+      if (j >= 0 && placed[j] === 1 && solid[data[j]]) return true;
     }
     return false;
   };
-  const phase = (i) => rules[blocks[i]].phase;
+  const phaseAt = (i) => {
+    const [x, y, z] = xyz(i);
+    return rules[data[slotAt(x, y, z)]].phase;
+  };
   const restsOnLater = (i) => {
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / (sx * sz)) | 0;
+    const [x, y, z] = xyz(i);
+    const ph = rules[data[slotAt(x, y, z)]].phase;
     return DIRS.some((d) => {
-      const j = at(x + d[0], y + d[1], z + d[2]);
-      return j >= 0 && placed[j] !== 1 && !rules[blocks[j]].skip && phase(j) > phase(i) && solidAt(palette[blocks[j]]);
+      const j = slotAt(x + d[0], y + d[1], z + d[2]);
+      return j >= 0 && placed[j] !== 1 && !rules[data[j]].skip && rules[data[j]].phase > ph && solid[data[j]];
     });
   };
-  for (const i of cells) if (ready(i)) push(i);
+  for (let c = 0; c < cells.length; c++) {
+    const i = cellAt(c);
+    const [x, y, z] = xyz(i);
+    if (ready(i, x, y, z)) push(i, slotAt(x, y, z));
+  }
 
   const order = new Int32Array(cells.length);
   const flags = new Uint8Array(cells.length);
@@ -147,60 +182,67 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
   while (s < cells.length) {
     let i,
       f = 0;
-    while (next < cells.length && placed[cells[next]]) next++;
-    const c = cells[next]; // the lowest block not placed or queued yet: it has nothing to be placed against
+    while (next < cells.length && placedAt(cellAt(next))) next++;
+    const c = next < cells.length ? cellAt(next) : undefined; // the lowest block not placed or queued yet: it has nothing to be placed against
     // Wait for a later part only if c might rest on it; otherwise a floating block would wait behind redstone and water.
-    if (heap.length && (c === undefined || phase(c) >= phase(heap[0]) || restsOnLater(c))) i = pop();
+    if (heap.length && (c === undefined || phaseAt(c) >= phaseAt(heap[0] % n) || restsOnLater(c))) i = pop();
     else {
       i = c;
       // What it hangs on comes first; the guard stops at blocks that hang on each other.
-      for (let k = 0; k < 8 && host[i] >= 0 && !placed[host[i]]; k++) i = host[i];
+      for (let k = 0; k < 8; k++) {
+        const h = hostOf(i, ...xyz(i));
+        if (h < 0 || placedAt(h)) break;
+        i = h;
+      }
       f |= FLOATING;
     }
-    const r = rules[blocks[i]];
+    const [x, y, z] = xyz(i);
+    const k = slotAt(x, y, z);
+    const r = rules[data[k]];
     if (r.phase === 1) f |= ACTIVATES;
     if (r.phase === 2) f |= FLUID;
     if (r.phase === 4) f |= LAVA;
-    if (r.gravity && host[i] < 0 && i >= sx * sz) f |= FALLS;
-    placed[i] = 1;
-    rank[i] = s;
+    if (r.gravity && hostOf(i, x, y, z) < 0 && i >= sx * sz) f |= FALLS;
+    placed[k] = 1;
     order[s] = i;
     flags[s++] = f;
-    if (!solidAt(palette[blocks[i]])) continue; // nothing is placed against water or lava
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / (sx * sz)) | 0;
+    if (!solid[data[k]]) continue; // nothing is placed against water or lava
     for (const d of DIRS) {
-      const j = at(x + d[0], y + d[1], z + d[2]);
-      if (j >= 0 && rank[j] < 0 && !placed[j] && !rules[blocks[j]].skip && ready(j)) push(j);
+      const j = slotAt(x + d[0], y + d[1], z + d[2]);
+      if (
+        j >= 0 &&
+        !placed[j] &&
+        !rules[data[j]].skip &&
+        ready(i + d[0] + (d[1] * sz + d[2]) * sx, x + d[0], y + d[1], z + d[2])
+      )
+        push(i + d[0] + (d[1] * sz + d[2]) * sx, j);
     }
   }
 
   // Each block's stage: its own kind and height, but never before the stage of the block it hangs on,
   // or of the earliest neighbor it can be placed against.
   const len = order.length;
-  const stage = new Int32Array(n).fill(-1);
   const value = new Int32Array(len);
   for (let k = 0; k < len; k++) {
     const i = order[k];
-    const r = rules[blocks[i]];
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / (sx * sz)) | 0;
+    const [x, y, z] = xyz(i);
+    const r = rules[data[slotAt(x, y, z)]];
     let v = (r.phase * sy + y) * 2 + (r.host && !r.gravity ? 1 : 0);
-    if (host[i] >= 0) {
-      if (stage[host[i]] >= 0) v = Math.max(v, stage[host[i]] + 1);
+    const h = hostOf(i, x, y, z);
+    if (h >= 0) {
+      const hs = stage[slotAt(...xyz(h))];
+      if (hs !== 0xffff) v = Math.max(v, hs + 1);
     } else if (y > 0 && !(flags[k] & FLOATING)) {
       let m = Infinity;
       for (const d of DIRS) {
-        const j = at(x + d[0], y + d[1], z + d[2]);
-        if (j < 0 || !solidAt(palette[blocks[j]])) continue;
-        if (palette[blocks[j]].t) m = -1;
-        else if (stage[j] >= 0) m = Math.min(m, stage[j]);
+        const j = slotAt(x + d[0], y + d[1], z + d[2]);
+        if (j < 0 || !solid[data[j]]) continue;
+        if (palette[data[j]].t) m = -1;
+        else if (stage[j] !== 0xffff) m = Math.min(m, stage[j]);
       }
       if (m !== Infinity) v = Math.max(v, m);
     }
-    stage[i] = value[k] = v;
+    stage[slotAt(x, y, z)] = value[k] = v;
   }
   // Counting sort by stage, keeping the block order inside each stage.
   const at0 = new Int32Array(10 * sy + 4); // values reach (5 phases * sy) * 2
@@ -208,20 +250,23 @@ export function buildOrder({ sx, sy, sz, blocks, palette }) {
   for (let v = 1; v < at0.length; v++) at0[v] += at0[v - 1];
   const sorted = new Int32Array(len);
   const sflags = new Uint8Array(len);
+  const svalue = new Int32Array(len);
   for (let k = 0; k < len; k++) {
     const p = at0[value[k]]++;
     sorted[p] = order[k];
     sflags[p] = flags[k];
+    svalue[p] = value[k];
   }
+  const rank = stage.fill(0xffff); // reused: stages are known now
   const starts = [],
     values = [];
   for (let p = 0; p < len; p++) {
-    const v = stage[sorted[p]];
+    const v = svalue[p];
     if (v !== values[values.length - 1]) {
       starts.push(p);
       values.push(v);
     }
-    rank[sorted[p]] = values.length - 1;
+    rank[slotAt(...xyz(sorted[p]))] = values.length - 1;
   }
   starts.push(len);
   return { order: sorted, flags: sflags, starts: Int32Array.from(starts), values: Int32Array.from(values), rank };

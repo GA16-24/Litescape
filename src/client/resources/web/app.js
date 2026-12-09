@@ -17,6 +17,7 @@ import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
+import { blockAt, blockXYZ, counts, eachBlock, fromDense, slot } from './sections.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
@@ -230,7 +231,7 @@ controls.screenSpacePanning = true;
 const root = new THREE.Group();
 scene.add(root);
 const hlUniform = { value: -1 };
-const meshes = [];
+const chunkMeshes = new Map(); // mesher chunk -> its meshes, one per group that has faces
 let gridHelper = null,
   boxLines = null,
   atlasTex = null;
@@ -534,9 +535,21 @@ async function api(path, opts) {
 
 const worker = newWorker('mesher.js');
 let meshSeq = 0;
+let meshGen = 0; // the mesher's load: results for an earlier one are another view's
+let meshed = new Set(); // chunks sent since that load
+/** The positions in a view's box, air included. */
+const cells = (d) => d.size[0] * d.size[1] * d.size[2];
+function dropChunk(c) {
+  for (const m of chunkMeshes.get(c) || []) {
+    root.remove(m);
+    m.geometry.dispose();
+  }
+  chunkMeshes.delete(c);
+}
 worker.onmessage = (e) => {
-  if (e.data.seq !== meshSeq || !S.data) return; // a newer request or another view is on its way
-  if (e.data.failed) {
+  const m = e.data;
+  if (m.gen !== meshGen || !S.data) return;
+  if (m.failed) {
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -551,25 +564,32 @@ worker.onmessage = (e) => {
     });
     return setLayer('single');
   }
-  S.vis = e.data.vis;
-  syncPins(); // markers need to know which blocks show
-  meshes.forEach((m) => {
-    root.remove(m);
-    m.geometry.dispose();
-  });
-  meshes.length = 0;
-  spawnMarks.geometry.dispose();
-  spawnMarks.geometry = new THREE.BufferGeometry();
-  if (e.data.spawn) spawnMarks.geometry.setAttribute('position', new THREE.BufferAttribute(e.data.spawn, 3));
-  spawnMarks.visible = !!e.data.spawn;
-  if (S.spawn && S.spawnCount !== e.data.spawnTotal) {
-    S.spawnCount = e.data.spawnTotal;
-    renderInspector();
+  if (m.vis) {
+    if (m.seq !== meshSeq) return; // a newer request sends its own
+    S.vis = m.vis;
+    syncPins(); // markers need to know which blocks show
+    spawnMarks.geometry.dispose();
+    spawnMarks.geometry = new THREE.BufferGeometry();
+    if (m.spawn) spawnMarks.geometry.setAttribute('position', new THREE.BufferAttribute(m.spawn, 3));
+    spawnMarks.visible = !!m.spawn;
+    if (S.spawn && S.spawnCount !== m.spawnTotal) {
+      S.spawnCount = m.spawnTotal;
+      renderInspector();
+    }
+    return;
   }
-  SH.meshReady = e.data.iris;
-  if (e.data.iris) iris.setMesh(e.data.groups);
-  else
-    e.data.groups.forEach((g, i) => {
+  // Every chunk is applied, even from an older request: the mesher only sends again the ones that changed since.
+  for (const { c, at, groups } of m.chunks) {
+    dropChunk(c);
+    meshed.add(c);
+    SH.meshReady = m.iris;
+    if (m.iris) {
+      for (const k of [...chunkMeshes.keys()]) dropChunk(k);
+      iris.setMesh(groups);
+      continue;
+    }
+    const list = [];
+    groups.forEach((g, i) => {
       if (!g.idx.length) return;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
@@ -577,12 +597,18 @@ worker.onmessage = (e) => {
       geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, true));
       geo.setAttribute('pid', new THREE.BufferAttribute(g.pid, 1));
       geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
-      const m = new THREE.Mesh(geo, materials[i]);
-      m.renderOrder = i;
-      root.add(m);
-      meshes.push(m);
+      const mesh = new THREE.Mesh(geo, materials[i]);
+      mesh.position.fromArray(at);
+      mesh.renderOrder = i;
+      root.add(mesh);
+      list.push(mesh);
     });
+    if (list.length) chunkMeshes.set(c, list);
+  }
+  // Chunks the view no longer has, after a reload or a swap made it smaller.
+  if (m.done) for (const k of [...chunkMeshes.keys()]) if (!meshed.has(k)) dropChunk(k);
   needsRender = true;
+  if (m.seq !== meshSeq) return;
   syncShaderView();
   if (S.pendingFit) {
     S.pendingFit = false;
@@ -590,7 +616,7 @@ worker.onmessage = (e) => {
   }
   focusBlock();
   hideOverlayIfLoaded();
-  if (!meshQueued) meshesShown++;
+  if (m.done && !meshQueued) meshesShown++;
 };
 
 // 132 bytes a face, and the graphics card keeps its own copy: past this a web page risks being closed by the browser.
@@ -620,9 +646,11 @@ function remesh() {
         spawn: S.spawn,
         terrain: S.terrain,
         status: S.status,
+        statusVer: S.statusVer,
         iris: shaderWanted(),
         separateAo: !!iris?.separateAo,
         maxFaces: MAX_FACES,
+        eye: camera.position.toArray(),
       },
     });
     setGridY(y0);
@@ -711,7 +739,7 @@ function steps() {
     orderJobs.set(id, d);
     const [sx, sy, sz] = d.size;
     const palette = d.palette.map((e) => e && { n: e.n, p: e.p, air: e.air, t: e.t });
-    orderWorker.postMessage({ id, sx, sy, sz, blocks: d.blocks16, palette });
+    orderWorker.postMessage({ id, sx, sy, sz, blocks: d.sec, palette });
   }
   return d.build || null;
 }
@@ -795,7 +823,8 @@ async function open(desc, { force = false, replace = false } = {}) {
   try {
     const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
     if (S.loadingKey !== token) return;
-    data.blocks16 = FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer);
+    data.sec = data.sec ?? fromDense(data.size, FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer));
+    delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
   } catch (err) {
@@ -824,9 +853,7 @@ async function show(desc, data, token, changedView) {
     const original = data.palette;
     const changed = await withSwaps(data, swaps);
     if (S.loadingKey !== token) return;
-    const blocks16 = data.blocks16,
-      count = new Uint32Array(original.length);
-    for (let i = 0; i < blocks16.length; i++) count[blocks16[i]]++;
+    const count = counts(data.sec, original.length);
     changed.forEach((idx, k) => {
       swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
     });
@@ -892,7 +919,7 @@ function prepare(data, atlas, refit) {
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';
-  if (S.status && S.status.length !== data.blocks16.length) S.status = null;
+  if (S.status && S.status.length !== cells(data)) S.status = null;
   if (S.layerY > data.size[1] - 1 || refit) S.layerY = data.size[1] - 1;
 
   // Recorded entity looks draw from the atlas, so they go with it until remesh() places them again.
@@ -928,12 +955,14 @@ function prepare(data, atlas, refit) {
         q: new Float32Array((e.q || []).flat()),
       },
   );
+  meshed = new Set();
   worker.postMessage({
     type: 'load',
     sx: data.size[0],
     sy: data.size[1],
     sz: data.size[2],
-    blocks: data.blocks16,
+    gen: ++meshGen,
+    blocks: data.sec,
     pal,
     rects: atlas.rects,
     spawnRule: data.spawnRule,
@@ -1070,14 +1099,13 @@ function fit() {
     hi = [-1, -1, -1];
   if (S.vis) {
     const tf = S.data.terrainFrom ?? Infinity; // frame the build, not the land captured around it
-    for (let i = 0; i < S.vis.length; i++) {
-      if (!S.vis[i] || S.data.blocks16[i] >= tf) continue;
-      const p = [i % sx, (i / (sx * sz)) | 0, ((i / sx) | 0) % sz];
-      for (let k = 0; k < 3; k++) {
-        if (p[k] < lo[k]) lo[k] = p[k];
-        if (p[k] > hi[k]) hi[k] = p[k];
+    eachBlock(S.data.sec, (_i, b, k, ...p) => {
+      if (!S.vis[k] || b >= tf) return;
+      for (let a = 0; a < 3; a++) {
+        if (p[a] < lo[a]) lo[a] = p[a];
+        if (p[a] > hi[a]) hi[a] = p[a];
       }
-    }
+    });
   }
   if (hi[0] < 0) {
     const [y0, y1] = layerRange();
@@ -1158,7 +1186,7 @@ function walkIndex() {
   const [x, y, z] = w.map((v, a) => v - d.origin[a]);
   if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
   const i = (y * sz + z) * sx + x;
-  const e = d.palette[d.blocks16[i]];
+  const e = d.palette[blockAt(d.sec, i)];
   return e && !e.air && !e.t ? i : -1; // a reload can move the build off the block
 }
 
@@ -1177,7 +1205,7 @@ function walk(dir) {
   const [x, y, z] = cell(i);
   S.walk = [d.origin[0] + x, d.origin[1] + y, d.origin[2] + z];
   // A problem behind the layer slice, a later Order stage or another isolated material still gets shown.
-  if (S.iso >= 0 && d.palette[d.blocks16[i]].mid !== S.iso) {
+  if (S.iso >= 0 && d.palette[blockAt(d.sec, i)].mid !== S.iso) {
     S.iso = -1;
     remesh();
   }
@@ -1250,7 +1278,7 @@ const propsText = (e) =>
 /** What the walk is on as one sentence, for screen readers. */
 function walkSay(i) {
   const list = walkList();
-  const e = S.data.palette[S.data.blocks16[i]];
+  const e = S.data.palette[blockAt(S.data.sec, i)];
   return [
     t('Problem {n} of {total}', { n: seek(list, i) + 1, total: list.length }),
     STATUS[S.status[i]].label,
@@ -1278,7 +1306,7 @@ function walkHtml() {
   let card = '';
   if (i >= 0) {
     const d = S.data,
-      e = d.palette[d.blocks16[i]],
+      e = d.palette[blockAt(d.sec, i)],
       st = S.status[i];
     const props = propsText(e);
     const placed = placedAt(i),
@@ -1636,6 +1664,7 @@ async function pollStatus(now) {
         const was = walkIndex();
         const wasSt = was >= 0 ? S.status?.[was] : 0;
         S.status = withSurroundings(b64(r.status));
+        S.statusVer = (S.statusVer || 0) + 1; // the mesher draws every chunk again
         countMaterials();
         remesh();
         walkFollow(wasSt);
@@ -1713,7 +1742,7 @@ function withSurroundings(st) {
   if (!d.inner) return st;
   const [dx, dy, dz, ix, iy, iz] = d.inner;
   const [sx, , sz] = d.size;
-  const out = new Uint8Array(d.blocks16.length);
+  const out = new Uint8Array(cells(d));
   for (let y = 0, i = 0; y < iy; y++)
     for (let z = 0; z < iz; z++, i += ix) out.set(st.subarray(i, i + ix), ((y + dy) * sz + z + dz) * sx + dx);
   return out;
@@ -1726,13 +1755,17 @@ function countMaterials() {
     m.total = 0;
     m.ok = 0;
   }
-  const blocks = d.blocks16,
-    st = S.status;
+  const st = S.status;
   d.act = 0;
   d.actBad = 0;
-  for (let i = 0; i < blocks.length; i++) {
-    const e = d.palette[blocks[i]];
-    if (!e || e.air || e.t) continue;
+  d.notLoaded = 0;
+  d.nonAir = 0;
+  eachBlock(d.sec, (i, p) => {
+    const e = d.palette[p];
+    // the Surroundings panel reports chunks it couldn't read
+    if (e === null) d.notLoaded += p < (d.terrainFrom ?? Infinity);
+    if (!e || e.air || e.t) return;
+    d.nonAir++;
     const m = d.mats[e.mid];
     m.total++;
     if (st && (built(st[i]) || st[i] === 8)) m.ok++; // a container with the wrong items is still placed
@@ -1740,15 +1773,7 @@ function countMaterials() {
       d.act++;
       d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
     }
-  }
-  d.notLoaded = 0;
-  d.nonAir = 0;
-  for (let i = 0; i < blocks.length; i++) {
-    const e = d.palette[blocks[i]];
-    if (e === null)
-      d.notLoaded += blocks[i] < (d.terrainFrom ?? Infinity); // the Surroundings panel reports chunks it couldn't read
-    else if (!e.air && !e.t) d.nonAir++;
-  }
+  });
 }
 
 function matIcon(m) {
@@ -1963,11 +1988,7 @@ function parseHash(hash = location.hash) {
 }
 
 function clearScene() {
-  meshes.forEach((m) => {
-    root.remove(m);
-    m.geometry.dispose();
-  });
-  meshes.length = 0;
+  for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   clearFarmMarks();
   cursor.visible = false;
   walkBox.visible = false;
@@ -2680,7 +2701,7 @@ function renderTop() {
   if (data && d) {
     chips += `<span class="chip num">${dims(data.inner ? data.inner.slice(3) : data.size)}</span>`;
     if (data.notLoaded) {
-      const pct = Math.max(1, Math.floor(100 * (1 - data.notLoaded / data.blocks16.length)));
+      const pct = Math.max(1, Math.floor(100 * (1 - data.notLoaded / cells(data))));
       const why = t(
         data.source === 'server'
           ? 'Only chunks loaded on the server can be read.'
@@ -3314,19 +3335,12 @@ function farmFind(d, key, re) {
   d.found ??= {};
   if (d.found[key]) return d.found[key];
   const out = [];
-  d.found[key] = out;
-  const [sx, , sz] = d.size;
-  for (let i = 0; i < d.blocks16.length; i++) {
-    const e = d.palette[d.blocks16[i]];
-    if (!e || e.t || !re.test(e.n)) continue;
-    const at = [
-      d.origin[0] + (i % sx),
-      d.origin[1] + Math.floor(i / (sx * sz)),
-      d.origin[2] + (Math.floor(i / sx) % sz),
-    ];
-    out.push([at.join(','), e.n]);
-  }
-  return out;
+  eachBlock(d.sec, (i, p, _k, ...xyz) => {
+    const e = d.palette[p];
+    if (e && !e.t && re.test(e.n)) out.push([i, xyz.map((v, a) => d.origin[a] + v).join(','), e.n]);
+  });
+  d.found[key] = out.sort((a, b) => a[0] - b[0]).map(([, at, n]) => [at, n]);
+  return d.found[key];
 }
 const farmTriggers = (d) => farmFind(d, 'triggers', /^minecraft:(lever|\w+_button)$/);
 // Furnaces aren't here: each of their slots has a job, so they're fed through hoppers like in a real build.
@@ -3362,7 +3376,7 @@ function blockAtWorld(d, [x, y, z]) {
   const [sx, sy, sz] = d.size;
   const [lx, ly, lz] = [x - d.origin[0], y - d.origin[1], z - d.origin[2]];
   if (lx < 0 || ly < 0 || lz < 0 || lx >= sx || ly >= sy || lz >= sz) return null;
-  return d.palette[d.blocks16[(ly * sz + lz) * sx + lx]];
+  return d.palette[blockXYZ(d.sec, lx, ly, lz)];
 }
 
 const farmLive = (f) => ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'running'].includes(f.state);
@@ -3708,7 +3722,7 @@ function placePins() {
   };
   for (const { el, i, p } of pinMarks) {
     tagAt.copy(p).project(camera);
-    const on = !!S.vis?.[i] && tagAt.z <= 1 && Math.abs(tagAt.x) <= 1 && Math.abs(tagAt.y) <= 1;
+    const on = !!S.vis?.[slot(S.data.sec, i)] && tagAt.z <= 1 && Math.abs(tagAt.x) <= 1 && Math.abs(tagAt.y) <= 1;
     el.hidden = !(on && seen(i, p));
     if (!el.hidden)
       el.style.transform = `translate(${((tagAt.x + 1) / 2) * w}px, ${((1 - tagAt.y) / 2) * h}px) translate(-50%, -50%)`;
@@ -4548,7 +4562,7 @@ function renderStep() {
       lo[a] = Math.min(lo[a], p[a]);
       hi[a] = Math.max(hi[a], p[a] + 1);
     }
-    const mid = d.palette[d.blocks16[i]].mid;
+    const mid = d.palette[blockAt(d.sec, i)].mid;
     count.set(mid, (count.get(mid) || 0) + 1);
     warn |= flags[k];
   }
@@ -5882,7 +5896,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (S.pinPick) return pinBlock(hit);
   if (entityAhead(hit)) return;
   if (farmClick(hit)) return;
-  const block = hit && S.data.palette[S.data.blocks16[hit.i]];
+  const block = hit && S.data.palette[blockAt(S.data.sec, hit.i)];
   if (block && !block.t) isolate(block.mid);
   else if (S.iso >= 0) isolate(S.iso); // empty space or the surroundings: show everything again
 });
@@ -5953,7 +5967,7 @@ function voxelAtNdc(x, y) {
   const tDelta = D.map((x) => (Math.abs(x) < 1e-9 ? Infinity : Math.abs(1 / x)));
   for (let n = 0; n < sx + sy + sz + 3; n++) {
     const i = (v[1] * sz + v[2]) * sx + v[0];
-    if (S.vis[i]) return { x: v[0], y: v[1], z: v[2], i };
+    if (S.vis[slot(S.data.sec, i)]) return { x: v[0], y: v[1], z: v[2], i };
     const k = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
     v[k] += step[k];
     if (v[k] < 0 || v[k] >= hi[k]) return null;
@@ -5978,7 +5992,7 @@ function pick() {
     return;
   }
   const d = S.data;
-  const e = d.palette[d.blocks16[hit.i]];
+  const e = d.palette[blockAt(d.sec, hit.i)];
   cursor.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
   cursor.scale.setScalar(1);
   cursor.visible = true;

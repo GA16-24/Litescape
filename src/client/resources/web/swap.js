@@ -1,5 +1,7 @@
 // Material swaps: [{ from, to }] block ids that turn every state of one block in a view into another block.
 
+import { blockXYZ } from './sections.js';
+
 const props = (p) => Object.fromEntries(p ? p.split(',').map((kv) => kv.split('=')) : []);
 
 /**
@@ -35,7 +37,7 @@ export function withData(data, n) {
   for (const key of keys) {
     const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
     if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
-    count += data.palette[data.blocks16[(y * sz + z) * sx + x]]?.n === n;
+    count += data.palette[blockXYZ(data.sec, x, y, z)]?.n === n;
   }
   return count;
 }

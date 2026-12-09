@@ -2,6 +2,7 @@
 // what happens to textures and block-entity data, and that the original palette stays as it was for undo.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fromDense } from '../src/client/resources/web/sections.js';
 import { applySwaps, carry, keepsData, withData } from '../src/client/resources/web/swap.js';
 
 const states = (n, keys, def, tex = 0) => {
@@ -119,7 +120,7 @@ test('only blocks of the swapped kind count as holding data', () => {
   const data = {
     size: [2, 1, 1],
     origin: [10, 64, 10],
-    blocks16: new Uint16Array([1, 2]),
+    sec: fromDense([2, 1, 1], new Uint16Array([1, 2])),
     palette: [null, { n: 'minecraft:chest' }, { n: 'minecraft:oak_sign' }],
     contents: { '10,64,10': [[0, 1, 'Stone', 'minecraft:block/stone']] },
     signs: { '11,64,10': {}, '99,64,10': {} },

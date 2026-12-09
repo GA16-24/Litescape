@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { layerQuads, layerTextures, placedQuads } from '../src/client/resources/web/layers.js';
+import { fromDense } from '../src/client/resources/web/sections.js';
 
 // A one-block view: a quad facing +z at z = 0.5 is the cloth (part 0); the quad before it is the pole.
 const quad = (tex, z) => [tex, -1, -1, 1, 3, 0, 1, z, 0, 0, 0, 0, z, 0, 1, 1, 0, z, 1, 1, 1, 1, z, 1, 0];
 const view = () => ({
   size: [1, 1, 1],
   origin: [10, 64, 20],
-  blocks16: Uint16Array.of(1),
+  sec: fromDense([1, 1, 1], Uint16Array.of(1)),
   tex: [{ id: 'minecraft:entity/banner_base' }, { id: 'minecraft:entity/banner/base' }],
   palette: [{ air: true }, { q: [quad(0, 0.4), quad(1, 0.5)], parts: [[1, 1]] }],
   layers: {
@@ -37,7 +38,7 @@ test('a layer whose texture is missing, or a block without that part or any mode
   v.tex.push({ id: 'minecraft:entity/banner/cross' });
   assert.equal(layerQuads(v).size, 0);
   // A banner broken in Litematica's schematic edit mode leaves its block entity, and so its layers, over air.
-  v.blocks16 = Uint16Array.of(0);
+  v.sec = fromDense([1, 1, 1], Uint16Array.of(0));
   assert.equal(layerQuads(v).size, 0);
 });
 
@@ -48,7 +49,7 @@ const look = (lo = -0.5, hi = 0.5, flags = 0) => [
 const holder = (n, p, placed, looks) => ({
   size: [1, 1, 1],
   origin: [0, 0, 0],
-  blocks16: Uint16Array.of(1),
+  sec: fromDense([1, 1, 1], Uint16Array.of(1)),
   tex: [{ id: 'minecraft:item/beef' }],
   palette: [{ air: true }, { n, p, q: [] }],
   placed: { '0,0,0': placed },
