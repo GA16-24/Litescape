@@ -36,8 +36,8 @@ test("a file's blocks reach the viewer as bytes, apart from its view, and come b
   const size = [40, 3, 17];
   const dense = new Uint16Array(40 * 3 * 17).map((_, i) => (i % 9 ? 0 : 1 + (i % 4)));
   const s = { size, palette: [{ id: 'minecraft:air' }], blocks: fromDense(size, dense), entities: [] };
-  assert.equal(viewOf(s, { states: {} }, 'a b').sections, 'api/view/sections?id=a%20b');
-  assert.equal(viewOf(s, { states: {} }, 'a b').blocks, undefined);
+  assert.equal(viewOf(s, { states: {} }, 'a b', 7).sections, 'api/view/sections?id=a%20b&modified=7');
+  assert.equal(viewOf(s, { states: {} }, 'a b', 7).blocks, undefined);
   const body = sectionsBody(s);
   const back = fromBytes(size, body.buffer.slice(body.byteOffset, body.byteOffset + body.length));
   assert.deepEqual(toDense(back), dense);

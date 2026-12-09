@@ -255,12 +255,16 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
-        return json({ ...viewOf(s, t, file.id), name: s.name || file.name, modified: file.modified, palettes });
+        const v = viewOf(s, t, file.id, held.modified);
+        return json({ ...v, name: s.name || file.name, modified: file.modified, palettes });
       }
       case '/api/view/sections': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const body = sectionsBody(readOnce(file.path));
+        const s = readOnce(file.path);
+        if (String(held.modified) !== q.get('modified'))
+          return json({ error: 'This file changed since you opened it' }, 409);
+        const body = sectionsBody(s);
         held = null;
         return new Response(body, {
           headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },

@@ -470,7 +470,11 @@ createServer(async (req, res) => {
           const f = appFiles().find((f) => f.id === url.searchParams.get('id'));
           if (!f) return send(404, { error: 'That schematic file is gone' });
           const s = readSchematic(f.path);
-          return send(200, { ...viewOf(s, localTable(), f.id), name: s.name || f.name, modified: f.modified });
+          return send(200, {
+            ...viewOf(s, localTable(), f.id, f.modified),
+            name: s.name || f.name,
+            modified: f.modified,
+          });
         }
         // Of the remembered server's two schematics, only the lighthouse was opened there before.
         if (url.searchParams.get('server') && !url.searchParams.get('id').includes('1111'))
