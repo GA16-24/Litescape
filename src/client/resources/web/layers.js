@@ -1,6 +1,8 @@
 // Layers a block entity adds over parts of its block's model (a banner's patterns over its cloth), from a view's
 // "layers": {"x,y,z": [[part, texture id, tint], ...]} and its palette's "parts": [[first quad, count], ...]; and the
 // items a campfire or shelf shows, from "placed": {"x,y,z": [[slot, look, 1 if at the shelf's bottom], ...]}.
+
+import { blockAt } from './sections.js';
 import * as THREE from './vendor/three.module.min.js';
 
 /** The texture ids of layers and of the entities' recorded looks that the view's tex list doesn't have yet. */
@@ -25,7 +27,7 @@ export function layerQuads(data) {
     const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
     if (!(x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz)) continue;
     const i = (y * sz + z) * sx + x;
-    const e = data.palette[data.blocks16[i]];
+    const e = data.palette[blockAt(data.sec, i)];
     const quads = [];
     list.forEach(([part, id, tint], n) => {
       const [first, count] = e?.parts?.[part] ?? [0, 0];
@@ -89,7 +91,7 @@ export function placedQuads(data, atlas) {
     for (const [slot, look, bottom] of list) {
       const src = data.looks?.[look];
       if (!Array.isArray(src) || !src.length || !src.every((q) => index.has(q[0]))) continue;
-      const pose = placedPose(data.palette[data.blocks16[i]], slot, src, bottom);
+      const pose = placedPose(data.palette[blockAt(data.sec, i)], slot, src, bottom);
       if (!pose) continue;
       for (const q of src) {
         const t = index.get(q[0]);

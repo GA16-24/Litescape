@@ -1,6 +1,7 @@
 // node --test web-dev/signs.test.mjs — where sign text quads go.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fromDense } from '../src/client/resources/web/sections.js';
 import { signAtlas, signQuads } from '../src/client/resources/web/signs.js';
 
 test('sign text quads, in the palette format, on each side of each sign with text', () => {
@@ -9,7 +10,11 @@ test('sign text quads, in the palette format, on each side of each sign with tex
     0.1, 0.9, 0.5, 0.1, 0.6, 0.5, 0.9, 0.6, 0.5, 0.9, 0.9, 0.5, 0.9, 0.9, 0.4, 0.9, 0.6, 0.4, 0.1, 0.6, 0.4, 0.1, 0.9,
     0.4, 90, 10,
   ];
-  const data = { size: [2, 1, 2], blocks16: Uint16Array.of(0, 1, 1, 0), palette: [{ air: true }, { sign, mid: 3 }] };
+  const data = {
+    size: [2, 1, 2],
+    sec: fromDense([2, 1, 2], Uint16Array.of(0, 1, 1, 0)),
+    palette: [{ air: true }, { sign, mid: 3 }],
+  };
   const slots = new Map([
     [1, [[0, 0, 0.5, 0.25], null]],
     [
@@ -41,7 +46,7 @@ test('no room in the atlas for text means no text, not an empty canvas', () => {
   const data = {
     size: [1, 1, 1],
     origin: [0, 0, 0],
-    blocks16: Uint16Array.of(1),
+    sec: fromDense([1, 1, 1], Uint16Array.of(1)),
     palette: [{ air: true }, { sign }],
     signs: { '0,0,0': [[0, -1, [['Hi', -1, 0]], [], [], []], null] },
   };

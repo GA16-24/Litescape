@@ -18,38 +18,38 @@ const STATUS_TINT = { 3: [1, 0.33, 0.3], 4: [1, 0.72, 0.25], 6: [0.85, 0.35, 1],
 
 const TOO_MANY = 'More faces than this device can draw';
 
+// Blocks are kept in 16×16×16 sections like sections.js lays them out; an exported page runs this as a classic worker,
+// which can't import that, so the few lookups it needs are here. Meshes are built CHUNK blocks a side at a time.
+const CHUNK = 64;
+
 let V = null;
+let gen = 0; // the load the requests are for
+let job = 0; // the request being built; a newer one stops it between chunks
+const built = new Map(); // chunk -> { sig, faces } of what was last sent for it
 
 self.onmessage = (e) => {
   const m = e.data;
   if (m.type === 'load') {
     V = m;
+    gen = m.gen;
+    built.clear();
+    const [sx, sy, sz] = [m.sx, m.sy, m.sz];
+    V.cx = (sx + 15) >> 4;
+    V.cz = (sz + 15) >> 4;
+    V.chunks = [Math.ceil(sx / CHUNK), Math.ceil(sy / CHUNK), Math.ceil(sz / CHUNK)];
     return;
   }
   if (m.type === 'order' && V) {
-    V.rank = m.rank; // build step per cell, -1 for blocks the game places by itself
+    V.rank = m.rank; // build step per slot (sections layout), 0xffff for blocks the game places by itself
+    built.clear();
     return;
   }
   if (m.type === 'ent' && V) {
     V.ent = m.ent; // palette index -> block.properties id, for mc_Entity
+    built.clear();
     return;
   }
-  if (m.type === 'mesh' && V) {
-    let out;
-    try {
-      out = build(m.opts);
-    } catch (e) {
-      if (m.opts.maxFaces === Infinity) throw e;
-      console.error(e); // TOO_MANY, or the browser is out of memory
-      return self.postMessage({ seq: m.seq, failed: true });
-    }
-    out.seq = m.seq;
-    out.iris = !!m.opts.iris;
-    const transfer = [out.vis.buffer];
-    if (out.spawn) transfer.push(out.spawn.buffer);
-    for (const g of out.groups) for (const a of Object.values(g)) transfer.push(a.buffer);
-    self.postMessage(out, transfer);
-  }
+  if (m.type === 'mesh' && V) run(m.seq, m.opts);
 };
 
 class Buf {
@@ -93,64 +93,174 @@ function group(iris) {
   return g;
 }
 
-function build(o) {
-  const { sx, sy, sz, blocks, pal, rects } = V;
-  const st = o.status;
-  const n = sx * sy * sz;
-  const layer = sx * sz;
-  const vis = new Uint8Array(n); // 0 hidden, 1 shown solid, 2 shown as ghost
-
-  for (let i = 0; i < n; i++) {
-    const p = blocks[i];
-    const e = pal[p];
-    if (!e || e.air) continue;
-    const y = (i / layer) | 0;
-    if (y < o.y0 || y > o.y1) continue;
-    if (e.t) {
-      // Captured surroundings: no build status, so they step aside while a filter or material is picked.
-      if (o.terrain !== 'off' && o.iso < 0 && (!st || o.filter === 'all')) vis[i] = 1;
-      continue;
+/** Builds the chunks whose blocks or neighbors changed, nearest the camera first, and sends each as it's done. */
+async function run(seq, o) {
+  const mine = ++job;
+  const me = gen;
+  const vis = visOf(o);
+  const light = o.iris ? lightOf(vis) : null;
+  const shown = vis.slice();
+  const spawn = o.spawn ? spawnMarks(vis) : null;
+  self.postMessage({ gen: me, seq, vis: shown, spawn, spawnTotal: o.spawn ? spawnable().length : 0 }, [
+    shown.buffer,
+    ...(spawn ? [spawn.buffer] : []),
+  ]);
+  const [nx, ny, nz] = o.iris ? [1, 1, 1] : V.chunks;
+  const size = o.iris ? [V.sx, V.sy, V.sz] : [CHUNK, CHUNK, CHUNK];
+  const list = [];
+  for (let y = 0; y < ny; y++)
+    for (let z = 0; z < nz; z++)
+      for (let x = 0; x < nx; x++) {
+        const at = [x * size[0], y * size[1], z * size[2]];
+        const mid = at.map((v, k) => v + Math.min(size[k], [V.sx, V.sy, V.sz][k] - v) / 2);
+        list.push({ c: (y * nz + z) * nx + x, at, d: Math.hypot(...mid.map((v, k) => v - (o.eye?.[k] ?? v))) });
+      }
+  list.sort((a, b) => a.d - b.d);
+  // What a chunk shows depends on the layers from one below it to one above it, where faces meet its neighbors.
+  const common = JSON.stringify([
+    o.step,
+    o.steps,
+    o.filter,
+    o.ghosts,
+    o.iso,
+    o.terrain,
+    o.statusVer,
+    !!o.status,
+    o.iris,
+    o.separateAo,
+    size,
+  ]);
+  if (o.iris !== V.iris) built.clear(); // the shader view is one mesh, which the page shows in place of the chunks
+  V.iris = o.iris;
+  let faces = 0;
+  for (const b of built.values()) faces += b.faces;
+  let batch = [];
+  let transfer = [];
+  let last = performance.now();
+  const flush = (done) => {
+    self.postMessage({ gen: me, seq, chunks: batch, done, iris: !!o.iris }, transfer);
+    batch = [];
+    transfer = [];
+    last = performance.now();
+  };
+  for (const { c, at } of list) {
+    const lo = at[1] - 1,
+      hi = at[1] + size[1];
+    const sig = `${common}${Math.max(lo, Math.min(hi, o.y0))},${Math.max(lo, Math.min(hi, o.y1))}`;
+    if (built.get(c)?.sig === sig) continue;
+    let out;
+    try {
+      out = chunk(o, vis, light, at, size, (n) => {
+        if (faces - (built.get(c)?.faces ?? 0) + n > o.maxFaces) throw new Error(TOO_MANY); // its old mesh goes
+      });
+    } catch (e) {
+      if (o.maxFaces === Infinity) throw e;
+      console.error(e); // TOO_MANY, or the browser is out of memory
+      built.clear();
+      return self.postMessage({ gen: me, seq, failed: true });
     }
-    if (o.step >= 0 && V.rank) {
-      // Order mode: earlier steps are built, the next block is a ghost, the rest isn't there yet.
-      const r = V.rank[i];
-      if (r < 0 ? o.step < o.steps : r > o.step) continue;
-      vis[i] = r === o.step || (st?.[i] === 2 && o.ghosts) ? 2 : 1;
-      continue;
+    faces += out.faces - (built.get(c)?.faces ?? 0);
+    built.set(c, { sig, faces: out.faces });
+    batch.push({ c, at, groups: out.groups });
+    for (const g of out.groups) for (const a of Object.values(g)) transfer.push(a.buffer);
+    if (performance.now() - last > 50) {
+      flush(false);
+      await new Promise((r) => setTimeout(r)); // lets a newer request in
+      if (job !== mine || gen !== me) return;
     }
-    if (o.iso >= 0 && e.mid !== o.iso) continue;
-    let g = 1;
-    if (st) {
-      const s = st[i];
-      if (o.filter === 'remaining' && (s === 1 || s === 7)) continue;
-      if (o.filter === 'problems' && s !== 3 && s !== 4 && s !== 6 && s !== 8) continue;
-      if (s === 2) g = o.ghosts ? 2 : 0;
-      if (g === 0) continue;
-    }
-    vis[i] = g;
   }
+  flush(true);
+}
 
+/** Per slot of the sections, 0 hidden, 1 shown solid, 2 shown as ghost. */
+function visOf(o) {
+  const { blocks, pal } = V;
+  const st = o.status;
+  const vis = new Uint8Array(blocks.data.length);
+  eachSection((s, x0, y0, z0, x1, y1, z1) => {
+    for (let y = y0; y < y1; y++) {
+      if (y < o.y0 || y > o.y1) continue;
+      for (let z = z0; z < z1; z++)
+        for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+          const p = blocks.data[k];
+          const e = pal[p];
+          if (!e || e.air) continue;
+          const i = (y * V.sz + z) * V.sx + x;
+          if (e.t) {
+            // Captured surroundings: no build status, so they step aside while a filter or material is picked.
+            if (o.terrain !== 'off' && o.iso < 0 && (!st || o.filter === 'all')) vis[k] = 1;
+            continue;
+          }
+          if (o.step >= 0 && V.rank) {
+            // Order mode: earlier steps are built, the next block is a ghost, the rest isn't there yet.
+            const r = V.rank[k] === 0xffff ? -1 : V.rank[k];
+            if (r < 0 ? o.step < o.steps : r > o.step) continue;
+            vis[k] = r === o.step || (st?.[i] === 2 && o.ghosts) ? 2 : 1;
+            continue;
+          }
+          if (o.iso >= 0 && e.mid !== o.iso) continue;
+          let g = 1;
+          if (st) {
+            const s2 = st[i];
+            if (o.filter === 'remaining' && (s2 === 1 || s2 === 7)) continue;
+            if (o.filter === 'problems' && s2 !== 3 && s2 !== 4 && s2 !== 6 && s2 !== 8) continue;
+            if (s2 === 2) g = o.ghosts ? 2 : 0;
+            if (g === 0) continue;
+          }
+          vis[k] = g;
+        }
+    }
+  });
+  return vis;
+}
+
+/** Calls fn(slot, x0, y0, z0, x1, y1, z1) for each section that has blocks, with the part of the box it covers. */
+function eachSection(fn, from = [0, 0, 0], to = [V.sx, V.sy, V.sz]) {
+  for (let y = from[1]; y < to[1]; y += 16)
+    for (let z = from[2]; z < to[2]; z += 16)
+      for (let x = from[0]; x < to[0]; x += 16) {
+        const s = V.blocks.at[((y >> 4) * V.cz + (z >> 4)) * V.cx + (x >> 4)];
+        if (s >= 0) fn(s, x, y, z, Math.min(x + 16, V.sx), Math.min(y + 16, V.sy), Math.min(z + 16, V.sz));
+      }
+}
+
+/** Where the block at x, y, z is in the sections' data, or -1 in a section of air. Inside the box only. */
+const slotAt = (x, y, z) => {
+  const s = V.blocks.at[((y >> 4) * V.cz + (z >> 4)) * V.cx + (x >> 4)];
+  return s < 0 ? -1 : (s << 12) | ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+};
+const blockAt = (x, y, z) => {
+  const k = slotAt(x, y, z);
+  return k < 0 ? 0 : V.blocks.data[k];
+};
+const inside = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < V.sx && y < V.sy && z < V.sz;
+
+/** The mesh of the chunk at `at`, positions from its corner. `count(faces)` throws past the page's limit. */
+function chunk(o, vis, light, at, size, count) {
+  const { sx, sy, sz, pal, rects } = V;
+  const blocks = V.blocks.data;
+  const st = o.status;
   const iris = o.iris;
   const groups = [group(iris), group(iris), group(iris)];
   const col = [0, 0, 0];
   let faces = 0;
-  const light = iris ? lightOf(vis) : null;
+  const [ax, ay, az] = at;
 
-  const emit = (G, x, y, z, q, off, r, g2, b2, pidv, i, e) => {
+  const emit = (G, x, y, z, q, off, r, g2, b2, pidv, e, p) => {
     // q: [tex, cull, tint, layer, shade, x,y,z,u,v ×4]
-    if (++faces > o.maxFaces) throw new Error(TOO_MANY);
+    if (++faces % 4096 === 0) count(faces);
     const t = q[off] * 4;
     const u0 = rects[t],
       v0 = rects[t + 1],
       du = rects[t + 2] - u0,
       dv = rects[t + 3] - v0;
     const base = G.verts;
-    if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, i, e);
+    if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p);
     for (let k = 0; k < 4; k++) {
       const j = off + 5 + k * 5;
-      G.pos.push(x + q[j]);
-      G.pos.push(y + q[j + 1]);
-      G.pos.push(z + q[j + 2]);
+      G.pos.push(x - ax + q[j]);
+      G.pos.push(y - ay + q[j + 1]);
+      G.pos.push(z - az + q[j + 2]);
       G.uv.push(u0 + q[j + 3] * du);
       G.uv.push(v0 + q[j + 4] * dv);
       if (!iris) {
@@ -169,72 +279,78 @@ function build(o) {
     G.verts += 4;
   };
 
-  const occludes = (_i, d, x, y, z, e, p, gi) => {
+  const occludes = (d, x, y, z, e, p, gi) => {
     const nx = x + DIRS[d][0],
       ny = y + DIRS[d][1],
       nz = z + DIRS[d][2];
-    if (nx < 0 || ny < 0 || nz < 0 || nx >= sx || ny >= sy || nz >= sz) return false;
-    const ni = (ny * sz + nz) * sx + nx;
-    if (vis[ni] !== gi) return false;
-    const np = blocks[ni];
+    if (!inside(nx, ny, nz)) return false;
+    const nk = slotAt(nx, ny, nz);
+    if (nk < 0 || vis[nk] !== gi) return false;
+    const np = blocks[nk];
     const ne = pal[np];
     return !!ne && (ne.opaque || (np === p && e.selfCull));
   };
 
-  const quadsOf = (q, i, x, y, z, e, p, gi, tintS) => {
+  const quadsOf = (q, x, y, z, e, p, gi, tintS) => {
     for (let off = 0; off < q.length; off += 25) {
       const cull = q[off + 1];
-      if (cull >= 0 && occludes(i, cull, x, y, z, e, p, gi)) continue;
+      if (cull >= 0 && occludes(cull, x, y, z, e, p, gi)) continue;
       const G = gi === 2 ? groups[2] : q[off + 3] === 2 ? groups[1] : groups[0];
       (iris ? irisColor : shadeColor)(q[off + 2], q[off + 4], tintS, col);
       if (e.t && o.terrain === 'faded') fade(col);
-      emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, i, e);
+      emit(G, x, y, z, q, off, col[0], col[1], col[2], e.mid, e, p);
     }
   };
 
   const fluidQuad = new Float32Array(25);
-  for (let i = 0; i < n; i++) {
-    const gi = vis[i];
-    if (!gi) continue;
-    const p = blocks[i];
-    const e = pal[p];
-    const x = i % sx,
-      z = ((i / sx) | 0) % sz,
-      y = (i / layer) | 0;
-    const s = st ? st[i] : 0;
-    const tintS = STATUS_TINT[s];
-    quadsOf(e.q, i, x, y, z, e, p, gi, tintS);
-    // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
-    if (V.extra?.has(i)) quadsOf(V.extra.get(i), i, x, y, z, e, p, gi, tintS);
-    const f = e.f;
-    if (f) {
-      const above = y + 1 < sy ? pal[blocks[i + layer]] : null;
-      const h = above?.f && above.f.k === f.k && vis[i + layer] ? 1 : f.h;
-      for (let d = 0; d < 6; d++) {
-        const nx = x + DIRS[d][0],
-          ny = y + DIRS[d][1],
-          nz = z + DIRS[d][2];
-        if (nx >= 0 && ny >= 0 && nz >= 0 && nx < sx && ny < sy && nz < sz) {
-          const ni = (ny * sz + nz) * sx + nx;
-          const ne = pal[blocks[ni]];
-          if (vis[ni] === gi && ne && ((ne.f && ne.f.k === f.k) || ne.opaque)) continue;
-        }
-        fluidFace(fluidQuad, d, h, f.t);
-        const G = gi === 2 ? groups[2] : f.l === 2 ? groups[1] : groups[0];
-        (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
-        if (e.t && o.terrain === 'faded') fade(col);
-        emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e);
-        // and its back, as the game draws fluid faces from inside the fluid too
-        for (let c = 0; c < 5; c++) [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
-        emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, i, e);
-      }
-    }
-  }
+  const to = [Math.min(sx, ax + size[0]), Math.min(sy, ay + size[1]), Math.min(sz, az + size[2])];
+  eachSection(
+    (s, x0, y0, z0, x1, y1, z1) => {
+      for (let y = y0; y < y1; y++)
+        for (let z = z0; z < z1; z++)
+          for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+            const gi = vis[k];
+            if (!gi) continue;
+            const p = blocks[k];
+            const e = pal[p];
+            const i = (y * sz + z) * sx + x;
+            const tintS = STATUS_TINT[st ? st[i] : 0];
+            quadsOf(e.q, x, y, z, e, p, gi, tintS);
+            // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
+            if (V.extra?.has(i)) quadsOf(V.extra.get(i), x, y, z, e, p, gi, tintS);
+            const f = e.f;
+            if (!f) continue;
+            const ka = y + 1 < sy ? slotAt(x, y + 1, z) : -1;
+            const above = ka >= 0 ? pal[blocks[ka]] : null;
+            const h = above?.f && above.f.k === f.k && vis[ka] ? 1 : f.h;
+            for (let d = 0; d < 6; d++) {
+              const nx = x + DIRS[d][0],
+                ny = y + DIRS[d][1],
+                nz = z + DIRS[d][2];
+              if (inside(nx, ny, nz)) {
+                const nk = slotAt(nx, ny, nz);
+                const ne = nk >= 0 ? pal[blocks[nk]] : null;
+                if (nk >= 0 && vis[nk] === gi && ne && ((ne.f && ne.f.k === f.k) || ne.opaque)) continue;
+              }
+              fluidFace(fluidQuad, d, h, f.t);
+              const G = gi === 2 ? groups[2] : f.l === 2 ? groups[1] : groups[0];
+              (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
+              if (e.t && o.terrain === 'faded') fade(col);
+              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
+              // and its back, as the game draws fluid faces from inside the fluid too
+              for (let c = 0; c < 5; c++)
+                [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
+              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
+            }
+          }
+    },
+    at,
+    to,
+  );
+  count(faces);
 
   return {
-    vis,
-    spawn: o.spawn ? spawnMarks(vis) : null,
-    spawnTotal: o.spawn ? spawnable().length : 0,
+    faces,
     groups: groups.map((G) => {
       const out = {};
       for (const [k, b] of Object.entries(G)) if (b instanceof Buf) out[k] = b.done();
@@ -242,7 +358,7 @@ function build(o) {
     }),
   };
 
-  function irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, i, e) {
+  function irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p) {
     const P = (k, c) => q[off + 5 + k * 5 + c];
     // Normal from the first triangle; tangent along +u.
     const e1 = [P(1, 0) - P(0, 0), P(1, 1) - P(0, 1), P(1, 2) - P(0, 2)],
@@ -312,7 +428,7 @@ function build(o) {
       G.mid.push(v0 + dv / 2);
       G.lm.push((L >> 4) * 16);
       G.lm.push((L & 15) * 16);
-      G.ent.push(V.ent ? V.ent[blocks[i]] : -1);
+      G.ent.push(V.ent ? V.ent[p] : -1);
       G.mb.push(Math.round((0.5 - px) * 64));
       G.mb.push(Math.round((0.5 - py) * 64));
       G.mb.push(Math.round((0.5 - pz) * 64));
@@ -321,25 +437,42 @@ function build(o) {
   }
 
   function solidAt(c) {
-    if (c[0] < 0 || c[1] < 0 || c[2] < 0 || c[0] >= sx || c[1] >= sy || c[2] >= sz) return 0;
-    const ni = (c[1] * sz + c[2]) * sx + c[0];
-    const ne = pal[blocks[ni]];
-    return vis[ni] && ne?.opaque ? 1 : 0;
+    if (!inside(c[0], c[1], c[2])) return 0;
+    const k = slotAt(c[0], c[1], c[2]);
+    return k >= 0 && vis[k] && pal[blocks[k]]?.opaque ? 1 : 0;
   }
 
   function lightAt(cx, cy, cz) {
-    if (cx < 0 || cy < 0 || cz < 0 || cx >= sx || cy >= sy || cz >= sz) return 15; // open sky outside the volume
+    if (!inside(cx, cy, cz)) return 15; // open sky outside the volume
     return light[(cy * sz + cz) * sx + cx];
   }
 }
 
-/** Block light (high nibble) and sky light (low nibble), flood-filled like the game does, over the shown blocks. */
+/**
+ * Block light (high nibble) and sky light (low nibble) per index, flood-filled like the game does, over the blocks
+ * `vis` shows (or all of them without it). A whole box of light, so only for builds up to the light limit.
+ */
 function lightOf(vis) {
-  const { sx, sy, sz, blocks, pal } = V;
+  const { sx, sy, sz, pal } = V;
+  const blocks = V.blocks.data;
   const layer = sx * sz,
     n = layer * sy;
+  const solid = new Uint8Array(n);
+  const B = new Uint8Array(n);
+  const buckets = Array.from({ length: 16 }, () => []);
+  eachSection((s, x0, y0, z0, x1, y1, z1) => {
+    for (let y = y0; y < y1; y++)
+      for (let z = z0; z < z1; z++)
+        for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+          const e = pal[blocks[k]];
+          if (!e || e.air || (vis && vis[k] !== 1)) continue;
+          const i = (y * sz + z) * sx + x;
+          if (e.opaque) solid[i] = 1;
+          if (e.light > 0) buckets[Math.min(15, e.light)].push(i);
+        }
+  });
+  const opaque = (i) => solid[i] === 1;
   const L = new Uint8Array(n);
-  const opaque = (i) => vis[i] === 1 && pal[blocks[i]] && pal[blocks[i]].opaque;
   const queue = new Int32Array(n);
   // Sky: full brightness straight down to the first opaque block, then spread sideways losing 1 per block.
   let qt = 0;
@@ -354,13 +487,7 @@ function lightOf(vis) {
     }
   spread(L, queue, 0, qt, opaque);
   // Block light from emitters, brightest first so each cell is reached at its final level.
-  const B = new Uint8Array(n);
   qt = 0;
-  const buckets = Array.from({ length: 16 }, () => []);
-  for (let i = 0; i < n; i++) {
-    const e = vis[i] === 1 && pal[blocks[i]];
-    if (e && e.light > 0) buckets[Math.min(15, e.light)].push(i);
-  }
   for (let lv = 15; lv > 0; lv--)
     for (const i of buckets[lv]) {
       B[i] = lv;
@@ -400,23 +527,30 @@ function spread(L, queue, qh, qt, opaque) {
  * shortcut: light from blocks outside the view is missed; fine for a perimeter check. */
 function spawnable() {
   if (V.spawn) return V.spawn;
-  const { sx, sy, sz, blocks, pal } = V;
+  const { sx, sy, sz, pal } = V;
+  const blocks = V.blocks.data;
   const { cells = 2, light = 0 } = V.spawnRule || {};
-  const layer = sx * sz,
-    n = layer * sy;
-  const all = new Uint8Array(n);
-  for (let i = 0; i < n; i++) all[i] = pal[blocks[i]] && !pal[blocks[i]].air ? 1 : 0;
-  const L = lightOf(all);
-  const fits = (i) => i >= n || !!pal[blocks[i]]?.spawnIn; // above the view is open air
-  const open = (i) => i >= n || !!pal[blocks[i]]?.open;
+  const layer = sx * sz;
+  const L = lightOf(null);
   // The game checks the two cells a mob stands in for spawn-blocking blocks; higher up only collision and liquid matter.
-  const room = (i) => {
-    for (let c = 1; c <= cells; c++) if (!(c <= 2 ? fits : open)(i + c * layer)) return false;
+  const room = (x, y, z) => {
+    for (let c = 1; c <= cells; c++) {
+      if (y + c >= sy) break; // above the view is open air
+      const e = pal[blockAt(x, y + c, z)];
+      if (!(c <= 2 ? e?.spawnIn : e?.open)) return false;
+    }
     return true;
   };
   const out = [];
-  // the top layer counts too: L past the end reads undefined, which shifts to 0 (no block light)
-  for (let i = 0; i < n; i++) if (pal[blocks[i]]?.spawnOn && room(i) && L[i + layer] >> 4 <= light) out.push(i);
+  eachSection((s, x0, y0, z0, x1, y1, z1) => {
+    for (let y = y0; y < y1; y++)
+      for (let z = z0; z < z1; z++)
+        for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+          const i = (y * sz + z) * sx + x;
+          // the top layer counts too: L past the end reads undefined, which shifts to 0 (no block light)
+          if (pal[blocks[k]]?.spawnOn && room(x, y, z) && L[i + layer] >> 4 <= light) out.push(i);
+        }
+  });
   V.spawn = Int32Array.from(out);
   return V.spawn;
 }
@@ -427,10 +561,10 @@ function spawnMarks(vis) {
   const layer = sx * sz;
   const pos = new Buf(Float32Array);
   for (const i of spawnable()) {
-    if (!vis[i]) continue;
     const x = i % sx,
       z = ((i / sx) | 0) % sz,
-      y = ((i / layer) | 0) + 1.02;
+      y = (i / layer) | 0;
+    if (!vis[slotAt(x, y, z)]) continue;
     for (const [a, b] of [
       [0.1, 0.1],
       [0.1, 0.9],
@@ -440,7 +574,7 @@ function spawnMarks(vis) {
       [0.9, 0.1],
     ]) {
       pos.push(x + a);
-      pos.push(y);
+      pos.push(y + 1.02);
       pos.push(z + b);
     }
   }

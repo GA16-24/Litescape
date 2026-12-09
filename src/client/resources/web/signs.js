@@ -1,6 +1,8 @@
 // Sign text: both sides of every sign painted once into one canvas, which goes into the block atlas, and quads the mesher
 // draws with each sign. Letters come from the game's font sheet, the rest from the browser.
 
+import { blockAt } from './sections.js';
+
 const PX = 1; // canvas pixels per font pixel: the game's own, so text far away looks as it does in game
 const WIDTH = 2048;
 
@@ -138,7 +140,7 @@ export function signAtlas(data, sheet, maxHeight) {
     const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
     if (!(x >= 0 && y >= 0 && z >= 0 && x < sx && y < data.size[1] && z < sz)) continue;
     const i = (y * sz + z) * sx + x;
-    const e = data.palette[data.blocks16[i]];
+    const e = data.palette[blockAt(data.sec, i)];
     if (!e?.sign) continue;
     const [w, line] = [e.sign[24], e.sign[25]];
     sign.forEach((side, k) => {
@@ -193,7 +195,7 @@ export function signAtlas(data, sheet, maxHeight) {
 export function signQuads(data, slots, tex) {
   const out = new Map();
   for (const [i, sides] of slots) {
-    const c = data.palette[data.blocks16[i]].sign;
+    const c = data.palette[blockAt(data.sec, i)].sign;
     const q = [];
     sides.forEach((r, side) => {
       if (!r) return;

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ACTIVATES, buildOrder, FALLS, FLOATING, FLUID, LAVA } from '../src/client/resources/web/order.js';
+import { fromDense, slotXYZ } from '../src/client/resources/web/sections.js';
 
 /** A volume from a map of "x,y,z" -> [name, props]; everything else is air. */
 function vol(size, cells) {
@@ -13,9 +14,11 @@ function vol(size, cells) {
     palette.push({ n: `minecraft:${n}`, p, ...extra });
     blocks[(y * sz + z) * sx + x] = palette.length - 1;
   }
-  const r = buildOrder({ sx, sy, sz, blocks, palette });
+  const sections = fromDense(size, blocks);
+  const r = buildOrder({ sx, sy, sz, blocks: sections, palette });
   const name = (i) => palette[blocks[i]].n.slice(10);
-  return { ...r, names: [...r.order].map(name), at: (x, y, z) => (y * sz + z) * sx + x };
+  // rank is by slot of the sections
+  return { ...r, names: [...r.order].map(name), at: (x, y, z) => slotXYZ(sections, x, y, z) };
 }
 
 test('goes bottom-up', () => {
@@ -49,7 +52,7 @@ test('leaves redstone, then water, for the end', () => {
   });
   assert.deepEqual(v.names, ['stone', 'observer', 'water']);
   assert.deepEqual([...v.flags], [0, ACTIVATES, FLUID]);
-  assert.equal(v.rank[v.at(3, 0, 0)], -1); // flowing water comes by itself
+  assert.equal(v.rank[v.at(3, 0, 0)], 0xffff); // flowing water comes by itself
 });
 
 test('waits for a block placed after redstone when it rests on it', () => {
