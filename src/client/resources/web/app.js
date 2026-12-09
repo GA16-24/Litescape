@@ -1801,6 +1801,8 @@ function matIcon(m) {
 let readOnly = false;
 /** No game is behind the page, so it shows Litescape's own textures and block shapes. */
 const openLook = () => S.api?.look === 'open';
+/** Where the page's textures come from, when its host names that with <meta name="litescape-textures">: then they aren't the open look's. */
+const namedLook = document.querySelector('meta[name="litescape-textures"]')?.content.trim() ?? '';
 // An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
 document.addEventListener(
   'error',
@@ -5603,7 +5605,7 @@ const shownLook = new Map(); // element id -> the HTML last put in it
 /** What says which look is showing: the note on the view, the row in Settings and the dialog. */
 function renderLook() {
   const own = OWN.on && t('Textures from {name}', { name: esc(OWN.name) });
-  const look = t("Litescape's own look");
+  const look = namedLook ? t('Textures from {name}', { name: esc(namedLook) }) : t("Litescape's own look");
   const put = (id, html) => {
     if (shownLook.get(id) === html) return;
     const focused = $(id).contains(document.activeElement) && document.activeElement.id;
@@ -5624,6 +5626,8 @@ function renderLook() {
 }
 
 function lookHtml() {
+  if (noFile.matches && namedLook)
+    return `<p>${t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.")}</p>`;
   if (noFile.matches)
     return `<p>${t("This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.")}</p>`;
   const error = OWN.error ? `<p class="look-error" role="alert">${esc(OWN.error)}</p>` : '';
@@ -5782,7 +5786,7 @@ function renderExport() {
           ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`
           : ''
       }
-      <li>${ICON.check}<span>${t(openLook() && !OWN.on ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
+      <li>${ICON.check}<span>${t(openLook() && !OWN.on && !namedLook ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
