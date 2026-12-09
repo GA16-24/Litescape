@@ -1,8 +1,7 @@
 // A page with no game, app or server behind it, which its host marks with <meta name="litescape-files">. Empty, the
 // visitor opens files of their own, which never leave their device. With an address on the same site, the page shows that
 // one file, called what <meta name="litescape-name"> says. It answers app.js in the mod's place, as the desktop app's Farm
-// Test window does. A host whose textures under tex/ aren't the open look's says where they come from with
-// <meta name="litescape-textures" content="...">, which app.js shows in place of "Litescape's own look".
+// Test window does.
 
 import { t } from './i18n.js';
 import { SCHEMATIC } from './schematic.js';
