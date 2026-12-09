@@ -133,9 +133,8 @@ export function replacements(s, table, list) {
 }
 
 /**
- * The viewer's /api/view answer for a schematic read when the file was last `modified`. Its blocks come apart, as
- * bytes from `sections` (sectionsBody): JSON can't carry a big build's, since base64 of hundreds of MB is longer than a
- * JavaScript string can be. The address names the file's version, so blocks never arrive for another palette.
+ * The viewer's /api/view answer for a schematic read when the file was last `modified`. Its blocks come as bytes from
+ * `sections` (sectionsBody), whose address names that version: a big build's base64 is too long for a string.
  */
 export function viewOf(s, table, id, modified) {
   const { blocks, ...view } = fileView(s, table, id);
