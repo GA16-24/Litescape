@@ -1,0 +1,135 @@
+// node --test web-dev/mesher.test.mjs — the mesher builds a box in chunks, sends again only the chunks that change,
+// and keeps to the face limit.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { fromDense } from '../src/client/resources/web/sections.js';
+
+const SRC = readFileSync(new URL('../src/client/resources/web/mesher.js', import.meta.url), 'utf8');
+
+/** The mesher as a page runs it, a classic worker, with what it posts kept in `out`. */
+function mesher() {
+  const out = [];
+  const self = { postMessage: (m) => out.push(m) };
+  new Function('self', SRC)(self);
+  return { send: (data) => self.onmessage({ data }), out };
+}
+
+// A cube's six faces, each culled by the block next to it: [tex, cull, tint, layer, shade, then x, y, z, u, v ×4].
+const F = [
+  [
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, 0, 1],
+    [0, 0, 1],
+  ],
+  [
+    [0, 1, 0],
+    [0, 1, 1],
+    [1, 1, 1],
+    [1, 1, 0],
+  ],
+  [
+    [0, 0, 0],
+    [0, 1, 0],
+    [1, 1, 0],
+    [1, 0, 0],
+  ],
+  [
+    [0, 0, 1],
+    [1, 0, 1],
+    [1, 1, 1],
+    [0, 1, 1],
+  ],
+  [
+    [0, 0, 0],
+    [0, 0, 1],
+    [0, 1, 1],
+    [0, 1, 0],
+  ],
+  [
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 1, 1],
+    [1, 0, 1],
+  ],
+];
+const PAL = [
+  { air: true, q: new Float32Array() },
+  {
+    n: 'stone',
+    opaque: true,
+    mid: 0,
+    q: new Float32Array(F.flatMap((f, d) => [0, d, -1, 0, d, ...f.flatMap((v) => [...v, 0, 0])])),
+  },
+];
+const opts = (o) => ({
+  y0: 0,
+  y1: 1e9,
+  step: -1,
+  steps: 0,
+  filter: 'all',
+  ghosts: false,
+  iso: -1,
+  terrain: 'on',
+  status: null,
+  statusVer: 0,
+  spawn: false,
+  iris: false,
+  separateAo: false,
+  maxFaces: Infinity,
+  eye: [0, 0, 0],
+  ...o,
+});
+
+/** A mesher loaded with a box of `size` full of stone. */
+function solid(size) {
+  const w = mesher();
+  const blocks = fromDense(size, new Uint16Array(size[0] * size[1] * size[2]).fill(1));
+  w.send({
+    type: 'load',
+    sx: size[0],
+    sy: size[1],
+    sz: size[2],
+    gen: 1,
+    blocks,
+    pal: PAL,
+    rects: new Float32Array([0, 0, 1, 1]),
+  });
+  return w;
+}
+/** Sends a request and returns the chunks it sent, once it's done. */
+async function mesh(w, seq, o) {
+  const from = w.out.length;
+  w.send({ type: 'mesh', seq, opts: opts(o) });
+  while (!w.out.slice(from).some((m) => m.done || m.failed)) await new Promise((r) => setTimeout(r));
+  const got = w.out.slice(from);
+  return { failed: got.some((m) => m.failed), chunks: got.flatMap((m) => m.chunks || []) };
+}
+const facesOf = (chunks) => chunks.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.idx.length / 6, 0), 0);
+
+test('a box that is no multiple of 64 meshes to its outside faces, each chunk from its own corner', async () => {
+  const [sx, sy, sz] = [70, 20, 66];
+  const { chunks } = await mesh(solid([sx, sy, sz]), 1, {});
+  assert.deepEqual(chunks.map((c) => c.at.join()).sort(), ['0,0,0', '0,0,64', '64,0,0', '64,0,64']);
+  assert.equal(facesOf(chunks), 2 * (sx * sz + sx * sy + sy * sz));
+  for (const c of chunks) for (const g of c.groups) assert.ok(g.pos.every((v) => v >= 0 && v <= 64));
+});
+
+test('only the chunks a new layer range changes are sent again', async () => {
+  const w = solid([20, 130, 20]);
+  assert.equal((await mesh(w, 1, {})).chunks.length, 3);
+  assert.equal((await mesh(w, 2, {})).chunks.length, 0);
+  // Layers up to 100 change the chunk they cut and the one above it, not the one below.
+  const { chunks } = await mesh(w, 3, { y1: 100 });
+  assert.deepEqual(chunks.map((c) => c.at[1]).sort(), [128, 64]);
+});
+
+test('a view under the face limit draws, even when its chunks were drawn before', async () => {
+  const size = [20, 20, 20];
+  const all = 6 * 20 * 20;
+  const w = solid(size);
+  assert.equal((await mesh(w, 1, { maxFaces: all })).failed, false);
+  assert.equal((await mesh(w, 2, { y1: 18, maxFaces: all })).failed, false);
+  assert.equal((await mesh(w, 3, { maxFaces: all - 1 })).failed, true);
+});

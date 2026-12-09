@@ -151,7 +151,7 @@ async function run(seq, o) {
     let out;
     try {
       out = chunk(o, vis, light, at, size, (n) => {
-        if (faces + n > o.maxFaces) throw new Error(TOO_MANY);
+        if (faces - (built.get(c)?.faces ?? 0) + n > o.maxFaces) throw new Error(TOO_MANY); // its old mesh goes
       });
     } catch (e) {
       if (o.maxFaces === Infinity) throw e;

@@ -823,7 +823,7 @@ async function open(desc, { force = false, replace = false } = {}) {
   try {
     const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
     if (S.loadingKey !== token) return;
-    data.sec = data.sec ?? fromDense(data.size, FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer));
+    data.sec = fromDense(data.size, FILES ? data.blocks : new Uint16Array(b64(data.blocks).buffer));
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
@@ -956,6 +956,7 @@ function prepare(data, atlas, refit) {
       },
   );
   meshed = new Set();
+  S.vis = null; // laid out by the old sections until the mesher sends the new one
   worker.postMessage({
     type: 'load',
     sx: data.size[0],
