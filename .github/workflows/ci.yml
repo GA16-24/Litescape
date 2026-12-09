@@ -159,7 +159,7 @@ jobs:
           version: 2.6.6
       - name: Biome (lint + format + import order, warnings fail)
         run: biome ci --error-on-warnings .
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Node tests
