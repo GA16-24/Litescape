@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
+import { blockAt, fromBytes, fromDense, toDense } from '../src/client/resources/web/sections.js';
 import {
   argFiles,
   blockOf,
@@ -18,6 +19,7 @@ import {
   keepAwake,
   namesOf,
   schematicFiles,
+  sectionsBody,
   unlessLost,
   viewOf,
 } from './farm.js';
@@ -25,10 +27,25 @@ import {
 const schematic = {
   size: [2, 1, 1],
   palette: [{ id: 'minecraft:air' }],
-  blocks: new Uint16Array(2),
+  blocks: fromDense([2, 1, 1], new Uint16Array(2)),
   dataVersion: 5023,
 };
 const job = (query) => jobOf(schematic, 'f1', new URLSearchParams(query));
+
+test("a file's blocks reach the viewer as bytes, apart from its view, and come back the same", () => {
+  const size = [40, 3, 17];
+  const dense = new Uint16Array(40 * 3 * 17).map((_, i) => (i % 9 ? 0 : 1 + (i % 4)));
+  const s = { size, palette: [{ id: 'minecraft:air' }], blocks: fromDense(size, dense), entities: [] };
+  assert.equal(viewOf(s, { states: {} }, 'a b').sections, 'api/view/sections?id=a%20b');
+  assert.equal(viewOf(s, { states: {} }, 'a b').blocks, undefined);
+  const body = sectionsBody(s);
+  const back = fromBytes(size, body.buffer.slice(body.byteOffset, body.byteOffset + body.length));
+  assert.deepEqual(toDense(back), dense);
+  assert.equal(blockAt(back, 9 * 7), dense[63]);
+  // The farm test's server still takes one block per position.
+  const job = Buffer.from(jobOf(s, 'f1', new URLSearchParams('ticks=20')).blocks, 'base64');
+  assert.deepEqual(new Uint16Array(Uint8Array.from(job).buffer), dense);
+});
 
 test('a farm job keeps the chosen containers full', () => {
   const j = job('ticks=72000&flip=1,64,0&feed=0,64,0,minecraft:raw_iron;1,65,0,minecraft:coal');

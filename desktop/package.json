@@ -37,6 +37,10 @@
         "to": "src/client/resources/web/schematic.js"
       },
       {
+        "from": "../src/client/resources/web/sections.js",
+        "to": "src/client/resources/web/sections.js"
+      },
+      {
         "from": "../src/client/resources/web/shapes",
         "to": "src/client/resources/web/shapes"
       },

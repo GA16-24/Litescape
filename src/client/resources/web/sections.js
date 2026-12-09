@@ -12,10 +12,7 @@ export function sections(size) {
 }
 
 /** The section number of the block at x, y, z. */
-const sectionOf = (b, x, y, z) => {
-  const [cx, , cz] = grid(b.size);
-  return ((y >> 4) * cz + (z >> 4)) * cx + (x >> 4);
-};
+const sectionOf = (b, x, y, z) => ((y >> 4) * ((b.size[2] + 15) >> 4) + (z >> 4)) * ((b.size[0] + 15) >> 4) + (x >> 4);
 
 /** Where the block at x, y, z is in `data` (and in any array laid out like it), or -1 when its section is all air. */
 export function slotXYZ(b, x, y, z) {
@@ -63,6 +60,13 @@ export function set(b, x, y, z, p) {
 /** The box as sent between threads: a copy of its data cut to the sections in use, so the spare room isn't sent. */
 export const packed = (b) => ({ size: b.size, at: b.at, data: b.data.slice(0, b.used * 4096), used: b.used });
 
+/** Sections sent as bytes, the box's `at` and then the data of the sections in use (the desktop app's /api/view/sections). */
+export function fromBytes(size, buf) {
+  const n = grid(size).reduce((a, v) => a * v, 1);
+  const data = new Uint16Array(buf, n * 4);
+  return { size, at: new Int32Array(buf, 0, n), data, used: data.length / 4096 };
+}
+
 /** Sections from a whole box of blocks, as the mod sends them. */
 export function fromDense(size, blocks) {
   const b = sections(size);
@@ -70,6 +74,16 @@ export function fromDense(size, blocks) {
   for (let y = 0, i = 0; y < sy; y++)
     for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++, i++) if (blocks[i]) set(b, x, y, z, blocks[i]);
   return packed(b);
+}
+
+/** The whole box of blocks, one per position, for what takes one: an exported page, the farm test's server. */
+export function toDense(b) {
+  const [sx, sy, sz] = b.size;
+  const out = new Uint16Array(sx * sy * sz);
+  eachBlock(b, (i, p) => {
+    out[i] = p;
+  });
+  return out;
 }
 
 /**

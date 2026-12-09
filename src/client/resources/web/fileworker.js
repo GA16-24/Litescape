@@ -56,7 +56,7 @@ self.onmessage = async ({ data: { id, source } }) => {
     postMessage({ progress: 1 });
     const s = parse(await unpack(blob.stream(), MAX_UNPACKED));
     const view = { ...viewOf(s, tableFor(s.palette), id, [0, 0, 0]), palettes: s.palettes };
-    postMessage({ view }, [s.blocks.buffer]);
+    postMessage({ view }, [s.blocks.at.buffer, s.blocks.data.buffer]);
   } catch (e) {
     if (!(e instanceof Told) && !KNOWN.includes(e.message)) console.error(e);
     postMessage({ error: e instanceof Told || KNOWN.includes(e.message) ? e.message : DAMAGED });

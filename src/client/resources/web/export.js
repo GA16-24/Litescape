@@ -4,6 +4,7 @@
 // No side effects, so the Node tests can build a page from the repo's files.
 import { textureUrl } from './assets.js';
 import { pretty } from './names.js';
+import { toDense } from './sections.js';
 import { LANGS, MC_LOCALE } from './translate.js';
 
 export const WARN_BYTES = 10e6; // more than most chat apps and mail servers take
@@ -43,6 +44,7 @@ function b64encode(bytes) {
  * locate a base as well as coordinates can. Without `coords`, positions count from 0, 0, 0 at the build's corner. */
 export function exportView(view, { name = '', coords = false } = {}) {
   let { size, blocks, palette, origin } = view;
+  if (blocks?.at instanceof Int32Array) blocks = toDense(blocks); // the page keeps them in sections; the exported one reads them all
   if (ArrayBuffer.isView(blocks))
     blocks = b64encode(new Uint8Array(blocks.buffer, blocks.byteOffset, blocks.byteLength));
   if (view.inner) {

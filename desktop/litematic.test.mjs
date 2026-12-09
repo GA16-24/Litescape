@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
+import { toDense } from '../src/client/resources/web/sections.js';
 import {
   DAMAGED,
   parse,
@@ -183,7 +184,7 @@ test('reads and merges regions, including packed entries that span longs and neg
   assert.equal(s.name, 'Pumpkin farm');
   assert.equal(s.dataVersion, 4440);
   assert.deepEqual(s.size, [7, 3, 2]);
-  const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 2 + z) * 7 + x]]);
+  const at = (x, y, z) => stateKey(s.palette[toDense(s.blocks)[(y * 2 + z) * 7 + x]]);
   assert.equal(at(0, 0, 0), 'minecraft:air');
   assert.equal(at(1, 0, 0), 'minecraft:stone');
   assert.equal(at(3, 0, 0), 'minecraft:lever[face=floor,facing=east,powered=false]');
@@ -256,14 +257,14 @@ test('a region with sizes that are not whole numbers or too few packed longs is 
     BlockStates: pack([1, 1, 1, 1, 1, 1, 1, 1], 2),
     ...r,
   });
-  assert.equal(readLitematic(region({})).blocks.filter(Boolean).length, 8);
+  assert.equal(toDense(readLitematic(region({})).blocks).filter(Boolean).length, 8);
   // A region, or a block property, named like a field the reader skips is still read.
   const prop = readLitematic(
     region({ BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'mod:thing', Properties: { Entities: '3' } }] }),
   );
   assert.equal(stateKey(prop.palette[1]), 'mod:thing[Entities=3]');
   const named = readLitematic(nbt({ Regions: { Entities: region.data({ Entities: [{ id: 'minecraft:pig' }] }) } }));
-  assert.equal(named.blocks.filter(Boolean).length, 8);
+  assert.equal(toDense(named.blocks).filter(Boolean).length, 8);
   assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2 } })), { message: DAMAGED });
   assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2, z: 'two' } })), { message: DAMAGED });
   assert.throws(() => readLitematic(region({ Size: { x: 2, y: 2, z: 1000 } })), { message: DAMAGED });
@@ -375,12 +376,12 @@ test('reads Sponge schematics version 3, with the version-3 wrapper and Blocks c
   });
   const s = readSponge(file);
   assert.deepEqual([s.name, s.author, s.dataVersion, s.size], ['Lever test', 'Steve', 3953, [3, 2, 2]]);
-  const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 2 + z) * 3 + x]]);
+  const at = (x, y, z) => stateKey(s.palette[toDense(s.blocks)[(y * 2 + z) * 3 + x]]);
   assert.equal(at(0, 0, 0), 'minecraft:air');
   assert.equal(at(1, 0, 0), 'minecraft:stone');
   assert.equal(at(2, 0, 0), 'minecraft:lever[face=floor,facing=east,powered=false]');
   assert.equal(at(2, 1, 1), 'minecraft:stone');
-  assert.equal(s.blocks.filter((b) => b === 0).length, 3); // the file's air is the palette's entry 0
+  assert.equal(toDense(s.blocks).filter((b) => b === 0).length, 3); // the file's air is the palette's entry 0
   // The farm test's server upgrades entries named like the game's own NBT.
   assert.equal(
     JSON.stringify(s.palette[2]),
@@ -628,8 +629,8 @@ test('reads Sponge schematics version 2, with palette indexes past 127 taking tw
     }),
   );
   assert.deepEqual(s.size, [40_000, 1, 1]);
-  assert.equal(stateKey(s.palette[s.blocks[199]]), 'minecraft:block_199');
-  assert.equal(stateKey(s.palette[s.blocks[328]]), 'minecraft:block_128');
+  assert.equal(stateKey(s.palette[toDense(s.blocks)[199]]), 'minecraft:block_199');
+  assert.equal(stateKey(s.palette[toDense(s.blocks)[328]]), 'minecraft:block_128');
   assert.equal(s.name, '');
 });
 
@@ -645,7 +646,7 @@ test('a Sponge schematic with a bad version, size, palette or block data is dama
       BlockData: varints([1, 0]),
       ...over,
     });
-  assert.equal(readSponge(v2({})).blocks[0], 1);
+  assert.equal(toDense(readSponge(v2({})).blocks)[0], 1);
   for (const [why, over] of [
     ['version 1', { Version: 1 }],
     ['no version', { Version: 'two' }],
@@ -714,7 +715,7 @@ const structure = (over) => {
 test('reads vanilla structure files; positions the list leaves out are structure void and stay empty', () => {
   const s = parse(structure({}));
   assert.deepEqual([s.size, s.dataVersion, s.palettes, s.name], [[3, 2, 1], 3953, 1, '']);
-  const at = (x, y, z) => stateKey(s.palette[s.blocks[(y * 1 + z) * 3 + x]]);
+  const at = (x, y, z) => stateKey(s.palette[toDense(s.blocks)[(y * 1 + z) * 3 + x]]);
   assert.equal(at(0, 0, 0), 'minecraft:stone');
   assert.equal(at(1, 0, 0), 'minecraft:air'); // not listed: structure void
   assert.equal(at(2, 0, 0), 'minecraft:chest[facing=north,type=single,waterlogged=false]');
@@ -728,7 +729,7 @@ test('a structure with several palettes draws the first and says how many there 
   ];
   const s = parse(structure({ palette: undefined, palettes: variants }));
   assert.equal(s.palettes, 2);
-  assert.equal(stateKey(s.palette[s.blocks[0]]), 'minecraft:oak_planks');
+  assert.equal(stateKey(s.palette[toDense(s.blocks)[0]]), 'minecraft:oak_planks');
 });
 
 test('a structure with Create-sized block lists reads without keeping an object per block', () => {
@@ -740,11 +741,11 @@ test('a structure with Create-sized block lists reads without keeping an object 
   const s = parse(
     nbt({ size: [sx, sy, sz], palette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:stone' }], blocks }),
   );
-  assert.equal(s.blocks.filter(Boolean).length, 200_000);
+  assert.equal(toDense(s.blocks).filter(Boolean).length, 200_000);
 });
 
 test('a structure with a bad size, palette, position or index is damaged, not guessed at', () => {
-  assert.equal(parse(structure({})).blocks.length, 6);
+  assert.equal(toDense(parse(structure({})).blocks).length, 6);
   const bad = (blocks) => ({ blocks });
   for (const [why, over] of [
     ['a size of two', { size: [3, 2] }],

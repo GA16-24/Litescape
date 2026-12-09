@@ -4,6 +4,7 @@
 // The desktop app (desktop/litematic.js) and web pages both run this, so it uses nothing of Node's or the DOM's.
 
 import { blockEntityReader } from './blockentities.js';
+import { packed, sections, set } from './sections.js';
 
 // The readers' messages for the player. The app's dialog and the viewer's api() translate them, so keep them in step
 // with reason() in desktop/farmwindow.js and SERVER in web-dev/i18n.test.mjs.
@@ -363,8 +364,8 @@ const entitiesOf = (list, by = [0, 0, 0]) =>
   });
 
 /**
- * A .litematic as { name, author, dataVersion, size, palette, blocks: Uint16Array, entities }, regions merged (later
- * ones win), blocks indexed (y * sz + z) * sx + x like the viewer, palette entry 0 air, entities as entityOf gives them.
+ * A .litematic as { name, author, dataVersion, size, palette, blocks, entities }, regions merged (later ones win),
+ * blocks in 16³ sections (sections.js) like the viewer keeps them, palette entry 0 air, entities as entityOf gives them.
  */
 export const readLitematic = (nbt) => litematicOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())));
 
@@ -405,7 +406,7 @@ function litematicOf(root) {
   const size = hi.map((v, k) => v - lo[k]);
   const total = size[0] * size[1] * size[2];
   if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
-  const blocks = new Uint16Array(total);
+  const blocks = sections(size);
   const { palette, add } = paletteBuilder();
   for (const {
     r,
@@ -427,7 +428,7 @@ function litematicOf(root) {
           if (off + bits > 32) v |= words[word + 1] << (32 - off);
           start += bits;
           const id = ids[v & mask];
-          if (id) blocks[((y + min[1] - lo[1]) * size[2] + z + min[2] - lo[2]) * size[0] + x + min[0] - lo[0]] = id;
+          if (id) set(blocks, x + min[0] - lo[0], y + min[1] - lo[1], z + min[2] - lo[2], id);
         }
   }
   const entities = regions.flatMap((g) =>
@@ -443,7 +444,14 @@ function litematicOf(root) {
       g.min.map((v, i) => v - lo[i]),
     ),
   );
-  return { ...metadata(root.Metadata, root.MinecraftDataVersion), size, palette, blocks, entities, blockEntities };
+  return {
+    ...metadata(root.Metadata, root.MinecraftDataVersion),
+    size,
+    palette,
+    blocks: packed(blocks),
+    entities,
+    blockEntities,
+  };
 }
 
 const MAX_TEXT = 256; // a string tag can hold 65,535 characters, which no page should show
@@ -524,9 +532,9 @@ function spongeOf(root) {
     if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
     ids[i] = add(state);
   }
-  const blocks = new Uint16Array(total);
+  const blocks = sections(size);
   let p = 0;
-  for (let n = 0; n < total; n++) {
+  for (let n = 0, x = 0, y = 0, z = 0; n < total; n++) {
     let v = 0;
     // An index is below the palette's length, which readNbt caps at 2 million, so 3 bytes (21 bits) always do; a
     // longer one is damaged rather than cut down to some index that happens to exist.
@@ -537,7 +545,14 @@ function spongeOf(root) {
       if (!(b & 0x80)) break;
     }
     if (ids[v] === undefined) throw new Error(DAMAGED);
-    blocks[n] = ids[v];
+    set(blocks, x, y, z, ids[v]);
+    if (++x === size[0]) {
+      x = 0;
+      if (++z === size[2]) {
+        z = 0;
+        y++;
+      }
+    }
   }
   // Version 2 entities sit at their world position, so take the Offset off as Litematica does.
   const off =
@@ -547,7 +562,7 @@ function spongeOf(root) {
     off.map((v) => -v),
   );
   const blockEntities = blockEntitiesOf(v3 ? s.Blocks?.BlockEntities : s.BlockEntities);
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks, entities, blockEntities };
+  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks: packed(blocks), entities, blockEntities };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name. */
@@ -603,19 +618,19 @@ function structureOf(root, { raw, count, blockEntities }) {
   if (!Array.isArray(first) || !first.every(isState)) throw new Error(DAMAGED);
   const { palette, add } = paletteBuilder();
   const ids = first.map(add);
-  const blocks = new Uint16Array(total);
+  const blocks = sections(size);
   for (let i = 0; i < count * 4; i += 4) {
     const [x, y, z, state] = raw.subarray(i, i + 4);
     if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz || state < 0 || state >= ids.length)
       throw new Error(DAMAGED);
-    blocks[(y * sz + z) * sx + x] = ids[state];
+    set(blocks, x, y, z, ids[state]);
   }
   const entities = entitiesOf(root.entities);
   return {
     ...metadata(undefined, root.DataVersion),
     size,
     palette,
-    blocks,
+    blocks: packed(blocks),
     palettes: palettes.length,
     entities,
     blockEntities,

@@ -7,7 +7,16 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, normalize } from 'node:path';
-import { blockOf, blocksOf, blockTable, namesOf, replacements, schematicFiles, viewOf } from '../desktop/farm.js';
+import {
+  blockOf,
+  blocksOf,
+  blockTable,
+  namesOf,
+  replacements,
+  schematicFiles,
+  sectionsBody,
+  viewOf,
+} from '../desktop/farm.js';
 import { readSchematic } from '../desktop/litematic.js';
 import { replaceBlocks } from '../desktop/replace.js';
 
@@ -450,6 +459,11 @@ createServer(async (req, res) => {
           return send(200, { ...st, server, servers, singleplayer: false, olderServer });
         }
         return send(200, { ...withContributors(state), phone: mode === 'phone' || undefined, look });
+      case '/api/view/sections': {
+        const f = appFiles().find((f) => f.id === url.searchParams.get('id'));
+        if (!f) return send(404, { error: 'That schematic file is gone' });
+        return send(200, sectionsBody(readSchematic(f.path)), 'application/octet-stream');
+      }
       case '/api/view': {
         await new Promise((r) => setTimeout(r, 250));
         if (url.searchParams.get('type') === 'file') {
