@@ -2,7 +2,7 @@
 // block entities under them follow, and every other byte is copied as it was, so nothing the app doesn't read is lost.
 
 import zlib from 'node:zlib';
-import { DAMAGED, readLitematic, stateKey } from './litematic.js';
+import { DAMAGED, gunzip, stateKey } from './litematic.js';
 
 const FIXED = [0, 1, 2, 4, 8, 4, 8];
 
@@ -71,18 +71,52 @@ const list = (parts) => {
   return Buffer.concat([h, ...parts]);
 };
 
-/** The compound at `p` again, with edit(name, tag)'s payload in place of each tag it returns one for, and without those it returns null for. */
+/**
+ * The compound at `p` again as a list of buffers, with the buffers edit(name, tag) returns in place of each tag's payload
+ * it returns some for, and without those it returns null for. A list, so a big region's block states are copied once.
+ */
 function rebuild(b, p, edit) {
   const parts = [];
   for (const [name, t] of tags(b, p)) {
     const payload = edit(name, t);
     if (payload === null) continue;
-    parts.push(payload ? Buffer.concat([b.subarray(t.head, t.at), payload]) : b.subarray(t.head, t.end));
+    if (payload) {
+      parts.push(b.subarray(t.head, t.at));
+      for (const x of payload) parts.push(x); // a loop: a file can hold more regions than a call takes arguments
+    } else parts.push(b.subarray(t.head, t.end));
   }
-  return Buffer.concat([...parts, Buffer.from([0])]);
+  parts.push(Buffer.from([0]));
+  return parts;
 }
 
 const int = (b, t) => (t?.type === 3 ? b.readInt32BE(t.at) : null);
+
+/** The palette entry with tags `t`: its block state and the names of its id and properties tags. */
+function stateOf(b, t) {
+  const id = t.has('id') ? 'id' : 'Name';
+  // The tag the entry has (stateKey reads properties first), else the one that goes with its id tag.
+  const props = t.has('properties') || (id === 'id' && !t.has('Properties')) ? 'properties' : 'Properties';
+  const read = (v) => (v?.type === 8 ? b.toString('utf8', v.at + 2, v.end) : null);
+  const have = Object.create(null);
+  if (t.get(props)?.type === 10) for (const [k, v] of tags(b, t.get(props).at)) have[k] = read(v);
+  return { id, props, state: { [id]: read(t.get(id)), [props]: have } };
+}
+
+/** The regions' palettes merged as the viewer numbers them (parse): air, then each state once, regions in Object.values order. */
+function paletteOf(b, regions) {
+  const byName = Object.create(null); // so a region named __proto__ counts, as in readNbt
+  for (const [name, r] of tags(b, regions.at)) byName[name] = r;
+  const out = new Map([['minecraft:air', { Name: 'minecraft:air' }]]);
+  for (const r of Object.values(byName)) {
+    const palette = r.type === 10 && tags(b, r.at).get('BlockStatePalette');
+    if (palette?.type !== 9) throw new Error(DAMAGED);
+    for (const [q] of compounds(b, palette.at)) {
+      const { state } = stateOf(b, tags(b, q));
+      if (!out.has(stateKey(state))) out.set(stateKey(state), state);
+    }
+  }
+  return [...out.values()];
+}
 
 /** A region with its palette entries replaced and its block entities following them; undefined when nothing changed. */
 function region(b, p, states) {
@@ -93,21 +127,16 @@ function region(b, p, states) {
   const [sx, sy, sz] = ['x', 'y', 'z'].map((k) => Math.abs(int(b, size.get(k))));
   const changed = new Map();
   const entries = compounds(b, palette.at).map(([q, e], i) => {
-    const t = tags(b, q);
-    const id = t.has('id') ? 'id' : 'Name';
-    const props = id === 'id' ? 'properties' : 'Properties';
-    const read = (v) => (v?.type === 8 ? b.toString('utf8', v.at + 2, v.end) : null);
-    const have = Object.create(null);
-    if (t.get(props)?.type === 10) for (const [k, v] of tags(b, t.get(props).at)) have[k] = read(v);
-    const to = states.get(stateKey({ [id]: read(t.get(id)), [props]: have }));
+    const { id, props, state } = stateOf(b, tags(b, q));
+    const to = states.get(stateKey(state));
     if (!to) return b.subarray(q, e);
     changed.set(i, to);
-    const kept = rebuild(b, q, (name) => (name === id ? str(to.n) : name === props ? null : undefined));
+    const kept = rebuild(b, q, (name) => (name === id ? [str(to.n)] : name === props ? null : undefined));
     const pairs = to.p ? to.p.split(',').map((kv) => kv.split('=')) : [];
     const properties = pairs.length
       ? tag(10, props, Buffer.concat([...pairs.map(([k, v]) => tag(8, k, str(v))), Buffer.from([0])]))
       : Buffer.alloc(0);
-    return Buffer.concat([kept.subarray(0, -1), properties, Buffer.from([0])]);
+    return Buffer.concat([...kept.slice(0, -1), properties, Buffer.from([0])]);
   });
   if (!changed.size) return undefined;
   // Litematica packs palette indices back to back, so one can span two longs.
@@ -132,29 +161,36 @@ function region(b, p, states) {
       if (!to) return [b.subarray(q, e)];
       // A block without a block entity keeps none; one with a different kind (a chest made a barrel) is renamed.
       if (!to.be) return [];
-      return [rebuild(b, q, (name) => (name === 'id' && t.get('id').type === 8 ? str(to.be) : undefined))];
+      return [
+        Buffer.concat(rebuild(b, q, (name) => (name === 'id' && t.get('id').type === 8 ? [str(to.be)] : undefined))),
+      ];
     });
   return rebuild(b, p, (name) =>
     name === 'BlockStatePalette'
-      ? list(entries)
+      ? [list(entries)]
       : name === 'TileEntities' && blockEntities
-        ? list(blockEntities)
+        ? [list(blockEntities)]
         : undefined,
   );
 }
 
 /**
- * The gzipped .litematic `gz` with every block state whose key (stateKey) is in `states` replaced by its value
- * { n: block id, p: "k=v,..." properties, be: the new block's block entity type or "" }. Checks the file as opening it does.
+ * `gz` with each block state whose stateKey is in `states` replaced by its { n: id, p: "k=v,...", be: block entity or "" }.
+ * `states` may be a function of the viewer's palette (null gives null). Only palettes are read: check the file opens first.
  */
 export function replaceBlocks(gz, states) {
-  readLitematic(gz);
-  const b = zlib.gunzipSync(gz);
+  const b = gunzip(gz);
   const root = 3 + b.readUInt16BE(1);
+  const top = tags(b, root);
+  const regions = top.get('Regions');
+  // parse reads a root with a size list as a structure file, whose palette this doesn't number
+  if (b[0] !== 10 || regions?.type !== 10 || top.get('size')?.type === 9) throw new Error(DAMAGED);
+  const swaps = typeof states === 'function' ? states(paletteOf(b, regions)) : states;
+  if (!swaps) return null;
   const body = rebuild(b, root, (name, t) =>
     name === 'Regions' && t.type === 10
-      ? rebuild(b, t.at, (_, r) => (r.type === 10 ? region(b, r.at, states) : undefined))
+      ? rebuild(b, t.at, (_, r) => (r.type === 10 ? region(b, r.at, swaps) : undefined))
       : undefined,
   );
-  return zlib.gzipSync(Buffer.concat([b.subarray(0, root), body]));
+  return zlib.gzipSync(Buffer.concat([b.subarray(0, root), ...body]));
 }

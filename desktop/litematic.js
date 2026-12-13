@@ -20,10 +20,15 @@ export {
   TOO_MANY_KINDS,
 } from '../src/client/resources/web/schematic.js';
 
-function gunzip(gz) {
+export function gunzip(gz) {
   if (gz.length > MAX_FILE) throw new Error(TOO_LARGE);
+  // One output chunk the size the gzip trailer gives: in many, zlib keeps them all and a copy joined, twice the memory.
+  const size = gz.length >= 4 ? gz.readUInt32LE(gz.length - 4) : 0;
   try {
-    return zlib.gunzipSync(gz, { maxOutputLength: MAX_NBT });
+    return zlib.gunzipSync(gz, {
+      maxOutputLength: MAX_NBT,
+      chunkSize: Math.max(64 * 1024, Math.min(size + 1, MAX_NBT)),
+    });
   } catch (e) {
     throw new Error(e.code === 'ERR_BUFFER_TOO_LARGE' ? TOO_LARGE : DAMAGED, { cause: e });
   }

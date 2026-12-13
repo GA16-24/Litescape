@@ -19,6 +19,7 @@ import {
   TOO_LARGE,
   TOO_MANY_BLOCKS,
 } from './litematic.js';
+import { replaceBlocks } from './replace.js';
 
 /** A short tag, which Sponge uses for a schematic's width, height and length. */
 class Short {
@@ -102,7 +103,7 @@ function nbt(root) {
       i32(v.length);
       for (const x of v) body(x);
     } else {
-      for (const [k, x] of Object.entries(v)) {
+      for (const [k, x] of v instanceof Map ? v : Object.entries(v)) {
         u8(type(x));
         s(k);
         body(x);
@@ -809,4 +810,51 @@ test('readSchematic reads a structure file too', () => {
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
+});
+
+test('a copy with replaced blocks numbers the palette as the viewer does, regions in Object.values order', () => {
+  const region = (palette) => ({
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 2, y: 1, z: 1 },
+    BlockStatePalette: palette,
+    BlockStates: pack([0, 1], 2),
+  });
+  const file = nbt({
+    // A Map keeps "b" before "1" in the file, where Object.values puts "1" first.
+    Regions: new Map([
+      [
+        'b',
+        region([
+          { Name: 'minecraft:dirt' },
+          { Name: 'minecraft:lever', Properties: { face: 'floor', powered: 'false' } },
+        ]),
+      ],
+      ['1', region([{ Name: 'minecraft:air' }, { Name: 'minecraft:glass' }, { Name: 'minecraft:dirt' }])],
+      // a field like any other in readNbt, and an entry whose properties are spelled the newer way
+      [
+        '__proto__',
+        region([
+          { Name: 'minecraft:stone' },
+          { Name: 'minecraft:lever', properties: { face: 'wall', powered: 'false' } },
+        ]),
+      ],
+    ]),
+  });
+  let seen;
+  assert.equal(
+    replaceBlocks(file, (palette) => {
+      seen = palette.map(stateKey);
+      return null;
+    }),
+    null,
+  );
+  assert.deepEqual(seen, parse(file).palette.map(stateKey));
+  assert.deepEqual(seen, [
+    'minecraft:air',
+    'minecraft:glass',
+    'minecraft:dirt',
+    'minecraft:lever[face=floor,powered=false]',
+    'minecraft:stone',
+    'minecraft:lever[face=wall,powered=false]',
+  ]);
 });
