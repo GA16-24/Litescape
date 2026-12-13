@@ -158,4 +158,7 @@ test('with lod, chunks where a block takes under 3 pixels are drawn from 2×2×2
   // A picked material stays fine however far, so its few blocks don't vanish into cells.
   const iso = await mesh(w, 5, { lod: true, px: 2, iso: 0 });
   assert.equal(facesOf(iso.chunks), 6 * 20 * 20);
+  // So does a single layer, whose cells would never fill.
+  const layer = await mesh(w, 6, { lod: true, px: 2, y0: 5, y1: 5 });
+  assert.equal(facesOf(layer.chunks), 2 * 20 * 20 + 4 * 20);
 });
