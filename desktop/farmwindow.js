@@ -4,7 +4,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Notification, powerSaveBlocker, protocol, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Notification,
+  powerSaveBlocker,
+  protocol,
+  session,
+  utilityProcess,
+} from 'electron';
 import {
   blockOf,
   blocksDir,
@@ -24,16 +34,7 @@ import {
 } from './farm.js';
 import { lang, t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
-import {
-  DAMAGED,
-  parse,
-  readSchematic,
-  readSchematicFile,
-  TOO_BIG,
-  TOO_LARGE,
-  TOO_MANY_BLOCKS,
-  TOO_MANY_KINDS,
-} from './litematic.js';
+import { DAMAGED, parse, readSchematicFile, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
 import { replaceBlocks } from './replace.js';
 import { readList, writeList } from './savefile.js';
@@ -151,13 +152,19 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     () => farmWin !== null && !farmWin.isDestroyed() && farmRunning(farmStatus(), server, run?.sentTo),
   );
 
-  // The file read last, { path, modified, s }, so opening one (checked, then its view, then its blocks) reads it once.
-  // Let go once its blocks are sent, or after a minute if they never are: a big build's take hundreds of MB.
+  // The file read last, { path, modified, s: a promise of it }, so opening one (checked, then its view, then its
+  // blocks) reads it once. Let go once its blocks are sent, or after a minute if they never are: they can be 512 MB.
   let held = null;
   let release;
   function readOnce(p) {
     const modified = fs.statSync(p).mtimeMs;
-    if (held?.path !== p || held.modified !== modified) held = { path: p, modified, s: readSchematic(p) };
+    if (held?.path !== p || held.modified !== modified) {
+      const s = readApart(p);
+      held = { path: p, modified, s };
+      s.catch(() => {
+        if (held?.s === s) held = null; // the next try reads it again
+      });
+    }
     clearTimeout(release);
     release = setTimeout(() => {
       held = null;
@@ -165,10 +172,26 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return held;
   }
 
+  /** readSchematic(p) in readfile.js's process, so what reading takes leaves with it. */
+  function readApart(p) {
+    return new Promise((resolve, reject) => {
+      const child = utilityProcess.fork(path.join(import.meta.dirname, 'readfile.js'), [], {
+        serviceName: 'Schematic reader',
+      });
+      child.once('message', (m) => {
+        child.kill();
+        if (m.error) reject(new Error(m.error));
+        else resolve(m.s);
+      });
+      child.once('exit', () => reject(new Error(TOO_BIG))); // before it answered: most likely out of memory
+      child.postMessage(p);
+    });
+  }
+
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const { s } = readOnce(file.path);
+    const s = await readOnce(file.path).s;
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
@@ -238,7 +261,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     } catch {
       return json({ error: "Litescape can't save there. Choose another folder." }, 500);
     }
-    return json({ id: openFiles([dest], false) });
+    return json({ id: await openFiles([dest], false) });
   }
 
   async function api(req, url) {
@@ -257,7 +280,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const { s, modified } = readOnce(file.path);
+        const read = readOnce(file.path);
+        const s = await read.s;
+        const { modified } = read;
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
@@ -269,7 +294,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const read = readOnce(file.path);
         if (String(read.modified) !== q.get('modified'))
           return json({ error: 'This file changed since you opened it' }, 409);
-        const body = sectionsBody(read.s);
+        const body = sectionsBody(await read.s);
         held = null;
         return new Response(body, {
           headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
@@ -303,7 +328,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
           properties: ['openFile'],
         });
-        return json({ id: canceled ? undefined : openFiles(filePaths, false) });
+        return json({ id: canceled ? undefined : await openFiles(filePaths, false) });
       }
       default:
         return json({ error: 'Not available in the app' }, 404);
@@ -398,7 +423,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
    * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
    * Files are never moved or written. show: false is for Open file…, whose page opens the file. Returns the shown id.
    */
-  function openFiles(paths, show = true) {
+  async function openFiles(paths, show = true) {
     const ok = [];
     const failed = [];
     for (const p of new Set(paths)) {
@@ -407,7 +432,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           throw new Error(
             t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'),
           );
-        readOnce(p);
+        await readOnce(p).s;
         ok.push(p);
       } catch (e) {
         failed.push([p, reason(e)]);

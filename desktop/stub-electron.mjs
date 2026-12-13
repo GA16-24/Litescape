@@ -114,3 +114,18 @@ export const powerSaveBlocker = { start: () => 0, stop() {} };
 export const protocol = { registerSchemesAsPrivileged() {} };
 const fakeSession = () => ({ protocol: { handle() {} }, registerPreloadScript() {} });
 export const session = { defaultSession: fakeSession(), fromPartition: fakeSession };
+// readfile.js's process, run in this one: answers its first message as the real one would.
+export const utilityProcess = {
+  fork(file) {
+    const child = new EventEmitter();
+    child.kill = () => child.emit('exit', 0);
+    child.postMessage = async (data) => {
+      const parentPort = new EventEmitter();
+      parentPort.postMessage = (m) => child.emit('message', m);
+      globalThis.process.parentPort = parentPort;
+      await import(`${new URL(`file://${file}`).href}?${Math.random()}`);
+      parentPort.emit('message', { data });
+    };
+    return child;
+  },
+};

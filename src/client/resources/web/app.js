@@ -371,6 +371,7 @@ new ResizeObserver(resize).observe($('inspector'));
 controls.addEventListener('change', () => {
   needsRender = true;
   if (camera === ortho) syncPreset();
+  lodSoon();
 });
 function frame(now) {
   requestAnimationFrame(frame);
@@ -547,6 +548,16 @@ const worker = newWorker('mesher.js');
 let meshSeq = 0;
 let meshGen = 0; // the mesher's load: results for an earlier one are another view's
 let meshed = new Set(); // chunks sent since that load
+function dropArray() {
+  this.array = null;
+}
+// A restored WebGL context has none of the meshes, and the page no longer has their vertices to send again.
+canvas.addEventListener('webglcontextrestored', () => {
+  for (const c of [...chunkMeshes.keys()]) dropChunk(c);
+  meshed = new Set();
+  worker.postMessage({ type: 'redraw' });
+  remesh();
+});
 /** The positions in a view's box, air included. */
 const cells = (d) => d.size[0] * d.size[1] * d.size[2];
 function dropChunk(c) {
@@ -604,12 +615,16 @@ worker.onmessage = (e) => {
       if (!g.idx.length) return;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
-      geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
+      geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2, true));
       geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, true));
       geo.setAttribute('pid', new THREE.BufferAttribute(g.pid, 1));
       geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
+      // The graphics card keeps the only copy: nothing reads a chunk's vertices back (picking walks the blocks).
+      geo.computeBoundingSphere();
+      for (const a of [...Object.values(geo.attributes), geo.index]) a.onUpload(dropArray);
       const mesh = new THREE.Mesh(geo, materials[i]);
       mesh.position.fromArray(at);
+      mesh.scale.setScalar(1 / 256); // the mesher's POS_SCALE
       mesh.renderOrder = i;
       root.add(mesh);
       list.push(mesh);
@@ -645,31 +660,51 @@ function remesh() {
     meshQueued = false;
     if (!S.data) return; // another view is loading
     const [y0, y1] = layerRange();
-    const order = S.layerMode === 'order' ? steps() : null;
     showEntities(y0, y1, S.layerMode === 'order');
-    worker.postMessage({
-      type: 'mesh',
-      seq: ++meshSeq,
-      opts: {
-        y0,
-        y1,
-        step: order ? S.step : -1,
-        steps: order ? order.values.length : 0,
-        filter: S.status && !order ? S.filter : 'all',
-        ghosts: S.ghosts,
-        iso: order ? -1 : S.iso,
-        spawn: S.spawn && lightFits(),
-        terrain: S.terrain,
-        status: S.status,
-        statusVer: S.statusVer,
-        iris: shaderWanted(),
-        separateAo: !!iris?.separateAo,
-        maxFaces: MAX_FACES,
-        eye: camera.position.toArray(),
-      },
-    });
+    worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
     setGridY(y0);
   });
+}
+
+function meshOpts() {
+  const [y0, y1] = layerRange();
+  const order = S.layerMode === 'order' ? steps() : null;
+  return {
+    y0,
+    y1,
+    step: order ? S.step : -1,
+    steps: order ? order.values.length : 0,
+    filter: S.status && !order ? S.filter : 'all',
+    ghosts: S.ghosts,
+    iso: order ? -1 : S.iso,
+    spawn: S.spawn && lightFits(),
+    terrain: S.terrain,
+    status: S.status,
+    statusVer: S.statusVer,
+    iris: shaderWanted(),
+    separateAo: !!iris?.separateAo,
+    maxFaces: MAX_FACES,
+    eye: camera.position.toArray(),
+    ...lodView(),
+  };
+}
+
+// Builds of more blocks than this draw far chunks coarse (mesher.js LOD_PX), from how many pixels a block takes.
+const LOD_BLOCKS = 4e6;
+function lodView() {
+  if (!(S.data?.nonAir > LOD_BLOCKS)) return {};
+  const h = canvas.clientHeight || 1;
+  if (camera === ortho) return { lod: true, px: (h * ortho.zoom) / (ortho.top - ortho.bottom) };
+  return { lod: true, pxAt1: h / (2 * Math.tan((persp.fov * Math.PI) / 360)) };
+}
+// Once the camera settles, the mesher redraws only the chunks that turn coarse or fine.
+let lodTimer = 0;
+function lodSoon() {
+  if (!(S.data?.nonAir > LOD_BLOCKS)) return;
+  clearTimeout(lodTimer);
+  lodTimer = setTimeout(() => {
+    if (S.data && !meshQueued) worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
+  }, 250);
 }
 
 let entityMeshes = new THREE.Group();
@@ -990,6 +1025,7 @@ function prepare(data, atlas, refit) {
   buildHelpers(data);
   countMaterials();
   if (refit) S.pendingFit = true;
+  if (refit && data.nonAir > LOD_BLOCKS) fit(); // so the first chunks are coarse or not from where the camera ends up
   remesh();
   renderAll();
   renderFarmMarks();

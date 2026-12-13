@@ -21,6 +21,8 @@ const TOO_MANY = 'More faces than this device can draw';
 // Blocks are kept in 16×16×16 sections like sections.js lays them out; an exported page runs this as a classic worker,
 // which can't import that, so the few lookups it needs are here. Meshes are built CHUNK blocks a side at a time.
 const CHUNK = 64;
+// With opts.lod, a chunk where a block takes less than this many pixels is drawn from 2×2×2 cells (coarseCells).
+const LOD_PX = 3;
 
 let V = null;
 let gen = 0; // the load the requests are for
@@ -41,14 +43,17 @@ self.onmessage = (e) => {
   }
   if (m.type === 'order' && V) {
     V.rank = m.rank; // build step per slot (sections layout), 0xffff for blocks the game places by itself
+    V.shown = null;
     built.clear();
     return;
   }
   if (m.type === 'ent' && V) {
     V.ent = m.ent; // palette index -> block.properties id, for mc_Entity
+    V.shown = null;
     built.clear();
     return;
   }
+  if (m.type === 'redraw') built.clear(); // the page lost its meshes with its WebGL context
   if (m.type === 'mesh' && V) run(m.seq, m.opts);
 };
 
@@ -71,12 +76,16 @@ class Buf {
   }
 }
 
+// Without a shader pack a chunk's vertices are small: positions in 1/256 of a block from its corner (app.js scales
+// them back), texture coordinates as fractions of 65,535, so a face takes 72 bytes in place of 132.
+const POS_SCALE = 256;
+
 function group(iris) {
   const g = {
-    pos: new Buf(Float32Array),
-    uv: new Buf(Float32Array),
+    pos: new Buf(iris ? Float32Array : Int16Array),
+    uv: new Buf(iris ? Float32Array : Uint16Array),
     col: new Buf(Uint8Array),
-    pid: new Buf(Float32Array),
+    pid: new Buf(iris ? Float32Array : Uint16Array),
     idx: new Buf(Uint32Array),
     verts: 0,
   };
@@ -97,14 +106,21 @@ function group(iris) {
 async function run(seq, o) {
   const mine = ++job;
   const me = gen;
-  const vis = visOf(o);
-  const light = o.iris ? lightOf(vis) : null;
-  const shown = vis.slice();
-  const spawn = o.spawn ? spawnMarks(vis) : null;
-  self.postMessage({ gen: me, seq, vis: shown, spawn, spawnTotal: o.spawn ? spawnable().length : 0 }, [
-    shown.buffer,
-    ...(spawn ? [spawn.buffer] : []),
-  ]);
+  // A request that differs only in where the camera is (for coarse chunks) keeps what shows, which the page has.
+  const { eye, px, pxAt1, status, maxFaces, ...shows } = o;
+  const key = JSON.stringify(shows);
+  if (V.shown?.key !== key) {
+    const vis = visOf(o);
+    V.shown = { key, vis, light: o.iris ? lightOf(vis) : null };
+    const copy = vis.slice();
+    const spawn = o.spawn ? spawnMarks(vis) : null;
+    self.postMessage({ gen: me, seq, vis: copy, spawn, spawnTotal: o.spawn ? spawnable().length : 0 }, [
+      copy.buffer,
+      ...(spawn ? [spawn.buffer] : []),
+    ]);
+  }
+  const { vis, light } = V.shown;
+  const coarse = (d) => !!o.lod && !o.iris && (px ?? pxAt1 / Math.max(d, 1)) < LOD_PX;
   const [nx, ny, nz] = o.iris ? [1, 1, 1] : V.chunks;
   const size = o.iris ? [V.sx, V.sy, V.sz] : [CHUNK, CHUNK, CHUNK];
   const list = [];
@@ -143,14 +159,15 @@ async function run(seq, o) {
     transfer = [];
     last = performance.now();
   };
-  for (const { c, at } of list) {
+  for (const { c, at, d } of list) {
     const lo = at[1] - 1,
       hi = at[1] + size[1];
     const sig = `${common}${Math.max(lo, Math.min(hi, o.y0))},${Math.max(lo, Math.min(hi, o.y1))}`;
-    if (built.get(c)?.sig === sig) continue;
+    const lod = coarse(d);
+    if (built.get(c)?.sig === (lod ? `${sig}lod` : sig)) continue;
     let out;
     try {
-      out = chunk(o, vis, light, at, size, (n) => {
+      out = chunk(o, vis, light, at, size, lod, (n) => {
         if (faces - (built.get(c)?.faces ?? 0) + n > o.maxFaces) throw new Error(TOO_MANY); // its old mesh goes
       });
     } catch (e) {
@@ -160,7 +177,7 @@ async function run(seq, o) {
       return self.postMessage({ gen: me, seq, failed: true });
     }
     faces += out.faces - (built.get(c)?.faces ?? 0);
-    built.set(c, { sig, faces: out.faces });
+    built.set(c, { sig: lod ? `${sig}lod` : sig, faces: out.faces });
     batch.push({ c, at, groups: out.groups });
     for (const g of out.groups) for (const a of Object.values(g)) transfer.push(a.buffer);
     if (performance.now() - last > 50) {
@@ -235,8 +252,11 @@ const blockAt = (x, y, z) => {
 };
 const inside = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < V.sx && y < V.sy && z < V.sz;
 
-/** The mesh of the chunk at `at`, positions from its corner. `count(faces)` throws past the page's limit. */
-function chunk(o, vis, light, at, size, count) {
+/**
+ * The mesh of the chunk at `at`, positions from its corner, from 2×2×2 cells when `lod`. `count(faces)` throws past
+ * the page's limit.
+ */
+function chunk(o, vis, light, at, size, lod, count) {
   const { sx, sy, sz, pal, rects } = V;
   const blocks = V.blocks.data;
   const st = o.status;
@@ -246,6 +266,9 @@ function chunk(o, vis, light, at, size, count) {
   let faces = 0;
   const [ax, ay, az] = at;
 
+  const ps = iris ? 1 : POS_SCALE;
+  const us = iris ? 1 : 65535;
+  const round = iris ? (v) => v : Math.round;
   const emit = (G, x, y, z, q, off, r, g2, b2, pidv, e, p) => {
     // q: [tex, cull, tint, layer, shade, x,y,z,u,v ×4]
     if (++faces % 4096 === 0) count(faces);
@@ -258,11 +281,11 @@ function chunk(o, vis, light, at, size, count) {
     if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p);
     for (let k = 0; k < 4; k++) {
       const j = off + 5 + k * 5;
-      G.pos.push(x - ax + q[j]);
-      G.pos.push(y - ay + q[j + 1]);
-      G.pos.push(z - az + q[j + 2]);
-      G.uv.push(u0 + q[j + 3] * du);
-      G.uv.push(v0 + q[j + 4] * dv);
+      G.pos.push(round((x - ax + q[j]) * ps));
+      G.pos.push(round((y - ay + q[j + 1]) * ps));
+      G.pos.push(round((z - az + q[j + 2]) * ps));
+      G.uv.push(round((u0 + q[j + 3] * du) * us));
+      G.uv.push(round((v0 + q[j + 4] * dv) * us));
       if (!iris) {
         G.col.push(r);
         G.col.push(g2);
@@ -304,56 +327,128 @@ function chunk(o, vis, light, at, size, count) {
 
   const fluidQuad = new Float32Array(25);
   const to = [Math.min(sx, ax + size[0]), Math.min(sy, ay + size[1]), Math.min(sz, az + size[2])];
-  eachSection(
-    (s, x0, y0, z0, x1, y1, z1) => {
-      for (let y = y0; y < y1; y++)
-        for (let z = z0; z < z1; z++)
-          for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
-            const gi = vis[k];
-            if (!gi) continue;
-            const p = blocks[k];
-            const e = pal[p];
-            const i = (y * sz + z) * sx + x;
-            const tintS = STATUS_TINT[st ? st[i] : 0];
-            quadsOf(e.q, x, y, z, e, p, gi, tintS);
-            // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
-            if (V.extra?.has(i)) quadsOf(V.extra.get(i), x, y, z, e, p, gi, tintS);
-            const f = e.f;
-            if (!f) continue;
-            const ka = y + 1 < sy ? slotAt(x, y + 1, z) : -1;
-            const above = ka >= 0 ? pal[blocks[ka]] : null;
-            const h = above?.f && above.f.k === f.k && vis[ka] ? 1 : f.h;
-            for (let d = 0; d < 6; d++) {
-              const nx = x + DIRS[d][0],
-                ny = y + DIRS[d][1],
-                nz = z + DIRS[d][2];
-              if (inside(nx, ny, nz)) {
-                const nk = slotAt(nx, ny, nz);
-                const ne = nk >= 0 ? pal[blocks[nk]] : null;
-                if (nk >= 0 && vis[nk] === gi && ne && ((ne.f && ne.f.k === f.k) || ne.opaque)) continue;
+  if (lod) coarseCells();
+  else
+    eachSection(
+      (s, x0, y0, z0, x1, y1, z1) => {
+        for (let y = y0; y < y1; y++)
+          for (let z = z0; z < z1; z++)
+            for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+              const gi = vis[k];
+              if (!gi) continue;
+              const p = blocks[k];
+              const e = pal[p];
+              const i = (y * sz + z) * sx + x;
+              const tintS = STATUS_TINT[st ? st[i] : 0];
+              quadsOf(e.q, x, y, z, e, p, gi, tintS);
+              // What its block entity adds over them (banner patterns, sherds, sign text), which is never culled.
+              if (V.extra?.has(i)) quadsOf(V.extra.get(i), x, y, z, e, p, gi, tintS);
+              const f = e.f;
+              if (!f) continue;
+              const ka = y + 1 < sy ? slotAt(x, y + 1, z) : -1;
+              const above = ka >= 0 ? pal[blocks[ka]] : null;
+              const h = above?.f && above.f.k === f.k && vis[ka] ? 1 : f.h;
+              for (let d = 0; d < 6; d++) {
+                const nx = x + DIRS[d][0],
+                  ny = y + DIRS[d][1],
+                  nz = z + DIRS[d][2];
+                if (inside(nx, ny, nz)) {
+                  const nk = slotAt(nx, ny, nz);
+                  const ne = nk >= 0 ? pal[blocks[nk]] : null;
+                  if (nk >= 0 && vis[nk] === gi && ne && ((ne.f && ne.f.k === f.k) || ne.opaque)) continue;
+                }
+                fluidFace(fluidQuad, d, h, f.t);
+                const G = gi === 2 ? groups[2] : f.l === 2 ? groups[1] : groups[0];
+                (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
+                if (e.t && o.terrain === 'faded') fade(col);
+                emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
+                // and its back, as the game draws fluid faces from inside the fluid too
+                for (let c = 0; c < 5; c++)
+                  [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
+                emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
               }
-              fluidFace(fluidQuad, d, h, f.t);
-              const G = gi === 2 ? groups[2] : f.l === 2 ? groups[1] : groups[0];
-              (iris ? irisColor : shadeColor)(f.c, d, tintS, col);
-              if (e.t && o.terrain === 'faded') fade(col);
-              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
-              // and its back, as the game draws fluid faces from inside the fluid too
-              for (let c = 0; c < 5; c++)
-                [fluidQuad[10 + c], fluidQuad[20 + c]] = [fluidQuad[20 + c], fluidQuad[10 + c]];
-              emit(G, x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
             }
-          }
-    },
-    at,
-    to,
-  );
+      },
+      at,
+      to,
+    );
   count(faces);
+
+  /**
+   * A far chunk drawn coarse: each 2×2×2 cell with at least half its blocks shown is one block twice the size, the
+   * first opaque one found in it (else any), its faces against other filled opaque cells left out.
+   */
+  function coarseCells() {
+    // Cells of the chunk and one more around it, for the faces at its edges; cell i starts at at - 2 + 2 * i.
+    const n = [0, 1, 2].map((k) => (to[k] - at[k] + 1) >> 1);
+    const [nx, ny, nz] = n.map((v) => v + 2);
+    const cnt = new Uint8Array(nx * ny * nz);
+    const rep = new Int32Array(nx * ny * nz).fill(-1);
+    const from = at.map((v) => Math.max(0, v - 2));
+    const end = [Math.min(sx, to[0] + 2), Math.min(sy, to[1] + 2), Math.min(sz, to[2] + 2)];
+    eachSection(
+      (s, x0, y0, z0, x1, y1, z1) => {
+        for (let y = Math.max(y0, from[1]); y < Math.min(y1, end[1]); y++)
+          for (let z = Math.max(z0, from[2]); z < Math.min(z1, end[2]); z++)
+            for (let x = Math.max(x0, from[0]); x < Math.min(x1, end[0]); x++) {
+              const k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+              if (vis[k] !== 1) continue;
+              const c = (((y - at[1] + 2) >> 1) * nz + ((z - at[2] + 2) >> 1)) * nx + ((x - at[0] + 2) >> 1);
+              cnt[c]++;
+              const p = blocks[k];
+              if (rep[c] < 0 || (!pal[rep[c]].opaque && pal[p].opaque)) rep[c] = p;
+            }
+      },
+      from.map((v) => v & ~15),
+      end,
+    );
+    const filled = (c) => cnt[c] >= 4;
+    if (!V.big) V.big = new Map(); // palette index -> its quads at twice the size
+    const big = V.big;
+    for (let j = 1; j <= n[1]; j++)
+      for (let l = 1; l <= n[2]; l++)
+        for (let i = 1; i <= n[0]; i++) {
+          const c = (j * nz + l) * nx + i;
+          if (!filled(c)) continue;
+          const p = rep[c];
+          const e = pal[p];
+          const [x, y, z] = [at[0] - 2 + 2 * i, at[1] - 2 + 2 * j, at[2] - 2 + 2 * l];
+          const covered = (d) => {
+            const nc = c + DIRS[d][0] + DIRS[d][2] * nx + DIRS[d][1] * nx * nz;
+            return filled(nc) && (pal[rep[nc]].opaque || rep[nc] === p);
+          };
+          if (!big.has(p)) {
+            const q = e.q.slice();
+            for (let off = 0; off < q.length; off += 25)
+              for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) q[off + 5 + k * 5 + a] *= 2;
+            big.set(p, q);
+          }
+          const q = big.get(p);
+          for (let off = 0; off < q.length; off += 25) {
+            const cull = q[off + 1];
+            if (cull >= 0 && covered(cull)) continue;
+            shadeColor(q[off + 2], q[off + 4], STATUS_TINT[0], col);
+            if (e.t && o.terrain === 'faded') fade(col);
+            emit(q[off + 3] === 2 ? groups[1] : groups[0], x, y, z, q, off, col[0], col[1], col[2], e.mid, e, p);
+          }
+          const f = e.f;
+          if (!f || q.length) continue;
+          for (let d = 0; d < 6; d++) {
+            if (covered(d)) continue;
+            fluidFace(fluidQuad, d, 1, f.t);
+            for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) fluidQuad[5 + k * 5 + a] *= 2;
+            shadeColor(f.c, d, STATUS_TINT[0], col);
+            emit(f.l === 2 ? groups[1] : groups[0], x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
+          }
+        }
+  }
 
   return {
     faces,
     groups: groups.map((G) => {
       const out = {};
       for (const [k, b] of Object.entries(G)) if (b instanceof Buf) out[k] = b.done();
+      if (!iris && G.verts <= 65536) out.idx = Uint16Array.from(out.idx);
       return out;
     }),
   };
