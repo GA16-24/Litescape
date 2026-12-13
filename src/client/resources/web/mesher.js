@@ -405,8 +405,21 @@ function chunk(o, vis, light, at, size, lod, count) {
       from.map((v) => v & ~15),
       end,
     );
-    const filled = (c) => cnt[c] >= 4;
-    if (!V.big) V.big = new Map(); // palette index -> its quads at twice the size
+    // A cell the layer cut or the box's edge passes through is drawn 1 block thick on that side, not 2.
+    const lo = [0, o.y0, 0];
+    const hi = [sx - 1, Math.min(sy - 1, o.y1), sz - 1];
+    const wide = [nx, ny, nz].map((m, k) =>
+      Array.from({ length: m }, (_, i) => {
+        const start = at[k] - 2 + 2 * i;
+        return Math.max(0, Math.min(start + 1, hi[k]) - Math.max(start, lo[k]) + 1);
+      }),
+    );
+    const blocksIn = (c) => wide[0][c % nx] * wide[1][(c / (nx * nz)) | 0] * wide[2][((c / nx) | 0) % nz];
+    // At least half its blocks; most chunks have no cell 1 block wide (cells outside the box are empty)
+    const filled = wide.some((w) => w.includes(1))
+      ? (c) => cnt[c] > 0 && cnt[c] * 2 >= blocksIn(c)
+      : (c) => cnt[c] >= 4;
+    if (!V.big) V.big = new Map(); // palette index and span -> its quads at that size
     const big = V.big;
     for (let j = 1; j <= n[1]; j++)
       for (let l = 1; l <= n[2]; l++)
@@ -415,18 +428,22 @@ function chunk(o, vis, light, at, size, lod, count) {
           if (!filled(c)) continue;
           const p = rep[c];
           const e = pal[p];
-          const [x, y, z] = [at[0] - 2 + 2 * i, at[1] - 2 + 2 * j, at[2] - 2 + 2 * l];
+          const x = at[0] - 2 + 2 * i,
+            y = Math.max(at[1] - 2 + 2 * j, lo[1]),
+            z = at[2] - 2 + 2 * l;
+          const ext = [wide[0][i], wide[1][j], wide[2][l]];
           const covered = (d) => {
             const nc = c + DIRS[d][0] + DIRS[d][2] * nx + DIRS[d][1] * nx * nz;
             return filled(nc) && (pal[rep[nc]].opaque || rep[nc] === p);
           };
-          if (!big.has(p)) {
+          const key = p * 8 + (ext[0] - 1) + (ext[1] - 1) * 2 + (ext[2] - 1) * 4;
+          if (!big.has(key)) {
             const q = e.q.slice();
             for (let off = 0; off < q.length; off += 25)
-              for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) q[off + 5 + k * 5 + a] *= 2;
-            big.set(p, q);
+              for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) q[off + 5 + k * 5 + a] *= ext[a];
+            big.set(key, q);
           }
-          const q = big.get(p);
+          const q = big.get(key);
           for (let off = 0; off < q.length; off += 25) {
             const cull = q[off + 1];
             if (cull >= 0 && covered(cull)) continue;
@@ -439,7 +456,7 @@ function chunk(o, vis, light, at, size, lod, count) {
           for (let d = 0; d < 6; d++) {
             if (covered(d)) continue;
             fluidFace(fluidQuad, d, 1, f.t);
-            for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) fluidQuad[5 + k * 5 + a] *= 2;
+            for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) fluidQuad[5 + k * 5 + a] *= ext[a];
             shadeColor(f.c, d, STATUS_TINT[0], col);
             emit(f.l === 2 ? groups[1] : groups[0], x, y, z, fluidQuad, 0, col[0], col[1], col[2], e.mid, e, p);
           }
