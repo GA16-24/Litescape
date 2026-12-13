@@ -17,6 +17,5 @@ function replaced({ file, modified, table, list }) {
   const { gz, modified: now } = readSchematicFile(file);
   if (String(now) !== modified) return { changed: true };
   // This version opened in the viewer, so its blocks were checked there.
-  const out = replaceBlocks(gz, (palette) => replacements({ palette }, table, list));
-  return out ? { out } : { unknown: true };
+  return { out: replaceBlocks(gz, (palette) => replacements({ palette }, table, list)) };
 }

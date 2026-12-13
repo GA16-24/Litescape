@@ -92,7 +92,8 @@ const int = (b, t) => (t?.type === 3 ? b.readInt32BE(t.at) : null);
 /** The palette entry with tags `t`: its block state and the names of its id and properties tags. */
 function stateOf(b, t) {
   const id = t.has('id') ? 'id' : 'Name';
-  const props = id === 'id' ? 'properties' : 'Properties';
+  // The tag the entry has (stateKey reads properties first), else the one that goes with its id tag.
+  const props = t.has('properties') || (id === 'id' && !t.has('Properties')) ? 'properties' : 'Properties';
   const read = (v) => (v?.type === 8 ? b.toString('utf8', v.at + 2, v.end) : null);
   const have = Object.create(null);
   if (t.get(props)?.type === 10) for (const [k, v] of tags(b, t.get(props).at)) have[k] = read(v);
@@ -101,7 +102,7 @@ function stateOf(b, t) {
 
 /** The regions' palettes merged as the viewer numbers them (parse): air, then each state once, regions in Object.values order. */
 function paletteOf(b, regions) {
-  const byName = {};
+  const byName = Object.create(null); // so a region named __proto__ counts, as in readNbt
   for (const [name, r] of tags(b, regions.at)) byName[name] = r;
   const out = new Map([['minecraft:air', { Name: 'minecraft:air' }]]);
   for (const r of Object.values(byName)) {

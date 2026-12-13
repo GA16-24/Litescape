@@ -830,6 +830,14 @@ test('a copy with replaced blocks numbers the palette as the viewer does, region
         ]),
       ],
       ['1', region([{ Name: 'minecraft:air' }, { Name: 'minecraft:glass' }, { Name: 'minecraft:dirt' }])],
+      // a field like any other in readNbt, and an entry whose properties are spelled the newer way
+      [
+        '__proto__',
+        region([
+          { Name: 'minecraft:stone' },
+          { Name: 'minecraft:lever', properties: { face: 'wall', powered: 'false' } },
+        ]),
+      ],
     ]),
   });
   let seen;
@@ -846,5 +854,7 @@ test('a copy with replaced blocks numbers the palette as the viewer does, region
     'minecraft:glass',
     'minecraft:dirt',
     'minecraft:lever[face=floor,powered=false]',
+    'minecraft:stone',
+    'minecraft:lever[face=wall,powered=false]',
   ]);
 });
