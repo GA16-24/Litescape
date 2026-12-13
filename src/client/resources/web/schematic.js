@@ -19,8 +19,8 @@ export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 // A box can hold 2^30 positions (1,024³), which bounds the time spent walking a file's. Memory goes by the 16³ sections
 // that aren't all air, up to `maxSections`: the app's is the most, a page asks for fewer. 640 MB of NBT holds a
 // 1,024×384×1,024 Litematica region of up to 4,096 block states, without letting a gzip bomb take the app's memory.
-export const MAX_BOX = 2 ** 30;
-export const MAX_SECTIONS = 32_768;
+const MAX_BOX = 2 ** 30;
+const MAX_SECTIONS = 32_768;
 export const MAX_FILE = 256 * 2 ** 20;
 export const MAX_NBT = 640 * 2 ** 20;
 // Tags kept as JavaScript values (a long array's longs share one typed array and aren't counted). Block entities
