@@ -1058,9 +1058,12 @@ function buildHelpers(data) {
     boxLines.geometry.dispose();
   }
   const [sx, , sz] = data.size;
-  const n = Math.ceil(Math.max(sx, sz) / 2) * 2 + 16;
-  gridHelper = new THREE.GridHelper(n, Math.min(n, 4096)); // a file can be one row of millions of blocks
-  gridHelper.position.set(sx / 2, 0, sz / 2);
+  // Past 256 blocks, lines a block apart blur into a gray sheet, so draw one per chunk.
+  const step = Math.max(sx, sz) > 256 ? 16 : 1;
+  const n = step === 1 ? Math.ceil(Math.max(sx, sz) / 2) * 2 + 16 : Math.ceil((Math.max(sx, sz) + 48) / 32) * 32;
+  gridHelper = new THREE.GridHelper(n, Math.min(n / step, 4096)); // a file can be one row of millions of blocks
+  const mid = (v) => (step === 1 ? v / 2 : 16 * Math.round(v / 32));
+  gridHelper.position.set(mid(sx), 0, mid(sz));
   setGridColors();
   scene.add(gridHelper);
 
