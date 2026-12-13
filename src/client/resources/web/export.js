@@ -339,7 +339,12 @@ export async function buildPage({
   };
   const packed = b64encode(await gzip(JSON.stringify(payload)));
   if (/<\/style/i.test(css)) throw new Error('style.css has </style in it');
-  let page = swap(html, '<html lang="en">', '<html lang="en" class="exported">');
+  // The desktop app adds its own language (farmwindow.js); whoever opens the file reads it in theirs.
+  let page = swap(
+    html.replace(/<html data-lang="[^"]*"/, '<html'),
+    '<html lang="en">',
+    '<html lang="en" class="exported">',
+  );
   page = swap(
     page,
     '<title>Litescape</title>',

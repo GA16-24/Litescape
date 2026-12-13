@@ -331,6 +331,13 @@ test("a build's name can't add markup to the page", async () => {
   assert.equal(page.file, 'title script alert(1) script img src=x onerror=alert(2).html');
 });
 
+test("the desktop app's copy of the page exports too, without the app's language", async () => {
+  const read = async (f) => readFileSync(new URL(f, WEB), 'utf8').replace('<html', '<html data-lang="de"'); // farmwindow.js
+  const { page } = await exportOf({ read });
+  assert.ok(page.html.includes('<html lang="en" class="exported">'));
+  assert.ok(!page.html.includes('data-lang'));
+});
+
 test('the file name works on every system', () => {
   assert.equal(fileName('Iron Farm v2'), 'Iron Farm v2.html');
   assert.equal(fileName('a/b\\c:d*e?f"g|h'), 'a b c d e f g h.html');
