@@ -4,7 +4,7 @@
 // Test window does.
 
 import { t } from './i18n.js';
-import { SCHEMATIC } from './schematic.js';
+import { SCHEMATIC, TOO_BIG, TOO_LARGE } from './schematic.js';
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
 const address = meta('litescape-files');
@@ -54,19 +54,31 @@ function read(file) {
   return new Promise((done, fail) => {
     worker.onmessage = ({ data: { progress, error, view } }) => {
       if (progress !== undefined) return hooks.progress(progress);
-      if (error) return fail(new Error(t(error)));
+      if (error)
+        return fail(
+          // Reading a file again gives the same answer: only a download can go better the next time.
+          Object.assign(new Error(t(error)), {
+            again: error.startsWith("Couldn't download"),
+            app: !single && [TOO_BIG, TOO_LARGE].includes(error),
+          }),
+        );
       file.name ||= view.name?.trim() || t('Untitled');
       done({ ...view, modified: file.modified });
     };
     // A worker that ran out of memory says why; one whose script couldn't be fetched, as when offline, doesn't.
-    worker.onerror = (e) =>
+    worker.onerror = (e) => {
+      const again = single && e.message === undefined;
       fail(
-        new Error(
-          single && e.message === undefined
-            ? t("Couldn't download this build. Check your connection and try again.")
-            : t("This file couldn't be read. It may be too large for this device."),
+        Object.assign(
+          new Error(
+            again
+              ? t("Couldn't download this build. Check your connection and try again.")
+              : t("This file couldn't be read. It may be too large for this device."),
+          ),
+          { again, app: !single },
         ),
       );
+    };
     // 16³ sections of blocks (8 kB each) a page may keep: a phone's browser closes a page sooner than a computer's.
     // A phone's 16,640 hold 16×16 maps of flat map art: 2,048×2,049 with the shading row along the north edge.
     worker.postMessage({

@@ -885,7 +885,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     await show(desc, data, token, changedView);
   } catch (err) {
     if (S.loadingKey !== token) return;
-    showError(desc, err.message);
+    showError(desc, err.message, err);
   }
 }
 
@@ -2122,7 +2122,8 @@ function showUnpaired() {
     <h2>${t('Not connected to your computer')}</h2>
     <p>${t('Phone access may be off, or Minecraft restarted. On your computer, open Settings in Litescape, then Phone or tablet, and scan the code again.')}</p></div>`);
 }
-function showError(desc, msg) {
+/** `again: false` when trying again gives the same answer; `app` when the desktop app has room for what this page hasn't. */
+function showError(desc, msg, { again = true, app = false } = {}) {
   if (msg === 'not-saved') {
     // Retrying can't help: the copy only exists once it's been opened on its server.
     showOverlay(`<div class="empty">
@@ -2140,8 +2141,8 @@ function showError(desc, msg) {
   showOverlay(`<div class="empty">
     <div class="empty-icon" style="color:var(--danger)">${ICON.alert}</div>
     <h2>${t("Couldn't load this view")}</h2>
-    <p>${esc(nice)}</p>
-    <div class="btn-row"><button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button>${FILES && !FILES.single ? `<button class="btn" data-open-file>${t('Open file…')}</button>` : ''}</div></div>`);
+    <p>${esc(nice)}</p>${app ? `<p>${t('The Litescape app for computers has room for bigger builds.')}</p>` : ''}
+    <div class="btn-row">${app ? `<a class="btn primary" href="${SITE}" target="_blank" rel="noopener">${t('Get the desktop app')}</a>` : ''}${again ? `<button class="btn" data-go='${esc(JSON.stringify(desc))}'>${ICON.retry}${t('Try again')}</button>` : ''}${FILES && !FILES.single ? `<button class="btn" data-open-file>${t('Open file…')}</button>` : ''}</div></div>`);
 }
 function emptyHtml(kind) {
   if (kind === 'files' && FILES)

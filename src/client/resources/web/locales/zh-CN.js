@@ -241,6 +241,7 @@ export default {
   General: '通用',
   Get: '获取',
   'Get more packs': '获取更多光影包',
+  'Get the desktop app': '获取桌面应用',
   'Getting ready…': '正在准备…',
   'Getting…': '正在获取…',
   Ghosts: '虚影',
@@ -701,6 +702,7 @@ export default {
   'That placement no longer exists': '该放置已不存在',
   'That schematic file is gone': '那个投影文件已不存在',
   'That schematic is no longer shared': '该投影已不再共享',
+  'The Litescape app for computers has room for bigger builds.': '电脑版 Litescape 应用能打开更大的建筑。',
   'The Litescape viewer, to show it in 3D': 'Litescape 查看器，用于 3D 显示',
   'The area appears here in 3D and updates while you adjust it.':
     '该区域会以 3D 形式显示在这里，并随你的调整实时更新。',

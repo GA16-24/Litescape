@@ -685,6 +685,7 @@ button {
   font-weight: 500;
   border: 1px solid var(--border-strong);
   color: var(--text);
+  text-decoration: none; /* a link can look like a button */
 }
 .btn:hover {
   background: var(--hover);

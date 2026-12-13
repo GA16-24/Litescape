@@ -260,6 +260,7 @@ export default {
   General: 'Общие',
   Get: 'Скачать',
   'Get more packs': 'Скачать ещё паки',
+  'Get the desktop app': 'Скачать приложение для компьютера',
   'Getting ready…': 'Подготовка…',
   'Getting…': 'Скачивание…',
   Ghosts: 'Призраки',
@@ -746,6 +747,8 @@ export default {
   'That placement no longer exists': 'Этого размещения больше нет',
   'That schematic file is gone': 'Этого файла схемы больше нет',
   'That schematic is no longer shared': 'Эта схема больше не опубликована',
+  'The Litescape app for computers has room for bigger builds.':
+    'В приложении Litescape для компьютера хватит места для построек побольше.',
   'The Litescape viewer, to show it in 3D': 'Просмотрщик Litescape, чтобы показать её в 3D',
   'The area appears here in 3D and updates while you adjust it.':
     'Область появится здесь в 3D и будет обновляться, пока вы её меняете.',
