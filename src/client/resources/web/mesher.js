@@ -144,9 +144,11 @@ async function run(seq, o) {
       for (let x = 0; x < nx; x++) {
         const at = [x * size[0], y * size[1], z * size[2]];
         const mid = at.map((v, k) => v + Math.min(size[k], [V.sx, V.sy, V.sz][k] - v) / 2);
-        list.push({ c: (y * nz + z) * nx + x, at, d: Math.hypot(...mid.map((v, k) => v - (o.eye?.[k] ?? v))) });
+        const off = mid.map((v, k) => v - (o.eye?.[k] ?? v));
+        list.push({ c: (y * nz + z) * nx + x, at, d: Math.hypot(...off), h: Math.hypot(off[0], off[2]) });
       }
-  list.sort((a, b) => a.d - b.d);
+  // Nearest columns first, each from the ground up: from above, a tower's top is nearer and would float until its base came.
+  list.sort((a, b) => a.h - b.h || a.at[1] - b.at[1]);
   // What a chunk shows depends on the layers from one below it to one above it, where faces meet its neighbors.
   const common = JSON.stringify([
     o.step,

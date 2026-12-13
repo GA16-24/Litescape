@@ -132,6 +132,14 @@ test('requests sent while one is worked out wait, and only the newest runs', asy
   assert.ok(!w.out.some((m) => m.seq === 4), "a new load drops the last one's request");
 });
 
+test('chunks come nearest column first, each column from the ground up', async () => {
+  const { chunks } = await mesh(solid([128, 192, 64]), 1, { eye: [160, 400, 32] }); // above, past the +x side
+  assert.deepEqual(
+    chunks.map((c) => c.at.join()),
+    ['64,0,0', '64,64,0', '64,128,0', '0,0,0', '0,64,0', '0,128,0'],
+  );
+});
+
 test('only the chunks a new layer range changes are sent again', async () => {
   const w = solid([20, 130, 20]);
   assert.equal((await mesh(w, 1, {})).chunks.length, 3);
