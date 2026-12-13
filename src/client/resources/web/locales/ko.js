@@ -562,6 +562,7 @@ export default {
   'Replace {block}…': '{block} 바꾸기…',
   'Replaced in this view': '이 보기에서 바꾼 블록',
   'Replace…': '바꾸기…',
+  'Replacing blocks…': '블록을 바꾸는 중…',
   'Reset all': '모두 되돌리기',
   'Reset to {value}': '{value}(으)로 초기화',
   'Reset {name}': '{name} 초기화',

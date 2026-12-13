@@ -567,6 +567,7 @@ export default {
   'Replace {block}…': '{block}を置き換え…',
   'Replaced in this view': 'このビューで置き換え中',
   'Replace…': '置き換え…',
+  'Replacing blocks…': 'ブロックを置き換えています…',
   'Reset all': 'すべて元に戻す',
   'Reset to {value}': '{value} にリセット',
   'Reset {name}': '{name} をリセット',
