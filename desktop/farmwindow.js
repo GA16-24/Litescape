@@ -168,7 +168,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const s = readSchematic(file.path);
+    const { s } = readOnce(file.path);
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);

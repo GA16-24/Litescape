@@ -788,6 +788,9 @@ test('a structure with a bad size, palette, position or index is damaged, not gu
   assert.throws(() => parse(zlib.gzipSync(many)), { message: DAMAGED });
   // A thin box of nothing would still need an entry for each of its 16³ sections.
   assert.throws(() => parse(structure({ size: [1, 1, 2 ** 30] })), { message: TOO_BIG });
+  // A flat build of 4,096×4,096 opened before, with a block in each of its 65,536 sections, and still does.
+  const flat = Array.from({ length: 65_536 }, (_, i) => ({ pos: [(i & 255) * 16, 0, (i >> 8) * 16], state: 1 }));
+  assert.equal(parse(structure({ size: [4096, 1, 4096], blocks: flat })).blocks.used, 65_536);
   // A list of a million empty compounds is too short to hold a million blocks, so nothing is set aside for them.
   const empty = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),

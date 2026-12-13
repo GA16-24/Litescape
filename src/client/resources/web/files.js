@@ -67,11 +67,12 @@ function read(file) {
             : t("This file couldn't be read. It may be too large for this device."),
         ),
       );
-    // 16³ sections of blocks a page may keep: a phone's browser closes a page sooner than a computer's does.
+    // 16³ sections of blocks (8 kB each) a page may keep: a phone's browser closes a page sooner than a computer's.
+    // A phone's 16,384 hold a flat build of 2,048×2,048, such as 16×16 maps of map art.
     worker.postMessage({
       id: file.id,
       source: file.source,
-      maxSections: matchMedia('(pointer: coarse)').matches ? 8192 : 16_384,
+      maxSections: matchMedia('(pointer: coarse)').matches ? 16_384 : 32_768,
     });
   }).finally(() => worker.terminate());
 }
