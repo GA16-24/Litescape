@@ -628,6 +628,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		check(s.computeOnServer(server -> server.overworld().getBlockState(new BlockPos(62, -57, 20)).is(Blocks.NETHER_PORTAL)
 			&& server.getLevel(Level.NETHER).getBlockState(new BlockPos(9, 73, 2)).is(Blocks.NETHER_PORTAL)), "both portals lit");
 
+		tooBigPlacement(ctx, s);
 		String overworld = sharePart(ctx, s, "Portal room", new BlockPos(60, -60, 20), new BlockPos(63, -56, 20), Level.OVERWORLD);
 		s.runCommand("execute in minecraft:the_nether run tp @a 8.5 69 4.5");
 		// Sharing reads Litematica and the server, not rendered chunks, so the client only needs to arrive.
@@ -767,6 +768,26 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (int i = 0; i < 40 && !st.contains("\"sharedId\":\"" + shared); i++, ctx.waitTicks(5)) st = call(ctx, "GET", "/api/state");
 		check(st.contains("\"sharedId\":\"" + shared), name + " shared");
 		return shared;
+	}
+
+	/** A placement past the in-game cap (two blocks at the corners of 1,024×161×1,024) answers with what to do instead. */
+	private static void tooBigPlacement(ClientGameTestContext ctx, TestServerContext s) {
+		AreaSelection area = new AreaSelection();
+		area.addSubRegionBox(new Box(new BlockPos(0, -60, 0), new BlockPos(0, -60, 0), "a"), false);
+		area.addSubRegionBox(new Box(new BlockPos(1023, 100, 1023), new BlockPos(1023, 100, 1023), "b"), false);
+		LitematicaSchematic schem = s.computeOnServer(server -> LitematicaSchematic.createFromWorld(server.overworld(), area,
+			new LitematicaSchematic.SchematicSaveInfo(false, false), "test", msg -> {}));
+		SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(0, -60, 0), "Too big", true, true);
+		ctx.runOnClient(unused -> DataManager.getSchematicPlacementManager().addSchematicPlacement(p, false));
+		String id = null;
+		for (int i = 0; i < 40 && id == null; i++, ctx.waitTicks(5))
+			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("placements"))
+				if (e.getAsJsonObject().get("name").getAsString().equals("Too big")) id = e.getAsJsonObject().get("id").getAsString();
+		check(id != null, "the too big placement is listed");
+		HttpResponse<String> r = send(ctx, "GET", "/api/view?type=placement&id=" + id, null);
+		check(r.statusCode() == 500 && r.body().contains("Open bigger ones from their file in the Litescape app."),
+			"a placement over 16,777,216 blocks says where it opens: " + r.statusCode() + " " + r.body());
+		ctx.runOnClient(unused -> DataManager.getSchematicPlacementManager().removeSchematicPlacement(p));
 	}
 
 	private static @org.jspecify.annotations.Nullable JsonObject shared(JsonObject state, String id) {
@@ -1616,10 +1637,14 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	static String call(ClientGameTestContext ctx, String method, String path, String body) {
-		CompletableFuture<HttpResponse<String>> f = HTTP.sendAsync(req(method, path, body), HttpResponse.BodyHandlers.ofString());
-		ctx.waitFor(mc -> f.isDone(), 2400);
-		HttpResponse<String> r = f.join();
+		HttpResponse<String> r = send(ctx, method, path, body);
 		if (r.statusCode() != 200) throw new AssertionError(method + " " + path + " -> " + r.statusCode() + " " + r.body());
 		return r.body();
+	}
+
+	static HttpResponse<String> send(ClientGameTestContext ctx, String method, String path, String body) {
+		CompletableFuture<HttpResponse<String>> f = HTTP.sendAsync(req(method, path, body), HttpResponse.BodyHandlers.ofString());
+		ctx.waitFor(mc -> f.isDone(), 2400);
+		return f.join();
 	}
 }
