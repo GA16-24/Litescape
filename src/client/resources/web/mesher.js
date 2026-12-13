@@ -160,10 +160,10 @@ async function run(seq, o) {
     last = performance.now();
   };
   for (const { c, at, d } of list) {
-    const lo = at[1] - 1,
-      hi = at[1] + size[1];
-    const sig = `${common}${Math.max(lo, Math.min(hi, o.y0))},${Math.max(lo, Math.min(hi, o.y1))}`;
     const lod = coarse(d);
+    const lo = at[1] - (lod ? 2 : 1), // a coarse chunk reads one 2×2×2 cell past its edges
+      hi = at[1] + size[1] + (lod ? 1 : 0);
+    const sig = `${common}${Math.max(lo, Math.min(hi, o.y0))},${Math.max(lo, Math.min(hi, o.y1))}`;
     if (built.get(c)?.sig === (lod ? `${sig}lod` : sig)) continue;
     let out;
     try {

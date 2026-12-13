@@ -352,6 +352,7 @@ function resize() {
   renderer.setSize(r.width, r.height, false);
   frameCamera(r.width, r.height, inset);
   needsRender = true;
+  lodSoon(); // a block's pixels change with the canvas
 }
 /** Centres the view in the part of the stage left of the card, so the build doesn't hide behind it. */
 function frameCamera(w, h, cut) {
@@ -587,8 +588,7 @@ worker.onmessage = (e) => {
     return setLayer('single');
   }
   if (m.vis) {
-    if (m.seq !== meshSeq) return; // a newer request sends its own
-    S.vis = m.vis;
+    S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current
     syncPins(); // markers need to know which blocks show
     spawnMarks.geometry.dispose();
     spawnMarks.geometry = new THREE.BufferGeometry();

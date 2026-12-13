@@ -6,6 +6,6 @@ process.parentPort.once('message', ({ data: file }) => {
   try {
     process.parentPort.postMessage({ s: readSchematic(file) });
   } catch (e) {
-    process.parentPort.postMessage({ error: e.message });
+    process.parentPort.postMessage({ error: e.message, code: e.code });
   }
 });

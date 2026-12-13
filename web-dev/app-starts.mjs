@@ -1,5 +1,6 @@
-// Starts the packaged desktop app and waits for its first window to list instances, which takes the main process's
-// modules, the preload script, the page's own modules and the bundled mod jar.
+// Starts the packaged desktop app with a schematic and waits for its first window to list instances, which takes the
+// main process's modules, the preload script, the page's own modules and the bundled mod jar, and for the schematic
+// to show, which takes readfile.js's process inside the package.
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
 import { globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,7 @@ const [exe] = globSync(APP[process.platform], { cwd: dist });
 if (!exe) throw new Error(`No ${APP[process.platform]} in desktop/dist`);
 
 // The app updates the mod in every Minecraft instance it finds, so it gets a home with none.
+const COTTAGE = join(import.meta.dirname, '../src/gametest/resources/litescape/cottage.litematic');
 const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
 let app;
@@ -23,13 +25,18 @@ try {
   app = await _electron.launch({
     executablePath: join(dist, exe),
     // CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox.
-    args: [`--user-data-dir=${home}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    args: [`--user-data-dir=${home}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), COTTAGE],
     env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: home },
     timeout: 60_000,
   });
   const page = await app.firstWindow({ timeout: 60_000 });
   await page.getByText('No Minecraft instances found').waitFor();
-  console.log(`${exe} starts`);
+  let view;
+  for (let k = 0; k < 600 && !view; k++, await new Promise((r) => setTimeout(r, 100)))
+    view = app.windows().find((w) => w.url().includes('/index.html#/file/'));
+  if (!view) throw new Error("The schematic's window didn't open");
+  await view.locator('#inspector .facts').waitFor({ timeout: 60_000 }); // the build's size and blocks: it read
+  console.log(`${exe} starts and shows a schematic`);
 } finally {
   await app?.close();
   rmSync(home, { recursive: true, force: true, maxRetries: 10 });

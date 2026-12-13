@@ -180,7 +180,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       });
       child.once('message', (m) => {
         child.kill();
-        if (m.error) reject(new Error(m.error));
+        if (m.error) reject(Object.assign(new Error(m.error), { code: m.code }));
         else resolve(m.s);
       });
       child.once('exit', () => reject(new Error(TOO_BIG))); // before it answered: most likely out of memory
