@@ -779,13 +779,15 @@ test('a structure with a bad size, palette, position or index is damaged, not gu
   ])
     assert.throws(() => parse(structure(over)), { message: DAMAGED }, why);
   assert.throws(() => parse(structure({ size: [2048, 1024, 1024] })), { message: TOO_MANY_BLOCKS });
-  // A list longer than the viewer can draw is refused before anything is set aside for it.
+  // A list longer than the file could hold is refused before anything is set aside for it.
   const many = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),
     Buffer.from(new Uint8Array(new Int32Array([2 ** 25 + 1]).buffer).reverse()),
     Buffer.alloc(2 ** 25 + 2),
   ]);
-  assert.throws(() => parse(zlib.gzipSync(many)), { message: TOO_BIG });
+  assert.throws(() => parse(zlib.gzipSync(many)), { message: DAMAGED });
+  // A thin box of nothing would still need an entry for each of its 16³ sections.
+  assert.throws(() => parse(structure({ size: [1, 1, 2 ** 30] })), { message: TOO_BIG });
   // A list of a million empty compounds is too short to hold a million blocks, so nothing is set aside for them.
   const empty = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),

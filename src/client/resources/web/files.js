@@ -71,7 +71,7 @@ function read(file) {
     worker.postMessage({
       id: file.id,
       source: file.source,
-      maxSections: matchMedia('(pointer: coarse)').matches ? 4096 : 16_384,
+      maxSections: matchMedia('(pointer: coarse)').matches ? 8192 : 16_384,
     });
   }).finally(() => worker.terminate());
 }

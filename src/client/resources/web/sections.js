@@ -11,6 +11,8 @@ export const TOO_BIG = 'This build has more blocks than this device can show';
 /** An empty box: every section air until set() puts a block in it, up to `max` sections. */
 export function sections(size, max = Infinity) {
   const [cx, cy, cz] = grid(size);
+  // 2^20 holds any box up to 2^24 blocks, however thin, and 1,024³; past it a box of nothing costs a big index.
+  if (cx * cy * cz > 2 ** 20) throw new Error(TOO_BIG);
   return { size, at: new Int32Array(cx * cy * cz).fill(-1), data: new Uint16Array(0), used: 0, max };
 }
 

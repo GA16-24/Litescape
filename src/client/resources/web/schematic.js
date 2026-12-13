@@ -587,8 +587,6 @@ export function parse(nbt, max = MAX_SECTIONS) {
 function structureBlocks(blockEntityOf) {
   const list = { raw: new Int32Array(0), count: 0, blockEntities: [] };
   list.start = (n, t, left) => {
-    // Each block is listed once, and its 16 bytes here are the most memory this reader takes.
-    if (n > 2 ** 25) throw new Error(TOO_BIG);
     // An entry takes at least 24 bytes (pos, three bytes, state, their names and the end), so the 16 bytes each gets
     // here are never more than the file itself.
     if ((n && t !== 10) || n * 24 > left) throw new Error(DAMAGED);
