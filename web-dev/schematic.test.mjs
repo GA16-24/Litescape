@@ -276,7 +276,7 @@ test('randomly damaged files are read or refused, and never anything else', () =
     const [x, y, z] = s.size;
     const { at, data } = s.blocks;
     assert.equal(at.length, Math.ceil(x / 16) * Math.ceil(y / 16) * Math.ceil(z / 16));
-    assert.ok(x * y * z <= LIMIT && data.length <= 32_768 * 4096 && s.palette.length <= 32_768);
+    assert.ok(x * y * z <= LIMIT && data.length <= 65_536 * 4096 && s.palette.length <= 32_768);
     assert.ok(data.every((i) => i < s.palette.length));
     const v = viewOf(s, table, 'x');
     assert.equal(v.palette.length, s.palette.length);

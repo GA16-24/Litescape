@@ -68,7 +68,7 @@ function read(file) {
         ),
       );
     // 16³ sections of blocks (8 kB each) a page may keep: a phone's browser closes a page sooner than a computer's.
-    // A phone's 16,640 hold 16×16 maps of map art: 2,048×2,049 with the shading row along the north edge.
+    // A phone's 16,640 hold 16×16 maps of flat map art: 2,048×2,049 with the shading row along the north edge.
     worker.postMessage({
       id: file.id,
       source: file.source,
