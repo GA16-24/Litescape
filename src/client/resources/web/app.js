@@ -3455,6 +3455,9 @@ function farmHtml(d, data) {
   const off = live ? 'disabled' : '';
   let h = `<section class="panel" id="farm"><div class="panel-head"><h3>${t('Farm test')}</h3></div>
     <p class="updated" style="margin:0 0 8px">${t('Runs this farm on a test server in the background and counts what its chests and hoppers collect. Mobs and minecarts in the schematic are left out.')}</p>`;
+  // jobOf (farm.js) refuses these, so say so before anyone fills the form in.
+  if (!live && cells(data) > 16_777_216)
+    return `${h}<p class="updated" style="margin:0">${t('The test server takes builds of up to 16,777,216 blocks with the air')}</p></section>`;
 
   // Three pickers that work alike: a heading with Choose in 3D, a hint while picking, then one row per picked block with
   // the numbered badge its label in the view carries, so nobody has to read coordinates.
