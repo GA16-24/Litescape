@@ -155,4 +155,7 @@ test('with lod, chunks where a block takes under 3 pixels are drawn from 2×2×2
   assert.equal((await mesh(w, 3, { lod: true, pxAt1: 1000, eye: [11, 10, 10] })).chunks.length, 0);
   // A blueprint view says how many pixels a block takes outright.
   assert.equal(facesOf((await mesh(w, 4, { lod: true, px: 2 })).chunks), 6 * 10 * 10);
+  // A picked material stays fine however far, so its few blocks don't vanish into cells.
+  const iso = await mesh(w, 5, { lod: true, px: 2, iso: 0 });
+  assert.equal(facesOf(iso.chunks), 6 * 20 * 20);
 });

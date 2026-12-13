@@ -120,7 +120,10 @@ async function run(seq, o) {
     ]);
   }
   const { vis, light } = V.shown;
-  const coarse = (d) => !!o.lod && !o.iris && (px ?? pxAt1 / Math.max(d, 1)) < LOD_PX;
+  // Views for finding blocks (a picked material, a filter, Order mode, build status) stay fine: cells would hide or
+  // grey the few blocks they show.
+  const finding = o.iso >= 0 || o.filter !== 'all' || o.step >= 0 || !!status;
+  const coarse = (d) => !!o.lod && !o.iris && !finding && (px ?? pxAt1 / Math.max(d, 1)) < LOD_PX;
   const [nx, ny, nz] = o.iris ? [1, 1, 1] : V.chunks;
   const size = o.iris ? [V.sx, V.sy, V.sz] : [CHUNK, CHUNK, CHUNK];
   const list = [];
