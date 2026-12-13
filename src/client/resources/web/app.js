@@ -17,7 +17,7 @@ import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
-import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot } from './sections.js';
+import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
@@ -585,7 +585,11 @@ worker.onmessage = (e) => {
     toast(t('Too many blocks to show at once'), t('Litescape shows one layer of this build instead.'), {
       icon: ICON.alert,
     });
-    return setLayer('single');
+    // The top layer of the box is often sky: start on the highest one with blocks.
+    return setLayer(
+      'single',
+      topY(S.data.sec, (p) => !S.data.palette[p]?.air),
+    );
   }
   if (m.vis) {
     S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current

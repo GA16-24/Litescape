@@ -122,6 +122,20 @@ export function eachBlock(b, fn) {
       }
 }
 
+/** The highest y holding a block `shows`, or -1 when none does. Sections that are all air are skipped. */
+export function topY(b, shows = (p) => p !== 0) {
+  const [cx, cy, cz] = grid(b.size);
+  for (let gy = cy - 1; gy >= 0; gy--)
+    for (let ly = Math.min(15, b.size[1] - 1 - (gy << 4)); ly >= 0; ly--)
+      for (let c = gy * cz * cx; c < (gy + 1) * cz * cx; c++) {
+        const s = b.at[c];
+        if (s < 0) continue;
+        for (let k = (s << 12) | (ly << 8), end = k + 256; k < end; k++)
+          if (b.data[k] && shows(b.data[k])) return (gy << 4) + ly;
+      }
+  return -1;
+}
+
 /** How many blocks of each palette index the box holds, air left at 0. */
 export function counts(b, paletteLength) {
   const n = new Float64Array(paletteLength);
