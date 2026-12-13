@@ -71,6 +71,10 @@ export default {
   'Building mesh…': '正在建立網格…',
   'Building the copy… {pct}%': '正在建造副本… {pct}%',
   'Building the file…': '正在產生檔案…',
+  'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
+    '這裡可以開啟最大 1,024×1,024×1,024 個方塊（含空氣）的建築，只要此裝置有足夠空間容納其方塊。',
+  'Builds of up to 16,777,216 blocks with the air export as a web page.':
+    '只有不超過 16,777,216 個方塊（含空氣）的建築才能匯出為網頁。',
   Camera: '相機',
   'Can break blocks in {part}': '可能破壞 {part} 中的方塊',
   "Can't open another window": '無法再開啟視窗',
@@ -329,6 +333,8 @@ export default {
   'Missing {n} {item} in slot {slot}': '第 {slot} 格缺少 {n} 個{item}',
   'Missing-block ghosts': '缺少方塊的虛影',
   'Mob spawning': '生物生成',
+  'Mob spawning marks work on builds of up to {n} blocks with the air.':
+    '生成標記適用於最多 {n} 個方塊（含空氣）的建築。',
   Modified: '已修改',
   'Modrinth has no Iris build of this pack': 'Modrinth 上沒有此光影包的 Iris 版本',
   'Modrinth is unreachable': '無法連線至 Modrinth',
@@ -603,6 +609,7 @@ export default {
   'Shader pack': '光影包',
   'Shader pack is too large': '光影包太大',
   'Shader packs need the game, so this page has none.': '光影包需要遊戲才能執行，因此此頁面沒有光影包。',
+  'Shader packs work on builds of up to {n} blocks with the air.': '光影包適用於最多 {n} 個方塊（含空氣）的建築。',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '光影包、光影包設定和遊戲時間都在詳細資訊面板的「光影」分頁中。',
   'Shader profile: {name}': '光影設定檔：{name}',
@@ -712,8 +719,6 @@ export default {
     '遊戲中的方塊和物品名稱，包含 Litescape 支援的所有語言',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '顯示卡驅動程式重設了光影檢視。請重新載入頁面以再次使用光影。',
-  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
-    '可開啟的最大建築為 16,777,216 個方塊（含空氣），例如 256×256×256。',
   "The marks don't show while a shader pack is on.": '開啟光影包時不顯示這些標記。',
   'The owner of a schematic you accepted updates its copy.': '你接受的投影被擁有者更新副本時。',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -729,6 +734,8 @@ export default {
   'The server needs Litescape to share schematics.': '伺服器需要安裝 Litescape 才能分享投影。',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     '此伺服器只允許管理員讀取區域。請洽詢管理員，或修改 config/litweb-server.properties 中的 region-read。',
+  'The test server takes builds of up to 16,777,216 blocks with the air':
+    '測試伺服器只接受不超過 16,777,216 個方塊（含空氣）的建築',
   'The view changed, so the recording stopped.': '檢視已變更，錄製已停止。',
   'The {n} numbered notes pinned to blocks.': '釘在方塊上的 {n} 則編號備註。',
   'Then open the folder of your Minecraft version and pick the .jar in it.':
@@ -748,6 +755,7 @@ export default {
   "This browser can't show notifications.": '此瀏覽器無法顯示通知。',
   'This browser no longer has {name}': '此瀏覽器中已沒有 {name}',
   "This build doesn't exist. Check that the link is complete.": '此建築不存在。請檢查連結是否完整。',
+  'This build has more blocks than this device can show': '此建築的方塊數超過了此裝置能顯示的上限',
   'This build is different from the copy you opened before.': '這個建築和你之前開啟的副本不同。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建築一次顯示的方塊太多，這台裝置無法負荷。請嘗試較小的部分，或使用 Litescape 應用程式。',
@@ -767,8 +775,8 @@ export default {
     '此放置與 {names} 重疊，分享後它們會合併為一個分享。可見範圍、備註、貢獻者和連接的部分都會保留。合併後無法再拆分。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超過 32,768 種方塊，這是 Litescape 能顯示的上限',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    '此投影超過 16,777,216 個方塊，這是 Litescape 能顯示的上限',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    '此投影超過 1,073,741,824 個方塊，這是 Litescape 能顯示的上限',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     '這個投影分享時沒有附帶 Litematica 放置。請讓擁有者更新副本。',
   'This screen is empty.': '此畫面是空的。',

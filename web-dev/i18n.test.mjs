@@ -88,7 +88,9 @@ const SERVER = [
   'Agree to the Minecraft EULA first',
   "This file is damaged, or it isn't a schematic",
   'This file is too large to open',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show',
+  'This build has more blocks than this device can show',
+  'The test server takes builds of up to 16,777,216 blocks with the air',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show',
   // fileworker.js, which files.js translates
   "Couldn't download this build. Check your connection and try again.",

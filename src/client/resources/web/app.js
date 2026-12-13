@@ -630,6 +630,10 @@ worker.onmessage = (e) => {
   if (m.done && !meshQueued) meshesShown++;
 };
 
+// The light that spawn marks and shader packs work out takes 7 bytes for every position of the box, air included.
+const LIGHT_MAX = FILES ? 2 ** 25 : 2 ** 27;
+const lightFits = () => !S.data || cells(S.data) <= LIGHT_MAX;
+
 // 132 bytes a face, and the graphics card keeps its own copy: past this a web page risks being closed by the browser.
 const MAX_FACES = !FILES ? Infinity : matchMedia('(pointer: coarse)').matches ? 2e6 : 8e6;
 
@@ -654,7 +658,7 @@ function remesh() {
         filter: S.status && !order ? S.filter : 'all',
         ghosts: S.ghosts,
         iso: order ? -1 : S.iso,
-        spawn: S.spawn,
+        spawn: S.spawn && lightFits(),
         terrain: S.terrain,
         status: S.status,
         statusVer: S.statusVer,
@@ -2103,7 +2107,7 @@ function emptyHtml(kind) {
     <h2>${t('Open a schematic')}</h2>
     <p>${t('Pick a .litematic, .schem or .nbt file, or drop one here. Files open on this device and are never uploaded.')}</p>
     <div class="btn-row"><button class="btn primary" data-open-file>${t('Open file…')}</button></div>
-    <p class="updated">${t('The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.')}</p></div>`;
+    <p class="updated">${t('Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.')}</p></div>`;
   if (kind === 'files')
     return `<div class="empty">
     <div class="empty-icon">${ICON.placement}</div>
@@ -3321,9 +3325,11 @@ function surroundingsHtml(sh) {
 /** The switch for spawnable-block marks, how many there are, and how far the view reaches. */
 function spawnHtml(sh) {
   const label = t('Mark blocks mobs can spawn on');
-  let h = `<section class="panel" id="spawning"><div class="panel-head"><h3>${t('Mob spawning')}</h3>${S.spawn ? `<span class="row-meta num">${fmt.format(S.spawnCount)}</span>` : ''}</div>
-    <div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" id="spawn-marks" aria-checked="${S.spawn}" aria-label="${label}"></button></div>`;
-  if (S.spawn) {
+  let h = `<section class="panel" id="spawning"><div class="panel-head"><h3>${t('Mob spawning')}</h3>${S.spawn && lightFits() ? `<span class="row-meta num">${fmt.format(S.spawnCount)}</span>` : ''}</div>
+    <div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" id="spawn-marks" aria-checked="${S.spawn && lightFits()}" aria-label="${label}" ${lightFits() ? '' : 'disabled'}></button></div>`;
+  if (!lightFits())
+    h += `<p class="updated" style="margin:0 0 8px">${t('Mob spawning marks work on builds of up to {n} blocks with the air.', { n: fmt.format(LIGHT_MAX) })}</p>`;
+  else if (S.spawn) {
     h += `<p class="updated" style="margin:0 0 8px">${spawnText(S.data?.spawnRule)}</p>`;
     h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : NO_GAME ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
     if (shaderOn())
@@ -4246,6 +4252,7 @@ async function farmStop() {
 }
 
 function toggleSpawn() {
+  if (!lightFits()) return;
   S.spawn = !S.spawn;
   renderInspector();
   remesh();
@@ -5745,7 +5752,11 @@ async function buildExport() {
   const seq = ++EXP.seq;
   EXP.page = null;
   EXP.error = '';
+  // The page carries one block per position, air included, which it unpacks all at once when it opens.
+  if (S.data && cells(S.data) > 16_777_216)
+    EXP.error = t('Builds of up to 16,777,216 blocks with the air export as a web page.');
   renderExport();
+  if (EXP.error) return;
   try {
     if (!EXP.raw) {
       const raw = await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
@@ -6158,7 +6169,7 @@ if (iris)
     renderInspector();
   };
 
-const shaderWanted = () => !!iris && SH.settings.enabled && SH.live && camera === persp;
+const shaderWanted = () => !!iris && SH.settings.enabled && SH.live && camera === persp && lightFits();
 function shaderOn() {
   return shaderWanted() && SH.meshReady && !!S.data && !iris.lost && $('overlay').hidden;
 }
@@ -6600,6 +6611,8 @@ function renderShaders() {
   let lead;
   if (!iris)
     lead = `<span class="sh-bad">${t("This browser can't run shader packs. It needs WebGL 2 with floating-point render targets.")}</span>`;
+  else if (!lightFits())
+    lead = `<span class="sh-bad">${t('Shader packs work on builds of up to {n} blocks with the air.', { n: fmt.format(LIGHT_MAX) })}</span>`;
   else if (!st.pack) lead = t('Pick a pack below. It runs right here in the page, using the same packs as Iris.');
   else if (SH.status === 'compiling')
     lead = `<span class="spinner xs"></span>${t('Compiling {name}…', { name: esc(name) })}`;

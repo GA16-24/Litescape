@@ -144,6 +144,8 @@ export default {
     'Серверу нужна Java {java}. Запустите Minecraft {mc} один раз, чтобы лаунчер её скачал, или установите Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'Тестовый сервер остановился. Его лог — в окне «Тестовый сервер»',
+  'This build has more blocks than this device can show':
+    'В этой постройке больше блоков, чем может показать это устройство',
   'This build has no mod jar': 'В этой версии приложения нет jar-файла мода',
   'This build has no mod jar for Minecraft {mc}': 'В этой версии приложения нет jar-файла мода для Minecraft {mc}',
   'This build of the app has no mod to install.': 'В этой версии приложения нет мода для установки.',
@@ -151,8 +153,8 @@ export default {
   'This file is too large to open': 'Этот файл слишком большой, чтобы его открыть',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'В этой схеме больше 32 768 видов блоков — это предел, который может показать Litescape',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'В этой схеме больше 16 777 216 блоков — это предел, который может показать Litescape',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'В этой схеме больше 1 073 741 824 блоков — это предел, который может показать Litescape',
   'This window stopped working': 'Это окно перестало работать',
   'Tick time': 'Время тика',
   'Ticks per second': 'Тиков в секунду',

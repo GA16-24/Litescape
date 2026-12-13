@@ -161,6 +161,9 @@ export function jobOf(s, id, q) {
   if (!DIMENSIONS.includes(dimension)) throw new Error('Unknown dimension');
   const biome = q.get('biome') || 'minecraft:plains';
   if (!/^minecraft:[a-z_]+$/.test(biome)) throw new Error('Unknown biome');
+  // The test server's Volume (Volume.java) takes one block per position, up to MAX_VOLUME of them.
+  if (s.size[0] * s.size[1] * s.size[2] > 16_777_216)
+    throw new Error('The test server takes builds of up to 16,777,216 blocks with the air');
   return {
     id,
     origin: originOf(s.size),

@@ -73,6 +73,10 @@ export default {
   'Building mesh…': 'Построение модели…',
   'Building the copy… {pct}%': 'Строится копия… {pct}%',
   'Building the file…': 'Создаём файл…',
+  'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
+    'Здесь открываются постройки до 1024×1024×1024 блоков вместе с воздухом, если этому устройству хватает памяти на их блоки.',
+  'Builds of up to 16,777,216 blocks with the air export as a web page.':
+    'Как веб-страницу можно экспортировать постройки до 16,777,216 блоков вместе с воздухом.',
   Camera: 'Камера',
   'Can break blocks in {part}': 'Может сломать блоки в {part}',
   "Can't open another window": 'Нельзя открыть ещё одно окно',
@@ -353,6 +357,8 @@ export default {
   'Missing {n} {item} in slot {slot}': 'Не хватает в слоте {slot}: {item} ×{n}',
   'Missing-block ghosts': 'Призраки недостающих блоков',
   'Mob spawning': 'Спавн мобов',
+  'Mob spawning marks work on builds of up to {n} blocks with the air.':
+    'Отметки спавна работают на постройках до {n} блоков вместе с воздухом.',
   Modified: 'Изменено',
   'Modrinth has no Iris build of this pack': 'На Modrinth нет версии этого пака для Iris',
   'Modrinth is unreachable': 'Modrinth недоступен',
@@ -643,6 +649,8 @@ export default {
   'Shader pack': 'Шейдерпак',
   'Shader pack is too large': 'Шейдерпак слишком большой',
   'Shader packs need the game, so this page has none.': 'Для шейдерпаков нужна игра, поэтому на этой странице их нет.',
+  'Shader packs work on builds of up to {n} blocks with the air.':
+    'Шейдерпаки работают на постройках до {n} блоков вместе с воздухом.',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'Шейдерпаки, их настройки и время суток находятся на вкладке «Шейдеры» панели сведений.',
   'Shader profile: {name}': 'Профиль шейдеров: {name}',
@@ -760,8 +768,6 @@ export default {
     'Названия блоков и предметов из игры на всех языках Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
-  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
-    'Самая большая постройка, которую можно открыть, — 16 777 216 блоков вместе с воздухом, например 256×256×256.',
   "The marks don't show while a shader pack is on.": 'Отметки не видны, пока включён шейдерпак.',
   'The owner of a schematic you accepted updates its copy.': 'Владелец принятой вами схемы обновляет её копию.',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -778,6 +784,8 @@ export default {
   'The server needs Litescape to share schematics.': 'Для публикации схем на сервере нужен Litescape.',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'На этом сервере читать области могут только операторы. Попросите оператора или измените region-read в config/litweb-server.properties.',
+  'The test server takes builds of up to 16,777,216 blocks with the air':
+    'Тестовый сервер принимает постройки до 16,777,216 блоков вместе с воздухом',
   'The view changed, so the recording stopped.': 'Вид изменился, поэтому запись остановлена.',
   'The {n} numbered notes pinned to blocks.': 'Пронумерованные заметки на блоках: {n}.',
   'Then open the folder of your Minecraft version and pick the .jar in it.':
@@ -798,6 +806,8 @@ export default {
   "This browser can't show notifications.": 'Этот браузер не может показывать уведомления.',
   'This browser no longer has {name}': 'В этом браузере больше нет файла {name}',
   "This build doesn't exist. Check that the link is complete.": 'Такой постройки нет. Проверьте, что ссылка полная.',
+  'This build has more blocks than this device can show':
+    'В этой постройке больше блоков, чем может показать это устройство',
   'This build is different from the copy you opened before.':
     'Эта постройка отличается от копии, которую вы открывали раньше.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
@@ -819,8 +829,8 @@ export default {
     'Это размещение пересекается с {names}, поэтому при публикации они объединятся в одну. Доступ, заметки, участники и связанные части сохранятся. Разделить их обратно будет нельзя.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'В этой схеме больше 32 768 видов блоков — это предел, который может показать Litescape',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'В этой схеме больше 16 777 216 блоков — это предел, который может показать Litescape',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'В этой схеме больше 1 073 741 824 блоков — это предел, который может показать Litescape',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'Эту схематику опубликовали без размещения Litematica. Попросите владельца обновить копию.',
   'This screen is empty.': 'Этот экран пуст.',

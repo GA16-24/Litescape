@@ -4,21 +4,25 @@
 // The desktop app (desktop/litematic.js) and web pages both run this, so it uses nothing of Node's or the DOM's.
 
 import { blockEntityReader } from './blockentities.js';
-import { packed, sections, set } from './sections.js';
+import { packed, sections, set, TOO_BIG } from './sections.js';
 
 // The readers' messages for the player. The app's dialog and the viewer's api() translate them, so keep them in step
 // with reason() in desktop/farmwindow.js and SERVER in web-dev/i18n.test.mjs.
 export const DAMAGED = "This file is damaged, or it isn't a schematic";
 export const TOO_LARGE = 'This file is too large to open';
-export const TOO_MANY_BLOCKS = 'This schematic is larger than 16,777,216 blocks, the most Litescape can show';
+export const TOO_MANY_BLOCKS = 'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show';
+export { TOO_BIG };
 export const TOO_MANY_KINDS = 'This schematic has more than 32,768 kinds of blocks, the most Litescape can show';
 
 export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 
-// The viewer draws at most 16,777,216 blocks; even then a .litematic packs to a few dozen MB, so these leave room for
-// block entities without letting a small gzip bomb or a list of millions of empty tags take the app's memory.
+// A box can hold 2^30 positions (1,024³), which bounds the time spent walking a file's. Memory goes by the 16³ sections
+// that aren't all air, up to `maxSections`: the app's is the most, a page asks for fewer. 640 MB of NBT holds a
+// 1,024×384×1,024 Litematica region of up to 4,096 block states, without letting a gzip bomb take the app's memory.
+export const MAX_BOX = 2 ** 30;
+export const MAX_SECTIONS = 32_768;
 export const MAX_FILE = 256 * 2 ** 20;
-export const MAX_NBT = 512 * 2 ** 20;
+export const MAX_NBT = 640 * 2 ** 20;
 // Tags kept as JavaScript values (a long array's longs share one typed array and aren't counted). Block entities
 // and the like are skipped without being kept, so a storage build's millions of item tags only count toward
 // MAX_SEEN, which bounds the time spent walking them.
@@ -228,7 +232,7 @@ export function readNbt(b, skipped = new Set(), streamed = {}, mapped = {}) {
     str(); // the root's name
     return read(10);
   } catch (e) {
-    throw e.message === TOO_LARGE || e.message === TOO_MANY_BLOCKS ? e : new Error(DAMAGED, { cause: e });
+    throw [TOO_LARGE, TOO_MANY_BLOCKS, TOO_BIG].includes(e.message) ? e : new Error(DAMAGED, { cause: e });
   }
 }
 
@@ -367,9 +371,10 @@ const entitiesOf = (list, by = [0, 0, 0]) =>
  * A .litematic as { name, author, dataVersion, size, palette, blocks, entities }, regions merged (later ones win),
  * blocks in 16³ sections (sections.js) like the viewer keeps them, palette entry 0 air, entities as entityOf gives them.
  */
-export const readLitematic = (nbt) => litematicOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())));
+export const readLitematic = (nbt, max = MAX_SECTIONS) =>
+  litematicOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())), max);
 
-function litematicOf(root) {
+function litematicOf(root, max) {
   if (!compound(root.Regions)) throw new Error(DAMAGED);
   let volume = 0;
   const regions = Object.values(root.Regions).map((r) => {
@@ -388,7 +393,7 @@ function litematicOf(root) {
     // viewer's limit, so overlapping ones can't add up to billions of steps; a palette of ids; enough packed longs.
     if (!size.every((v) => v >= 1)) throw new Error(DAMAGED);
     volume += size[0] * size[1] * size[2];
-    if (volume > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+    if (volume > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
     if (
       !Array.isArray(palette) ||
       !palette.length ||
@@ -405,8 +410,8 @@ function litematicOf(root) {
   const hi = [0, 1, 2].map((k) => regions.reduce((m, g) => Math.max(m, g.min[k] + g.size[k]), -Infinity));
   const size = hi.map((v, k) => v - lo[k]);
   const total = size[0] * size[1] * size[2];
-  if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
-  const blocks = sections(size);
+  if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
+  const blocks = sections(size, max);
   const { palette, add } = paletteBuilder();
   for (const {
     r,
@@ -503,13 +508,14 @@ function parseState(text) {
   return { Name: m[1], ...(m[2] && { Properties }) };
 }
 
-export const readSponge = (nbt) => spongeOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())));
+export const readSponge = (nbt, max = MAX_SECTIONS) =>
+  spongeOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())), max);
 
 /**
  * A Sponge .schem as readLitematic returns one. Version 3 nests everything under Schematic, palette and data under
  * Blocks; version 2 has Palette and BlockData at the top. One varint per block, indexed (y * length + z) * width + x.
  */
-function spongeOf(root) {
+function spongeOf(root, max) {
   const s = compound(root.Schematic) ? root.Schematic : root;
   const v3 = s.Version === 3;
   if (!v3 && s.Version !== 2) throw new Error(DAMAGED);
@@ -522,7 +528,7 @@ function spongeOf(root) {
   const size = [s.Width, s.Height, s.Length].map((v) => (Number.isInteger(v) ? v & 0xffff : 0));
   if (!size.every((v) => v >= 1) || !compound(pal) || !(data instanceof Uint8Array)) throw new Error(DAMAGED);
   const total = size[0] * size[1] * size[2];
-  if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+  if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
   const { palette, add } = paletteBuilder();
   // The file's index for each state, which must be a whole number below the palette's length.
   const entries = Object.entries(pal);
@@ -532,7 +538,7 @@ function spongeOf(root) {
     if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
     ids[i] = add(state);
   }
-  const blocks = sections(size);
+  const blocks = sections(size, max);
   let p = 0;
   for (let n = 0, x = 0, y = 0, z = 0; n < total; n++) {
     let v = 0;
@@ -565,13 +571,13 @@ function spongeOf(root) {
   return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks: packed(blocks), entities, blockEntities };
 }
 
-/** Any of the three formats, told apart by what's inside rather than the file's name. */
-export function parse(nbt) {
+/** Any of the three formats, told apart by what's inside rather than the file's name, in at most `max` sections. */
+export function parse(nbt, max = MAX_SECTIONS) {
   const be = blockEntityReader();
   const list = structureBlocks(be);
   const root = readNbt(nbt, SKIP, { blocks: list.start }, lists(be));
-  if (Array.isArray(root.size)) return structureOf(root, list);
-  return compound(root.Regions) ? litematicOf(root) : spongeOf(root);
+  if (Array.isArray(root.size)) return structureOf(root, list, max);
+  return compound(root.Regions) ? litematicOf(root, max) : spongeOf(root, max);
 }
 
 /**
@@ -581,8 +587,8 @@ export function parse(nbt) {
 function structureBlocks(blockEntityOf) {
   const list = { raw: new Int32Array(0), count: 0, blockEntities: [] };
   list.start = (n, t, left) => {
-    // Each block is listed once, so more entries than the viewer can draw is too many.
-    if (n > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+    // Each block is listed once, and its 16 bytes here are the most memory this reader takes.
+    if (n > 2 ** 25) throw new Error(TOO_BIG);
     // An entry takes at least 24 bytes (pos, three bytes, state, their names and the end), so the 16 bytes each gets
     // here are never more than the file itself.
     if ((n && t !== 10) || n * 24 > left) throw new Error(DAMAGED);
@@ -607,18 +613,18 @@ function structureBlocks(blockEntityOf) {
  * A vanilla structure as readLitematic returns one, plus `palettes`: how many it has (shipwrecks carry one per variant;
  * the first is drawn). Positions the list leaves out are structure void, which places nothing, so they stay air.
  */
-function structureOf(root, { raw, count, blockEntities }) {
+function structureOf(root, { raw, count, blockEntities }, max) {
   const size = root.size;
   if (size.length !== 3 || !size.every((v) => Number.isInteger(v) && v >= 1)) throw new Error(DAMAGED);
   const [sx, sy, sz] = size;
   const total = sx * sy * sz;
-  if (total > 16_777_216) throw new Error(TOO_MANY_BLOCKS);
+  if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
   const palettes = Array.isArray(root.palettes) ? root.palettes : [root.palette];
   const first = palettes[0];
   if (!Array.isArray(first) || !first.every(isState)) throw new Error(DAMAGED);
   const { palette, add } = paletteBuilder();
   const ids = first.map(add);
-  const blocks = sections(size);
+  const blocks = sections(size, max);
   for (let i = 0; i < count * 4; i += 4) {
     const [x, y, z, state] = raw.subarray(i, i + 4);
     if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz || state < 0 || state >= ids.length)

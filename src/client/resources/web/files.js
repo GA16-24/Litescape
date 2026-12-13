@@ -67,7 +67,12 @@ function read(file) {
             : t("This file couldn't be read. It may be too large for this device."),
         ),
       );
-    worker.postMessage({ id: file.id, source: file.source });
+    // 16³ sections of blocks a page may keep: a phone's browser closes a page sooner than a computer's does.
+    worker.postMessage({
+      id: file.id,
+      source: file.source,
+      maxSections: matchMedia('(pointer: coarse)').matches ? 4096 : 16_384,
+    });
   }).finally(() => worker.terminate());
 }
 

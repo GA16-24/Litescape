@@ -142,6 +142,8 @@ export default {
     'O servidor precisa do Java {java}. Abra o Minecraft {mc} uma vez para o launcher baixá-lo, ou instale o Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'O servidor de teste parou. O log está na janela Servidor de teste',
+  'This build has more blocks than this device can show':
+    'Esta construção tem mais blocos do que este dispositivo consegue mostrar',
   'This build has no mod jar': 'Esta versão do app não tem o jar do mod',
   'This build has no mod jar for Minecraft {mc}': 'Esta versão do app não tem o jar do mod para o Minecraft {mc}',
   'This build of the app has no mod to install.': 'Esta versão do app não tem mod para instalar.',
@@ -149,8 +151,8 @@ export default {
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Este esquemático tem mais de 32.768 tipos de blocos, o máximo que o Litescape consegue mostrar',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'Este esquemático tem mais de 16.777.216 blocos, o máximo que o Litescape consegue mostrar',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'Este esquemático tem mais de 1.073.741.824 blocos, o máximo que o Litescape consegue mostrar',
   'This window stopped working': 'Esta janela parou de funcionar',
   'Tick time': 'Tempo de tick',
   'Ticks per second': 'Ticks por segundo',

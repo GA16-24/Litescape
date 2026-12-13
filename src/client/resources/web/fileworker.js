@@ -1,14 +1,14 @@
 // Reads one schematic file for files.js, off the page's main thread: unpacks, parses and turns it into a view.
 
 import { viewOf } from './fileview.js';
-import { DAMAGED, parse, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS, unpack } from './schematic.js';
+import { DAMAGED, parse, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS, unpack } from './schematic.js';
 import { tableFor } from './shapes/index.js';
 
 // Less than the desktop app allows: a phone's browser closes a page that takes this much for long.
 const MAX_FILE = 64 * 2 ** 20;
 const MAX_UNPACKED = 256 * 2 ** 20;
 
-const KNOWN = [DAMAGED, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
+const KNOWN = [DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
 /** An error whose message is for the visitor; files.js translates it. */
 class Told extends Error {}
 
@@ -50,11 +50,11 @@ async function pick(file) {
   ]);
 }
 
-self.onmessage = async ({ data: { id, source } }) => {
+self.onmessage = async ({ data: { id, source, maxSections } }) => {
   try {
     const blob = typeof source === 'string' ? await download(source) : await pick(source);
     postMessage({ progress: 1 });
-    const s = parse(await unpack(blob.stream(), MAX_UNPACKED));
+    const s = parse(await unpack(blob.stream(), MAX_UNPACKED), maxSections);
     const view = { ...viewOf(s, tableFor(s.palette), id, [0, 0, 0]), palettes: s.palettes };
     postMessage({ view }, [s.blocks.at.buffer, s.blocks.data.buffer]);
   } catch (e) {

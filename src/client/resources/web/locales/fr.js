@@ -72,6 +72,10 @@ export default {
   'Building mesh…': 'Construction du maillage…',
   'Building the copy… {pct}%': 'Construction de la copie… {pct} %',
   'Building the file…': 'Création du fichier…',
+  'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
+    "Les constructions jusqu'à 1,024×1,024×1,024 blocs avec l'air s'ouvrent ici, tant que cet appareil a la place pour leurs blocs.",
+  'Builds of up to 16,777,216 blocks with the air export as a web page.':
+    "Seules les constructions jusqu'à 16,777,216 blocs avec l'air s'exportent en page web.",
   Camera: 'Caméra',
   'Can break blocks in {part}': 'Peut casser des blocs dans {part}',
   "Can't open another window": "Impossible d'ouvrir une autre fenêtre",
@@ -343,6 +347,8 @@ export default {
   'Missing {n} {item} in slot {slot}': '{n} {item} manquants dans l’emplacement {slot}',
   'Missing-block ghosts': 'Fantômes des blocs manquants',
   'Mob spawning': 'Apparition des monstres',
+  'Mob spawning marks work on builds of up to {n} blocks with the air.':
+    "Les marques d'apparition fonctionnent sur les constructions jusqu'à {n} blocs avec l'air.",
   Modified: 'Modifié',
   'Modrinth has no Iris build of this pack': 'Modrinth n’a pas de version Iris de ce pack',
   'Modrinth is unreachable': 'Modrinth est injoignable',
@@ -632,6 +638,8 @@ export default {
   'Shader pack is too large': 'Le pack de shaders est trop volumineux',
   'Shader packs need the game, so this page has none.':
     'Les packs de shaders ont besoin du jeu, cette page n’en a donc pas.',
+  'Shader packs work on builds of up to {n} blocks with the air.':
+    "Les packs de shaders fonctionnent sur les constructions jusqu'à {n} blocs avec l'air.",
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     "Les packs de shaders, leurs réglages et l'heure de la journée se trouvent dans l'onglet Shaders du panneau de détails.",
   'Shader profile: {name}': 'Profil des shaders : {name}',
@@ -748,8 +756,6 @@ export default {
     'Les noms de ses blocs et objets dans le jeu, dans toutes les langues de Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Le pilote graphique a réinitialisé la vue des shaders. Rechargez la page pour réutiliser les shaders.',
-  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
-    "La plus grande construction qui s'ouvre compte 16 777 216 blocs avec l'air, par exemple 256×256×256.",
   "The marks don't show while a shader pack is on.":
     "Les marques ne s'affichent pas quand un pack de shaders est actif.",
   'The owner of a schematic you accepted updates its copy.':
@@ -768,6 +774,8 @@ export default {
   'The server needs Litescape to share schematics.': 'Le serveur a besoin de Litescape pour partager des schématiques.',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'Sur ce serveur, seuls les opérateurs peuvent lire des zones. Demandez à un opérateur, ou modifiez region-read dans config/litweb-server.properties.',
+  'The test server takes builds of up to 16,777,216 blocks with the air':
+    "Le serveur de test accepte les constructions jusqu'à 16,777,216 blocs avec l'air",
   'The view changed, so the recording stopped.': 'La vue a changé, l’enregistrement s’est donc arrêté.',
   'The {n} numbered notes pinned to blocks.': {
     one: 'La {n} note numérotée épinglée à un bloc.',
@@ -792,6 +800,8 @@ export default {
   'This browser no longer has {name}': "Ce navigateur n'a plus {name}",
   "This build doesn't exist. Check that the link is complete.":
     "Cette construction n'existe pas. Vérifiez que le lien est complet.",
+  'This build has more blocks than this device can show':
+    'Cette construction a plus de blocs que cet appareil ne peut en afficher',
   'This build is different from the copy you opened before.':
     'Cette construction diffère de la copie que vous avez ouverte avant.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
@@ -813,8 +823,8 @@ export default {
     'Ce placement chevauche {names} : le partager les fusionne en un seul partage. Qui peut le voir, les notes, les contributeurs et les parties reliées sont conservés. Vous ne pourrez plus les séparer.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Cette schématique compte plus de 32 768 sortes de blocs, le maximum que Litescape peut afficher',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'Cette schématique dépasse 16 777 216 blocs, le maximum que Litescape peut afficher',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'Cette schématique dépasse 1 073 741 824 blocs, le maximum que Litescape peut afficher',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'Cette schematic a été partagée sans son placement Litematica. Demandez à son propriétaire de mettre à jour la copie.',
   'This screen is empty.': 'Cet écran est vide.',
