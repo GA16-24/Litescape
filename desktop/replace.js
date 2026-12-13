@@ -80,8 +80,10 @@ function rebuild(b, p, edit) {
   for (const [name, t] of tags(b, p)) {
     const payload = edit(name, t);
     if (payload === null) continue;
-    if (payload) parts.push(b.subarray(t.head, t.at), ...payload);
-    else parts.push(b.subarray(t.head, t.end));
+    if (payload) {
+      parts.push(b.subarray(t.head, t.at));
+      for (const x of payload) parts.push(x); // a loop: a file can hold more regions than a call takes arguments
+    } else parts.push(b.subarray(t.head, t.end));
   }
   parts.push(Buffer.from([0]));
   return parts;
@@ -179,8 +181,10 @@ function region(b, p, states) {
 export function replaceBlocks(gz, states) {
   const b = gunzip(gz);
   const root = 3 + b.readUInt16BE(1);
-  const regions = tags(b, root).get('Regions');
-  if (b[0] !== 10 || regions?.type !== 10) throw new Error(DAMAGED);
+  const top = tags(b, root);
+  const regions = top.get('Regions');
+  // parse reads a root with a size list as a structure file, whose palette this doesn't number
+  if (b[0] !== 10 || regions?.type !== 10 || top.get('size')?.type === 9) throw new Error(DAMAGED);
   const swaps = typeof states === 'function' ? states(paletteOf(b, regions)) : states;
   if (!swaps) return null;
   const body = rebuild(b, root, (name, t) =>
