@@ -5533,7 +5533,7 @@ $('rec-menu').addEventListener('click', (e) => {
   record(kind);
 });
 
-const EXP = { seq: 0, raw: null, page: null, error: '', coords: false, withNotes: false, notes: '' };
+const EXP = { seq: 0, raw: null, page: null, error: '', big: 0, coords: false, withNotes: false, notes: '' };
 
 const sizeText = (bytes) =>
   new Intl.NumberFormat(lang, {
@@ -5800,10 +5800,9 @@ async function buildExport() {
   EXP.page = null;
   EXP.error = '';
   // The page carries one block per position, air included, which it unpacks all at once when it opens.
-  if (S.data && cells(S.data) > 16_777_216)
-    EXP.error = t('Builds of up to 16,777,216 blocks with the air export as a web page.');
+  EXP.big = S.data && cells(S.data) > 16_777_216 ? cells(S.data) : 0;
   renderExport();
-  if (EXP.error) return;
+  if (EXP.big) return;
   try {
     if (!EXP.raw) {
       const raw = await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
@@ -5834,6 +5833,13 @@ function renderExport() {
   const name = viewName(EXP.desc) || EXP.raw?.name || t('Untitled');
   const row = (id, label, on, sub) =>
     `<div class="set-row"><div class="set-text"><span id="${id}-l">${label}</span><p>${sub}</p></div><button type="button" class="switch" role="switch" id="${id}" aria-checked="${on}" aria-labelledby="${id}-l"></button></div>`;
+  if (EXP.big) {
+    $('export-body').innerHTML =
+      `<p class="export-size bad" role="alert">${t('{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.', { name: esc(name), n: EXP.big.toLocaleString(lang) })}</p>
+      <p>${t('Send the schematic file instead. Anyone with the Litescape app can open it.')}</p>`;
+    $('export-save').disabled = true;
+    return;
+  }
   let size;
   if (EXP.error) size = `<p class="export-size bad" role="alert">${esc(EXP.error)}</p>`;
   else if (!p) size = `<p class="export-size"><span class="spinner xs"></span>${t('Building the file…')}</p>`;

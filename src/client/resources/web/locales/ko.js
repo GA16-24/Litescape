@@ -74,8 +74,6 @@ export default {
   'Building the file…': '파일을 만드는 중…',
   'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
     '공기를 포함해 최대 1,024×1,024×1,024블록의 건축물을 이 기기에 공간이 있는 한 여기서 열 수 있습니다.',
-  'Builds of up to 16,777,216 blocks with the air export as a web page.':
-    '웹 페이지로 내보낼 수 있는 건축물은 공기를 포함해 최대 16,777,216블록입니다.',
   Camera: '카메라',
   'Can break blocks in {part}': '{part}의 블록을 부술 수 있음',
   "Can't open another window": '창을 더 열 수 없습니다',
@@ -614,6 +612,8 @@ export default {
   'Select the items you farm to add up their rate.': '농사짓는 아이템을 선택하면 효율을 합산합니다.',
   Selection: '선택 영역',
   'Selection has no complete boxes': '선택 영역에 완성된 상자가 없어요',
+  'Send the schematic file instead. Anyone with the Litescape app can open it.':
+    '대신 설계도 파일을 보내세요. Litescape 앱이 있으면 누구나 열 수 있습니다.',
   Server: '서버',
   'Server cost': '서버 부하',
   'Server has the viewer': '서버에 Litescape 있음',
@@ -935,6 +935,8 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name}에는 블록 텍스처가 없습니다. Fabric이나 Forge용이 아니라 Minecraft 버전 이름이 붙은 .jar를 선택하세요.',
   '{name} installed': '{name} 설치됨',
+  '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
+    '{name}은(는) 웹 페이지로 만들기에 너무 큽니다. 공기를 포함해 {n}블록인데, 페이지에는 최대 16,777,216블록까지 들어갑니다.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":
     '{name}은(는) Minecraft .jar나 리소스 팩 .zip 파일이 아닙니다.',
   '{name} needs to update the copy before you can load it in Litematica.':

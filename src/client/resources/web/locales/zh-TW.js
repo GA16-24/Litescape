@@ -73,8 +73,6 @@ export default {
   'Building the file…': '正在產生檔案…',
   'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
     '這裡可以開啟最大 1,024×1,024×1,024 個方塊（含空氣）的建築，只要此裝置有足夠空間容納其方塊。',
-  'Builds of up to 16,777,216 blocks with the air export as a web page.':
-    '只有不超過 16,777,216 個方塊（含空氣）的建築才能匯出為網頁。',
   Camera: '相機',
   'Can break blocks in {part}': '可能破壞 {part} 中的方塊',
   "Can't open another window": '無法再開啟視窗',
@@ -600,6 +598,8 @@ export default {
   'Select the items you farm to add up their rate.': '選擇你要刷的物品，即可合計它們的效率。',
   Selection: '選取範圍',
   'Selection has no complete boxes': '選取範圍沒有完整的選框',
+  'Send the schematic file instead. Anyone with the Litescape app can open it.':
+    '請改為傳送投影檔案。安裝了 Litescape 應用程式的人都能開啟它。',
   Server: '伺服器',
   'Server cost': '伺服器負擔',
   'Server has the viewer': '伺服器已安裝檢視器',
@@ -908,6 +908,8 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name} 中沒有方塊材質。請選擇以 Minecraft 版本命名的 .jar，而不是 Fabric 或 Forge 的。',
   '{name} installed': '已安裝 {name}',
+  '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
+    '{name} 太大，無法匯出為網頁：含空氣共有 {n} 個方塊，而網頁最多只能容納 16,777,216 個。',
   "{name} isn't a Minecraft .jar or a resource pack .zip.": '{name} 不是 Minecraft 的 .jar，也不是資源包 .zip。',
   '{name} needs to update the copy before you can load it in Litematica.':
     '{name} 需要更新副本，你才能把它載入 Litematica。',
