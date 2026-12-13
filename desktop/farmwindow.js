@@ -183,6 +183,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (m.error) reject(Object.assign(new Error(m.error), { code: m.code }));
         else resolve(m.s);
       });
+      child.once('error', () => {}); // V8 gave up, out of memory most likely: 'exit' follows
       child.once('exit', () => reject(new Error(TOO_BIG))); // before it answered: most likely out of memory
       child.postMessage(p);
     });

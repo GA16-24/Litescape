@@ -1,5 +1,6 @@
 // Just enough of Electron to run main.js under plain Node in windows.test.mjs. `stub` holds what the app did.
 import { EventEmitter } from 'node:events';
+import { pathToFileURL } from 'node:url';
 
 export const stub = { userData: '', menu: null, focused: null, handlers: {}, listeners: {}, opened: [] };
 
@@ -123,7 +124,7 @@ export const utilityProcess = {
       const parentPort = new EventEmitter();
       parentPort.postMessage = (m) => child.emit('message', m);
       globalThis.process.parentPort = parentPort;
-      await import(`${new URL(`file://${file}`).href}?${Math.random()}`);
+      await import(`${pathToFileURL(file).href}?${Math.random()}`);
       parentPort.emit('message', { data });
     };
     return child;

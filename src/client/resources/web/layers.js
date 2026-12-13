@@ -16,8 +16,8 @@ export function layerTextures(data) {
 }
 
 /**
- * Each layered block's extra quads, in the palette's quad format with the layer's texture and tint, as a Map from block
- * index to a Float32Array. Each layer sits a little further out than the one below it, so none of them z-fight.
+ * Each layered block's extra quads (palette quad format, the layer's texture and tint) by block index. Each layer sits
+ * 0.001 further out; mesher.js's 1/256-block positions round that onto one plane, where the later quad wins anyway.
  */
 export function layerQuads(data) {
   const index = new Map(data.tex.map((t, k) => [t.id, k]));

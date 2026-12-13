@@ -29,12 +29,16 @@ try {
     env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: home },
     timeout: 60_000,
   });
-  const page = await app.firstWindow({ timeout: 60_000 });
-  await page.getByText('No Minecraft instances found').waitFor();
-  let view;
-  for (let k = 0; k < 600 && !view; k++, await new Promise((r) => setTimeout(r, 100)))
-    view = app.windows().find((w) => w.url().includes('/index.html#/file/'));
-  if (!view) throw new Error("The schematic's window didn't open");
+  // Either window can open first.
+  const windowAt = async (part) => {
+    for (let k = 0; k < 600; k++, await new Promise((r) => setTimeout(r, 100))) {
+      const w = app.windows().find((w) => w.url().includes(part));
+      if (w) return w;
+    }
+    throw new Error(`No window at ${part}`);
+  };
+  await (await windowAt('waiting.html')).getByText('No Minecraft instances found').waitFor();
+  const view = await windowAt('#/file/');
   await view.locator('#inspector .facts').waitFor({ timeout: 60_000 }); // the build's size and blocks: it read
   console.log(`${exe} starts and shows a schematic`);
 } finally {
