@@ -162,3 +162,16 @@ test('with lod, chunks where a block takes under 3 pixels are drawn from 2×2×2
   const layer = await mesh(w, 6, { lod: true, px: 2, y0: 5, y1: 5 });
   assert.equal(facesOf(layer.chunks), 2 * 20 * 20 + 4 * 20);
 });
+
+test('coarse cells stop where the layer cut and an odd-sized box end, not a block past them', async () => {
+  const w = solid([21, 21, 21]);
+  // Up to y 10: the top cell holds one layer of blocks, and the last cell along x and z one row.
+  const { chunks } = await mesh(w, 1, { lod: true, px: 2, y1: 10 });
+  const pos = chunks[0].groups[0].pos;
+  assert.deepEqual(
+    [0, 1, 2].map((a) => Math.max(...pos.filter((_, i) => i % 3 === a)) / 256),
+    [21, 11, 21],
+  );
+  // 10×10 cells on top, 11 cells up each side: 6 of them 1 block thick, one block wide on the far sides.
+  assert.equal(facesOf(chunks), 2 * 11 * 11 + 4 * 11 * 6);
+});
