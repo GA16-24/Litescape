@@ -74,6 +74,10 @@ export default {
   'Building mesh…': 'メッシュを構築中…',
   'Building the copy… {pct}%': 'コピーを建築中… {pct}%',
   'Building the file…': 'ファイルを作成中…',
+  'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
+    '空気を含めて最大 1,024×1,024×1,024 ブロックの建築を、この端末に余裕がある限りここで開けます。',
+  'Builds of up to 16,777,216 blocks with the air export as a web page.':
+    'Webページとしてエクスポートできるのは、空気を含めて最大 16,777,216 ブロックの建築です。',
   Camera: 'カメラ',
   'Can break blocks in {part}': '{part} のブロックを壊す恐れ',
   "Can't open another window": 'これ以上ウインドウを開けません',
@@ -339,6 +343,8 @@ export default {
   'Missing {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個足りない',
   'Missing-block ghosts': '未設置ブロックのゴースト',
   'Mob spawning': 'モブのスポーン',
+  'Mob spawning marks work on builds of up to {n} blocks with the air.':
+    'スポーン表示は、空気を含めて最大 {n} ブロックの建築で使えます。',
   Modified: '変更あり',
   'Modrinth has no Iris build of this pack': 'Modrinth にこのパックの Iris 版がありません',
   'Modrinth is unreachable': 'Modrinth に接続できません',
@@ -624,6 +630,8 @@ export default {
   'Shader pack is too large': 'シェーダーパックが大きすぎます',
   'Shader packs need the game, so this page has none.':
     'シェーダーパックにはゲームが必要なため、このページでは使えません。',
+  'Shader packs work on builds of up to {n} blocks with the air.':
+    'シェーダーパックは、空気を含めて最大 {n} ブロックの建築で使えます。',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     'シェーダーパック、その設定、時刻は詳細パネルのシェーダータブにあります。',
   'Shader profile: {name}': 'シェーダーのプロファイル：{name}',
@@ -739,8 +747,6 @@ export default {
     'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
-  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
-    '開ける建築は、空気を含めて最大 16,777,216 ブロック（例：256×256×256）です。',
   "The marks don't show while a shader pack is on.": 'シェーダーパックがオンの間はマークが表示されません。',
   'The owner of a schematic you accepted updates its copy.': '承認した設計図の所有者がコピーを更新したとき。',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -757,6 +763,8 @@ export default {
   'The server needs Litescape to share schematics.': '設計図を共有するにはサーバーに Litescape が必要です。',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'このサーバーではオペレーターしか範囲を読み取れません。オペレーターに頼むか、config/litweb-server.properties の region-read を変更してください。',
+  'The test server takes builds of up to 16,777,216 blocks with the air':
+    'テストサーバーが受け付けるのは、空気を含めて最大 16,777,216 ブロックの建築です',
   'The view changed, so the recording stopped.': '表示が変わったため、録画を止めました。',
   'The {n} numbered notes pinned to blocks.': 'ブロックに付けた番号付きのメモ {n} 件。',
   'Then open the folder of your Minecraft version and pick the .jar in it.':
@@ -778,6 +786,8 @@ export default {
   'This browser no longer has {name}': 'このブラウザには{name}がもうありません',
   "This build doesn't exist. Check that the link is complete.":
     'この建築は存在しません。リンクが途中で切れていないか確認してください。',
+  'This build has more blocks than this device can show':
+    'この建築には、この端末で表示できるより多くのブロックがあります',
   'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'この建築は、この端末で一度に表示するにはブロックが多すぎます。もっと小さい部分か、Litescape アプリで試してください。',
@@ -798,8 +808,8 @@ export default {
     'この配置は {names} と重なっているため、共有すると 1 つの共有に統合されます。公開範囲、メモ、協力者、接続されたパーツは引き継がれます。統合後は元に戻せません。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'この設計図は 16,777,216 ブロックを超えています。Litescape が表示できる上限です',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'この設計図は 1,073,741,824 ブロックを超えています。Litescape が表示できる上限です',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'この設計図は Litematica の配置なしで共有されています。所有者にコピーの更新を頼んでください。',
   'This screen is empty.': 'この画面には何もありません。',

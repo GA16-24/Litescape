@@ -29,6 +29,7 @@ import {
   parse,
   readSchematic,
   readSchematicFile,
+  TOO_BIG,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
   TOO_MANY_KINDS,
@@ -150,19 +151,24 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     () => farmWin !== null && !farmWin.isDestroyed() && farmRunning(farmStatus(), server, run?.sentTo),
   );
 
-  // The file read last, so opening one (checked, then its view, then its blocks) reads it once. Let go once its blocks
-  // are sent: a big build's take hundreds of MB.
+  // The file read last, { path, modified, s }, so opening one (checked, then its view, then its blocks) reads it once.
+  // Let go once its blocks are sent, or after a minute if they never are: a big build's take hundreds of MB.
   let held = null;
+  let release;
   function readOnce(p) {
     const modified = fs.statSync(p).mtimeMs;
     if (held?.path !== p || held.modified !== modified) held = { path: p, modified, s: readSchematic(p) };
-    return held.s;
+    clearTimeout(release);
+    release = setTimeout(() => {
+      held = null;
+    }, 60_000);
+    return held;
   }
 
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const s = readSchematic(file.path);
+    const { s } = readOnce(file.path);
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
@@ -251,20 +257,19 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const s = readOnce(file.path);
+        const { s, modified } = readOnce(file.path);
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
-        const v = viewOf(s, t, file.id, held.modified);
-        return json({ ...v, name: s.name || file.name, modified: file.modified, palettes });
+        return json({ ...viewOf(s, t, file.id, modified), name: s.name || file.name, modified, palettes });
       }
       case '/api/view/sections': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const s = readOnce(file.path);
-        if (String(held.modified) !== q.get('modified'))
+        const read = readOnce(file.path);
+        if (String(read.modified) !== q.get('modified'))
           return json({ error: 'This file changed since you opened it' }, 409);
-        const body = sectionsBody(s);
+        const body = sectionsBody(read.s);
         held = null;
         return new Response(body, {
           headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
@@ -383,7 +388,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     ({
       [DAMAGED]: t("This file is damaged, or it isn't a schematic"),
       [TOO_LARGE]: t('This file is too large to open'),
-      [TOO_MANY_BLOCKS]: t('This schematic is larger than 16,777,216 blocks, the most Litescape can show'),
+      [TOO_MANY_BLOCKS]: t('This schematic is larger than 1,073,741,824 blocks, the most Litescape can show'),
+      [TOO_BIG]: t('This build has more blocks than this device can show'),
       [TOO_MANY_KINDS]: t('This schematic has more than 32,768 kinds of blocks, the most Litescape can show'),
     }[e.message] ??
       e.message);

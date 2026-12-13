@@ -14,6 +14,7 @@ export {
   entityOf,
   isState,
   stateKey,
+  TOO_BIG,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
   TOO_MANY_KINDS,

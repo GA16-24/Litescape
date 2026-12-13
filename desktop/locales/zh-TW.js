@@ -134,6 +134,7 @@ export default {
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     '伺服器需要 Java {java}。請啟動一次 Minecraft {mc}，讓啟動器下載它，或安裝 Java {java}',
   'The test server stopped. Its log is in the Test Server window': '測試伺服器已停止。記錄在測試伺服器視窗中',
+  'This build has more blocks than this device can show': '此建築的方塊數超過了此裝置能顯示的上限',
   'This build has no mod jar': '此版本沒有模組 jar',
   'This build has no mod jar for Minecraft {mc}': '此版本沒有適用於 Minecraft {mc} 的模組 jar',
   'This build of the app has no mod to install.': '此版本的應用程式沒有可安裝的模組。',
@@ -141,8 +142,8 @@ export default {
   'This file is too large to open': '此檔案太大，無法開啟',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超過 32,768 種方塊，這是 Litescape 能顯示的上限',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    '此投影超過 16,777,216 個方塊，這是 Litescape 能顯示的上限',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    '此投影超過 1,073,741,824 個方塊，這是 Litescape 能顯示的上限',
   'This window stopped working': '此視窗已停止運作',
   'Tick time': '每刻耗時',
   'Ticks per second': '每秒刻數',

@@ -72,6 +72,10 @@ export default {
   'Building mesh…': '모델 만드는 중…',
   'Building the copy… {pct}%': '복사본을 짓는 중… {pct}%',
   'Building the file…': '파일을 만드는 중…',
+  'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
+    '공기를 포함해 최대 1,024×1,024×1,024블록의 건축물을 이 기기에 공간이 있는 한 여기서 열 수 있습니다.',
+  'Builds of up to 16,777,216 blocks with the air export as a web page.':
+    '웹 페이지로 내보낼 수 있는 건축물은 공기를 포함해 최대 16,777,216블록입니다.',
   Camera: '카메라',
   'Can break blocks in {part}': '{part}의 블록을 부술 수 있음',
   "Can't open another window": '창을 더 열 수 없습니다',
@@ -335,6 +339,8 @@ export default {
   'Missing {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 부족',
   'Missing-block ghosts': '없는 블록 고스트',
   'Mob spawning': '몹 스폰',
+  'Mob spawning marks work on builds of up to {n} blocks with the air.':
+    '스폰 표시는 공기를 포함해 최대 {n}블록의 건축물에서 작동합니다.',
   Modified: '수정됨',
   'Modrinth has no Iris build of this pack': 'Modrinth에 이 팩의 Iris 버전이 없어요',
   'Modrinth is unreachable': 'Modrinth에 연결할 수 없어요',
@@ -617,6 +623,8 @@ export default {
   'Shader pack': '셰이더 팩',
   'Shader pack is too large': '셰이더 팩이 너무 커요',
   'Shader packs need the game, so this page has none.': '셰이더 팩은 게임이 있어야 해서 이 페이지에서는 쓸 수 없어요.',
+  'Shader packs work on builds of up to {n} blocks with the air.':
+    '셰이더 팩은 공기를 포함해 최대 {n}블록의 건축물에서 작동합니다.',
   'Shader packs, their settings and the time of day are in the Shaders tab of the details panel.':
     '셰이더 팩, 팩 설정, 시간대는 세부 정보 패널의 셰이더 탭에 있습니다.',
   'Shader profile: {name}': '셰이더 프로필: {name}',
@@ -731,8 +739,6 @@ export default {
     'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
-  'The largest build that opens is 16,777,216 blocks with the air, such as 256×256×256.':
-    '열 수 있는 가장 큰 건축물은 공기를 포함해 16,777,216블록입니다(예: 256×256×256).',
   "The marks don't show while a shader pack is on.": '셰이더 팩이 켜져 있는 동안에는 표시가 보이지 않습니다.',
   'The owner of a schematic you accepted updates its copy.': '수락한 설계도의 주인이 사본을 업데이트할 때.',
   'The pack still runs without these parts of it. Usually that means a missing effect, like colored lighting.':
@@ -749,6 +755,8 @@ export default {
   'The server needs Litescape to share schematics.': '설계도를 공유하려면 서버에 Litescape가 필요해요.',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     '이 서버는 관리자만 영역을 읽을 수 있어요. 관리자에게 요청하거나 config/litweb-server.properties에서 region-read를 바꾸세요.',
+  'The test server takes builds of up to 16,777,216 blocks with the air':
+    '테스트 서버는 공기를 포함해 최대 16,777,216블록의 건축물을 받습니다',
   'The view changed, so the recording stopped.': '보기가 바뀌어서 녹화를 멈췄어요.',
   'The {n} numbered notes pinned to blocks.': '블록에 붙인 번호 메모 {n}개.',
   'Then open the folder of your Minecraft version and pick the .jar in it.':
@@ -770,6 +778,7 @@ export default {
   'This browser no longer has {name}': '이 브라우저에 {name} 파일이 더 이상 없습니다',
   "This build doesn't exist. Check that the link is complete.":
     '이 건축물은 존재하지 않습니다. 링크가 잘리지 않았는지 확인하세요.',
+  'This build has more blocks than this device can show': '이 건축물은 이 기기가 표시할 수 있는 것보다 블록이 많습니다',
   'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '이 건축물은 이 기기에서 한 번에 보여주기에 블록이 너무 많습니다. 더 작은 부분이나 Litescape 앱으로 시도해 보세요.',
@@ -790,8 +799,8 @@ export default {
     '이 배치는 {names}와(과) 겹치므로 공유하면 하나의 공유로 합쳐집니다. 볼 수 있는 사람, 메모, 기여자, 연결된 부분은 그대로 옮겨집니다. 합친 뒤에는 다시 나눌 수 없습니다.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    '이 설계도는 1,073,741,824블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     '이 설계도는 Litematica 배치 없이 공유되었습니다. 소유자에게 사본 업데이트를 요청하세요.',
   'This screen is empty.': '이 화면은 비어 있어요.',

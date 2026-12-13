@@ -9,15 +9,15 @@ import { viewOf } from '../src/client/resources/web/fileview.js';
 import {
   DAMAGED,
   parse,
+  TOO_BIG,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
   TOO_MANY_KINDS,
   unpack,
 } from '../src/client/resources/web/schematic.js';
-import { toDense } from '../src/client/resources/web/sections.js';
 
-const MESSAGES = [DAMAGED, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
-const LIMIT = 16_777_216;
+const MESSAGES = [DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS];
+const LIMIT = 2 ** 30;
 
 // NBT, piece by piece, so a piece can lie about its length.
 const i16 = (n) => Buffer.from([n >> 8, n]);
@@ -120,8 +120,16 @@ test('nesting deeper than the game allows', () => {
 
 test('more blocks, or more kinds of block, than the viewer draws', () => {
   const all = (x, y, z) => file(sizeTag(x, y, z), palette('minecraft:stone'), blocks());
-  assert.deepEqual(read(all(256, 256, 256)).size, [256, 256, 256]);
-  assert.equal(read(all(256, 256, 257)), TOO_MANY_BLOCKS);
+  assert.deepEqual(read(all(1024, 1024, 1024)).size, [1024, 1024, 1024]);
+  assert.equal(read(all(1024, 1024, 1025)), TOO_MANY_BLOCKS);
+  // The box can be big, but a device sets how many 16³ sections it has room for.
+  const nine = file(
+    sizeTag(16 * 9, 1, 1),
+    palette('minecraft:stone'),
+    blocks(...[...Array(9)].map((_, i) => block(i * 16, 0, 0, 0))),
+  );
+  assert.equal(parse(nine, 9).blocks.used, 9);
+  assert.throws(() => parse(nine, 8), { message: TOO_BIG });
   assert.equal(read(all(2 ** 31 - 1, 2 ** 31 - 1, 2 ** 31 - 1)), TOO_MANY_BLOCKS);
   assert.equal(read(all(0, 5, 5)), DAMAGED);
   const kinds = (n) => Array.from({ length: n }, (_, i) => `mod:b${i}`);
@@ -266,10 +274,10 @@ test('randomly damaged files are read or refused, and never anything else', () =
       continue;
     }
     const [x, y, z] = s.size;
-    const blocks = toDense(s.blocks);
-    assert.equal(blocks.length, x * y * z);
-    assert.ok(blocks.length <= LIMIT && s.palette.length <= 32_768);
-    assert.ok(blocks.every((i) => i < s.palette.length));
+    const { at, data } = s.blocks;
+    assert.equal(at.length, Math.ceil(x / 16) * Math.ceil(y / 16) * Math.ceil(z / 16));
+    assert.ok(x * y * z <= LIMIT && data.length <= 65_536 * 4096 && s.palette.length <= 32_768);
+    assert.ok(data.every((i) => i < s.palette.length));
     const v = viewOf(s, table, 'x');
     assert.equal(v.palette.length, s.palette.length);
     JSON.stringify({ ...v, blocks: 0 }); // the app sends it as JSON, which a BigInt would break

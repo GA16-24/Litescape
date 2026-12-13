@@ -137,6 +137,8 @@ export default {
     'サーバーには Java {java} が必要です。Minecraft {mc} を一度起動してランチャーにダウンロードさせるか、Java {java} をインストールしてください',
   'The test server stopped. Its log is in the Test Server window':
     'テストサーバーが停止しました。ログはテストサーバーのウインドウで確認できます',
+  'This build has more blocks than this device can show':
+    'この建築には、この端末で表示できるより多くのブロックがあります',
   'This build has no mod jar': 'このビルドには MOD の jar がありません',
   'This build has no mod jar for Minecraft {mc}': 'このビルドには Minecraft {mc} 用の MOD の jar がありません',
   'This build of the app has no mod to install.': 'このビルドのアプリにはインストールする MOD がありません。',
@@ -144,8 +146,8 @@ export default {
   'This file is too large to open': 'このファイルは大きすぎて開けません',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    'この設計図は 16,777,216 ブロックを超えています。Litescape が表示できる上限です',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    'この設計図は 1,073,741,824 ブロックを超えています。Litescape が表示できる上限です',
   'This window stopped working': 'このウィンドウは動作を停止しました',
   'Tick time': 'ティック時間',
   'Ticks per second': '毎秒ティック数',

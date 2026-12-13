@@ -5,10 +5,15 @@
 /** Sections of 16 blocks a side, for a box of `size`. */
 export const grid = (size) => size.map((v) => Math.ceil(v / 16));
 
-/** An empty box: every section air until set() puts a block in it. */
-export function sections(size) {
+/** What set() throws past a box's `max` sections: the memory the device has for blocks. */
+export const TOO_BIG = 'This build has more blocks than this device can show';
+
+/** An empty box: every section air until set() puts a block in it, up to `max` sections. */
+export function sections(size, max = Infinity) {
   const [cx, cy, cz] = grid(size);
-  return { size, at: new Int32Array(cx * cy * cz).fill(-1), data: new Uint16Array(0), used: 0 };
+  // 2^20 holds any box up to 2^24 blocks, however thin, and 1,024³; past it a box of nothing costs a big index.
+  if (cx * cy * cz > 2 ** 20) throw new Error(TOO_BIG);
+  return { size, at: new Int32Array(cx * cy * cz).fill(-1), data: new Uint16Array(0), used: 0, max };
 }
 
 /** The section number of the block at x, y, z. */
@@ -47,8 +52,9 @@ export function set(b, x, y, z, p) {
   let s = b.at[c];
   if (s < 0) {
     if (!p) return;
+    if (b.used >= b.max) throw new Error(TOO_BIG);
     if (b.used * 4096 === b.data.length) {
-      const more = new Uint16Array(Math.max(4096 * 8, b.data.length * 2));
+      const more = new Uint16Array(Math.min(Math.max(4096 * 8, b.data.length * 2), b.max * 4096));
       more.set(b.data);
       b.data = more;
     }

@@ -137,6 +137,7 @@ export default {
     '서버에는 Java {java}가 필요합니다. 런처가 내려받도록 Minecraft {mc}을(를) 한 번 실행하거나 Java {java}를 설치하세요',
   'The test server stopped. Its log is in the Test Server window':
     '테스트 서버가 멈췄습니다. 로그는 테스트 서버 창에 있습니다',
+  'This build has more blocks than this device can show': '이 건축물은 이 기기가 표시할 수 있는 것보다 블록이 많습니다',
   'This build has no mod jar': '이 빌드에는 모드 jar가 없습니다',
   'This build has no mod jar for Minecraft {mc}': '이 빌드에는 Minecraft {mc}용 모드 jar가 없습니다',
   'This build of the app has no mod to install.': '이 앱 빌드에는 설치할 모드가 없습니다.',
@@ -144,8 +145,8 @@ export default {
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
-  'This schematic is larger than 16,777,216 blocks, the most Litescape can show':
-    '이 설계도는 16,777,216블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
+  'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
+    '이 설계도는 1,073,741,824블록보다 커서 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This window stopped working': '이 창이 작동을 멈췄어요',
   'Tick time': '틱 시간',
   'Ticks per second': '초당 틱',

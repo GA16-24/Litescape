@@ -15,6 +15,7 @@ import {
   readSchematic,
   readSponge,
   stateKey,
+  TOO_BIG,
   TOO_LARGE,
   TOO_MANY_BLOCKS,
 } from './litematic.js';
@@ -320,22 +321,17 @@ test('a region with sizes that are not whole numbers or too few packed longs is 
   assert.equal(JSON.stringify(extra.palette[1]), '{"Name":"minecraft:stone","Properties":{"lit":"false"}}');
   // "__proto__" is an ordinary field, not the object's prototype.
   assert.equal(readNbt(nbt({ ['__proto__']: { Regions: 1 } })).Regions, undefined);
-  // Two small regions 300 blocks apart span more than the viewer can draw.
+  // Two small regions 2,000 blocks apart span more than the viewer can draw.
   const far = (x) => ({
     Position: { x, y: x, z: x },
     Size: { x: 1, y: 1, z: 1 },
     BlockStatePalette: [{ Name: 'minecraft:stone' }],
     BlockStates: pack([0], 2),
   });
-  assert.throws(() => readLitematic(nbt({ Regions: { a: far(0), b: far(300) } })), { message: TOO_MANY_BLOCKS });
+  assert.throws(() => readLitematic(nbt({ Regions: { a: far(0), b: far(2000) } })), { message: TOO_MANY_BLOCKS });
   // Overlapping regions can't add up past the limit either.
-  const big = {
-    Position: { x: 0, y: 0, z: 0 },
-    Size: { x: 256, y: 256, z: 200 },
-    BlockStatePalette: [{ Name: 'minecraft:stone' }],
-    BlockStates: new BigInt64Array((256 * 256 * 200 * 2) / 64),
-  };
-  assert.throws(() => readLitematic(nbt({ Regions: { a: big, b: big } })), { message: TOO_MANY_BLOCKS });
+  const big = { ...far(0), Size: { x: 1024, y: 1024, z: 1024 } };
+  assert.throws(() => readLitematic(nbt({ Regions: { a: far(0), b: big } })), { message: TOO_MANY_BLOCKS });
 });
 
 test('readSchematic checks the size before reading and reads only regular files', () => {
@@ -682,7 +678,7 @@ test('a Sponge schematic with a bad version, size, palette or block data is dama
     ['an unclosed bracket', { Palette: { 'minecraft:air': 0, 'minecraft:lever[powered=true': 1 } }],
   ])
     assert.throws(() => readSponge(v2(over)), { message: DAMAGED }, why);
-  assert.throws(() => readSponge(v2({ Width: short(300), Height: short(300), Length: short(300) })), {
+  assert.throws(() => readSponge(v2({ Width: short(2048), Height: short(1024), Length: short(1024) })), {
     message: TOO_MANY_BLOCKS,
   });
 });
@@ -782,14 +778,19 @@ test('a structure with a bad size, palette, position or index is damaged, not gu
     ['blocks that are numbers', bad([1, 2, 3])],
   ])
     assert.throws(() => parse(structure(over)), { message: DAMAGED }, why);
-  assert.throws(() => parse(structure({ size: [300, 300, 300] })), { message: TOO_MANY_BLOCKS });
-  // A list longer than the viewer can draw is refused before anything is set aside for it.
+  assert.throws(() => parse(structure({ size: [2048, 1024, 1024] })), { message: TOO_MANY_BLOCKS });
+  // A list longer than the file could hold is refused before anything is set aside for it.
   const many = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),
-    Buffer.from(new Uint8Array(new Int32Array([16_777_217]).buffer).reverse()),
-    Buffer.alloc(16_777_217 + 1),
+    Buffer.from(new Uint8Array(new Int32Array([2 ** 25 + 1]).buffer).reverse()),
+    Buffer.alloc(2 ** 25 + 2),
   ]);
-  assert.throws(() => parse(zlib.gzipSync(many)), { message: TOO_MANY_BLOCKS });
+  assert.throws(() => parse(zlib.gzipSync(many)), { message: DAMAGED });
+  // A thin box of nothing would still need an entry for each of its 16³ sections.
+  assert.throws(() => parse(structure({ size: [1, 1, 2 ** 30] })), { message: TOO_BIG });
+  // A flat build of 4,096×4,096 opened before, with a block in each of its 65,536 sections, and still does.
+  const flat = Array.from({ length: 65_536 }, (_, i) => ({ pos: [(i & 255) * 16, 0, (i >> 8) * 16], state: 1 }));
+  assert.equal(parse(structure({ size: [4096, 1, 4096], blocks: flat })).blocks.used, 65_536);
   // A list of a million empty compounds is too short to hold a million blocks, so nothing is set aside for them.
   const empty = Buffer.concat([
     Buffer.from([10, 0, 0, 9, 0, 6, ...Buffer.from('blocks'), 10]),

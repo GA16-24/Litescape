@@ -45,6 +45,9 @@ test("a file's blocks reach the viewer as bytes, apart from its view, and come b
   // The farm test's server still takes one block per position.
   const job = Buffer.from(jobOf(s, 'f1', new URLSearchParams('ticks=20')).blocks, 'base64');
   assert.deepEqual(new Uint16Array(Uint8Array.from(job).buffer), dense);
+  // It takes up to 16,777,216 positions, air included.
+  const big = { ...s, size: [256, 256, 257], blocks: fromDense([1, 1, 1], new Uint16Array(1)) };
+  assert.throws(() => jobOf(big, 'f1', new URLSearchParams('ticks=20')), /up to 16,777,216 blocks/);
 });
 
 test('a farm job keeps the chosen containers full', () => {
