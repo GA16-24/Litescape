@@ -76,8 +76,6 @@ export default {
   'Building the file…': 'ファイルを作成中…',
   'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
     '空気を含めて最大 1,024×1,024×1,024 ブロックの建築を、この端末に余裕がある限りここで開けます。',
-  'Builds of up to 16,777,216 blocks with the air export as a web page.':
-    'Webページとしてエクスポートできるのは、空気を含めて最大 16,777,216 ブロックの建築です。',
   Camera: 'カメラ',
   'Can break blocks in {part}': '{part} のブロックを壊す恐れ',
   "Can't open another window": 'これ以上ウインドウを開けません',
@@ -619,6 +617,8 @@ export default {
   'Select the items you farm to add up their rate.': '集めたいアイテムを選ぶと、その合計の効率が表示されます。',
   Selection: '選択範囲',
   'Selection has no complete boxes': '選択範囲に完成したボックスがありません',
+  'Send the schematic file instead. Anyone with the Litescape app can open it.':
+    '代わりに設計図ファイルを送ってください。Litescape アプリがあれば誰でも開けます。',
   Server: 'サーバー',
   'Server cost': 'サーバー負荷',
   'Server has the viewer': 'サーバーにビューアーあり',
@@ -942,6 +942,8 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name}にはブロックのテクスチャがありません。FabricやForgeのものではなく、Minecraftのバージョン名がついた.jarを選んでください。',
   '{name} installed': '{name} を導入しました',
+  '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
+    '{name} は Web ページには大きすぎます。空気を含めて {n} ブロックありますが、ページに入るのは最大 16,777,216 ブロックです。',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":
     '{name}は、Minecraftの.jarでもリソースパックの.zipでもありません。',
   '{name} needs to update the copy before you can load it in Litematica.':

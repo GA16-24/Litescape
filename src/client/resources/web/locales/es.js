@@ -75,8 +75,6 @@ export default {
   'Building the file…': 'Creando el archivo…',
   'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
     'Aquí se abren construcciones de hasta 1024×1024×1024 bloques contando el aire, mientras este dispositivo tenga espacio para sus bloques.',
-  'Builds of up to 16,777,216 blocks with the air export as a web page.':
-    'Solo las construcciones de hasta 16.777.216 bloques contando el aire se exportan como página web.',
   Camera: 'Cámara',
   'Can break blocks in {part}': 'Puede romper bloques de {part}',
   "Can't open another window": 'No se puede abrir otra ventana',
@@ -623,6 +621,8 @@ export default {
   'Select the items you farm to add up their rate.': 'Selecciona los objetos que farmeas para sumar su ritmo.',
   Selection: 'Selección',
   'Selection has no complete boxes': 'La selección no tiene cajas completas',
+  'Send the schematic file instead. Anyone with the Litescape app can open it.':
+    'Envía el archivo del esquema en su lugar. Cualquiera con la aplicación Litescape puede abrirlo.',
   Server: 'Servidor',
   'Server cost': 'Coste para el servidor',
   'Server has the viewer': 'El servidor tiene el visor',
@@ -951,6 +951,8 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name} no tiene texturas de bloques. Elige el .jar que lleva el nombre de una versión de Minecraft, no uno de Fabric o Forge.',
   '{name} installed': '{name} instalado',
+  '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
+    '{name} es demasiado grande para una página web: tiene {n} bloques contando el aire, y una página admite hasta 16.777.216.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":
     '{name} no es un .jar de Minecraft ni un paquete de recursos .zip.',
   '{name} needs to update the copy before you can load it in Litematica.':

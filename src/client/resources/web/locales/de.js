@@ -75,8 +75,6 @@ export default {
   'Building the file…': 'Datei wird erstellt…',
   'Builds of up to 1,024×1,024×1,024 blocks with the air open here, as far as this device has room for their blocks.':
     'Bauten mit bis zu 1.024×1.024×1.024 Blöcken samt Luft öffnen sich hier, soweit dieses Gerät Platz für ihre Blöcke hat.',
-  'Builds of up to 16,777,216 blocks with the air export as a web page.':
-    'Als Webseite exportieren lassen sich Bauten mit bis zu 16.777.216 Blöcken samt Luft.',
   Camera: 'Kamera',
   'Can break blocks in {part}': 'Kann Blöcke in {part} zerstören',
   "Can't open another window": 'Kein weiteres Fenster möglich',
@@ -625,6 +623,8 @@ export default {
     'Wähle die Items aus, die du farmst, um ihre Rate zusammenzuzählen.',
   Selection: 'Auswahl',
   'Selection has no complete boxes': 'Die Auswahl hat keine vollständigen Boxen',
+  'Send the schematic file instead. Anyone with the Litescape app can open it.':
+    'Schick stattdessen die Schematic-Datei. Jeder mit der Litescape-App kann sie öffnen.',
   Server: 'Server',
   'Server cost': 'Serverlast',
   'Server has the viewer': 'Server hat Litescape',
@@ -954,6 +954,8 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name} enthält keine Blocktexturen. Wähle die .jar, die nach einer Minecraft-Version benannt ist, nicht die von Fabric oder Forge.',
   '{name} installed': '{name} installiert',
+  '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
+    '{name} ist zu groß für eine Webseite: Samt Luft hat es {n} Blöcke, eine Seite fasst bis zu 16.777.216.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":
     '{name} ist keine Minecraft-.jar und kein Ressourcenpaket als .zip.',
   '{name} needs to update the copy before you can load it in Litematica.':
