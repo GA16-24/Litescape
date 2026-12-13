@@ -20,15 +20,18 @@ if (!exe) throw new Error(`No ${APP[process.platform]} in desktop/dist`);
 const COTTAGE = join(import.meta.dirname, '../src/gametest/resources/litescape/cottage.litematic');
 const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
+// CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox, and has no GPU: WebGL is software there.
+const linux = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
 let app;
 try {
   app = await _electron.launch({
     executablePath: join(dist, exe),
-    // CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox.
-    args: [`--user-data-dir=${home}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), COTTAGE],
+    args: [`--user-data-dir=${home}`, ...linux, COTTAGE],
     env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: home },
     timeout: 60_000,
   });
+  const errors = [];
+  app.on('window', (w) => w.on('pageerror', (e) => errors.push(e.message)));
   // Either window can open first.
   const windowAt = async (part) => {
     for (let k = 0; k < 600; k++, await new Promise((r) => setTimeout(r, 100))) {
@@ -39,7 +42,14 @@ try {
   };
   await (await windowAt('waiting.html')).getByText('No Minecraft instances found').waitFor();
   const view = await windowAt('#/file/');
-  await view.locator('#inspector .facts').waitFor({ timeout: 60_000 }); // the build's size and blocks: it read
+  // The build's size and blocks: it read. If not, what the window shows instead says why.
+  await view
+    .locator('#inspector .facts')
+    .waitFor({ timeout: 60_000 })
+    .catch(async (e) => {
+      const shows = (await view.locator('body').textContent()).replace(/\s+/g, ' ').slice(0, 600);
+      throw new Error(`${e.message}\nPage errors: ${errors.join(' | ')}\nThe window shows: ${shows}`);
+    });
   console.log(`${exe} starts and shows a schematic`);
 } finally {
   await app?.close();
