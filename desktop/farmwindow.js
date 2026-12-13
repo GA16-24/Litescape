@@ -98,7 +98,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       return null;
     }
   };
-  const openLook = () => import('./openlook.js');
+  let look = null;
+  const openLook = () => (look ??= import('./openlook.js'));
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
   let farmWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
@@ -403,6 +404,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       clearInterval(check);
       farmWin = null;
       awake();
+      look?.then((m) => m.forgetBlocks()); // 300 MB, which only this window's swaps use
     });
     farmWin.loadURL(`${ORIGIN}/index.html${hash}`);
   }
