@@ -311,6 +311,8 @@ export default {
   "Litescape can't save there. Choose another folder.": '그곳에는 저장할 수 없어요. 다른 폴더를 고르세요.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape가 모르는 블록이라 단순한 정육면체로 표시됩니다.',
+  'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':
+    'Minecraft 안의 Litescape는 공기를 포함해 최대 16,777,216블록의 건축물을 보여주고 공유합니다. 더 큰 건축물은 파일을 Litescape 앱에서 여세요.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape는 Litematica(.litematic), WorldEdit(.schem), 구조물(.nbt) 설계도를 엽니다.',
   'Litescape shows one layer of this build instead.': '대신 이 건축물의 한 레이어만 표시합니다.',

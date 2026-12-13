@@ -82,6 +82,7 @@ const SERVER = [
   'A note must be on a block of the build',
   'A note needs 1 to 200 characters',
   'No earlier copy of this build',
+  'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.',
   // the desktop app's farm test window
   'That schematic file is gone',
   'Start Minecraft with Litescape once, so the app learns how blocks look',
