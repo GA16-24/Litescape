@@ -250,6 +250,7 @@ export default {
   General: '一般',
   Get: '入手',
   'Get more packs': 'パックをもっと入手',
+  'Get the desktop app': 'デスクトップアプリを入手',
   'Getting ready…': '準備中…',
   'Getting…': '入手中…',
   Ghosts: 'ゴースト',
@@ -727,6 +728,8 @@ export default {
   'That placement no longer exists': 'その配置はもう存在しません',
   'That schematic file is gone': 'その設計図ファイルは見つかりません',
   'That schematic is no longer shared': 'その設計図はもう共有されていません',
+  'The Litescape app for computers has room for bigger builds.':
+    'コンピューター用の Litescape アプリなら、もっと大きな建築も開けます。',
   'The Litescape viewer, to show it in 3D': '3Dで表示するLitescapeビューアー',
   'The area appears here in 3D and updates while you adjust it.':
     '範囲がここに 3D で表示され、調整に合わせて更新されます。',

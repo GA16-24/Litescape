@@ -250,6 +250,7 @@ export default {
   General: 'General',
   Get: 'Obtener',
   'Get more packs': 'Conseguir más paquetes',
+  'Get the desktop app': 'Descargar la aplicación de escritorio',
   'Getting ready…': 'Preparando…',
   'Getting…': 'Descargando…',
   Ghosts: 'Fantasmas',
@@ -731,6 +732,8 @@ export default {
   'That placement no longer exists': 'Esa colocación ya no existe',
   'That schematic file is gone': 'Ese archivo de esquema ya no existe',
   'That schematic is no longer shared': 'Ese esquema ya no está compartido',
+  'The Litescape app for computers has room for bigger builds.':
+    'La aplicación Litescape para ordenadores tiene espacio para construcciones más grandes.',
   'The Litescape viewer, to show it in 3D': 'El visor de Litescape, para mostrarla en 3D',
   'The area appears here in 3D and updates while you adjust it.':
     'El área aparece aquí en 3D y se actualiza mientras la ajustas.',
