@@ -10,6 +10,7 @@ import {
   sections,
   set,
   slot,
+  topY,
 } from '../src/client/resources/web/sections.js';
 
 /** A box of `size` with a block at about one position in `every`, palette indices 1 to 5. */
@@ -54,4 +55,16 @@ test('set takes a section only for a block that is not air', () => {
   assert.equal(b.used, 1);
   assert.equal(blockXYZ(b, 20, 0, 0), 4);
   assert.equal(blockXYZ(b, 0, 0, 0), 0);
+});
+
+test('topY finds the highest layer with a block it shows', () => {
+  const b = sections([20, 40, 20]);
+  assert.equal(topY(b), -1);
+  set(b, 3, 5, 17, 2);
+  set(b, 19, 33, 0, 1);
+  assert.equal(topY(b), 33);
+  assert.equal(
+    topY(b, (p) => p !== 1),
+    5,
+  );
 });
