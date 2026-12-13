@@ -68,11 +68,11 @@ function read(file) {
         ),
       );
     // 16³ sections of blocks (8 kB each) a page may keep: a phone's browser closes a page sooner than a computer's.
-    // A phone's 16,384 hold a flat build of 2,048×2,048, such as 16×16 maps of map art.
+    // A phone's 16,640 hold 16×16 maps of map art: 2,048×2,049 with the shading row along the north edge.
     worker.postMessage({
       id: file.id,
       source: file.source,
-      maxSections: matchMedia('(pointer: coarse)').matches ? 16_384 : 32_768,
+      maxSections: matchMedia('(pointer: coarse)').matches ? 16_640 : 32_768,
     });
   }).finally(() => worker.terminate());
 }

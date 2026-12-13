@@ -20,7 +20,7 @@ export const SCHEMATIC = /\.(litematic|schem|nbt)$/i;
 // that aren't all air, up to `maxSections`: the app's is the most, a page asks for fewer. 640 MB of NBT holds a
 // 1,024×384×1,024 Litematica region of up to 4,096 block states, without letting a gzip bomb take the app's memory.
 const MAX_BOX = 2 ** 30;
-// 65,536 sections (512 MB) hold any flat build of up to 2^24 blocks, as a 256³ box did before.
+// 65,536 sections (512 MB) hold a flat build of up to 4,096×4,096, a 256³ box's worth of blocks.
 const MAX_SECTIONS = 65_536;
 export const MAX_FILE = 256 * 2 ** 20;
 export const MAX_NBT = 640 * 2 ** 20;
