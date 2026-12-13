@@ -25,7 +25,6 @@ import {
   jobOf,
   keepAwake,
   namesOf,
-  replacements,
   SCHEMATIC,
   schematicFiles,
   sectionsBody,
@@ -34,9 +33,8 @@ import {
 } from './farm.js';
 import { lang, t } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
-import { DAMAGED, parse, readSchematicFile, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
+import { DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
-import { replaceBlocks } from './replace.js';
 import { readList, writeList } from './savefile.js';
 
 const SCHEME = 'litescape-app';
@@ -173,7 +171,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   }
 
   /** readSchematic(p) in readfile.js's process, so what reading takes leaves with it. */
-  function readApart(p) {
+  const readApart = (p) => apart(p).then((m) => m.s);
+  function apart(data) {
     return new Promise((resolve, reject) => {
       const child = utilityProcess.fork(path.join(import.meta.dirname, 'readfile.js'), [], {
         serviceName: 'Schematic reader',
@@ -181,11 +180,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       child.once('message', (m) => {
         child.kill();
         if (m.error) reject(Object.assign(new Error(m.error), { code: m.code }));
-        else resolve(m.s);
+        else resolve(m);
       });
       child.once('error', () => {}); // V8 gave up, out of memory most likely: 'exit' follows
       child.once('exit', () => reject(new Error(TOO_BIG))); // before it answered: most likely out of memory
-      child.postMessage(p);
+      child.postMessage(data);
     });
   }
 
@@ -228,16 +227,21 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
     if (!/\.litematic$/i.test(file.path))
       return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
-    // Read again: the listing is cached, and the page's palette indices only fit the version it opened.
-    const { gz, modified } = readSchematicFile(file.path);
-    if (String(modified) !== q.get('modified')) return json({ error: 'This file changed since you opened it' }, 409);
     const known = table() ?? (await openLook()).openBlocks();
     // A table from before block entity types were saved would drop every swapped block's items and text.
     if (!Object.values(known.states).some((e) => e.be))
       return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
-    const states = replacements(parse(gz), known, (await req.json().catch(() => null))?.states);
-    if (!states) return json({ error: 'Unknown block in a swap' }, 400);
-    const out = replaceBlocks(gz, states);
+    const list = (await req.json().catch(() => null))?.states;
+    // Read again, the listing is cached and the page's palette indices only fit the version it opened. In a process of
+    // its own, so a big build's blocks aren't still in this one while the copy opens in the next.
+    const { out, changed } = await apart({
+      file: file.path,
+      modified: q.get('modified'),
+      table: { states: known.states },
+      list,
+    });
+    if (changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (!out) return json({ error: 'Unknown block in a swap' }, 400);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), {
       title: t('Save with replaced blocks'),
       defaultPath: path.join(
