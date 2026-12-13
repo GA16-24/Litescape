@@ -1633,7 +1633,7 @@ async function saveSwapped() {
     });
     if (r.id) {
       toast(t('Saved as a new file'), t('The file you opened is unchanged.'));
-      open({ type: 'file', id: r.id });
+      await showFile(r.id); // with a list that has it: opened from an older one, the next poll would read it all again
     }
   } catch (err) {
     toast(d.type === 'placement' ? t("Couldn't save the schematic") : t("Couldn't save the file"), err.message, {
