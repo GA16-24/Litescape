@@ -113,7 +113,12 @@ test('a box that is no multiple of 64 meshes to its outside faces, each chunk fr
   const { chunks } = await mesh(solid([sx, sy, sz]), 1, {});
   assert.deepEqual(chunks.map((c) => c.at.join()).sort(), ['0,0,0', '0,0,64', '64,0,0', '64,0,64']);
   assert.equal(facesOf(chunks), 2 * (sx * sz + sx * sy + sy * sz));
-  for (const c of chunks) for (const g of c.groups) assert.ok(g.pos.every((v) => v >= 0 && v <= 64));
+  // Positions come in 1/256 of a block, texture coordinates in 1/65,535, and indices fit in 16 bits.
+  for (const c of chunks)
+    for (const g of c.groups) {
+      assert.ok(g.pos instanceof Int16Array && g.pos.every((v) => v >= 0 && v <= 64 * 256));
+      assert.ok(g.uv instanceof Uint16Array && g.idx instanceof Uint16Array);
+    }
 });
 
 test('only the chunks a new layer range changes are sent again', async () => {
@@ -132,4 +137,28 @@ test('a view under the face limit draws, even when its chunks were drawn before'
   assert.equal((await mesh(w, 1, { maxFaces: all })).failed, false);
   assert.equal((await mesh(w, 2, { y1: 18, maxFaces: all })).failed, false);
   assert.equal((await mesh(w, 3, { maxFaces: all - 1 })).failed, true);
+});
+
+test('with lod, chunks where a block takes under 3 pixels are drawn from 2×2×2 cells, and turn fine up close', async () => {
+  const size = [20, 20, 20];
+  const w = solid(size);
+  // Far: the box's outside as 10×10 cells a side, each face twice as big.
+  const far = await mesh(w, 1, { lod: true, pxAt1: 1000, eye: [5000, 0, 0] });
+  assert.equal(facesOf(far.chunks), 6 * 10 * 10);
+  const box = far.chunks[0].groups[0].pos;
+  assert.equal(Math.max(...box), 20 * 256);
+  // A request that only moves the camera keeps what shows: no second vis, and only the chunk that turns fine.
+  const from = w.out.length;
+  const near = await mesh(w, 2, { lod: true, pxAt1: 1000, eye: [10, 10, 10] });
+  assert.equal(facesOf(near.chunks), 6 * 20 * 20);
+  assert.ok(!w.out.slice(from).some((m) => m.vis));
+  assert.equal((await mesh(w, 3, { lod: true, pxAt1: 1000, eye: [11, 10, 10] })).chunks.length, 0);
+  // A blueprint view says how many pixels a block takes outright.
+  assert.equal(facesOf((await mesh(w, 4, { lod: true, px: 2 })).chunks), 6 * 10 * 10);
+  // A picked material stays fine however far, so its few blocks don't vanish into cells.
+  const iso = await mesh(w, 5, { lod: true, px: 2, iso: 0 });
+  assert.equal(facesOf(iso.chunks), 6 * 20 * 20);
+  // So does a single layer, whose cells would never fill.
+  const layer = await mesh(w, 6, { lod: true, px: 2, y0: 5, y1: 5 });
+  assert.equal(facesOf(layer.chunks), 2 * 20 * 20 + 4 * 20);
 });
