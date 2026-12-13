@@ -17,3 +17,6 @@ export const openTable = (palette) => ({ ...tableFor(palette), items });
 let all;
 /** The table of every block there's a shape for. */
 export const openBlocks = () => (all ??= openTable(allStates()));
+export const forgetBlocks = () => {
+  all = undefined;
+};
