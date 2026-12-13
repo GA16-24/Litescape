@@ -573,6 +573,7 @@ export default {
   'Replace {block}…': 'Remplacer {block}…',
   'Replaced in this view': 'Remplacé dans cette vue',
   'Replace…': 'Remplacer…',
+  'Replacing blocks…': 'Remplacement des blocs…',
   'Reset all': 'Tout réinitialiser',
   'Reset to {value}': 'Réinitialiser à {value}',
   'Reset {name}': 'Réinitialiser {name}',

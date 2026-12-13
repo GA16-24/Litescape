@@ -1513,10 +1513,19 @@ async function reswap(failed = t("Couldn't replace the block")) {
   S.loadingKey = `${raw.key}:${Date.now()}`;
   const token = S.loadingKey;
   S.iso = -1;
+  // A big build takes seconds to count and draw again: say so over it, painted before the work starts.
+  if (S.data?.nonAir > 1e6) {
+    showOverlay(
+      `<div class="loading"><div class="spinner"></div><div class="loading-text">${t('Replacing blocks…')}</div></div>`,
+      true,
+    );
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+  }
   try {
     await show(desc, { ...raw.data }, token, false);
   } catch (err) {
     if (S.loadingKey !== token) return true;
+    hideOverlayIfLoaded();
     toast(failed, err.message, { error: true });
     return false;
   }

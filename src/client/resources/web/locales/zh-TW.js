@@ -547,6 +547,7 @@ export default {
   'Replace {block}…': '替換{block}…',
   'Replaced in this view': '此檢視中的替換',
   'Replace…': '替換…',
+  'Replacing blocks…': '正在替換方塊…',
   'Reset all': '全部重設',
   'Reset to {value}': '重設為 {value}',
   'Reset {name}': '重設 {name}',

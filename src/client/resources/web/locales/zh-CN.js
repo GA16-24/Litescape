@@ -546,6 +546,7 @@ export default {
   'Replace {block}…': '替换{block}…',
   'Replaced in this view': '此视图中的替换',
   'Replace…': '替换…',
+  'Replacing blocks…': '正在替换方块…',
   'Reset all': '全部重置',
   'Reset to {value}': '重置为 {value}',
   'Reset {name}': '重置 {name}',

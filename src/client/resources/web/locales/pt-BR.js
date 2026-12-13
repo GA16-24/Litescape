@@ -571,6 +571,7 @@ export default {
   'Replace {block}…': 'Substituir {block}…',
   'Replaced in this view': 'Substituído nesta visualização',
   'Replace…': 'Substituir…',
+  'Replacing blocks…': 'Substituindo blocos…',
   'Reset all': 'Redefinir tudo',
   'Reset to {value}': 'Redefinir para {value}',
   'Reset {name}': 'Redefinir {name}',

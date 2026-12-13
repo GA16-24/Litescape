@@ -571,6 +571,7 @@ export default {
   'Replace {block}…': '{block} ersetzen…',
   'Replaced in this view': 'In dieser Ansicht ersetzt',
   'Replace…': 'Ersetzen…',
+  'Replacing blocks…': 'Blöcke werden ersetzt…',
   'Reset all': 'Alle zurücksetzen',
   'Reset to {value}': 'Auf {value} zurücksetzen',
   'Reset {name}': '{name} zurücksetzen',

@@ -581,6 +581,7 @@ export default {
   'Replace {block}…': 'Заменить {block}…',
   'Replaced in this view': 'Заменено в этом виде',
   'Replace…': 'Заменить…',
+  'Replacing blocks…': 'Замена блоков…',
   'Reset all': 'Сбросить всё',
   'Reset to {value}': 'Сбросить на {value}',
   'Reset {name}': 'Сбросить {name}',
