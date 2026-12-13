@@ -121,6 +121,17 @@ test('a box that is no multiple of 64 meshes to its outside faces, each chunk fr
     }
 });
 
+test('requests sent while one is worked out wait, and only the newest runs', async () => {
+  const w = solid([20, 20, 20]);
+  for (const seq of [1, 2]) w.send({ type: 'mesh', seq, opts: opts({ y1: seq }) });
+  assert.deepEqual((await mesh(w, 3, {})).chunks.length, 1);
+  assert.deepEqual([...new Set(w.out.map((m) => m.seq))], [3]);
+  w.send({ type: 'mesh', seq: 4, opts: opts({}) });
+  w.send({ type: 'load', sx: 1, sy: 1, sz: 1, gen: 2, blocks: fromDense([1, 1, 1], new Uint16Array(1)), pal: PAL });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(!w.out.some((m) => m.seq === 4), "a new load drops the last one's request");
+});
+
 test('only the chunks a new layer range changes are sent again', async () => {
   const w = solid([20, 130, 20]);
   assert.equal((await mesh(w, 1, {})).chunks.length, 3);

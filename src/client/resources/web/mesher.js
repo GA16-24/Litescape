@@ -32,6 +32,7 @@ const built = new Map(); // chunk -> { sig, faces } of what was last sent for it
 self.onmessage = (e) => {
   const m = e.data;
   if (m.type === 'load') {
+    next = null; // a request for the last load
     V = m;
     gen = m.gen;
     built.clear();
@@ -54,8 +55,19 @@ self.onmessage = (e) => {
     return;
   }
   if (m.type === 'redraw') built.clear(); // the page lost its meshes with its WebGL context
-  if (m.type === 'mesh' && V) run(m.seq, m.opts);
+  if (m.type === 'mesh' && V) {
+    // Requests that came in while one was being worked out (a run of layer keys) wait, and only the newest runs.
+    if (!next)
+      setTimeout(() => {
+        if (!next) return;
+        const { seq, opts } = next;
+        next = null;
+        run(seq, opts);
+      });
+    next = m;
+  }
 };
+let next = null;
 
 class Buf {
   constructor(Type, n = 4096) {
