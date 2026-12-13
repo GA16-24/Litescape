@@ -921,6 +921,10 @@ final class WebServer {
 
 	/** Client thread. Rebuilding a big placement is slow, so keep the last one until it moves or changes. */
 	private static Volume placementVolume(Schematics.Placement p) {
+		// The game holds a placement's view as one entry per position, so the cap shares have applies; the app reads files in sections.
+		int[] u = Volume.union(p.boxes());
+		if (Volume.blocks(u[3] - u[0] + 1L, u[4] - u[1] + 1L, u[5] - u[2] + 1L) > Volume.MAX_VOLUME)
+			throw new IllegalArgumentException("Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.");
 		String key = p.id() + p.version();
 		Cached c = placementCache;
 		if (c == null || !c.key.equals(key)) placementCache = c = new Cached(key, p.volume().get());

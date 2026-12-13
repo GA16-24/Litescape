@@ -319,6 +319,8 @@ export default {
   "Litescape can't save there. Choose another folder.": 'Litescape no puede guardar ahí. Elige otra carpeta.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape no conoce estos bloques, así que se muestran como cubos lisos.',
+  'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':
+    'Litescape en Minecraft muestra y comparte construcciones de hasta 16.777.216 bloques contando el aire. Abre las más grandes desde su archivo en la aplicación Litescape.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape abre esquemas de Litematica (.litematic), de WorldEdit (.schem) y estructuras (.nbt).',
   'Litescape shows one layer of this build instead.': 'Litescape muestra en su lugar una capa de esta construcción.',

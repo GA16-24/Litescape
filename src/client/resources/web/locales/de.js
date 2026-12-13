@@ -318,6 +318,8 @@ export default {
     'Litescape kann dort nicht speichern. Wähle einen anderen Ordner.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape kennt diese Blöcke nicht und zeigt sie deshalb als einfache Würfel.',
+  'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':
+    'Litescape in Minecraft zeigt und teilt Bauten mit bis zu 16.777.216 Blöcken samt Luft. Öffne größere aus ihrer Datei in der Litescape-App.',
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape öffnet Schematics von Litematica (.litematic), WorldEdit (.schem) und Strukturen (.nbt).',
   'Litescape shows one layer of this build instead.': 'Litescape zeigt stattdessen eine Ebene des Baus.',
