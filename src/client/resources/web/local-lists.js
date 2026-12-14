@@ -3,7 +3,7 @@ const TICKS = 'litweb.gathered';
 export const MAX_PINS = 50;
 
 const sourcePin = Symbol();
-const recoveredRows = new WeakMap();
+const localRows = new WeakSet();
 
 export function shiftPins(notes, offset) {
   return notes.map((pin) => ({
@@ -28,7 +28,7 @@ function queueMove(pending, from, to) {
 }
 
 function samePin(pin, original) {
-  return pin?.text === original.text && String(pin.at) === String(original.at);
+  return pin.text === original.text && String(pin.at) === String(original.at);
 }
 
 function matchingRows(notes, original) {
@@ -50,36 +50,51 @@ export function pinTarget(notes, index) {
 }
 
 export function pinIndex(notes, original) {
-  const pending = notes.findIndex((pin) => (pin[sourcePin] ?? pin) === original.ref);
-  if (pending >= 0) return pending;
-  const recovered = recoveredRows.get(original.ref);
-  if (recovered === null) return -1;
+  const index = notes.findIndex((pin) => (pin[sourcePin] ?? pin) === original.ref);
+  if (index >= 0 || localRows.has(original.ref)) return index;
   const rows = matchingRows(notes, original);
-  const { count, occurrence } = recovered ?? original;
+  const { count, occurrence } = original;
   if (rows.length < count) return -1;
   return rows[occurrence ?? 0] ?? -1;
 }
 
-function storedPins(records, id) {
-  return list(records, id).filter(
-    (pin) =>
-      typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger),
+function validPin(pin) {
+  return (
+    typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger)
   );
+}
+
+function groups(notes) {
+  const rows = new Map();
+  notes.forEach((pin, index) => {
+    if (!validPin(pin)) return;
+    const key = `${pin.at}:${pin.text}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(index);
+  });
+  return rows;
+}
+
+function reconcilePins(previous, records) {
+  for (const [id, notes] of Object.entries(records)) {
+    if (!Array.isArray(notes)) continue;
+    const prior = groups(list(previous, id));
+    for (const [key, rows] of groups(notes)) {
+      const old = prior.get(key) || [];
+      rows.forEach((index, occurrence) => {
+        if (old.length <= rows.length && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
+        else localRows.add(notes[index]);
+      });
+    }
+  }
 }
 
 function withPins(records, id, { changes, moving }) {
   if (moving.has(id)) return [];
-  const notes = storedPins(records, id);
-  for (const change of changes.get(id) || []) {
-    const { before, after, from } = change;
+  const notes = list(records, id).filter(validPin);
+  for (const { before, after, from } of changes.get(id) || []) {
     if (from) {
-      change.rows = storedPins(records, from).map((pin, index) => {
-        const previous = change.rows?.[index];
-        if (samePin(previous, pin)) return previous;
-        recoveredRows.set(pin, null);
-        return pin;
-      });
-      notes.push(...change.rows);
+      notes.push(...list(records, from).filter(validPin));
       continue;
     }
     const index = before ? pinIndex(notes, before) : -1;
@@ -112,7 +127,8 @@ function withTicks(records, id, { changes, moving }) {
 export function localLists(warn, storage = () => localStorage) {
   const pins = { changes: new Map(), moving: new Set() };
   const ticks = { changes: new Map(), moving: new Set() };
-  const last = {};
+  const last = { [PINS]: {}, [TICKS]: {} };
+  const snapshots = {};
   let warning;
 
   function parse(raw) {
@@ -125,15 +141,21 @@ export function localLists(warn, storage = () => localStorage) {
   }
 
   function read(key) {
-    last[key] = storage().getItem(key);
-    return parse(last[key]);
+    const raw = storage().getItem(key);
+    if (raw !== snapshots[key]) {
+      const records = parse(raw);
+      if (key === PINS) reconcilePins(last[key], records);
+      last[key] = records;
+      snapshots[key] = raw;
+    }
+    return last[key];
   }
 
   function latest(key) {
     try {
       return read(key);
     } catch {
-      return parse(last[key]);
+      return last[key];
     }
   }
 
@@ -155,16 +177,9 @@ export function localLists(warn, storage = () => localStorage) {
       for (const from of moved) delete records[from];
       const raw = JSON.stringify(records);
       storage().setItem(key, raw);
-      last[key] = raw;
-      for (const id of saved) {
-        if (key === PINS) {
-          const notes = list(records, id);
-          notes.forEach((pin, index) => {
-            if (recoveredRows.has(pin)) recoveredRows.set(pin, position(notes, index));
-          });
-        }
-        pending.changes.delete(id);
-      }
+      snapshots[key] = raw;
+      last[key] = records;
+      for (const id of saved) pending.changes.delete(id);
       for (const from of moved) pending.moving.delete(from);
     } catch {}
   }
@@ -186,12 +201,15 @@ export function localLists(warn, storage = () => localStorage) {
         return withPins(read(PINS), id, pins);
       } catch {
         const pending = new Set(pins.changes.get(id)?.map(({ after }) => after));
-        return withPins(parse(last[PINS]), id, pins).filter((pin) => pending.has(pin));
+        return withPins(last[PINS], id, pins).filter((pin) => pending.has(pin));
       }
     },
     changePin(id, before, after) {
-      if (after) recoveredRows.set(after, null);
-      queue(pins, id).push({ before, after });
+      if (!before || !after || !samePin(before, after)) {
+        const next = after && { at: after.at, text: after.text };
+        if (next) localRows.add(next);
+        queue(pins, id).push({ before, after: next });
+      }
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),

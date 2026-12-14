@@ -133,7 +133,9 @@ test('identical notes keep their displayed order when editing and replaying a de
   assert.deepEqual(view.pins('house'), [note, middle, edited]);
   view.changePin('house', edited, note);
   full.add(pins);
-  view.changePin('house', last, null);
+  const restored = view.pins('house');
+  assert.equal(pinIndex(restored, last), -1);
+  view.changePin('house', pinTarget(restored, 2), null);
   assert.deepEqual(view.pins('house'), [note, middle]);
   full.clear();
   view.setGathered('house', 'stone', true);
@@ -174,11 +176,12 @@ test('duplicate edits keep their occurrence when another window removes an unrel
   const edited = { ...note, text: 'Last' };
   disk.set(pins, JSON.stringify({ house: [first, note, middle, note] }));
   const target = pinTarget(view.pins('house'), 3);
+  const otherTarget = pinTarget(other.pins('house'), 3);
   full.add(pins);
   view.changePin('house', target, edited);
   full.clear();
   other.changePin('house', first, null);
-  assert.equal(pinIndex(other.pins('house'), target), 2);
+  assert.equal(pinIndex(other.pins('house'), otherTarget), 2);
   assert.deepEqual(view.pinsForTransfer('house'), [note, middle, edited]);
   view.setGathered('house', 'stone', true);
   assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, middle, edited] });
@@ -273,6 +276,40 @@ test('a deletion from a pending move cannot consume a duplicate when another win
   view.setGathered('house', 'stone', true);
   assert.equal(pinIndex(view.pins('house'), moved), -1);
   assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, neighbor], farm: [note] });
+});
+
+test('a saved duplicate stays editable when another window takes the pending move elsewhere', () => {
+  for (const after of [null, { ...note, text: 'Edited' }]) {
+    const { disk, full, open } = browser();
+    const view = open();
+    const other = open();
+    const middle = { ...note, text: 'Middle' };
+    disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note] }));
+    full.add(pins);
+    view.move('legacy', 'house');
+    const saved = pinTarget(view.pins('house'), 0);
+    view.changePin('house', saved, after);
+    full.clear();
+    other.move('legacy', 'farm');
+    const house = after ? [after, middle] : [middle];
+    assert.deepEqual(view.pinsForTransfer('house'), house);
+    view.setGathered('house', 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { house, farm: [note] });
+  }
+});
+
+test('saving unchanged text keeps a pending marker usable before and after recovery', () => {
+  const { full, open } = browser();
+  const view = open();
+  const display = () => shiftPins(view.pins('house'), [3, 4, 5]);
+  full.add(pins);
+  view.changePin('house', null, note);
+  const marker = pinTarget(display(), 0);
+  view.changePin('house', pinTarget(view.pins('house'), 0), { ...note });
+  assert.equal(pinIndex(display(), marker), 0);
+  full.clear();
+  view.setGathered('house', 'stone', true);
+  assert.equal(pinIndex(display(), marker), 0);
 });
 
 test('moving older notes and ticks respects edits before and after the move, even during quota failures', () => {

@@ -3781,6 +3781,7 @@ const lists = localLists(() =>
   toast(t('Unsaved changes'), t('Local notes and ticks may be lost on reload.'), { error: true }),
 );
 let renderedPins = [];
+let markerPins = [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3788,6 +3789,7 @@ const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 
 function syncPins() {
   const d = S.data;
   const { list } = pinSource();
+  markerPins = list;
   const done = gathered();
   const sig = JSON.stringify([
     keyOf(S.desc),
@@ -3812,7 +3814,7 @@ function syncPins() {
     el.className = `pin-tag${done.has(`pin:${p.at}`) ? ' done' : ''}`;
     el.textContent = k + 1;
     el.setAttribute('aria-label', t('Note {n}: {text}', { n: k + 1, text: p.text }));
-    el.addEventListener('click', () => goPin(pinTarget(list, k)));
+    el.addEventListener('click', () => goPin(pinTarget(markerPins, k)));
     pinLayer.append(el);
     pinMarks.push({ el, i: (y * sz + z) * sx + x, p: new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5) });
   });
