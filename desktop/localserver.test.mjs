@@ -34,16 +34,22 @@ done
   return bin;
 }
 
-const emptyMainClass = Buffer.from(
-  'yv66vgAAAD0ADAoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWBwAIAQAlbmV0L2Zh' +
-    'YnJpY21jL2luc3RhbGxlci9TZXJ2ZXJMYXVuY2hlcgEABENvZGUBAARtYWluAQAWKFtMamF2YS9sYW5nL1N0cmluZzsp' +
-    'VgAhAAcAAgAAAAAAAgABAAUABgABAAkAAAARAAEAAQAAAAUqtwABsQAAAAAACQAKAAsAAQAJAAAADQAAAAEAAAABsQAA' +
-    'AAAAAA==',
+const invokeDynamicMain = Buffer.from(
+  'yv66vgAAAD0AHwoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWEgAAAAgMAAkACg' +
+    'EAF21ha2VDb25jYXRXaXRoQ29uc3RhbnRzAQAVKEkpTGphdmEvbGFuZy9TdHJpbmc7BwAMAQAlbmV0L2ZhYnJpY21j' +
+    'L2luc3RhbGxlci9TZXJ2ZXJMYXVuY2hlcgEABENvZGUBAARtYWluAQAWKFtMamF2YS9sYW5nL1N0cmluZzspVgEAEE' +
+    'Jvb3RzdHJhcE1ldGhvZHMIABIBAAZhcmdzPQEPBgAUCgAVABYHABcMAAkAGAEAJGphdmEvbGFuZy9pbnZva2UvU3Ry' +
+    'aW5nQ29uY2F0RmFjdG9yeQEAmChMamF2YS9sYW5nL2ludm9rZS9NZXRob2RIYW5kbGVzJExvb2t1cDtMamF2YS9sYW' +
+    '5nL1N0cmluZztMamF2YS9sYW5nL2ludm9rZS9NZXRob2RUeXBlO0xqYXZhL2xhbmcvU3RyaW5nO1tMamF2YS9sYW5n' +
+    'L09iamVjdDspTGphdmEvbGFuZy9pbnZva2UvQ2FsbFNpdGU7AQAMSW5uZXJDbGFzc2VzBwAbAQAlamF2YS9sYW5nL2' +
+    'ludm9rZS9NZXRob2RIYW5kbGVzJExvb2t1cAcAHQEAHmphdmEvbGFuZy9pbnZva2UvTWV0aG9kSGFuZGxlcwEABkxv' +
+    'b2t1cAAhAAsAAgAAAAAAAgABAAUABgABAA0AAAARAAEAAQAAAAUqtwABsQAAAAAACQAOAA8AAQANAAAAFQABAAIAAA' +
+    'AJKr66AAcAAEyxAAAAAAACABAAAAAIAAEAEwABABEAGQAAAAoAAQAaABwAHgAZ',
   'base64',
 );
 const entries = {
   'META-INF/MANIFEST.MF': Buffer.from('Manifest-Version: 1.0\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n'),
-  'net/fabricmc/installer/ServerLauncher.class': emptyMainClass,
+  'net/fabricmc/installer/ServerLauncher.class': invokeDynamicMain,
   'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3'),
 };
 function launcherJar(files, stored) {
@@ -68,6 +74,10 @@ function brokenArchives() {
   encrypted[encrypted.indexOf('PK\x01\x02') + 8] |= 1;
   const missing = Buffer.from(launcher);
   missing.writeUInt16LE(4, missing.length - 12);
+  const extra = Buffer.from([0x55, 0x54, 13, 0, 1, 0, 0, 0, 0]);
+  const overrun = Buffer.concat([launcher.subarray(0, -22), extra, launcher.subarray(-22)]);
+  overrun.writeUInt16LE(extra.length, overrun.lastIndexOf('PK\x01\x02') + 30);
+  overrun.writeUInt32LE(launcher.readUInt32LE(launcher.length - 10) + extra.length, overrun.length - 10);
   const oversized = launcherJar(
     { ...entries, 'install.properties': Buffer.concat([entries['install.properties'], Buffer.alloc(1024 * 1024, 10)]) },
     ['install.properties'],
@@ -78,14 +88,37 @@ function brokenArchives() {
       'Manifest-Version: 1.0\r\n\r\nName: helper.class\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n',
     ),
   });
+  const unterminated = launcherJar({
+    ...entries,
+    'META-INF/MANIFEST.MF': entries['META-INF/MANIFEST.MF'].subarray(0, -2),
+  });
+  const invalidHeader = launcherJar({
+    ...entries,
+    'META-INF/MANIFEST.MF': Buffer.from(
+      'Manifest-Version=1.0\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n',
+    ),
+  });
   const conflict = launcherJar({
     ...entries,
     'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3\ngame-version=26.2'),
   });
-  const truncated = [11, emptyMainClass.length - 1].map((length) =>
-    launcherJar({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': emptyMainClass.subarray(0, length) }),
+  const truncated = [11, invokeDynamicMain.length - 1].map((length) =>
+    launcherJar({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': invokeDynamicMain.subarray(0, length) }),
   );
-  return [damaged, badHeader, badData, encrypted, missing, oversized, misplaced, conflict, ...truncated];
+  return [
+    damaged,
+    badHeader,
+    badData,
+    encrypted,
+    missing,
+    overrun,
+    oversized,
+    misplaced,
+    unterminated,
+    invalidHeader,
+    conflict,
+    ...truncated,
+  ];
 }
 
 function mockDownloads(t, downloads = {}) {
@@ -201,6 +234,16 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   assert.equal(await setupServer(dir, { ...mod, mc: '~26.2' }), old);
   assert.deepEqual(calls, []);
   downloads.api = api;
+  const write = fs.writeFileSync;
+  const settings = t.mock.method(fs, 'writeFileSync', (file, ...args) => {
+    if (file === path.join(dir, 'server.properties')) throw new Error('settings locked');
+    write(file, ...args);
+  });
+  await assert.rejects(setupServer(dir, mod), /settings locked/);
+  settings.mock.restore();
+  assert.deepEqual(fs.readFileSync(old), previous);
+  assert.deepEqual(fs.readFileSync(oldApi), installed);
+  assert.ok(!fs.existsSync(jar));
   const rename = fs.renameSync;
   const promotion = t.mock.method(fs, 'renameSync', (from, to) => {
     if (to === jar) throw new Error('launcher locked');

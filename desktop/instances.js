@@ -50,9 +50,18 @@ function readZip(file, { name, verify = false, maxOutputLength }) {
     for (let p = 0; p < cd.length; ) {
       if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) return null;
       const nameLen = cd.readUInt16LE(p + 28);
-      const next = p + 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+      const extra = p + 46 + nameLen;
+      const extraEnd = extra + cd.readUInt16LE(p + 30);
+      const next = extraEnd + cd.readUInt16LE(p + 32);
       const method = cd.readUInt16LE(p + 10);
       if (next > cd.length || (verify && (cd[p + 8] & 1 || (method !== 0 && method !== 8)))) return null;
+      if (verify) {
+        for (let field = extra; field < extraEnd; ) {
+          if (field + 4 > extraEnd || cd.readUInt16LE(field) === 1) return null;
+          field += 4 + cd.readUInt16LE(field + 2);
+          if (field > extraEnd) return null;
+        }
+      }
       const key = cd.toString('utf8', p + 46, p + 46 + nameLen);
       if (verify || key === name) {
         const local = cd.readUInt32LE(p + 42);

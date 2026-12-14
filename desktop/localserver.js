@@ -92,7 +92,7 @@ function hasLauncherMain(data) {
     pos += 2;
     return value;
   };
-  const constantWidths = [0, 0, 0, 4, 4, 8, 8, 2, 2, 4, 4, 4, 4, 0, 0, 3, 2, 4, 2, 2, 2];
+  const constantWidths = [0, 0, 0, 4, 4, 8, 8, 2, 2, 4, 4, 4, 4, 0, 0, 3, 2, 4, 4, 2, 2];
   const pool = [];
   const count = nextShort();
   for (let index = 1; index < count; index++) {
@@ -138,14 +138,30 @@ function hasLauncherMain(data) {
   return found && pos === data.length;
 }
 
+function launcherManifest(data) {
+  const manifest = data.toString().replaceAll(/\r\n?/g, '\n');
+  if (!manifest.endsWith('\n') || manifest.split('\n').some((line) => Buffer.byteLength(line) > 511)) return false;
+  const sections = manifest.trimEnd().split(/\n\n+/);
+  let mainClass = null;
+  for (const [index, section] of sections.entries()) {
+    if (index && !/^Name: /i.test(section)) return false;
+    for (const line of section.replaceAll('\n ', '').split('\n')) {
+      const header = /^([\w-]{1,70}): (.*)$/.exec(line);
+      if (!header) return false;
+      if (index === 0 && header[1].toLowerCase() === 'main-class') {
+        if (mainClass !== null) return false;
+        mainClass = header[2];
+      }
+    }
+  }
+  return mainClass === 'net.fabricmc.installer.ServerLauncher';
+}
+
 function validLauncher(file, mc) {
   try {
     if (!fs.statSync(file).isFile()) return false;
     const entries = readSmallJar(file);
-    if (!entries) return false;
-    const manifest = entries.get('META-INF/MANIFEST.MF').toString().replaceAll(/\r\n?/g, '\n');
-    const attributes = manifest.split('\n\n', 1)[0].replaceAll('\n ', '').split('\n');
-    const mainClass = attributes.filter((line) => /^Main-Class:/i.test(line));
+    if (!entries || !launcherManifest(entries.get('META-INF/MANIFEST.MF'))) return false;
     const properties = new Map();
     const config = entries.get('install.properties').toString();
     for (const line of config.split(/\r\n?|\n/)) {
@@ -156,8 +172,6 @@ function validLauncher(file, mc) {
     }
     const main = entries.get('net/fabricmc/installer/ServerLauncher.class');
     return (
-      mainClass.length === 1 &&
-      mainClass[0] === 'Main-Class: net.fabricmc.installer.ServerLauncher' &&
       properties.get('game-version') === mc &&
       /^[\w.+-]+$/.test(properties.get('fabric-loader-version') ?? '') &&
       hasLauncherMain(main)
@@ -177,7 +191,11 @@ async function downloadLauncher(mc) {
   return Buffer.from(await get(url, 'arrayBuffer'));
 }
 
-async function installServerFiles(dir, jar, mc, mod) {
+/** Puts the Fabric server launcher, Fabric API and the bundled mod in `dir`. The launcher fetches Minecraft itself. */
+export async function setupServer(dir, mod) {
+  const mc = mcBase(mod.mc);
+  const jar = path.join(dir, `fabric-server-${mc}.jar`);
+  fs.mkdirSync(dir, { recursive: true });
   const stage = fs.mkdtempSync(path.join(dir, '.fabric-'));
   const moves = [];
   const move = (from, to) => {
@@ -210,6 +228,7 @@ async function installServerFiles(dir, jar, mc, mod) {
       for (const { file } of api) backup(file);
       move(replacement.file, target);
     }
+    prepareProperties(dir);
     for (const name of old) move(path.join(dir, name), path.join(stage, name));
     if (!cached) move(next, jar);
     install(dir, mod, backup);
@@ -219,14 +238,10 @@ async function installServerFiles(dir, jar, mc, mod) {
     throw error;
   }
   fs.rmSync(stage, { recursive: true });
+  return jar;
 }
 
-/** Puts the Fabric server launcher, Fabric API and the bundled mod in `dir`. The launcher fetches Minecraft itself. */
-export async function setupServer(dir, mod) {
-  const mc = mcBase(mod.mc);
-  const jar = path.join(dir, `fabric-server-${mc}.jar`);
-  fs.mkdirSync(dir, { recursive: true });
-  await installServerFiles(dir, jar, mc, mod);
+function prepareProperties(dir) {
   const props = path.join(dir, 'server.properties');
   // A new world is empty, so a farm test counts only what the farm itself makes. Spawn protection off, since nobody is op.
   // 'wx' writes only a new server's file, so the user's edits stay.
@@ -242,7 +257,6 @@ export async function setupServer(dir, mod) {
   }
   // Kept even if edited: only this computer can join, and an empty server keeps ticking so farm tests run.
   setProps(props, { 'server-ip': '127.0.0.1', 'pause-when-empty-seconds': '0' });
-  return jar;
 }
 
 function setProps(file, values) {
