@@ -53,6 +53,8 @@ export default {
   'Install the mod': 'Установить мод',
   'Install {version}': 'Установить {version}',
   'Instance folders': 'Папки сборок',
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'Некорректный файл запуска сервера Fabric. Проверьте подключение и повторите попытку',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     'Ему постоянно не хватало памяти. Очень большой схеме может потребоваться больше памяти, чем есть у этого компьютера.',
   Later: 'Позже',

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { zip } from '../web-dev/zip.mjs';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer, setupServer } from './localserver.js';
 
 // The fake Java is a shell script
@@ -33,12 +34,20 @@ done
   return bin;
 }
 
-function mockDownloads(t) {
+const entries = {
+  'META-INF/MANIFEST.MF': Buffer.from('Manifest-Version: 1.0\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n'),
+  'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe0000003400020100046d61696e', 'hex'),
+  'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3'),
+};
+const launcher = zip(entries);
+const api = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api"}') });
+
+function mockDownloads(t, downloads = {}) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
     calls.push(url);
     const json = (body) => new Response(JSON.stringify(body));
-    if (url.endsWith('/server/jar')) return new Response('launcher');
+    if (url.endsWith('/server/jar')) return new Response(downloads.launcher ?? launcher);
     if (url.includes('/versions/loader/'))
       return json([
         { loader: { version: '0.21.0-beta', stable: false } },
@@ -46,7 +55,7 @@ function mockDownloads(t) {
       ]);
     if (url.endsWith('/versions/installer')) return json([{ version: '1.1.2', stable: true }]);
     if (url.startsWith('https://api.modrinth.com/')) {
-      const sha512 = crypto.createHash('sha512').update('fapi').digest('hex');
+      const sha512 = crypto.createHash('sha512').update(api).digest('hex');
       const file = {
         primary: true,
         url: 'https://cdn.modrinth.com/fapi.jar',
@@ -55,11 +64,109 @@ function mockDownloads(t) {
       };
       return json([{ files: [file] }]);
     }
-    if (url === 'https://cdn.modrinth.com/fapi.jar') return new Response('fapi');
+    if (url === 'https://cdn.modrinth.com/fapi.jar') return new Response(downloads.api ?? api);
     return new Response('', { status: 404 });
   });
   return calls;
 }
+
+function fixture(t) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-setup-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dir = path.join(tmp, 'server');
+  fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
+  const mod = { file: path.join(tmp, 'mod.jar'), mc: '~26.3' };
+  fs.writeFileSync(mod.file, 'mod');
+  return { dir, mod, jar: path.join(dir, 'fabric-server-26.3.jar') };
+}
+
+test('a bad HTTP 200 launcher never reaches Java and the next Start retries', async (t) => {
+  const { dir, mod, jar } = fixture(t);
+  const downloads = {};
+  const calls = mockDownloads(t, downloads);
+  const server = new LocalServer(() => {});
+  const corrupt = zip(entries, ['install.properties']);
+  corrupt[corrupt.indexOf('0.20.1')] ^= 1;
+  for (const body of [
+    '<html>Sign in</html>',
+    '',
+    launcher.subarray(0, -1),
+    corrupt,
+    api,
+    zip({ ...entries, 'install.properties': Buffer.from('game-version=26.2\nfabric-loader-version=0.20.1') }),
+    zip({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.alloc(0) }),
+    zip({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe', 'hex') }),
+  ]) {
+    downloads.launcher = body;
+    await assert.rejects(server.start(dir, mod, 'unused'), /Fabric server launcher/);
+    assert.equal(server.state, 'stopped');
+    assert.equal(server.starts, 0);
+    assert.deepEqual(fs.readdirSync(dir), ['mods']);
+  }
+  downloads.launcher = launcher;
+  assert.equal(await setupServer(dir, mod), jar);
+  assert.deepEqual(fs.readFileSync(jar), launcher);
+  calls.length = 0;
+  await setupServer(dir, mod);
+  assert.deepEqual(calls, [], 'works offline with a complete launcher and API');
+});
+
+test('a corrupt launcher cache is repaired without replacing the matching API', async (t) => {
+  const { dir, mod, jar } = fixture(t);
+  const calls = mockDownloads(t);
+  fs.writeFileSync(path.join(dir, 'mods', 'installed.jar'), api);
+  for (const bad of ['<html>Sign in</html>', launcher.subarray(0, -10)]) {
+    fs.writeFileSync(jar, bad);
+    await setupServer(dir, mod);
+    assert.deepEqual(fs.readFileSync(jar), launcher);
+  }
+  assert.equal(calls.filter((url) => url.endsWith('/server/jar')).length, 2);
+  assert.ok(!calls.some((url) => url.includes('modrinth.com')));
+});
+
+test('a failed Minecraft upgrade keeps the previous launcher and Fabric API together', async (t) => {
+  const { dir, mod, jar } = fixture(t);
+  const old = path.join(dir, 'fabric-server-26.2.jar');
+  const oldApi = path.join(dir, 'mods', 'fabric-api.jar');
+  const unrelated = path.join(dir, 'fabric-server-backup.jar');
+  fs.mkdirSync(unrelated);
+  const previous = zip({
+    ...entries,
+    'install.properties': Buffer.from('game-version=26.2\nfabric-loader-version=0.20.1'),
+  });
+  const installed = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api","version":"old"}') });
+  fs.writeFileSync(old, previous);
+  fs.writeFileSync(oldApi, installed);
+  const downloads = { launcher: '<html>Sign in</html>', api: 'truncated' };
+  const calls = mockDownloads(t, downloads);
+  for (const error of [/Fabric server launcher/, /checksum/]) {
+    await assert.rejects(setupServer(dir, mod), error);
+    assert.deepEqual(fs.readFileSync(old), previous);
+    assert.deepEqual(fs.readFileSync(oldApi), installed);
+    assert.ok(!fs.existsSync(jar));
+    downloads.launcher = launcher;
+  }
+  calls.length = 0;
+  assert.equal(await setupServer(dir, { ...mod, mc: '~26.2' }), old);
+  assert.deepEqual(calls, []);
+  downloads.api = api;
+  const rename = fs.renameSync;
+  const promotion = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === jar) throw new Error('launcher locked');
+    rename(from, to);
+  });
+  await assert.rejects(setupServer(dir, mod), /launcher locked/);
+  promotion.mock.restore();
+  await assert.rejects(setupServer(dir, { ...mod, file: path.join(dir, 'missing.jar') }), /ENOENT/);
+  assert.ok(!fs.existsSync(jar));
+  assert.deepEqual(fs.readFileSync(old), previous);
+  assert.deepEqual(fs.readFileSync(oldApi), installed);
+  assert.ok(!fs.readdirSync(dir).some((name) => name.startsWith('.fabric-')));
+  await setupServer(dir, mod);
+  assert.ok(!fs.existsSync(old));
+  assert.ok(fs.statSync(unrelated).isDirectory());
+  assert.deepEqual(fs.readFileSync(oldApi), api);
+});
 
 test('findJava picks the newest Java that is new enough', { skip }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-java-'));

@@ -53,6 +53,8 @@ export default {
   'Install the mod': '모드 설치',
   'Install {version}': '{version} 설치',
   'Instance folders': '인스턴스 폴더',
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'Fabric 서버 런처가 올바르지 않습니다. 연결을 확인하고 다시 시도하세요',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     '메모리가 계속 부족했어요. 아주 큰 설계도는 이 컴퓨터보다 더 많은 메모리가 필요할 수 있어요.',
   Later: '나중에',

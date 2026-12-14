@@ -16,7 +16,7 @@ const UA = 'GA16-24/Litescape (github.com/GA16-24/Litescape)';
 const { net } = process.versions.electron ? await import('electron') : {};
 
 /** Reads one entry of a zip (a jar) with positioned reads, so big jars aren't loaded whole. */
-export function readZipEntry(file, name) {
+export function readZipEntry(file, name, { verify = false, maxOutputLength } = {}) {
   const fd = fs.openSync(file, 'r');
   try {
     const read = (len, pos) => {
@@ -26,16 +26,27 @@ export function readZipEntry(file, name) {
     const size = fs.fstatSync(fd).size;
     const tail = read(Math.min(size, 65557), Math.max(0, size - 65557));
     const eocd = tail.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
-    if (eocd < 0) return null;
-    const cd = read(tail.readUInt32LE(eocd + 12), tail.readUInt32LE(eocd + 16));
+    if (eocd < 0 || eocd + 22 > tail.length) return null;
+    const offset = tail.readUInt32LE(eocd + 16);
+    const length = tail.readUInt32LE(eocd + 12);
+    if (offset + length > size - tail.length + eocd) return null;
+    if (verify && eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length) return null;
+    const cd = read(length, offset);
     for (let p = 0; p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50; ) {
       const nameLen = cd.readUInt16LE(p + 28);
       if (cd.toString('utf8', p + 46, p + 46 + nameLen) === name) {
         const method = cd.readUInt16LE(p + 10);
         const local = cd.readUInt32LE(p + 42);
         const header = read(30, local);
-        const data = read(cd.readUInt32LE(p + 20), local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28));
-        return method === 0 ? data : method === 8 ? zlib.inflateRawSync(data) : null;
+        if (header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50) return null;
+        const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+        const packed = cd.readUInt32LE(p + 20);
+        if (start + packed > offset || (method !== 0 && method !== 8)) return null;
+        const data = read(packed, start);
+        const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
+        if (verify && (entry.length !== cd.readUInt32LE(p + 24) || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)))
+          return null;
+        return entry;
       }
       p += 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
     }

@@ -54,6 +54,8 @@ export default {
   'Install the mod': 'Installer le mod',
   'Install {version}': 'Installer {version}',
   'Instance folders': "Dossiers d'instance",
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'Le lanceur du serveur Fabric est invalide. Vérifiez votre connexion et réessayez',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     'Elle manquait de mémoire à chaque fois. Une très grande schématique peut demander plus de mémoire que n’en possède cet ordinateur.',
   Later: 'Plus tard',

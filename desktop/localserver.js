@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { t } from './i18n.js';
-import { get, install, installDeps, jars, mcBase } from './instances.js';
+import { get, install, installDeps, jars, mcBase, readZipEntry } from './instances.js';
 
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
 /** The system property that turns on the mod's farm test (Farm.java), which overwrites the world where a test goes. */
@@ -84,26 +84,82 @@ export async function findJava(dirs, need) {
   return best;
 }
 
+function validLauncher(file, mc) {
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return false;
+    const entry = (name) => readZipEntry(file, name, { verify: true, maxOutputLength: 1024 * 1024 });
+    const manifest = entry('META-INF/MANIFEST.MF').toString();
+    const properties = entry('install.properties').toString().split(/\r?\n/);
+    const main = entry('net/fabricmc/installer/ServerLauncher.class');
+    return (
+      /^Main-Class: net\.fabricmc\.installer\.ServerLauncher$/m.test(manifest) &&
+      properties.includes(`game-version=${mc}`) &&
+      properties.some((line) => /^fabric-loader-version=[\w.+-]+$/.test(line)) &&
+      main.length > 10 &&
+      main.readUInt32BE(0) === 0xcafebabe &&
+      main.readUInt16BE(8) > 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function replaceLauncher(dir, jar, mc, data, mod) {
+  const stage = fs.mkdtempSync(path.join(dir, '.fabric-'));
+  const moves = [];
+  const move = (from, to) => {
+    fs.renameSync(from, to);
+    moves.push({ from, to });
+  };
+  try {
+    const next = path.join(stage, 'launcher.jar');
+    fs.writeFileSync(next, data);
+    if (!validLauncher(next, mc))
+      throw new Error(t('Invalid Fabric server launcher. Check your connection and try again'));
+    const old = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((file) => file.isFile() && /^fabric-server-.*\.jar$/.test(file.name) && file.name !== path.basename(jar));
+    const api = jars(dir).filter(({ ids }) => ids.includes('fabric-api'));
+    if (old.length || !fs.existsSync(jar) || !api.length) {
+      await installDeps(stage, mc, ['fabric-api']);
+      const replacement = jars(stage).find(({ ids }) => ids.includes('fabric-api'));
+      if (!replacement) throw new Error('Invalid Fabric API jar from Modrinth');
+      fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
+      const target = path.join(dir, 'mods', path.basename(replacement.file));
+      if (fs.existsSync(target) && !api.some(({ file }) => file === target))
+        throw new Error(`Another mod already uses ${path.basename(target)}`);
+      for (const { file } of api) move(file, path.join(stage, `old-${path.basename(file)}`));
+      move(replacement.file, target);
+    }
+    for (const { name } of old) move(path.join(dir, name), path.join(stage, name));
+    move(next, jar);
+    install(dir, mod);
+  } catch (error) {
+    for (const { from, to } of moves.reverse()) fs.renameSync(to, from);
+    fs.rmSync(stage, { recursive: true });
+    throw error;
+  }
+  fs.rmSync(stage, { recursive: true });
+}
+
 /** Puts the Fabric server launcher, Fabric API and the bundled mod in `dir`. The launcher fetches Minecraft itself. */
 export async function setupServer(dir, mod) {
   const mc = mcBase(mod.mc);
   const jar = path.join(dir, `fabric-server-${mc}.jar`);
   fs.mkdirSync(dir, { recursive: true });
-  if (!fs.existsSync(jar)) {
-    // A new Minecraft version: the old launcher and Fabric API would load the wrong game.
-    for (const n of fs.readdirSync(dir)) if (/^fabric-server-.*\.jar$/.test(n)) fs.rmSync(path.join(dir, n));
-    for (const j of jars(dir)) if (j.ids.includes('fabric-api')) fs.rmSync(j.file);
+  if (validLauncher(jar, mc)) {
+    await installDeps(dir, mc, ['fabric-api']);
+    install(dir, mod);
+  } else {
     const stable = (list) => (list.find((v) => v.stable) ?? list[0])?.version;
     const loader = stable((await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).map((l) => l.loader));
     const installer = stable(await get('https://meta.fabricmc.net/v2/versions/installer'));
     if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
     if (![loader, installer].every((v) => /^[\w.+-]+$/.test(v))) throw new Error('Fabric meta sent an odd version');
     const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/${installer}/server/jar`;
-    fs.writeFileSync(`${jar}.part`, Buffer.from(await get(url, 'arrayBuffer')));
-    fs.renameSync(`${jar}.part`, jar);
+    await replaceLauncher(dir, jar, mc, Buffer.from(await get(url, 'arrayBuffer')), mod);
   }
-  await installDeps(dir, mc, ['fabric-api']); // Litematica and MaLiLib are client-only
-  install(dir, mod);
   const props = path.join(dir, 'server.properties');
   // A new world is empty, so a farm test counts only what the farm itself makes. Spawn protection off, since nobody is op.
   // 'wx' writes only a new server's file, so the user's edits stay.

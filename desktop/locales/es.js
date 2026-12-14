@@ -54,6 +54,8 @@ export default {
   'Install the mod': 'Instalar el mod',
   'Install {version}': 'Instalar {version}',
   'Instance folders': 'Carpetas de instancias',
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'El lanzador del servidor Fabric no es válido. Comprueba la conexión e inténtalo de nuevo',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     'Se quedaba sin memoria una y otra vez. Un esquema muy grande puede necesitar más memoria de la que tiene este ordenador.',
   Later: 'Más tarde',
