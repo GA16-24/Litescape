@@ -3301,6 +3301,10 @@ details.more:not([open]) > summary {
   margin: 8px 0 6px;
   font-weight: 500;
 }
+[data-move-notes] .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* the picker that is choosing in the view */
 .farm-head .link[aria-pressed="true"] {
   color: var(--accent-text);

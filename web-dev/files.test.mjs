@@ -1,21 +1,23 @@
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 globalThis.self = {};
 await import('../src/client/resources/web/fileworker.js');
 globalThis.matchMedia = () => ({ matches: false });
-let active = 0;
+const workers = new AsyncLocalStorage();
+globalThis.postMessage = (data) => workers.getStore().onmessage({ data });
+let fingerprints = 0;
 globalThis.Worker = class {
-  constructor() {
-    assert.equal(++active, 1);
-  }
   postMessage(data) {
-    globalThis.postMessage = (message) => this.onmessage({ data: message });
-    self.onmessage({ data });
+    this.fingerprint = !data.id;
+    if (this.fingerprint) assert.equal(++fingerprints, 1);
+    workers.run(this, () => self.onmessage({ data }));
   }
   terminate() {
-    active--;
+    if (this.fingerprint) fingerprints--;
   }
 };
 
@@ -82,16 +84,26 @@ test('picker and drop identify every byte, not the path, metadata or order', asy
   assert.deepEqual(next.opened, [two.id, one.id]);
 });
 
-test('a retimestamped copy keeps earlier recovery choices in either order and moves only the offered one', async () => {
+test('sidebar codes extend colliding SHA-256 prefixes in either order', async () => {
+  for (const values of [
+    ['206104', '238551'],
+    ['238551', '206104'],
+  ]) {
+    const viewer = await page();
+    await viewer.pick(...values.map((value) => file(value)));
+    const files = await viewer.files();
+    assert.deepEqual(files.map((entry) => entry.code).sort(), ['a1c376310', 'a1c37631f']);
+    for (const entry of files) assert.ok(entry.digest.startsWith(entry.code));
+  }
+});
+
+test('retimestamped copies offer each legacy record separately in either order', async () => {
   const shared = 'file:tower.nbt:3:123';
   const copy = 'file:tower.nbt:3:999';
   const later = file('abc', 999);
   for (const reversed of [false, true]) {
     const viewer = await page();
-    const storage = {
-      'litweb.pins': { [shared]: [{ at: [1, 2, 3], text: 'Oak' }] },
-      'litweb.gathered': { [shared]: ['wood'] },
-    };
+    const storage = { 'litweb.pins': {}, 'litweb.gathered': { [shared]: ['spruce'], [copy]: ['oak'] } };
     const stored = (field) => storage[field];
     const store = (field, value) => {
       storage[field] = value;
@@ -100,20 +112,26 @@ test('a retimestamped copy keeps earlier recovery choices in either order and mo
     else await viewer.pick(left, right);
     const [chosen, other] = await viewer.files();
     const refreshed = [];
-    viewer.hooks.updated = (id) => refreshed.push([id, viewer.legacyKey(id, stored)]);
+    viewer.hooks.updated = (id) => refreshed.push(id);
     const duplicate = reversed ? left : later;
     await viewer.drop(duplicate, duplicate);
-    assert.deepEqual(refreshed, [[chosen.id, shared]]);
+    assert.deepEqual(refreshed, [chosen.id]);
     assert.equal((await viewer.files()).length, 2);
-    const offered = viewer.legacyKey(chosen.id, stored);
-    assert.equal(offered, shared);
-    storage['litweb.gathered'][copy] = ['stone'];
+    const records = viewer.legacyRecords(chosen.id, stored);
+    assert.deepEqual(
+      records.map(({ modified, tick }) => [modified, tick]),
+      [
+        [999, 'oak'],
+        [123, 'spruce'],
+      ],
+    );
     viewer.moveNotes(other.id, copy, stored, store);
-    viewer.moveNotes(chosen.id, offered, stored, store);
-    assert.deepEqual(storage['litweb.gathered'], { [copy]: ['stone'], [`file:${chosen.id}`]: ['wood'] });
-    assert.deepEqual(storage['litweb.pins'], { [`file:${chosen.id}`]: [{ at: [1, 2, 3], text: 'Oak' }] });
-    assert.equal(viewer.legacyKey(other.id, stored), undefined);
-    assert.equal(viewer.legacyKey(chosen.id, stored), copy);
+    viewer.moveNotes(chosen.id, records.find((record) => record.tick === 'oak').key, stored, store);
+    assert.deepEqual(storage['litweb.gathered'], { [shared]: ['spruce'], [`file:${chosen.id}`]: ['oak'] });
+    const [remaining] = viewer.legacyRecords(other.id, stored);
+    viewer.moveNotes(other.id, remaining.key, stored, store);
+    assert.deepEqual(storage['litweb.gathered'], { [`file:${other.id}`]: ['spruce'], [`file:${chosen.id}`]: ['oak'] });
+    assert.deepEqual(viewer.legacyRecords(chosen.id, stored), []);
   }
 });
 
@@ -126,8 +144,8 @@ test('older metadata-only notes and ticks move only to the build chosen, once', 
   const [other, chosen] = await viewer.files();
   const key = `file:${chosen.id}`;
   const stored = (field) => structuredClone(storage[field]);
-  assert.equal(viewer.legacyKey(chosen.id, stored), legacy);
-  assert.equal(viewer.legacyKey(other.id, stored), legacy);
+  assert.equal(viewer.legacyRecords(chosen.id, stored)[0].note, note.text);
+  assert.equal(viewer.legacyRecords(other.id, stored)[0].key, legacy);
   const newer = { at: [4, 5, 6], text: 'New note' };
   storage['litweb.pins'][key] = [newer];
   storage['litweb.gathered'][key] = ['wood', 'stone'];
@@ -144,6 +162,29 @@ test('older metadata-only notes and ticks move only to the build chosen, once', 
   const [same, different] = await next.files();
   assert.deepEqual(storage['litweb.pins'][`file:${same.id}`], [newer, note]);
   assert.equal(storage['litweb.gathered'][`file:${different.id}`], undefined);
+});
+
+test('the first view can finish while the next fingerprint in the batch is pending', async () => {
+  const viewer = await page();
+  const bytes = await readFile(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
+  const cottage = new File([bytes], 'Cottage.litematic');
+  const next = file('abc');
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  next.arrayBuffer = () => {
+    started.resolve();
+    return finish.promise;
+  };
+  let view;
+  viewer.hooks.listed = (id) => {
+    if (id) view = viewer.api(`/api/view?id=${encodeURIComponent(id)}`);
+  };
+  const batch = viewer.pick(cottage, next);
+  await started.promise;
+  assert.equal((await view).id, (await viewer.files())[0].id);
+  finish.resolve(await left.arrayBuffer());
+  await batch;
+  assert.equal((await viewer.files()).length, 2);
 });
 
 test('a later import or sidebar selection wins without losing a pending file', async () => {
@@ -196,6 +237,6 @@ test('a hosted file still uses its address and ignores local drops', async () =>
     (await viewer.files()).map((item) => item.id),
     ['https://example.com/s/build'],
   );
-  assert.equal(viewer.legacyKey('https://example.com/s/build'), undefined);
+  assert.deepEqual(viewer.legacyRecords('https://example.com/s/build'), []);
   assert.deepEqual(viewer.opened, []);
 });

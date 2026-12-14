@@ -27,12 +27,18 @@ export function cancelAutoOpen() {
   selection++;
 }
 
-export function legacyKey(id, stored) {
+export function legacyRecords(id, stored) {
   const legacy = files.get(id)?.legacy;
-  if (!legacy) return;
+  if (!legacy) return [];
   const pins = stored('litweb.pins');
   const ticks = stored('litweb.gathered');
-  for (const key of legacy) if (pins[key]?.length || ticks[key]?.length) return key;
+  const records = [];
+  for (const [key, modified] of legacy) {
+    const note = pins[key]?.[0]?.text;
+    const tick = ticks[key]?.[0];
+    if (note || tick) records.push({ key, modified, note, tick });
+  }
+  return records.sort((left, right) => right.modified - left.modified);
 }
 
 export function moveNotes(id, old, stored, store) {
@@ -65,9 +71,9 @@ async function add(list) {
     if (!digest) continue;
     const id = `${source.name}:${digest}`;
     const name = source.name.replace(/\.litematic$/i, '');
-    const legacy = files.get(id)?.legacy ?? new Set();
+    const legacy = files.get(id)?.legacy ?? new Map();
     const count = legacy.size;
-    legacy.add(`file:${source.name}:${source.size}:${source.lastModified}`);
+    legacy.set(`file:${source.name}:${source.size}:${source.lastModified}`, source.lastModified);
     files.set(id, { id, name, modified: source.lastModified, source, digest, legacy });
     if (count && legacy.size !== count) hooks.updated(id);
     if (!opened && ticket === selection) {
@@ -130,12 +136,30 @@ function read(file) {
   }).finally(() => worker.terminate());
 }
 
+function listedFiles() {
+  const list = [...files.values()];
+  if (single) return list;
+  const groups = new Map();
+  for (const file of list) {
+    if (!groups.has(file.name)) groups.set(file.name, []);
+    groups.get(file.name).push(file);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const digests = [...new Set(group.map((file) => file.digest))];
+    let length = 8;
+    while (new Set(digests.map((digest) => digest.slice(0, length))).size < digests.length) length++;
+    for (const file of group) file.code = file.digest.slice(0, length);
+  }
+  return list;
+}
+
 /** What app.js asks the mod for, as far as a page without one has it. */
 export async function api(path) {
   const url = new URL(path, 'http://x/');
   const file = files.get(url.searchParams.get('id'));
   if (url.pathname === '/api/state')
-    return { app: true, look: 'open', inWorld: false, servers: [], files: [...files.values()] };
+    return { app: true, look: 'open', inWorld: false, servers: [], files: listedFiles() };
   if (url.pathname === '/api/view' && file) return read(file);
   if (url.pathname === '/api/app/open' && !single) {
     input.click();

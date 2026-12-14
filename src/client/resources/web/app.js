@@ -2263,14 +2263,12 @@ function filesNavHtml(a) {
     h += `<div class="mat-tools"><input class="mat-filter" id="file-filter" placeholder="${t('Filter {n} files', { n: a.files.length })}" aria-label="${t('Filter {n} files', { n: a.files.length })}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"></div>`;
   const q = long ? S.fileQuery.trim().toLowerCase() : '';
   const files = q ? a.files.filter((f) => f.name.toLowerCase().includes(q)) : a.files;
-  const counts = new Map();
-  if (FILES) for (const file of files) counts.set(file.name, (counts.get(file.name) || 0) + 1);
   for (const f of files)
     h += rowHtml({
       desc: { type: 'file', id: f.id },
       icon: ICON.placement,
       title: f.name,
-      meta: counts.get(f.name) > 1 ? f.digest.slice(0, 8) : '',
+      meta: FILES && f.code ? esc(f.code) : '',
       sub: new Date(f.modified).toLocaleDateString(lang, { dateStyle: 'medium' }),
     });
   if (q && !files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
@@ -3957,9 +3955,26 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
-  const old = FILES?.legacyKey(S.desc.id, stored);
-  if (old)
-    h += `<button type="button" class="link" data-move-notes="${esc(old)}">${t('Move older notes and ticks to this build')}</button>`;
+  const records = FILES?.legacyRecords(S.desc.id, stored);
+  if (records?.length) {
+    h += `<div class="pin-label" id="older-notes">${t('Move older notes and ticks to this build')}</div><div role="group" aria-labelledby="older-notes">`;
+    for (const { key, modified, note, tick } of records) {
+      const when = new Date(modified).toLocaleString(lang, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hourCycle: 'h23',
+        minute: '2-digit',
+        second: '2-digit',
+        fractionalSecondDigits: 3,
+        timeZoneName: 'shortOffset',
+      });
+      h += `<button type="button" class="row" data-move-notes="${esc(key)}">
+        <span class="row-main"><span class="row-title">${esc(note || nameOf(tick))}</span><span class="row-sub">${esc(when)}</span></span>${ICON.chevron}</button>`;
+    }
+    h += '</div>';
+  }
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
