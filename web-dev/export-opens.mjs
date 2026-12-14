@@ -254,6 +254,19 @@ async function check(name, browserType, executablePath) {
         if (await p.isVisible('#palette')) problems.push('Escape on a search result leaves the palette open');
         else if (!(await p.evaluate(() => document.activeElement.id === 'open-palette')))
           problems.push("closing the palette doesn't give the focus back to what opened it");
+        const densityProblem = await p.evaluate(async () => {
+          const canvas = document.getElementById('gl');
+          const { width, height } = canvas.getBoundingClientRect();
+          for (const ratio of [2, 3, 1.25, 1]) {
+            Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: ratio });
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            const scale = Math.min(ratio, 2);
+            if (canvas.width !== Math.floor(width * scale) || canvas.height !== Math.floor(height * scale))
+              return `at ${ratio}× the ${width}×${height} stage has a ${canvas.width}×${canvas.height} buffer`;
+          }
+        });
+        if (densityProblem) problems.push(densityProblem);
       }
       await ctx.close();
     }

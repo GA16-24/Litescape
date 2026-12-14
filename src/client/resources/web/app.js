@@ -206,7 +206,8 @@ const S = {
 
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const pixelRatio = () => Math.min(devicePixelRatio, 2);
+const renderSize = new THREE.Vector2();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const persp = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
@@ -349,7 +350,10 @@ function resize() {
   const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
   inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
-  renderer.setSize(r.width, r.height, false);
+  renderer.getSize(renderSize);
+  const ratio = pixelRatio();
+  if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
+    renderer.setDrawingBufferSize(r.width, r.height, ratio);
   frameCamera(r.width, r.height, inset);
   needsRender = true;
   lodSoon(); // a block's pixels change with the canvas
@@ -398,6 +402,7 @@ function frame(now) {
     renderIris(now);
     return;
   }
+  if (renderer.getPixelRatio() !== pixelRatio()) resize();
   if (heads.update(now)) needsRender = true;
   if (!needsRender) return;
   needsRender = false;
@@ -5453,10 +5458,7 @@ async function record(kind) {
     label(title, 0);
     const shots = kind === 'timelapse' ? timelapse(steps().values.length) : [[-1, TURN_FRAMES]];
     const total = shots.reduce((n, [, f]) => n + f, 0);
-    if (!shaded) {
-      renderer.setPixelRatio(1);
-      renderer.setSize(WIDTH, HEIGHT, false);
-    }
+    if (!shaded) renderer.setDrawingBufferSize(WIDTH, HEIGHT, 1);
     frameCamera(WIDTH, HEIGHT, 0); // the video is centred on the whole frame, like a screenshot
     video = recordCanvas(shaded ? $('gl-iris') : canvas, VIDEO);
     const off = was.pos.clone().sub(was.at).toArray();
@@ -5498,7 +5500,6 @@ async function record(kind) {
     for (const el of held) el.inert = false;
     $('stage').classList.remove('recording');
     $('rec').hidden = true;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     if (S.data === data) {
       camera.position.copy(was.pos);
       controls.target.copy(was.at);
