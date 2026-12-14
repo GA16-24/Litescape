@@ -190,6 +190,7 @@ export default {
   Done: '完成',
   'Done: note {n}': '已完成：備註 {n}',
   'Download is too large': '下載的檔案太大',
+  'Download materials as JSON': '以 JSON 格式下載材料清單',
   'Downloading the shared schematic…': '正在下載分享的投影…',
   'Downloading…': '正在下載…',
   'Downloading… {pct}%': '正在下載… {pct}%',

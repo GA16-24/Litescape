@@ -197,6 +197,7 @@ export default {
   Done: 'Готово',
   'Done: note {n}': 'Готово: заметка {n}',
   'Download is too large': 'Файл слишком большой',
+  'Download materials as JSON': 'Скачать материалы в формате JSON',
   'Downloading the shared schematic…': 'Загрузка опубликованной схемы…',
   'Downloading…': 'Скачивание…',
   'Downloading… {pct}%': 'Скачивание… {pct}%',

@@ -50,7 +50,7 @@ export function containerItems(contents = {}) {
     for (const [, k, name, sprite, id] of items) {
       const key = id || name;
       const was = n.get(key);
-      n.set(key, [key, (was?.[1] || 0) + k, was?.[2] || sprite, id ? nameOf(id) : name]);
+      n.set(key, [id || null, (was?.[1] || 0) + k, was?.[2] || sprite, id ? nameOf(id) : name]);
     }
   return [...n.values()].sort((a, b) => b[1] - a[1]);
 }
