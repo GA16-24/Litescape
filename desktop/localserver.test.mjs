@@ -66,6 +66,12 @@ const api = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api"}') });
 function brokenArchives() {
   const damaged = launcherJar({ ...entries, 'extra.txt': Buffer.from('extra') });
   damaged[damaged.lastIndexOf('PK\x01\x02')] = 0;
+  const invalidName = launcherJar({ ...entries, 'extra.txt': Buffer.from('extra') });
+  invalidName[invalidName.indexOf('extra.txt')] = 0xff;
+  invalidName[invalidName.lastIndexOf('extra.txt')] = 0xff;
+  const invalidComment = Buffer.concat([launcher.subarray(0, -22), Buffer.from([0xff]), launcher.subarray(-22)]);
+  invalidComment.writeUInt16LE(1, invalidComment.lastIndexOf('PK\x01\x02') + 32);
+  invalidComment.writeUInt32LE(launcher.readUInt32LE(launcher.length - 10) + 1, invalidComment.length - 10);
   const badHeader = launcherJar({ ...entries, 'helper.class': Buffer.from('helper') });
   badHeader[badHeader.lastIndexOf('PK\x03\x04')] = 0;
   const badData = launcherJar({ ...entries, 'helper.class': Buffer.from('helper data') }, ['helper.class']);
@@ -98,6 +104,12 @@ function brokenArchives() {
       'Manifest-Version=1.0\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n',
     ),
   });
+  const splitHeader = launcherJar({
+    ...entries,
+    'META-INF/MANIFEST.MF': Buffer.from(
+      'Manifest-Version: 1.0\r\nMain-\r\n Class: net.fabricmc.installer.ServerLauncher\r\n',
+    ),
+  });
   const conflict = launcherJar({
     ...entries,
     'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3\ngame-version=26.2'),
@@ -107,6 +119,8 @@ function brokenArchives() {
   );
   return [
     damaged,
+    invalidName,
+    invalidComment,
     badHeader,
     badData,
     encrypted,
@@ -116,6 +130,7 @@ function brokenArchives() {
     misplaced,
     unterminated,
     invalidHeader,
+    splitHeader,
     conflict,
     ...truncated,
   ];
@@ -189,6 +204,17 @@ test('a bad HTTP 200 launcher never reaches Java and the next Start retries', as
   calls.length = 0;
   await setupServer(dir, mod);
   assert.deepEqual(calls, [], 'works offline with a complete launcher and API');
+  fs.writeFileSync(
+    jar,
+    launcherJar({
+      ...entries,
+      'META-INF/MANIFEST.MF': Buffer.from(
+        'Manifest-Version: 1.0\r\nMain-Class: net.fabricmc.installer.\r\n ServerLauncher\r\n',
+      ),
+    }),
+  );
+  await setupServer(dir, mod);
+  assert.deepEqual(calls, [], 'a continued header value is valid');
 });
 
 test('a corrupt launcher cache is repaired without replacing the matching API', async (t) => {

@@ -139,19 +139,29 @@ function hasLauncherMain(data) {
 }
 
 function launcherManifest(data) {
-  const manifest = data.toString().replaceAll(/\r\n?/g, '\n');
-  if (!manifest.endsWith('\n') || manifest.split('\n').some((line) => Buffer.byteLength(line) > 511)) return false;
-  const sections = manifest.trimEnd().split(/\n\n+/);
+  const manifest = data.toString('latin1');
+  if (!/[\r\n]$/.test(manifest)) return false;
+  let named = false;
+  let key = null;
   let mainClass = null;
-  for (const [index, section] of sections.entries()) {
-    if (index && !/^Name: /i.test(section)) return false;
-    for (const line of section.replaceAll('\n ', '').split('\n')) {
-      const header = /^([\w-]{1,70}): (.*)$/.exec(line);
-      if (!header) return false;
-      if (index === 0 && header[1].toLowerCase() === 'main-class') {
-        if (mainClass !== null) return false;
-        mainClass = header[2];
-      }
+  for (const line of manifest.split(/\r\n?|\n/)) {
+    if (line.length > 510) return false;
+    if (!line) {
+      named = true;
+      key = null;
+      continue;
+    }
+    if (line.startsWith(' ')) {
+      if (!key) return false;
+      if (!named && key === 'main-class') mainClass += line.slice(1);
+      continue;
+    }
+    const header = /^([\w-]{1,70}): (.*)$/.exec(line);
+    if (!header || (named && !key && header[1].toLowerCase() !== 'name')) return false;
+    key = header[1].toLowerCase();
+    if (!named && key === 'main-class') {
+      if (mainClass !== null) return false;
+      mainClass = header[2];
     }
   }
   return mainClass === 'net.fabricmc.installer.ServerLauncher';

@@ -1,5 +1,6 @@
 // Finds Minecraft instances from the common launchers and installs the bundled mod jar for each one's version.
 
+import { isUtf8 } from 'node:buffer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -55,22 +56,23 @@ function readZip(file, { name, verify = false, maxOutputLength }) {
       const next = extraEnd + cd.readUInt16LE(p + 32);
       const method = cd.readUInt16LE(p + 10);
       if (next > cd.length || (verify && (cd[p + 8] & 1 || (method !== 0 && method !== 8)))) return null;
+      const filename = cd.subarray(p + 46, extra);
       if (verify) {
+        if (!nameLen || !isUtf8(filename) || !isUtf8(cd.subarray(extraEnd, next))) return null;
         for (let field = extra; field < extraEnd; ) {
           if (field + 4 > extraEnd || cd.readUInt16LE(field) === 1) return null;
           field += 4 + cd.readUInt16LE(field + 2);
           if (field > extraEnd) return null;
         }
       }
-      const key = cd.toString('utf8', p + 46, p + 46 + nameLen);
+      const key = filename.toString('utf8');
       if (verify || key === name) {
         const local = cd.readUInt32LE(p + 42);
         const header = read(30, local);
         if (header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50) return null;
         if (verify && (entries.size >= 4096 || entries.has(key) || header[6] & 1 || header.readUInt16LE(8) !== method))
           return null;
-        if (verify && (header.readUInt16LE(26) !== nameLen || read(nameLen, local + 30).toString('utf8') !== key))
-          return null;
+        if (verify && (header.readUInt16LE(26) !== nameLen || !read(nameLen, local + 30).equals(filename))) return null;
         const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
         const packed = cd.readUInt32LE(p + 20);
         const unpacked = cd.readUInt32LE(p + 24);
