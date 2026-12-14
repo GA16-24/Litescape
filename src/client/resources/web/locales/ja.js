@@ -353,6 +353,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'ほとんどのチャットアプリやメールサーバーは、これほど大きなファイルを受け付けません。',
   Mouse: 'マウス',
+  'Move older notes and ticks to this build': '以前のメモとチェックをこの建築に移す',
   Navigate: '移動',
   'Needs your answer': '回答が必要です',
   Nether: 'ネザー',

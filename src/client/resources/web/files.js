@@ -12,9 +12,7 @@ const address = meta('litescape-files');
 /** Whether the page shows one file its host named, so there's nothing to open and no list. */
 export const single = !!address;
 
-// app.js sets these: progress(0 to 1) while a file downloads, opened(id) when one is picked or dropped, and refused(why)
-// when it isn't a schematic.
-export const hooks = { progress: () => {}, opened: () => {}, refused: () => {} };
+export const hooks = { progress: () => {}, listed: () => {}, updated: () => {}, refused: () => {} };
 
 const files = new Map();
 // The address, not location.hash, names what's shown, so a link can't make the page show another file.
@@ -23,20 +21,67 @@ if (single) {
   files.set(href, { id: href, name: meta('litescape-name').trim(), source: href });
 }
 
-/** Lists the schematics among `list` (a FileList), and returns the first one's id. */
-function add(list) {
-  const found = [...list].filter((f) => SCHEMATIC.test(f.name));
-  let first;
-  for (const f of found) {
-    // The same for the same file next time, so the notes and ticks kept in this browser find it again.
-    const id = `${f.name}:${f.size}:${f.lastModified}`;
-    first ??= id;
-    const name = f.name.replace(/\.litematic$/i, '');
-    files.set(id, { id, name, modified: f.lastModified, source: f });
+let fingerprint = Promise.resolve();
+let selection = 0;
+export function cancelAutoOpen() {
+  selection++;
+}
+
+export function legacyRecords(id, stored) {
+  const legacy = files.get(id)?.legacy;
+  if (!legacy) return [];
+  const pins = stored('litweb.pins');
+  const ticks = stored('litweb.gathered');
+  const records = [];
+  for (const [key, modified] of legacy) {
+    const note = pins[key]?.[0]?.text;
+    const tick = ticks[key]?.[0];
+    if (note || tick) records.push({ key, modified, note, tick });
   }
+  return records.sort((left, right) => right.modified - left.modified);
+}
+
+export function moveNotes(id, old, stored, store) {
+  if (!files.get(id)?.legacy?.has(old)) return;
+  const key = `file:${id}`;
+  for (const field of ['litweb.pins', 'litweb.gathered']) {
+    const all = stored(field);
+    if (!all[old]?.length) continue;
+    all[key] = [...new Set([...(all[key] || []), ...all[old]])];
+    delete all[old];
+    store(field, all);
+  }
+}
+
+async function add(list) {
+  const found = [...list].filter((f) => SCHEMATIC.test(f.name));
   if (list.length && !found.length)
     hooks.refused(t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'));
-  return first;
+  if (!found.length) return;
+  const ticket = ++selection;
+  let opened = false;
+  for (const source of found) {
+    fingerprint = fingerprint
+      .then(() => read({ source }))
+      .catch((error) => {
+        const hint = error.app ? ` ${t('The Litescape app for computers has room for bigger builds.')}` : '';
+        hooks.refused(`${source.name}: ${error.message}${hint}`);
+      });
+    const digest = await fingerprint;
+    if (!digest) continue;
+    const id = `${source.name}:${digest}`;
+    const name = source.name.replace(/\.litematic$/i, '');
+    const legacy = files.get(id)?.legacy ?? new Map();
+    const count = legacy.size;
+    legacy.set(`file:${source.name}:${source.size}:${source.lastModified}`, source.lastModified);
+    files.set(id, { id, name, modified: source.lastModified, source, digest, legacy });
+    if (count && legacy.size !== count) hooks.updated(id);
+    if (!opened && ticket === selection) {
+      opened = true;
+      hooks.listed(id);
+    }
+  }
+  if (!opened || found.length > 1) hooks.listed();
 }
 
 // No `accept`: phones don't know these extensions, and would grey out every file.
@@ -44,15 +89,16 @@ const input = document.createElement('input');
 input.type = 'file';
 input.multiple = true;
 input.onchange = () => {
-  const id = add(input.files);
+  const added = add(input.files);
   input.value = ''; // so picking the same file again is a change
-  if (id) hooks.opened(id);
+  return added;
 };
 
 function read(file) {
   const worker = new Worker(new URL('./fileworker.js', import.meta.url), { type: 'module' });
   return new Promise((done, fail) => {
-    worker.onmessage = ({ data: { progress, error, view } }) => {
+    worker.onmessage = ({ data: { progress, error, view, digest } }) => {
+      if (digest) return done(digest);
       if (progress !== undefined) return hooks.progress(progress);
       if (error)
         return fail(
@@ -84,9 +130,28 @@ function read(file) {
     worker.postMessage({
       id: file.id,
       source: file.source,
+      digest: file.digest,
       maxSections: matchMedia('(pointer: coarse)').matches ? 16_640 : 32_768,
     });
   }).finally(() => worker.terminate());
+}
+
+function listedFiles() {
+  const list = [...files.values()];
+  if (single) return list;
+  const groups = new Map();
+  for (const file of list) {
+    if (!groups.has(file.name)) groups.set(file.name, []);
+    groups.get(file.name).push(file);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const digests = [...new Set(group.map((file) => file.digest))];
+    let length = 8;
+    while (new Set(digests.map((digest) => digest.slice(0, length))).size < digests.length) length++;
+    for (const file of group) file.code = file.digest.slice(0, length);
+  }
+  return list;
 }
 
 /** What app.js asks the mod for, as far as a page without one has it. */
@@ -94,11 +159,11 @@ export async function api(path) {
   const url = new URL(path, 'http://x/');
   const file = files.get(url.searchParams.get('id'));
   if (url.pathname === '/api/state')
-    return { app: true, look: 'open', inWorld: false, servers: [], files: [...files.values()] };
+    return { app: true, look: 'open', inWorld: false, servers: [], files: listedFiles() };
   if (url.pathname === '/api/view' && file) return read(file);
   if (url.pathname === '/api/app/open' && !single) {
     input.click();
-    return {}; // hooks.opened has the file once it's picked
+    return {};
   }
   throw new Error(t('Not available without Minecraft'));
 }
@@ -120,6 +185,5 @@ addEventListener('drop', (e) => {
   e.preventDefault();
   mark(false);
   if (ignored()) return;
-  const id = add([...e.dataTransfer.files].filter((f) => !/\.(jar|zip)$/i.test(f.name)));
-  if (id) hooks.opened(id);
+  return add([...e.dataTransfer.files].filter((f) => !/\.(jar|zip)$/i.test(f.name)));
 });

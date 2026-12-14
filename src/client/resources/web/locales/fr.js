@@ -357,6 +357,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'La plupart des messageries et des serveurs mail refusent un fichier aussi gros.',
   Mouse: 'Souris',
+  'Move older notes and ticks to this build': 'Déplacer les anciennes notes et coches vers cette construction',
   Navigate: 'Naviguer',
   'Needs your answer': 'En attente de votre réponse',
   Nether: 'Nether',

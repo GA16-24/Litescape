@@ -843,6 +843,7 @@ const loadNames = () => {
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
+  if (!force) FILES?.cancelAutoOpen();
   const { at, ...view } = desc; // a block to look at once, from a portal row's link
   desc = view;
   const key = keyOf(desc);
@@ -2280,6 +2281,7 @@ function filesNavHtml(a) {
       desc: { type: 'file', id: f.id },
       icon: ICON.placement,
       title: f.name,
+      meta: FILES && f.code ? esc(f.code) : '',
       sub: new Date(f.modified).toLocaleDateString(lang, { dateStyle: 'medium' }),
     });
   if (q && !files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
@@ -2289,7 +2291,7 @@ function filesNavHtml(a) {
 async function showFile(id) {
   S.api = await api('api/state');
   renderNav();
-  open({ type: 'file', id });
+  if (id) open({ type: 'file', id });
 }
 
 async function openFile() {
@@ -3910,6 +3912,12 @@ function cancelPin() {
 
 /** The panel's buttons for the notes; true when `el` was one of them. */
 function pinClick(el) {
+  const old = el.closest('[data-move-notes]')?.dataset.moveNotes;
+  if (old) {
+    FILES.moveNotes(S.desc.id, old, stored, store);
+    renderInspector();
+    return true;
+  }
   const b = el.closest(
     '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
   );
@@ -3961,6 +3969,26 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
+  const records = FILES?.legacyRecords(S.desc.id, stored);
+  if (records?.length) {
+    h += `<div class="pin-label" id="older-notes">${t('Move older notes and ticks to this build')}</div><div role="group" aria-labelledby="older-notes">`;
+    for (const { key, modified, note, tick } of records) {
+      const when = new Date(modified).toLocaleString(lang, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hourCycle: 'h23',
+        minute: '2-digit',
+        second: '2-digit',
+        fractionalSecondDigits: 3,
+        timeZoneName: 'shortOffset',
+      });
+      h += `<button type="button" class="row" data-move-notes="${esc(key)}">
+        <span class="row-main"><span class="row-title">${esc(note || nameOf(tick))}</span><span class="row-sub">${esc(when)}</span></span>${ICON.chevron}</button>`;
+    }
+    h += '</div>';
+  }
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
@@ -7707,7 +7735,10 @@ if (FILES)
             ? t('Downloading… {pct}%', { pct: Math.floor(p * 100) })
             : t('Downloading…'),
       ),
-    opened: showFile,
+    listed: showFile,
+    updated: (id) => {
+      if (S.desc?.id === id) renderInspector();
+    },
     refused: (why) => toast(t("Couldn't open the file"), why, { error: true }),
   });
 pollState();

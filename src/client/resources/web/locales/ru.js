@@ -367,6 +367,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'Большинство мессенджеров и почтовых серверов не примут такой большой файл.',
   Mouse: 'Мышь',
+  'Move older notes and ticks to this build': 'Перенести прежние заметки и отметки в эту постройку',
   Navigate: 'Перейти',
   'Needs your answer': 'Ждёт вашего ответа',
   Nether: 'Незер',
