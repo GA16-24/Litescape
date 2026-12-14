@@ -14,6 +14,7 @@ import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNam
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
+import { pickVoxel } from './picking.js';
 import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
@@ -6035,43 +6036,7 @@ function voxelAt(e) {
 
 /** The first shown block along the ray through screen point (x, y), from -1 to 1. */
 function voxelAtNdc(x, y) {
-  ndc.set(x, y);
-  ray.setFromCamera(ndc, camera);
-  const { origin: o, direction: d } = ray.ray;
-  const [sx, sy, sz] = S.data.size;
-  // Clip the ray to the volume box, then step voxel by voxel.
-  let t0 = camera === ortho ? -Infinity : 0, // Blueprint draws what's behind its camera too
-    t1 = Infinity;
-  const lo = [0, 0, 0],
-    hi = [sx, sy, sz],
-    O = [o.x, o.y, o.z],
-    D = [d.x, d.y, d.z];
-  for (let k = 0; k < 3; k++) {
-    if (Math.abs(D[k]) < 1e-9) {
-      if (O[k] < lo[k] || O[k] > hi[k]) return null;
-      continue;
-    }
-    let a = (lo[k] - O[k]) / D[k],
-      b = (hi[k] - O[k]) / D[k];
-    if (a > b) [a, b] = [b, a];
-    t0 = Math.max(t0, a);
-    t1 = Math.min(t1, b);
-  }
-  if (t0 > t1) return null;
-  const p = [O[0] + D[0] * (t0 + 1e-4), O[1] + D[1] * (t0 + 1e-4), O[2] + D[2] * (t0 + 1e-4)];
-  const v = p.map((x, k) => Math.min(hi[k] - 1, Math.max(0, Math.floor(x))));
-  const step = D.map((x) => (x > 0 ? 1 : -1));
-  const tMax = D.map((x, k) => (Math.abs(x) < 1e-9 ? Infinity : ((x > 0 ? v[k] + 1 : v[k]) - p[k]) / x));
-  const tDelta = D.map((x) => (Math.abs(x) < 1e-9 ? Infinity : Math.abs(1 / x)));
-  for (let n = 0; n < sx + sy + sz + 3; n++) {
-    const i = (v[1] * sz + v[2]) * sx + v[0];
-    if (S.vis[slot(S.data.sec, i)]) return { x: v[0], y: v[1], z: v[2], i };
-    const k = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
-    v[k] += step[k];
-    if (v[k] < 0 || v[k] >= hi[k]) return null;
-    tMax[k] += tDelta[k];
-  }
-  return null;
+  return pickVoxel(ray, camera, ndc.set(x, y), S.data.sec, S.vis);
 }
 
 function pick() {
