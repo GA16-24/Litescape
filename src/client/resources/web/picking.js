@@ -1,0 +1,50 @@
+import { slot } from './sections.js';
+
+export function pickVoxel(raycaster, camera, ndc, sections, visible) {
+  raycaster.setFromCamera(ndc, camera);
+  if (camera.isOrthographicCamera) {
+    raycaster.ray.recast(camera.near);
+    raycaster.far = camera.far - camera.near;
+  } else {
+    raycaster.far = Infinity;
+  }
+  const { origin, direction } = raycaster.ray;
+  const size = sections.size;
+  const [sx, sy, sz] = size;
+  const start = origin.toArray();
+  const delta = direction.toArray();
+  let enter = 0;
+  let exit = raycaster.far;
+  for (let axis = 0; axis < 3; axis++) {
+    if (Math.abs(delta[axis]) < 1e-9) {
+      if (start[axis] < 0 || start[axis] > size[axis]) return null;
+      continue;
+    }
+    const low = -start[axis] / delta[axis];
+    const high = (size[axis] - start[axis]) / delta[axis];
+    enter = Math.max(enter, Math.min(low, high));
+    exit = Math.min(exit, Math.max(low, high));
+  }
+  if (enter > exit || (camera.isOrthographicCamera && enter === exit)) return null;
+  if (!camera.isOrthographicCamera) enter += 1e-4;
+  const cell = start.map((value, axis) => {
+    const entry = value + delta[axis] * enter;
+    const index = delta[axis] < 0 ? Math.ceil(entry) - 1 : Math.floor(entry);
+    return Math.min(size[axis] - 1, Math.max(0, index));
+  });
+  const step = delta.map((value) => (value > 0 ? 1 : -1));
+  const next = delta.map((value, axis) =>
+    Math.abs(value) < 1e-9 ? Infinity : (cell[axis] + Number(value > 0) - start[axis]) / value,
+  );
+  const stride = delta.map((value) => (Math.abs(value) < 1e-9 ? Infinity : Math.abs(1 / value)));
+  for (let count = 0; count < sx + sy + sz + 3; count++) {
+    const index = (cell[1] * sz + cell[2]) * sx + cell[0];
+    if (visible[slot(sections, index)]) return { x: cell[0], y: cell[1], z: cell[2], i: index };
+    const axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2;
+    if (next[axis] >= raycaster.far) return null;
+    cell[axis] += step[axis];
+    if (cell[axis] < 0 || cell[axis] >= size[axis]) return null;
+    next[axis] += stride[axis];
+  }
+  return null;
+}
