@@ -210,6 +210,67 @@ test('deleting just one moved copy in both windows leaves the other copy alone',
   assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle, note] });
 });
 
+test('duplicates split across a move stay on their own side of a distinct note', () => {
+  const middle = { ...note, text: 'Middle' };
+  const last = { ...note, text: 'Last' };
+  for (const local of [0, 2]) {
+    for (const remote of [0, 2]) {
+      const { disk, full, open, events } = browser();
+      const view = open();
+      const other = open();
+      disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note, last] }));
+      full.add(pins);
+      view.move('legacy', 'house');
+      view.changePin('house', pinTarget(view.pins('house'), local), null);
+      full.clear();
+      other.move('legacy', 'house');
+      other.changePin('house', pinTarget(other.pins('house'), remote), null);
+      const expected = [note, middle, note, last].filter((_, i) => i !== local && i !== remote);
+      assert.deepEqual(view.pinsForTransfer('house'), expected);
+      view.setGathered('house', 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { house: expected });
+      assert.deepEqual(events, ['warn', 'clear']);
+    }
+  }
+});
+
+test('editing one copy and deleting the other keeps the edited note in place across a move', () => {
+  const { disk, full, open } = browser();
+  const view = open();
+  const other = open();
+  const middle = { ...note, text: 'Middle' };
+  const last = { ...note, text: 'Last' };
+  const edited = { ...note, text: 'Edited' };
+  disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note, last] }));
+  full.add(pins);
+  view.move('legacy', 'house');
+  view.changePin('house', pinTarget(view.pins('house'), 2), edited);
+  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  full.clear();
+  other.move('legacy', 'house');
+  other.changePin('house', pinTarget(other.pins('house'), 0), null);
+  assert.deepEqual(view.pinsForTransfer('house'), [middle, edited, last]);
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle, edited, last] });
+});
+
+test('an ambiguous deletion across two adjacent copies never consumes the survivor', () => {
+  const { disk, full, open } = browser();
+  const view = open();
+  const other = open();
+  const last = { ...note, text: 'Last' };
+  disk.set(pins, JSON.stringify({ house: [note], legacy: [note, last] }));
+  full.add(pins);
+  view.move('legacy', 'house');
+  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  full.clear();
+  other.move('legacy', 'house');
+  other.changePin('house', pinTarget(other.pins('house'), 0), null);
+  assert.deepEqual(view.pinsForTransfer('house'), [note, last]);
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, last] });
+});
+
 test('duplicate edits keep their occurrence when another window removes an unrelated earlier row', () => {
   const { disk, full, open } = browser();
   const view = open();

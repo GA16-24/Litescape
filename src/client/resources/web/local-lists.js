@@ -75,45 +75,86 @@ function groups(notes) {
   return rows;
 }
 
-function reconcilePins(previous, records, pending) {
-  const replaced = new Set();
-  for (const changes of pending.changes.values()) {
-    for (const { before } of changes) if (before) replaced.add(before.ref);
-  }
-  // If a duplicate disappeared, reuse row references only when every original is being
-  // removed or replaced. Then it doesn't matter which copy survived, even across a move.
-  const allReplaced = (id, rows) => rows.every((index) => replaced.has(previous[id][index]));
-  const sources = new Map();
-  for (const from of pending.moving) {
-    if (records[from]) continue;
-    for (const [key, rows] of groups(list(previous, from))) {
-      sources.set(key, sources.has(key) ? null : { from, rows });
-    }
-  }
-  const additions = new Map();
+// Another window can finish a move and edit its result before our next read.
+// Treat the two old lists as one unless another build gained matching notes.
+function includeCompletedMoves(previous, records, pending) {
+  if (!pending.moving.size) return previous;
+  const gained = new Map();
   for (const [id, notes] of Object.entries(records)) {
     if (!Array.isArray(notes)) continue;
     const prior = groups(list(previous, id));
     for (const [key, rows] of groups(notes)) {
+      if (rows.length > (prior.get(key)?.length ?? 0)) gained.set(key, gained.has(key) ? null : id);
+    }
+  }
+  const combined = { ...previous };
+  for (const [id, changes] of pending.changes) {
+    for (const { from } of changes) {
+      if (!from || records[from] || !previous[from]) continue;
+      const moved = list(previous, from);
+      if ([...groups(moved).keys()].some((key) => gained.has(key) && gained.get(key) !== id)) continue;
+      combined[id] = [...list(combined, id), ...moved];
+    }
+  }
+  return combined;
+}
+
+// When copies disappeared, a survivor is identifiable if matching the remaining
+// notes in order from either end gives the same original row.
+function survivingRows(prior, current) {
+  const candidates = [];
+  for (const [key, rows] of current) {
+    const old = prior.get(key);
+    if (!old || rows.length > old.length) continue;
+    for (const row of rows) candidates[row] = old;
+  }
+  const matches = [];
+  let left = -1;
+  for (const [index, rows] of candidates.entries()) {
+    if (!rows) continue;
+    const row = rows.find((i) => i > left);
+    if (row === undefined) return [];
+    matches[index] = row;
+    left = row;
+  }
+  let right = Infinity;
+  for (let index = candidates.length - 1; index >= 0; index--) {
+    if (!candidates[index]) continue;
+    right = candidates[index].findLast((i) => i < right);
+    if (right !== matches[index]) matches[index] = undefined;
+  }
+  return matches;
+}
+
+function reconcilePins(previous, records, pending) {
+  const combined = includeCompletedMoves(previous, records, pending);
+  const replaced = new Set();
+  for (const changes of pending.changes.values()) {
+    for (const change of changes) if (change.before) replaced.add(change.before.ref);
+  }
+  for (const [id, notes] of Object.entries(records)) {
+    if (!Array.isArray(notes)) continue;
+    const original = list(combined, id);
+    const savedCount = list(previous, id).length;
+    const prior = groups(original);
+    const current = groups(notes);
+    let survivors;
+    for (const [key, rows] of current) {
       const old = prior.get(key) || [];
-      if (sources.get(key) && rows.length > old.length)
-        additions.set(key, additions.has(key) ? null : { id, rows: rows.slice(old.length) });
-      const reuse = old.length <= rows.length || allReplaced(id, old);
+      let matches = old;
+      if (rows.length < old.length) {
+        survivors ??= survivingRows(prior, current);
+        const aligned = rows.map((index) => survivors[index]);
+        const allReplaced = old.every((index) => replaced.has(original[index]));
+        matches = allReplaced && aligned.includes(undefined) ? old : aligned;
+      }
       rows.forEach((index, occurrence) => {
-        if (reuse && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
+        const row = matches[occurrence];
+        // Extra copies could have been added before or after the move.
+        if (row !== undefined && (rows.length <= old.length || row < savedCount)) notes[index] = original[row];
         else localRows.add(notes[index]);
       });
     }
-  }
-  // Another window can finish the same move. Only reuse rows with one possible source and destination.
-  for (const [key, added] of additions) {
-    const source = sources.get(key);
-    if (!added || added.rows.length > source.rows.length) continue;
-    if (added.rows.length < source.rows.length && !allReplaced(source.from, source.rows)) continue;
-    if (!pending.changes.get(added.id)?.some(({ from }) => from === source.from)) continue;
-    added.rows.forEach((index, occurrence) => {
-      records[added.id][index] = previous[source.from][source.rows[occurrence]];
-    });
   }
 }
 
