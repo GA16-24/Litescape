@@ -313,6 +313,26 @@ async function check(name, browserType, executablePath) {
         await p.waitForSelector('#view-list [aria-label="Finished"]');
         await p.keyboard.press('Escape');
         await p.click('[data-cam=""]');
+        // Both clicks run in the same task, before the saved Order view can get its first worker reply.
+        for (const control of ['#act-fit', '#inspector [data-mat]']) {
+          await p.reload();
+          await p.click('#act-views');
+          await p.locator('#view-list [aria-label="Finished"]').evaluate((item, selector) => {
+            const post = Worker.prototype.postMessage;
+            Worker.prototype.postMessage = function (message, ...args) {
+              if (message.type === 'order') {
+                Worker.prototype.postMessage = post;
+                window.orderReady = true;
+              }
+              post.call(this, message, ...args);
+            };
+            item.click();
+            document.querySelector(selector).click();
+          }, control);
+          await p.waitForFunction(() => window.orderReady);
+          if (!(await p.isVisible('[data-mode=all][aria-checked=true]')))
+            problems.push(`a delayed Order recall replaced the newer choice of ${control}`);
+        }
         await p.reload();
         await p.setViewportSize({ width: 1440, height: 900 });
         await p.click('#act-views');

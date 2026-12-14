@@ -666,7 +666,7 @@ worker.onmessage = (e) => {
   syncShaderView();
   if (S.pendingFit) {
     S.pendingFit = false;
-    fit();
+    frameBlocks();
   }
   focusBlock();
   hideOverlayIfLoaded();
@@ -1072,7 +1072,7 @@ function prepare(data, atlas, refit) {
   countMaterials();
   data.blockReport = blockReport(data);
   if (refit) S.pendingFit = true;
-  if (refit && data.nonAir > LOD_BLOCKS) fit(); // so the first chunks are coarse or not from where the camera ends up
+  if (refit && data.nonAir > LOD_BLOCKS) frameBlocks(); // so the first chunks are coarse or not from where the camera ends up
   remesh();
   renderAll();
   renderFarmMarks();
@@ -1197,8 +1197,13 @@ function currentBoxes() {
     : [];
 }
 
-/** Frames the blocks that are currently shown (all of them, a filter's few, or one layer). */
 function fit() {
+  if (S.data) S.data.pendingView = null;
+  frameBlocks();
+}
+
+/** Frames the blocks that are currently shown (all of them, a filter's few, or one layer). */
+function frameBlocks() {
   if (!S.data) return;
   turn = null;
   const [sx, sy, sz] = S.data.size;
@@ -4419,8 +4424,7 @@ async function farmStop() {
 function toggleSpawn() {
   if (!lightFits()) return;
   S.spawn = !S.spawn;
-  renderInspector();
-  remesh();
+  visibilityChanged();
 }
 
 async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin ?? 0) {
@@ -4823,12 +4827,12 @@ function followView(payload) {
 
 function restoreView(view, shared = false) {
   if (!validView(view, S.data)) return;
+  turn = null;
   S.data.pendingView = null;
   if (view.layerMode === 'order' && !steps()) {
     S.data.pendingView = { view, shared };
     return;
   }
-  turn = null;
   const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
   S.pendingFit = S.jump = S.data.walkStage = false;
   S.focus = S.walk = null;
@@ -5122,8 +5126,7 @@ $('inspector').addEventListener('click', (e) => {
   const tm = t.closest('[data-terrain]')?.dataset.terrain;
   if (tm) {
     S.terrain = tm;
-    renderInspector();
-    return remesh();
+    return visibilityChanged();
   }
   const us = t.closest('[data-unshare]');
   if (us) return unshare(us.dataset.unshare, us.dataset.keyOf);
@@ -5353,24 +5356,27 @@ $('inspector').addEventListener('mouseleave', () => {
   needsRender = true;
 });
 
-function toggleGhosts() {
-  S.ghosts = !S.ghosts;
+function visibilityChanged() {
+  if (S.data) S.data.pendingView = null;
   renderInspector();
   remesh();
 }
 
+function toggleGhosts() {
+  S.ghosts = !S.ghosts;
+  visibilityChanged();
+}
+
 function setFilter(f) {
-  if (!S.status || S.filter === f) return;
+  if (!S.status || (S.filter === f && !S.data?.pendingView)) return;
   S.filter = f;
   S.pendingFit = true; // a filter can leave a handful of blocks; frame them
-  renderInspector();
-  remesh();
+  visibilityChanged();
 }
 function isolate(idx) {
   S.iso = S.iso === idx ? -1 : idx;
   S.pendingFit = true;
-  renderInspector();
-  remesh();
+  visibilityChanged();
   if (S.iso >= 0) toast(t('Showing only {name}', { name: S.data.mats[idx].name }), t('Press Esc to show everything'));
 }
 
@@ -7683,8 +7689,7 @@ document.addEventListener('keydown', (e) => {
     if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
-      renderInspector();
-      remesh();
+      visibilityChanged();
     }
     return;
   }
