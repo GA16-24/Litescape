@@ -18,9 +18,10 @@ export async function viewpointKey(scope, { size, origin, inner, palette, sec, e
   return `litweb.views.1.${await fingerprint([scope, size, origin, inner, states, chunks, entities])}`;
 }
 
-function visibility(state) {
+function visibility(state, stages = state.stages) {
   const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = state;
-  return { layerMode, layerY, step: layerMode === 'order' ? step : 0, filter, ghosts, terrain, spawn, iso };
+  const order = layerMode === 'order';
+  return { layerMode, layerY, step: order ? step : 0, stages: order ? stages : 0, filter, ghosts, terrain, spawn, iso };
 }
 
 export function snapshot(camera, target, halfHeight, state) {
@@ -31,7 +32,7 @@ export function snapshot(camera, target, halfHeight, state) {
     zoom: camera.zoom,
     halfHeight,
     far: camera.far,
-    ...visibility(state),
+    ...visibility(state, state.data?.build?.values.length),
   };
 }
 
@@ -74,7 +75,11 @@ export function validView(view, data) {
     Number.isInteger(view.layerY) &&
     inRange(view.layerY, 0, data.size[1] - 1) &&
     Number.isInteger(view.step) &&
-    inRange(view.step, 0, data.build?.values.length ?? data.nonAir) &&
+    Number.isInteger(view.stages) &&
+    inRange(view.step, 0, view.stages) &&
+    (view.layerMode === 'order'
+      ? view.stages <= data.nonAir && (!data.build || view.stages === data.build.values.length)
+      : view.stages === 0) &&
     ['all', 'remaining', 'problems'].includes(view.filter) &&
     typeof view.ghosts === 'boolean' &&
     ['on', 'off', 'faded'].includes(view.terrain) &&
@@ -102,6 +107,7 @@ export function shareable(share, location) {
     (share.mine || share.answer === 'accepted') &&
     /^[a-f0-9-]{36}$/i.test(share.id) &&
     Number.isSafeInteger(share.updated) &&
+    Number.isSafeInteger(share.captured ?? 0) &&
     ['localhost', '127.0.0.1'].includes(location.hostname)
   );
 }
@@ -110,15 +116,20 @@ export function viewpointLink(share, location, view, data) {
   if (!shareable(share, location) || !validView(view, data)) return null;
   const { eye, target, zoom, halfHeight, far, blueprint } = view;
   const pose = { eye, target, zoom, halfHeight, far, blueprint, ...visibility(view) };
-  const payload = encodeURIComponent(JSON.stringify([share.updated, data.size, pose]));
+  const payload = encodeURIComponent(JSON.stringify([share.updated, share.captured ?? 0, data.size, pose]));
   return `${location.origin}/?server=#/shared/${share.id}/view1/${payload}`;
 }
 
 export function linkedView(payload, share, data) {
   if (!payload || payload.length > 2048) return null;
   try {
-    const [updated, size, view] = JSON.parse(decodeURIComponent(payload));
-    if (updated === share.updated && JSON.stringify(size) === JSON.stringify(data.size) && validView(view, data))
+    const [updated, captured, size, view] = JSON.parse(decodeURIComponent(payload));
+    if (
+      updated === share.updated &&
+      captured === (share.captured ?? 0) &&
+      JSON.stringify(size) === JSON.stringify(data.size) &&
+      validView(view, data)
+    )
       return view;
   } catch {}
   return null;

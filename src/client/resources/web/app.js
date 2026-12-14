@@ -30,7 +30,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
 import { viewMenu } from './view-menu.js';
-import { linkedView, restoreCamera, shareable, snapshot, stopGlide, viewpointKey } from './viewpoints.js';
+import { linkedView, restoreCamera, shareable, snapshot, stopGlide, validView, viewpointKey } from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
 holdImeKeys(window);
@@ -593,8 +593,9 @@ function dropChunk(c) {
 worker.onmessage = (e) => {
   const m = e.data;
   if (m.gen !== meshGen || !S.data) return;
+  const superseded = m.seq !== meshSeq || (S.loadingKey && S.loadingKey !== S.data.loadToken);
   if (m.failed) {
-    if (m.seq !== meshSeq) return; // a newer request may fit; the mesher draws every chunk again for it
+    if (superseded) return; // a newer request may fit; the mesher draws every chunk again for it
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -661,7 +662,7 @@ worker.onmessage = (e) => {
   // Chunks the view no longer has, after a reload or a swap made it smaller.
   if (m.done) for (const k of [...chunkMeshes.keys()]) if (!meshed.has(k)) dropChunk(k);
   needsRender = true;
-  if (m.seq !== meshSeq) return;
+  if (superseded) return;
   syncShaderView();
   if (S.pendingFit) {
     S.pendingFit = false;
@@ -802,6 +803,11 @@ orderWorker.onmessage = (e) => {
   worker.postMessage({ type: 'order', rank: e.data.rank }, [e.data.rank.buffer]);
   S.step = S.jump ? firstToDo() : Math.min(S.step, d.build.values.length);
   S.jump = false;
+  const pending = d.pendingView;
+  d.pendingView = null;
+  if (pending && !take && d.scope === S.sig && (!S.loadingKey || d.loadToken === S.loadingKey)) {
+    if ((!pending.shared || publicShare(S.desc.id)) && validView(pending.view, d)) return restoreView(pending.view);
+  }
   if (S.layerMode !== 'order') return;
   if (d.walkStage) walkStage();
   renderLayers();
@@ -900,8 +906,8 @@ async function open(desc, { force = false, replace = false } = {}) {
   renderNav();
   renderTop();
   clearChanges(); // a reload may bring another version
-  S.loadingKey = `${key}:${Date.now()}`;
-  const token = S.loadingKey;
+  const token = Symbol(key);
+  S.loadingKey = token;
   const big = S.data && !changedView;
   showOverlay(loadingHtml(desc), big);
   try {
@@ -911,7 +917,8 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     delete data.sections;
-    S.raw = { key, scope, data: { ...data } }; // as downloaded, for swaps to start from again
+    data.scope = scope;
+    S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
@@ -962,6 +969,7 @@ async function show(desc, data, token, changedView) {
   const atlas = await buildAtlas(data.tex);
   if (S.loadingKey !== token) return;
   setLoadingText(t('Building mesh…'));
+  data.loadToken = token;
   prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
   if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
 }
@@ -1244,6 +1252,7 @@ function focusBlock() {
   S.focus = null;
   const { origin, size } = S.data;
   if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
+  S.data.pendingView = null;
   turn = null;
   const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
@@ -1544,8 +1553,8 @@ async function reswap(failed = t("Couldn't replace the block")) {
   const raw = S.raw,
     desc = S.desc;
   if (!raw || raw.key !== keyOf(desc)) return true;
-  S.loadingKey = `${raw.key}:${Date.now()}`;
-  const token = S.loadingKey;
+  const token = Symbol(raw.key);
+  S.loadingKey = token;
   S.iso = -1;
   // A big build takes seconds to count and draw again: say so over it, painted before the work starts.
   if (S.data?.nonAir > 1e6) {
@@ -1965,7 +1974,7 @@ async function pollState() {
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
       a.litematica = false;
       for (const sh of a.shared || []) sh.manage = false;
-      if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
+      if (!S.loadingKey && $('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
     S.api = a;
     document.documentElement.classList.toggle('no-shaders', noShaders());
@@ -2145,7 +2154,6 @@ function hideOverlayIfLoaded() {
   S.loadingKey = null;
   $('overlay').hidden = true;
   $('layers').hidden = $('nav-cube').hidden = false;
-  views.update(true);
   renderLayers();
 }
 function setLoadingText(t) {
@@ -4673,6 +4681,7 @@ function renderLayers() {
   const data = S.data;
   if (!data) return;
   $('layers').hidden = $('overlay').hidden === false;
+  views.update($('overlay').hidden);
   const top = data.size[1] - 1;
   for (const b of $('layer-mode').children) b.setAttribute('aria-checked', String(b.dataset.mode === S.layerMode));
   const sl = $('layer-slider');
@@ -4792,8 +4801,11 @@ function publicShare(id) {
 const views = viewMenu({
   icons: ICON,
   toast,
-  current: () => (S.data && !S.loadingKey && !take && S.raw.scope === S.sig ? S.data : null),
-  keyFor: (data) => (data.viewKey ??= viewpointKey(S.raw.scope, data)),
+  current() {
+    if (!S.data || S.loadingKey || take || S.data.scope !== S.sig) return null;
+    return S.layerMode === 'order' && !S.data.build ? null : S.data;
+  },
+  keyFor: (data) => (data.viewKey ??= viewpointKey(data.scope, data)),
   capture: () => snapshot(camera, controls.target, orthoH, S),
   recall: restoreView,
   share: () => S.desc?.type === 'shared' && !S.data?.swapped && publicShare(S.desc.id),
@@ -4801,12 +4813,18 @@ const views = viewMenu({
 
 function followView(payload) {
   const shared = publicShare(S.desc.id);
-  if (!shared || take || S.data.swapped || S.raw.scope !== viewScope(S.desc)) return;
+  if (!shared || take || S.data.swapped || S.data.scope !== viewScope(S.desc)) return;
   const view = linkedView(payload, shared, S.data);
-  if (view) restoreView(view);
+  if (view) restoreView(view, true);
 }
 
-function restoreView(view) {
+function restoreView(view, shared = false) {
+  if (!validView(view, S.data)) return;
+  S.data.pendingView = null;
+  if (view.layerMode === 'order' && !steps()) {
+    S.data.pendingView = { view, shared };
+    return;
+  }
   turn = null;
   const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
   S.pendingFit = S.jump = S.data.walkStage = false;
@@ -4826,6 +4844,7 @@ function restoreView(view) {
 
 function setLayer(mode, y) {
   if (!S.data) return;
+  S.data.pendingView = null;
   const top = S.data.size[1] - 1;
   if (mode === 'order' && S.layerMode !== 'order') {
     if (steps()) S.step = firstToDo();
@@ -4847,6 +4866,7 @@ function setStep(n) {
 
 /** Blueprint (an orthographic camera) framed from `preset`'s side, or for null the perspective camera at its angle and size. */
 function setBlueprint(preset, keep = true) {
+  if (S.data) S.data.pendingView = null;
   turn = null;
   const was = camera;
   const off = camera.position.clone().sub(controls.target);
@@ -4890,10 +4910,12 @@ $('cam-preset').addEventListener('click', (e) => {
 });
 
 controls.addEventListener('start', () => {
+  if (S.data) S.data.pendingView = null;
   turn = null;
 });
 /** Turns the camera round the target to look from `dir`. Blueprint then switches to `preset`'s side, if one is given. */
 function lookFrom(dir, preset) {
+  if (S.data) S.data.pendingView = null;
   const done = () => preset && camera === ortho && setBlueprint(preset);
   const pos = camera.position.clone(),
     at = controls.target.clone();

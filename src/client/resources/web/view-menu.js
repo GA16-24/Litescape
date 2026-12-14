@@ -48,7 +48,11 @@ export function viewMenu({ icons, current, keyFor, capture, recall, share, toast
 
     function persist(next) {
       try {
-        if (current() !== data || localStorage.getItem(key) !== original) return close();
+        if (current() !== data) return close();
+        if (localStorage.getItem(key) !== original) {
+          close();
+          return failure();
+        }
         if (next.length) localStorage.setItem(key, JSON.stringify(next));
         else localStorage.removeItem(key);
         rename(null);
@@ -112,7 +116,7 @@ export function viewMenu({ icons, current, keyFor, capture, recall, share, toast
         all: t('All'),
         single: `${t('Layer')} ${height}`,
         below: `${t('Up to')} ${height}`,
-        order: `${t('Stage')} ${view.step + 1}`,
+        order: view.step === view.stages ? t('Every block is placed') : `${t('Stage')} ${view.step + 1}`,
       }[view.layerMode];
       label.lastElementChild.textContent = `${t(view.blueprint ? 'Blueprint' : 'Perspective')} · ${layer}`;
       go.append(label);

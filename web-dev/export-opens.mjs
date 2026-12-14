@@ -290,6 +290,12 @@ async function check(name, browserType, executablePath) {
         if (densityProblem) problems.push(densityProblem);
         await p.click('[data-cam=on]');
         await p.click('[data-mode=single]');
+        const slide = (value) =>
+          p.locator('#layer-slider').evaluate((slider, position) => {
+            slider.value = position ?? slider.max;
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          }, value);
+        await slide('1');
         await p.click('#act-views');
         await p.fill('#view-name', 'Floor plan');
         await p.click('#view-save');
@@ -299,6 +305,13 @@ async function check(name, browserType, executablePath) {
         await p.waitForSelector('#view-list [aria-label="Top floor"]');
         if (await p.isVisible('#view-list [title^=Copy]')) problems.push('a local file offers a share link');
         await p.keyboard.press('Escape');
+        await p.click('[data-mode=order]');
+        await slide(null);
+        await p.click('#act-views');
+        await p.fill('#view-name', 'Finished');
+        await p.click('#view-save');
+        await p.waitForSelector('#view-list [aria-label="Finished"]');
+        await p.keyboard.press('Escape');
         await p.click('[data-cam=""]');
         await p.reload();
         await p.setViewportSize({ width: 1440, height: 900 });
@@ -306,12 +319,47 @@ async function check(name, browserType, executablePath) {
         await p.click('#view-list [aria-label="Top floor"]');
         if (
           !(await p.isVisible('[data-cam=on][aria-checked=true]')) ||
-          !(await p.isVisible('[data-mode=single][aria-checked=true]'))
+          !(await p.isVisible('[data-mode=single][aria-checked=true]')) ||
+          (await p.inputValue('#layer-slider')) !== '1'
         )
           problems.push('the saved view lost its projection or layer after a reload');
         await p.click('#act-views');
         await p.click('#view-list [aria-label="Remove Top floor"]');
+        if (!(await p.textContent('#view-list')).includes('Every block is placed'))
+          problems.push('the finished view shows a nonexistent stage');
+        await p.click('#view-list [aria-label="Finished"]');
+        await p.getByText('Every block is placed', { exact: true }).waitFor();
+        await p.click('#act-views');
+        await p.click('#view-list [aria-label="Remove Finished"]');
         if (await p.isVisible('#view-list button')) problems.push('the removed view remains in the list');
+        await p.fill('#view-name', 'Before refresh');
+        await p.click('#view-save');
+        await p.waitForSelector('#view-list [aria-label="Before refresh"]');
+        await p.keyboard.press('Escape');
+        // Deliver the last mesh reply just after a same-ID refresh starts, before the new textures are ready.
+        await p.evaluate(() => {
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function (message, ...args) {
+            if (message.type === 'mesh') {
+              Worker.prototype.postMessage = post;
+              const receive = this.onmessage;
+              this.onmessage = (event) => {
+                if (event.data.seq === message.seq && event.data.done) {
+                  this.onmessage = receive;
+                  window.litescapeExport.view.origin[1]++;
+                  document.getElementById('act-refresh').click();
+                }
+                receive(event);
+              };
+            }
+            post.call(this, message, ...args);
+          };
+        });
+        await p.click('[data-mode=single]');
+        await p.waitForFunction(() => document.getElementById('layer-value').textContent === 'y 2');
+        await p.click('#act-views');
+        await p.waitForSelector('#view-save:enabled');
+        if (await p.isVisible('#view-list button')) problems.push('the new revision shows the old build’s views');
       }
       await ctx.close();
     }

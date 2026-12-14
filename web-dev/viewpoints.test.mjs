@@ -117,10 +117,19 @@ test('malformed records do not poison other views or reach the camera', () => {
     const raw = JSON.stringify([{ name: '', view }, { ...item, view: bad }, item]);
     assert.deepEqual(savedViews(raw, build), [item]);
   }
-  const ordered = snapshot(camera, pivot, 1, { ...state, layerMode: 'order' });
+});
+
+test('Order cannot save before the worker resolves and checks the actual stage count on recall', () => {
+  const loading = { ...state, data: { ...build, nonAir: 100 }, layerMode: 'order', step: 42 };
+  assert.equal(validView(snapshot(camera, pivot, 1, loading), loading.data), false);
+  const resolved = { ...loading.data, build: { values: [0] } };
+  assert.equal(validView(snapshot(camera, pivot, 1, { ...loading, data: resolved }), resolved), false);
+  const ordered = snapshot(camera, pivot, 1, { ...loading, step: 1, data: resolved });
   assert.equal(ordered.step, 1);
-  assert.equal(validView(ordered, build), true);
-  assert.equal(validView(ordered, { ...build, build: { values: [] } }), false);
+  assert.equal(ordered.stages, 1);
+  assert.equal(validView(ordered, loading.data), true);
+  assert.equal(validView(ordered, resolved), true);
+  assert.equal(validView({ ...ordered, step: 42, stages: 42 }, resolved), false);
 });
 
 test('only a public accepted live share gets an unnamed, revision-bound fragment', () => {
@@ -132,6 +141,11 @@ test('only a public accepted live share gets an unnamed, revision-bound fragment
   const payload = link.split('/view1/')[1];
   assert.deepEqual(linkedView(payload, share, build), view);
   assert.equal(linkedView(payload, { ...share, updated: 43 }, build), null);
+  assert.equal(linkedView(payload, { ...share, captured: 101 }, build), null);
+  const captured = { ...share, captured: 100 };
+  const terrain = viewpointLink(captured, url, view, build).split('/view1/')[1];
+  assert.deepEqual(linkedView(terrain, captured, build), view);
+  assert.equal(linkedView(terrain, { ...captured, captured: 101 }, build), null);
   assert.equal(linkedView(payload, share, { ...build, size: [8, 9, 10] }), null);
   for (const bad of ['%ZZ', '0', '[]', '1'.repeat(3000)]) assert.equal(linkedView(bad, share, build), null);
   for (const change of [
