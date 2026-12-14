@@ -3,6 +3,7 @@ const TICKS = 'litweb.gathered';
 export const MAX_PINS = 50;
 
 const sourcePin = Symbol();
+const savedRows = new WeakMap();
 
 export function shiftPins(notes, offset) {
   return notes.map((pin) => ({
@@ -12,14 +13,18 @@ export function shiftPins(notes, offset) {
   }));
 }
 
-function list(records, id, moves) {
-  if (moves.has(id)) return [];
-  const items = (key) => (Array.isArray(records[key]) ? records[key] : []);
-  const result = [...items(id)];
-  for (const [from, to] of moves) {
-    if (to === id) result.push(...items(from));
-  }
-  return result;
+function list(records, id) {
+  return Array.isArray(records[id]) ? records[id] : [];
+}
+
+function queue(pending, id) {
+  if (!pending.changes.has(id)) pending.changes.set(id, []);
+  return pending.changes.get(id);
+}
+
+function queueMove(pending, from, to) {
+  pending.moving.add(from);
+  queue(pending, to).push({ from });
 }
 
 function matchingRows(notes, original) {
@@ -30,33 +35,40 @@ function matchingRows(notes, original) {
   return rows;
 }
 
+function position(notes, index) {
+  const rows = matchingRows(notes, notes[index]);
+  return { occurrence: rows.indexOf(index), count: rows.length };
+}
+
 export function pinTarget(notes, index) {
   const pin = notes[index];
-  if (!pin) return null;
-  const rows = matchingRows(notes, pin);
-  return {
-    at: pin.at,
-    text: pin.text,
-    ref: pin[sourcePin] ?? pin,
-    occurrence: rows.indexOf(index),
-    count: rows.length,
-  };
+  return pin ? { at: pin.at, text: pin.text, ref: pin[sourcePin] ?? pin, ...position(notes, index) } : null;
 }
 
 export function pinIndex(notes, original) {
   const pending = notes.findIndex((pin) => (pin[sourcePin] ?? pin) === original.ref);
   if (pending >= 0) return pending;
   const rows = matchingRows(notes, original);
-  if (rows.length < original.count) return -1;
-  return rows[original.occurrence ?? 0] ?? -1;
+  const { count, occurrence } = savedRows.get(original.ref) ?? original;
+  if (rows.length < count) return -1;
+  return rows[occurrence ?? 0] ?? -1;
 }
 
-function withPins(records, id, { changes, moves }) {
-  const notes = list(records, id, moves).filter(
+function storedPins(records, id) {
+  return list(records, id).filter(
     (pin) =>
       typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger),
   );
-  for (const { before, after } of changes.get(id) || []) {
+}
+
+function withPins(records, id, { changes, moving }) {
+  if (moving.has(id)) return [];
+  const notes = storedPins(records, id);
+  for (const { before, after, from } of changes.get(id) || []) {
+    if (from) {
+      notes.push(...storedPins(records, from));
+      continue;
+    }
     const index = before ? pinIndex(notes, before) : -1;
     if (index >= 0) notes.splice(index, 1, ...(after ? [after] : []));
     else if (after) notes.push(after);
@@ -64,19 +76,29 @@ function withPins(records, id, { changes, moves }) {
   return notes;
 }
 
-function withTicks(records, id, { changes, moves }) {
-  const result = new Set(list(records, id, moves).filter((item) => typeof item === 'string'));
-  for (const [item, on] of changes.get(id) || []) {
-    if (on) result.add(item);
-    else result.delete(item);
+function withTicks(records, id, { changes, moving }) {
+  const result = new Set();
+  if (moving.has(id)) return result;
+  const add = (key) => {
+    for (const item of list(records, key)) if (typeof item === 'string') result.add(item);
+  };
+  add(id);
+  for (const { from, items } of changes.get(id) || []) {
+    if (from) {
+      add(from);
+      continue;
+    }
+    for (const [item, on] of items) {
+      if (on) result.add(item);
+      else result.delete(item);
+    }
   }
   return result;
 }
 
 export function localLists(warn, storage = () => localStorage) {
-  const pins = { changes: new Map(), moves: new Map() };
-  const ticks = { changes: new Map(), moves: new Map() };
-  const unsaved = ({ changes, moves }) => changes.size || moves.size;
+  const pins = { changes: new Map(), moving: new Set() };
+  const ticks = { changes: new Map(), moving: new Set() };
   const last = {};
   let warning;
 
@@ -99,30 +121,41 @@ export function localLists(warn, storage = () => localStorage) {
   }
 
   function flush(key, pending, apply) {
-    if (!unsaved(pending)) return;
+    if (!pending.changes.size) return;
     try {
       const records = { ...read(key) };
-      const saved = new Set();
-      for (const id of new Set([...pending.changes.keys(), ...pending.moves.values()])) {
+      const saved = [];
+      const moved = [];
+      for (const [id, changes] of pending.changes) {
         const items = [...apply(records, id, pending)];
         if (key === PINS && items.length > MAX_PINS) continue;
         if (items.length) records[id] = items;
         else delete records[id];
-        saved.add(id);
+        saved.push(id);
+        for (const { from } of changes) if (from) moved.push(from);
       }
-      if (!saved.size) return;
-      for (const [from, to] of pending.moves) if (saved.has(to)) delete records[from];
+      if (!saved.length) return;
+      for (const from of moved) delete records[from];
       storage().setItem(key, JSON.stringify(records));
       last[key] = records;
-      for (const id of saved) pending.changes.delete(id);
-      for (const [from, to] of pending.moves) if (saved.has(to)) pending.moves.delete(from);
+      for (const id of saved) {
+        if (key === PINS) {
+          const notes = list(records, id);
+          for (const { after } of pending.changes.get(id)) {
+            const index = notes.indexOf(after);
+            if (index >= 0) savedRows.set(after, position(notes, index));
+          }
+        }
+        pending.changes.delete(id);
+      }
+      for (const from of moved) pending.moving.delete(from);
     } catch {}
   }
 
   function save() {
     flush(PINS, pins, withPins);
     flush(TICKS, ticks, withTicks);
-    if (unsaved(pins) || unsaved(ticks)) warning ??= warn();
+    if (pins.changes.size || ticks.changes.size) warning ??= warn();
     else {
       warning?.remove();
       warning = null;
@@ -140,19 +173,19 @@ export function localLists(warn, storage = () => localStorage) {
       }
     },
     changePin(id, before, after) {
-      if (!pins.changes.has(id)) pins.changes.set(id, []);
-      pins.changes.get(id).push({ before, after });
+      queue(pins, id).push({ before, after });
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
     setGathered(id, item, on) {
-      if (!ticks.changes.has(id)) ticks.changes.set(id, new Map());
-      ticks.changes.get(id).set(item, on);
+      const changes = queue(ticks, id);
+      if (!changes.at(-1)?.items) changes.push({ items: new Map() });
+      changes.at(-1).items.set(item, on);
       save();
     },
     move(from, to) {
-      if (withPins(latest(PINS), from, pins).length) pins.moves.set(from, to);
-      if (withTicks(latest(TICKS), from, ticks).size) ticks.moves.set(from, to);
+      if (withPins(latest(PINS), from, pins).length) queueMove(pins, from, to);
+      if (withTicks(latest(TICKS), from, ticks).size) queueMove(ticks, from, to);
       save();
     },
   };

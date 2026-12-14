@@ -228,6 +228,53 @@ test('a shifted pending row keeps its identity when another window saves an iden
   assert.deepEqual(other.pins('house'), [note, neighbor]);
 });
 
+test('a draft on a pending duplicate keeps its position after a tick flushes the notes', () => {
+  const { full, open } = browser();
+  const view = open();
+  const other = open();
+  const neighbor = { ...note, text: 'Other' };
+  const edited = { ...note, text: 'Edited' };
+  const display = () => shiftPins(view.pins('house'), [3, 4, 5]);
+  full.add(pins);
+  view.changePin('house', null, { ...note });
+  const draft = pinTarget(display(), 0);
+  full.clear();
+  other.changePin('house', null, { ...note });
+  other.changePin('house', null, neighbor);
+  assert.equal(pinIndex(display(), draft), 2);
+  view.setGathered('house', 'stone', true);
+  const index = pinIndex(display(), draft);
+  assert.equal(index, 2);
+  view.changePin('house', pinTarget(view.pins('house'), index), edited);
+  assert.deepEqual(other.pins('house'), [note, neighbor, edited]);
+  assert.equal(pinIndex(display(), draft), -1);
+});
+
+test('moving older notes and ticks respects edits before and after the move, even during quota failures', () => {
+  for (const blocked of [false, true]) {
+    const { disk, full, open } = browser();
+    const view = open();
+    const local = { ...note, text: 'Before move' };
+    disk.set(pins, JSON.stringify({ legacy: [note] }));
+    disk.set(ticks, JSON.stringify({ legacy: ['oak', 'glass'] }));
+    if (blocked) {
+      full.add(pins);
+      full.add(ticks);
+    }
+    view.setGathered('house', 'oak', true);
+    view.setGathered('house', 'oak', false);
+    view.changePin('house', null, local);
+    view.move('legacy', 'house');
+    assert.deepEqual(view.pins('house'), [local, note]);
+    assert.deepEqual([...view.gathered('house')], ['oak', 'glass']);
+    view.setGathered('house', 'glass', false);
+    full.clear();
+    view.setGathered('house', 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['oak', 'stone'] });
+    assert.deepEqual(JSON.parse(disk.get(pins)), { house: [local, note] });
+  }
+});
+
 test('moving older records retries only failed writes and preserves later edits in both windows', () => {
   const { disk, full, events, storage, open } = browser();
   const view = open();
