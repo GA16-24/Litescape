@@ -3852,11 +3852,13 @@ function placePins() {
 }
 
 /** Turns the camera to the displayed note's block and marks its current row. */
-function goPin(p) {
+function goPin(original) {
   const d = S.data;
   if (!d) return;
-  const k = pinIndex(pinSource().list, p);
+  const { list } = pinSource();
+  const k = pinIndex(list, original);
   if (k < 0) return renderInspector();
+  const p = list[k];
   const [c] = pinBox(d);
   S.pinOpen = k;
   S.pendingFit = false;
@@ -3874,7 +3876,9 @@ function pinBlock(hit) {
   if (!at || at.some((v, a) => v < 0 || v >= size[a])) return; // the surroundings aren't part of the build
   S.pinPick = false;
   canvas.style.cursor = '';
-  S.pinDraft = { at, text: '', k: -1 };
+  // A selection can move while the note form is open. Keep local drafts in storage coordinates.
+  const pos = S.desc.type === 'selection' ? at.map((v, a) => v + c[a] + d.origin[a]) : at;
+  S.pinDraft = { at: pos, text: '', k: -1 };
   renderInspector();
   // Not before the click this tap ends with, which would press whatever the panel shows under the finger
   const write = () => {
@@ -3909,7 +3913,7 @@ async function savePin({ sh, off, list, local }, index, after) {
       renderInspector();
     }
   } else {
-    lists.changePin(keyOf(S.desc), pinTarget(local, index), after && toSource(after));
+    lists.changePin(keyOf(S.desc), pinTarget(local, index), after);
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
   S.pinDraft = null;
@@ -3965,7 +3969,7 @@ function pinClick(el) {
     if ('pinGo' in b.dataset) goPin(original);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { at: original.at, text: original.text, k, was: original.text, original };
+    S.pinDraft = { at: source.local?.[k].at ?? original.at, text: original.text, k, was: original.text, original };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {

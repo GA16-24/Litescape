@@ -130,6 +130,26 @@ function withPins(records, id, { changes, moving }) {
   return notes;
 }
 
+function reconcileTicks(previous, records, pending) {
+  for (const [id, changes] of pending.changes) {
+    for (const move of changes) {
+      if (!move.from || records[move.from] || !previous[move.from]) continue;
+      const moved = new Set(list(previous, move.from));
+      const gained = (key) => {
+        const prior = new Set(list(previous, key));
+        return list(records, key).some((item) => moved.has(item) && !prior.has(item));
+      };
+      if (!gained(id) && Object.keys(records).some(gained)) continue;
+      // Another window already merged the ticks. Earlier unticks must not undo that move.
+      for (const change of changes) {
+        if (change === move) break;
+        if (!change.items) continue;
+        for (const item of moved) if (change.items.get(item) === false) change.items.delete(item);
+      }
+    }
+  }
+}
+
 function withTicks(records, id, { changes, moving }) {
   const result = new Set();
   if (moving.has(id)) return result;
@@ -171,6 +191,7 @@ export function localLists(warn, storage = () => localStorage) {
     if (raw !== snapshots[key]) {
       const records = parse(raw);
       if (key === PINS) reconcilePins(last[key], records, pins);
+      else if (ticks.moving.size) reconcileTicks(last[key], records, ticks);
       last[key] = records;
       snapshots[key] = raw;
     }
@@ -231,8 +252,8 @@ export function localLists(warn, storage = () => localStorage) {
       }
     },
     changePin(id, before, after) {
-      if (!before || !after || !samePin(before, after)) {
-        const next = after && { at: after.at, text: after.text };
+      if (!before || !after || before.text !== after.text) {
+        const next = after && { at: before?.at ?? after.at, text: after.text };
         if (next) localRows.add(next);
         queue(pins, id).push({ before, after: next });
       }

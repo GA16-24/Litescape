@@ -225,6 +225,25 @@ test('blocked transfers exclude both saved duplicates and a pending duplicate de
   assert.deepEqual(open().pins('house'), []);
 });
 
+test('editing a selection note after the selection moves keeps the original world position', () => {
+  const { full, open } = browser();
+  const view = open();
+  const saved = { at: [105, 2, 3], text: 'Before' };
+  view.changePin('selection:', null, saved);
+  const draft = pinTarget(shiftPins(view.pins('selection:'), [-100, 0, 0]), 0);
+  full.add(pins);
+  for (const text of ['Before', 'After']) {
+    const notes = view.pins('selection:');
+    const index = pinIndex(shiftPins(notes, [-102, 0, 0]), draft);
+    assert.equal(index, 0);
+    view.changePin('selection:', pinTarget(notes, index), { at: [draft.at[0] + 102, 2, 3], text });
+    assert.deepEqual(view.pinsForTransfer('selection:'), [{ ...saved, text }]);
+  }
+  full.clear();
+  view.setGathered('selection:', 'stone', true);
+  assert.deepEqual(open().pins('selection:'), [{ ...saved, text: 'After' }]);
+});
+
 test('a shifted pending row keeps its identity when another window saves an identical note first', () => {
   const { full, storage, open } = browser();
   const view = open();
@@ -396,6 +415,27 @@ test('moving older notes and ticks respects edits before and after the move, eve
     view.setGathered('house', 'stone', true);
     assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['oak', 'stone'] });
     assert.deepEqual(JSON.parse(disk.get(pins)), { house: [local, note] });
+  }
+});
+
+test('ticks keep their edit order when another window completes a pending move', () => {
+  for (const destination of ['house', 'farm']) {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    disk.set(ticks, JSON.stringify({ house: ['oak'], legacy: ['oak', 'ash'] }));
+    full.add(ticks);
+    view.setGathered('house', 'oak', false);
+    view.move('legacy', 'house');
+    assert.deepEqual(view.gathered('house'), new Set(['oak', 'ash']));
+    full.clear();
+    other.move('legacy', destination);
+    const expected = destination === 'house' ? ['oak', 'ash'] : [];
+    assert.deepEqual(view.gathered('house'), new Set(expected));
+    view.setGathered('house', 'ash', false);
+    assert.deepEqual([...other.gathered('house')], expected.slice(0, 1));
+    if (destination === 'farm') assert.deepEqual([...other.gathered('farm')], ['oak', 'ash']);
+    assert.deepEqual(events, ['warn', 'clear']);
   }
 });
 
