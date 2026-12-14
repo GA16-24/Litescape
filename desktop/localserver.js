@@ -84,6 +84,60 @@ export async function findJava(dirs, need) {
   return best;
 }
 
+function hasLauncherMain(data) {
+  if (data.readUInt32BE(0) !== 0xcafebabe) return false;
+  let pos = 8;
+  const nextShort = () => {
+    const value = data.readUInt16BE(pos);
+    pos += 2;
+    return value;
+  };
+  const constantWidths = [0, 0, 0, 4, 4, 8, 8, 2, 2, 4, 4, 4, 4, 0, 0, 3, 2, 4, 2, 2, 2];
+  const pool = [];
+  const count = nextShort();
+  for (let index = 1; index < count; index++) {
+    const tag = data[pos++];
+    if (tag === 1) {
+      const length = nextShort();
+      pool[index] = data.toString('utf8', pos, pos + length);
+      pos += length;
+    } else {
+      if (!constantWidths[tag]) return false;
+      if (tag === 7) pool[index] = data.readUInt16BE(pos);
+      if (tag === 5 || tag === 6) index++;
+      pos += constantWidths[tag];
+    }
+  }
+  pos += 2;
+  if (pool[pool[nextShort()]] !== 'net/fabricmc/installer/ServerLauncher') return false;
+  pos += 2;
+  const interfaces = nextShort();
+  pos += interfaces * 2;
+  const attributes = () => {
+    let code = false;
+    for (let left = nextShort(); left > 0; left--) {
+      const name = pool[nextShort()];
+      const length = data.readUInt32BE(pos);
+      if (name === 'Code' && length > 12) code = true;
+      pos += 4 + length;
+    }
+    return code;
+  };
+  let found = false;
+  for (const kind of ['field', 'method']) {
+    for (let left = nextShort(); left > 0; left--) {
+      const flags = nextShort();
+      const name = pool[nextShort()];
+      const type = pool[nextShort()];
+      const code = attributes();
+      if (kind === 'method' && (flags & 9) === 9 && name === 'main' && type === '([Ljava/lang/String;)V' && code)
+        found = true;
+    }
+  }
+  attributes();
+  return found && pos === data.length;
+}
+
 function validLauncher(file, mc) {
   try {
     if (!fs.statSync(file).isFile()) return false;
@@ -106,16 +160,24 @@ function validLauncher(file, mc) {
       mainClass[0] === 'Main-Class: net.fabricmc.installer.ServerLauncher' &&
       properties.get('game-version') === mc &&
       /^[\w.+-]+$/.test(properties.get('fabric-loader-version') ?? '') &&
-      main.length > 10 &&
-      main.readUInt32BE(0) === 0xcafebabe &&
-      main.readUInt16BE(8) > 1
+      hasLauncherMain(main)
     );
   } catch {
     return false;
   }
 }
 
-async function replaceLauncher(dir, jar, mc, data, mod) {
+async function downloadLauncher(mc) {
+  const stable = (list) => (list.find((v) => v.stable) ?? list[0])?.version;
+  const loader = stable((await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).map((l) => l.loader));
+  const installer = stable(await get('https://meta.fabricmc.net/v2/versions/installer'));
+  if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
+  if (![loader, installer].every((v) => /^[\w.+-]+$/.test(v))) throw new Error('Fabric meta sent an odd version');
+  const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/${installer}/server/jar`;
+  return Buffer.from(await get(url, 'arrayBuffer'));
+}
+
+async function installServerFiles(dir, jar, mc, mod) {
   const stage = fs.mkdtempSync(path.join(dir, '.fabric-'));
   const moves = [];
   const move = (from, to) => {
@@ -125,17 +187,17 @@ async function replaceLauncher(dir, jar, mc, data, mod) {
   const backup = (file) => move(file, path.join(stage, `old-${path.basename(file)}`));
   try {
     const next = path.join(stage, 'launcher.jar');
-    fs.writeFileSync(next, data);
-    if (!validLauncher(next, mc))
-      throw new Error(t('Invalid Fabric server launcher. Check your connection and try again'));
-    const old = fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter(
-        (file) =>
-          file.isFile() &&
-          /^fabric-server-\d+\.\d+(?:\.\d+)?\.jar$/.test(file.name) &&
-          file.name !== path.basename(jar),
-      );
+    const cached = validLauncher(jar, mc);
+    const old = [];
+    if (!cached) {
+      fs.writeFileSync(next, await downloadLauncher(mc));
+      if (!validLauncher(next, mc))
+        throw new Error(t('Invalid Fabric server launcher. Check your connection and try again'));
+      for (const file of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!file.isFile() || file.name === path.basename(jar)) continue;
+        if (/^fabric-server-\d+\.\d+(?:\.\d+)?\.jar$/.test(file.name)) old.push(file.name);
+      }
+    }
     const api = jars(dir).filter(({ ids }) => ids.includes('fabric-api'));
     if (old.length || !fs.existsSync(jar) || !api.length) {
       await installDeps(stage, mc, ['fabric-api']);
@@ -148,8 +210,8 @@ async function replaceLauncher(dir, jar, mc, data, mod) {
       for (const { file } of api) backup(file);
       move(replacement.file, target);
     }
-    for (const { name } of old) move(path.join(dir, name), path.join(stage, name));
-    move(next, jar);
+    for (const name of old) move(path.join(dir, name), path.join(stage, name));
+    if (!cached) move(next, jar);
     install(dir, mod, backup);
   } catch (error) {
     for (const { from, to } of moves.reverse()) fs.renameSync(to, from);
@@ -164,18 +226,7 @@ export async function setupServer(dir, mod) {
   const mc = mcBase(mod.mc);
   const jar = path.join(dir, `fabric-server-${mc}.jar`);
   fs.mkdirSync(dir, { recursive: true });
-  if (validLauncher(jar, mc)) {
-    await installDeps(dir, mc, ['fabric-api']);
-    install(dir, mod);
-  } else {
-    const stable = (list) => (list.find((v) => v.stable) ?? list[0])?.version;
-    const loader = stable((await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}`)).map((l) => l.loader));
-    const installer = stable(await get('https://meta.fabricmc.net/v2/versions/installer'));
-    if (!loader) throw new Error(t("Fabric doesn't support Minecraft {mc} yet", { mc }));
-    if (![loader, installer].every((v) => /^[\w.+-]+$/.test(v))) throw new Error('Fabric meta sent an odd version');
-    const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/${installer}/server/jar`;
-    await replaceLauncher(dir, jar, mc, Buffer.from(await get(url, 'arrayBuffer')), mod);
-  }
+  await installServerFiles(dir, jar, mc, mod);
   const props = path.join(dir, 'server.properties');
   // A new world is empty, so a farm test counts only what the farm itself makes. Spawn protection off, since nobody is op.
   // 'wx' writes only a new server's file, so the user's edits stay.

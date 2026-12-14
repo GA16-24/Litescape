@@ -34,9 +34,16 @@ done
   return bin;
 }
 
+const emptyMainClass = Buffer.from(
+  'yv66vgAAAD0ADAoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWBwAIAQAlbmV0L2Zh' +
+    'YnJpY21jL2luc3RhbGxlci9TZXJ2ZXJMYXVuY2hlcgEABENvZGUBAARtYWluAQAWKFtMamF2YS9sYW5nL1N0cmluZzsp' +
+    'VgAhAAcAAgAAAAAAAgABAAUABgABAAkAAAARAAEAAQAAAAUqtwABsQAAAAAACQAKAAsAAQAJAAAADQAAAAEAAAABsQAA' +
+    'AAAAAA==',
+  'base64',
+);
 const entries = {
   'META-INF/MANIFEST.MF': Buffer.from('Manifest-Version: 1.0\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n'),
-  'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe0000003400020100046d61696e', 'hex'),
+  'net/fabricmc/installer/ServerLauncher.class': emptyMainClass,
   'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3'),
 };
 function launcherJar(files, stored) {
@@ -75,7 +82,10 @@ function brokenArchives() {
     ...entries,
     'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3\ngame-version=26.2'),
   });
-  return [damaged, badHeader, badData, encrypted, missing, oversized, misplaced, conflict];
+  const truncated = [11, emptyMainClass.length - 1].map((length) =>
+    launcherJar({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': emptyMainClass.subarray(0, length) }),
+  );
+  return [damaged, badHeader, badData, encrypted, missing, oversized, misplaced, conflict, ...truncated];
 }
 
 function mockDownloads(t, downloads = {}) {
@@ -206,6 +216,7 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
     rename(from, to);
   });
   await assert.rejects(setupServer(dir, mod), /mod locked/);
+  await assert.rejects(setupServer(dir, { ...mod, mc: '~26.2' }), /mod locked/);
   modPromotion.mock.restore();
   assert.deepEqual(fs.readFileSync(oldMod), bundled);
   await assert.rejects(setupServer(dir, { ...mod, file: path.join(dir, 'missing.jar') }), /ENOENT/);
