@@ -3,7 +3,8 @@ import { blockXYZ } from './sections.js';
 const TALL =
   /^(sunflower|lilac|rose_bush|peony|tall_grass|large_fern|tall_seagrass|pitcher_crop|pitcher_plant|small_dripleaf)$/;
 const FOOT = { north: [0, 0, 1], south: [0, 0, -1], east: [-1, 0, 0], west: [1, 0, 0] };
-const FACES = ['north', 'south', 'east', 'west', 'up', 'down'];
+const VINE_FACES = ['north', 'south', 'east', 'west', 'up'];
+const FACES = [...VINE_FACES, 'down'];
 
 function cost(entry) {
   if (!entry || entry.air || entry.t) return 0;
@@ -18,8 +19,10 @@ function cost(entry) {
   if (id === 'pink_petals' || id === 'wildflowers') return four(props.flower_amount);
   if (id === 'leaf_litter') return four(props.segment_amount);
   if (id === 'snow') return /^[1-8]$/.test(props.layers) ? Number(props.layers) : 1;
-  if (id === 'glow_lichen' || id === 'resin_clump' || id === 'sculk_vein')
-    return FACES.filter((face) => props[face] === 'true').length || 1;
+  if (id === 'vine' || id === 'glow_lichen' || id === 'resin_clump' || id === 'sculk_vein') {
+    const faces = id === 'vine' ? VINE_FACES : FACES;
+    return faces.filter((face) => props[face] === 'true').length || 1;
+  }
   if (id.endsWith('_door') || TALL.test(id)) {
     if (props.half === 'upper') return { offset: [0, -1, 0] };
     if (props.half === 'lower') return { anchor: true };

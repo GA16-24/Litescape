@@ -31,6 +31,8 @@ test('vanilla count properties are bounded and specific to the block', () => {
     ['resin_clump', 'down=true,north=true,waterlogged=true', 2],
     ['glow_lichen', 'east=true,waterlogged=true,west=true,up=true', 3],
     ['sculk_vein', 'up=false', 1],
+    ['vine', 'east=true,north=true', 2],
+    ['vine', 'up=true,west=true,down=true', 2],
     ['chest', 'type=left', 1],
     ['cake', 'bites=5', 1],
     ['snow', 'layers=9', 1],
