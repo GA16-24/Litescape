@@ -3,7 +3,7 @@ const TICKS = 'litweb.gathered';
 export const MAX_PINS = 50;
 
 const sourcePin = Symbol();
-const savedRows = new WeakMap();
+const recoveredRows = new WeakMap();
 
 export function shiftPins(notes, offset) {
   return notes.map((pin) => ({
@@ -27,10 +27,14 @@ function queueMove(pending, from, to) {
   queue(pending, to).push({ from });
 }
 
+function samePin(pin, original) {
+  return pin?.text === original.text && String(pin.at) === String(original.at);
+}
+
 function matchingRows(notes, original) {
   const rows = [];
   notes.forEach((pin, index) => {
-    if (pin.text === original.text && String(pin.at) === String(original.at)) rows.push(index);
+    if (samePin(pin, original)) rows.push(index);
   });
   return rows;
 }
@@ -48,8 +52,10 @@ export function pinTarget(notes, index) {
 export function pinIndex(notes, original) {
   const pending = notes.findIndex((pin) => (pin[sourcePin] ?? pin) === original.ref);
   if (pending >= 0) return pending;
+  const recovered = recoveredRows.get(original.ref);
+  if (recovered === null) return -1;
   const rows = matchingRows(notes, original);
-  const { count, occurrence } = savedRows.get(original.ref) ?? original;
+  const { count, occurrence } = recovered ?? original;
   if (rows.length < count) return -1;
   return rows[occurrence ?? 0] ?? -1;
 }
@@ -64,9 +70,16 @@ function storedPins(records, id) {
 function withPins(records, id, { changes, moving }) {
   if (moving.has(id)) return [];
   const notes = storedPins(records, id);
-  for (const { before, after, from } of changes.get(id) || []) {
+  for (const change of changes.get(id) || []) {
+    const { before, after, from } = change;
     if (from) {
-      notes.push(...storedPins(records, from));
+      change.rows = storedPins(records, from).map((pin, index) => {
+        const previous = change.rows?.[index];
+        if (samePin(previous, pin)) return previous;
+        recoveredRows.set(pin, null);
+        return pin;
+      });
+      notes.push(...change.rows);
       continue;
     }
     const index = before ? pinIndex(notes, before) : -1;
@@ -141,10 +154,9 @@ export function localLists(warn, storage = () => localStorage) {
       for (const id of saved) {
         if (key === PINS) {
           const notes = list(records, id);
-          for (const { after } of pending.changes.get(id)) {
-            const index = notes.indexOf(after);
-            if (index >= 0) savedRows.set(after, position(notes, index));
-          }
+          notes.forEach((pin, index) => {
+            if (recoveredRows.has(pin)) recoveredRows.set(pin, position(notes, index));
+          });
         }
         pending.changes.delete(id);
       }
@@ -173,6 +185,7 @@ export function localLists(warn, storage = () => localStorage) {
       }
     },
     changePin(id, before, after) {
+      if (after) recoveredRows.set(after, null);
       queue(pins, id).push({ before, after });
       save();
     },

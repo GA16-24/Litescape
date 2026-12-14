@@ -228,26 +228,51 @@ test('a shifted pending row keeps its identity when another window saves an iden
   assert.deepEqual(other.pins('house'), [note, neighbor]);
 });
 
-test('a draft on a pending duplicate keeps its position after a tick flushes the notes', () => {
-  const { full, open } = browser();
+for (const action of ['added', 'moved']) {
+  test(`a draft on a newly ${action} duplicate keeps its position after a tick flushes the notes`, () => {
+    const { disk, full, open } = browser();
+    const view = open();
+    const other = open();
+    const neighbor = { ...note, text: 'Other' };
+    const edited = { ...note, text: 'Edited' };
+    const display = () => shiftPins(view.pins('house'), [3, 4, 5]);
+    full.add(pins);
+    if (action === 'moved') {
+      disk.set(pins, JSON.stringify({ legacy: [note] }));
+      view.move('legacy', 'house');
+    } else view.changePin('house', null, { ...note });
+    const draft = pinTarget(display(), 0);
+    full.clear();
+    other.changePin('house', null, { ...note });
+    other.changePin('house', null, neighbor);
+    assert.equal(pinIndex(display(), draft), 2);
+    view.setGathered('house', 'stone', true);
+    const index = pinIndex(display(), draft);
+    assert.equal(index, 2);
+    view.changePin('house', pinTarget(view.pins('house'), index), edited);
+    assert.deepEqual(other.pins('house'), [note, neighbor, edited]);
+    assert.equal(pinIndex(display(), draft), -1);
+  });
+}
+
+test('a deletion from a pending move cannot consume a duplicate when another window moves the source elsewhere', () => {
+  const { disk, full, open } = browser();
   const view = open();
   const other = open();
   const neighbor = { ...note, text: 'Other' };
-  const edited = { ...note, text: 'Edited' };
-  const display = () => shiftPins(view.pins('house'), [3, 4, 5]);
+  disk.set(pins, JSON.stringify({ legacy: [note] }));
   full.add(pins);
-  view.changePin('house', null, { ...note });
-  const draft = pinTarget(display(), 0);
+  view.move('legacy', 'house');
+  const moved = pinTarget(view.pins('house'), 0);
+  view.changePin('house', moved, null);
   full.clear();
   other.changePin('house', null, { ...note });
   other.changePin('house', null, neighbor);
-  assert.equal(pinIndex(display(), draft), 2);
+  other.move('legacy', 'farm');
+  assert.deepEqual(view.pinsForTransfer('house'), [note, neighbor]);
   view.setGathered('house', 'stone', true);
-  const index = pinIndex(display(), draft);
-  assert.equal(index, 2);
-  view.changePin('house', pinTarget(view.pins('house'), index), edited);
-  assert.deepEqual(other.pins('house'), [note, neighbor, edited]);
-  assert.equal(pinIndex(display(), draft), -1);
+  assert.equal(pinIndex(view.pins('house'), moved), -1);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, neighbor], farm: [note] });
 });
 
 test('moving older notes and ticks respects edits before and after the move, even during quota failures', () => {
