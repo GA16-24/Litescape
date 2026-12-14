@@ -39,8 +39,26 @@ const entries = {
   'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe0000003400020100046d61696e', 'hex'),
   'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3'),
 };
-const launcher = zip(entries);
+function launcherJar(files, stored) {
+  const data = zip(files, stored);
+  const count = Object.keys(files).length;
+  data.writeUInt16LE(count, data.length - 14);
+  data.writeUInt16LE(count, data.length - 12);
+  return data;
+}
+
+const launcher = launcherJar(entries);
 const api = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api"}') });
+
+function brokenArchives() {
+  const damaged = launcherJar({ ...entries, 'extra.txt': Buffer.from('extra') });
+  damaged[damaged.lastIndexOf('PK\x01\x02')] = 0;
+  const encrypted = Buffer.from(launcher);
+  encrypted[encrypted.indexOf('PK\x01\x02') + 8] |= 1;
+  const missing = Buffer.from(launcher);
+  missing.writeUInt16LE(4, missing.length - 12);
+  return [damaged, encrypted, missing];
+}
 
 function mockDownloads(t, downloads = {}) {
   const calls = [];
@@ -85,17 +103,18 @@ test('a bad HTTP 200 launcher never reaches Java and the next Start retries', as
   const downloads = {};
   const calls = mockDownloads(t, downloads);
   const server = new LocalServer(() => {});
-  const corrupt = zip(entries, ['install.properties']);
+  const corrupt = launcherJar(entries, ['install.properties']);
   corrupt[corrupt.indexOf('0.20.1')] ^= 1;
   for (const body of [
     '<html>Sign in</html>',
     '',
     launcher.subarray(0, -1),
+    ...brokenArchives(),
     corrupt,
     api,
-    zip({ ...entries, 'install.properties': Buffer.from('game-version=26.2\nfabric-loader-version=0.20.1') }),
-    zip({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.alloc(0) }),
-    zip({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe', 'hex') }),
+    launcherJar({ ...entries, 'install.properties': Buffer.from('game-version=26.2\nfabric-loader-version=0.20.1') }),
+    launcherJar({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.alloc(0) }),
+    launcherJar({ ...entries, 'net/fabricmc/installer/ServerLauncher.class': Buffer.from('cafebabe', 'hex') }),
   ]) {
     downloads.launcher = body;
     await assert.rejects(server.start(dir, mod, 'unused'), /Fabric server launcher/);
@@ -115,12 +134,13 @@ test('a corrupt launcher cache is repaired without replacing the matching API', 
   const { dir, mod, jar } = fixture(t);
   const calls = mockDownloads(t);
   fs.writeFileSync(path.join(dir, 'mods', 'installed.jar'), api);
-  for (const bad of ['<html>Sign in</html>', launcher.subarray(0, -10)]) {
+  const badCaches = ['<html>Sign in</html>', launcher.subarray(0, -10), ...brokenArchives()];
+  for (const bad of badCaches) {
     fs.writeFileSync(jar, bad);
     await setupServer(dir, mod);
     assert.deepEqual(fs.readFileSync(jar), launcher);
   }
-  assert.equal(calls.filter((url) => url.endsWith('/server/jar')).length, 2);
+  assert.equal(calls.filter((url) => url.endsWith('/server/jar')).length, badCaches.length);
   assert.ok(calls.every((url) => new URL(url).origin === 'https://meta.fabricmc.net'));
 });
 
@@ -130,7 +150,7 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   const oldApi = path.join(dir, 'mods', 'fabric-api.jar');
   const unrelated = path.join(dir, 'fabric-server-backup.jar');
   fs.mkdirSync(unrelated);
-  const previous = zip({
+  const previous = launcherJar({
     ...entries,
     'install.properties': Buffer.from('game-version=26.2\nfabric-loader-version=0.20.1'),
   });

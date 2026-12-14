@@ -29,28 +29,37 @@ export function readZipEntry(file, name, { verify = false, maxOutputLength } = {
     if (eocd < 0 || eocd + 22 > tail.length) return null;
     const offset = tail.readUInt32LE(eocd + 16);
     const length = tail.readUInt32LE(eocd + 12);
-    if (offset + length > size - tail.length + eocd) return null;
-    if (verify && eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length) return null;
+    const end = size - tail.length + eocd;
+    if (offset + length > end) return null;
+    if (verify && (offset + length !== end || eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length)) return null;
     const cd = read(length, offset);
-    for (let p = 0; p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50; ) {
+    let found = null;
+    let count = 0;
+    for (let p = 0; p < cd.length; ) {
+      if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) return null;
       const nameLen = cd.readUInt16LE(p + 28);
+      const next = p + 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+      const method = cd.readUInt16LE(p + 10);
+      if (next > cd.length || (verify && (cd[p + 8] & 1 || (method !== 0 && method !== 8)))) return null;
       if (cd.toString('utf8', p + 46, p + 46 + nameLen) === name) {
-        const method = cd.readUInt16LE(p + 10);
         const local = cd.readUInt32LE(p + 42);
         const header = read(30, local);
         if (header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50) return null;
+        if (verify && (found || header[6] & 1 || header.readUInt16LE(8) !== method)) return null;
         const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
         const packed = cd.readUInt32LE(p + 20);
         if (start + packed > offset || (method !== 0 && method !== 8)) return null;
         const data = read(packed, start);
         const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
-        if (verify && (entry.length !== cd.readUInt32LE(p + 24) || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)))
-          return null;
-        return entry;
+        if (!verify) return entry;
+        if (entry.length !== cd.readUInt32LE(p + 24) || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)) return null;
+        found = entry;
       }
-      p += 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+      count++;
+      p = next;
     }
-    return null;
+    if (count !== tail.readUInt16LE(eocd + 8) || count !== tail.readUInt16LE(eocd + 10)) return null;
+    return found;
   } finally {
     fs.closeSync(fd);
   }
