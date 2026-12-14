@@ -122,6 +122,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			// The farm test's server watches a live "app" here, this game's parent process, as the desktop app's test server
 			// watches the app. It must keep running while that process is alive (Farm.java).
 			ProcessHandle.current().parent().ifPresent(p -> System.setProperty("litweb.appPid", String.valueOf(p.pid())));
+			String viewAccount = json(call(ctx, "GET", "/api/state")).get("viewAccount").getAsString();
+			check(!viewAccount.isBlank() && !viewAccount.equals(account.getFileName().toString()), "saved views have an opaque account key in the menus");
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
 				// A dead player gets no more block changes, and this one can spawn in the cottage's wall (before 26.1) or fall too far in Builders.
@@ -152,6 +154,7 @@ public class EndToEndTest implements FabricClientGameTest {
 					sel.setSubRegionCornerPos(box, PositionUtils.Corner.CORNER_2, new BlockPos(20, -50, 19));
 				});
 				JsonObject state = json(save("state-1.json", call(ctx, "GET", "/api/state")));
+				check(viewAccount.equals(state.get("viewAccount").getAsString()), "the saved view account stays the same in a world");
 				check(state.getAsJsonObject("selection").get("name").getAsString().equals("Cottage"), "selection name");
 				check(state.get("serverMod").getAsBoolean(), "integrated server runs the mod");
 				check(state.get("version").getAsString().matches("\\d+\\.\\d+\\.\\d+\\+.+"), "mod version like the jar name: " + state.get("version"));
@@ -1552,6 +1555,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		// A paired device reads.
 		Raw state = raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie);
 		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean() && json(state.body).has("inv"), "a paired device reads the state, the owner's inventory too, marked as a phone");
+		attack(!json(state.body).has("viewAccount"), "the local saved view account stays off the phone");
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");

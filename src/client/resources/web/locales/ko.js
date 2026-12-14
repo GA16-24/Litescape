@@ -95,6 +95,7 @@ export default {
     '이 보기의 블록만 확인합니다. 주변을 포함해 공유하면 주위 지형도 확인할 수 있습니다.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '주변에서 캡처한 {m}블록 범위를 확인합니다. 농장은 대기 위치에서 128블록 안을 모두 스폰 방지해야 합니다.',
+  'Choose a different name': '다른 이름을 선택하세요',
   'Choose another file…': '다른 파일 선택…',
   "Choose another name: Litescape doesn't change the file you opened":
     '다른 이름을 고르세요. Litescape는 연 파일을 바꾸지 않습니다',
@@ -149,6 +150,7 @@ export default {
   'Copy material list': '재료 목록 복사',
   'Copy screenshot': '스크린샷 복사',
   'Copy the selected text.': '선택한 텍스트를 복사하세요.',
+  'Copy view link without the name': '이름 없이 보기 링크 복사',
   "Couldn't answer the share request": '공유 요청에 응답하지 못했어요',
   "Couldn't capture surroundings": '주변을 담지 못했어요',
   "Couldn't change phone access": '휴대폰 접근을 바꾸지 못했습니다',
@@ -175,6 +177,7 @@ export default {
   "Couldn't save the file": '파일을 저장하지 못했습니다',
   "Couldn't save the notes": '메모를 저장하지 못했습니다',
   "Couldn't save the schematic": '설계도를 저장하지 못했습니다',
+  "Couldn't save views on this device": '이 기기에 보기를 저장할 수 없습니다',
   "Couldn't share": '공유하지 못했어요',
   "Couldn't stop sharing": '공유를 중지하지 못했어요',
   'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
@@ -446,6 +449,7 @@ export default {
   'Only chunks loaded on the server can be read.': '서버에 로드된 청크만 읽을 수 있어요.',
   'Only loaded chunks were checked. Operators can check the rest.':
     '로드된 청크만 확인했습니다. 나머지는 관리자가 확인할 수 있습니다.',
+  'Only on this device': '이 기기에만 저장',
   'Only people you choose': '내가 고른 사람만',
   'Only the owner of both schematics or an operator can connect them': '두 설계도의 주인이나 관리자만 연결할 수 있어요',
   'Only the owner or an operator can pin notes': '소유자나 관리자만 메모를 붙일 수 있습니다',
@@ -467,6 +471,7 @@ export default {
   'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
     '게임에서 열어 무엇이 들어 있는지 확인하세요. 이 서버는 영역 읽기를 허용한 플레이어에게만 차이를 보여 줍니다.',
   'Open it under Shared on this server to see them.': '보려면 ‘이 서버에 공유됨’에서 여세요.',
+  'Open on the same server with Litescape.': '같은 서버에서 Litescape로 여세요.',
   'Open shader settings': '셰이더 설정 열기',
   'Operators can always see shared schematics.': '관리자는 공유된 설계도를 항상 볼 수 있어요.',
   Orbit: '회전',
@@ -565,6 +570,7 @@ export default {
   'Remove {name}': '{name} 제거',
   Removed: '제거됨',
   'Removed from Litematica': 'Litematica에서 제거됨',
+  Rename: '이름 변경',
   'Replace {block} with': '{block}을(를) 다음으로 바꾸기',
   'Replace {block} with…': '{block}을(를) 다음으로 바꾸기…',
   'Replace {block}…': '{block} 바꾸기…',
@@ -594,10 +600,12 @@ export default {
   'Save or discard notes and reset block replacements, then reload this window to switch languages.':
     '메모를 저장하거나 버리고 블록 교체를 초기화한 다음 이 창을 새로고침하면 언어가 바뀝니다.',
   'Save screenshot': '스크린샷 저장',
+  'Save view': '보기 저장',
   'Saved as a new file': '새 파일로 저장했습니다',
   'Saved copy': '저장된 사본',
   "Saved in Litematica's schematics folder": 'Litematica 설계도 폴더에 저장했습니다',
   'Saved to your shaderpacks folder, so Iris can use it too.': 'shaderpacks 폴더에 저장해서 Iris에서도 쓸 수 있어요.',
+  'Saved views': '저장한 보기',
   'Saving a schematic needs Litematica': '설계도를 저장하려면 Litematica가 필요합니다',
   'Saving…': '저장 중…',
   "Scan the code with the phone's camera": '휴대폰 카메라로 코드를 스캔하세요',
@@ -876,6 +884,7 @@ export default {
   'Video saved': '동영상을 저장했어요',
   View: '보기',
   'View cube': '뷰 큐브',
+  'View name': '보기 이름',
   Views: '보기',
   'Visible to': '볼 수 있는 사람',
   'Was {block}': '이전: {block}',

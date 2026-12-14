@@ -48,6 +48,7 @@ final class Servers {
 	/** One folder per Minecraft account, shared by every instance it plays in; the saved lists are what that player may see. */
 	private static final Path DIR =
 		Path.of(System.getProperty("user.home"), ".litescape", Minecraft.getInstance().getUser().getProfileId().toString());
+	static final String VIEW_ACCOUNT = UUID.nameUUIDFromBytes(("litweb.views:" + DIR.getFileName()).getBytes(StandardCharsets.UTF_8)).toString();
 	private static final Path FILE = DIR.resolve("servers.json");
 	private static final Map<String, Entry> known;
 

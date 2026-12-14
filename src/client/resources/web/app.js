@@ -30,6 +30,18 @@ import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
+import { viewMenu } from './view-menu.js';
+import {
+  linkedView,
+  restoreCamera,
+  shareable,
+  snapshot,
+  stopGlide,
+  validView,
+  viewAccount,
+  viewpointKey,
+  viewpointScope,
+} from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
 holdImeKeys(window);
@@ -592,8 +604,9 @@ function dropChunk(c) {
 worker.onmessage = (e) => {
   const m = e.data;
   if (m.gen !== meshGen || !S.data) return;
+  const superseded = m.seq !== meshSeq || (S.loadingKey && S.loadingKey !== S.data.loadToken);
   if (m.failed) {
-    if (m.seq !== meshSeq) return; // a newer request may fit; the mesher draws every chunk again for it
+    if (superseded) return; // a newer request may fit; the mesher draws every chunk again for it
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -660,11 +673,11 @@ worker.onmessage = (e) => {
   // Chunks the view no longer has, after a reload or a swap made it smaller.
   if (m.done) for (const k of [...chunkMeshes.keys()]) if (!meshed.has(k)) dropChunk(k);
   needsRender = true;
-  if (m.seq !== meshSeq) return;
+  if (superseded) return;
   syncShaderView();
   if (S.pendingFit) {
     S.pendingFit = false;
-    fit();
+    frameBlocks();
   }
   focusBlock();
   hideOverlayIfLoaded();
@@ -801,6 +814,11 @@ orderWorker.onmessage = (e) => {
   worker.postMessage({ type: 'order', rank: e.data.rank }, [e.data.rank.buffer]);
   S.step = S.jump ? firstToDo() : Math.min(S.step, d.build.values.length);
   S.jump = false;
+  const pending = d.pendingView;
+  d.pendingView = null;
+  if (pending && !take && d.scope === S.sig && (!S.loadingKey || d.loadToken === S.loadingKey)) {
+    if ((!pending.shared || publicShare(S.desc.id)) && validView(pending.view, d)) return restoreView(pending.view);
+  }
   if (S.layerMode !== 'order') return;
   if (d.walkStage) walkStage();
   renderLayers();
@@ -857,7 +875,7 @@ const loadNames = () => {
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
   if (!force) FILES?.cancelAutoOpen();
-  const { at, ...view } = desc; // a block to look at once, from a portal row's link
+  const { at, viewpoint, ...view } = desc;
   desc = view;
   const key = keyOf(desc);
   const changedView = key !== keyOf(S.desc);
@@ -866,7 +884,10 @@ async function open(desc, { force = false, replace = false } = {}) {
   // A page with one view has nothing to name, and an exported one may not inside a frame.
   if (!EXPORT && !FILES?.single) showHash(hashOf(desc), changedView && !replace);
   if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
-  if (!force && !changedView && S.data) return focusBlock();
+  if (!force && !changedView && S.data && !S.loadingKey) {
+    if (viewpoint) return followView(viewpoint);
+    return focusBlock();
+  }
   if (changedView) {
     // Picking in the view belongs to the view it started in
     S.farmPick = null;
@@ -891,12 +912,13 @@ async function open(desc, { force = false, replace = false } = {}) {
     clearScene();
     renderInspector();
   }
-  S.sig = viewSig(desc);
+  const scope = viewScope(desc);
+  S.sig = scope;
   renderNav();
   renderTop();
   clearChanges(); // a reload may bring another version
-  S.loadingKey = `${key}:${Date.now()}`;
-  const token = S.loadingKey;
+  const token = Symbol(key);
+  S.loadingKey = token;
   const big = S.data && !changedView;
   showOverlay(loadingHtml(desc), big);
   try {
@@ -906,8 +928,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     delete data.sections;
+    data.scope = scope;
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
+    if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
     showError(desc, err.message, err);
@@ -956,11 +980,13 @@ async function show(desc, data, token, changedView) {
   const atlas = await buildAtlas(data.tex);
   if (S.loadingKey !== token) return;
   setLoadingText(t('Building mesh…'));
+  data.loadToken = token;
   prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
   if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
 }
 
 function prepare(data, atlas, refit) {
+  views.close();
   const mids = new Map(),
     tmids = new Map();
   data.mats = []; // material groups by block id
@@ -1058,7 +1084,7 @@ function prepare(data, atlas, refit) {
   countMaterials();
   data.blockReport = blockReport(data);
   if (refit) S.pendingFit = true;
-  if (refit && data.nonAir > LOD_BLOCKS) fit(); // so the first chunks are coarse or not from where the camera ends up
+  if (refit && data.nonAir > LOD_BLOCKS) frameBlocks(); // so the first chunks are coarse or not from where the camera ends up
   remesh();
   renderAll();
   renderFarmMarks();
@@ -1068,7 +1094,10 @@ function viewSig(desc) {
   const a = S.api;
   if (!a || !desc) return null;
   if (desc.type === 'selection') return a.selection ? a.selection.name + JSON.stringify(a.selection.boxes) : null;
-  if (desc.type === 'file') return String(a.files?.find((f) => f.id === desc.id)?.modified ?? ''); // saved again in Litematica
+  if (desc.type === 'file') {
+    if (FILES) return ''; // Imported files already include the content digest in their id, even after a timestamp change.
+    return String(a.files?.find((f) => f.id === desc.id)?.modified ?? ''); // saved again in Litematica
+  }
   if (desc.type === 'placement') {
     const p = (a.placements || []).find((x) => x.id === desc.id);
     return p ? JSON.stringify(p.boxes) : null;
@@ -1180,8 +1209,13 @@ function currentBoxes() {
     : [];
 }
 
-/** Frames the blocks that are currently shown (all of them, a filter's few, or one layer). */
 function fit() {
+  if (S.data) S.data.pendingView = null;
+  frameBlocks();
+}
+
+/** Frames the blocks that are currently shown (all of them, a filter's few, or one layer). */
+function frameBlocks() {
   if (!S.data) return;
   turn = null;
   const [sx, sy, sz] = S.data.size;
@@ -1238,6 +1272,7 @@ function focusBlock() {
   S.focus = null;
   const { origin, size } = S.data;
   if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
+  S.data.pendingView = null;
   turn = null;
   const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
@@ -1538,8 +1573,8 @@ async function reswap(failed = t("Couldn't replace the block")) {
   const raw = S.raw,
     desc = S.desc;
   if (!raw || raw.key !== keyOf(desc)) return true;
-  S.loadingKey = `${raw.key}:${Date.now()}`;
-  const token = S.loadingKey;
+  const token = Symbol(raw.key);
+  S.loadingKey = token;
   S.iso = -1;
   // A big build takes seconds to count and draw again: say so over it, painted before the work starts.
   if (S.data?.nonAir > 1e6) {
@@ -1962,7 +1997,7 @@ async function pollState() {
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
       a.litematica = false;
       for (const sh of a.shared || []) sh.manage = false;
-      if ($('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
+      if (!S.loadingKey && $('overlay').querySelector('[data-unpaired]')) hideOverlayIfLoaded();
     }
     S.api = a;
     document.documentElement.classList.toggle('no-shaders', noShaders());
@@ -2069,7 +2104,7 @@ function onState() {
     open(S.desc, { force: true });
     return;
   }
-  const sig = viewSig(S.desc);
+  const sig = viewScope(S.desc);
   if (sig !== S.sig) {
     // The selection or placement changed in game (or a failed load may now work): reload once it settles.
     clearTimeout(reloadTimer);
@@ -2090,7 +2125,7 @@ function exists(d) {
 }
 
 function parseHash(hash = location.hash) {
-  const [, type, id, pos] = hash.split('/');
+  const [, type, id, pos, viewpoint] = hash.split('/');
   const at = pos?.split(',').map(Number);
   if (!['selection', 'placement', 'shared', 'file'].includes(type)) return null;
   let raw;
@@ -2099,6 +2134,7 @@ function parseHash(hash = location.hash) {
   } catch {
     return null; // a hand-edited hash with a broken escape
   }
+  if (pos === 'view1') return type === 'shared' && publicShare(raw) ? { type, id: raw, viewpoint } : null;
   return { type, id: raw || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
 }
 
@@ -2123,6 +2159,7 @@ function clearScene() {
 
 let lastOverlay = null;
 function showOverlay(html, translucent = false) {
+  views.update(false);
   const o = $('overlay');
   if (html === lastOverlay && !o.hidden) return; // shown again every second; its buttons keep the focus and clicks
   o.innerHTML = lastOverlay = html;
@@ -2876,6 +2913,7 @@ function renderTop() {
   for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
     $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
+  views.update($('overlay').hidden);
 }
 
 // Status polls re-render every 2 s; rewriting unchanged HTML would close open dropdowns and drop clicks.
@@ -4403,8 +4441,7 @@ async function farmStop() {
 function toggleSpawn() {
   if (!lightFits()) return;
   S.spawn = !S.spawn;
-  renderInspector();
-  remesh();
+  visibilityChanged();
 }
 
 async function recapture(id, margin = S.margin.get(id) ?? findShared(id)?.margin ?? 0) {
@@ -4666,6 +4703,7 @@ function renderLayers() {
   const data = S.data;
   if (!data) return;
   $('layers').hidden = $('overlay').hidden === false;
+  views.update($('overlay').hidden);
   const top = data.size[1] - 1;
   for (const b of $('layer-mode').children) b.setAttribute('aria-checked', String(b.dataset.mode === S.layerMode));
   const sl = $('layer-slider');
@@ -4763,8 +4801,67 @@ function renderStep() {
       .join('')}`;
 }
 
+function viewScope(desc) {
+  const { type, id } = desc;
+  const shared = type === 'shared' && findShared(id);
+  const source = type === 'file' ? (EXPORT ? location.pathname : 'file') : viewServer();
+  return viewpointScope(desc, source, S.api, shared, viewSig(desc));
+}
+
+function publicShare(id) {
+  if (!isLive() || readOnly || S.access?.id === id || !S.connected) return null;
+  const shared = findShared(id);
+  return shareable(shared, location) && !isHidden(shared) && !isPending(shared) ? shared : null;
+}
+
+const views = viewMenu({
+  icons: ICON,
+  toast,
+  current() {
+    if (!S.data || S.loadingKey || take || S.data.scope !== S.sig) return null;
+    if (S.desc.type !== 'file' && (!S.connected || !viewAccount(S.api))) return null;
+    return S.layerMode === 'order' && !S.data.build ? null : S.data;
+  },
+  keyFor: (data) => (data.viewKey ??= viewpointKey(data.scope, data)),
+  capture: () => snapshot(camera, controls.target, orthoH, S),
+  recall: restoreView,
+  share: () => S.desc?.type === 'shared' && !S.data?.swapped && publicShare(S.desc.id),
+});
+
+function followView(payload) {
+  const shared = publicShare(S.desc.id);
+  if (!shared || take || S.data.swapped || S.data.scope !== viewScope(S.desc)) return;
+  const view = linkedView(payload, shared, S.data);
+  if (view) restoreView(view, true);
+}
+
+function restoreView(view, shared = false) {
+  if (!validView(view, S.data)) return;
+  turn = null;
+  S.data.pendingView = null;
+  if (view.layerMode === 'order' && !steps()) {
+    S.data.pendingView = { view, shared };
+    return;
+  }
+  const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
+  S.pendingFit = S.jump = S.data.walkStage = false;
+  S.focus = S.walk = null;
+  syncWalkBox();
+  Object.assign(S, { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso });
+  camera = restoreCamera(view, controls, persp, ortho);
+  orthoH = view.halfHeight;
+  resize();
+  controls.update();
+  syncPreset();
+  syncShaderView();
+  renderLayers();
+  renderInspector();
+  remesh();
+}
+
 function setLayer(mode, y) {
   if (!S.data) return;
+  S.data.pendingView = null;
   const top = S.data.size[1] - 1;
   if (mode === 'order' && S.layerMode !== 'order') {
     if (steps()) S.step = firstToDo();
@@ -4786,6 +4883,7 @@ function setStep(n) {
 
 /** Blueprint (an orthographic camera) framed from `preset`'s side, or for null the perspective camera at its angle and size. */
 function setBlueprint(preset, keep = true) {
+  if (S.data) S.data.pendingView = null;
   turn = null;
   const was = camera;
   const off = camera.position.clone().sub(controls.target);
@@ -4829,16 +4927,16 @@ $('cam-preset').addEventListener('click', (e) => {
 });
 
 controls.addEventListener('start', () => {
+  if (S.data) S.data.pendingView = null;
   turn = null;
 });
 /** Turns the camera round the target to look from `dir`. Blueprint then switches to `preset`'s side, if one is given. */
 function lookFrom(dir, preset) {
+  if (S.data) S.data.pendingView = null;
   const done = () => preset && camera === ortho && setBlueprint(preset);
   const pos = camera.position.clone(),
     at = controls.target.clone();
-  controls.enableDamping = false; // drops what's left of a drag's glide, so the turn ends on the side
-  controls.update();
-  controls.enableDamping = true;
+  stopGlide(controls);
   camera.position.copy(pos);
   controls.target.copy(at);
   // Heading and tilt turn separately, so the view can't spin round as it reaches Top or Bottom.
@@ -5038,8 +5136,7 @@ $('inspector').addEventListener('click', (e) => {
   const tm = t.closest('[data-terrain]')?.dataset.terrain;
   if (tm) {
     S.terrain = tm;
-    renderInspector();
-    return remesh();
+    return visibilityChanged();
   }
   const us = t.closest('[data-unshare]');
   if (us) return unshare(us.dataset.unshare, us.dataset.keyOf);
@@ -5269,24 +5366,27 @@ $('inspector').addEventListener('mouseleave', () => {
   needsRender = true;
 });
 
-function toggleGhosts() {
-  S.ghosts = !S.ghosts;
+function visibilityChanged() {
+  if (S.data) S.data.pendingView = null;
   renderInspector();
   remesh();
 }
 
+function toggleGhosts() {
+  S.ghosts = !S.ghosts;
+  visibilityChanged();
+}
+
 function setFilter(f) {
-  if (!S.status || S.filter === f) return;
+  if (!S.status || (S.filter === f && !S.data?.pendingView)) return;
   S.filter = f;
   S.pendingFit = true; // a filter can leave a handful of blocks; frame them
-  renderInspector();
-  remesh();
+  visibilityChanged();
 }
 function isolate(idx) {
   S.iso = S.iso === idx ? -1 : idx;
   S.pendingFit = true;
-  renderInspector();
-  remesh();
+  visibilityChanged();
   if (S.iso >= 0) toast(t('Showing only {name}', { name: S.data.mats[idx].name }), t('Press Esc to show everything'));
 }
 
@@ -7599,8 +7699,7 @@ document.addEventListener('keydown', (e) => {
     if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
-      renderInspector();
-      remesh();
+      visibilityChanged();
     }
     return;
   }

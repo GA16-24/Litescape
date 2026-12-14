@@ -56,6 +56,19 @@
           <button class="icon-btn" id="act-fit" type="button" aria-label="Fit to view" data-tip="Fit to view" data-key="F">
             <svg aria-hidden="true" class="i" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>
           </button>
+          <button class="icon-btn" id="act-views" type="button" aria-label="Saved views" data-tip="Saved views" popovertarget="view-menu" hidden>
+            <svg aria-hidden="true" class="i" viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/></svg>
+          </button>
+          <section class="rec-menu view-menu" id="view-menu" popover aria-label="Saved views">
+            <strong>Saved views</strong>
+            <div class="row-sub">Only on this device</div>
+            <form class="mat-tools" id="view-form">
+              <input class="mat-filter" id="view-name" aria-label="View name" placeholder="View name" maxlength="64" autocomplete="off" spellcheck="false" required>
+              <button type="submit" class="btn primary" id="view-save">Save view</button>
+              <button type="button" class="icon-btn" id="view-cancel" aria-label="Cancel" hidden></button>
+            </form>
+            <div id="view-list"></div>
+          </section>
           <button class="icon-btn" id="act-shaders" type="button" data-no-export aria-label="Shaders" aria-pressed="false" data-tip="Shaders" data-key="V">
             <svg aria-hidden="true" class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7-5.6-1.9L10.1 9z"/><path d="M19 15.5v4M17 17.5h4"/></svg>
           </button>

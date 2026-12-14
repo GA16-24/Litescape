@@ -3359,6 +3359,31 @@ details.more:not([open]) > summary {
 .rec-menu .pal-item:focus-visible {
   background: var(--active);
 }
+.rec-menu.view-menu {
+  width: min(320px, 100vw - 16px);
+  inset: 46px 12px auto auto;
+  max-height: calc(100dvh - 68px);
+  overflow: auto;
+  padding: 12px;
+}
+.view-menu .mat-tools {
+  margin: 10px 0 0;
+}
+#view-list:not(:empty) {
+  margin: 10px -6px -6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.view-row {
+  display: flex;
+  align-items: center;
+}
+.view-row .pal-item {
+  min-width: 0;
+}
+.view-symbol {
+  color: var(--accent-text);
+}
 .rec-pill {
   padding: 0 4px 0 12px;
   height: 34px;
