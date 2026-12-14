@@ -1,5 +1,6 @@
 import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
 import { shelves, slots } from './atlas.js';
+import { blockReport, reportText } from './block-report.js';
 import { updateNear } from './clipping.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
@@ -1053,6 +1054,7 @@ function prepare(data, atlas, refit) {
   sendEnt();
   buildHelpers(data);
   countMaterials();
+  data.blockReport = blockReport(data);
   if (refit) S.pendingFit = true;
   if (refit && data.nonAir > LOD_BLOCKS) fit(); // so the first chunks are coarse or not from where the camera ends up
   remesh();
@@ -2782,12 +2784,30 @@ function renderTitle() {
   document.title = pageTitle(S.desc && S.api ? viewName(S.desc) : '', requests().length);
 }
 
-/** The view's materials with no look of their own (viewOf's `unknown`), less those replaced in this window. */
-function unknownBlocks(d) {
-  const unknown = new Set(d.unknown);
-  return d.mats.filter((m) => unknown.has(m.n) && m.total);
+const reportLabels = {
+  namespaces: t('Other namespaces'),
+  note: t('Namespaces alone can’t tell you which mods or versions you need.'),
+  unknown: t('Unknown block'),
+};
+
+function blockReportHtml({ namespaces, rows }) {
+  if (!rows.length) return '';
+  const limit = 8;
+  const copy = `<button type="button" class="link" id="copy-block-report" aria-description="${t('Copy block report')}">${ICON.copy}${t('Copy all')}</button>`;
+  const warning = `<span role="img" aria-label="${reportLabels.unknown}" data-tip="${reportLabels.unknown}">${ICON.alert}</span>`;
+  return `<div class="block-report">
+    <div class="panel-head"><h3>${t('Block IDs')}</h3>${copy}</div>
+    ${rows
+      .slice(0, limit)
+      .map(
+        ({ id, total, unknown }) =>
+          `<div class="report-row"><span>${esc(id)}</span>${unknown ? warning : ''}<b class="num">${fmt.format(total)}</b></div>`,
+      )
+      .join('')}
+    ${rows.length > limit ? `<div class="updated">${t('{n} more', { n: rows.length - limit })}</div>` : ''}
+    ${namespaces.length ? `<p class="updated">${reportLabels.note}</p>` : ''}
+  </div>`;
 }
-const totalOf = (mats) => mats.reduce((n, m) => n + m.total, 0);
 
 let lastChips = null;
 function renderTop() {
@@ -2830,7 +2850,7 @@ function renderTop() {
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
-    const unknown = totalOf(unknownBlocks(data));
+    const unknown = data.blockReport.unknownCount;
     if (unknown)
       chips += `<span class="chip warn" data-tip="${esc(t("Litescape doesn't know these blocks, so they show as plain cubes."))}">${t('{n} unknown blocks', { n: unknown })}</span>`;
     if (S.connected === false) chips += `<span class="chip warn">${t('Offline')}</span>`;
@@ -2988,14 +3008,16 @@ function renderInspector() {
   } else if (!a.app) facts.push([t('Dimension'), dimName(a.dim)]); // selections and placements are in the player's
   const made = releaseOf(data.dataVersion);
   if (made) facts.push(['Minecraft', made]);
-  const unknown = unknownBlocks(data);
-  if (unknown.length) {
-    const names = unknown.slice(0, 8).map((m) => m.name);
-    if (unknown.length > 8) names.push(t('{n} more', { n: fmt.format(unknown.length - 8) }));
-    facts.push([t('Unknown blocks'), `${fmt.format(totalOf(unknown))} · ${names.join(', ')}`]);
+  const { namespaces, unknownCount } = data.blockReport;
+  if (namespaces.length) {
+    const names = namespaces.slice(0, 8);
+    if (namespaces.length > 8) names.push(t('{n} more', { n: namespaces.length - 8 }));
+    facts.push([reportLabels.namespaces, names.join(', ')]);
   }
+  if (unknownCount) facts.push([t('Unknown blocks'), fmt.format(unknownCount)]);
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
   h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
+  h += blockReportHtml(data.blockReport);
   if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);
     if (a.serverMod && pl.origin) h += positionHtml(pl);
@@ -5026,6 +5048,7 @@ $('inspector').addEventListener('click', (e) => {
   if (addp) return addPlayer(+addp.dataset.addPlayer);
   if (t.closest('#copy-mats')) return copyMaterials();
   if (t.closest('#json-mats')) return downloadMaterials();
+  if (t.closest('#copy-block-report')) return copyBlockReport();
   if (t.closest('#ghosts')) return toggleGhosts();
   if (t.closest('#spawn-marks')) return toggleSpawn();
   const wh = t.closest('[data-where]');
@@ -5393,6 +5416,24 @@ function downloadMaterials() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+async function copyBlockReport() {
+  const text = reportText(S.data.blockReport, reportLabels);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const field = $('block-report-text');
+    field.value = text;
+    $('block-report-dialog').showModal();
+    field.select();
+    return;
+  }
+  toast(t('Copied'), t('Block IDs'));
+}
+
+$('block-report-dialog').addEventListener('close', () => {
+  $('block-report-text').value = '';
+});
 
 function copyMaterials() {
   const d = S.data;

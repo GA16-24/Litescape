@@ -1333,6 +1333,25 @@ a.ready.portal:focus-visible {
   white-space: nowrap;
 }
 
+.block-report {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.report-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.report-row > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.block-report [role="img"] {
+  display: flex;
+  color: var(--state);
+}
+
 .mat-actions {
   display: flex;
   gap: 8px;
