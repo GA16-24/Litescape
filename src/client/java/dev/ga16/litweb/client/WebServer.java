@@ -328,6 +328,11 @@ final class WebServer {
 		if (box != null) box.nonEmptyItemCopyStream().forEach(in -> count(in, inv));
 		//?} else
 		//if (box != null) box.nonEmptyStream().forEach(in -> count(in, inv));
+		var bundle = s.get(DataComponents.BUNDLE_CONTENTS);
+		//? if >=26.3 {
+		if (bundle != null) bundle.itemCopies().forEach(item -> count(item, inv));
+		//?} else
+		//if (bundle != null) bundle.itemCopyStream().forEach(item -> count(item, inv));
 	}
 
 	private static JsonObject state() {

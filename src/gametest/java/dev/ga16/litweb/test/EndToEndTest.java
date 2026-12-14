@@ -132,12 +132,15 @@ public class EndToEndTest implements FabricClientGameTest {
 				//?} else
 				//sp.getServer().runCommand("gamerule randomTickSpeed 0");
 				buildCottage(sp.getServer());
-				// Held items for the materials list: main inventory, offhand, and a carried shulker box with a sponge only it holds.
 				sp.getServer().runCommand("give @a oak_planks 40");
 				sp.getServer().runCommand("give @a lantern 4");
 				sp.getServer().runCommand("item replace entity @a weapon.offhand with torch 3");
+				sp.getServer().runCommand("give @a bundle");
+				sp.getServer().runCommand("give @a bundle[bundle_contents=[{id:\"minecraft:oak_planks\",count:6},{id:\"minecraft:glass\",count:2},"
+					+ "{id:\"minecraft:bundle\",components:{\"minecraft:bundle_contents\":[{id:\"minecraft:torch\",count:4}]}}]]");
 				sp.getServer().runCommand("give @a shulker_box[container=[{slot:0,item:{id:\"minecraft:glass\",count:64}},"
-					+ "{slot:1,item:{id:\"minecraft:redstone\",count:5}},{slot:2,item:{id:\"minecraft:sponge\",count:1}}]]");
+					+ "{slot:1,item:{id:\"minecraft:redstone\",count:5}},{slot:2,item:{id:\"minecraft:bundle\",components:{\"minecraft:bundle_contents\":["
+					+ "{id:\"minecraft:sponge\",count:1},{id:\"minecraft:glass\",count:3}]}}}]]");
 				ctx.waitTicks(20);
 
 				ctx.runOnClient(mc -> {
@@ -153,8 +156,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(state.get("serverMod").getAsBoolean(), "integrated server runs the mod");
 				check(state.get("version").getAsString().matches("\\d+\\.\\d+\\.\\d+\\+.+"), "mod version like the jar name: " + state.get("version"));
 				JsonObject inv = state.getAsJsonObject("inv");
-				check(inv.get("minecraft:oak_planks").getAsInt() == 40 && inv.get("minecraft:torch").getAsInt() == 3 && inv.get("minecraft:glass").getAsInt() == 64
-					&& inv.get("minecraft:sponge").getAsInt() == 1 && inv.get("minecraft:shulker_box").getAsInt() == 1, "the player's items, shulker box contents included: " + inv);
+				check(inv.get("minecraft:oak_planks").getAsInt() == 46 && inv.get("minecraft:torch").getAsInt() == 7 && inv.get("minecraft:glass").getAsInt() == 69
+					&& inv.get("minecraft:sponge").getAsInt() == 1 && inv.get("minecraft:shulker_box").getAsInt() == 1 && inv.get("minecraft:bundle").getAsInt() == 4,
+					"the player's items, including bundles inside bundles and shulker boxes: " + inv);
 
 				JsonObject sel = json(save("view-selection.json", call(ctx, "GET", "/api/view?type=selection")));
 				check(sel.getAsJsonArray("size").toString().equals("[20,14,19]"), "selection size " + sel.get("size"));
@@ -252,6 +256,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				state = json(save("state-2.json", call(ctx, "GET", "/api/state")));
 				String placement = state.getAsJsonArray("placements").get(0).getAsJsonObject().get("id").getAsString();
 				JsonObject vp = json(save("view-placement.json", call(ctx, "GET", "/api/view?type=placement&id=" + placement)));
+				check(!vp.has("inv") && !vp.toString().contains("minecraft:sponge"), "the view used for export excludes the player's inventory");
 				collectTextures(vp);
 				check(vp.has("biomes") && !vp.getAsJsonArray("biomes").isEmpty(), "biomes under the placement: " + vp.get("biomes"));
 				// The copy is 30 blocks east of the cottage, so its hopper is at 38 -60 13.
