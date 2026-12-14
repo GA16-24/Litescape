@@ -59,6 +59,22 @@ const json = (body, status = 200) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 
+const sameFile = (first, second) => first?.dev === second?.dev && first?.ino === second?.ino;
+const entry = (file) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+
+function writeCopy(dest, previous, out) {
+  if (previous) fs.accessSync(dest, fs.constants.W_OK);
+  const dir = fs.mkdtempSync(path.join(path.dirname(dest), '.litescape-'));
+  try {
+    const tmp = path.join(dir, 'copy');
+    fs.writeFileSync(tmp, out, { flag: 'wx', flush: true, mode: previous ? Number(previous.mode & 0o777n) : 0o666 });
+    if (!sameFile(previous, entry(dest))) throw new Error('Destination changed');
+    fs.renameSync(tmp, dest);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * mod: the bundled mod jar, from bundledMod(). server: the LocalServer. startServer(): starts it. instanceDirs(): the
  * game folders found, whose schematics/ folders are listed. openOutside(url): opens a link in the browser.
@@ -243,31 +259,37 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     });
     if (changed) return json({ error: 'This file changed since you opened it' }, 409);
     if (!out) return json({ error: 'Unknown block in a swap' }, 400);
-    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), {
+    const options = {
       title: t('Save with replaced blocks'),
       defaultPath: path.join(
         path.dirname(file.path),
         `${t('{name} (replaced)', { name: path.basename(file.path, path.extname(file.path)) })}.litematic`,
       ),
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
-    });
-    if (canceled || !filePath) return json({});
-    const dest = /\.litematic$/i.test(filePath) ? filePath : `${filePath}.litematic`;
-    const real = (f) => {
-      try {
-        return fs.realpathSync.native(f);
-      } catch {
-        return path.resolve(f);
-      }
+      properties: ['showOverwriteConfirmation'],
     };
-    if (real(dest) === real(file.path))
-      return json({ error: "Choose another name: Litescape doesn't change the file you opened" }, 409);
-    try {
-      fs.writeFileSync(dest, out);
-    } catch {
-      return json({ error: "Litescape can't save there. Choose another folder." }, 500);
+    for (;;) {
+      const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), options);
+      if (canceled || !filePath) return json({});
+      const dest = /\.litematic$/i.test(filePath) ? filePath : `${filePath}.litematic`;
+      try {
+        const source = fs.statSync(file.path, { bigint: true });
+        const previous = entry(dest);
+        const target = previous?.isSymbolicLink() ? fs.statSync(dest, { bigint: true }) : previous;
+        if (sameFile(source, target))
+          return json({ error: "Choose another name: Litescape doesn't change the file you opened" }, 409);
+        if (previous && !previous.isFile())
+          return json({ error: "Litescape can't save there. Choose another folder." }, 500);
+        if (previous && dest !== filePath) {
+          options.defaultPath = dest;
+          continue;
+        }
+        writeCopy(dest, previous, out);
+      } catch {
+        return json({ error: "Litescape can't save there. Choose another folder." }, 500);
+      }
+      return json({ id: await openFiles([dest], false) });
     }
-    return json({ id: await openFiles([dest], false) });
   }
 
   async function api(req, url) {

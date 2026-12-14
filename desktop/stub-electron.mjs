@@ -119,7 +119,7 @@ export const session = { defaultSession: fakeSession(), fromPartition: fakeSessi
 export const utilityProcess = {
   fork(file) {
     const child = new EventEmitter();
-    child.kill = () => child.emit('exit', 0);
+    child.kill = () => queueMicrotask(() => child.emit('exit', 0));
     child.postMessage = async (data) => {
       const parentPort = new EventEmitter();
       parentPort.postMessage = (m) => child.emit('message', m);
