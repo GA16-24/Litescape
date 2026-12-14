@@ -419,6 +419,53 @@ for (const action of ['added', 'moved']) {
   });
 }
 
+test('a matching note in another build cannot undo edits to a uniquely moved note', () => {
+  const start = { ...note, text: 'Start' };
+  const unique = { ...note, text: 'Unique A' };
+  const farm = [start, { ...note, text: 'Unique B' }];
+  for (const removeStart of [false, true]) {
+    for (const after of [null, { ...note, text: 'Edited' }]) {
+      const { disk, full, events, open } = browser();
+      const view = open();
+      const other = open();
+      disk.set(pins, JSON.stringify({ first: [start, unique], second: farm }));
+      full.add(pins);
+      view.move('first', 'tower');
+      view.changePin('tower', pinTarget(view.pins('tower'), 1), after);
+      full.clear();
+      other.move('first', 'tower');
+      other.move('second', 'farm');
+      if (removeStart) other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
+      const tower = removeStart ? [] : [start];
+      if (after) tower.push(after);
+      assert.deepEqual(view.pinsForTransfer('tower'), tower);
+      view.setGathered('tower', 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), tower.length ? { tower, farm } : { farm });
+      assert.deepEqual(events, ['warn', 'clear']);
+    }
+  }
+});
+
+test('a second move with the same text cannot retarget a deletion to the surviving copy', () => {
+  const { disk, full, open } = browser();
+  const view = open();
+  const other = open();
+  const saved = { ...note, text: 'Saved' };
+  const first = [note, { ...note, text: 'Unique A' }];
+  const second = [note, { ...note, text: 'Unique B' }];
+  disk.set(pins, JSON.stringify({ tower: [note, saved], first, second }));
+  full.add(pins);
+  view.move('first', 'tower');
+  view.changePin('tower', pinTarget(view.pins('tower'), 0), null);
+  full.clear();
+  other.move('first', 'tower');
+  other.move('second', 'farm');
+  other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
+  assert.deepEqual(view.pinsForTransfer('tower'), [saved, ...first]);
+  view.setGathered('tower', 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { tower: [saved, ...first], farm: second });
+});
+
 test('a deletion from a pending move cannot consume a duplicate when another window moves the source elsewhere', () => {
   const { disk, full, open } = browser();
   const view = open();

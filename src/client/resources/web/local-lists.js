@@ -64,36 +64,57 @@ function validPin(pin) {
   );
 }
 
+function pinKey(pin) {
+  return `${pin.at}:${pin.text}`;
+}
+
 function groups(notes) {
   const rows = new Map();
   notes.forEach((pin, index) => {
     if (!validPin(pin)) return;
-    const key = `${pin.at}:${pin.text}`;
+    const key = pinKey(pin);
     if (!rows.has(key)) rows.set(key, []);
     rows.get(key).push(index);
   });
   return rows;
 }
 
-// Another window can finish a move and edit its result before our next read.
-// Treat the two old lists as one unless another build gained matching notes.
-function includeCompletedMoves(previous, records, pending) {
-  if (!pending.moving.size) return previous;
-  const gained = new Map();
+// A null entry means more than one build gained this note.
+function gains(previous, records) {
+  const result = new Map();
   for (const [id, notes] of Object.entries(records)) {
     if (!Array.isArray(notes)) continue;
     const prior = groups(list(previous, id));
     for (const [key, rows] of groups(notes)) {
-      if (rows.length > (prior.get(key)?.length ?? 0)) gained.set(key, gained.has(key) ? null : id);
+      if (rows.length > (prior.get(key)?.length ?? 0)) result.set(key, result.has(key) ? null : id);
     }
   }
+  return result;
+}
+
+// Another window can finish several moves and edit their results before our next read.
+// Notes unique to one source and destination identify the move even when other notes repeat.
+function includeCompletedMoves(previous, records, pending) {
+  if (!pending.moving.size) return previous;
+  const gained = gains(previous, records);
+  const lost = gains(records, previous);
   const combined = { ...previous };
   for (const [id, changes] of pending.changes) {
     for (const { from } of changes) {
       if (!from || records[from] || !previous[from]) continue;
-      const moved = list(previous, from);
-      if ([...groups(moved).keys()].some((key) => gained.has(key) && gained.get(key) !== id)) continue;
-      combined[id] = [...list(combined, id), ...moved];
+      const moved = list(previous, from).filter(validPin);
+      const targets = new Set();
+      for (const pin of moved) {
+        const key = pinKey(pin);
+        const target = gained.get(key);
+        if (target && lost.get(key) === from) targets.add(target);
+      }
+      const rows = moved.filter((pin) => {
+        if (targets.size === 1) return targets.has(id);
+        const key = pinKey(pin);
+        return !gained.has(key) || gained.get(key) === id;
+      });
+      combined[id] = [...list(combined, id), ...rows];
     }
   }
   return combined;
