@@ -602,6 +602,8 @@ export default {
   'Save file': 'Сохранить файл',
   'Save note': 'Сохранить заметку',
   'Save notes': 'Сохранить заметки',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    'Сохраните или отмените изменения в заметках и сбросьте замены блоков. Затем перезагрузите это окно, чтобы сменить язык.',
   'Save screenshot': 'Сохранить скриншот',
   'Saved as a new file': 'Сохранено как новый файл',
   'Saved copy': 'Сохранённая копия',

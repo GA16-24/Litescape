@@ -592,6 +592,8 @@ export default {
   'Save file': 'Salvar arquivo',
   'Save note': 'Salvar nota',
   'Save notes': 'Salvar notas',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    'Salve ou descarte as notas e desfaça as substituições de blocos. Depois, recarregue esta janela para mudar o idioma.',
   'Save screenshot': 'Salvar captura de tela',
   'Saved as a new file': 'Salvo como novo arquivo',
   'Saved copy': 'Cópia salva',

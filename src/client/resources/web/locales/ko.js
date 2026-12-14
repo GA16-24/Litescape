@@ -582,6 +582,8 @@ export default {
   'Save file': '파일 저장',
   'Save note': '메모 저장',
   'Save notes': '메모 저장',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    '메모를 저장하거나 버리고 블록 교체를 초기화한 다음 이 창을 새로고침하면 언어가 바뀝니다.',
   'Save screenshot': '스크린샷 저장',
   'Saved as a new file': '새 파일로 저장했습니다',
   'Saved copy': '저장된 사본',

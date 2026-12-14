@@ -592,6 +592,8 @@ export default {
   'Save file': 'Datei speichern',
   'Save note': 'Notiz speichern',
   'Save notes': 'Notizen speichern',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    'Speichere oder verwirf deine Notizen und setze Blockersetzungen zurück. Lade dann dieses Fenster neu, um die Sprache zu wechseln.',
   'Save screenshot': 'Screenshot speichern',
   'Saved as a new file': 'Als neue Datei gespeichert',
   'Saved copy': 'Gespeicherte Kopie',

@@ -4,7 +4,7 @@ import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
-import { fmt, LANGS, lang, MC_LOCALE, t, translateDom } from './i18n.js';
+import { fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
@@ -17,6 +17,7 @@ import { qr } from './qr.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
+import { canReload } from './reload.js';
 import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
@@ -201,6 +202,7 @@ const S = {
   hereSig: '', // who the Here now panel last listed
   headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
   swaps: new Map(), // view key -> [{ from, to, n }]: blocks replaced in this window only (swap.js), n of them in the view
+  pendingSwaps: 0,
   swapOld: false, // the server ignored the swaps, so build progress still compares with the original blocks
 };
 
@@ -1534,10 +1536,14 @@ async function reswap(failed = t("Couldn't replace the block")) {
 
 async function swapTo(from, to) {
   const key = keyOf(S.desc);
+  S.pendingSwaps++;
   try {
     await blockInfo(to);
   } catch (err) {
     return toast(t("Couldn't replace the block"), err.message, { error: true });
+  } finally {
+    S.pendingSwaps--;
+    if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
   if (keyOf(S.desc) !== key) return;
@@ -2818,6 +2824,7 @@ function renderTop() {
 // Status polls re-render every 2 s; rewriting unchanged HTML would close open dropdowns and drop clicks.
 let lastInspector = null;
 function renderInspector() {
+  if ($('settings').open) syncLangButton();
   const el = $('inspector');
   const d = S.desc,
     data = S.data,
@@ -7048,7 +7055,30 @@ function setLang(code) {
   try {
     localStorage.setItem('litweb.lang', code);
   } catch {}
-  location.reload(); // every string is rendered with the language picked at load
+  applyLanguage();
+}
+
+function syncLangButton() {
+  if (!$('lang-pending').hidden) $('reload-lang').disabled = !canReload(S);
+}
+
+let languageNotice;
+function applyLanguage() {
+  const code = pickLanguage();
+  languageNotice?.remove();
+  $('set-lang').value = code;
+  $('lang-help').hidden = code !== lang;
+  $('lang-pending').hidden = code === lang;
+  if (code === lang) return;
+  if (canReload(S)) return location.reload();
+  $('reload-lang').disabled = true;
+  if (!$('settings').open)
+    languageNotice = toast(t('Language: {name}', { name: LANGS[code] }), $('lang-wait').textContent, {
+      icon: ICON.globe,
+      action: t('Settings'),
+      run: () => openSettings(),
+      sticky: true,
+    });
 }
 
 function paletteItems(q) {
@@ -7276,8 +7306,10 @@ $('set-lang').innerHTML = Object.entries(LANGS)
   .map(([code, name]) => `<option value="${code}"${code === lang ? ' selected' : ''}>${name}</option>`)
   .join('');
 $('set-lang').addEventListener('change', (e) => setLang(e.target.value));
+$('reload-lang').addEventListener('click', applyLanguage);
 
 function syncSettings() {
+  syncLangButton();
   const theme = document.documentElement.dataset.theme || '';
   for (const r of document.querySelectorAll('[name=scheme]')) r.checked = r.value === theme;
   const app = $('app').classList;
@@ -7545,8 +7577,9 @@ function toast(title, body, opts = {}) {
   el.querySelector('.t-close').addEventListener('click', () => el.remove());
   $('toasts').append(el);
   // Errors stay until closed, so a player who looked away still sees what failed.
-  if (!opts.error) setTimeout(() => el.remove(), opts.action ? 7000 : 3500);
+  if (!opts.error && !opts.sticky) setTimeout(() => el.remove(), opts.action ? 7000 : 3500);
   while ($('toasts').children.length > 3) $('toasts').firstElementChild.remove();
+  return el;
 }
 
 // Narrow layouts keep this much free under the toasts (style.css).
@@ -7642,7 +7675,7 @@ restorePanels();
 if (canPopOut) $('pal-new-window').hidden = false;
 // Another window or tab changed a setting they all share. The view, server and panels stay this window's own.
 addEventListener('storage', (e) => {
-  if (e.key === 'litweb.lang' && e.newValue && e.newValue !== lang) location.reload();
+  if (e.key === 'litweb.lang') applyLanguage();
   if (e.key === 'litweb.theme') {
     if (e.newValue) document.documentElement.dataset.theme = e.newValue;
     else delete document.documentElement.dataset.theme;
@@ -7660,6 +7693,7 @@ addEventListener('storage', (e) => {
     } catch {}
   if ($('settings').open) syncSettings();
 });
+if (pickLanguage() !== lang) applyLanguage();
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {

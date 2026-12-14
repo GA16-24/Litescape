@@ -568,6 +568,8 @@ export default {
   'Save file': '儲存檔案',
   'Save note': '儲存備註',
   'Save notes': '儲存備註',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    '儲存或捨棄筆記的變更並重設方塊替換，然後重新載入此視窗以切換語言。',
   'Save screenshot': '儲存螢幕截圖',
   'Saved as a new file': '已另存為新檔案',
   'Saved copy': '已儲存的副本',
