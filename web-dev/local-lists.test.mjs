@@ -193,6 +193,37 @@ for (const source of ['house', 'legacy']) {
   });
 }
 
+test('deletions from two older records survive both moves completing in another window', () => {
+  const middle = { ...note, text: 'Middle' };
+  for (const order of [
+    ['first', 'second'],
+    ['second', 'first'],
+  ]) {
+    for (const remove of [null, 'first', 'last']) {
+      const { disk, full, open, events } = browser();
+      const view = open();
+      const other = open();
+      disk.set(pins, JSON.stringify({ first: [note, middle], second: [note] }));
+      full.add(pins);
+      view.move('first', 'house');
+      view.move('second', 'house');
+      view.changePin('house', pinTarget(view.pins('house'), 2), null);
+      view.changePin('house', pinTarget(view.pins('house'), 0), null);
+      full.clear();
+      for (const from of order) other.move(from, 'house');
+      if (remove) {
+        const notes = other.pins('house');
+        const row = remove === 'first' ? 0 : notes.findLastIndex((pin) => pin.text === note.text);
+        other.changePin('house', pinTarget(notes, row), null);
+      }
+      assert.deepEqual(view.pinsForTransfer('house'), [middle]);
+      view.setGathered('house', 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle] });
+      assert.deepEqual(events, ['warn', 'clear']);
+    }
+  }
+});
+
 test('deleting just one moved copy in both windows leaves the other copy alone', () => {
   const { disk, full, open } = browser();
   const view = open();
@@ -213,23 +244,30 @@ test('deleting just one moved copy in both windows leaves the other copy alone',
 test('duplicates split across a move stay on their own side of a distinct note', () => {
   const middle = { ...note, text: 'Middle' };
   const last = { ...note, text: 'Last' };
-  for (const local of [0, 2]) {
-    for (const remote of [0, 2]) {
-      const { disk, full, open, events } = browser();
-      const view = open();
-      const other = open();
-      disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note, last] }));
-      full.add(pins);
-      view.move('legacy', 'house');
-      view.changePin('house', pinTarget(view.pins('house'), local), null);
-      full.clear();
-      other.move('legacy', 'house');
-      other.changePin('house', pinTarget(other.pins('house'), remote), null);
-      const expected = [note, middle, note, last].filter((_, i) => i !== local && i !== remote);
-      assert.deepEqual(view.pinsForTransfer('house'), expected);
-      view.setGathered('house', 'stone', true);
-      assert.deepEqual(JSON.parse(disk.get(pins)), { house: expected });
-      assert.deepEqual(events, ['warn', 'clear']);
+  for (const legacy of [
+    [note, last],
+    [last, note],
+  ]) {
+    const combined = [note, middle, ...legacy];
+    const copies = [0, combined.lastIndexOf(note)];
+    for (const local of copies) {
+      for (const remote of copies) {
+        const { disk, full, open, events } = browser();
+        const view = open();
+        const other = open();
+        disk.set(pins, JSON.stringify({ house: [note, middle], legacy }));
+        full.add(pins);
+        view.move('legacy', 'house');
+        view.changePin('house', pinTarget(view.pins('house'), local), null);
+        full.clear();
+        other.move('legacy', 'house');
+        other.changePin('house', pinTarget(other.pins('house'), remote), null);
+        const expected = combined.filter((_, i) => i !== local && i !== remote);
+        assert.deepEqual(view.pinsForTransfer('house'), expected);
+        view.setGathered('house', 'stone', true);
+        assert.deepEqual(JSON.parse(disk.get(pins)), { house: expected });
+        assert.deepEqual(events, ['warn', 'clear']);
+      }
     }
   }
 });
