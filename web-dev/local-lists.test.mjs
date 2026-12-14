@@ -367,6 +367,24 @@ test('a failed read during sharing never transfers a cached note deleted in anot
   assert.deepEqual(view.pinsForTransfer('house'), [pending]);
 });
 
+test('deleting both duplicates immediately after writes stays deleted when reads recover', () => {
+  const { storage, disk, events, open } = browser();
+  const view = open();
+  view.changePin('house', null, { ...note });
+  view.changePin('house', null, { ...note });
+  storage.blocked = true;
+  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  assert.deepEqual(view.pins('house'), []);
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  storage.blocked = false;
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  assert.deepEqual(view.pins('house'), []);
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), {});
+  assert.deepEqual(events, ['warn', 'clear']);
+});
+
 test('a read failure uses the last good list and never writes over unread changes', () => {
   const { storage, open } = browser();
   const view = open();

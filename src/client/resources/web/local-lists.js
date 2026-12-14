@@ -115,21 +115,25 @@ export function localLists(warn, storage = () => localStorage) {
   const last = {};
   let warning;
 
-  function read(key) {
-    const raw = storage().getItem(key);
+  function parse(raw) {
+    if (!raw) return {};
     let records;
     try {
       records = JSON.parse(raw);
     } catch {}
-    last[key] = records && typeof records === 'object' && !Array.isArray(records) ? records : {};
-    return last[key];
+    return records && typeof records === 'object' && !Array.isArray(records) ? records : {};
+  }
+
+  function read(key) {
+    last[key] = storage().getItem(key);
+    return parse(last[key]);
   }
 
   function latest(key) {
     try {
       return read(key);
     } catch {
-      return last[key] || {};
+      return parse(last[key]);
     }
   }
 
@@ -149,8 +153,9 @@ export function localLists(warn, storage = () => localStorage) {
       }
       if (!saved.length) return;
       for (const from of moved) delete records[from];
-      storage().setItem(key, JSON.stringify(records));
-      last[key] = records;
+      const raw = JSON.stringify(records);
+      storage().setItem(key, raw);
+      last[key] = raw;
       for (const id of saved) {
         if (key === PINS) {
           const notes = list(records, id);
@@ -181,7 +186,7 @@ export function localLists(warn, storage = () => localStorage) {
         return withPins(read(PINS), id, pins);
       } catch {
         const pending = new Set(pins.changes.get(id)?.map(({ after }) => after));
-        return withPins(last[PINS] || {}, id, pins).filter((pin) => pending.has(pin));
+        return withPins(parse(last[PINS]), id, pins).filter((pin) => pending.has(pin));
       }
     },
     changePin(id, before, after) {
