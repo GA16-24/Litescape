@@ -51,9 +51,11 @@ test('rendered blocks, unknown blocks and their counts survive a localized copy 
   assert.deepEqual(mats, original);
 });
 
-test('a malformed ID cannot add namespaces, columns or rows to the text report', () => {
+test('a malformed ID cannot add namespaces, columns or rows to the preview or copied report', () => {
   const id = 'woods,\nother:log\t7\r\nfake:block\u2028end';
   const report = blockReport({ mats: [{ n: id, total: 1 }], unknown: [id] });
+  assert.deepEqual(report.namespaces, ['woods\\u002c\\u000aother']);
+  assert.equal(report.rows[0].id, 'woods\\u002c\\u000aother:log\\u00097\\u000d\\u000afake:block\\u2028end');
   assert.deepEqual(reportText(report, labels).split('\n'), [
     'Autres espaces de noms: woods\\u002c\\u000aother',
     labels.note,
