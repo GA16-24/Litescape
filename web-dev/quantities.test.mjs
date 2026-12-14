@@ -4,6 +4,7 @@ import { bundles, itemAmounts } from '../src/client/resources/web/quantities.js'
 import { rawMaterials } from '../src/client/resources/web/raw.js';
 import { eachBlock, fromDense, sections, set } from '../src/client/resources/web/sections.js';
 import { applySwaps } from '../src/client/resources/web/swap.js';
+import { placedItems, stateShortfalls } from '../src/client/resources/web/walk.js';
 
 const state = (name, props = '') => ({ n: `minecraft:${name}`, p: props });
 const air = { ...state('air'), air: true };
@@ -97,15 +98,18 @@ test('a sparse billion-cell build checks only the populated sections for a pair'
   assert.equal(sec.used, 2);
 });
 
-test('three unbuilt double slabs plus a single require two batches of six', () => {
+test('a partially built double slab needs one item, not two, before rounding recipes', () => {
   const slab = state('stone_slab', 'type=double');
   const palette = [air, slab, state('stone_slab', 'type=bottom')];
   const view = { sec: fromDense([5, 1, 1], [1, 1, 1, 1, 2]), palette };
-  const [, ...missing] = amounts(view);
+  const status = Uint8Array.of(1, 4, 2, 2, 2);
+  const shortfalls = stateShortfalls(status, [1]);
+  const missing = amounts(view).map((amount, index) => amount - placedItems(status[index], amount, shortfalls[index]));
+  assert.deepEqual(missing, [0, 1, 2, 2, 1]);
   const need = new Map([[slab.n, missing.reduce((total, value) => total + value, 0)]]);
   const result = rawMaterials(need, { [slab.n]: { r: [[6, ['stone'], ['stone'], ['stone']]] } });
-  assert.equal(result.raw.get('stone'), 6);
-  assert.equal(result.left.get(slab.n), 5);
+  assert.equal(result.raw.get('stone'), 3);
+  assert.equal(result.left.size, 0);
 });
 
 test('stacks and shulkers use item limits, with fallbacks for older views', () => {
