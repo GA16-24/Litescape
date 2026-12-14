@@ -121,7 +121,7 @@ test('a corrupt launcher cache is repaired without replacing the matching API', 
     assert.deepEqual(fs.readFileSync(jar), launcher);
   }
   assert.equal(calls.filter((url) => url.endsWith('/server/jar')).length, 2);
-  assert.ok(!calls.some((url) => url.includes('modrinth.com')));
+  assert.ok(calls.every((url) => new URL(url).origin === 'https://meta.fabricmc.net'));
 });
 
 test('a failed Minecraft upgrade keeps the previous launcher and Fabric API together', async (t) => {
