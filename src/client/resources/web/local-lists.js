@@ -76,6 +76,10 @@ function groups(notes) {
 }
 
 function reconcilePins(previous, records, pending) {
+  const replaced = new Set();
+  for (const changes of pending.changes.values()) {
+    for (const { before } of changes) if (before) replaced.add(before.ref);
+  }
   const sources = new Map();
   for (const from of pending.moving) {
     if (records[from]) continue;
@@ -91,8 +95,11 @@ function reconcilePins(previous, records, pending) {
       const old = prior.get(key) || [];
       if (sources.get(key) && rows.length > old.length)
         additions.set(key, additions.has(key) ? null : { id, rows: rows.slice(old.length) });
+      // References identify saved rows during replay. If a duplicate disappeared, only reuse them
+      // when every old copy is being removed or replaced, so the survivor's identity doesn't matter.
+      const reuse = old.length <= rows.length || old.every((index) => replaced.has(previous[id][index]));
       rows.forEach((index, occurrence) => {
-        if (old.length <= rows.length && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
+        if (reuse && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
         else localRows.add(notes[index]);
       });
     }

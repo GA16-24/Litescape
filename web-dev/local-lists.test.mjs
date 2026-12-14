@@ -167,6 +167,28 @@ test('a repeated deletion or stale draft never retargets a surviving duplicate',
   }
 });
 
+test('deleting every copy survives another window deleting either duplicate', () => {
+  const middle = { ...note, text: 'Middle' };
+  for (const first of [0, 2]) {
+    for (const concurrent of [0, 2]) {
+      const { disk, full, open, events } = browser();
+      const view = open();
+      const other = open();
+      disk.set(pins, JSON.stringify({ house: [note, middle, note] }));
+      full.add(pins);
+      view.changePin('house', pinTarget(view.pins('house'), first), null);
+      view.changePin('house', pinTarget(view.pins('house'), first === 0 ? 1 : 0), null);
+      assert.deepEqual(view.pins('house'), [middle]);
+      full.clear();
+      other.changePin('house', pinTarget(other.pins('house'), concurrent), null);
+      assert.deepEqual(view.pinsForTransfer('house'), [middle]);
+      view.setGathered('house', 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle] });
+      assert.deepEqual(events, ['warn', 'clear']);
+    }
+  }
+});
+
 test('duplicate edits keep their occurrence when another window removes an unrelated earlier row', () => {
   const { disk, full, open } = browser();
   const view = open();
