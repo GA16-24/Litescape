@@ -6,9 +6,27 @@ function list(records, id) {
   return Array.isArray(records[id]) ? records[id] : [];
 }
 
-export function pinIndex(notes, original, preferred = -1) {
-  const matches = (pin) => pin.text === original.text && String(pin.at) === String(original.at);
-  return notes[preferred] && matches(notes[preferred]) ? preferred : notes.findIndex(matches);
+function matchingRows(notes, original) {
+  const rows = [];
+  notes.forEach((pin, index) => {
+    if (pin.text === original.text && String(pin.at) === String(original.at)) rows.push(index);
+  });
+  return rows;
+}
+
+export function pinTarget(notes, index) {
+  const pin = notes[index];
+  if (!pin) return null;
+  const rows = matchingRows(notes, pin);
+  return { at: pin.at, text: pin.text, ref: pin, occurrence: rows.indexOf(index), count: rows.length };
+}
+
+export function pinIndex(notes, original) {
+  const pending = notes.indexOf(original.ref);
+  if (pending >= 0) return pending;
+  const rows = matchingRows(notes, original);
+  if (rows.length < original.count) return -1;
+  return rows[original.occurrence ?? 0] ?? -1;
 }
 
 function withPins(records, id, changes) {
@@ -16,8 +34,8 @@ function withPins(records, id, changes) {
     (pin) =>
       typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger),
   );
-  for (const { before, after, preferred } of changes || []) {
-    const index = before ? pinIndex(notes, before, preferred) : -1;
+  for (const { before, after } of changes || []) {
+    const index = before ? pinIndex(notes, before) : -1;
     if (index >= 0) notes.splice(index, 1, ...(after ? [after] : []));
     else if (after) notes.push(after);
   }
@@ -49,11 +67,11 @@ export function localLists(warn, storage = () => localStorage) {
     return last[key];
   }
 
-  function latest(key, fallback = last[key]) {
+  function latest(key) {
     try {
       return read(key);
     } catch {
-      return fallback || {};
+      return last[key] || {};
     }
   }
 
@@ -88,10 +106,18 @@ export function localLists(warn, storage = () => localStorage) {
 
   return {
     pins: (id) => withPins(latest(PINS), id, pins.get(id)),
-    pinsForTransfer: (id) => withPins(latest(PINS, {}), id, pins.get(id)),
-    changePin(id, before, after, preferred) {
+    pinsForTransfer(id) {
+      const changes = pins.get(id);
+      try {
+        return withPins(read(PINS), id, changes);
+      } catch {
+        const pending = new Set(changes?.map(({ after }) => after));
+        return withPins(last[PINS] || {}, id, changes).filter((pin) => pending.has(pin));
+      }
+    },
+    changePin(id, before, after) {
       if (!pins.has(id)) pins.set(id, []);
-      pins.get(id).push({ before, after, preferred });
+      pins.get(id).push({ before, after });
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks.get(id)),

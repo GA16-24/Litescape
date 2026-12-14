@@ -10,7 +10,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
-import { localLists, MAX_PINS, pinIndex } from './local-lists.js';
+import { localLists, MAX_PINS, pinIndex, pinTarget } from './local-lists.js';
 import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
@@ -3763,7 +3763,8 @@ function pinSource(localPins = lists.pins) {
   if (!sh) {
     // One selection key covers every box it moves to, so its notes keep their place in the world.
     const off = S.desc?.type === 'selection' && d ? d.origin.map((v, a) => -v - pinBox(d)[0][a]) : [0, 0, 0];
-    return { list: shift(localPins(keyOf(S.desc)), off), off, edit: !readOnly };
+    const local = localPins(keyOf(S.desc));
+    return { list: shift(local, off), local, off, edit: !readOnly };
   }
   // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
   const off =
@@ -3812,7 +3813,7 @@ function syncPins() {
     el.className = `pin-tag${done.has(`pin:${p.at}`) ? ' done' : ''}`;
     el.textContent = k + 1;
     el.setAttribute('aria-label', t('Note {n}: {text}', { n: k + 1, text: p.text }));
-    el.addEventListener('click', () => goPin(p, k));
+    el.addEventListener('click', () => goPin(pinTarget(list, k)));
     pinLayer.append(el);
     pinMarks.push({ el, i: (y * sz + z) * sx + x, p: new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5) });
   });
@@ -3850,10 +3851,10 @@ function placePins() {
 }
 
 /** Turns the camera to the displayed note's block and marks its current row. */
-function goPin(p, preferred) {
+function goPin(p) {
   const d = S.data;
   if (!d) return;
-  const k = pinIndex(pinSource().list, p, preferred);
+  const k = pinIndex(pinSource().list, p);
   if (k < 0) return renderInspector();
   const [c] = pinBox(d);
   S.pinOpen = k;
@@ -3882,7 +3883,7 @@ function pinBlock(hit) {
   canvas.addEventListener('click', write, { once: true });
 }
 
-async function savePin({ sh, off, list }, index, after) {
+async function savePin({ sh, off, list, local }, index, after) {
   const toSource = (pin) => ({ at: pin.at.map((value, axis) => value - off[axis]), text: pin.text });
   S.pinOpen = -1; // the numbers may have moved
   const focused = () => $('pins')?.contains(document.activeElement);
@@ -3907,8 +3908,7 @@ async function savePin({ sh, off, list }, index, after) {
       renderInspector();
     }
   } else {
-    const before = list[index];
-    lists.changePin(keyOf(S.desc), before && toSource(before), after && toSource(after), index);
+    lists.changePin(keyOf(S.desc), pinTarget(local, index), after && toSource(after));
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
   S.pinDraft = null;
@@ -3922,7 +3922,7 @@ function savePinDraft() {
   const source = pinSource();
   let index = -1;
   if (dr.k >= 0) {
-    index = pinIndex(source.list, { at: dr.at, text: dr.was }, dr.k);
+    index = pinIndex(source.list, dr.original);
     if (index < 0 && source.sh) index = editedPin(source.list, dr);
   }
   savePin(source, index, { at: dr.at, text });
@@ -3953,18 +3953,18 @@ function pinClick(el) {
   );
   if (!b) return false;
   const row = b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel;
-  const original = renderedPins[row];
+  const original = pinTarget(renderedPins, Number(row));
   const source = pinSource();
-  const k = original ? pinIndex(source.list, original, Number(row)) : -1;
+  const k = original ? pinIndex(source.list, original) : -1;
   if (row !== undefined && k < 0) {
     renderInspector();
     return true;
   }
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
-    if ('pinGo' in b.dataset) goPin(original, k);
+    if ('pinGo' in b.dataset) goPin(original);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...original, k, was: original.text };
+    S.pinDraft = { at: original.at, text: original.text, k, was: original.text, original };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {
