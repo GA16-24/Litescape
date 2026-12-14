@@ -178,7 +178,8 @@ async function status(file, subs, swaps) {
   const counts = new Array(9).fill(0);
   for (const b of st) counts[b]++;
   counts[0] = 0;
-  return { counts, status: st.toString('base64'), placed: s.placed, contents: s.contents, contentsOff: s.contentsOff };
+  const shortfalls = counts[4] === s.counts[4] ? s.shortfalls : undefined;
+  return { ...s, counts, status: st.toString('base64'), shortfalls };
 }
 
 async function proxyShaders(req, res, send) {

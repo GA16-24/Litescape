@@ -347,7 +347,7 @@ public final class LitWeb implements ModInitializer {
 				Shared s = require(player, req.arg());
 				ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(s.dim)));
 				if (level == null) throw new IOException("Dimension " + s.dim + " does not exist");
-				// data: empty from old clients, then the protocol version (1 knows SUBSTITUTED, 2 also WRONG_CONTENTS), then the viewer's swaps as JSON.
+				// data: empty from old clients, else version (1 substitutes, 2 contents, 3 material shortfalls), then optional swaps as JSON.
 				byte[] d = req.data();
 				List<Block[]> swaps;
 				try {
@@ -940,8 +940,10 @@ public final class LitWeb implements ModInitializer {
 	public static byte[] status(Volume v, ServerLevel level, Map<String, List<String>> subs, int version, @org.jspecify.annotations.Nullable List<Block[]> swaps,
 		@org.jspecify.annotations.Nullable List<Contents.Want> wants, boolean detail) {
 		int[] counts = new int[Volume.STATUSES];
-		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs), swaps == null ? List.of() : swaps);
+		ByteArrayOutputStream shortfalls = version >= 3 ? new ByteArrayOutputStream() : null;
+		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs), swaps == null ? List.of() : swaps, shortfalls);
 		JsonObject more = new JsonObject();
+		if (shortfalls != null && shortfalls.size() > 0) more.addProperty("shortfalls", java.util.Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
 		if (version < 2) wants = List.of();
 		if (wants != null) more.add("c", Contents.json(Contents.check(v, st, counts, wants, level), detail, level.registryAccess()));
 		else more.addProperty("off", "share");
