@@ -96,6 +96,7 @@ export default {
     'Проверяет только блоки в этом виде. Поделитесь им с окрестностями, чтобы проверить местность вокруг.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Проверяет захваченные окрестности на {m} блоков вокруг. Для фермы всё в радиусе 128 блоков от места, где вы стоите, должно быть защищено от спавна.',
+  'Choose a different name': 'Выберите другое название',
   'Choose another file…': 'Выбрать другой файл…',
   "Choose another name: Litescape doesn't change the file you opened":
     'Выберите другое имя: Litescape не меняет открытый файл',
@@ -150,6 +151,7 @@ export default {
   'Copy material list': 'Копировать список материалов',
   'Copy screenshot': 'Копировать скриншот',
   'Copy the selected text.': 'Скопируйте выделенный текст.',
+  'Copy view link without the name': 'Скопировать ссылку на вид без названия',
   "Couldn't answer the share request": 'Не удалось ответить на запрос',
   "Couldn't capture surroundings": 'Не удалось захватить окрестности',
   "Couldn't change phone access": 'Не удалось изменить доступ с телефона',
@@ -176,6 +178,7 @@ export default {
   "Couldn't save the file": 'Не удалось сохранить файл',
   "Couldn't save the notes": 'Не удалось сохранить заметки',
   "Couldn't save the schematic": 'Не удалось сохранить схематику',
+  "Couldn't save views on this device": 'Не удалось сохранить виды на этом устройстве',
   "Couldn't share": 'Не удалось опубликовать',
   "Couldn't stop sharing": 'Не удалось снять с публикации',
   'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
@@ -464,6 +467,7 @@ export default {
   'Only chunks loaded on the server can be read.': 'Читать можно только чанки, загруженные на сервере.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Проверены только загруженные чанки. Остальное могут проверить операторы.',
+  'Only on this device': 'Только на этом устройстве',
   'Only people you choose': 'Только выбранные игроки',
   'Only the owner of both schematics or an operator can connect them':
     'Связать их может только владелец обеих схем или оператор',
@@ -487,6 +491,7 @@ export default {
     'Откройте его в игре, чтобы увидеть, что внутри. Этот сервер показывает разницу только игрокам, которым разрешено читать области.',
   'Open it under Shared on this server to see them.':
     'Чтобы их увидеть, откройте схему в разделе «Опубликовано на этом сервере».',
+  'Open on the same server with Litescape.': 'Откройте через Litescape на том же сервере.',
   'Open shader settings': 'Открыть настройки шейдеров',
   'Operators can always see shared schematics.': 'Операторы всегда видят опубликованные схемы.',
   Orbit: 'Вращение',
@@ -585,6 +590,7 @@ export default {
   'Remove {name}': 'Убрать {name}',
   Removed: 'Убрано',
   'Removed from Litematica': 'Убрано из Litematica',
+  Rename: 'Переименовать',
   'Replace {block} with': 'Заменить {block} на',
   'Replace {block} with…': 'Заменить {block} на…',
   'Replace {block}…': 'Заменить {block}…',
@@ -614,11 +620,13 @@ export default {
   'Save or discard notes and reset block replacements, then reload this window to switch languages.':
     'Сохраните или отмените изменения в заметках и сбросьте замены блоков. Затем перезагрузите это окно, чтобы сменить язык.',
   'Save screenshot': 'Сохранить скриншот',
+  'Save view': 'Сохранить вид',
   'Saved as a new file': 'Сохранено как новый файл',
   'Saved copy': 'Сохранённая копия',
   "Saved in Litematica's schematics folder": 'Сохранено в папку схематик Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Сохранён в папку shaderpacks, так что Iris тоже сможет его использовать.',
+  'Saved views': 'Сохранённые виды',
   'Saving a schematic needs Litematica': 'Чтобы сохранить схематику, нужен Litematica',
   'Saving…': 'Сохранение…',
   "Scan the code with the phone's camera": 'Отсканируйте код камерой телефона',
@@ -906,6 +914,7 @@ export default {
   'Video saved': 'Видео сохранено',
   View: 'Вид',
   'View cube': 'Куб вида',
+  'View name': 'Название вида',
   Views: 'Виды',
   'Visible to': 'Кому видно',
   'Was {block}': 'Было: {block}',

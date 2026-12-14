@@ -96,6 +96,7 @@ export default {
     'Verifica só os blocos desta visualização. Compartilhe com os arredores para verificar o terreno em volta.',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     'Verifica os {m} blocos de arredores capturados em volta. Uma farm precisa de tudo protegido num raio de 128 blocos de onde você fica parado.',
+  'Choose a different name': 'Escolha outro nome',
   'Choose another file…': 'Escolher outro arquivo…',
   "Choose another name: Litescape doesn't change the file you opened":
     'Escolha outro nome: o Litescape não altera o arquivo que você abriu',
@@ -150,6 +151,7 @@ export default {
   'Copy material list': 'Copiar lista de materiais',
   'Copy screenshot': 'Copiar captura de tela',
   'Copy the selected text.': 'Copie o texto selecionado.',
+  'Copy view link without the name': 'Copiar link da vista sem o nome',
   "Couldn't answer the share request": 'Não foi possível responder ao pedido',
   "Couldn't capture surroundings": 'Não foi possível capturar os arredores',
   "Couldn't change phone access": 'Não foi possível mudar o acesso pelo celular',
@@ -176,6 +178,7 @@ export default {
   "Couldn't save the file": 'Não foi possível salvar o arquivo',
   "Couldn't save the notes": 'Não foi possível salvar as notas',
   "Couldn't save the schematic": 'Não foi possível salvar a schematic',
+  "Couldn't save views on this device": 'Não foi possível salvar as vistas neste dispositivo',
   "Couldn't share": 'Não foi possível compartilhar',
   "Couldn't stop sharing": 'Não foi possível parar de compartilhar',
   'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
@@ -455,6 +458,7 @@ export default {
   'Only chunks loaded on the server can be read.': 'Só é possível ler chunks carregados no servidor.',
   'Only loaded chunks were checked. Operators can check the rest.':
     'Só os chunks carregados foram verificados. Operadores podem verificar o resto.',
+  'Only on this device': 'Só neste dispositivo',
   'Only people you choose': 'Só quem você escolher',
   'Only the owner of both schematics or an operator can connect them':
     'Só o dono dos dois esquemáticos ou um operador pode conectá-los',
@@ -477,6 +481,7 @@ export default {
   'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
     'Abra no jogo para ver o que ele guarda. Este servidor só mostra a diferença para jogadores que podem ler regiões.',
   'Open it under Shared on this server to see them.': 'Abra em “Compartilhados neste servidor” para vê-los.',
+  'Open on the same server with Litescape.': 'Abra com o Litescape no mesmo servidor.',
   'Open shader settings': 'Abrir configurações de shaders',
   'Operators can always see shared schematics.': 'Operadores sempre podem ver esquemáticos compartilhados.',
   Orbit: 'Orbitar',
@@ -575,6 +580,7 @@ export default {
   'Remove {name}': 'Remover {name}',
   Removed: 'Removido',
   'Removed from Litematica': 'Removida do Litematica',
+  Rename: 'Renomear',
   'Replace {block} with': 'Substituir {block} por',
   'Replace {block} with…': 'Substituir {block} por…',
   'Replace {block}…': 'Substituir {block}…',
@@ -604,11 +610,13 @@ export default {
   'Save or discard notes and reset block replacements, then reload this window to switch languages.':
     'Salve ou descarte as notas e desfaça as substituições de blocos. Depois, recarregue esta janela para mudar o idioma.',
   'Save screenshot': 'Salvar captura de tela',
+  'Save view': 'Salvar vista',
   'Saved as a new file': 'Salvo como novo arquivo',
   'Saved copy': 'Cópia salva',
   "Saved in Litematica's schematics folder": 'Salva na pasta de schematics do Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'Salvo na sua pasta shaderpacks, para que o Iris também possa usar.',
+  'Saved views': 'Vistas salvas',
   'Saving a schematic needs Litematica': 'Salvar uma schematic requer o Litematica',
   'Saving…': 'Salvando…',
   "Scan the code with the phone's camera": 'Escaneie o código com a câmera do celular',
@@ -898,6 +906,7 @@ export default {
   'Video saved': 'Vídeo salvo',
   View: 'Visualização',
   'View cube': 'Cubo de visualização',
+  'View name': 'Nome da vista',
   Views: 'Visualizações',
   'Visible to': 'Visível para',
   'Was {block}': 'Antes: {block}',

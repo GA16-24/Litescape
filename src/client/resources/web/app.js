@@ -29,6 +29,8 @@ import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
+import { viewMenu } from './view-menu.js';
+import { linkedView, restoreCamera, shareable, snapshot, stopGlide, viewpointKey } from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
 holdImeKeys(window);
@@ -856,7 +858,7 @@ const loadNames = () => {
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
   if (!force) FILES?.cancelAutoOpen();
-  const { at, ...view } = desc; // a block to look at once, from a portal row's link
+  const { at, viewpoint, ...view } = desc;
   desc = view;
   const key = keyOf(desc);
   const changedView = key !== keyOf(S.desc);
@@ -865,7 +867,10 @@ async function open(desc, { force = false, replace = false } = {}) {
   // A page with one view has nothing to name, and an exported one may not inside a frame.
   if (!EXPORT && !FILES?.single) showHash(hashOf(desc), changedView && !replace);
   if (narrow.matches && !force && !replace) toggle('sidebar', false); // it covers the view
-  if (!force && !changedView && S.data) return focusBlock();
+  if (!force && !changedView && S.data && !S.loadingKey) {
+    if (viewpoint) return followView(viewpoint);
+    return focusBlock();
+  }
   if (changedView) {
     // Picking in the view belongs to the view it started in
     S.farmPick = null;
@@ -890,7 +895,8 @@ async function open(desc, { force = false, replace = false } = {}) {
     clearScene();
     renderInspector();
   }
-  S.sig = viewSig(desc);
+  const scope = viewScope(desc);
+  S.sig = scope;
   renderNav();
   renderTop();
   clearChanges(); // a reload may bring another version
@@ -905,8 +911,9 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     delete data.sections;
-    S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
+    S.raw = { key, scope, data: { ...data } }; // as downloaded, for swaps to start from again
     await show(desc, data, token, changedView);
+    if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
     showError(desc, err.message, err);
@@ -960,6 +967,7 @@ async function show(desc, data, token, changedView) {
 }
 
 function prepare(data, atlas, refit) {
+  views.close();
   const mids = new Map(),
     tmids = new Map();
   data.mats = []; // material groups by block id
@@ -2064,7 +2072,7 @@ function onState() {
     open(S.desc, { force: true });
     return;
   }
-  const sig = viewSig(S.desc);
+  const sig = viewScope(S.desc);
   if (sig !== S.sig) {
     // The selection or placement changed in game (or a failed load may now work): reload once it settles.
     clearTimeout(reloadTimer);
@@ -2085,7 +2093,7 @@ function exists(d) {
 }
 
 function parseHash(hash = location.hash) {
-  const [, type, id, pos] = hash.split('/');
+  const [, type, id, pos, viewpoint] = hash.split('/');
   const at = pos?.split(',').map(Number);
   if (!['selection', 'placement', 'shared', 'file'].includes(type)) return null;
   let raw;
@@ -2094,6 +2102,7 @@ function parseHash(hash = location.hash) {
   } catch {
     return null; // a hand-edited hash with a broken escape
   }
+  if (pos === 'view1') return type === 'shared' && publicShare(raw) ? { type, id: raw, viewpoint } : null;
   return { type, id: raw || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
 }
 
@@ -2118,6 +2127,7 @@ function clearScene() {
 
 let lastOverlay = null;
 function showOverlay(html, translucent = false) {
+  views.update(false);
   const o = $('overlay');
   if (html === lastOverlay && !o.hidden) return; // shown again every second; its buttons keep the focus and clicks
   o.innerHTML = lastOverlay = html;
@@ -2135,6 +2145,7 @@ function hideOverlayIfLoaded() {
   S.loadingKey = null;
   $('overlay').hidden = true;
   $('layers').hidden = $('nav-cube').hidden = false;
+  views.update(true);
   renderLayers();
 }
 function setLoadingText(t) {
@@ -2871,6 +2882,7 @@ function renderTop() {
   for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
     $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
+  views.update($('overlay').hidden);
 }
 
 // Status polls re-render every 2 s; rewriting unchanged HTML would close open dropdowns and drop clicks.
@@ -4756,6 +4768,62 @@ function renderStep() {
       .join('')}`;
 }
 
+function viewScope(desc) {
+  const { type, id } = desc;
+  const shared = type === 'shared' && findShared(id);
+  const source = type === 'file' ? (EXPORT ? location.pathname : 'file') : viewServer();
+  return JSON.stringify([
+    type,
+    id,
+    source,
+    S.api.me?.uuid ?? S.api.player,
+    shared ? shared.dim : type !== 'file' && S.api.dim,
+    shared && [shared.owner, shared.hash],
+    viewSig(desc),
+  ]);
+}
+
+function publicShare(id) {
+  if (!isLive() || readOnly || S.access?.id === id || !S.connected) return null;
+  const shared = findShared(id);
+  return shareable(shared, location) && !isHidden(shared) && !isPending(shared) ? shared : null;
+}
+
+const views = viewMenu({
+  icons: ICON,
+  toast,
+  current: () => (S.data && !S.loadingKey && !take && S.raw.scope === S.sig ? S.data : null),
+  keyFor: (data) => (data.viewKey ??= viewpointKey(S.raw.scope, data)),
+  capture: () => snapshot(camera, controls.target, orthoH, S),
+  recall: restoreView,
+  share: () => S.desc?.type === 'shared' && !S.data?.swapped && publicShare(S.desc.id),
+});
+
+function followView(payload) {
+  const shared = publicShare(S.desc.id);
+  if (!shared || take || S.data.swapped || S.raw.scope !== viewScope(S.desc)) return;
+  const view = linkedView(payload, shared, S.data);
+  if (view) restoreView(view);
+}
+
+function restoreView(view) {
+  turn = null;
+  const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
+  S.pendingFit = S.jump = S.data.walkStage = false;
+  S.focus = S.walk = null;
+  syncWalkBox();
+  Object.assign(S, { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso });
+  camera = restoreCamera(view, controls, persp, ortho);
+  orthoH = view.halfHeight;
+  resize();
+  controls.update();
+  syncPreset();
+  syncShaderView();
+  renderLayers();
+  renderInspector();
+  remesh();
+}
+
 function setLayer(mode, y) {
   if (!S.data) return;
   const top = S.data.size[1] - 1;
@@ -4829,9 +4897,7 @@ function lookFrom(dir, preset) {
   const done = () => preset && camera === ortho && setBlueprint(preset);
   const pos = camera.position.clone(),
     at = controls.target.clone();
-  controls.enableDamping = false; // drops what's left of a drag's glide, so the turn ends on the side
-  controls.update();
-  controls.enableDamping = true;
+  stopGlide(controls);
   camera.position.copy(pos);
   controls.target.copy(at);
   // Heading and tilt turn separately, so the view can't spin round as it reaches Top or Bottom.

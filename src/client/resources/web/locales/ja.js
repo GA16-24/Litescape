@@ -97,6 +97,7 @@ export default {
     'このビューのブロックだけを調べます。周辺を含めて共有すると、周りの地形も調べられます。',
   'Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.':
     '周りで取り込んだ{m}ブロック分の周辺を調べます。トラップタワーでは、待機場所から128ブロック以内をすべて湧き潰しする必要があります。',
+  'Choose a different name': '別の名前を選んでください',
   'Choose another file…': '別のファイルを選ぶ…',
   "Choose another name: Litescape doesn't change the file you opened":
     '別の名前を選んでください。Litescape は開いたファイルを変更しません',
@@ -151,6 +152,7 @@ export default {
   'Copy material list': '資材リストをコピー',
   'Copy screenshot': 'スクリーンショットをコピー',
   'Copy the selected text.': '選択されたテキストをコピーしてください。',
+  'Copy view link without the name': '名前を含めずにビューのリンクをコピー',
   "Couldn't answer the share request": '共有リクエストに応答できませんでした',
   "Couldn't capture surroundings": '周辺を取り込めませんでした',
   "Couldn't change phone access": 'スマホからのアクセスを変更できませんでした',
@@ -177,6 +179,7 @@ export default {
   "Couldn't save the file": 'ファイルを保存できませんでした',
   "Couldn't save the notes": 'メモを保存できませんでした',
   "Couldn't save the schematic": '設計図を保存できませんでした',
+  "Couldn't save views on this device": 'このデバイスにビューを保存できませんでした',
   "Couldn't share": '共有できませんでした',
   "Couldn't stop sharing": '共有を停止できませんでした',
   'Count as built for everyone who sees this share. Redstone parts are always checked exactly.':
@@ -450,6 +453,7 @@ export default {
   'Only chunks loaded on the server can be read.': 'サーバーで読み込まれているチャンクしか読み取れません。',
   'Only loaded chunks were checked. Operators can check the rest.':
     '読み込み済みのチャンクだけを確認しました。残りはオペレーターが確認できます。',
+  'Only on this device': 'このデバイスのみ',
   'Only people you choose': '選んだ人のみ',
   'Only the owner of both schematics or an operator can connect them':
     'つなげられるのは両方の設計図の所有者かオペレーターだけです',
@@ -472,6 +476,7 @@ export default {
   'Open it in the game to see what it holds. This server shows the difference only to players it lets read regions.':
     '中身はゲーム内で開いて確認してください。このサーバーは、範囲の読み取りを許可したプレイヤーにだけ違いを表示します。',
   'Open it under Shared on this server to see them.': '「このサーバーで共有中」から開くと確認できます。',
+  'Open on the same server with Litescape.': '同じサーバーで Litescape を使って開いてください。',
   'Open shader settings': 'シェーダー設定を開く',
   'Operators can always see shared schematics.': 'オペレーターは共有された設計図をいつでも閲覧できます。',
   Orbit: '回転',
@@ -570,6 +575,7 @@ export default {
   'Remove {name}': '{name} を削除',
   Removed: '削除',
   'Removed from Litematica': 'Litematica から削除しました',
+  Rename: '名前を変更',
   'Replace {block} with': '{block}を次に置き換え',
   'Replace {block} with…': '{block}を次に置き換え…',
   'Replace {block}…': '{block}を置き換え…',
@@ -599,11 +605,13 @@ export default {
   'Save or discard notes and reset block replacements, then reload this window to switch languages.':
     'メモを保存または破棄し、ブロックの置き換えをリセットしてから、このウィンドウを再読み込みすると言語が切り替わります。',
   'Save screenshot': 'スクリーンショットを保存',
+  'Save view': 'ビューを保存',
   'Saved as a new file': '新しいファイルとして保存しました',
   'Saved copy': '保存されたコピー',
   "Saved in Litematica's schematics folder": 'Litematica の設計図フォルダーに保存しました',
   'Saved to your shaderpacks folder, so Iris can use it too.':
     'shaderpacks フォルダーに保存したので、Iris でも使えます。',
+  'Saved views': '保存したビュー',
   'Saving a schematic needs Litematica': '設計図の保存には Litematica が必要です',
   'Saving…': '保存中…',
   "Scan the code with the phone's camera": 'スマホのカメラでコードをスキャンしてください',
@@ -886,6 +894,7 @@ export default {
   'Video saved': '動画を保存しました',
   View: 'ビュー',
   'View cube': 'ビューキューブ',
+  'View name': 'ビュー名',
   Views: 'ビュー',
   'Visible to': '公開範囲',
   'Was {block}': '変更前: {block}',

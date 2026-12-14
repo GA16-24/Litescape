@@ -288,6 +288,30 @@ async function check(name, browserType, executablePath) {
           }
         });
         if (densityProblem) problems.push(densityProblem);
+        await p.click('[data-cam=on]');
+        await p.click('[data-mode=single]');
+        await p.click('#act-views');
+        await p.fill('#view-name', 'Floor plan');
+        await p.click('#view-save');
+        await p.click('#view-list [aria-label=Rename]');
+        await p.fill('#view-name', 'Top floor');
+        await p.press('#view-name', 'Enter');
+        await p.waitForSelector('#view-list [aria-label="Top floor"]');
+        if (await p.isVisible('#view-list [title^=Copy]')) problems.push('a local file offers a share link');
+        await p.keyboard.press('Escape');
+        await p.click('[data-cam=""]');
+        await p.reload();
+        await p.setViewportSize({ width: 1440, height: 900 });
+        await p.click('#act-views');
+        await p.click('#view-list [aria-label="Top floor"]');
+        if (
+          !(await p.isVisible('[data-cam=on][aria-checked=true]')) ||
+          !(await p.isVisible('[data-mode=single][aria-checked=true]'))
+        )
+          problems.push('the saved view lost its projection or layer after a reload');
+        await p.click('#act-views');
+        await p.click('#view-list [aria-label="Remove Top floor"]');
+        if (await p.isVisible('#view-list button')) problems.push('the removed view remains in the list');
       }
       await ctx.close();
     }
