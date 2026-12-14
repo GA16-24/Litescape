@@ -150,6 +150,7 @@ export default {
   'Copy error message': 'エラーメッセージをコピー',
   'Copy material list': '資材リストをコピー',
   'Copy screenshot': 'スクリーンショットをコピー',
+  'Copy the selected text.': '選択されたテキストをコピーしてください。',
   "Couldn't answer the share request": '共有リクエストに応答できませんでした',
   "Couldn't capture surroundings": '周辺を取り込めませんでした',
   "Couldn't change phone access": 'スマホからのアクセスを変更できませんでした',

@@ -149,6 +149,7 @@ export default {
   'Copy error message': 'Скопировать текст ошибки',
   'Copy material list': 'Копировать список материалов',
   'Copy screenshot': 'Копировать скриншот',
+  'Copy the selected text.': 'Скопируйте выделенный текст.',
   "Couldn't answer the share request": 'Не удалось ответить на запрос',
   "Couldn't capture surroundings": 'Не удалось захватить окрестности',
   "Couldn't change phone access": 'Не удалось изменить доступ с телефона',

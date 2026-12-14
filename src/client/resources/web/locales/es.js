@@ -149,6 +149,7 @@ export default {
   'Copy error message': 'Copiar mensaje de error',
   'Copy material list': 'Copiar lista de materiales',
   'Copy screenshot': 'Copiar captura de pantalla',
+  'Copy the selected text.': 'Copia el texto seleccionado.',
   "Couldn't answer the share request": 'No se pudo responder a la solicitud',
   "Couldn't capture surroundings": 'No se pudieron capturar los alrededores',
   "Couldn't change phone access": 'No se pudo cambiar el acceso desde el móvil',

@@ -148,6 +148,7 @@ export default {
   'Copy error message': '오류 메시지 복사',
   'Copy material list': '재료 목록 복사',
   'Copy screenshot': '스크린샷 복사',
+  'Copy the selected text.': '선택한 텍스트를 복사하세요.',
   "Couldn't answer the share request": '공유 요청에 응답하지 못했어요',
   "Couldn't capture surroundings": '주변을 담지 못했어요',
   "Couldn't change phone access": '휴대폰 접근을 바꾸지 못했습니다',

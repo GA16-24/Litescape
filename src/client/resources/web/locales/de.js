@@ -149,6 +149,7 @@ export default {
   'Copy error message': 'Fehlermeldung kopieren',
   'Copy material list': 'Materialliste kopieren',
   'Copy screenshot': 'Screenshot kopieren',
+  'Copy the selected text.': 'Kopiere den markierten Text.',
   "Couldn't answer the share request": 'Die Freigabeanfrage konnte nicht beantwortet werden',
   "Couldn't capture surroundings": 'Umgebung konnte nicht erfasst werden',
   "Couldn't change phone access": 'Handy-Zugriff konnte nicht geändert werden',

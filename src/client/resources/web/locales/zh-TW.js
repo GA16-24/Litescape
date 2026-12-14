@@ -144,6 +144,7 @@ export default {
   'Copy error message': '複製錯誤訊息',
   'Copy material list': '複製材料清單',
   'Copy screenshot': '複製螢幕截圖',
+  'Copy the selected text.': '請複製選取的文字。',
   "Couldn't answer the share request": '無法回應分享請求',
   "Couldn't capture surroundings": '無法擷取周圍環境',
   "Couldn't change phone access": '無法變更手機存取',

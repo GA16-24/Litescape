@@ -144,6 +144,7 @@ export default {
   'Copy error message': '复制错误信息',
   'Copy material list': '复制材料列表',
   'Copy screenshot': '复制截图',
+  'Copy the selected text.': '请复制选中的文本。',
   "Couldn't answer the share request": '无法回应共享请求',
   "Couldn't capture surroundings": '无法捕获周边环境',
   "Couldn't change phone access": '无法更改手机访问',

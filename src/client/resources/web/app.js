@@ -2793,9 +2793,7 @@ const reportLabels = {
 function blockReportHtml({ namespaces, rows }) {
   if (!rows.length) return '';
   const limit = 8;
-  const copy = navigator.clipboard?.writeText
-    ? `<button type="button" class="link" id="copy-block-report" aria-label="${t('Copy block report')}">${ICON.copy}${t('Copy all')}</button>`
-    : '';
+  const copy = `<button type="button" class="link" id="copy-block-report" aria-description="${t('Copy block report')}">${ICON.copy}${t('Copy all')}</button>`;
   const warning = `<span role="img" aria-label="${reportLabels.unknown}" data-tip="${reportLabels.unknown}">${ICON.alert}</span>`;
   return `<div class="block-report">
     <div class="panel-head"><h3>${t('Block IDs')}</h3>${copy}</div>
@@ -5419,12 +5417,23 @@ function downloadMaterials() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function copyBlockReport() {
-  navigator.clipboard.writeText(reportText(S.data.blockReport, reportLabels)).then(
-    () => toast(t('Copied'), t('Block IDs')),
-    () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
-  );
+async function copyBlockReport() {
+  const text = reportText(S.data.blockReport, reportLabels);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const field = $('block-report-text');
+    field.value = text;
+    $('block-report-dialog').showModal();
+    field.select();
+    return;
+  }
+  toast(t('Copied'), t('Block IDs'));
 }
+
+$('block-report-dialog').addEventListener('close', () => {
+  $('block-report-text').value = '';
+});
 
 function copyMaterials() {
   const d = S.data;
