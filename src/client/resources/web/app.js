@@ -3754,7 +3754,7 @@ const PIN_SPOTS = [
 const pinDir = new THREE.Vector3();
 
 /** Where this view's notes live, from this view's schematic corner: its share, the exported file, or this browser. */
-function pinSource() {
+function pinSource(localPins = lists.pins) {
   if (EXPORT) return { list: EXPORT.pins || [], off: [0, 0, 0] };
   const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
@@ -3780,7 +3780,6 @@ function pinSource() {
 const lists = localLists(() =>
   toast(t('Unsaved changes'), t('Local notes and ticks may be lost on reload.'), { error: true }),
 );
-const localPins = lists.pins;
 let renderedPins = [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
@@ -5323,9 +5322,9 @@ async function sharePlacement(id, swaps = []) {
     const pinsToShare = () => {
       if (!p || p.sharedId || merges.length) return [];
       const size = boxSize(p.boxes);
-      return localPins(keyOf({ type: 'placement', id })).filter((pin) =>
-        pin.at.every((value, axis) => value >= 0 && value < size[axis]),
-      );
+      return lists
+        .pinsForTransfer(keyOf({ type: 'placement', id }))
+        .filter((pin) => pin.at.every((value, axis) => value >= 0 && value < size[axis]));
     };
     if (pinsToShare().length > MAX_PINS) throw new Error(t('A build can have at most 50 notes'));
     const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
@@ -5861,7 +5860,7 @@ function openExport() {
   if (!S.data || EXPORT) return;
   const pl = S.desc.type === 'placement' ? S.api.placements?.find((p) => p.id === S.desc.id) : null;
   const shared = S.desc.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
-  const pins = pinSource();
+  const pins = pinSource(lists.pinsForTransfer);
   Object.assign(EXP, {
     desc: S.desc,
     swaps: (S.swaps.get(keyOf(S.desc)) || []).map(({ from, to }) => ({ from, to })),

@@ -163,6 +163,24 @@ test('two windows adding the 50th note keep the overflow pending until a note is
   assert.deepEqual(events, ['warn', 'clear']);
 });
 
+test('a failed read during sharing never transfers a cached note deleted in another window', () => {
+  const { storage, open } = browser();
+  const view = open();
+  const other = open();
+  other.changePin('house', null, note);
+  assert.deepEqual(view.pinsForTransfer('house'), [note]);
+  other.changePin('house', note, null);
+  storage.blocked = true;
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  assert.deepEqual(view.pins('house'), [note]);
+  const pending = { ...note, text: 'Added in this window' };
+  view.changePin('house', null, pending);
+  assert.deepEqual(view.pinsForTransfer('house'), [pending]);
+  storage.blocked = false;
+  assert.deepEqual(view.pins('house'), [pending]);
+  assert.deepEqual(view.pinsForTransfer('house'), [pending]);
+});
+
 test('a read failure uses the last good list and never writes over unread changes', () => {
   const { storage, open } = browser();
   const view = open();

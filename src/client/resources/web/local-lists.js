@@ -49,11 +49,11 @@ export function localLists(warn, storage = () => localStorage) {
     return last[key];
   }
 
-  function latest(key) {
+  function latest(key, fallback = last[key]) {
     try {
       return read(key);
     } catch {
-      return last[key] || {};
+      return fallback || {};
     }
   }
 
@@ -88,6 +88,7 @@ export function localLists(warn, storage = () => localStorage) {
 
   return {
     pins: (id) => withPins(latest(PINS), id, pins.get(id)),
+    pinsForTransfer: (id) => withPins(latest(PINS, {}), id, pins.get(id)),
     changePin(id, before, after, preferred) {
       if (!pins.has(id)) pins.set(id, []);
       pins.get(id).push({ before, after, preferred });
