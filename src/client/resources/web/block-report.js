@@ -3,15 +3,15 @@ export function blockReport({ mats, unknown }) {
   const namespaces = new Set();
   const rows = [];
   let unknownCount = 0;
-  for (const { n, total } of mats) {
-    if (!total) continue;
+  for (const { n, total, cells = total } of mats) {
+    if (!cells) continue;
     const colon = n.indexOf(':');
     const namespace = colon > 0 ? n.slice(0, colon) : 'minecraft';
     const unresolved = missing.has(n);
     if (namespace !== 'minecraft') namespaces.add(namespace);
     else if (!unresolved) continue;
-    if (unresolved) unknownCount += total;
-    rows.push({ id: escapeField(n), total, unknown: unresolved });
+    if (unresolved) unknownCount += cells;
+    rows.push({ id: escapeField(n), total: cells, unknown: unresolved });
   }
   rows.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
   return { namespaces: [...namespaces].map(escapeField).sort(), rows, unknownCount };

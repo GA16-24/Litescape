@@ -64,6 +64,16 @@ test('a malformed ID cannot add namespaces, columns or rows to the preview or co
   ]);
 });
 
+test('the block report counts occupied cells even when placing them takes a different number of items', () => {
+  const mats = [
+    { n: 'minecraft:candle', cells: 1, total: 4 },
+    { n: 'minecraft:oak_door', cells: 2, total: 1 },
+  ];
+  const report = blockReport({ mats, unknown: mats.map((mat) => mat.n) });
+  assert.equal(report.unknownCount, 3);
+  assert.equal(reportText(report, labels), 'minecraft:candle\t1\tBloc inconnu\nminecraft:oak_door\t2\tBloc inconnu');
+});
+
 test('a vanilla unknown alone is reported without suggesting a mod', () => {
   const report = blockReport({ mats: [{ n: 'minecraft:future', total: 1 }], unknown: ['minecraft:future'] });
   assert.equal(reportText(report, labels), 'minecraft:future\t1\tBloc inconnu');

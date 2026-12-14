@@ -18,6 +18,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
 import { pickVoxel } from './picking.js';
 import { qr } from './qr.js';
+import { bundles, itemAmounts } from './quantities.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
@@ -971,11 +972,12 @@ function prepare(data, atlas, refit) {
     const [ids, list] = e.t ? [tmids, data.tmats] : [mids, data.mats];
     if (!ids.has(e.n)) {
       ids.set(e.n, list.length);
-      list.push({ n: e.n, item: e.i || e.n, name: nameOf(e.n), pal: [], icon: null });
+      list.push({ n: e.n, item: e.i || e.n, stack: e.stack, name: nameOf(e.n), pal: [], icon: null });
     }
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
+  data.itemAmount = itemAmounts(data);
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
     name: nameOf(id),
@@ -1856,6 +1858,7 @@ function countMaterials() {
   const d = S.data;
   if (!d) return;
   for (const m of d.mats) {
+    m.cells = 0;
     m.total = 0;
     m.ok = 0;
     m.unverified = false;
@@ -1866,7 +1869,7 @@ function countMaterials() {
   d.actBad = 0;
   d.notLoaded = 0;
   d.nonAir = 0;
-  eachBlock(d.sec, (i, p) => {
+  eachBlock(d.sec, (i, p, _slot, col, row, layer) => {
     const e = d.palette[p];
     // the Surroundings panel reports chunks it couldn't read
     if (e === null) d.notLoaded += p < (d.terrainFrom ?? Infinity);
@@ -1874,8 +1877,10 @@ function countMaterials() {
     d.nonAir++;
     const m = d.mats[e.mid];
     if (st && (st[i] === 5 || !STATUS[st[i]])) m.unverified = true;
-    m.total++;
-    if (st) m.ok += placedItems(st[i], 1, shortfalls?.[i]);
+    m.cells++;
+    const amount = d.itemAmount(p, col, row, layer);
+    m.total += amount;
+    if (st) m.ok += placedItems(st[i], amount, shortfalls?.[i]);
     if (e.act) {
       d.act++;
       d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
@@ -3089,7 +3094,9 @@ function renderInspector() {
       .map((m) => {
         const idx = data.mats.indexOf(m);
         const done = S.status && m.left === 0;
-        const placed = S.status ? t('{ok} of {total} placed', { ok: m.ok, total: m.total }) : stacks(m.total);
+        const placed = S.status
+          ? t('{ok} of {total} placed', { ok: m.ok, total: m.total })
+          : stacks(m.total, m.item, m.stack);
         const held =
           inv && S.haveNeed && !done && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
@@ -4637,10 +4644,10 @@ function rawHtml(data, q) {
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
   return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
-    .map(
-      ([id, n]) =>
-        `<div class="mat">${icon(id)}<span class="m-name">${esc(nameOf(id))}${stacks(n) ? `<span class="m-sub">${stacks(n)}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`,
-    )
+    .map(([id, n]) => {
+      const sub = stacks(n, id, data.recipes.items[id]?.stack);
+      return `<div class="mat">${icon(id)}<span class="m-name">${esc(nameOf(id))}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`;
+    })
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
     S.status
       ? `<div class="mats-more">${t(data.emats.length && !S.hideItems ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
@@ -4648,13 +4655,11 @@ function rawHtml(data, q) {
   }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
 }
 
-/** "2 shulkers + 3 stacks + 5" for a block count; a shulker box holds 27 stacks of 64. */
-function stacks(n) {
-  if (n < 64) return '';
-  const b = Math.floor(n / 1728),
-    s = Math.floor((n % 1728) / 64),
-    r = n % 64;
-  return [b && t('{n} shulkers', { n: b }), s && t('{n} stacks', { n: s }), r].filter(Boolean).join(' + ');
+function stacks(count, id, limit) {
+  const [boxes, full, rest] = bundles(count, id, limit);
+  return [boxes && t('{n} shulkers', { n: boxes }), full && t('{n} stacks', { n: full }), rest]
+    .filter(Boolean)
+    .join(' + ');
 }
 
 function renderLayers() {
@@ -4731,8 +4736,10 @@ function renderStep() {
       lo[a] = Math.min(lo[a], p[a]);
       hi[a] = Math.max(hi[a], p[a] + 1);
     }
-    const mid = d.palette[blockAt(d.sec, i)].mid;
-    count.set(mid, (count.get(mid) || 0) + 1);
+    const index = blockAt(d.sec, i);
+    const mid = d.palette[index].mid;
+    const amount = d.itemAmount(index, p[0], p[1], p[2]);
+    if (amount) count.set(mid, (count.get(mid) || 0) + amount);
     warn |= flags[k];
   }
   nextBox.position.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
@@ -5443,7 +5450,7 @@ function copyMaterials() {
     .map((m) =>
       S.status
         ? `${m.name}\t${t('{n} left', { n: m.left })}\t${m.ok}/${m.total}`
-        : `${m.name}\t${m.total}\t${stacks(m.total)}`,
+        : `${m.name}\t${m.total}\t${stacks(m.total, m.item, m.stack)}`,
     )
     .concat(
       (S.hideItems ? [] : d.emats).map(
@@ -5452,7 +5459,7 @@ function copyMaterials() {
     )
     .concat((S.hideItems ? [] : d.cmats).map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
-  if (r) rows = r.raw.map(([id, n]) => `${nameOf(id)}\t${n}\t${stacks(n)}`);
+  if (r) rows = r.raw.map(([id, n]) => `${nameOf(id)}\t${n}\t${stacks(n, id, d.recipes.items[id]?.stack)}`);
   navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
