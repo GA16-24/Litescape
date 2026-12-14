@@ -10,6 +10,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
+import { localLists } from './local-lists.js';
 import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
@@ -3776,7 +3777,10 @@ function pinSource() {
     edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
   }; // older servers have no pins
 }
-const localPins = (key) => stored('litweb.pins')[key] || [];
+const lists = localLists(() =>
+  toast(t('Unsaved changes'), t('Local notes and ticks may be lost on reload.'), { error: true }),
+);
+const localPins = lists.pins;
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3877,13 +3881,16 @@ function pinBlock(hit) {
   canvas.addEventListener('click', write, { once: true });
 }
 
-async function savePins(list) {
-  const { sh, off } = pinSource();
-  const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
+async function savePin({ sh, off, list }, index, after) {
+  const toSource = (pin) => ({ at: pin.at.map((value, axis) => value - off[axis]), text: pin.text });
   S.pinOpen = -1; // the numbers may have moved
   const focused = () => $('pins')?.contains(document.activeElement);
   let here = focused();
   if (sh) {
+    const pins = list.map(toSource);
+    if (!after) pins.splice(index, 1);
+    else if (index < 0) pins.push(toSource(after));
+    else pins[index] = toSource(after);
     S.busy.add('pins');
     renderInspector();
     try {
@@ -3899,10 +3906,8 @@ async function savePins(list) {
       renderInspector();
     }
   } else {
-    const all = stored('litweb.pins');
-    if (pins.length) all[keyOf(S.desc)] = pins;
-    else delete all[keyOf(S.desc)];
-    store('litweb.pins', all);
+    const before = list[index];
+    lists.changePin(keyOf(S.desc), before && toSource(before), after && toSource(after));
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
   S.pinDraft = null;
@@ -3913,11 +3918,8 @@ function savePinDraft() {
   const dr = S.pinDraft;
   const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
-  const list = [...pinSource().list];
-  const k = dr.k < 0 ? -1 : editedPin(list, dr);
-  if (k >= 0) list[k] = { at: dr.at, text };
-  else list.push({ at: dr.at, text });
-  savePins(list);
+  const source = pinSource();
+  savePin(source, dr.k < 0 ? -1 : editedPin(source.list, dr), { at: dr.at, text });
 }
 
 /** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */
@@ -3945,17 +3947,17 @@ function pinClick(el) {
   );
   if (!b) return false;
   const k = Number(b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel);
-  const list = pinSource().list;
+  const source = pinSource();
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
     if ('pinGo' in b.dataset) goPin(k);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...list[k], k, was: list[k].text };
+    S.pinDraft = { ...source.list[k], k, was: source.list[k].text };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {
     if (!b.matches(':focus-visible')) b.blur(); // after a click, Enter would delete the note that moves up here
-    savePins(list.filter((_, j) => j !== k));
+    savePin(source, k);
   } else if ('pinSave' in b.dataset) savePinDraft();
   else if ('pinCancel' in b.dataset) cancelPin();
   else {
@@ -5351,35 +5353,13 @@ async function unshare(sharedId, placementId) {
   }
 }
 
-// Where the browser blocks site data, or an exported page is shown inside another site, it lasts until a reload.
-const unsaved = {};
-function stored(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) || '{}');
-  } catch {
-    return unsaved[key] || {};
-  }
-}
-function store(key, value) {
-  unsaved[key] = value;
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {}
-}
-
 /** Materials ticked off as gathered, per schematic, in this browser only. */
 const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
 function gathered() {
-  return new Set(stored('litweb.gathered')[gatheredKey()]);
+  return lists.gathered(gatheredKey());
 }
 function setGathered(n, on) {
-  const all = stored('litweb.gathered');
-  const set = new Set(all[gatheredKey()]);
-  if (on) set.add(n);
-  else set.delete(n);
-  all[gatheredKey()] = [...set];
-  if (!set.size) delete all[gatheredKey()];
-  store('litweb.gathered', all);
+  lists.setGathered(gatheredKey(), n, on);
   renderInspector();
 }
 

@@ -344,6 +344,8 @@ export default {
   'Loaded in Litematica': 'Загружено в Litematica',
   'Loading textures…': 'Загрузка текстур…',
   'Loading…': 'Загрузка…',
+  'Local notes and ticks may be lost on reload.':
+    'При перезагрузке страницы локальные заметки и отметки могут пропасть.',
   'Lock slot {slot}': 'Заблокировать слот {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Сделано в <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
@@ -882,6 +884,7 @@ export default {
   'Unknown blocks': 'Неизвестные блоки',
   'Unknown shader pack': 'Неизвестный шейдерпак',
   'Unlock slot {slot}': 'Разблокировать слот {slot}',
+  'Unsaved changes': 'Изменения не сохранены',
   Untitled: 'Без названия',
   'Up to': 'До',
   'Update copy': 'Обновить копию',

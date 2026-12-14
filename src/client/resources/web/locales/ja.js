@@ -330,6 +330,7 @@ export default {
   'Loaded in Litematica': 'Litematica に読み込みました',
   'Loading textures…': 'テクスチャを読み込み中…',
   'Loading…': '読み込み中…',
+  'Local notes and ticks may be lost on reload.': '再読み込みすると、ローカルのメモとチェックが消えることがあります。',
   'Lock slot {slot}': 'スロット {slot} をロック',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
@@ -862,6 +863,7 @@ export default {
   'Unknown blocks': '不明なブロック',
   'Unknown shader pack': '不明なシェーダーパック',
   'Unlock slot {slot}': 'スロット {slot} のロックを解除',
+  'Unsaved changes': '変更が保存されていません',
   Untitled: '無題',
   'Up to': 'ここまで',
   'Update copy': 'コピーを更新',

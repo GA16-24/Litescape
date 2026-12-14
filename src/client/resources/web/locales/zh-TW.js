@@ -321,6 +321,7 @@ export default {
   'Loaded in Litematica': '已載入 Litematica',
   'Loading textures…': '正在載入材質…',
   'Loading…': '載入中…',
+  'Local notes and ticks may be lost on reload.': '重新載入頁面可能會遺失本機筆記和勾選狀態。',
   'Lock slot {slot}': '鎖定第 {slot} 格',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '以 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 製作',
@@ -826,6 +827,7 @@ export default {
   'Unknown blocks': '未知方塊',
   'Unknown shader pack': '未知的光影包',
   'Unlock slot {slot}': '解鎖第 {slot} 格',
+  'Unsaved changes': '變更未儲存',
   Untitled: '未命名',
   'Up to': '以下',
   'Update copy': '更新副本',
