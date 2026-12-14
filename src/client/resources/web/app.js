@@ -1082,7 +1082,10 @@ function viewSig(desc) {
   const a = S.api;
   if (!a || !desc) return null;
   if (desc.type === 'selection') return a.selection ? a.selection.name + JSON.stringify(a.selection.boxes) : null;
-  if (desc.type === 'file') return String(a.files?.find((f) => f.id === desc.id)?.modified ?? ''); // saved again in Litematica
+  if (desc.type === 'file') {
+    if (FILES) return ''; // Imported files already include the content digest in their id, even after a timestamp change.
+    return String(a.files?.find((f) => f.id === desc.id)?.modified ?? ''); // saved again in Litematica
+  }
   if (desc.type === 'placement') {
     const p = (a.placements || []).find((x) => x.id === desc.id);
     return p ? JSON.stringify(p.boxes) : null;
