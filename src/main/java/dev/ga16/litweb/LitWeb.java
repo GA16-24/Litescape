@@ -943,7 +943,7 @@ public final class LitWeb implements ModInitializer {
 		ByteArrayOutputStream shortfalls = version >= 3 ? new ByteArrayOutputStream() : null;
 		byte[] st = v.diff(loadedOnly(level), counts, Volume.blocks(subs), swaps == null ? List.of() : swaps, shortfalls);
 		JsonObject more = new JsonObject();
-		if (shortfalls != null && shortfalls.size() > 0) more.addProperty("shortfalls", java.util.Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
+		if (shortfalls != null && counts[Volume.WRONG_STATE] > 0) more.addProperty("shortfalls", java.util.Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
 		if (version < 2) wants = List.of();
 		if (wants != null) more.add("c", Contents.json(Contents.check(v, st, counts, wants, level), detail, level.registryAccess()));
 		else more.addProperty("off", "share");

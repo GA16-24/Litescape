@@ -1021,8 +1021,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		byte[] judged = r.diff(pos -> Volume.parse("minecraft:" + rule[pos.getX()][1]), new int[Volume.STATUSES], Volume.blocks(null), List.of(), shortfalls);
 		var missing = new java.io.ByteArrayInputStream(shortfalls.toByteArray());
 		for (int i = 0; i < rule.length; i++) {
-			check(judged[i] == Byte.parseByte(rule[i][2]), rule[i][1] + " for " + rule[i][0] + " is " + judged[i]);
-			if (judged[i] == Volume.WRONG_STATE) check(missing.read() == (rule[i].length == 4 ? Integer.parseInt(rule[i][3]) : 0),
+			check(Byte.toString(judged[i]).equals(rule[i][2]), rule[i][1] + " for " + rule[i][0] + " is " + judged[i]);
+			if (judged[i] == Volume.WRONG_STATE) check(Integer.toString(missing.read()).equals(rule[i].length == 4 ? rule[i][3] : "0"),
 				"wrong shopping shortfall for " + rule[i][1] + " in place of " + rule[i][0]);
 		}
 		check(missing.available() == 0, "only wrong states have shortfall bytes");

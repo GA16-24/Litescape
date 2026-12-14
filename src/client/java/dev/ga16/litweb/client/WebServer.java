@@ -597,7 +597,7 @@ final class WebServer {
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				st = (byte[]) r[0];
-				if (shortfalls != null && shortfalls.size() > 0) out.addProperty("shortfalls", Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
+				if (shortfalls != null && counts[Volume.WRONG_STATE] > 0) out.addProperty("shortfalls", Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
 				Volume v = (Volume) r[1];
 				JsonArray wants = (JsonArray) r[2];
 				var server = mc.getSingleplayerServer();
