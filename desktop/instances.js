@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import timers from 'node:timers/promises';
 import zlib from 'node:zlib';
 import { t } from './i18n.js';
 
@@ -400,15 +401,39 @@ export function uninstall(dir) {
   for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) fs.rmSync(j.file);
 }
 
+const DOWNLOAD_MS = 60000;
+
+function retryDelay(after, attempt) {
+  if (/^\d+$/.test(after)) return Number(after) * 1000;
+  const date = Date.parse(after);
+  if (Number.isFinite(date) && new Date(date).toUTCString() === after) return Math.max(0, date - Date.now());
+  return 1000 * 2 ** attempt;
+}
+
 /** Downloads `url` and reads it as `type`, a method of Response. Its errors are for the player. */
-export async function get(url, type = 'json') {
-  const init = { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) };
+export async function get(url, type = 'json', { signal, deadline = Date.now() + DOWNLOAD_MS } = {}) {
+  const timeout = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
+  const init = { headers: { 'User-Agent': UA }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
   const { host } = new URL(url);
   let res;
   try {
-    res = await (net ? net.fetch(url, init) : fetch(url, init));
-    if (res.ok) return await res[type]();
+    for (let attempt = 0; ; attempt++) {
+      init.signal.throwIfAborted();
+      if (Date.now() >= deadline) throw new Error('Download timed out');
+      res = await (net ? net.fetch(url, init) : fetch(url, init));
+      if (res.ok) {
+        const data = await res[type]();
+        init.signal.throwIfAborted();
+        return data;
+      }
+      res.body?.cancel().catch(() => {});
+      if (res.status !== 429 || attempt >= 2) break;
+      const delay = retryDelay(res.headers.get('Retry-After'), attempt);
+      if (delay >= deadline - Date.now()) break;
+      await timers.setTimeout(delay, undefined, { signal: init.signal });
+    }
   } catch (e) {
+    signal?.throwIfAborted();
     // Offline, cut off, or a Wi-Fi sign-in page in place of the JSON
     throw new Error(t("Couldn't reach {host}", { host }), { cause: e });
   }
@@ -416,18 +441,20 @@ export async function get(url, type = 'json') {
 }
 
 /** Downloads the newest Fabric build of each dependency the instance lacks from Modrinth, checking its hash. */
-export async function installDeps(dir, mc, deps = DEPS) {
+export async function installDeps(dir, mc, deps = DEPS, signal) {
+  signal?.throwIfAborted();
+  const budget = { signal, deadline: Date.now() + DOWNLOAD_MS };
   const modsDir = path.join(dir, 'mods');
   fs.mkdirSync(modsDir, { recursive: true });
   const have = jars(dir).flatMap((j) => j.ids);
   for (const slug of deps.filter((d) => !have.includes(d))) {
     const q = new URLSearchParams({ loaders: '["fabric"]', game_versions: JSON.stringify([mc]) });
-    const versions = await get(`https://api.modrinth.com/v2/project/${slug}/version?${q}`);
+    const versions = await get(`https://api.modrinth.com/v2/project/${slug}/version?${q}`, 'json', budget);
     // Newest first, betas included: Fabric API's build for a new Minecraft version is often still marked beta.
     const file = versions[0]?.files.find((f) => f.primary) ?? versions[0]?.files[0];
     if (!file) throw new Error(t('Modrinth has no {mod} for Minecraft {mc} yet', { mod: slug, mc }));
     if (!file.url.startsWith('https://cdn.modrinth.com/')) throw new Error(`Modrinth sent ${slug} from ${file.url}`);
-    const data = Buffer.from(await get(file.url, 'arrayBuffer'));
+    const data = Buffer.from(await get(file.url, 'arrayBuffer', budget));
     if (crypto.createHash('sha512').update(data).digest('hex') !== file.hashes.sha512) {
       throw new Error(`${file.filename} from Modrinth failed its checksum`);
     }
