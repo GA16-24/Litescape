@@ -196,8 +196,8 @@ function vanilla(root) {
 
 function prismInstance(dir, launcher = 'Prism Launcher') {
   const pack = readJson(path.join(dir, 'mmc-pack.json'));
-  if (!pack) return null;
-  const component = (uid) => pack.components?.find((c) => c.uid === uid);
+  if (!pack || (pack.components != null && !Array.isArray(pack.components))) return null;
+  const component = (uid) => pack.components?.find((entry) => entry?.uid === uid);
   const name = /^name=(.*)$/m.exec(readText(path.join(dir, 'instance.cfg')) ?? '')?.[1]?.trim() || path.basename(dir);
   const gameDir = ['minecraft', '.minecraft'].map((n) => path.join(dir, n)).find((d) => fs.existsSync(d));
   return {
@@ -209,12 +209,47 @@ function prismInstance(dir, launcher = 'Prism Launcher') {
   };
 }
 
-function prism(root) {
+function qtString(value) {
+  return value
+    .replace(/^"(.*)"$/, '$1')
+    .replace(/^@@/, '@')
+    .replace(/\\(["\\])/g, '$1');
+}
+
+function additionalPrismDirs(cfg) {
+  const value = /^AdditionalInstanceDirs=(.*)$/m.exec(cfg)?.[1].trim();
+  if (!value) return [];
+  try {
+    const dirs = JSON.parse(/^\[\s*\\"/.test(value) || value.startsWith('"') ? qtString(value) : value);
+    return Array.isArray(dirs) ? dirs.filter((dir) => typeof dir === 'string' && dir.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function physicalPath(dir) {
+  try {
+    return fs.realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+}
+
+function prism(root, libraries) {
   const cfg = readText(path.join(root, 'prismlauncher.cfg')) ?? '';
-  const instances = path.resolve(root, /^InstanceDir=(.*)$/m.exec(cfg)?.[1]?.trim() || 'instances');
-  return subdirs(instances)
-    .map((d) => prismInstance(d))
-    .filter(Boolean);
+  const primary = qtString(/^InstanceDir=(.*)$/m.exec(cfg)?.[1].trim() ?? '') || 'instances';
+  const instances = [];
+  for (const dir of [primary, ...additionalPrismDirs(cfg)]) {
+    const library = path.resolve(root, dir);
+    const key = physicalPath(library);
+    if (libraries.has(key)) continue;
+    libraries.add(key);
+    for (const folder of subdirs(library)) {
+      const instance = prismInstance(folder);
+      if (instance) instances.push(instance);
+    }
+  }
+  return instances;
 }
 
 function curseforgeInstance(dir) {
@@ -291,17 +326,17 @@ export function defaultRoots(home = os.homedir(), platform = process.platform, e
   };
 }
 
-const READERS = { vanilla, prism, modrinth, curseforge };
-
 /** Every instance found, each with what blocks the install (if anything) and the mod version it has. */
 export function scan(roots, folders, mods) {
+  const libraries = new Set();
+  const readers = { vanilla, prism: (root) => prism(root, libraries), modrinth, curseforge };
   const bases = mcBases(mods);
   const span = bases.length > 1 ? t('{from} to {to}', { from: bases[0], to: bases.at(-1) }) : bases[0];
   const found = [];
   for (const [kind, dirs] of Object.entries(roots)) {
     for (const root of dirs) {
       try {
-        found.push(...READERS[kind](root));
+        found.push(...readers[kind](root));
       } catch (e) {
         console.warn(`Skipping ${kind} instances in ${root}:`, e.message);
       }
@@ -311,7 +346,14 @@ export function scan(roots, folders, mods) {
 
   const seen = new Set();
   return found
-    .filter((i) => !seen.has(`${i.dir}\0${i.name}`) && seen.add(`${i.dir}\0${i.name}`))
+    .filter((instance) => {
+      const { dir, name } = instance;
+      const leaf = path.basename(dir);
+      const profile =
+        leaf === 'minecraft' || leaf === '.minecraft' ? path.join(physicalPath(path.dirname(dir)), leaf) : dir;
+      const key = `${profile}\0${name}`;
+      return !seen.has(key) && seen.add(key);
+    })
     .map((i) => {
       const all = jars(i.dir);
       const has = (id) => all.some((j) => j.ids.includes(id));
