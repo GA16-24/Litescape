@@ -27,7 +27,7 @@ import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
-import { built, contentsLines, problems, seek, stepFrom } from './walk.js';
+import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
 holdImeKeys(window);
 
@@ -139,6 +139,7 @@ const S = {
   counts: null,
   statusAt: 0,
   statusSig: '',
+  shortfalls: null,
   vis: null,
   layerMode: 'all',
   layerY: 0,
@@ -865,6 +866,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.contents = null;
     S.counts = null;
     S.statusSig = '';
+    S.shortfalls = null;
     S.swapOld = false;
     S.iso = -1;
     S.filter = 'all';
@@ -1735,10 +1737,12 @@ async function pollStatus(now) {
     S.swapOld = r.swapped === false;
     {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
+      const itemsChanged = r.status !== undefined && r.shortfalls !== S.shortfalls;
       if (changed) S.statusSig = r.status;
       S.counts = r.counts;
       if (r.status !== undefined) {
         S.placed = r.placed || null;
+        S.shortfalls = r.shortfalls;
         S.contents = r.contents || null;
       }
       S.contentsOff = r.contentsOff;
@@ -1752,7 +1756,7 @@ async function pollStatus(now) {
         countMaterials();
         remesh();
         walkFollow(wasSt);
-      }
+      } else if (itemsChanged) countMaterials();
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
       const pct = total ? (r.counts[1] + (r.counts[7] || 0)) / total : 0;
       const server = S.api.server?.key || '';
@@ -1840,6 +1844,7 @@ function countMaterials() {
     m.ok = 0;
   }
   const st = S.status;
+  const shortfalls = st && S.shortfalls ? stateShortfalls(st, b64(S.shortfalls)) : null;
   d.act = 0;
   d.actBad = 0;
   d.notLoaded = 0;
@@ -1852,7 +1857,7 @@ function countMaterials() {
     d.nonAir++;
     const m = d.mats[e.mid];
     m.total++;
-    if (st && (built(st[i]) || st[i] === 8)) m.ok++; // a container with the wrong items is still placed
+    if (st) m.ok += placedItems(st[i], 1, shortfalls?.[i]);
     if (e.act) {
       d.act++;
       d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
@@ -2663,6 +2668,7 @@ function resetView(key) {
   S.data = null;
   S.loadingKey = null;
   S.status = null;
+  S.shortfalls = null;
   S.placed = null;
   S.contents = null;
   S.counts = null;

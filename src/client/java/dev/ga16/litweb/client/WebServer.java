@@ -574,6 +574,7 @@ final class WebServer {
 		int[] counts = new int[Volume.STATUSES];
 		byte[] st;
 		JsonObject placed = null, contents = null;
+		JsonObject out = new JsonObject();
 		String contentsOff = null; // why containers aren't checked: "placement" (only the server could), "server" (too old), "share" (uploaded before)
 		List<net.minecraft.world.level.block.Block[]> swaps;
 		try {
@@ -585,16 +586,18 @@ final class WebServer {
 		switch (type) {
 			case "placement" -> {
 				var subs = Volume.blocks(GSON.fromJson(localSubstitutes(id), SUBSTITUTES_TYPE));
+				ByteArrayOutputStream shortfalls = countsOnly ? null : new ByteArrayOutputStream();
 				Object[] r = onClient(() -> {
 					Schematics.Placement p = Schematics.placement(id);
 					if (p == null) return null;
 					ClientLevel level = mc.level;
 					Volume v = placementVolume(p);
-					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs, swaps);
+					byte[] s = v.diff(pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null, counts, subs, swaps, shortfalls);
 					return new Object[] {s, v, wants(p, level), level.dimension()};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				st = (byte[]) r[0];
+				if (shortfalls != null && counts[Volume.WRONG_STATE] > 0) out.addProperty("shortfalls", Base64.getEncoder().encodeToString(shortfalls.toByteArray()));
 				Volume v = (Volume) r[1];
 				JsonArray wants = (JsonArray) r[2];
 				var server = mc.getSingleplayerServer();
@@ -621,11 +624,12 @@ final class WebServer {
 				JsonObject s = null;
 				for (var e : JsonParser.parseString(Bridge.sharedJson).getAsJsonArray())
 					if (e.getAsJsonObject().get("id").getAsString().equals(id)) s = e.getAsJsonObject();
-				// The first byte asks for SUBSTITUTED (1) and WRONG_CONTENTS (2); older servers ignore it. The reply has seven counts, OK including both.
+				// Older servers omit shortfalls (3). The seven counts include SUBSTITUTED (1) and WRONG_CONTENTS (2) in OK.
 				// Swaps follow as JSON; a server that applied them starts its reply with -1 (LitWeb.status).
 				JsonArray pairs = new JsonArray(); // re-encoded, so padding can't push the request over the packet limit
 				for (var p : swaps) pairs.add(GSON.toJsonTree(List.of(BuiltInRegistries.BLOCK.getKey(p[0]).toString(), BuiltInRegistries.BLOCK.getKey(p[1]).toString())));
-				byte[] ask = swapJson == null ? new byte[] {2} : ("\u0002" + pairs).getBytes(StandardCharsets.UTF_8);
+				byte version = countsOnly ? (byte) 2 : 3;
+				byte[] ask = swapJson == null ? new byte[] {version} : ((char) version + pairs.toString()).getBytes(StandardCharsets.UTF_8);
 				byte[] blob = await(Bridge.request("status", id, ask));
 				byte[] rest;
 				try (DataInputStream in = new DataInputStream(new InflaterInputStream(new java.io.ByteArrayInputStream(blob)))) {
@@ -643,6 +647,7 @@ final class WebServer {
 				if (rest.length == n) contentsOff = "server";
 				else {
 					JsonObject more = JsonParser.parseString(new String(rest, n, rest.length - n, StandardCharsets.UTF_8)).getAsJsonObject();
+					if (!countsOnly && more.has("shortfalls")) out.add("shortfalls", more.get("shortfalls"));
 					if (more.has("off")) contentsOff = more.get("off").getAsString();
 					else contents = onClient(() -> forPage(more.getAsJsonObject("c")));
 				}
@@ -659,7 +664,6 @@ final class WebServer {
 			}
 			default -> throw new HttpError(400, "Unknown status type");
 		}
-		JsonObject out = new JsonObject();
 		out.add("counts", ints(counts));
 		if (swapJson != null) out.addProperty("swapped", swapped);
 		if (!countsOnly) out.addProperty("status", Base64.getEncoder().encodeToString(st));

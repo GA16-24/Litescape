@@ -1,7 +1,39 @@
 // node --test web-dev/walk.test.mjs — the problem walk's order, and how Next and Previous follow live status.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { built, contentsLines, problems, stepFrom } from '../src/client/resources/web/walk.js';
+import {
+  built,
+  contentsLines,
+  placedItems,
+  problems,
+  stateShortfalls,
+  stepFrom,
+} from '../src/client/resources/web/walk.js';
+
+test('1,200 closed trapdoors and a repeater on the wrong delay need fixing but no new items', () => {
+  const status = new Uint8Array(1201).fill(4);
+  status[1200] = 6;
+  const shortfalls = stateShortfalls(status, new Uint8Array(1200));
+  assert.equal(problems(status).length, 1201);
+  assert.equal(status.some(built), false);
+  const left = status.reduce((left, code, index) => left + 1 - placedItems(code, 1, shortfalls[index]), 0);
+  assert.equal(left, 0);
+});
+
+test('shopping credits incomplete quantities per cell without counting substitutes or unknowns twice', () => {
+  const status = Uint8Array.of(0, 4, 2, 4, 3, 4, 5, 7, 8, 1);
+  const amounts = [0, 4, 1, 2, 1, 2, 1, 1, 1, 1];
+  const credit = (packed) => {
+    const shortfalls = stateShortfalls(status, packed);
+    return amounts.map((amount, index) => placedItems(status[index], amount, shortfalls?.[index]));
+  };
+  assert.deepEqual(credit([3, 1, 255]), [0, 1, 0, 1, 0, 0, 0, 1, 1, 1]);
+  assert.deepEqual(credit([1, 1, 255]), [0, 3, 0, 1, 0, 0, 0, 1, 1, 1]);
+  assert.deepEqual(credit(null), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+  assert.deepEqual(credit([0]), credit(null));
+  assert.equal(placedItems(4, 0, 0), 0);
+  assert.equal(placedItems(4, 1, 3), 0);
+});
 
 const [sx, sy, sz] = [4, 3, 4];
 const at = (x, y, z) => (y * sz + z) * sx + x;

@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -150,6 +151,12 @@ public final class Volume {
 
 	/** The same against the plan with `swaps` applied, as {@link #swap} turns each palette state. */
 	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts, Map<Block, Set<Block>> subs, List<Block[]> swaps) {
+		return diff(world, counts, subs, swaps, null);
+	}
+
+	/** One shortfall byte per WRONG_STATE in index order: items still needed, or 255 for an incompatible substitute. */
+	public byte[] diff(Function<BlockPos, @Nullable BlockState> world, int[] counts, Map<Block, Set<Block>> subs, List<Block[]> swaps,
+		@Nullable ByteArrayOutputStream shortfalls) {
 		BlockState[] plan = new BlockState[palette.size()];
 		for (int k = 0; k < plan.length; k++) plan[k] = palette.get(k) == null ? null : swap(palette.get(k), swaps);
 		byte[] out = new byte[blocks.length];
@@ -168,8 +175,34 @@ public final class Volume {
 						: have.is(want.getBlock()) ? redstone(want, have) ? WRONG_REDSTONE : WRONG_STATE : WRONG_BLOCK;
 					out[i] = s;
 					counts[s]++;
+					if (s == WRONG_STATE && shortfalls != null)
+						shortfalls.write(sub ? 255 : Math.max(0, items(want) - items(have)));
 				}
 		return out;
+	}
+
+	private static final Set<String> FACES = Set.of("up", "down", "north", "south", "east", "west");
+
+	private static int items(BlockState state) {
+		var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+		if (!id.getNamespace().equals("minecraft")) return 1;
+		if (state.hasProperty(BlockStateProperties.SLAB_TYPE)) return state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.DOUBLE ? 2 : 1;
+		if (state.hasProperty(BlockStateProperties.CANDLES)) return state.getValue(BlockStateProperties.CANDLES);
+		return switch (id.getPath()) {
+			case "sea_pickle" -> state.getValue(BlockStateProperties.PICKLES);
+			case "turtle_egg" -> state.getValue(BlockStateProperties.EGGS);
+			case "snow" -> state.getValue(BlockStateProperties.LAYERS);
+			case "pink_petals", "wildflowers", "leaf_litter" -> {
+				Property<?> amount = state.getBlock().getStateDefinition().getProperty(id.getPath().equals("leaf_litter") ? "segment_amount" : "flower_amount");
+				yield amount != null && state.getValue(amount) instanceof Integer n ? n : 1;
+			}
+			case "glow_lichen", "resin_clump", "sculk_vein", "vine" -> {
+				int faces = 0;
+				for (Property<?> p : state.getProperties()) if (FACES.contains(p.getName()) && Boolean.TRUE.equals(state.getValue(p))) faces++;
+				yield Math.max(1, faces);
+			}
+			default -> 1;
+		};
 	}
 
 	/** Whether two states of the same block differ in a way that breaks a redstone machine, like an observer facing the wrong way. */

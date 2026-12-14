@@ -294,6 +294,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				String placed = String.valueOf(st.get("placed"));
 				// The copy is 30 blocks east of the cottage and 20×14×19: its farm row is at x 15-18, y 3, z 7, the lamp and leaves at z 10.
 				byte[] codes = java.util.Base64.getDecoder().decode(st.get("status").getAsString());
+				byte[] shortfalls = java.util.Base64.getDecoder().decode(st.get("shortfalls").getAsString());
+				check(java.util.Arrays.equals(shortfalls, new byte[c.get(4).getAsInt()]), "wrongly oriented doors need no more items");
 				int[] farm = {(3 * 19 + 7) * 20 + 15, (3 * 19 + 7) * 20 + 16, (3 * 19 + 7) * 20 + 17, (3 * 19 + 7) * 20 + 18, (3 * 19 + 10) * 20 + 15, (3 * 19 + 10) * 20 + 18};
 				for (int i : farm) check(codes[i] == Volume.OK, "crops, lamp and leaves in states the game sets count as placed: " + i + " is " + codes[i]);
 				// Its containers at z 12 and 14: the right chest, the chest short of iron, the hopper filter, the double chest and the dropper filter.
@@ -315,7 +317,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(placed.contains("\"minecraft:stone\"") && placed.contains("\"minecraft:birch_planks\"") && wrongAndSubst == 8, "blocks placed at wrong and substituted spots: " + placed);
 				// A page in the background asks for the counts alone.
 				JsonObject light = json(call(ctx, "GET", "/api/status?type=placement&id=" + placement + "&counts=1"));
-				check(light.get("counts").equals(c) && !light.has("status"), "counts-only status: " + light);
+				check(light.get("counts").equals(c) && !light.has("status") && !light.has("shortfalls"), "counts-only status: " + light);
 				JsonArray swappedCounts = swaps(ctx, placement, c);
 
 				check(state.getAsJsonObject("terrain").get("capture").getAsBoolean(), "the host may capture surroundings: " + state.get("terrain"));
@@ -371,6 +373,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(st3.contains("\"margin\":8") && st3.contains("\"chunksCaptured\""), "shared list carries the capture");
 				JsonObject sst = json(save("status-shared.json", call(ctx, "GET", "/api/status?type=shared&id=" + shared)));
 				check(sst.getAsJsonArray("counts").toString().equals(c.toString()), "server status " + sst.get("counts") + " matches client " + c + ", substitutes included");
+				check(st.get("shortfalls").equals(sst.get("shortfalls")), "shared and local shopping shortfalls agree");
 				ctx.waitTicks(20); // the server answers one status request per player every 750 ms
 				JsonObject swst = json(call(ctx, "GET", "/api/status?type=shared&id=" + shared + "&counts=1&swaps=" + SWAP));
 				check(swst.get("swapped").getAsBoolean() && swst.getAsJsonArray("counts").equals(swappedCounts), "the server applies swaps like the client: " + swst + " vs " + swappedCounts);
@@ -964,7 +967,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 10)), Set.of());
 			var elsewhere = new dev.ga16.litweb.Contents.Want(new BlockPos(46, -60, 13), java.util.Map.of(), Set.of(0));
 			StringBuilder out = new StringBuilder();
-			for (int version : new int[] {2, 1}) {
+			for (int version : new int[] {3, 2, 1}) {
 				byte[] reply = dev.ga16.litweb.LitWeb.status(one, level, java.util.Map.of(), version, null, List.of(want, elsewhere), false);
 				try (var in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(reply))) {
 					byte[] all = in.readAllBytes();
@@ -982,7 +985,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			level.setBlockAndUpdate(lootAt, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
 			return out.toString();
 		});
-		check(seen.equals("8{\"c\":{\"0\":0}} 1 true"), "a player without region-read sees only that contents differ, and loot stays unrolled: " + seen);
+		check(seen.equals("8{\"c\":{\"0\":0}} 8{\"c\":{\"0\":0}} 1 true"), "a player without region-read sees only that contents differ, and loot stays unrolled: " + seen);
 	}
 
 	/** The diff's rules for substitutes, then accepting birch planks for oak planks in the placement through the page's API. */
@@ -992,8 +995,10 @@ public class EndToEndTest implements FabricClientGameTest {
 		Volume v = new Volume(0, 0, 0, want.length, 1, 1);
 		for (int i = 0; i < want.length; i++) v.blocks[i] = v.idOf(Volume.parse("minecraft:" + want[i]));
 		int[] counts = new int[Volume.STATUSES];
+		var shortfalls = new java.io.ByteArrayOutputStream();
 		byte[] st = v.diff(pos -> Volume.parse("minecraft:" + have[pos.getX()]), counts, Volume.blocks(java.util.Map.of(
-			"minecraft:stone", java.util.List.of("minecraft:cobblestone"), "minecraft:stone_stairs", java.util.List.of("minecraft:cobblestone_stairs"))));
+			"minecraft:stone", java.util.List.of("minecraft:cobblestone"), "minecraft:stone_stairs", java.util.List.of("minecraft:cobblestone_stairs"))), List.of(), shortfalls);
+		check(java.util.Arrays.equals(shortfalls.toByteArray(), new byte[] {-1}), "a disagreeing substitute supplies no requested item");
 		check(java.util.Arrays.equals(st, new byte[] {Volume.SUBSTITUTED, Volume.SUBSTITUTED, Volume.WRONG_STATE, Volume.WRONG_BLOCK})
 			&& counts[Volume.SUBSTITUTED] == 2, "diff with substitutes: " + java.util.Arrays.toString(st));
 		// What a builder sets stays checked; what the game or the running machine sets doesn't (#261).
@@ -1003,13 +1008,26 @@ public class EndToEndTest implements FabricClientGameTest {
 			{"repeater[delay=2,powered=true]", "repeater[delay=2]", "1"}, {"repeater[delay=2]", "repeater[delay=3,powered=true]", "6"}, {"comparator[mode=subtract]", "comparator", "6"},
 			{"water[level=3]", "water[level=5]", "1"}, {"water[level=3]", "water[level=0]", "4"}, {"composter[level=3]", "composter[level=8]", "1"},
 			{"water_cauldron[level=3]", "water_cauldron[level=1]", "4"}, {"lever[powered=true]", "lever", "4"}, {"campfire[lit=true]", "campfire[lit=false]", "4"},
-			{"oak_trapdoor[open=true]", "oak_trapdoor", "4"}, {"barrel[open=true]", "barrel", "1"}, {"candle[candles=2]", "candle", "4"}, {"wheat[age=7]", "carrots[age=7]", "3"},
+			{"oak_trapdoor[open=true]", "oak_trapdoor", "4"}, {"barrel[open=true]", "barrel", "1"}, {"candle[candles=2]", "candle", "4", "1"}, {"wheat[age=7]", "carrots[age=7]", "3"},
 			{"note_block[instrument=bass]", "note_block[instrument=harp]", "4"},
+			{"stone_slab[type=double]", "stone_slab[type=top]", "4", "1"}, {"stone_slab[type=top]", "stone_slab[type=bottom]", "4"},
+			{"candle[candles=4]", "candle[candles=2]", "4", "2"}, {"snow[layers=8]", "snow[layers=3]", "4", "5"},
+			{"glow_lichen[north=true,south=true]", "glow_lichen[up=true]", "4", "1"}, {"pink_petals[flower_amount=4]", "pink_petals", "4", "3"},
+			{"vine[north=true,east=true,south=true,west=true,up=true]", "vine[west=true,up=true]", "4", "3"},
+			{"vine[east=true,up=true]", "vine[north=true,south=true]", "4"},
+			{"sea_pickle[pickles=3]", "sea_pickle", "4", "2"}, {"turtle_egg[eggs=2]", "turtle_egg[eggs=4]", "4"},
 		};
 		Volume r = new Volume(0, 0, 0, rule.length, 1, 1);
 		for (int i = 0; i < rule.length; i++) r.blocks[i] = r.idOf(Volume.parse("minecraft:" + rule[i][0]));
-		byte[] judged = r.diff(pos -> Volume.parse("minecraft:" + rule[pos.getX()][1]), new int[Volume.STATUSES], Volume.blocks(null));
-		for (int i = 0; i < rule.length; i++) check(judged[i] == Byte.parseByte(rule[i][2]), rule[i][1] + " for " + rule[i][0] + " is " + judged[i]);
+		shortfalls.reset();
+		byte[] judged = r.diff(pos -> Volume.parse("minecraft:" + rule[pos.getX()][1]), new int[Volume.STATUSES], Volume.blocks(null), List.of(), shortfalls);
+		var missing = new java.io.ByteArrayInputStream(shortfalls.toByteArray());
+		for (int i = 0; i < rule.length; i++) {
+			check(Byte.toString(judged[i]).equals(rule[i][2]), rule[i][1] + " for " + rule[i][0] + " is " + judged[i]);
+			if (judged[i] == Volume.WRONG_STATE) check(Integer.toString(missing.read()).equals(rule[i].length == 4 ? rule[i][3] : "0"),
+				"wrong shopping shortfall for " + rule[i][1] + " in place of " + rule[i][0]);
+		}
+		check(missing.available() == 0, "only wrong states have shortfall bytes");
 		for (String[] pair : new String[][] {{"repeater", "comparator"}, {"stone", "observer"}, {"dispenser", "dropper"}, {"stone", "stone"}, {"stone", "no_such_block"}}) {
 			try {
 				Volume.checkSubstitute("minecraft:" + pair[0], "minecraft:" + pair[1]);

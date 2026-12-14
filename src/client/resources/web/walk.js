@@ -7,6 +7,20 @@ import { nameOf } from './names.js';
 /** Placed correctly, or with a block the build accepts in its place. */
 export const built = (s) => s === 1 || s === 7;
 
+export function stateShortfalls(status, packed) {
+  if (!packed?.length) return null;
+  const byCell = new Uint8Array(status.length);
+  let next = 0;
+  for (let i = 0; i < status.length; i++) if (status[i] === 4) byCell[i] = packed[next++];
+  return next === packed.length ? byCell : null;
+}
+
+export function placedItems(status, amount, shortfall) {
+  if (built(status) || status === 6 || status === 8) return amount;
+  if (status === 4 && shortfall != null) return Math.max(0, amount - shortfall);
+  return 0;
+}
+
 /** Wrong block, wrong orientation or state, wrong redstone setting, wrong contents: the statuses the Problems filter shows. */
 export const isProblem = (s) => s === 3 || s === 4 || s === 6 || s === 8;
 
