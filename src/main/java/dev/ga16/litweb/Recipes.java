@@ -82,6 +82,7 @@ final class Recipes {
 			}
 			if (!rs.isEmpty()) e.add("r", rs);
 			e.addProperty("u", uses.getOrDefault(item, 0));
+			if (item.getDefaultMaxStackSize() != 64) e.addProperty("stack", item.getDefaultMaxStackSize());
 			items.add(id(item), e);
 		}
 		JsonObject out = new JsonObject();

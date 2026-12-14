@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
+import { viewOf } from '../src/client/resources/web/fileview.js';
+import { itemAmounts } from '../src/client/resources/web/quantities.js';
 import { toDense } from '../src/client/resources/web/sections.js';
 import {
   DAMAGED,
@@ -404,6 +406,37 @@ test('reads Sponge schematics version 3, with the version-3 wrapper and Blocks c
     JSON.stringify(s.palette[2]),
     '{"Name":"minecraft:lever","Properties":{"face":"floor","facing":"east","powered":"false"}}',
   );
+});
+
+test('all three schematic formats preserve placement quantities', () => {
+  const palette = [
+    { Name: 'minecraft:air' },
+    { Name: 'minecraft:candle', Properties: { candles: '4' } },
+    { Name: 'minecraft:oak_slab', Properties: { type: 'double' } },
+  ];
+  const region = {
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 2, y: 1, z: 1 },
+    BlockStatePalette: palette,
+    BlockStates: pack([1, 2], 2),
+  };
+  const Blocks = {
+    Palette: Object.fromEntries(palette.map((entry, index) => [stateKey(entry), index])),
+    Data: varints([1, 2]),
+  };
+  const sponge = { Version: 3, Width: short(2), Height: short(1), Length: short(1), Blocks };
+  const blocks = [
+    { state: 1, pos: [0, 0, 0] },
+    { state: 2, pos: [1, 0, 0] },
+  ];
+  for (const root of [{ Regions: { room: region } }, { Schematic: sponge }, { size: [2, 1, 1], palette, blocks }]) {
+    const view = viewOf(parse(nbt(root)), { states: {}, tex: [] }, 'test');
+    const amount = itemAmounts({ palette: view.palette, sec: view.blocks });
+    assert.deepEqual(
+      Array.from(toDense(view.blocks), (index) => amount(index)),
+      [4, 2],
+    );
+  }
 });
 
 test('reads the entities to count from all three formats, as ids only', () => {

@@ -281,6 +281,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				substitutes(ctx, placement);
 				// The server's recipes for raw materials (raw.js): the wall torch asks for torches, stairs come from planks, items have icons.
 				JsonObject rec = vp.getAsJsonObject("recipes");
+				check(block(vp, "minecraft:oak_sign").get("stack").getAsInt() == 16 && block(vp, "minecraft:red_bed").get("stack").getAsInt() == 1, "placement item stack sizes");
+				check(rec.getAsJsonObject("items").getAsJsonObject("minecraft:oak_sign").get("stack").getAsInt() == 16, "recipe item stack sizes");
 				check(rec != null && rec.getAsJsonObject("items").has("minecraft:torch") && !rec.getAsJsonObject("items").has("minecraft:wall_torch"), "recipes are asked for by item: " + vp.get("recipes"));
 				String stairs = String.valueOf(rec.getAsJsonObject("items").get("minecraft:spruce_stairs"));
 				check(!rec.getAsJsonObject("items").getAsJsonObject("minecraft:cobblestone").has("r"), "cobblestone stays raw: " + rec.getAsJsonObject("items").get("minecraft:cobblestone"));
