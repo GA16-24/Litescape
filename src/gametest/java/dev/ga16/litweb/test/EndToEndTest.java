@@ -1013,6 +1013,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			{"stone_slab[type=double]", "stone_slab[type=top]", "4", "1"}, {"stone_slab[type=top]", "stone_slab[type=bottom]", "4"},
 			{"candle[candles=4]", "candle[candles=2]", "4", "2"}, {"snow[layers=8]", "snow[layers=3]", "4", "5"},
 			{"glow_lichen[north=true,south=true]", "glow_lichen[up=true]", "4", "1"}, {"pink_petals[flower_amount=4]", "pink_petals", "4", "3"},
+			{"vine[north=true,east=true,south=true,west=true,up=true]", "vine[west=true,up=true]", "4", "3"},
+			{"vine[east=true,up=true]", "vine[north=true,south=true]", "4"},
 			{"sea_pickle[pickles=3]", "sea_pickle", "4", "2"}, {"turtle_egg[eggs=2]", "turtle_egg[eggs=4]", "4"},
 		};
 		Volume r = new Volume(0, 0, 0, rule.length, 1, 1);

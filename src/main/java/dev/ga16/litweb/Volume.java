@@ -196,7 +196,7 @@ public final class Volume {
 				Property<?> amount = state.getBlock().getStateDefinition().getProperty(id.getPath().equals("leaf_litter") ? "segment_amount" : "flower_amount");
 				yield amount != null && state.getValue(amount) instanceof Integer n ? n : 1;
 			}
-			case "glow_lichen", "resin_clump", "sculk_vein" -> {
+			case "glow_lichen", "resin_clump", "sculk_vein", "vine" -> {
 				int faces = 0;
 				for (Property<?> p : state.getProperties()) if (FACES.contains(p.getName()) && Boolean.TRUE.equals(state.getValue(p))) faces++;
 				yield Math.max(1, faces);
