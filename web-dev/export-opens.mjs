@@ -235,12 +235,33 @@ async function check(name, browserType, executablePath) {
         const xyz = pos?.split(',').map(Number);
         if (!xyz || xyz.some((v, k) => !(v >= 0 && v < [20, 14, 19][k])))
           problems.push(`hovering a block shows ${JSON.stringify(pos)}, not a position in the build`);
+        else {
+          await p.evaluate(
+            (layer) => {
+              document.querySelector('[data-mode=single]').click();
+              const slider = document.getElementById('layer-slider');
+              slider.value = layer;
+              slider.dispatchEvent(new Event('input'));
+            },
+            xyz[1] === 0 ? 13 : 0,
+          );
+          await p.waitForFunction(
+            (before) => document.querySelector('#hover:not([hidden]) .hc-pos')?.textContent !== before,
+            pos,
+          );
+          await p.evaluate(() => document.querySelector('[data-mode=all]').click());
+          await p.waitForFunction(
+            (before) => document.querySelector('#hover:not([hidden]) .hc-pos')?.textContent === before,
+            pos,
+          );
+        }
         await p.click('[data-mode=order]');
         await p.waitForSelector('#order-card:not([hidden])', { timeout: 20000 });
         await p.keyboard.press('ArrowUp');
         await p.waitForTimeout(300);
         const card = await p.textContent('#order-card');
         if (!card.trim()) problems.push('Order mode shows an empty card');
+        if (await p.isVisible('#hover')) problems.push('the hover card returned after leaving the canvas');
         // Moving through the sidebar's rows isn't also the layer shortcut.
         await p.click('[data-mode=all]');
         await p.focus('#nav [data-desc]');

@@ -345,6 +345,7 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyThem
 
 const narrow = matchMedia('(max-width: 900px)'); // style.css makes the panels overlays here
 let needsRender = true;
+let pickQueued = false;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
 let turn = null; // the camera's animated turn to a side: { from, dTheta, dPhi, t0, done }
@@ -360,6 +361,7 @@ function resize() {
   if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
     renderer.setDrawingBufferSize(r.width, r.height, ratio);
   frameCamera(r.width, r.height, inset);
+  pickQueued = true;
   needsRender = true;
   lodSoon(); // a block's pixels change with the canvas
 }
@@ -379,6 +381,7 @@ function frameCamera(w, h, cut) {
 new ResizeObserver(resize).observe($('stage'));
 new ResizeObserver(resize).observe($('inspector'));
 controls.addEventListener('change', () => {
+  pickQueued = true;
   needsRender = true;
   if (camera === ortho) syncPreset();
   else updateNear(camera, controls.getDistance());
@@ -404,12 +407,16 @@ function frame(now) {
   const shaded = shaderOn();
   if ($('gl-iris').hidden === shaded) syncShaderView(); // e.g. the loading overlay just went away
   farmTagLayer.hidden = pinLayer.hidden = shaded; // the marks are drawn in the plain view only
+  if (!shaded && renderer.getPixelRatio() !== pixelRatio()) resize();
+  if (!shaded && heads.update(now)) needsRender = pickQueued = true;
+  if (pickQueued) {
+    pickQueued = false;
+    if (lastMouse) pick();
+  }
   if (shaded) {
     renderIris(now);
     return;
   }
-  if (renderer.getPixelRatio() !== pixelRatio()) resize();
-  if (heads.update(now)) needsRender = true;
   if (!needsRender) return;
   needsRender = false;
   renderer.render(scene, camera);
@@ -604,6 +611,7 @@ worker.onmessage = (e) => {
   }
   if (m.vis) {
     S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current
+    pickQueued = true;
     syncPins(); // markers need to know which blocks show
     spawnMarks.geometry.dispose();
     spawnMarks.geometry = new THREE.BufferGeometry();
@@ -767,6 +775,7 @@ function showEntities(y0, y1, order) {
     keep,
   });
   root.add(entityMeshes);
+  pickQueued = true;
   needsRender = true;
 }
 
@@ -1026,6 +1035,7 @@ function prepare(data, atlas, refit) {
   );
   meshed = new Set();
   S.vis = null; // laid out by the old sections until the mesher sends the new one
+  hideHover();
   worker.postMessage({
     type: 'load',
     sx: data.size[0],
@@ -1797,6 +1807,7 @@ function syncHeads() {
   if (all !== S.headsSig) {
     S.headsSig = all; // an unchanged list doesn't redraw
     heads.set(list, performance.now(), (uuid) => `hsl(${hueOf(uuid)} 45% 55%)`);
+    pickQueued = true;
     needsRender = true;
   }
   const sig = list.map((p) => `${p.uuid}:${p.name}`).join();
@@ -2081,7 +2092,7 @@ function parseHash(hash = location.hash) {
 function clearScene() {
   for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   clearFarmMarks();
-  cursor.visible = false;
+  hideHover();
   walkBox.visible = false;
   clearChanges();
   S.pinPick = false;
@@ -6010,15 +6021,11 @@ $('open-palette').addEventListener('click', () => openPalette(''));
 // Picking walks the voxel grid along the mouse ray, which is much faster than a triangle raycast.
 const ndc = new THREE.Vector2();
 const ray = new THREE.Raycaster();
-let pickQueued = false,
-  lastMouse = null,
+let lastMouse = null,
   downAt = null;
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
-  if (!pickQueued) {
-    pickQueued = true;
-    requestAnimationFrame(pick);
-  }
+  pickQueued = true;
 });
 canvas.addEventListener('pointerleave', () => {
   lastMouse = null;
@@ -6029,6 +6036,10 @@ canvas.addEventListener('pointerdown', (e) => {
   hideHint();
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (lastMouse?.buttons && e.pointerType === 'mouse') {
+    lastMouse = e;
+    pickQueued = true;
+  }
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
   if (narrow.matches && e.isPrimary && !S.pinPick && !S.farmPick && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
@@ -6081,11 +6092,11 @@ function voxelAtNdc(x, y) {
 }
 
 function pick() {
-  pickQueued = false;
-  if (!lastMouse || lastMouse.buttons) {
+  if (lastMouse.buttons || !S.data || !S.vis) {
     hideHover();
     return;
   }
+  camera.updateMatrixWorld();
   const hit = voxelAt(lastMouse);
   const head = S.vis && !shaderOn() && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
   if (head) return showHead(head);
@@ -6284,6 +6295,7 @@ function renderIris(now, size) {
 
 function syncShaderView() {
   const on = shaderOn();
+  if ($('gl-iris').hidden === on) pickQueued = true;
   $('gl-iris').hidden = !on;
   canvas.style.opacity = on ? '0' : ''; // keeps orbiting and picking; hides the stale frame beside the card
   if (!on) needsRender = true;
