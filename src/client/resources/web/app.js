@@ -3900,8 +3900,9 @@ function cancelPin() {
 
 /** The panel's buttons for the notes; true when `el` was one of them. */
 function pinClick(el) {
-  if (el.closest('[data-move-notes]')) {
-    FILES.moveNotes(S.desc.id, stored, store);
+  const old = el.closest('[data-move-notes]')?.dataset.moveNotes;
+  if (old) {
+    FILES.moveNotes(S.desc.id, old, stored, store);
     renderInspector();
     return true;
   }
@@ -3956,9 +3957,9 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
-  const old = FILES?.legacyKey(S.desc.id);
-  if (old && (localPins(old).length || stored('litweb.gathered')[old]?.length))
-    h += `<button type="button" class="link" data-move-notes>${t('Move older notes and ticks to this build')}</button>`;
+  const old = FILES?.legacyKey(S.desc.id, stored);
+  if (old)
+    h += `<button type="button" class="link" data-move-notes="${esc(old)}">${t('Move older notes and ticks to this build')}</button>`;
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
@@ -7719,6 +7720,9 @@ if (FILES)
             : t('Downloading…'),
       ),
     listed: showFile,
+    updated: (id) => {
+      if (S.desc?.id === id) renderInspector();
+    },
     refused: (why) => toast(t("Couldn't open the file"), why, { error: true }),
   });
 pollState();

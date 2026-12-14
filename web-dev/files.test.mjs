@@ -82,6 +82,41 @@ test('picker and drop identify every byte, not the path, metadata or order', asy
   assert.deepEqual(next.opened, [two.id, one.id]);
 });
 
+test('a retimestamped copy keeps earlier recovery choices in either order and moves only the offered one', async () => {
+  const shared = 'file:tower.nbt:3:123';
+  const copy = 'file:tower.nbt:3:999';
+  const later = file('abc', 999);
+  for (const reversed of [false, true]) {
+    const viewer = await page();
+    const storage = {
+      'litweb.pins': { [shared]: [{ at: [1, 2, 3], text: 'Oak' }] },
+      'litweb.gathered': { [shared]: ['wood'] },
+    };
+    const stored = (field) => storage[field];
+    const store = (field, value) => {
+      storage[field] = value;
+    };
+    if (reversed) await viewer.drop(later, right);
+    else await viewer.pick(left, right);
+    const [chosen, other] = await viewer.files();
+    const refreshed = [];
+    viewer.hooks.updated = (id) => refreshed.push([id, viewer.legacyKey(id, stored)]);
+    const duplicate = reversed ? left : later;
+    await viewer.drop(duplicate, duplicate);
+    assert.deepEqual(refreshed, [[chosen.id, shared]]);
+    assert.equal((await viewer.files()).length, 2);
+    const offered = viewer.legacyKey(chosen.id, stored);
+    assert.equal(offered, shared);
+    storage['litweb.gathered'][copy] = ['stone'];
+    viewer.moveNotes(other.id, copy, stored, store);
+    viewer.moveNotes(chosen.id, offered, stored, store);
+    assert.deepEqual(storage['litweb.gathered'], { [copy]: ['stone'], [`file:${chosen.id}`]: ['wood'] });
+    assert.deepEqual(storage['litweb.pins'], { [`file:${chosen.id}`]: [{ at: [1, 2, 3], text: 'Oak' }] });
+    assert.equal(viewer.legacyKey(other.id, stored), undefined);
+    assert.equal(viewer.legacyKey(chosen.id, stored), copy);
+  }
+});
+
 test('older metadata-only notes and ticks move only to the build chosen, once', async () => {
   const legacy = 'file:tower.nbt:3:123';
   const note = { at: [1, 2, 3], text: 'Old note' };
@@ -90,19 +125,16 @@ test('older metadata-only notes and ticks move only to the build chosen, once', 
   await viewer.drop(right, left);
   const [other, chosen] = await viewer.files();
   const key = `file:${chosen.id}`;
-  assert.equal(viewer.legacyKey(chosen.id), legacy);
-  assert.equal(viewer.legacyKey(other.id), legacy);
+  const stored = (field) => structuredClone(storage[field]);
+  assert.equal(viewer.legacyKey(chosen.id, stored), legacy);
+  assert.equal(viewer.legacyKey(other.id, stored), legacy);
   const newer = { at: [4, 5, 6], text: 'New note' };
   storage['litweb.pins'][key] = [newer];
   storage['litweb.gathered'][key] = ['wood', 'stone'];
   const move = (id) =>
-    viewer.moveNotes(
-      id,
-      (field) => structuredClone(storage[field]),
-      (field, value) => {
-        storage[field] = value;
-      },
-    );
+    viewer.moveNotes(id, legacy, stored, (field, value) => {
+      storage[field] = value;
+    });
   move(chosen.id);
   move(other.id);
   assert.deepEqual(storage['litweb.pins'], { [key]: [newer, note] });

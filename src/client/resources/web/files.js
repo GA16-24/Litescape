@@ -12,7 +12,7 @@ const address = meta('litescape-files');
 /** Whether the page shows one file its host named, so there's nothing to open and no list. */
 export const single = !!address;
 
-export const hooks = { progress: () => {}, listed: () => {}, refused: () => {} };
+export const hooks = { progress: () => {}, listed: () => {}, updated: () => {}, refused: () => {} };
 
 const files = new Map();
 // The address, not location.hash, names what's shown, so a link can't make the page show another file.
@@ -27,14 +27,16 @@ export function cancelAutoOpen() {
   selection++;
 }
 
-export function legacyKey(id) {
-  const source = files.get(id)?.source;
-  if (!single && source) return `file:${source.name}:${source.size}:${source.lastModified}`;
+export function legacyKey(id, stored) {
+  const legacy = files.get(id)?.legacy;
+  if (!legacy) return;
+  const pins = stored('litweb.pins');
+  const ticks = stored('litweb.gathered');
+  for (const key of legacy) if (pins[key]?.length || ticks[key]?.length) return key;
 }
 
-export function moveNotes(id, stored, store) {
-  const old = legacyKey(id);
-  if (!old) return;
+export function moveNotes(id, old, stored, store) {
+  if (!files.get(id)?.legacy?.has(old)) return;
   const key = `file:${id}`;
   for (const field of ['litweb.pins', 'litweb.gathered']) {
     const all = stored(field);
@@ -63,7 +65,11 @@ async function add(list) {
     if (!digest) continue;
     const id = `${source.name}:${digest}`;
     const name = source.name.replace(/\.litematic$/i, '');
-    files.set(id, { id, name, modified: source.lastModified, source, digest });
+    const legacy = files.get(id)?.legacy ?? new Set();
+    const count = legacy.size;
+    legacy.add(`file:${source.name}:${source.size}:${source.lastModified}`);
+    files.set(id, { id, name, modified: source.lastModified, source, digest, legacy });
+    if (count && legacy.size !== count) hooks.updated(id);
     if (!opened && ticket === selection) {
       opened = true;
       hooks.listed(id);
