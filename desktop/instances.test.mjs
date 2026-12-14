@@ -69,6 +69,58 @@ test('shouldUpdate never downgrades and replaces a jar for another Minecraft lin
   assert.ok(!shouldUpdate(null, '0.3.0+26.3'));
 });
 
+test('Prism scans Qt-escaped libraries once without merging same-named profiles', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-prism-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const primary = path.join(root, '@Main, Library');
+  const extra = path.join(root, 'More Packs');
+  const third = path.join(root, process.platform === 'win32' ? '日本語' : '日本語 "A" \\ B');
+  for (const dir of [primary, extra, third]) {
+    write(path.join(dir, 'Build', 'mmc-pack.json'), { components: [{ uid: 'net.minecraft', version: '1.21.11' }] });
+  }
+  const alias = path.join(root, 'alias');
+  fs.symlinkSync(extra, alias, 'junction');
+  const shared = path.join(primary, 'Build', 'minecraft');
+  fs.mkdirSync(shared);
+  fs.symlinkSync(shared, path.join(third, 'Build', 'minecraft'), 'junction');
+  const dirs = ['More Packs', third, './More Packs', alias, 'missing'];
+  const settings = JSON.stringify(JSON.stringify(dirs));
+  write(
+    path.join(root, 'prismlauncher.cfg'),
+    `[General]\r\nInstanceDir="@@Main, Library"\r\nAdditionalInstanceDirs=${settings}\r\n`,
+  );
+  const other = path.join(root, 'flatpak');
+  write(path.join(other, 'prismlauncher.cfg'), 'InstanceDir=../alias\n');
+  const found = scan({ prism: [root, other] }, [path.join(alias, 'Build')], []);
+  assert.deepEqual(
+    found.map((instance) => instance.dir),
+    [shared, path.join(extra, 'Build', '.minecraft'), path.join(third, 'Build', 'minecraft')],
+  );
+  assert.ok(found.every((instance) => instance.launcher === 'Prism Launcher' && instance.mc === '1.21.11'));
+});
+
+test('Prism keeps the default library with missing, malformed or mixed additional directories', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-prism-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  write(path.join(root, 'instances', 'Home', 'mmc-pack.json'), {});
+  write(path.join(root, 'Extra Library', 'Survival', 'mmc-pack.json'), {});
+  write(path.join(root, 'Extra Library', 'Broken', 'mmc-pack.json'), { components: {} });
+  write(path.join(root, 'unlisted', 'mmc-pack.json'), {});
+  const names = () => scan({ prism: [root] }, [], []).map((instance) => instance.name);
+  assert.deepEqual(names(), ['Home']);
+  const config = path.join(root, 'prismlauncher.cfg');
+  for (const value of ['', '[]', 'null', '{}', '["Extra Library"', '"Extra Library"']) {
+    write(config, `AdditionalInstanceDirs=${value}`);
+    assert.deepEqual(names(), ['Home']);
+  }
+  for (const value of [String.raw`[\"Extra Library\"]`, '["",null,42,{},"  ","Extra Library"]']) {
+    write(config, `AdditionalInstanceDirs=${value}`);
+    assert.deepEqual(names(), ['Home', 'Survival']);
+  }
+  write(config, 'InstanceDir=offline\nAdditionalInstanceDirs=["Extra Library"]');
+  assert.deepEqual(names(), ['Survival']);
+});
+
 test('finds instances in each launcher and installs only where the mod can load', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-'));
   const libs = path.join(tmp, 'libs');
