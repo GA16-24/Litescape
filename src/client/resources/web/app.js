@@ -10,7 +10,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
-import { localLists } from './local-lists.js';
+import { localLists, MAX_PINS, pinIndex } from './local-lists.js';
 import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
@@ -3781,6 +3781,7 @@ const lists = localLists(() =>
   toast(t('Unsaved changes'), t('Local notes and ticks may be lost on reload.'), { error: true }),
 );
 const localPins = lists.pins;
+let renderedPins = [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3919,7 +3920,9 @@ function savePinDraft() {
   const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
   const source = pinSource();
-  savePin(source, dr.k < 0 ? -1 : editedPin(source.list, dr), { at: dr.at, text });
+  let index = -1;
+  if (dr.k >= 0) index = source.sh ? editedPin(source.list, dr) : pinIndex(source.list, { at: dr.at, text: dr.was });
+  savePin(source, index, { at: dr.at, text });
 }
 
 /** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */
@@ -3946,13 +3949,19 @@ function pinClick(el) {
     '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
   );
   if (!b) return false;
-  const k = Number(b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel);
+  const row = b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel;
+  const original = renderedPins[row];
   const source = pinSource();
+  const k = original ? pinIndex(source.list, original) : -1;
+  if (row !== undefined && k < 0) {
+    renderInspector();
+    return true;
+  }
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
     if ('pinGo' in b.dataset) goPin(k);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...source.list[k], k, was: source.list[k].text };
+    S.pinDraft = { ...original, k, was: original.text };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {
@@ -3976,6 +3985,7 @@ function pinClick(el) {
 /** The numbered notes, which go to their blocks, and for whoever may edit them, a way to pin, change and remove them. */
 function pinsHtml() {
   const { list, sh, edit } = pinSource();
+  renderedPins = list;
   if (!list.length && !edit) return '';
   const done = gathered();
   const busy = S.busy.has('pins');
@@ -4021,7 +4031,7 @@ function pinsHtml() {
   else if (S.pinPick)
     h += `<p class="updated" role="status" style="margin:0 0 8px">${t('Click a block to pin the note to.')}</p><div class="btn-row" style="margin:0 0 6px"><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
   else
-    h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= 50 ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
+    h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= MAX_PINS ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
   return `${h}<p class="updated" style="margin:0 0 12px">${sh ? t('Everyone who can see it reads these.') : t('Kept in this browser.')}</p></section>`;
 }
 
@@ -5306,10 +5316,11 @@ async function sharePlacement(id, swaps = []) {
             .join(',')}`
         : '';
     const sw = swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : '';
-    const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
-    S.at.delete(id);
     const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
     const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];
+    if (kept.length > MAX_PINS) throw new Error(t('A build can have at most 50 notes'));
+    const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
+    S.at.delete(id);
     if (kept.length)
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins: kept }) }).catch((err) =>
         toast(t("Couldn't save the notes"), err.message, { error: true }),

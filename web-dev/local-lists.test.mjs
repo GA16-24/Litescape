@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localLists } from '../src/client/resources/web/local-lists.js';
+import { localLists, pinIndex } from '../src/client/resources/web/local-lists.js';
 
 const ticks = 'litweb.gathered';
 const pins = 'litweb.pins';
@@ -101,6 +101,47 @@ test('replaying note edits preserves another window’s changes to the same sche
   assert.deepEqual(view.pins('house'), [edited, neighbor]);
   view.changePin('house', edited, null);
   assert.deepEqual(other.pins('house'), [neighbor]);
+});
+
+test('a stale row still targets the pending note after another window adds one first', () => {
+  const { full, open } = browser();
+  const view = open();
+  const other = open();
+  const neighbor = { ...note, text: 'Different note at the same block' };
+  full.add(pins);
+  view.changePin('house', null, note);
+  const [rendered] = view.pins('house');
+  full.clear();
+  other.changePin('house', null, neighbor);
+  const current = view.pins('house');
+  const index = pinIndex(current, rendered);
+  assert.equal(index, 1);
+  view.changePin('house', current[index], null);
+  assert.deepEqual(other.pins('house'), [neighbor]);
+  assert.equal(pinIndex(view.pins('house'), rendered), -1);
+});
+
+test('two windows adding the 50th note keep the overflow pending until a note is removed', () => {
+  const { disk, full, events, open } = browser();
+  const view = open();
+  const other = open();
+  const existing = Array.from({ length: 49 }, (_, index) => ({ ...note, text: String(index) }));
+  const neighbor = { ...note, text: 'Other window' };
+  disk.set(pins, JSON.stringify({ house: existing }));
+  full.add(pins);
+  view.changePin('house', null, note);
+  full.clear();
+  other.changePin('house', null, neighbor);
+  view.setGathered('house', 'stone', true);
+  view.changePin('farm', null, note);
+  assert.deepEqual(other.pins('house'), [...existing, neighbor]);
+  assert.deepEqual(view.pins('house'), [...existing, neighbor, note]);
+  assert.deepEqual(other.pins('farm'), [note]);
+  assert.ok(other.gathered('house').has('stone'));
+  assert.deepEqual(events, ['warn']);
+  view.changePin('house', existing[0], null);
+  assert.deepEqual(other.pins('house'), [...existing.slice(1), neighbor, note]);
+  assert.deepEqual(events, ['warn', 'clear']);
 });
 
 test('a read failure uses the last good list and never writes over unread changes', () => {

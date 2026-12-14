@@ -1,8 +1,13 @@
 const PINS = 'litweb.pins';
 const TICKS = 'litweb.gathered';
+export const MAX_PINS = 50;
 
 function list(records, id) {
   return Array.isArray(records[id]) ? records[id] : [];
+}
+
+export function pinIndex(notes, original) {
+  return notes.findIndex((pin) => pin.text === original.text && String(pin.at) === String(original.at));
 }
 
 function withPins(records, id, changes) {
@@ -11,9 +16,7 @@ function withPins(records, id, changes) {
       typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger),
   );
   for (const { before, after } of changes || []) {
-    const index = before
-      ? notes.findIndex((pin) => pin.text === before.text && String(pin.at) === String(before.at))
-      : -1;
+    const index = before ? pinIndex(notes, before) : -1;
     if (index >= 0) notes.splice(index, 1, ...(after ? [after] : []));
     else if (after) notes.push(after);
   }
@@ -57,14 +60,18 @@ export function localLists(warn, storage = () => localStorage) {
     if (!pending.size) return;
     try {
       const records = { ...read(key) };
+      const saved = [];
       for (const [id, change] of pending) {
         const items = [...apply(records, id, change)];
+        if (key === PINS && items.length > MAX_PINS) continue;
         if (items.length) records[id] = items;
         else delete records[id];
+        saved.push(id);
       }
+      if (!saved.length) return;
       storage().setItem(key, JSON.stringify(records));
       last[key] = records;
-      pending.clear();
+      for (const id of saved) pending.delete(id);
     } catch {}
   }
 
