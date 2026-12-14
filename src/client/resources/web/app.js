@@ -1,5 +1,6 @@
 import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
 import { shelves, slots } from './atlas.js';
+import { updateNear } from './clipping.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
@@ -372,6 +373,7 @@ new ResizeObserver(resize).observe($('inspector'));
 controls.addEventListener('change', () => {
   needsRender = true;
   if (camera === ortho) syncPreset();
+  else updateNear(camera, controls.getDistance());
   lodSoon();
 });
 function frame(now) {
@@ -1185,7 +1187,6 @@ function fit() {
       : new THREE.Vector3(1, 0.75, 1.25).normalize();
   controls.target.copy(center);
   camera.position.copy(center).addScaledVector(dir, dist);
-  persp.near = Math.max(0.05, dist / 500);
   ortho.near = -dist * 20;
   persp.far = ortho.far = dist * 20;
   if (camera === ortho) {
