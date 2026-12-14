@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localLists, pinIndex, pinTarget } from '../src/client/resources/web/local-lists.js';
+import { localLists, pinIndex, pinTarget, shiftPins } from '../src/client/resources/web/local-lists.js';
 
 const ticks = 'litweb.gathered';
 const pins = 'litweb.pins';
@@ -198,6 +198,60 @@ test('blocked transfers exclude both saved duplicates and a pending duplicate de
   assert.deepEqual(view.pinsForTransfer('house'), []);
   view.setGathered('house', 'stone', true);
   assert.deepEqual(open().pins('house'), []);
+});
+
+test('a shifted pending row keeps its identity when another window saves an identical note first', () => {
+  const { full, storage, open } = browser();
+  const view = open();
+  const other = open();
+  const neighbor = { ...note, text: 'Other' };
+  const offset = [3, 4, 5];
+  full.add(pins);
+  view.changePin('house', null, note);
+  const displayed = shiftPins(view.pins('house'), offset);
+  assert.deepEqual(JSON.parse(JSON.stringify(displayed)), [{ at: [4, 2, 8], text: note.text }]);
+  const row = pinTarget(displayed, 0);
+  full.clear();
+  other.changePin('house', null, note);
+  other.changePin('house', null, neighbor);
+  full.add(pins);
+  const local = view.pins('house');
+  const index = pinIndex(shiftPins(local, offset), row);
+  assert.equal(index, 2);
+  view.changePin('house', pinTarget(local, index), null);
+  assert.deepEqual(view.pins('house'), [note, neighbor]);
+  storage.blocked = true;
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  storage.blocked = false;
+  full.clear();
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(other.pins('house'), [note, neighbor]);
+});
+
+test('moving older records retries only failed writes and preserves later edits in both windows', () => {
+  const { disk, full, events, storage, open } = browser();
+  const view = open();
+  const other = open();
+  const neighbor = { ...note, text: 'Other' };
+  const edited = { ...note, text: 'Edited' };
+  disk.set(pins, JSON.stringify({ legacy: [note] }));
+  disk.set(ticks, JSON.stringify({ legacy: ['wood'], house: ['stone'] }));
+  full.add(pins);
+  view.move('legacy', 'house');
+  assert.deepEqual(view.pins('legacy'), []);
+  assert.deepEqual(view.pins('house'), [note]);
+  assert.deepEqual(other.pins('legacy'), [note]);
+  assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['stone', 'wood'] });
+  storage.blocked = true;
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  view.changePin('house', pinTarget(view.pins('house'), 0), edited);
+  storage.blocked = false;
+  full.clear();
+  other.changePin('house', null, neighbor);
+  view.setGathered('house', 'wood', false);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [neighbor, edited] });
+  assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['stone'] });
+  assert.deepEqual(events, ['warn', 'clear']);
 });
 
 test('two windows adding the 50th note keep the overflow pending until a note is removed', () => {

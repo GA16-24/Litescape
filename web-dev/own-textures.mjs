@@ -38,6 +38,11 @@ const server = createServer((req, res) => {
     if (pathname === '/api/view') return json({ ...view, type: 'file', id: 'a' });
     if (pathname.startsWith('/tex/') && pathname.endsWith('.png')) return send('image/png', GREY);
     try {
+      if (pathname === '/files.html')
+        return send(
+          'text/html',
+          readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', '$&<meta name="litescape-files">'),
+        );
       if (pathname === '/named.html')
         return send('text/html', readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', `$&${NAMED}`));
       const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -96,6 +101,22 @@ async function check(name, browserType, executablePath) {
         (await page.locator('#gl').screenshot()).toString('base64'),
       );
 
+    await p.goto(`${ORIGIN}/files.html`);
+    await p.waitForSelector('[data-open-file]', { state: 'attached' });
+    await p.evaluate(
+      (bytes) => {
+        const file = new File([new Uint8Array(bytes)], 'Cottage.litematic', { lastModified: 123 });
+        const legacy = `file:${file.name}:${file.size}:${file.lastModified}`;
+        localStorage.setItem('litweb.pins', JSON.stringify({ [legacy]: [{ at: [1, 2, 3], text: 'Local note' }] }));
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+      },
+      Array.from(readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url))),
+    );
+    await p.click('[data-move-notes]');
+    await p.waitForSelector('#pins .pin-text');
+    expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');
     await p.goto(`${ORIGIN}/named.html`);
     await loaded();
     expect(

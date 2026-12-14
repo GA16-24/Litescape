@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { localLists } from '../src/client/resources/web/local-lists.js';
 
 globalThis.self = {};
 await import('../src/client/resources/web/fileworker.js');
@@ -60,6 +61,15 @@ const file = (bytes, lastModified = 123) => new File([bytes], 'tower.nbt', { las
 const left = file('abc');
 const right = file('adc');
 
+function fileLists(storage) {
+  return localLists(assert.fail, () => ({
+    getItem: (field) => JSON.stringify(storage[field]),
+    setItem(field, value) {
+      storage[field] = JSON.parse(value);
+    },
+  }));
+}
+
 test('picker and drop identify every byte, not the path, metadata or order', async () => {
   const bytes = new Uint8Array(2 ** 21);
   const original = file(bytes);
@@ -104,10 +114,7 @@ test('retimestamped copies offer each legacy record separately in either order',
   for (const reversed of [false, true]) {
     const viewer = await page();
     const storage = { 'litweb.pins': {}, 'litweb.gathered': { [shared]: ['spruce'], [copy]: ['oak'] } };
-    const stored = (field) => storage[field];
-    const store = (field, value) => {
-      storage[field] = value;
-    };
+    const lists = fileLists(storage);
     if (reversed) await viewer.drop(later, right);
     else await viewer.pick(left, right);
     const [chosen, other] = await viewer.files();
@@ -117,7 +124,7 @@ test('retimestamped copies offer each legacy record separately in either order',
     await viewer.drop(duplicate, duplicate);
     assert.deepEqual(refreshed, [chosen.id]);
     assert.equal((await viewer.files()).length, 2);
-    const records = viewer.legacyRecords(chosen.id, stored);
+    const records = viewer.legacyRecords(chosen.id, lists);
     assert.deepEqual(
       records.map(({ modified, tick }) => [modified, tick]),
       [
@@ -125,13 +132,13 @@ test('retimestamped copies offer each legacy record separately in either order',
         [123, 'spruce'],
       ],
     );
-    viewer.moveNotes(other.id, copy, stored, store);
-    viewer.moveNotes(chosen.id, records.find((record) => record.tick === 'oak').key, stored, store);
+    viewer.moveNotes(other.id, copy, lists);
+    viewer.moveNotes(chosen.id, records.find((record) => record.tick === 'oak').key, lists);
     assert.deepEqual(storage['litweb.gathered'], { [shared]: ['spruce'], [`file:${chosen.id}`]: ['oak'] });
-    const [remaining] = viewer.legacyRecords(other.id, stored);
-    viewer.moveNotes(other.id, remaining.key, stored, store);
+    const [remaining] = viewer.legacyRecords(other.id, lists);
+    viewer.moveNotes(other.id, remaining.key, lists);
     assert.deepEqual(storage['litweb.gathered'], { [`file:${other.id}`]: ['spruce'], [`file:${chosen.id}`]: ['oak'] });
-    assert.deepEqual(viewer.legacyRecords(chosen.id, stored), []);
+    assert.deepEqual(viewer.legacyRecords(chosen.id, lists), []);
   }
 });
 
@@ -143,18 +150,14 @@ test('older metadata-only notes and ticks move only to the build chosen, once', 
   await viewer.drop(right, left);
   const [other, chosen] = await viewer.files();
   const key = `file:${chosen.id}`;
-  const stored = (field) => structuredClone(storage[field]);
-  assert.equal(viewer.legacyRecords(chosen.id, stored)[0].note, note.text);
-  assert.equal(viewer.legacyRecords(other.id, stored)[0].key, legacy);
+  const lists = fileLists(storage);
+  assert.equal(viewer.legacyRecords(chosen.id, lists)[0].note, note.text);
+  assert.equal(viewer.legacyRecords(other.id, lists)[0].key, legacy);
   const newer = { at: [4, 5, 6], text: 'New note' };
   storage['litweb.pins'][key] = [newer];
   storage['litweb.gathered'][key] = ['wood', 'stone'];
-  const move = (id) =>
-    viewer.moveNotes(id, legacy, stored, (field, value) => {
-      storage[field] = value;
-    });
-  move(chosen.id);
-  move(other.id);
+  viewer.moveNotes(chosen.id, legacy, lists);
+  viewer.moveNotes(other.id, legacy, lists);
   assert.deepEqual(storage['litweb.pins'], { [key]: [newer, note] });
   assert.deepEqual(storage['litweb.gathered'], { [key]: ['wood', 'stone', 'pin:1,2,3'] });
   const next = await page();

@@ -10,7 +10,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
-import { localLists, MAX_PINS, pinIndex, pinTarget } from './local-lists.js';
+import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
@@ -3759,12 +3759,11 @@ function pinSource(localPins = lists.pins) {
   const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
   const d = S.data;
-  const shift = (list, off) => list.map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
   if (!sh) {
     // One selection key covers every box it moves to, so its notes keep their place in the world.
     const off = S.desc?.type === 'selection' && d ? d.origin.map((v, a) => -v - pinBox(d)[0][a]) : [0, 0, 0];
     const local = localPins(keyOf(S.desc));
-    return { list: shift(local, off), local, off, edit: !readOnly };
+    return { list: shiftPins(local, off), local, off, edit: !readOnly };
   }
   // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
   const off =
@@ -3772,7 +3771,7 @@ function pinSource(localPins = lists.pins) {
       ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a])
       : [0, 0, 0];
   return {
-    list: shift(sh.pins || [], off),
+    list: shiftPins(sh.pins || [], off),
     off,
     sh,
     edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
@@ -3944,7 +3943,7 @@ function cancelPin() {
 function pinClick(el) {
   const old = el.closest('[data-move-notes]')?.dataset.moveNotes;
   if (old) {
-    FILES.moveNotes(S.desc.id, old, stored, store);
+    FILES.moveNotes(S.desc.id, old, lists);
     renderInspector();
     return true;
   }
@@ -4006,7 +4005,7 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
-  const records = FILES?.legacyRecords(S.desc.id, stored);
+  const records = FILES?.legacyRecords(S.desc.id, lists);
   if (records?.length) {
     h += `<div class="pin-label" id="older-notes">${t('Move older notes and ticks to this build')}</div><div role="group" aria-labelledby="older-notes">`;
     for (const { key, modified, note, tick } of records) {
