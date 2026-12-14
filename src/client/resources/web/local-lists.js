@@ -80,6 +80,9 @@ function reconcilePins(previous, records, pending) {
   for (const changes of pending.changes.values()) {
     for (const { before } of changes) if (before) replaced.add(before.ref);
   }
+  // If a duplicate disappeared, reuse row references only when every original is being
+  // removed or replaced. Then it doesn't matter which copy survived, even across a move.
+  const allReplaced = (id, rows) => rows.every((index) => replaced.has(previous[id][index]));
   const sources = new Map();
   for (const from of pending.moving) {
     if (records[from]) continue;
@@ -95,9 +98,7 @@ function reconcilePins(previous, records, pending) {
       const old = prior.get(key) || [];
       if (sources.get(key) && rows.length > old.length)
         additions.set(key, additions.has(key) ? null : { id, rows: rows.slice(old.length) });
-      // References identify saved rows during replay. If a duplicate disappeared, only reuse them
-      // when every old copy is being removed or replaced, so the survivor's identity doesn't matter.
-      const reuse = old.length <= rows.length || old.every((index) => replaced.has(previous[id][index]));
+      const reuse = old.length <= rows.length || allReplaced(id, old);
       rows.forEach((index, occurrence) => {
         if (reuse && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
         else localRows.add(notes[index]);
@@ -107,7 +108,8 @@ function reconcilePins(previous, records, pending) {
   // Another window can finish the same move. Only reuse rows with one possible source and destination.
   for (const [key, added] of additions) {
     const source = sources.get(key);
-    if (!added || added.rows.length !== source.rows.length) continue;
+    if (!added || added.rows.length > source.rows.length) continue;
+    if (added.rows.length < source.rows.length && !allReplaced(source.from, source.rows)) continue;
     if (!pending.changes.get(added.id)?.some(({ from }) => from === source.from)) continue;
     added.rows.forEach((index, occurrence) => {
       records[added.id][index] = previous[source.from][source.rows[occurrence]];
