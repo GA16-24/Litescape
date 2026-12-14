@@ -833,6 +833,7 @@ const loadNames = () => {
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false } = {}) {
   if (!desc) return;
+  if (!force) FILES?.cancelAutoOpen();
   const { at, ...view } = desc; // a block to look at once, from a portal row's link
   desc = view;
   const key = keyOf(desc);
@@ -2262,11 +2263,14 @@ function filesNavHtml(a) {
     h += `<div class="mat-tools"><input class="mat-filter" id="file-filter" placeholder="${t('Filter {n} files', { n: a.files.length })}" aria-label="${t('Filter {n} files', { n: a.files.length })}" value="${esc(S.fileQuery)}" autocomplete="off" spellcheck="false"></div>`;
   const q = long ? S.fileQuery.trim().toLowerCase() : '';
   const files = q ? a.files.filter((f) => f.name.toLowerCase().includes(q)) : a.files;
+  const counts = new Map();
+  if (FILES) for (const file of files) counts.set(file.name, (counts.get(file.name) || 0) + 1);
   for (const f of files)
     h += rowHtml({
       desc: { type: 'file', id: f.id },
       icon: ICON.placement,
       title: f.name,
+      meta: counts.get(f.name) > 1 ? f.digest.slice(0, 8) : '',
       sub: new Date(f.modified).toLocaleDateString(lang, { dateStyle: 'medium' }),
     });
   if (q && !files.length) h += `<div class="mats-more">${t('No matching files')}</div>`;
@@ -2276,7 +2280,7 @@ function filesNavHtml(a) {
 async function showFile(id) {
   S.api = await api('api/state');
   renderNav();
-  open({ type: 'file', id });
+  if (id) open({ type: 'file', id });
 }
 
 async function openFile() {
@@ -3896,6 +3900,11 @@ function cancelPin() {
 
 /** The panel's buttons for the notes; true when `el` was one of them. */
 function pinClick(el) {
+  if (el.closest('[data-move-notes]')) {
+    FILES.moveNotes(S.desc.id, stored, store);
+    renderInspector();
+    return true;
+  }
   const b = el.closest(
     '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
   );
@@ -3947,6 +3956,9 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
+  const old = FILES?.legacyKey(S.desc.id);
+  if (old && (localPins(old).length || stored('litweb.gathered')[old]?.length))
+    h += `<button type="button" class="link" data-move-notes>${t('Move older notes and ticks to this build')}</button>`;
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
@@ -7706,7 +7718,7 @@ if (FILES)
             ? t('Downloading… {pct}%', { pct: Math.floor(p * 100) })
             : t('Downloading…'),
       ),
-    opened: showFile,
+    listed: showFile,
     refused: (why) => toast(t("Couldn't open the file"), why, { error: true }),
   });
 pollState();

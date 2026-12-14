@@ -349,6 +349,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     '대부분의 채팅 앱과 메일 서버는 이렇게 큰 파일을 받지 않습니다.',
   Mouse: '마우스',
+  'Move older notes and ticks to this build': '이전 메모와 체크 표시를 이 건축물로 이동',
   Navigate: '이동',
   'Needs your answer': '답변이 필요해요',
   Nether: '네더',

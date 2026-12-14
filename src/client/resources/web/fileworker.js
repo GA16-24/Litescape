@@ -41,18 +41,23 @@ async function download(address) {
 }
 
 /** The visitor's file, read whole first, so one that changed or moved since it was picked isn't called damaged. */
-async function pick(file) {
+async function pick(file, expected) {
   if (file.size > MAX_FILE) throw new Told(TOO_LARGE);
-  return new Blob([
-    await file.arrayBuffer().catch(() => {
-      throw new Told('This file changed since you opened it');
-    }),
-  ]);
+  const changed = new Told('This file changed since you opened it');
+  const bytes = await file.arrayBuffer().catch(() => {
+    throw changed;
+  });
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const digest = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  if (!expected) return { digest };
+  if (digest !== expected) throw changed;
+  return new Blob([bytes]);
 }
 
-self.onmessage = async ({ data: { id, source, maxSections } }) => {
+self.onmessage = async ({ data: { id, source, digest, maxSections } }) => {
   try {
-    const blob = typeof source === 'string' ? await download(source) : await pick(source);
+    const blob = typeof source === 'string' ? await download(source) : await pick(source, digest);
+    if (blob.digest) return postMessage(blob);
     postMessage({ progress: 1 });
     const s = parse(await unpack(blob.stream(), MAX_UNPACKED), maxSections);
     const view = { ...viewOf(s, tableFor(s.palette), id, [0, 0, 0]), palettes: s.palettes };

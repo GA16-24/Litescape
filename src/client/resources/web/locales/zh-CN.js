@@ -342,6 +342,7 @@ export default {
   Morning: '上午',
   "Most chat apps and mail servers won't take a file this big.": '大多数聊天应用和邮件服务器不接收这么大的文件。',
   Mouse: '鼠标',
+  'Move older notes and ticks to this build': '将以前的笔记和勾选标记移到此建筑',
   Navigate: '移动',
   'Needs your answer': '等待你的回应',
   Nether: '下界',
