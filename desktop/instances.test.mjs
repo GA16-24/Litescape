@@ -6,10 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import timers from 'node:timers/promises';
 import zlib from 'node:zlib';
 import {
   bundledMods,
   createInstance,
+  get,
   install,
   installDeps,
   mcMatches,
@@ -250,6 +252,84 @@ test('finds instances in each launcher and installs only where the mod can load'
   assert.deepEqual(fs.readdirSync(path.join(vanillaDir, 'mods')), ['fapi.jar']);
 
   fs.rmSync(tmp, { recursive: true });
+});
+
+const versionsUrl = 'https://api.modrinth.com/v2/project/fabric-api/version';
+
+function limited(after) {
+  return new Response('busy', { status: 429, headers: after == null ? {} : { 'Retry-After': after } });
+}
+
+test('dependency GETs respect Retry-After seconds and dates and release rejected bodies', async (ctx) => {
+  const now = Date.UTC(2026, 1, 1);
+  ctx.mock.timers.enable({ apis: ['Date'], now });
+  const waits = [];
+  ctx.mock.method(timers, 'setTimeout', async (ms) => {
+    waits.push(ms);
+    ctx.mock.timers.tick(ms);
+  });
+  const busy = [limited('2'), limited(new Date(now + 5000).toUTCString())];
+  const responses = [...busy, Response.json(['ready'])];
+  const request = ctx.mock.method(globalThis, 'fetch', async () => responses.shift());
+  assert.deepEqual(await get(versionsUrl), ['ready']);
+  assert.deepEqual(waits, [2000, 3000]);
+  assert.ok(busy.every((response) => response.bodyUsed));
+  assert.equal(new Set(request.mock.calls.map((call) => call.arguments[1].signal)).size, 1);
+});
+
+test('429 retries are bounded even without usable headers, and other errors are final', async (ctx) => {
+  const waits = [];
+  ctx.mock.method(timers, 'setTimeout', async (ms) => waits.push(ms));
+  const responses = [limited(), limited('invalid'), limited('0'), limited('60'), new Response(null, { status: 404 })];
+  const request = ctx.mock.method(globalThis, 'fetch', async () => responses.shift());
+  await assert.rejects(get(versionsUrl), /api.modrinth.com answered 429/);
+  assert.deepEqual(waits, [1000, 2000]);
+  await assert.rejects(get(versionsUrl), /answered 429/);
+  await assert.rejects(get(versionsUrl), /answered 404/);
+  assert.equal(request.mock.callCount(), 5);
+  assert.deepEqual(waits, [1000, 2000]);
+});
+
+test('cancelling a pending rate-limit wait stops the next request', async (ctx) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-cancel-'));
+  ctx.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const request = ctx.mock.method(globalThis, 'fetch', async () => limited('10'));
+  const pending = installDeps(dir, '1.21.11', ['fabric-api'], controller.signal);
+  const rejected = assert.rejects(pending, { name: 'AbortError' });
+  await timers.setImmediate();
+  controller.abort();
+  await rejected;
+  await assert.rejects(installDeps(dir, '1.21.11', [], controller.signal), { name: 'AbortError' });
+  assert.equal(request.mock.callCount(), 1);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), []);
+});
+
+test('Modrinth metadata and jar retries share a deadline and still check the hash before writing', async (ctx) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-retry-'));
+  ctx.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  ctx.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 1, 1) });
+  const waits = [];
+  ctx.mock.method(timers, 'setTimeout', async (ms) => {
+    waits.push(ms);
+    ctx.mock.timers.tick(ms);
+  });
+  const file = {
+    filename: 'fabric-api.jar',
+    url: 'https://cdn.modrinth.com/fabric-api.jar',
+    hashes: { sha512: crypto.createHash('sha512').update('good').digest('hex') },
+  };
+  const metadata = () => Response.json([{ files: [file] }]);
+  const responses = [limited('45'), metadata(), limited('16'), metadata(), limited('0'), new Response('bad')];
+  ctx.mock.method(globalThis, 'fetch', async () => responses.shift());
+  const installFabric = () => installDeps(dir, '1.21.11', ['fabric-api']);
+  await assert.rejects(installFabric(), /cdn.modrinth.com answered 429/);
+  assert.deepEqual(waits, [45000]);
+  await assert.rejects(installFabric(), /failed its checksum/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), []);
+  responses.push(metadata(), limited('1'), new Response('good'));
+  await installFabric();
+  assert.equal(fs.readFileSync(path.join(dir, 'mods', file.filename), 'utf8'), 'good');
 });
 
 test('creates a Minecraft Launcher instance and downloads the dependencies it lacks', async (t) => {
