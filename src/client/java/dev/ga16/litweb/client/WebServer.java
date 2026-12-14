@@ -144,6 +144,7 @@ final class WebServer {
 					case "/api/state" -> {
 						JsonObject o = onClient(WebServer::state);
 						if (phone) o.addProperty("phone", true); // the page hides what a paired device can't do
+						else o.addProperty("viewAccount", Servers.VIEW_ACCOUNT);
 						json(ex, 200, o);
 					}
 					case "/api/phone" -> {

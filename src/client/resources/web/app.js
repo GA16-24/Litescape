@@ -30,7 +30,17 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
 import { viewMenu } from './view-menu.js';
-import { linkedView, restoreCamera, shareable, snapshot, stopGlide, validView, viewpointKey } from './viewpoints.js';
+import {
+  linkedView,
+  restoreCamera,
+  shareable,
+  snapshot,
+  stopGlide,
+  validView,
+  viewAccount,
+  viewpointKey,
+  viewpointScope,
+} from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
 holdImeKeys(window);
@@ -4788,15 +4798,7 @@ function viewScope(desc) {
   const { type, id } = desc;
   const shared = type === 'shared' && findShared(id);
   const source = type === 'file' ? (EXPORT ? location.pathname : 'file') : viewServer();
-  return JSON.stringify([
-    type,
-    id,
-    source,
-    S.api.me?.uuid ?? S.api.player,
-    shared ? shared.dim : type !== 'file' && S.api.dim,
-    shared && [shared.owner, shared.hash],
-    viewSig(desc),
-  ]);
+  return viewpointScope(desc, source, S.api, shared, viewSig(desc));
 }
 
 function publicShare(id) {
@@ -4810,6 +4812,7 @@ const views = viewMenu({
   toast,
   current() {
     if (!S.data || S.loadingKey || take || S.data.scope !== S.sig) return null;
+    if (S.desc.type !== 'file' && (!S.connected || !viewAccount(S.api))) return null;
     return S.layerMode === 'order' && !S.data.build ? null : S.data;
   },
   keyFor: (data) => (data.viewKey ??= viewpointKey(data.scope, data)),

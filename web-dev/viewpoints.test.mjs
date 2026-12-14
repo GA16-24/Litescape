@@ -8,8 +8,10 @@ import {
   savedViews,
   snapshot,
   validView,
+  viewAccount,
   viewpointKey,
   viewpointLink,
+  viewpointScope,
 } from '../src/client/resources/web/viewpoints.js';
 
 const build = {
@@ -90,6 +92,21 @@ test('scope and content isolate views, even for a same-size overwrite with the s
     { palette: [null, { ...build.palette[1], p: 'power=3' }] },
   ])
     assert.notEqual(key, await viewpointKey('player:server:file1', { ...build, ...change }));
+});
+
+test('two accounts with the same remembered server copy cannot see or replace each other’s saved views', async () => {
+  const desc = { type: 'shared', id: 'sorter' };
+  const shared = { owner: 'builder', hash: 'same-revision', dim: 'minecraft:overworld' };
+  const key = (api) => viewpointKey(viewpointScope(desc, 'server:example', api, shared, 'false:42:0'), build);
+  const first = { inWorld: false, viewAccount: 'first' };
+  const second = { inWorld: false, viewAccount: 'second' };
+  const storage = new Map([[await key(first), JSON.stringify([{ name: 'Sorter wiring', view }])]]);
+  assert.deepEqual(savedViews(storage.get(await key(second)), build), []);
+  storage.set(await key(second), JSON.stringify([{ name: 'Second floor', view }]));
+  const elsewhere = { ...first, inWorld: true, me: { uuid: 'other-server-player' } };
+  assert.deepEqual(savedViews(storage.get(await key(elsewhere)), build), [{ name: 'Sorter wiring', view }]);
+  assert.equal(viewAccount({ inWorld: false }), null);
+  assert.equal(viewAccount({ inWorld: false, player: 'stale' }), null);
 });
 
 test('malformed records do not poison other views or reach the camera', () => {

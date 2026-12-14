@@ -7,6 +7,22 @@ const digest = async (bytes) => {
 
 const fingerprint = (parts) => digest(new TextEncoder().encode(JSON.stringify(parts)));
 
+export function viewAccount(api) {
+  return api.viewAccount || (api.inWorld && (api.me?.uuid || api.player)) || null;
+}
+
+export function viewpointScope({ type, id }, source, api, shared, revision) {
+  return JSON.stringify([
+    type,
+    id,
+    source,
+    viewAccount(api),
+    shared ? shared.dim : type !== 'file' && api.dim,
+    shared && [shared.owner, shared.hash],
+    revision,
+  ]);
+}
+
 export async function viewpointKey(scope, { size, origin, inner, palette, sec, entities }) {
   const chunks = [];
   for (const array of [sec.at, sec.data]) {
