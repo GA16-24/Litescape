@@ -3813,7 +3813,7 @@ function syncPins() {
     el.className = `pin-tag${done.has(`pin:${p.at}`) ? ' done' : ''}`;
     el.textContent = k + 1;
     el.setAttribute('aria-label', t('Note {n}: {text}', { n: k + 1, text: p.text }));
-    el.addEventListener('click', () => goPin(k));
+    el.addEventListener('click', () => goPin(p, k));
     pinLayer.append(el);
     pinMarks.push({ el, i: (y * sz + z) * sx + x, p: new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5) });
   });
@@ -3850,11 +3850,12 @@ function placePins() {
   }
 }
 
-/** Turns the camera to note `k`'s block and marks its row. */
-function goPin(k) {
+/** Turns the camera to the displayed note's block and marks its current row. */
+function goPin(p, preferred) {
   const d = S.data;
-  const p = pinSource().list[k];
-  if (!d || !p) return;
+  if (!d) return;
+  const k = pinIndex(pinSource().list, p, preferred);
+  if (k < 0) return renderInspector();
   const [c] = pinBox(d);
   S.pinOpen = k;
   S.pendingFit = false;
@@ -3961,7 +3962,7 @@ function pinClick(el) {
     return true;
   }
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
-    if ('pinGo' in b.dataset) goPin(k);
+    if ('pinGo' in b.dataset) goPin(original, k);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
     S.pinDraft = { ...original, k, was: original.text };
@@ -5319,12 +5320,20 @@ async function sharePlacement(id, swaps = []) {
             .join(',')}`
         : '';
     const sw = swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : '';
-    const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
-    const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];
-    if (kept.length > MAX_PINS) throw new Error(t('A build can have at most 50 notes'));
+    const pinsToShare = () => {
+      if (!p || p.sharedId || merges.length) return [];
+      const size = boxSize(p.boxes);
+      return localPins(keyOf({ type: 'placement', id })).filter((pin) =>
+        pin.at.every((value, axis) => value >= 0 && value < size[axis]),
+      );
+    };
+    if (pinsToShare().length > MAX_PINS) throw new Error(t('A build can have at most 50 notes'));
     const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
     S.at.delete(id);
-    if (kept.length)
+    const kept = pinsToShare();
+    if (kept.length > MAX_PINS)
+      toast(t("Couldn't save the notes"), t('A build can have at most 50 notes'), { error: true });
+    else if (kept.length)
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins: kept }) }).catch((err) =>
         toast(t("Couldn't save the notes"), err.message, { error: true }),
       ); // a new share takes the placement's notes; the share itself is done either way
@@ -5902,7 +5911,7 @@ async function buildExport() {
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
-    if (seq === EXP.seq) EXP.error = err.message;
+    if (seq === EXP.seq) EXP.error = t(err.message);
   }
   if (seq === EXP.seq) renderExport();
 }

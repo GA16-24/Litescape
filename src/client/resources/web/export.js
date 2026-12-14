@@ -3,6 +3,7 @@
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
 import { textureUrl } from './assets.js';
+import { MAX_PINS } from './local-lists.js';
 import { pretty } from './names.js';
 import { toDense } from './sections.js';
 import { LANGS, MC_LOCALE } from './translate.js';
@@ -246,8 +247,10 @@ function boot(imports) {
 }
 
 /** Notes pinned to blocks, for the file: a block of the build, from its corner, and plain text; nothing else. */
-export const filePins = (pins, size) =>
-  (Array.isArray(pins) ? pins : [])
+export function filePins(pins, size) {
+  if (!Array.isArray(pins)) return [];
+  if (pins.length > MAX_PINS) throw new Error('A build can have at most 50 notes');
+  return pins
     .filter(
       (p) =>
         Array.isArray(p?.at) &&
@@ -256,7 +259,6 @@ export const filePins = (pins, size) =>
         typeof p.text === 'string' &&
         p.text.trim(),
     )
-    .slice(0, 50)
     .map((p) => ({
       at: [...p.at],
       text: p.text
@@ -264,6 +266,7 @@ export const filePins = (pins, size) =>
         .trim()
         .slice(0, 200),
     }));
+}
 
 /** The view's material swaps, for the file: pairs of block ids, nothing else. */
 export const fileSwaps = (swaps) =>
@@ -310,6 +313,7 @@ export async function buildPage({
   look,
 }) {
   const v = exportView(view, { name, coords });
+  const pinned = filePins(pins, v.size);
   const [files, html, css, logo] = await Promise.all([
     sources(read),
     read('index.html'),
@@ -333,7 +337,7 @@ export async function buildPage({
     state: { app: true, inWorld: false, servers: [], version, look, files: [{ id: 'export', name: v.name }] },
     tex,
     notes: String(notes || ''),
-    pins: filePins(pins, v.size),
+    pins: pinned,
     swaps: kept,
     coords,
   };

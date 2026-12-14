@@ -278,6 +278,13 @@ test('world coordinates and notes go in only when the player turns them on', asy
   assert.equal(data.coords, true);
 });
 
+test('export never silently drops a pending 51st note', async () => {
+  const pins = Array.from({ length: 51 }, (_, index) => ({ at: [0, 0, 0], text: String(index) }));
+  await assert.rejects(exportOf({ pins }), /at most 50 notes/);
+  assert.equal((await exportOf({ pins: pins.slice(0, 50) })).data.pins.length, 50);
+  assert.deepEqual((await exportOf({ pins: [] })).data.pins, []);
+});
+
 test('pinned notes go in as a block of the build and plain text, nothing else', async () => {
   const pins = [
     { at: [3, 2, 5], text: "Clock here, <b>don't break</b>", by: 'Alice' },
