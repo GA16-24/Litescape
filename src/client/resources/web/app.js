@@ -9,6 +9,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
+import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -960,7 +961,8 @@ function prepare(data, atlas, refit) {
   }));
   // What the schematic's chests, barrels and hoppers hold, for filling them once built.
   data.cmats = containerItems(data.contents).map(([id, total, sprite, name]) => ({
-    id,
+    id: id ?? name,
+    item: id,
     name,
     total,
     sprite,
@@ -1702,6 +1704,7 @@ const pressing = () => !!$('inspector').querySelector(':active');
 async function pollStatus(now) {
   clearTimeout(statusTimer);
   const d = S.desc;
+  const data = S.data;
   if (!d || d.type === 'selection' || !S.data || !isLive()) return; // a saved copy has no world to compare with
   // A hidden page skips it, or with finished-build notifications on asks slowly for the counts alone.
   const how = now
@@ -1717,7 +1720,7 @@ async function pollStatus(now) {
     const r = await api(
       `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}${swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : ''}`,
     );
-    if (keyOf(S.desc) !== key || !S.data) return;
+    if (keyOf(S.desc) !== key || S.data !== data) return;
     S.swapOld = r.swapped === false;
     {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
@@ -1824,6 +1827,7 @@ function countMaterials() {
   for (const m of d.mats) {
     m.total = 0;
     m.ok = 0;
+    m.unverified = false;
   }
   const st = S.status;
   d.act = 0;
@@ -1837,6 +1841,7 @@ function countMaterials() {
     if (!e || e.air || e.t) return;
     d.nonAir++;
     const m = d.mats[e.mid];
+    if (st && (st[i] === 5 || !STATUS[st[i]])) m.unverified = true;
     m.total++;
     if (st && (built(st[i]) || st[i] === 8)) m.ok++; // a container with the wrong items is still placed
     if (e.act) {
@@ -1844,6 +1849,7 @@ function countMaterials() {
       d.actBad += !built(st?.[i]); // missing, wrong and not-loaded all mean it isn't safe yet
     }
   });
+  for (const material of d.mats) material.left = material.total - material.ok;
 }
 
 function matIcon(m) {
@@ -2989,7 +2995,6 @@ function renderInspector() {
   const ticks = gathered();
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
   for (const m of data.mats) {
-    m.left = m.total - m.ok;
     m.have = Math.min(pool[m.item] ?? 0, m.left);
     if (m.have) pool[m.item] -= m.have;
     m.need = m.left - m.have;
@@ -4497,7 +4502,11 @@ const hideItemsHtml = (n) =>
 /** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
 const hasRaw = () => !NO_GAME || !!S.data.recipes;
 function matHeadHtml(n, extra = '') {
-  return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : `<button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>`}</div>
+  const download = t('Download materials as JSON');
+  const actions = `<div class="mat-actions">
+    <button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>
+    <button class="link" id="json-mats" aria-label="${download}" data-tip="${download}">${ICON.download}JSON</button></div>`;
+  return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : actions}</div>
     ${
       hasRaw()
         ? `<div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
@@ -4520,7 +4529,7 @@ function rawCounts(data) {
   if (!rec) return null;
   const need = new Map();
   for (const m of data.mats) {
-    const n = S.status ? m.total - m.ok : m.total;
+    const n = S.status ? m.left : m.total;
     const id = m.item === 'minecraft:air' ? m.n : m.item; // water and fire stay as they are
     if (n) need.set(id, (need.get(id) || 0) + n);
   }
@@ -4957,6 +4966,7 @@ $('inspector').addEventListener('click', (e) => {
   const addp = t.closest('[data-add-player]');
   if (addp) return addPlayer(+addp.dataset.addPlayer);
   if (t.closest('#copy-mats')) return copyMaterials();
+  if (t.closest('#json-mats')) return downloadMaterials();
   if (t.closest('#ghosts')) return toggleGhosts();
   if (t.closest('#spawn-marks')) return toggleSpawn();
   const wh = t.closest('[data-where]');
@@ -5314,6 +5324,17 @@ function setGathered(n, on) {
   renderInspector();
 }
 
+function downloadMaterials() {
+  const raw = S.matMode === 'raw' && hasRaw() ? rawCounts(S.data) : null;
+  const checked = isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
+  const json = materialsJson(S.data, { checked, hideItems: S.hideItems, raw });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  link.download = 'materials.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function copyMaterials() {
   const d = S.data;
   let rows = d.mats
@@ -5321,7 +5342,7 @@ function copyMaterials() {
     .sort((a, b) => b.total - a.total)
     .map((m) =>
       S.status
-        ? `${m.name}\t${t('{n} left', { n: m.total - m.ok })}\t${m.ok}/${m.total}`
+        ? `${m.name}\t${t('{n} left', { n: m.left })}\t${m.ok}/${m.total}`
         : `${m.name}\t${m.total}\t${stacks(m.total)}`,
     )
     .concat(

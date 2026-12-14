@@ -195,6 +195,7 @@ export default {
   Done: '완료',
   'Done: note {n}': '완료: 메모 {n}',
   'Download is too large': '다운로드 파일이 너무 커요',
+  'Download materials as JSON': '재료 목록을 JSON으로 다운로드',
   'Downloading the shared schematic…': '공유된 설계도 내려받는 중…',
   'Downloading…': '다운로드 중…',
   'Downloading… {pct}%': '다운로드 중… {pct}%',

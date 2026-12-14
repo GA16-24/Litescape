@@ -197,6 +197,7 @@ export default {
   Done: 'Listo',
   'Done: note {n}': 'Hecha: nota {n}',
   'Download is too large': 'La descarga es demasiado grande',
+  'Download materials as JSON': 'Descargar materiales en JSON',
   'Downloading the shared schematic…': 'Descargando el esquema compartido…',
   'Downloading…': 'Descargando…',
   'Downloading… {pct}%': 'Descargando… {pct}%',

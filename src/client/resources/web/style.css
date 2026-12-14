@@ -1333,6 +1333,10 @@ a.ready.portal:focus-visible {
   white-space: nowrap;
 }
 
+.mat-actions {
+  display: flex;
+  gap: 8px;
+}
 .mat-tools {
   display: flex;
   flex-wrap: wrap;

@@ -96,7 +96,7 @@ test('container contents add up by item across containers, by name in an exporte
     ['minecraft:stick', 1, 'minecraft:item/stick', 'Stick'],
   ]);
   assert.deepEqual(containerItems({ '0,0,0': [[0, 12, 'Bread', 'minecraft:item/bread']] }), [
-    ['Bread', 12, 'minecraft:item/bread', 'Bread'],
+    [null, 12, 'minecraft:item/bread', 'Bread'],
   ]);
   assert.deepEqual(containerItems(), []);
 });
