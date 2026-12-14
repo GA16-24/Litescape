@@ -56,6 +56,15 @@ test('only verified complete rows have zero remaining, even with partial progres
   assert.equal(rows(true)[1].itemId, null);
 });
 
+test('an unknown block keeps its ID without guessing a placement item', () => {
+  const sign = 'minecraft:pale_oak_wall_sign';
+  const data = { ...view, unknown: [sign], mats: [{ n: sign, item: sign, total: 3 }] };
+  const row = { category: 'block', blockId: sign, itemId: null, quantity: 3, remaining: null };
+  assert.deepEqual(JSON.parse(materialsJson(data, { hideItems: true })).rows, [row]);
+  const raw = { raw: [[sign, 3]], left: [] };
+  assert.deepEqual(JSON.parse(materialsJson(data, { raw })).rows, [{ ...row, category: 'raw' }]);
+});
+
 test('never exports a legacy container name as an ID, even if it looks like one', () => {
   const name = 'private:note';
   const [[item, total]] = containerItems({ chest: [[0, 2, name]] });

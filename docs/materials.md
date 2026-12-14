@@ -22,8 +22,8 @@ In **Materials**, choose **JSON** to download `materials.json`. **Copy** still c
 `version` is the integer format version. `mode` is `blocks` or `raw`. Each entry in `rows` has:
 
 - `category`: in Blocks, `block`, `entity` (including held items) or `container` (schematic contents). In Raw materials, `raw` for ingredients or `leftover` for **surplus**, not additional requirements.
-- `blockId` and `itemId`: namespaced Minecraft IDs, or `null` when absent or unknown. A block with no placement item, such as water, keeps its block ID even in raw mode. Older container rows with only a name have no ID.
-- `quantity`: the list's integer total. Raw quantities follow the viewer's recipe rounding and use the blocks still needed when progress is available.
+- `blockId` and `itemId`: namespaced Minecraft IDs, or `null` when absent or unknown. An unrecognized block or one with no placement item, such as water, keeps only its block ID even in raw mode. Older container rows with only a name have no ID.
+- `quantity`: the list's integer total. Raw quantities follow the viewer's recipe rounding and use the blocks still needed when progress is available. Raw mode includes entity items unless hidden and always leaves out container contents.
 - `remaining`: the integer block count left according to build progress, before inventory. Zero means complete. It's `null` without verified progress, including unloaded blocks, swaps the server didn't check and all non-block rows.
 
 Rows sort by category then ID, independent of language. Keep categories separate: the same item can occur in several.

@@ -7,8 +7,9 @@ export function materialsJson(data, { checked, hideItems, raw }) {
     const itemId = canonical(item);
     rows.push({ category, blockId, itemId, quantity, remaining });
   }
+  const noItem = new Set(data.unknown);
+  for (const mat of data.mats) if (mat.item === 'minecraft:air') noItem.add(mat.n);
   if (raw) {
-    const noItem = new Set(data.mats.filter((mat) => mat.item === 'minecraft:air').map((mat) => mat.n));
     for (const [id, quantity] of raw.raw) {
       if (noItem.has(id)) add('raw', id, null, quantity);
       else add('raw', null, id, quantity);
@@ -17,7 +18,7 @@ export function materialsJson(data, { checked, hideItems, raw }) {
   } else {
     for (const mat of data.mats) {
       if (!mat.total) continue;
-      const item = mat.item === 'minecraft:air' ? null : mat.item;
+      const item = noItem.has(mat.n) ? null : mat.item;
       add('block', mat.n, item, mat.total, checked && !mat.unverified ? mat.left : null);
     }
     if (!hideItems) {
