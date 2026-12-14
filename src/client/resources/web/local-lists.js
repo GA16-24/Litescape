@@ -75,17 +75,36 @@ function groups(notes) {
   return rows;
 }
 
-function reconcilePins(previous, records) {
+function reconcilePins(previous, records, pending) {
+  const sources = new Map();
+  for (const from of pending.moving) {
+    if (records[from]) continue;
+    for (const [key, rows] of groups(list(previous, from))) {
+      sources.set(key, sources.has(key) ? null : { from, rows });
+    }
+  }
+  const additions = new Map();
   for (const [id, notes] of Object.entries(records)) {
     if (!Array.isArray(notes)) continue;
     const prior = groups(list(previous, id));
     for (const [key, rows] of groups(notes)) {
       const old = prior.get(key) || [];
+      if (sources.get(key) && rows.length > old.length)
+        additions.set(key, additions.has(key) ? null : { id, rows: rows.slice(old.length) });
       rows.forEach((index, occurrence) => {
         if (old.length <= rows.length && occurrence < old.length) notes[index] = previous[id][old[occurrence]];
         else localRows.add(notes[index]);
       });
     }
+  }
+  // Another window can finish the same move. Only reuse rows with one possible source and destination.
+  for (const [key, added] of additions) {
+    const source = sources.get(key);
+    if (!added || added.rows.length !== source.rows.length) continue;
+    if (!pending.changes.get(added.id)?.some(({ from }) => from === source.from)) continue;
+    added.rows.forEach((index, occurrence) => {
+      records[added.id][index] = previous[source.from][source.rows[occurrence]];
+    });
   }
 }
 
@@ -144,7 +163,7 @@ export function localLists(warn, storage = () => localStorage) {
     const raw = storage().getItem(key);
     if (raw !== snapshots[key]) {
       const records = parse(raw);
-      if (key === PINS) reconcilePins(last[key], records);
+      if (key === PINS) reconcilePins(last[key], records, pins);
       last[key] = records;
       snapshots[key] = raw;
     }

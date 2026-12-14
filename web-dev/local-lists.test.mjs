@@ -278,6 +278,46 @@ test('a deletion from a pending move cannot consume a duplicate when another win
   assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, neighbor], farm: [note] });
 });
 
+test('deleting a moved duplicate during blocked reads survives the same move in another window', () => {
+  const { disk, full, storage, open, events } = browser();
+  const view = open();
+  const other = open();
+  const middle = { ...note, text: 'Middle' };
+  disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note] }));
+  full.add(pins);
+  view.move('legacy', 'house');
+  const moved = pinTarget(view.pins('house'), 2);
+  full.clear();
+  other.move('legacy', 'house');
+  storage.blocked = true;
+  view.changePin('house', moved, null);
+  assert.deepEqual(view.pins('house'), [note, middle]);
+  assert.deepEqual(view.pinsForTransfer('house'), []);
+  storage.blocked = false;
+  assert.deepEqual(view.pinsForTransfer('house'), [note, middle]);
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, middle] });
+  assert.deepEqual(events, ['warn', 'clear']);
+});
+
+test('deleting both copies in either order stays deleted when the legacy note moves elsewhere', () => {
+  for (const first of [0, 1]) {
+    const { disk, full, open } = browser();
+    const view = open();
+    const other = open();
+    disk.set(pins, JSON.stringify({ house: [note], legacy: [note] }));
+    full.add(pins);
+    view.move('legacy', 'house');
+    view.changePin('house', pinTarget(view.pins('house'), first), null);
+    view.changePin('house', pinTarget(view.pins('house'), 0), null);
+    full.clear();
+    other.move('legacy', 'farm');
+    assert.deepEqual(view.pinsForTransfer('house'), []);
+    view.setGathered('house', 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { farm: [note] });
+  }
+});
+
 test('a saved duplicate stays editable when another window takes the pending move elsewhere', () => {
   for (const after of [null, { ...note, text: 'Edited' }]) {
     const { disk, full, open } = browser();
