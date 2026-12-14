@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { t } from './i18n.js';
-import { get, install, installDeps, jars, mcBase, readZipEntry } from './instances.js';
+import { get, install, installDeps, jars, mcBase, readSmallJar } from './instances.js';
 
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
 /** The system property that turns on the mod's farm test (Farm.java), which overwrites the world where a test goes. */
@@ -86,16 +86,26 @@ export async function findJava(dirs, need) {
 
 function validLauncher(file, mc) {
   try {
-    const stat = fs.statSync(file);
-    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return false;
-    const entry = (name) => readZipEntry(file, name, { verify: true, maxOutputLength: 1024 * 1024 });
-    const manifest = entry('META-INF/MANIFEST.MF').toString();
-    const properties = entry('install.properties').toString().split(/\r?\n/);
-    const main = entry('net/fabricmc/installer/ServerLauncher.class');
+    if (!fs.statSync(file).isFile()) return false;
+    const entries = readSmallJar(file);
+    if (!entries) return false;
+    const manifest = entries.get('META-INF/MANIFEST.MF').toString().replaceAll(/\r\n?/g, '\n');
+    const attributes = manifest.split('\n\n', 1)[0].replaceAll('\n ', '').split('\n');
+    const mainClass = attributes.filter((line) => /^Main-Class:/i.test(line));
+    const properties = new Map();
+    const config = entries.get('install.properties').toString();
+    for (const line of config.split(/\r\n?|\n/)) {
+      if (!line || /^[#!]/.test(line)) continue;
+      const match = /^([\w.-]+)=([^\\]*)$/.exec(line);
+      if (!match || properties.has(match[1])) return false;
+      properties.set(match[1], match[2]);
+    }
+    const main = entries.get('net/fabricmc/installer/ServerLauncher.class');
     return (
-      /^Main-Class: net\.fabricmc\.installer\.ServerLauncher$/m.test(manifest) &&
-      properties.includes(`game-version=${mc}`) &&
-      properties.some((line) => /^fabric-loader-version=[\w.+-]+$/.test(line)) &&
+      mainClass.length === 1 &&
+      mainClass[0] === 'Main-Class: net.fabricmc.installer.ServerLauncher' &&
+      properties.get('game-version') === mc &&
+      /^[\w.+-]+$/.test(properties.get('fabric-loader-version') ?? '') &&
       main.length > 10 &&
       main.readUInt32BE(0) === 0xcafebabe &&
       main.readUInt16BE(8) > 1

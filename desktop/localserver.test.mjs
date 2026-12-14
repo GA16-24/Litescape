@@ -53,6 +53,10 @@ const api = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api"}') });
 function brokenArchives() {
   const damaged = launcherJar({ ...entries, 'extra.txt': Buffer.from('extra') });
   damaged[damaged.lastIndexOf('PK\x01\x02')] = 0;
+  const badHeader = launcherJar({ ...entries, 'helper.class': Buffer.from('helper') });
+  badHeader[badHeader.lastIndexOf('PK\x03\x04')] = 0;
+  const badData = launcherJar({ ...entries, 'helper.class': Buffer.from('helper data') }, ['helper.class']);
+  badData[badData.indexOf('helper data')] ^= 1;
   const encrypted = Buffer.from(launcher);
   encrypted[encrypted.indexOf('PK\x01\x02') + 8] |= 1;
   const missing = Buffer.from(launcher);
@@ -61,7 +65,17 @@ function brokenArchives() {
     { ...entries, 'install.properties': Buffer.concat([entries['install.properties'], Buffer.alloc(1024 * 1024, 10)]) },
     ['install.properties'],
   );
-  return [damaged, encrypted, missing, oversized];
+  const misplaced = launcherJar({
+    ...entries,
+    'META-INF/MANIFEST.MF': Buffer.from(
+      'Manifest-Version: 1.0\r\n\r\nName: helper.class\r\nMain-Class: net.fabricmc.installer.ServerLauncher\r\n',
+    ),
+  });
+  const conflict = launcherJar({
+    ...entries,
+    'install.properties': Buffer.from('fabric-loader-version=0.20.1\ngame-version=26.3\ngame-version=26.2'),
+  });
+  return [damaged, badHeader, badData, encrypted, missing, oversized, misplaced, conflict];
 }
 
 function mockDownloads(t, downloads = {}) {

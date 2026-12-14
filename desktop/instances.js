@@ -16,7 +16,15 @@ const UA = 'GA16-24/Litescape (github.com/GA16-24/Litescape)';
 const { net } = process.versions.electron ? await import('electron') : {};
 
 /** Reads one entry of a zip (a jar) with positioned reads, so big jars aren't loaded whole. */
-export function readZipEntry(file, name, { verify = false, maxOutputLength } = {}) {
+export function readZipEntry(file, name) {
+  return readZip(file, { name });
+}
+
+export function readSmallJar(file) {
+  return readZip(file, { verify: true, maxOutputLength: 1024 * 1024 });
+}
+
+function readZip(file, { name, verify = false, maxOutputLength }) {
   const fd = fs.openSync(file, 'r');
   try {
     const read = (len, pos) => {
@@ -24,6 +32,8 @@ export function readZipEntry(file, name, { verify = false, maxOutputLength } = {
       return buf.subarray(0, fs.readSync(fd, buf, 0, len, pos));
     };
     const size = fs.fstatSync(fd).size;
+    const limit = 16 * 1024 * 1024;
+    if (verify && size > limit) return null;
     const tail = read(Math.min(size, 65557), Math.max(0, size - 65557));
     const eocd = tail.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
     if (eocd < 0 || eocd + 22 > tail.length) return null;
@@ -33,36 +43,44 @@ export function readZipEntry(file, name, { verify = false, maxOutputLength } = {
     if (offset + length > end) return null;
     if (verify && (offset + length !== end || eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length)) return null;
     const cd = read(length, offset);
-    let found = null;
-    let count = 0;
+    if (verify && (tail.readUInt32LE(eocd + 4) !== 0 || tail.readUInt16LE(eocd + 10) > 4096)) return null;
+    const entries = new Map();
+    let total = 0;
+    let compressed = 0;
     for (let p = 0; p < cd.length; ) {
       if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) return null;
       const nameLen = cd.readUInt16LE(p + 28);
       const next = p + 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
       const method = cd.readUInt16LE(p + 10);
       if (next > cd.length || (verify && (cd[p + 8] & 1 || (method !== 0 && method !== 8)))) return null;
-      if (cd.toString('utf8', p + 46, p + 46 + nameLen) === name) {
+      const key = cd.toString('utf8', p + 46, p + 46 + nameLen);
+      if (verify || key === name) {
         const local = cd.readUInt32LE(p + 42);
         const header = read(30, local);
         if (header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50) return null;
-        if (verify && (found || header[6] & 1 || header.readUInt16LE(8) !== method)) return null;
+        if (verify && (entries.size >= 4096 || entries.has(key) || header[6] & 1 || header.readUInt16LE(8) !== method))
+          return null;
+        if (verify && (header.readUInt16LE(26) !== nameLen || read(nameLen, local + 30).toString('utf8') !== key))
+          return null;
         const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
         const packed = cd.readUInt32LE(p + 20);
         const unpacked = cd.readUInt32LE(p + 24);
-        if (maxOutputLength !== undefined && unpacked > maxOutputLength) return null;
+        total += unpacked;
+        compressed += packed;
+        if (verify && (unpacked > maxOutputLength || total > limit || compressed > size)) return null;
         if (verify && method === 0 && packed !== unpacked) return null;
         if (start + packed > offset || (method !== 0 && method !== 8)) return null;
         const data = read(packed, start);
         const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
         if (!verify) return entry;
         if (entry.length !== unpacked || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)) return null;
-        found = entry;
+        entries.set(key, entry);
       }
-      count++;
       p = next;
     }
-    if (count !== tail.readUInt16LE(eocd + 8) || count !== tail.readUInt16LE(eocd + 10)) return null;
-    return found;
+    if (!verify || entries.size !== tail.readUInt16LE(eocd + 8) || entries.size !== tail.readUInt16LE(eocd + 10))
+      return null;
+    return entries;
   } finally {
     fs.closeSync(fd);
   }
