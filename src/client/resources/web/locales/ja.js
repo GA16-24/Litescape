@@ -587,6 +587,8 @@ export default {
   'Save file': 'ファイルを保存',
   'Save note': 'メモを保存',
   'Save notes': 'メモを保存',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    'メモを保存または破棄し、ブロックの置き換えをリセットしてから、このウィンドウを再読み込みすると言語が切り替わります。',
   'Save screenshot': 'スクリーンショットを保存',
   'Saved as a new file': '新しいファイルとして保存しました',
   'Saved copy': '保存されたコピー',

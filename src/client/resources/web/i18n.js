@@ -3,7 +3,7 @@ import { choose, LANGS, MC_LOCALE, translator } from './translate.js';
 
 export { LANGS, MC_LOCALE };
 
-function pick() {
+export function pickLanguage() {
   let saved = null;
   try {
     saved = localStorage.getItem('litweb.lang');
@@ -12,7 +12,7 @@ function pick() {
   return choose(saved, [document.documentElement.dataset.lang, ...(navigator.languages || [navigator.language])]);
 }
 
-export const lang = pick();
+export const lang = pickLanguage();
 
 let dict = {};
 if (lang !== 'en')

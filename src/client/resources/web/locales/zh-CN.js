@@ -567,6 +567,8 @@ export default {
   'Save file': '保存文件',
   'Save note': '保存备注',
   'Save notes': '保存备注',
+  'Save or discard notes and reset block replacements, then reload this window to switch languages.':
+    '保存或放弃笔记的更改并重置方块替换，然后重新加载此窗口以切换语言。',
   'Save screenshot': '保存截图',
   'Saved as a new file': '已另存为新文件',
   'Saved copy': '已保存的副本',
