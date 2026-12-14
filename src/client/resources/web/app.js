@@ -3908,7 +3908,7 @@ async function savePin({ sh, off, list }, index, after) {
     }
   } else {
     const before = list[index];
-    lists.changePin(keyOf(S.desc), before && toSource(before), after && toSource(after));
+    lists.changePin(keyOf(S.desc), before && toSource(before), after && toSource(after), index);
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
   S.pinDraft = null;
@@ -3921,7 +3921,10 @@ function savePinDraft() {
   if (!text || S.busy.has('pins')) return;
   const source = pinSource();
   let index = -1;
-  if (dr.k >= 0) index = source.sh ? editedPin(source.list, dr) : pinIndex(source.list, { at: dr.at, text: dr.was });
+  if (dr.k >= 0) {
+    index = pinIndex(source.list, { at: dr.at, text: dr.was }, dr.k);
+    if (index < 0 && source.sh) index = editedPin(source.list, dr);
+  }
   savePin(source, index, { at: dr.at, text });
 }
 
@@ -3952,7 +3955,7 @@ function pinClick(el) {
   const row = b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel;
   const original = renderedPins[row];
   const source = pinSource();
-  const k = original ? pinIndex(source.list, original) : -1;
+  const k = original ? pinIndex(source.list, original, Number(row)) : -1;
   if (row !== undefined && k < 0) {
     renderInspector();
     return true;

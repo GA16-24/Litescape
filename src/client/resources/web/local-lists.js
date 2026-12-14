@@ -6,8 +6,9 @@ function list(records, id) {
   return Array.isArray(records[id]) ? records[id] : [];
 }
 
-export function pinIndex(notes, original) {
-  return notes.findIndex((pin) => pin.text === original.text && String(pin.at) === String(original.at));
+export function pinIndex(notes, original, preferred = -1) {
+  const matches = (pin) => pin.text === original.text && String(pin.at) === String(original.at);
+  return notes[preferred] && matches(notes[preferred]) ? preferred : notes.findIndex(matches);
 }
 
 function withPins(records, id, changes) {
@@ -15,8 +16,8 @@ function withPins(records, id, changes) {
     (pin) =>
       typeof pin?.text === 'string' && Array.isArray(pin.at) && pin.at.length === 3 && pin.at.every(Number.isInteger),
   );
-  for (const { before, after } of changes || []) {
-    const index = before ? pinIndex(notes, before) : -1;
+  for (const { before, after, preferred } of changes || []) {
+    const index = before ? pinIndex(notes, before, preferred) : -1;
     if (index >= 0) notes.splice(index, 1, ...(after ? [after] : []));
     else if (after) notes.push(after);
   }
@@ -87,9 +88,9 @@ export function localLists(warn, storage = () => localStorage) {
 
   return {
     pins: (id) => withPins(latest(PINS), id, pins.get(id)),
-    changePin(id, before, after) {
+    changePin(id, before, after, preferred) {
       if (!pins.has(id)) pins.set(id, []);
-      pins.get(id).push({ before, after });
+      pins.get(id).push({ before, after, preferred });
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks.get(id)),

@@ -114,11 +114,30 @@ test('a stale row still targets the pending note after another window adds one f
   full.clear();
   other.changePin('house', null, neighbor);
   const current = view.pins('house');
-  const index = pinIndex(current, rendered);
+  const index = pinIndex(current, rendered, 0);
   assert.equal(index, 1);
-  view.changePin('house', current[index], null);
+  view.changePin('house', current[index], null, index);
   assert.deepEqual(other.pins('house'), [neighbor]);
   assert.equal(pinIndex(view.pins('house'), rendered), -1);
+});
+
+test('identical notes keep their displayed order when editing and replaying a deletion', () => {
+  const { disk, full, open } = browser();
+  const view = open();
+  const middle = { ...note, text: 'Middle' };
+  const edited = { ...note, text: 'Last' };
+  disk.set(pins, JSON.stringify({ house: [note, middle, note] }));
+  const index = pinIndex(view.pins('house'), note, 2);
+  assert.equal(index, 2);
+  view.changePin('house', note, edited, index);
+  assert.deepEqual(view.pins('house'), [note, middle, edited]);
+  view.changePin('house', edited, note, index);
+  full.add(pins);
+  view.changePin('house', note, null, index);
+  assert.deepEqual(view.pins('house'), [note, middle]);
+  full.clear();
+  view.setGathered('house', 'stone', true);
+  assert.deepEqual(open().pins('house'), [note, middle]);
 });
 
 test('two windows adding the 50th note keep the overflow pending until a note is removed', () => {
