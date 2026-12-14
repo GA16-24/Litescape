@@ -48,11 +48,14 @@ export function readZipEntry(file, name, { verify = false, maxOutputLength } = {
         if (verify && (found || header[6] & 1 || header.readUInt16LE(8) !== method)) return null;
         const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
         const packed = cd.readUInt32LE(p + 20);
+        const unpacked = cd.readUInt32LE(p + 24);
+        if (maxOutputLength !== undefined && unpacked > maxOutputLength) return null;
+        if (verify && method === 0 && packed !== unpacked) return null;
         if (start + packed > offset || (method !== 0 && method !== 8)) return null;
         const data = read(packed, start);
         const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
         if (!verify) return entry;
-        if (entry.length !== cd.readUInt32LE(p + 24) || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)) return null;
+        if (entry.length !== unpacked || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)) return null;
         found = entry;
       }
       count++;
@@ -359,14 +362,14 @@ export function scan(roots, folders, mods) {
 }
 
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
-export function install(dir, mod) {
+export function install(dir, mod, removeOld) {
   const modsDir = path.join(dir, 'mods');
   fs.mkdirSync(modsDir, { recursive: true });
   const target = path.join(modsDir, path.basename(mod.file));
   const part = `${target}.part`; // not a .jar, so a half-copied file is never loaded
   fs.copyFileSync(mod.file, part);
   try {
-    uninstall(dir);
+    uninstall(dir, removeOld);
     fs.renameSync(part, target);
   } catch (e) {
     fs.rmSync(part, { force: true });
@@ -374,8 +377,8 @@ export function install(dir, mod) {
   }
 }
 
-export function uninstall(dir) {
-  for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) fs.rmSync(j.file);
+export function uninstall(dir, remove = fs.rmSync) {
+  for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) remove(j.file);
 }
 
 /** Downloads `url` and reads it as `type`, a method of Response. Its errors are for the player. */

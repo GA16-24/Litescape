@@ -112,6 +112,7 @@ async function replaceLauncher(dir, jar, mc, data, mod) {
     fs.renameSync(from, to);
     moves.push({ from, to });
   };
+  const backup = (file) => move(file, path.join(stage, `old-${path.basename(file)}`));
   try {
     const next = path.join(stage, 'launcher.jar');
     fs.writeFileSync(next, data);
@@ -119,7 +120,12 @@ async function replaceLauncher(dir, jar, mc, data, mod) {
       throw new Error(t('Invalid Fabric server launcher. Check your connection and try again'));
     const old = fs
       .readdirSync(dir, { withFileTypes: true })
-      .filter((file) => file.isFile() && /^fabric-server-.*\.jar$/.test(file.name) && file.name !== path.basename(jar));
+      .filter(
+        (file) =>
+          file.isFile() &&
+          /^fabric-server-\d+\.\d+(?:\.\d+)?\.jar$/.test(file.name) &&
+          file.name !== path.basename(jar),
+      );
     const api = jars(dir).filter(({ ids }) => ids.includes('fabric-api'));
     if (old.length || !fs.existsSync(jar) || !api.length) {
       await installDeps(stage, mc, ['fabric-api']);
@@ -129,12 +135,12 @@ async function replaceLauncher(dir, jar, mc, data, mod) {
       const target = path.join(dir, 'mods', path.basename(replacement.file));
       if (fs.existsSync(target) && !api.some(({ file }) => file === target))
         throw new Error(`Another mod already uses ${path.basename(target)}`);
-      for (const { file } of api) move(file, path.join(stage, `old-${path.basename(file)}`));
+      for (const { file } of api) backup(file);
       move(replacement.file, target);
     }
     for (const { name } of old) move(path.join(dir, name), path.join(stage, name));
     move(next, jar);
-    install(dir, mod);
+    install(dir, mod, backup);
   } catch (error) {
     for (const { from, to } of moves.reverse()) fs.renameSync(to, from);
     fs.rmSync(stage, { recursive: true });

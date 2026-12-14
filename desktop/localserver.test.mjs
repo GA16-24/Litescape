@@ -57,7 +57,11 @@ function brokenArchives() {
   encrypted[encrypted.indexOf('PK\x01\x02') + 8] |= 1;
   const missing = Buffer.from(launcher);
   missing.writeUInt16LE(4, missing.length - 12);
-  return [damaged, encrypted, missing];
+  const oversized = launcherJar(
+    { ...entries, 'install.properties': Buffer.concat([entries['install.properties'], Buffer.alloc(1024 * 1024, 10)]) },
+    ['install.properties'],
+  );
+  return [damaged, encrypted, missing, oversized];
 }
 
 function mockDownloads(t, downloads = {}) {
@@ -134,13 +138,16 @@ test('a corrupt launcher cache is repaired without replacing the matching API', 
   const { dir, mod, jar } = fixture(t);
   const calls = mockDownloads(t);
   fs.writeFileSync(path.join(dir, 'mods', 'installed.jar'), api);
+  const backup = path.join(dir, 'fabric-server-backup.jar');
+  fs.writeFileSync(backup, 'keep');
   const badCaches = ['<html>Sign in</html>', launcher.subarray(0, -10), ...brokenArchives()];
   for (const bad of badCaches) {
     fs.writeFileSync(jar, bad);
     await setupServer(dir, mod);
-    assert.deepEqual(fs.readFileSync(jar), launcher);
+    assert.ok(fs.readFileSync(jar).equals(launcher));
   }
   assert.equal(calls.filter((url) => url.endsWith('/server/jar')).length, badCaches.length);
+  assert.equal(fs.readFileSync(backup, 'utf8'), 'keep');
   assert.ok(calls.every((url) => new URL(url).origin === 'https://meta.fabricmc.net'));
 });
 
@@ -148,7 +155,7 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   const { dir, mod, jar } = fixture(t);
   const old = path.join(dir, 'fabric-server-26.2.jar');
   const oldApi = path.join(dir, 'mods', 'fabric-api.jar');
-  const unrelated = path.join(dir, 'fabric-server-backup.jar');
+  const unrelated = path.join(dir, 'fabric-server-26.1.jar');
   fs.mkdirSync(unrelated);
   const previous = launcherJar({
     ...entries,
@@ -177,6 +184,16 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   });
   await assert.rejects(setupServer(dir, mod), /launcher locked/);
   promotion.mock.restore();
+  const oldMod = path.join(dir, 'mods', 'litescape-old.jar');
+  const bundled = zip({ 'fabric.mod.json': Buffer.from('{"id":"litweb","version":"old"}') });
+  fs.writeFileSync(oldMod, bundled);
+  const modPromotion = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (from.endsWith('mod.jar.part')) throw new Error('mod locked');
+    rename(from, to);
+  });
+  await assert.rejects(setupServer(dir, mod), /mod locked/);
+  modPromotion.mock.restore();
+  assert.deepEqual(fs.readFileSync(oldMod), bundled);
   await assert.rejects(setupServer(dir, { ...mod, file: path.join(dir, 'missing.jar') }), /ENOENT/);
   assert.ok(!fs.existsSync(jar));
   assert.deepEqual(fs.readFileSync(old), previous);
@@ -184,6 +201,7 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   assert.ok(!fs.readdirSync(dir).some((name) => name.startsWith('.fabric-')));
   await setupServer(dir, mod);
   assert.ok(!fs.existsSync(old));
+  assert.ok(!fs.existsSync(oldMod));
   assert.ok(fs.statSync(unrelated).isDirectory());
   assert.deepEqual(fs.readFileSync(oldApi), api);
 });
