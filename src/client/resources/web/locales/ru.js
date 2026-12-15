@@ -315,6 +315,7 @@ export default {
   Language: 'Язык',
   'Language: {name}': 'Язык: {name}',
   'Last seen {when}': 'Последний раз: {when}',
+  'Last sync {time}': 'Синхронизация {time}',
   Lava: 'Лава',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'Лава ставится после воды. Вода, затёкшая на источник лавы, превращает его в обсидиан.',
@@ -605,6 +606,7 @@ export default {
   'Reset {n}': 'Сбросить ({n})',
   Resolution: 'Разрешение',
   Retry: 'Повторить',
+  'Retrying…': 'Повторная попытка…',
   Review: 'Посмотреть',
   Right: 'Справа',
   'Right-drag': 'Перетаскивание правой кнопкой',

@@ -101,6 +101,7 @@ const SERVER = [
 
 const KEYS = new Set([
   ...sourceKeys(read('app.js')),
+  ...sourceKeys(read('connection.js')),
   ...sourceKeys(read('view-menu.js')),
   ...sourceKeys(read('files.js')),
   ...sourceKeys(read('notify.js')),

@@ -2,6 +2,7 @@ import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './asse
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
 import { updateNear } from './clipping.js';
+import { apiJson, ConnectionError, clearProgress, progressText, retryView, serverStatus } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
@@ -147,6 +148,7 @@ const ICON = {
 const S = {
   api: null, // last /api/state
   connected: null,
+  stateAt: 0,
   desc: null, // {type, id}: what the user picked
   data: null, // loaded view
   loadingKey: null,
@@ -154,6 +156,7 @@ const S = {
   status: null,
   counts: null,
   statusAt: 0,
+  statusRequest: 0,
   statusSig: '',
   shortfalls: null,
   vis: null,
@@ -573,10 +576,7 @@ async function api(path, opts) {
     return structuredClone(body); // open() adds its own fields to the view
   }
   if (FILES) return FILES.api(path);
-  const r = await fetch(path, opts);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error ? t(body.error) : `${r.status} ${r.statusText}`);
-  return body;
+  return apiJson(fetch(path, opts), t, S.api?.app);
 }
 
 const worker = newWorker('mesher.js');
@@ -895,17 +895,9 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.farmAfkBlocked = null;
     S.farmRefused = '';
     S.farmHot = null;
-    S.status = null;
-    S.placed = null;
-    S.contents = null;
-    S.counts = null;
-    S.statusSig = '';
-    S.shortfalls = null;
-    S.swapOld = false;
+    clearProgress(S);
     S.iso = -1;
-    S.filter = 'all';
     S.layerMode = 'all';
-    S.walk = null;
     S.data = null;
     meshSeq++; // what the worker is still drawing is the previous view's
     S.vis = null; // never show the previous view's blocks under the new name
@@ -921,6 +913,11 @@ async function open(desc, { force = false, replace = false } = {}) {
   const token = Symbol(key);
   S.loadingKey = token;
   const big = S.data && !changedView;
+  if (S.connected === false) {
+    retryView(S);
+    if (!S.data) return readOnly ? showUnpaired() : showOffline();
+    return;
+  }
   showOverlay(loadingHtml(desc), big);
   try {
     const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
@@ -935,6 +932,10 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
+    if (retryView(S, err)) {
+      if (S.data) return hideOverlayIfLoaded();
+      return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
+    }
     showError(desc, err.message, err);
   }
 }
@@ -1773,9 +1774,10 @@ let statusTimer = 0;
 const pressing = () => !!$('inspector').querySelector(':active');
 async function pollStatus(now) {
   clearTimeout(statusTimer);
+  const request = ++S.statusRequest;
   const d = S.desc;
   const data = S.data;
-  if (!d || d.type === 'selection' || !S.data || !isLive()) return; // a saved copy has no world to compare with
+  if (!S.connected || !d || d.type === 'selection' || !S.data || !isLive()) return;
   // A hidden page skips it, or with finished-build notifications on asks slowly for the counts alone.
   const how = now
     ? 'full'
@@ -1790,7 +1792,8 @@ async function pollStatus(now) {
     const r = await api(
       `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}${swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : ''}`,
     );
-    if (keyOf(S.desc) !== key || S.data !== data) return;
+    if (request !== S.statusRequest || S.data !== data) return;
+    if (!Array.isArray(r.counts)) throw new ConnectionError('Invalid build progress');
     S.swapOld = r.swapped === false;
     {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
@@ -1824,8 +1827,10 @@ async function pollStatus(now) {
       renderTop();
     }
   } catch (err) {
+    if (request !== S.statusRequest || S.data !== data) return;
     if (err.message !== 'rate-limited') {
-      S.statusErr = checkError(err);
+      S.statusErr = err instanceof ConnectionError ? t('Retrying…') : checkError(err);
+      renderTop();
       if (!pressing()) renderInspector();
     }
   }
@@ -1994,9 +1999,11 @@ const noShaders = () => EXPORT || readOnly || openLook();
 let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
 
 async function pollState() {
+  const wasConnected = S.connected;
+  const previousWorld = S.liveKey;
   try {
     const a = await api('api/state');
-    const wasConnected = S.connected;
+    if (!NO_GAME && typeof a.inWorld !== 'boolean') throw new Error('Invalid world state');
     if (a.phone) {
       readOnly = true;
       // Hides managing (access, notes, surroundings, parts, Stop sharing) and Load in Litematica.
@@ -2014,18 +2021,30 @@ async function pollState() {
       renderInspector();
     }
     for (const sh of a.shared || []) if (S.answering.get(sh.id) === sh.answer) S.answering.delete(sh.id); // the server has it now
+    S.stateAt = Date.now();
     S.connected = true;
-    if (!wasConnected && S.data) remesh();
     onState();
+    if (!wasConnected && S.data) {
+      remesh();
+      pollStatus();
+    }
     announceRequests();
     stampLooking();
     noticeShares();
   } catch {
+    if (S.connected) {
+      S.statusRequest++; // a late progress reply belongs to the previous connection
+      if (S.data && isLive()) S.statusErr = t('Retrying…');
+    }
     S.connected = false;
     if (!S.data) S.loadingKey = null; // a view that didn't load is opened again once it reconnects
     if (readOnly) showUnpaired();
     else if (!S.data) showOffline();
     renderAll();
+  }
+  if (wasConnected !== S.connected || previousWorld !== S.liveKey) {
+    if (!$('server-menu').hidden) renderServerMenu();
+    if (!$('palette').hidden && !picking) renderPalette();
   }
   if ($('settings').open && !readOnly) syncPhone(); // devices' last-seen times
   if (!NO_GAME) setTimeout(pollState, 1000); // without a game the state changes only when the visitor opens a file
@@ -2038,6 +2057,14 @@ function onState() {
   const started = S.liveKey === undefined;
   // Joining a server switches the page to it, unless it's the one already on screen or this is the first poll.
   if (live && S.liveKey !== undefined && live !== S.liveKey && live !== S.viewing) resetView(null);
+  if (S.desc?.type === 'shared' && S.liveKey === S.viewing && !isLive()) {
+    clearProgress(S);
+    if (S.data && exists(S.desc)) {
+      countMaterials();
+      remesh();
+      renderInspector();
+    }
+  }
   S.liveKey = live;
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
@@ -2672,7 +2699,7 @@ function renderServer() {
   const h = info
     ? `<button type="button" class="server-btn" id="server-btn" aria-haspopup="listbox" aria-expanded="${!$('server-menu').hidden}" aria-controls="server-menu">${monogram(info.name, info.key)}<span class="row-main"><span class="row-title">${esc(info.name)}</span><span class="row-sub">${
         isLive()
-          ? `<span class="live-dot"></span>${t('Connected')}${info.address ? ` · ${esc(info.address)}` : ''}`
+          ? `${S.connected ? '<span class="live-dot"></span>' : ''}${esc(serverStatus(S, t, lang, info.address))}`
           : `${t('Saved copy')} · ${info.seen ? ago(info.seen) : ''}`
       }</span></span>${ICON.updown}</button>`
     : '';
@@ -2717,7 +2744,7 @@ function renderServerMenu() {
   $('server-list').innerHTML =
     srvItems
       .map((s, i) => {
-        const sub = s.live ? `${t('Connected')}${s.address ? ` · ${esc(s.address)}` : ''}` : esc(s.address || '');
+        const sub = esc(s.live ? serverStatus(S, t, lang, s.address) : s.address || '');
         const meta = s.live ? '' : `<span class="row-meta">${ago(s.seen)}</span>`;
         return `<button type="button" class="pal-item" role="option" id="srv-${i}" data-srv="${i}" aria-selected="${i === srvSel}">${monogram(s.name, s.key)}<span class="row-main"><span class="row-title">${esc(s.name)}</span><span class="row-sub">${sub}</span></span>${s.key === viewServer() ? `<span class="srv-check" aria-label="${t('Showing')}">${ICON.check}</span>` : meta}</button>`;
       })
@@ -2736,11 +2763,7 @@ function resetView(key) {
   S.desc = null;
   S.data = null;
   S.loadingKey = null;
-  S.status = null;
-  S.shortfalls = null;
-  S.placed = null;
-  S.contents = null;
-  S.counts = null;
+  clearProgress(S);
   S.access = null;
   clearScene();
   history.replaceState(null, '', pageUrl());
@@ -2896,14 +2919,14 @@ function renderTop() {
     }
     const asked = d.type === 'shared' && isLive() && findShared(d.id);
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
-    if (S.counts && S.connected)
+    if (S.counts && S.connected && isLive() && !S.statusErr)
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
     const unknown = data.blockReport.unknownCount;
     if (unknown)
       chips += `<span class="chip warn" data-tip="${esc(t("Litescape doesn't know these blocks, so they show as plain cubes."))}">${t('{n} unknown blocks', { n: unknown })}</span>`;
-    if (S.connected === false) chips += `<span class="chip warn">${t('Offline')}</span>`;
+    if (S.connected === false) chips += `<span class="chip warn">${t('Offline')} · ${t('Retrying…')}</span>`;
     if (S.swaps.has(keyOf(d)))
       chips += `<span class="chip accent" data-tip="${t('Blocks are replaced in this window only. See Replaced in this view.')}">${ICON.swap}${t('Modified')}</span>`;
   }
@@ -2978,7 +3001,6 @@ function renderInspector() {
     const c = S.counts;
     const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0) + (c[8] || 0);
     const pct = total ? (100 * (c[1] + (c[7] || 0))) / total : 0;
-    const ago = Math.max(0, Math.round((Date.now() - S.statusAt) / 1000));
     h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1] + (c[7] || 0))} / ${fmt.format(total)}</span></div>
       <div class="big-pct"><strong class="num">${pct >= 99.95 && pct < 100 ? '99.9' : pct.toFixed(pct === 100 || pct === 0 ? 0 : 1)}%</strong><span>${t(pct === 100 ? 'Complete' : 'placed')}</span></div>
       <div class="stack">${[1, 7, 8, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
@@ -3013,15 +3035,13 @@ function renderInspector() {
         .join('')}</div>
       ${S.status ? walkHtml() : ''}
       <div class="sh-field"><span>${t('Show missing blocks as ghosts')}</span><button type="button" class="switch" role="switch" id="ghosts" aria-checked="${S.ghosts}" aria-label="${t('Show missing blocks as ghosts')}" data-tip="${t('Ghosts')}" data-key="G"></button></div>
-      <div class="updated" id="updated-at">${S.statusErr ? `<span style="color:var(--danger)">${esc(S.statusErr)}</span>` : updatedText(ago)}</div>
+      <div class="updated" id="updated-at">${esc(progressText(S, t))}</div>
     </section>`;
     h += substitutesHtml();
   } else if (d.type !== 'selection' && d.type !== 'file') {
     const why = !isLive()
       ? t("Build progress shows while you're on {server}.", { server: esc(serverInfo()?.name || t('its server')) })
-      : S.statusErr
-        ? `<span style="color:var(--danger)">${esc(S.statusErr)}</span>`
-        : t('Checking the world…');
+      : esc(progressText(S, t));
     h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3></div><div class="updated">${why}</div></section>`;
   }
 
@@ -4680,8 +4700,6 @@ function ago(when) {
   if (s < 86400) return t('{n} h ago', { n: Math.floor(s / 3600) });
   return new Date(when).toLocaleDateString(lang, { month: 'short', day: 'numeric' });
 }
-/** "Updated 5s ago" under build progress; `s` is seconds since the last status. */
-const updatedText = (s) => (s < 2 ? t('Updated just now') : t('Updated {n}s ago', { n: s }));
 
 const hideItemsHtml = (n) =>
   n
@@ -7354,7 +7372,7 @@ function paletteItems(q) {
         group: t('Servers'),
         icon: ICON.server,
         title: t('Switch to {name}', { name: s.name }),
-        sub: s.live ? t('Connected') : `${t('Saved copy')} · ${ago(s.seen)}`,
+        sub: s.live ? serverStatus(S, t, lang) : `${t('Saved copy')} · ${ago(s.seen)}`,
         run: () => pickServer(s.key),
       });
   for (const c of COMMANDS()) items.push({ group: t('Commands'), icon: ICON.cmd, ...c });
@@ -7958,9 +7976,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   if (S.counts && !$('app').classList.contains('no-inspector')) {
     const u = $('updated-at');
-    if (u && !S.statusErr) {
-      u.textContent = updatedText(Math.round((Date.now() - S.statusAt) / 1000));
-    }
+    if (u) u.textContent = progressText(S, t);
   }
 }, 1000);
 applyTheme();

@@ -294,6 +294,7 @@ export default {
   Language: '语言',
   'Language: {name}': '语言：{name}',
   'Last seen {when}': '最后在线：{when}',
+  'Last sync {time}': '上次同步 {time}',
   Lava: '岩浆',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '岩浆在水之后放。水流到岩浆源上会把它变成黑曜石。',
@@ -568,6 +569,7 @@ export default {
   'Reset {n}': '重置 {n} 项',
   Resolution: '分辨率',
   Retry: '重试',
+  'Retrying…': '正在重试…',
   Review: '查看',
   Right: '右',
   'Right-drag': '右键拖动',

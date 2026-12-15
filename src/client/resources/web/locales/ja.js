@@ -303,6 +303,7 @@ export default {
   Language: '言語',
   'Language: {name}': '言語：{name}',
   'Last seen {when}': '最終確認: {when}',
+  'Last sync {time}': '最終同期 {time}',
   Lava: 'マグマ',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'マグマは水の後に置きます。水がマグマの水源に流れると黒曜石になります。',
@@ -589,6 +590,7 @@ export default {
   'Reset {n}': '{n}件をリセット',
   Resolution: '解像度',
   Retry: '再試行',
+  'Retrying…': '再試行中…',
   Review: '確認',
   Right: '右',
   'Right-drag': '右ドラッグ',

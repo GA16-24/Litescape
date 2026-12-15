@@ -299,6 +299,7 @@ export default {
   Language: '언어',
   'Language: {name}': '언어: {name}',
   'Last seen {when}': '마지막 확인: {when}',
+  'Last sync {time}': '마지막 동기화 {time}',
   Lava: '용암',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '용암은 물 다음에 놓습니다. 물이 용암 원천 위로 흐르면 흑요석이 됩니다.',
@@ -584,6 +585,7 @@ export default {
   'Reset {n}': '{n}개 초기화',
   Resolution: '해상도',
   Retry: '다시 시도',
+  'Retrying…': '재시도 중…',
   Review: '확인',
   Right: '오른쪽',
   'Right-drag': '오른쪽 드래그',
