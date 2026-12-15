@@ -1,7 +1,7 @@
 name: PR size
 
 # pull_request_target so fork PRs get a token that can label. This job never checks out or runs PR code:
-# it reads the file list from the API and sets one label. GitHub blocks this trigger on public repos unless
+# it reads metadata and sets labels. GitHub blocks this trigger on public repos unless
 # a repo Actions policy allows it; ours allows it for this file only. If runs end in startup_failure, check it:
 # gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GA16-24/Litescape/actions/policies
 on: # zizmor: ignore[dangerous-triggers]
@@ -20,13 +20,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      pull-requests: write # add and remove the size label
+      pull-requests: write # add and remove PR labels
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
     steps:
+      - name: Reset the vouch on a new or reopened PR head
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls/$PR")
+          [ "$(jq -r .head.sha <<<"$pr")" = "$HEAD_SHA" ] || exit 0
+          if jq -e 'any(.labels[]; .name == "vouch:trusted")' <<<"$pr" >/dev/null; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/vouch:trusted" --silent
+          fi
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=vouch:untrusted' --silent
       - name: Count changed lines and set the size label
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           # Test files count only when the PR changes nothing else.

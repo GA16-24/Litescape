@@ -89,6 +89,17 @@ A docs-only PR, one that changes nothing but markdown at the root or in `.github
 
 For the web dev server, shader dev server and fixtures, see the Development section of the [README](README.md#development). You can work on the web viewer without starting Minecraft.
 
+### Optional maintainer checks
+
+Every PR gets GitHub-hosted CI. `vouch:untrusted` (or no label) is the default and says nothing about the author.
+After reviewing the exact head commit, the owner can request an extra build and test run on a private runner.
+`vouch:trusted` marks that request. Adding the label alone cannot start a run or approve a merge.
+
+Wait for PR size to finish before requesting a run. From the private CI checkout, run
+`./vouch PR_NUMBER FULL_REVIEWED_SHA` or `./revoke PR_NUMBER` to withdraw the request.
+Pushing a new head or reopening the PR resets the label. Each new commit needs a fresh review and request.
+The hosted checks remain required even if the private runner passes or is offline.
+
 ## Project conventions
 
 - The mod is one jar for client and server, built once per Litematica release line from the folders in `versions/`. `src/` is written for the newest Minecraft version. Code that differs on older versions goes in [Stonecutter](https://stonecutter.kikugie.dev/) comments (`//? if <1.21.5 {`), and `./gradlew build` compiles every version. A new Minecraft version gets a `versions/<line>/gradle.properties` with a `test.<version>` line for each version it covers, an entry in `settings.gradle`, and a rerun of `node .github/minecraft-advisories.mjs`, which lists the advisories in that Minecraft's own libraries for Dependency review. Its new blocks need textures in the [open look](open-look/README.md#adding-a-minecraft-version).
