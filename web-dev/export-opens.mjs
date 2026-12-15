@@ -22,6 +22,9 @@ const PNG = Buffer.from(
 /** An exported page of the website's shared cottage, with its captured surroundings, from the repo's own files. */
 export async function fixturePage(opts = {}) {
   const view = JSON.parse(readFileSync(new URL('view-shared.json', FX), 'utf8'));
+  const planks = 'minecraft:oak_planks';
+  view.entities = [{ id: 'minecraft:item_frame', pos: [42.5, -58.5, 7.031], face: 3, items: [[planks, 1]] }];
+  view.contents['37,-60,7'].push([1, 12, '', 'minecraft:block/oak_planks', planks]);
   return buildPage({
     read: async (f) => readFileSync(new URL(f, WEB), 'utf8'),
     readTex: async () => PNG, // Mojang's textures aren't in the repo, so every block gets the same stand-in
@@ -221,6 +224,27 @@ async function check(name, browserType, executablePath) {
           );
           if (now !== was) problems.push(`pressing ${key} on ${sel} moves the focus from ${was} to ${now}`);
         }
+        await p.fill('#mat-filter', 'oak planks');
+        const ticks = p.locator('.mat-tick');
+        const selected = p.locator('.mat-row:has(.mat-tick:checked)');
+        if ((await ticks.count()) !== 3)
+          problems.push('expected oak planks as blocks, entity items and container contents');
+        await ticks.first().check();
+        await p.check('#mat-hide');
+        if ((await ticks.count()) !== 2 || (await selected.count()))
+          problems.push('gathering blocks also hides or checks matching items');
+        await p.check('#mat-items');
+        if (await ticks.count()) problems.push('hidden items still show in the filtered list');
+        await p.uncheck('#mat-items');
+        await p.locator('.mat-row').filter({ hasText: 'In containers' }).locator('.mat-tick').click();
+        await p.uncheck('#mat-hide');
+        await ticks.first().uncheck();
+        await p.reload();
+        await p.fill('#mat-filter', 'oak planks');
+        const saved = await selected.allTextContents();
+        if (saved.length !== 1 || !saved[0].includes('In containers'))
+          problems.push('only the container tick should survive the reload');
+        await p.fill('#mat-filter', '');
         // Hover the middle of the build: the card names the block at a position inside the 20×14×19 build.
         const box = await p.locator('#gl').boundingBox();
         let pos = null;
