@@ -45,6 +45,8 @@ export default {
   Author: '作成者',
   Back: '後ろ',
   'Back or forward between views': 'ビュー間で戻る・進む',
+  'Back to build progress': '建築の進捗に戻る',
+  'Back to overview': '概要に戻る',
   'Back to the defaults.': '初期設定に戻しました。',
   "Back to the pack's defaults": 'パックの初期設定に戻す',
   'Before you turn it on': 'オンにする前に',

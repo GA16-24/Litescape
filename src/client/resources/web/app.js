@@ -115,6 +115,8 @@ const ICON = {
   sparkle:
     '<svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7-5.6-1.9L10.1 9z"/></svg>',
   back: '<svg class="i" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg>',
+  down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>',
+  up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>',
   chevron: '<svg class="i" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>',
   sun: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   moon: '<svg class="i" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>',
@@ -2996,13 +2998,16 @@ function renderInspector() {
       ${answerButtons(asked.id)}</section>`;
   if (showLoadFirst) h += `<section class="panel">${load}</section>`;
 
+  const matShortcut = hasMaterials(data)
+    ? `<button type="button" class="btn sm" id="jump-mats">${t('Materials')}${ICON.down}</button>`
+    : '';
   h += swapsHtml();
   if (S.counts) {
     const c = S.counts;
     const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0) + (c[8] || 0);
     const pct = total ? (100 * (c[1] + (c[7] || 0))) / total : 0;
     h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1] + (c[7] || 0))} / ${fmt.format(total)}</span></div>
-      <div class="big-pct"><strong class="num">${pct >= 99.95 && pct < 100 ? '99.9' : pct.toFixed(pct === 100 || pct === 0 ? 0 : 1)}%</strong><span>${t(pct === 100 ? 'Complete' : 'placed')}</span></div>
+      <div class="big-pct"><strong class="num">${pct >= 99.95 && pct < 100 ? '99.9' : pct.toFixed(pct === 100 || pct === 0 ? 0 : 1)}%</strong><span>${t(pct === 100 ? 'Complete' : 'placed')}</span>${matShortcut}</div>
       <div class="stack">${[1, 7, 8, 6, 3, 4, 5, 2].map((k) => (c[k] ? `<i style="width:${(100 * c[k]) / total}%;background:${STATUS[k].color}"></i>` : '')).join('')}</div>
       <div class="legend">${[1, 7, 2, 6, 3, 4, 8, 5]
         .filter((k) => c[k] || k <= 2)
@@ -3090,7 +3095,7 @@ function renderInspector() {
   }
   if (unknownCount) facts.push([t('Unknown blocks'), fmt.format(unknownCount)]);
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
-  h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3></div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
+  h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3>${S.counts ? '' : matShortcut}</div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
   h += blockReportHtml(data.blockReport);
   if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);
@@ -3188,9 +3193,13 @@ function renderInspector() {
   const walking = /^walk-(prev|next)$/.test(document.activeElement?.id);
   if (h !== lastInspector) {
     const accepted = showLoadFirst && el.querySelector('.panel.request');
+    // Progress rows can disappear above the list while someone is using it.
+    const heading = $('materials');
+    const matTop = heading?.closest('.panel').contains(document.activeElement) ? heading.offsetTop : null;
     redraw(el, h);
     lastInspector = h;
-    el.scrollTop = accepted ? 0 : scrollTop;
+    if (accepted) el.scrollTop = 0;
+    else el.scrollTop = matTop == null ? scrollTop : scrollTop + $('materials').offsetTop - matTop;
   }
   if (S.scrollToAccess && $('access')) {
     S.scrollToAccess = false;
@@ -4708,12 +4717,18 @@ const hideItemsHtml = (n) =>
 
 /** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
 const hasRaw = () => !NO_GAME || !!S.data.recipes;
+const hasMaterials = (data) => data.mats.some((m) => m.total) || data.emats.length || data.cmats.length;
 function matHeadHtml(n, extra = '') {
+  const back = t(S.counts ? 'Back to build progress' : 'Back to overview');
   const download = t('Download materials as JSON');
-  const actions = `<div class="mat-actions">
+  const actions = `
     <button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>
-    <button class="link" id="json-mats" aria-label="${download}" data-tip="${download}">${ICON.download}JSON</button></div>`;
-  return `<div class="panel-head"><h3>${t('Materials')}</h3>${n == null ? '' : actions}</div>
+    <button class="link" id="json-mats" aria-label="${download}" data-tip="${download}">${ICON.download}JSON</button>`;
+  return `<div class="panel-head mat-head"><h3 id="materials" tabindex="-1">${t('Materials')}</h3>
+    <div class="mat-actions">
+      ${hasMaterials(S.data) ? `<button type="button" class="icon-btn sm" id="back-mats" aria-label="${back}" data-tip="${back}">${ICON.up}</button>` : ''}
+      ${n == null ? '' : actions}
+    </div></div>
     ${
       hasRaw()
         ? `<div class="seg flat mat-mode" role="radiogroup" aria-label="${t('Count materials as')}">${[
@@ -5232,6 +5247,14 @@ $('inspector').addEventListener('click', (e) => {
   }
   const addp = t.closest('[data-add-player]');
   if (addp) return addPlayer(+addp.dataset.addPlayer);
+  const jump = t.closest('#jump-mats, #back-mats');
+  if (jump) {
+    const target = $(jump.id === 'jump-mats' ? 'materials' : 'jump-mats');
+    target.focus({ preventScroll: true });
+    const inspector = $('inspector');
+    inspector.scrollTop = target.closest('.panel').offsetTop - inspector.querySelector('.tabs').offsetHeight;
+    return;
+  }
   if (t.closest('#copy-mats')) return copyMaterials();
   if (t.closest('#json-mats')) return downloadMaterials();
   if (t.closest('#copy-block-report')) return copyBlockReport();

@@ -44,6 +44,8 @@ export default {
   Author: 'Автор',
   Back: 'Сзади',
   'Back or forward between views': 'Назад или вперёд между видами',
+  'Back to build progress': 'К прогрессу постройки',
+  'Back to overview': 'К обзору',
   'Back to the defaults.': 'Возвращены значения по умолчанию.',
   "Back to the pack's defaults": 'Вернуть значения пака по умолчанию',
   'Before you turn it on': 'Перед включением',

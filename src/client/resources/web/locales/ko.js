@@ -44,6 +44,8 @@ export default {
   Author: '제작자',
   Back: '뒤',
   'Back or forward between views': '보기 간 뒤로 또는 앞으로',
+  'Back to build progress': '건설 진행 상황으로 돌아가기',
+  'Back to overview': '개요로 돌아가기',
   'Back to the defaults.': '기본값으로 되돌렸어요.',
   "Back to the pack's defaults": '팩 기본값으로 되돌리기',
   'Before you turn it on': '켜기 전에',

@@ -190,6 +190,19 @@ async function check(name, browserType, executablePath) {
         mkdirSync(shots, { recursive: true });
         await p.screenshot({ path: join(shots, `${name}-${scheme}.png`) });
       }
+      for (const [from, key, to] of [
+        ['jump-mats', 'Enter', 'materials'],
+        ['back-mats', 'Space', 'jump-mats'],
+      ]) {
+        await p.press(`#${from}`, key);
+        const visible = await p.evaluate((id) => {
+          const target = document.getElementById(id);
+          const panel = document.getElementById('inspector').getBoundingClientRect();
+          const rect = target.getBoundingClientRect();
+          return target === document.activeElement && rect.top >= panel.top && rect.bottom <= panel.bottom;
+        }, to);
+        if (!visible) problems.push(`${scheme}: pressing ${key} on ${from} should show and focus ${to}`);
+      }
       if (scheme === 'dark') {
         // The box itself has to survive typing: one drawn again loses the focus in Chromium and breaks IME composition.
         const filter = await p.$('#mat-filter');

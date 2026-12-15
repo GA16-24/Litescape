@@ -43,6 +43,8 @@ export default {
   Author: '作者',
   Back: '后',
   'Back or forward between views': '在视图间后退或前进',
+  'Back to build progress': '返回建造进度',
+  'Back to overview': '返回概览',
   'Back to the defaults.': '已恢复默认设置。',
   "Back to the pack's defaults": '恢复光影包的默认设置',
   'Before you turn it on': '开启之前',
