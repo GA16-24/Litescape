@@ -42,7 +42,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Export as web page.** Send a build to someone without the mod. It saves one `.html` file that opens by double-click in Chrome, Firefox or Safari, with no Minecraft, server or internet, and shows the build in the same viewer: layers, Order mode, hover and the materials list. A house-sized build comes to about 0.6 MB, most of it the viewer. Over 10 MB it warns you, and it won't make a file over 100 MB.
 - **Share requests.** Someone shares with you, you Accept or Deny. The server remembers. You can hide it again later.
 - **Notifications.** While you're in Minecraft, a system notification says when a share request arrives, when the owner updates a schematic you accepted, or when the build you have open is finished. Click one to jump to that view. On in the app, off in a browser until you turn them on in Settings → Notifications.
-- **Access control.** Everyone, only the players you pick, or only you (the default). The server enforces it.
+- **Access control.** Everyone, only the players you pick, or only you (the default). The server enforces it. In Your placements, check who can see your build beside Shared. Open the placement and use Access to change it.
 - **Load in Litematica.** One click drops a shared schematic into your game at its coordinates, chests and hoppers included.
 - **Surroundings.** Snapshot the land 8, 16 or 32 blocks around the build so it doesn't float in the void. Greyed out by default.
 - **Contributors.** Who placed how many matching blocks, with their Minecraft face. Buckets, pistons and `/fill` don't count. We checked for cheaters.
