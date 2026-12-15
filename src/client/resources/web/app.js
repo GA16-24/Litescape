@@ -2630,6 +2630,9 @@ function liveNavHtml(a) {
     h += `<div class="nav-empty">${t('No schematics placed. Load one in Litematica or BuildPrint to track its build here.')}</div>`;
   for (const p of a.placements || []) {
     const shared = !!p.sharedId;
+    const sh = shared && a.serverMod && !readOnly && findShared(p.sharedId);
+    const label =
+      sh?.mine && sh.manage ? `<span class="audience">${t('Shared')} · ${esc(accessText(sh))}</span>` : t('Shared');
     const busy = S.busy.has(p.id);
     const tip = !a.serverMod
       ? t('The server needs Litescape to share')
@@ -2638,7 +2641,7 @@ function liveNavHtml(a) {
         : t('Share to the server. Only you see it until you choose who else can');
     const action = readOnly
       ? ''
-      : `<button class="row-action ${shared ? 'on' : ''}" data-share="${esc(p.id)}" aria-disabled="${!a.serverMod || busy}" data-tip="${esc(tip)}">${shared ? `${ICON.check}${t('Shared')}` : ICON.share + t(busy ? 'Sharing…' : 'Share')}</button>`;
+      : `<button class="row-action ${shared ? 'on' : ''}" data-share="${esc(p.id)}" aria-disabled="${!a.serverMod || busy}" data-tip="${esc(tip)}">${shared ? ICON.check + label : ICON.share + t(busy ? 'Sharing…' : 'Share')}</button>`;
     h += rowHtml({
       desc: { type: 'placement', id: p.id },
       icon: ICON.placement,
