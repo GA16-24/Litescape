@@ -1,3 +1,19 @@
+// Older ticks stored only an ID. Give each to the first matching row in the full list, before filtering or sorting.
+export function materialTickKeys({ mats, emats, cmats }) {
+  const seen = new Set();
+  const legacy = new Map();
+  function assign(row, category, id) {
+    row.tick = `${category}|${id}`;
+    if (!row.total || seen.has(id) || id.includes('|') || /^pin:-?\d+,-?\d+,-?\d+$/.test(id)) return;
+    seen.add(id);
+    legacy.set(row.tick, id);
+  }
+  for (const row of mats) assign(row, 'block', row.n);
+  for (const row of emats) assign(row, 'entity', row.id);
+  for (const row of cmats) assign(row, 'container', row.id);
+  return legacy;
+}
+
 const canonical = (id) => (typeof id === 'string' && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id) ? id : null);
 
 export function materialsJson(data, { checked, hideItems, raw }) {

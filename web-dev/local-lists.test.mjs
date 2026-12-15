@@ -75,6 +75,27 @@ test('failed writes win over older JSON without hiding ticks from another window
   assert.equal(view.gathered('house').has('dirt'), false);
 });
 
+test('retry clears both forms of a material tick without clearing matching items or completed notes', () => {
+  const { disk, full, open } = browser();
+  const id = 'minecraft:oak_planks';
+  const pin = 'pin:1,-2,3';
+  const block = `block|${id}`;
+  const entity = `entity|${id}`;
+  const container = `container|${id}`;
+  disk.set(ticks, JSON.stringify({ house: [id, block, pin] }));
+  const view = open();
+  full.add(ticks);
+  view.setGathered('house', block, false, id);
+  view.setGathered('house', entity, true);
+  assert.deepEqual(view.gathered('house'), new Set([pin, entity]));
+  assert.deepEqual(open().gathered('house'), new Set([id, block, pin]));
+  full.clear();
+  open().setGathered('house', container, true);
+  view.setGathered('house', entity, false);
+  assert.equal(view.hasPending(), false);
+  assert.deepEqual(open().gathered('house'), new Set([pin, container]));
+});
+
 test('blocked storage stays local and later edits retry each list independently', () => {
   const { storage, full, events, open, disk } = browser();
   storage.blocked = true;

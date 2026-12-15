@@ -12,7 +12,7 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
-import { materialsJson } from './materials.js';
+import { materialsJson, materialTickKeys } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -1083,6 +1083,7 @@ function prepare(data, atlas, refit) {
   sendEnt();
   buildHelpers(data);
   countMaterials();
+  data.legacyTicks = materialTickKeys(data);
   data.blockReport = blockReport(data);
   if (refit) S.pendingFit = true;
   if (refit && data.nonAir > LOD_BLOCKS) frameBlocks(); // so the first chunks are coarse or not from where the camera ends up
@@ -3092,12 +3093,13 @@ function renderInspector() {
   const q = S.matQuery.toLowerCase();
   const inv = S.api?.inv; // only from the game this page runs in, never in a shared or exported copy
   const ticks = gathered();
+  const checked = (m) => ticks.has(m.tick) || ticks.has(data.legacyTicks.get(m.tick));
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
   for (const m of data.mats) {
     m.have = Math.min(pool[m.item] ?? 0, m.left);
     if (m.have) pool[m.item] -= m.have;
     m.need = m.left - m.have;
-    m.got = ticks.has(m.n) || m.need === 0;
+    m.got = checked(m) || m.need === 0;
   }
   const mats = data.mats
     .filter((m) => m.total && (!q || matches(m.n, q)) && (!S.hideGot || !m.got))
@@ -3107,7 +3109,7 @@ function renderInspector() {
     m.have = Math.min(pool[m.id] ?? 0, m.total);
     if (m.have) pool[m.id] -= m.have;
     m.need = m.total - m.have;
-    m.got = ticks.has(m.id) || m.need === 0;
+    m.got = checked(m) || m.need === 0;
   }
   const emats = extra
     .filter((m) => (!q || matches(m.id, q)) && (!S.hideGot || !m.got))
@@ -3121,7 +3123,7 @@ function renderInspector() {
       const icon = textureUrl(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
       const sub = [m.box ? csub : esub, held].filter(Boolean).join(' · ');
-      return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.id)}" ${ticks.has(m.id) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
+      return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
     })
     .join('');
   const hiddenRows = Math.max(0, mats.length - 300) + Math.max(0, emats.length - 300);
@@ -3148,7 +3150,7 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.n)}" ${ticks.has(m.n) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
       })
       .join(
         '',
@@ -5546,7 +5548,7 @@ function gathered() {
   return lists.gathered(gatheredKey());
 }
 function setGathered(n, on) {
-  lists.setGathered(gatheredKey(), n, on);
+  lists.setGathered(gatheredKey(), n, on, S.data.legacyTicks.get(n));
   renderInspector();
 }
 

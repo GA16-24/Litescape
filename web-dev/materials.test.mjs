@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { materialsJson } from '../src/client/resources/web/materials.js';
+import { materialsJson, materialTickKeys } from '../src/client/resources/web/materials.js';
 import { containerItems } from '../src/client/resources/web/names.js';
 import { applySwaps } from '../src/client/resources/web/swap.js';
 
@@ -18,6 +18,29 @@ const view = {
   emats: [{ id: torch, name: 'Fackel', total: 2 }],
   cmats: [{ id: torch, item: torch, name: 'Fackel', total: 7 }],
 };
+
+test('each old tick belongs to one listed row, even when a block shares its item or has no placements', () => {
+  const mats = [
+    { n: torch, total: 1 },
+    { n: wall, item: torch, total: 0 },
+  ];
+  const emats = [
+    { id: torch, total: 1 },
+    { id: wall, total: 1 },
+  ];
+  const cmats = [torch, wall, 'Bread', 'pin:1,-2,3', 'block|minecraft:torch'].map((id) => ({ id, total: 1 }));
+  const legacy = materialTickKeys({ mats, emats, cmats });
+  assert.deepEqual(
+    legacy,
+    new Map([
+      [mats[0].tick, torch],
+      [emats[1].tick, wall],
+      [cmats[2].tick, 'Bread'],
+    ]),
+  );
+  const rows = [...mats, ...emats, ...cmats];
+  assert.equal(new Set(rows.map((m) => m.tick)).size, rows.length);
+});
 
 test('uses the list totals, not inventory, and keeps items with the same ID in distinct categories', () => {
   const json = materialsJson(view, { checked: true });

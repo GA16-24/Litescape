@@ -336,10 +336,12 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
-    setGathered(id, item, on) {
+    setGathered(id, item, on, legacy) {
       const changes = queue(ticks, id).actions;
       if (!changes.at(-1)?.items) changes.push({ items: new Map() });
-      changes.at(-1).items.set(item, on);
+      const { items } = changes.at(-1);
+      items.set(item, on);
+      if (!on && legacy) items.set(legacy, false);
       save();
     },
     move(from, to) {
