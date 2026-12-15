@@ -1,4 +1,6 @@
 name: CI
+# A rerun retains this merge SHA. The owner checks it before cancelling hosted work.
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} merge {1}', github.event.number, github.sha) || '' }}
 
 on:
   push:
@@ -275,6 +277,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
+          jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<<"$RESULTS"
           jq -e '
             .changes.result == "success" and
             (if .changes.outputs.mac == "true" then

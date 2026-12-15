@@ -77,7 +77,7 @@ You need JDK 25 and Node 24. Gradle downloads JDK 21 for the 1.21.x tests if you
 
 # Web app: lint, format, import order (warnings fail), then unit tests
 npx @biomejs/biome@2.6.6 ci --error-on-warnings .
-node --test 'web-dev/*.test.mjs' 'open-look/*.test.mjs'
+node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' 'open-look/*.test.mjs' '.github/*.test.mjs'
 
 # Comments in .js, .mjs, .java and .css: four lines at most, no section dividers, no commented-out code
 node .github/comments.mjs
@@ -95,7 +95,8 @@ New commits get GitHub-hosted CI. `vouch:untrusted` (or no label) is the default
 After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac. Adding `vouch:trusted` alone cannot start a run or approve a merge.
 
 Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA` from the private CI checkout.
-This cancels the portable hosted workflow and checks the merge commit. Keep the terminal open until it finishes.
+The command leaves hosted CI running if its original merge commit differs from the current one.
+Otherwise it cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
 Only after the private checks pass does the owner command publish a result for the exact PR, head, merge and CI rerun.
 The rerun verifies that result against the owner account before reporting the four required checks.
 
