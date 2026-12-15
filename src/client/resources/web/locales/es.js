@@ -44,6 +44,8 @@ export default {
   Author: 'Autor',
   Back: 'Detrás',
   'Back or forward between views': 'Atrás o adelante entre vistas',
+  'Back to build progress': 'Volver al progreso de construcción',
+  'Back to overview': 'Volver al resumen',
   'Back to the defaults.': 'Valores predeterminados restaurados.',
   "Back to the pack's defaults": 'Volver a los valores predeterminados del paquete',
   'Before you turn it on': 'Antes de activarlo',

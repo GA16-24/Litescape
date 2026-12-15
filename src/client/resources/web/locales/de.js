@@ -44,6 +44,8 @@ export default {
   Author: 'Autor',
   Back: 'Hinten',
   'Back or forward between views': 'Zwischen Ansichten zurück oder vor',
+  'Back to build progress': 'Zurück zum Baufortschritt',
+  'Back to overview': 'Zurück zur Übersicht',
   'Back to the defaults.': 'Zurück auf Standard.',
   "Back to the pack's defaults": 'Zurück zu den Standardwerten des Packs',
   'Before you turn it on': 'Bevor du es einschaltest',

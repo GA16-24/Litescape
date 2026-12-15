@@ -1072,6 +1072,7 @@ button {
 
 .big-pct {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
 }
@@ -1363,9 +1364,17 @@ a.ready.portal:focus-visible {
   color: var(--state);
 }
 
+.big-pct #jump-mats {
+  margin-left: auto;
+  align-self: center;
+}
+.mat-head {
+  flex-wrap: wrap;
+}
 .mat-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
 }
 .mat-tools {
   display: flex;
