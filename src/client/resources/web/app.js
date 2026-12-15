@@ -1349,7 +1349,7 @@ function unwalk() {
   S.walk = null;
   syncWalkBox();
   renderInspector();
-  $('walk-next')?.focus();
+  ($('walk-next') || $('inspector').querySelector('[data-filter][aria-checked="true"]'))?.focus();
 }
 
 /** Reads `text` out through the live region, even when it's the same as last time. */
@@ -1456,11 +1456,14 @@ function walkHtml() {
       }
     </div>`;
   }
+  if (!list.length) return `<div class="walk" id="walk-done" tabindex="-1">${card}</div>`;
+  const shortcuts = !steppingChanges();
   return `<div class="walk" role="group" aria-label="${t('Problems')}">
     <div class="walk-nav">
-      <button type="button" class="icon-btn sm" id="walk-prev" data-walk="-1" aria-label="${t('Previous problem')}" data-tip="${t('Previous problem')}" data-key="${SHIFT}+N">${ICON.back}</button>
+      <button type="button" class="icon-btn sm" id="walk-prev" data-walk="-1" aria-label="${t('Previous problem')}" data-tip="${t('Previous problem')}" data-key="${shortcuts ? `${SHIFT}+N` : ''}">${ICON.back}</button>
       <span class="walk-pos num">${pos}</span>
-      <button type="button" class="icon-btn sm" id="walk-next" data-walk="1" aria-label="${t('Next problem')}" data-tip="${t('Next problem')}" data-key="N">${ICON.chevron}</button>
+      <button type="button" class="btn sm" id="walk-next" data-walk="1" ${shortcuts ? 'aria-keyshortcuts="N"' : ''}>
+        ${t('Next problem')}${shortcuts ? '<kbd class="kbd" aria-hidden="true">N</kbd>' : ''}</button>
     </div>${card}</div>`;
 }
 
@@ -4216,6 +4219,8 @@ function syncChangeBox() {
   changeBox.position.set(...[0, 1, 2].map((a) => at[3 * c.k + a] - S.data.origin[a] + 0.5));
   changeBox.material.color.set(cssVar(CHANGE_KINDS[changeKind(c.data, c.k)].color));
 }
+
+const steppingChanges = () => !!(S.changes?.on && S.changes.data?.at?.length);
 
 /** Next (`dir` 1) or Previous (-1) change, bottom layer first: the camera turns to it and screen readers hear it. */
 function stepChange(dir) {
@@ -7126,7 +7131,7 @@ function shaderInput(t) {
 const COMMANDS = () => {
   const has = !!S.data,
     st = !!S.status;
-  const changing = !!(S.changes?.on && S.changes.data?.at?.length);
+  const changing = steppingChanges();
   const pl = S.desc?.type === 'placement' ? S.api?.placements?.find((p) => p.id === S.desc.id) : null;
   return [
     has && { title: t('Fit to view'), key: 'F', icon: ICON.fit, run: fit },
@@ -7762,7 +7767,7 @@ document.addEventListener('keydown', (e) => {
     1: () => setFilter('all'),
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
-    n: () => (S.changes?.on && S.changes.data?.at?.length ? stepChange : walk)(e.shiftKey ? -1 : 1),
+    n: () => (steppingChanges() ? stepChange : walk)(e.shiftKey ? -1 : 1),
     ArrowUp: () =>
       S.layerMode === 'order'
         ? setStep(S.step + 1)
