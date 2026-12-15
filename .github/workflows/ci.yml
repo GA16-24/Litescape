@@ -14,22 +14,49 @@ concurrency:
 
 jobs:
   changes:
-    name: Detect docs-only changes
+    name: Select checks
+    permissions:
+      statuses: read # read the result for this attempt
+      pull-requests: read # confirm the current head and vouch labels
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      mac: ${{ steps.receipt.outputs.mac }}
     steps:
+      # Only the owner can publish a receipt for this exact merge and rerun. A label never selects the Mac.
+      - id: receipt
+        if: github.event_name == 'pull_request' && github.run_attempt != '1' && github.triggering_actor == 'GA16-24'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          context="litescape/mac/$PR/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          status=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" |
+            jq -c --arg ctx "$context" 'first(.[] | select(.context == $ctx)) // empty')
+          [ -n "$status" ] || exit 0
+          jq -e --arg merge "$GITHUB_SHA" '
+            .creator.id == 207302983 and .state == "success" and .description == $merge
+          ' <<<"$status"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD_SHA" '
+            .state == "open" and .head.sha == $head and .base.ref == "main" and
+            any(.labels[]; .name == "vouch:trusted") and all(.labels[]; .name != "vouch:untrusted")'
+          echo "mac=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
+        if: steps.receipt.outputs.mac != 'true'
         with:
           fetch-depth: 2
           persist-credentials: false
       - id: diff
+        if: steps.receipt.outputs.mac != 'true'
         run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
 
   versions:
+    needs: changes
+    if: needs.changes.outputs.mac != 'true'
     name: List Minecraft versions
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -53,7 +80,7 @@ jobs:
   minecraft:
     name: Minecraft ${{ matrix.minecraft }}
     needs: [changes, versions]
-    if: needs.changes.outputs.code != 'false'
+    if: needs.changes.outputs.mac != 'true' && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -103,7 +130,7 @@ jobs:
   stonecutter:
     name: Version comments switch cleanly
     needs: changes
-    if: needs.changes.outputs.code != 'false'
+    if: needs.changes.outputs.mac != 'true' && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -128,24 +155,10 @@ jobs:
             git diff --exit-code
           done
 
-  gradle:
-    # The required check: passes only when every Minecraft version above passed, or a docs-only PR skipped them.
-    name: Build, lint (-Werror) and client game test
-    needs: [changes, minecraft]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - env:
-          RESULT: ${{ needs.minecraft.result }}
-          CODE: ${{ needs.changes.outputs.code }}
-        run: test "$RESULT" = success || { test "$RESULT" = skipped && test "$CODE" = false; }
-
   web:
-    name: Web lint, format and tests
+    name: Hosted web checks
     needs: changes
-    if: ${{ !cancelled() }}
+    if: needs.changes.outputs.mac != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -197,7 +210,9 @@ jobs:
         run: xvfb-run -a node web-dev/own-textures.mjs chromium firefox webkit
 
   secrets:
-    name: Secret scan (full history)
+    name: Hosted secret scan
+    needs: changes
+    if: needs.changes.outputs.mac != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -214,7 +229,9 @@ jobs:
           git file:///repo --fail --no-update --results=verified,unknown
 
   workflows:
-    name: Workflow lint, lockfile and security audit
+    name: Hosted workflow checks
+    needs: changes
+    if: needs.changes.outputs.mac != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -239,44 +256,33 @@ jobs:
           version: 1.32.0
           persona: pedantic
 
-  dependency-submission:
-    name: Submit Gradle dependency graph
-    needs: changes
-    # Fork PRs get a read-only token, so only pushes and same-repo PRs (incl. Dependabot) can submit.
-    if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.code != 'false'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write # the dependency graph API needs it; feeds Dependabot alerts and dependency review
+  required:
+    name: ${{ matrix.check }}
+    needs: [changes, versions, minecraft, stonecutter, web, secrets, workflows]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - Build, lint (-Werror) and client game test
+          - Web lint, format and tests
+          - Secret scan (full history)
+          - Workflow lint, lockfile and security audit
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/dependency-submission@v6.4.1
-
-  dependency-review:
-    name: Dependency review
-    needs: [changes, dependency-submission]
-    # Like code scanning, dependency review needs paid GitHub Code Security on private repos.
-    if: ${{ !cancelled() && needs.dependency-submission.result != 'failure' && github.event_name == 'pull_request' && !github.event.repository.private && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      # For .github/dependency-review.yml.
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/dependency-review-action@v5.0.1
-        with:
-          fail-on-severity: low
-          fail-on-scopes: runtime, development, unknown
-          # Allows the advisories in libraries Minecraft ships with the game, generated by .github/minecraft-advisories.mjs.
-          config-file: ./.github/dependency-review.yml
-          # Wait for the Gradle snapshot only when dependency-submission actually ran.
-          retry-on-snapshot-warnings: ${{ needs.dependency-submission.result == 'success' }}
+      - name: Require the verified Mac result or all applicable hosted checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .changes.result == "success" and
+            (if .changes.outputs.mac == "true" then
+              del(.changes) | all(.[]; .result == "skipped")
+            else
+              .versions.result == "success" and .web.result == "success" and
+              .secrets.result == "success" and .workflows.result == "success" and
+              (if .changes.outputs.code == "false" then "skipped" else "success" end) as $expected |
+              (.minecraft.result == $expected and .stonecutter.result == $expected)
+            end)
+          ' <<<"$RESULTS"

@@ -89,16 +89,20 @@ A docs-only PR, one that changes nothing but markdown at the root or in `.github
 
 For the web dev server, shader dev server and fixtures, see the Development section of the [README](README.md#development). You can work on the web viewer without starting Minecraft.
 
-### Optional maintainer checks
+### Where PR checks run
 
-Every PR gets GitHub-hosted CI. `vouch:untrusted` (or no label) is the default and says nothing about the author.
-After reviewing the exact head commit, the owner can request an extra build and test run on a private runner.
-`vouch:trusted` marks that request. Adding the label alone cannot start a run or approve a merge.
+New commits get GitHub-hosted CI. `vouch:untrusted` (or no label) is the default and says nothing about the author.
+After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac. Adding `vouch:trusted` alone cannot start a run or approve a merge.
 
-Wait for PR size to finish before requesting a run. From the private CI checkout, run
-`./vouch PR_NUMBER FULL_REVIEWED_SHA` or `./revoke PR_NUMBER` to withdraw the request.
-Pushing a new head or reopening the PR resets the label. Each new commit needs a fresh review and request.
-The hosted checks remain required even if the private runner passes or is offline.
+Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA` from the private CI checkout.
+This cancels the portable hosted workflow and checks the merge commit. Keep the terminal open until it finishes.
+Only after the private checks pass does the owner command publish a result for the exact PR, head, merge and CI rerun.
+The rerun verifies that result against the owner account before reporting the four required checks.
+
+A push or reopen resets the label. To withdraw trust, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
+If the Mac is offline, the result is missing or a check fails, the PR still needs passing checks to merge.
+
+The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging also keep their platform builds. Main and merge queues always run hosted CI.
 
 ## Project conventions
 
