@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { app, BrowserWindow, nativeTheme, stub } from './stub-electron.mjs';
+import { app, BrowserWindow, dialog, nativeTheme, stub } from './stub-electron.mjs';
 import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
 
 test('window numbers fill the lowest gap', () => {
@@ -140,6 +140,30 @@ test('every window shows the waiting page while the game is gone, and its own vi
   serving = true;
   await until(() => second.webContents.getURL() === `${VIEWER}?server=a#/file/one`);
   assert.equal(third.webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
+});
+
+test('Open a schematic on the waiting page only opens the viewer after a file is chosen', async (context) => {
+  context.mock.method(os, 'homedir', () => stub.userData);
+  const [main] = viewers();
+  const open = stub.handlers['open-schematic'];
+  const home = fromPage(main, 'file:///app/waiting.html');
+  const recent = path.join(stub.userData, 'schematics.json');
+  const file = path.join(stub.userData, 'cottage.litematic');
+  fs.copyFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url), file);
+  let canceled = true;
+  const picker = context.mock.method(dialog, 'showOpenDialog', async () => ({ canceled, filePaths: [file] }));
+  const count = BrowserWindow.getAllWindows().length;
+  assert.throws(() => open(fromPage(main, VIEWER)), /Not allowed/);
+  assert.equal(picker.mock.callCount(), 0);
+  await open(home);
+  assert.equal(BrowserWindow.getAllWindows().length, count);
+  assert.equal(fs.existsSync(recent), false);
+  canceled = false;
+  await open(home);
+  const viewer = BrowserWindow.getAllWindows().at(-1);
+  assert.match(viewer.webContents.getURL(), /^litescape-app:\/\/viewer\/index\.html#\/file\/.+/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(recent, 'utf8')), [file]);
+  viewer.close();
 });
 
 test('Test Server… brings back its minimized window', () => {

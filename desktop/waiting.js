@@ -84,6 +84,7 @@ async function act(action, arg) {
   }
 }
 
+document.getElementById('open').onclick = () => window.litescape.openSchematic();
 document.getElementById('create').onclick = () => act('createInstance');
 document.getElementById('add').onclick = () => act('addFolder');
 document.getElementById('server').onclick = () => window.litescape.openServer();

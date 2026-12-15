@@ -35,6 +35,8 @@
   /* the title bar is hidden on macOS, so this strip drags the window */
   body::before { content: ''; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .mod-heading { align-items: center; justify-content: space-between; margin: 40px 0 4px; }
+  .mod-heading h2 { margin: 0; }
   #error { color: var(--warn); margin-top: 8px; }
   .update { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; padding: 10px 12px;
     border: 1px solid var(--accent); border-radius: 8px; }
@@ -55,7 +57,10 @@
     <p>Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.</p>
   </header>
   <section aria-labelledby="mod-title">
-    <h2 id="mod-title">Install the mod</h2>
+    <div class="row mod-heading">
+      <h2 id="mod-title">Install the mod</h2>
+      <button id="open" class="primary" type="button">Open a schematic</button>
+    </div>
     <p id="summary">Looking for Minecraft instances…</p>
     <ul id="list"></ul>
     <div class="row">

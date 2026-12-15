@@ -354,6 +354,7 @@ function setupServer(mod, mods) {
   if (pending.length) openFiles(pending);
   pending = [];
   handle('open-farm', openFarm);
+  handle('open-schematic', () => farm.pickSchematic(true));
   handle('open-server', openServer);
   handle('server', () => ({
     state: server.state,
