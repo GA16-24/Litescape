@@ -57,7 +57,8 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 // Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkHeldDraft(browser, expect) {
-  const p = await browser.newPage({ locale: 'en-US' });
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const p = await ctx.newPage();
   const state = JSON.parse(readFileSync(new URL('../website/fixtures/state.json', import.meta.url)));
   const [placement] = state.placements;
   delete placement.sharedId;
@@ -85,6 +86,14 @@ async function checkHeldDraft(browser, expect) {
     location.hash = `#/shared/${id}`;
   }, share.id);
   await p.locator('#pins .pin-text', { hasText: 'Shared' }).waitFor();
+  // The placement's draft still belongs to this window even while another build is open.
+  const other = await ctx.newPage();
+  await other.goto(`${ORIGIN}/api/state`);
+  await other.evaluate(() => localStorage.setItem('litweb.lang', 'de'));
+  await p.waitForSelector('#lang-pending:not([hidden])', { state: 'attached', timeout: 5000 });
+  await p.click('#open-settings');
+  expect(await p.isDisabled('#reload-lang'), 'a language change could discard the hidden draft');
+  await p.click('#close-settings');
   await p.click('[data-pin-del="0"]');
   await p.evaluate((id) => {
     location.hash = `#/placement/${id}`;
@@ -98,7 +107,10 @@ async function checkHeldDraft(browser, expect) {
     'a shared save cleared a different draft',
   );
   expect((await warning.count()) === 1, 'a shared save cleared a different warning');
-  await p.close();
+  await p.click('[data-pin-cancel]');
+  await p.click('#open-settings');
+  expect(await p.isEnabled('#reload-lang'), 'reload stayed blocked after dismissing the draft');
+  await ctx.close();
 }
 
 async function check(name, browserType, executablePath) {

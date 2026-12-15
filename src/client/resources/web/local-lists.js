@@ -294,8 +294,12 @@ export function localLists(warn, storage = () => localStorage) {
     updateWarning();
   }
 
+  function hasPending() {
+    return drafts.size > 0 || pins.changes.size > 0 || ticks.changes.size > 0;
+  }
+
   function updateWarning() {
-    if (drafts.size || pins.changes.size || ticks.changes.size) warning ??= warn();
+    if (hasPending()) warning ??= warn();
     else {
       warning?.remove();
       warning = null;
@@ -303,6 +307,7 @@ export function localLists(warn, storage = () => localStorage) {
   }
 
   return {
+    hasPending,
     pins: (id) => withPins(latest(PINS), id, pins),
     heldDraft: (id) => drafts.get(id),
     holdDraft(id, draft) {

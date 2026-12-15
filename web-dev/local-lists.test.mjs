@@ -60,12 +60,15 @@ test('failed writes win over older JSON without hiding ticks from another window
   view.setGathered('house', 'stone', false);
   assert.deepEqual([...view.gathered('house')], ['dirt']);
   assert.deepEqual([...other.gathered('house')], ['stone']);
+  assert.equal(view.hasPending(), true);
+  assert.equal(other.hasPending(), false);
   assert.deepEqual(events, ['warn']);
   full.clear();
   other.setGathered('house', 'glass', true);
   other.setGathered('farm', 'hopper', true);
   assert.deepEqual(view.gathered('house'), new Set(['glass', 'dirt']));
   view.setGathered('house', 'oak', true);
+  assert.equal(view.hasPending(), false);
   assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['glass', 'dirt', 'oak'], farm: ['hopper'] });
   assert.deepEqual(events, ['warn', 'clear']);
   other.setGathered('house', 'dirt', false);
@@ -88,9 +91,11 @@ test('blocked storage stays local and later edits retry each list independently'
   view.setGathered('house', 'dirt', true);
   assert.deepEqual(events, ['warn']);
   assert.deepEqual([...open().gathered('house')], ['pin:1,-2,3', 'dirt']);
+  assert.equal(view.hasPending(), true);
   full.clear();
   view.setGathered('house', 'dirt', false);
   assert.deepEqual(open().pins('house'), [note]);
+  assert.equal(view.hasPending(), false);
   assert.deepEqual(events, ['warn', 'clear']);
   full.add(pins);
   view.changePin('house', note, null);
@@ -228,7 +233,9 @@ test('a disputed draft blocks just its build until the editor is dismissed', () 
   assert.deepEqual(events, ['warn']);
   assert.equal(view.heldDraft(farmId), undefined);
   assert.equal(view.heldDraft(towerId), draft);
+  assert.equal(view.hasPending(), true);
   view.holdDraft(towerId, null);
+  assert.equal(view.hasPending(), false);
   assert.deepEqual(view.pinsForTransfer(towerId), [note, note]);
   assert.deepEqual(events, ['warn', 'clear']);
 });

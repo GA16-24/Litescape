@@ -7129,8 +7129,12 @@ function setLang(code) {
   applyLanguage();
 }
 
+function canReloadWindow() {
+  return !lists.hasPending() && canReload(S);
+}
+
 function syncLangButton() {
-  if (!$('lang-pending').hidden) $('reload-lang').disabled = !canReload(S);
+  if (!$('lang-pending').hidden) $('reload-lang').disabled = !canReloadWindow();
 }
 
 let languageNotice;
@@ -7141,7 +7145,7 @@ function applyLanguage() {
   $('lang-help').hidden = code !== lang;
   $('lang-pending').hidden = code === lang;
   if (code === lang) return;
-  if (canReload(S)) return location.reload();
+  if (canReloadWindow()) return location.reload();
   $('reload-lang').disabled = true;
   if (!$('settings').open)
     languageNotice = toast(t('Language: {name}', { name: LANGS[code] }), $('lang-wait').textContent, {
