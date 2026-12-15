@@ -2962,10 +2962,13 @@ function renderInspector() {
   }
 
   const asked = d.type === 'shared' && isLive() ? findShared(d.id) : null;
+  const load = asked && !asked.mine && a.litematica ? loadHtml(asked) : '';
+  const showLoadFirst = load && answerOf(asked) === 'accepted';
   if (asked && isPending(asked) && !readOnly)
     h += `<section class="panel request"><div class="panel-head"><h3>${t('Share request')}</h3></div>
       <p class="updated" style="margin:0 0 10px">${t('{name} wants to share this with you. Accept to keep it in your list and follow the build.', { name: esc(asked.ownerName) })}</p>
       ${answerButtons(asked.id)}</section>`;
+  if (showLoadFirst) h += `<section class="panel">${load}</section>`;
 
   h += swapsHtml();
   if (S.counts) {
@@ -3075,7 +3078,7 @@ function renderInspector() {
       : `${a.terrain?.capture ? shareMarginHtml(pl) : ''}<div class="btn-row" style="margin:0 0 6px"><button class="btn primary" data-share-now="${esc(pl.id)}" ${!a.serverMod || busy ? 'disabled' : ''}>${ICON.share}${t(busy ? 'Sharing…' : 'Share to server')}</button></div>
          <p class="updated" style="margin:0 0 12px">${t(a.serverMod ? 'Only you can see it at first. Then choose who else can view it, follow the build and see who helped.' : 'The server needs Litescape to share schematics.')}</p>`;
   }
-  if (sh && !sh.mine && isLive() && a.litematica) h += loadHtml(sh);
+  if (!showLoadFirst) h += load;
   if ((sh?.manage ?? sh?.mine) && isLive())
     // `manage` is missing from servers on an older version of the mod
     h += `<div class="btn-row" style="margin:0 0 12px"><button class="btn" data-unshare="${esc(sh.id)}">${ICON.stop}${t('Stop sharing')}</button></div>`;
@@ -3161,9 +3164,10 @@ function renderInspector() {
 
   const walking = /^walk-(prev|next)$/.test(document.activeElement?.id);
   if (h !== lastInspector) {
+    const accepted = showLoadFirst && el.querySelector('.panel.request');
     redraw(el, h);
     lastInspector = h;
-    el.scrollTop = scrollTop;
+    el.scrollTop = accepted ? 0 : scrollTop;
   }
   if (S.scrollToAccess && $('access')) {
     S.scrollToAccess = false;
