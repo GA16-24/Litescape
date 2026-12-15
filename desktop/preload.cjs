@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('litescape', {
   removeFolder: (dir) => ipcRenderer.invoke('remove-folder', dir),
   openServer: () => ipcRenderer.invoke('open-server'),
   openFarm: () => ipcRenderer.invoke('open-farm'),
+  openSchematic: () => ipcRenderer.invoke('open-schematic'),
   server: () => ipcRenderer.invoke('server'),
   startServer: (agree) => ipcRenderer.invoke('server-start', agree),
   stopServer: () => ipcRenderer.invoke('server-stop'),

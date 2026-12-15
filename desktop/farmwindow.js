@@ -292,6 +292,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
+  async function pickSchematic(show) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
+      title: t('Open a schematic'),
+      filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
+      properties: ['openFile'],
+    });
+    if (!canceled) return openFiles(filePaths, show);
+  }
+
   async function api(req, url) {
     const post = req.method === 'POST';
     const q = url.searchParams;
@@ -349,15 +358,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (run?.state === 'sent') server.send('litweb-farm stop');
         else if (run) run = { ...run, state: 'stopped' };
         return json(farmStatus());
-      case '/api/app/open': {
-        if (!post) return json({ error: 'Use POST' }, 405);
-        const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
-          title: t('Open a schematic'),
-          filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
-          properties: ['openFile'],
-        });
-        return json({ id: canceled ? undefined : await openFiles(filePaths, false) });
-      }
+      case '/api/app/open':
+        return post ? json({ id: await pickSchematic(false) }) : json({ error: 'Use POST' }, 405);
       default:
         return json({ error: 'Not available in the app' }, 404);
     }
@@ -507,5 +509,5 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const rest = taken ? paths.filter((p) => !/\.(jar|zip)$/i.test(p)) : paths;
     if (rest.length) openFiles(rest);
   });
-  return { openFarm, openFiles };
+  return { openFarm, openFiles, pickSchematic };
 }
