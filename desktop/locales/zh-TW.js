@@ -53,6 +53,8 @@ export default {
   'Install the mod': '安裝模組',
   'Install {version}': '安裝 {version}',
   'Instance folders': '實例資料夾',
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'Fabric 伺服器啟動器無效。請檢查網路連線後再試一次',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     '它反覆耗盡記憶體。非常大的投影可能需要比這台電腦更多的記憶體。',
   Later: '稍後',

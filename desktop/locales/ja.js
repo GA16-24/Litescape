@@ -53,6 +53,8 @@ export default {
   'Install the mod': 'MOD を導入',
   'Install {version}': '{version} をインストール',
   'Instance folders': 'インスタンスフォルダー',
+  'Invalid Fabric server launcher. Check your connection and try again':
+    'Fabric サーバーランチャーが無効です。接続を確認してもう一度お試しください',
   'It kept running out of memory. A very large schematic can need more memory than this computer has.':
     'メモリ不足が繰り返し発生しました。非常に大きな設計図には、このコンピューターのメモリでは足りないことがあります。',
   Later: '後で',

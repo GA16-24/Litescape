@@ -1,5 +1,6 @@
 // Finds Minecraft instances from the common launchers and installs the bundled mod jar for each one's version.
 
+import { isUtf8 } from 'node:buffer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,6 +19,14 @@ const { net } = process.versions.electron ? await import('electron') : {};
 
 /** Reads one entry of a zip (a jar) with positioned reads, so big jars aren't loaded whole. */
 export function readZipEntry(file, name) {
+  return readZip(file, { name });
+}
+
+export function readSmallJar(file) {
+  return readZip(file, { verify: true, maxOutputLength: 1024 * 1024 });
+}
+
+function readZip(file, { name, verify = false, maxOutputLength }) {
   const fd = fs.openSync(file, 'r');
   try {
     const read = (len, pos) => {
@@ -25,22 +34,65 @@ export function readZipEntry(file, name) {
       return buf.subarray(0, fs.readSync(fd, buf, 0, len, pos));
     };
     const size = fs.fstatSync(fd).size;
+    const limit = 16 * 1024 * 1024;
+    if (verify && size > limit) return null;
     const tail = read(Math.min(size, 65557), Math.max(0, size - 65557));
     const eocd = tail.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
-    if (eocd < 0) return null;
-    const cd = read(tail.readUInt32LE(eocd + 12), tail.readUInt32LE(eocd + 16));
-    for (let p = 0; p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50; ) {
+    if (eocd < 0 || eocd + 22 > tail.length) return null;
+    const offset = tail.readUInt32LE(eocd + 16);
+    const length = tail.readUInt32LE(eocd + 12);
+    const end = size - tail.length + eocd;
+    if (offset + length > end) return null;
+    if (verify && (offset + length !== end || eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length)) return null;
+    const cd = read(length, offset);
+    if (verify && (tail.readUInt32LE(eocd + 4) !== 0 || tail.readUInt16LE(eocd + 10) > 4096)) return null;
+    const entries = new Map();
+    let total = 0;
+    let compressed = 0;
+    for (let p = 0; p < cd.length; ) {
+      if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) return null;
       const nameLen = cd.readUInt16LE(p + 28);
-      if (cd.toString('utf8', p + 46, p + 46 + nameLen) === name) {
-        const method = cd.readUInt16LE(p + 10);
+      const extra = p + 46 + nameLen;
+      const extraEnd = extra + cd.readUInt16LE(p + 30);
+      const next = extraEnd + cd.readUInt16LE(p + 32);
+      const method = cd.readUInt16LE(p + 10);
+      if (next > cd.length || (verify && (cd[p + 8] & 1 || (method !== 0 && method !== 8)))) return null;
+      const filename = cd.subarray(p + 46, extra);
+      if (verify) {
+        if (!nameLen || !isUtf8(filename) || !isUtf8(cd.subarray(extraEnd, next))) return null;
+        for (let field = extra; field < extraEnd; ) {
+          if (field + 4 > extraEnd || cd.readUInt16LE(field) === 1) return null;
+          field += 4 + cd.readUInt16LE(field + 2);
+          if (field > extraEnd) return null;
+        }
+      }
+      const key = filename.toString('utf8');
+      if (verify || key === name) {
         const local = cd.readUInt32LE(p + 42);
         const header = read(30, local);
-        const data = read(cd.readUInt32LE(p + 20), local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28));
-        return method === 0 ? data : method === 8 ? zlib.inflateRawSync(data) : null;
+        if (header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50) return null;
+        if (verify && (entries.size >= 4096 || entries.has(key) || header[6] & 1 || header.readUInt16LE(8) !== method))
+          return null;
+        if (verify && (header.readUInt16LE(26) !== nameLen || !read(nameLen, local + 30).equals(filename))) return null;
+        const start = local + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+        const packed = cd.readUInt32LE(p + 20);
+        const unpacked = cd.readUInt32LE(p + 24);
+        total += unpacked;
+        compressed += packed;
+        if (verify && (unpacked > maxOutputLength || total > limit || compressed > size)) return null;
+        if (verify && method === 0 && packed !== unpacked) return null;
+        if (start + packed > offset || (method !== 0 && method !== 8)) return null;
+        const data = read(packed, start);
+        const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
+        if (!verify) return entry;
+        if (entry.length !== unpacked || zlib.crc32(entry) !== cd.readUInt32LE(p + 16)) return null;
+        entries.set(key, entry);
       }
-      p += 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+      p = next;
     }
-    return null;
+    if (!verify || entries.size !== tail.readUInt16LE(eocd + 8) || entries.size !== tail.readUInt16LE(eocd + 10))
+      return null;
+    return entries;
   } finally {
     fs.closeSync(fd);
   }
@@ -382,14 +434,14 @@ export function scan(roots, folders, mods) {
 }
 
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
-export function install(dir, mod) {
+export function install(dir, mod, removeOld) {
   const modsDir = path.join(dir, 'mods');
   fs.mkdirSync(modsDir, { recursive: true });
   const target = path.join(modsDir, path.basename(mod.file));
   const part = `${target}.part`; // not a .jar, so a half-copied file is never loaded
   fs.copyFileSync(mod.file, part);
   try {
-    uninstall(dir);
+    uninstall(dir, removeOld);
     fs.renameSync(part, target);
   } catch (e) {
     fs.rmSync(part, { force: true });
@@ -397,8 +449,8 @@ export function install(dir, mod) {
   }
 }
 
-export function uninstall(dir) {
-  for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) fs.rmSync(j.file);
+export function uninstall(dir, remove = fs.rmSync) {
+  for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) remove(j.file);
 }
 
 const DOWNLOAD_MS = 60000;
