@@ -1452,7 +1452,7 @@ function walkHtml() {
       <div class="walk-at num">${S.walk.join(', ')}</div>
       ${
         st === 3 && placed && subs?.manage && !S.swaps.has(keyOf(S.desc))
-          ? `<button type="button" class="btn" data-accept="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(nameOf(placed)), block: esc(nameOf(e.n)) })}</button>`
+          ? `<button type="button" class="btn" data-substitute="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(nameOf(placed)), block: esc(nameOf(e.n)) })}</button>`
           : ''
       }
     </div>`;
@@ -5125,8 +5125,8 @@ $('inspector').addEventListener('click', (e) => {
   if (filter) return setFilter(filter);
   const legend = t.closest('[data-legend]')?.dataset.legend;
   if (legend) return setFilter(legend === '1' || legend === '7' ? 'all' : legend === '2' ? 'remaining' : 'problems');
-  const acc = t.closest('[data-accept]');
-  if (acc) return substitute(acc.dataset.for, acc.dataset.accept, true);
+  const sub = t.closest('[data-substitute]');
+  if (sub) return substitute(sub.dataset.for, sub.dataset.substitute, true);
   const sw = t.closest('[data-swap]');
   if (sw) return openSwapPicker(sw.dataset.swap);
   const unsw = t.closest('[data-unswap]');
