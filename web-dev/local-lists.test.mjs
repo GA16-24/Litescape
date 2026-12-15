@@ -190,8 +190,115 @@ const farmId = `file:tower.nbt:${'b'.repeat(64)}`;
 const firstId = 'file:tower.nbt:3:123';
 const secondId = 'file:tower.nbt:3:456';
 
+test('a disputed draft blocks just its build until the editor is dismissed', () => {
+  const { open, disk, events, full } = browser();
+  const view = open();
+  disk.set(pins, JSON.stringify({ [towerId]: [note, note] }));
+  const draft = { ...note, text: 'Edited' };
+  view.holdDraft(towerId, draft);
+  view.holdDraft(towerId, draft);
+  full.add(pins);
+  view.changePin(farmId, null, note);
+  full.clear();
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  assert.deepEqual(view.pinsForTransfer(farmId), [note]);
+  assert.deepEqual(open().pins(farmId), [note]);
+  assert.deepEqual(events, ['warn']);
+  assert.equal(view.heldDraft(farmId), undefined);
+  assert.equal(view.heldDraft(towerId), draft);
+  view.holdDraft(towerId, null);
+  assert.deepEqual(view.pinsForTransfer(towerId), [note, note]);
+  assert.deepEqual(events, ['warn', 'clear']);
+});
+
+test('a pending move never takes a replacement source into a different build', () => {
+  const { disk, full, open, events } = browser();
+  const view = open();
+  const replacement = { ...note, text: 'Another file' };
+  disk.set(pins, JSON.stringify({ [firstId]: [note] }));
+  full.add(pins);
+  view.move(firstId, towerId);
+  full.clear();
+  disk.set(pins, JSON.stringify({ [firstId]: [replacement] }));
+  view.changePin(farmId, null, note);
+  assert.deepEqual(view.pins(towerId), [note]);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [firstId]: [replacement], [farmId]: [note] });
+  assert.deepEqual(events, ['warn']);
+});
+
+test('a confirmed deletion stays resolved after an unrelated storage update', () => {
+  const { disk, full, open, events } = browser();
+  const view = open();
+  const other = open();
+  const middle = { ...note, text: 'Middle' };
+  disk.set(pins, JSON.stringify({ [towerId]: [note, middle, note] }));
+  full.add(pins);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
+  full.clear();
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.deepEqual(view.pinsForTransfer(towerId), [middle, note]);
+  other.changePin(farmId, null, middle);
+  view.setGathered(towerId, 'oak', true);
+  assert.deepEqual(view.pinsForTransfer(towerId), [middle, note]);
+  assert.deepEqual(events, ['warn', 'clear']);
+});
+
+test('a stale delete cannot target an identical note moved in before the click', () => {
+  const { disk, open } = browser();
+  const view = open();
+  const other = open();
+  const middle = { ...note, text: 'Middle' };
+  const last = { ...note, text: 'Last' };
+  disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: [note, last] }));
+  const rendered = pinTarget(view.pins(towerId), 0);
+  other.move(firstId, towerId);
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.equal(pinIndex(view.pins(towerId), rendered), -1);
+  assert.deepEqual(view.pinsForTransfer(towerId), [middle, note, last]);
+});
+
+test('a tick on another filename cannot undo a completed move on retry', () => {
+  const { disk, full, open, events } = browser();
+  const view = open();
+  const other = open();
+  const cabin = towerId.replace('tower.nbt', 'cabin.nbt');
+  disk.set(ticks, JSON.stringify({ [towerId]: ['oak'], [firstId]: ['oak'] }));
+  full.add(ticks);
+  view.setGathered(towerId, 'oak', false);
+  view.move(firstId, towerId);
+  assert.deepEqual([...view.gathered(towerId)], ['oak']);
+  full.clear();
+  other.move(firstId, towerId);
+  other.setGathered(cabin, 'oak', true);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(ticks)), { [towerId]: ['oak', 'stone'], [cabin]: ['oak'] });
+  assert.deepEqual(events, ['warn', 'clear']);
+});
+
 for (const after of [null, { ...note, text: 'Renamed' }]) {
   const action = after ? 'rename' : 'deletion';
+
+  test(`a moved note cannot supply a ${action} target in two changed builds`, () => {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    const added = { ...note, text: 'Added after moving' };
+    disk.set(pins, JSON.stringify({ [firstId]: [note] }));
+    full.add(pins);
+    view.move(firstId, towerId);
+    view.changePin(towerId, pinTarget(view.pins(towerId), 0), after);
+    full.clear();
+    other.move(firstId, farmId);
+    other.changePin(farmId, null, added);
+    other.changePin(towerId, null, note);
+    assert.deepEqual(view.pinsForTransfer(towerId), []);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [farmId]: [note, added], [towerId]: [note] });
+    assert.deepEqual(view.pins(towerId), after ? [after] : []);
+    assert.deepEqual(events, ['warn']);
+  });
 
   test(`a pending ${action} cannot target a replacement from competing legacy sources`, () => {
     const { disk, full, open, events } = browser();

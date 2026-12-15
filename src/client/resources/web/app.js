@@ -3916,8 +3916,13 @@ async function savePin({ sh, off, list, local }, index, after) {
     lists.changePin(keyOf(S.desc), pinTarget(local, index), after);
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
-  S.pinDraft = null;
+  clearPinDraft();
   renderInspector();
+}
+
+function clearPinDraft() {
+  if (S.pinDraft?.held) lists.holdDraft(keyOf(S.desc), null);
+  S.pinDraft = null;
 }
 
 function savePinDraft() {
@@ -3928,7 +3933,15 @@ function savePinDraft() {
   let index = -1;
   if (dr.k >= 0) {
     index = pinIndex(source.list, dr.original);
-    if (index < 0 && source.sh) index = editedPin(source.list, dr);
+    if (index < 0 && source.sh && dr.sharedId === source.sh.id) index = editedPin(source.list, dr);
+    else if (index < 0) {
+      if (text === dr.was) return cancelPin();
+      dr.held = true;
+      lists.holdDraft(keyOf(S.desc), dr);
+      renderInspector();
+      $('pin-text')?.focus();
+      return;
+    }
   }
   savePin(source, index, { at: dr.at, text });
 }
@@ -3937,7 +3950,7 @@ function savePinDraft() {
 function cancelPin() {
   const k = S.pinDraft?.k ?? -1;
   S.pinPick = false;
-  S.pinDraft = null;
+  clearPinDraft();
   canvas.style.cursor = '';
   renderInspector();
   $('inspector')
@@ -3957,6 +3970,10 @@ function pinClick(el) {
     '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
   );
   if (!b) return false;
+  if (S.pinDraft?.held && ('pinEdit' in b.dataset || 'pinDel' in b.dataset)) {
+    $('pin-text')?.focus();
+    return true;
+  }
   const row = b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel;
   const original = pinTarget(renderedPins, Number(row));
   const source = pinSource();
@@ -3969,7 +3986,14 @@ function pinClick(el) {
     if ('pinGo' in b.dataset) goPin(original);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { at: source.local?.[k].at ?? original.at, text: original.text, k, was: original.text, original };
+    S.pinDraft = {
+      at: source.local?.[k].at ?? original.at,
+      text: original.text,
+      k,
+      was: original.text,
+      original,
+      sharedId: source.sh?.id,
+    };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {
@@ -4031,6 +4055,7 @@ function pinsHtml() {
     }
     h += '</div>';
   }
+  if (!sh) S.pinDraft ??= lists.heldDraft(keyOf(S.desc));
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>

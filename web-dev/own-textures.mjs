@@ -101,22 +101,48 @@ async function check(name, browserType, executablePath) {
         (await page.locator('#gl').screenshot()).toString('base64'),
       );
 
-    await p.goto(`${ORIGIN}/files.html`);
-    await p.waitForSelector('[data-open-file]', { state: 'attached' });
-    await p.evaluate(
-      (bytes) => {
+    const cottage = Array.from(
+      readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url)),
+    );
+    const openFile = async (page) => {
+      await page.goto(`${ORIGIN}/files.html`);
+      await page.waitForSelector('[data-open-file]', { state: 'attached' });
+      await page.evaluate((bytes) => {
         const file = new File([new Uint8Array(bytes)], 'Cottage.litematic', { lastModified: 123 });
         const legacy = `file:${file.name}:${file.size}:${file.lastModified}`;
-        localStorage.setItem('litweb.pins', JSON.stringify({ [legacy]: [{ at: [1, 2, 3], text: 'Local note' }] }));
+        const notes = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
+        notes[legacy] = [{ at: [1, 2, 3], text: 'Local note' }];
+        localStorage.setItem('litweb.pins', JSON.stringify(notes));
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(file);
         window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
-      },
-      Array.from(readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url))),
-    );
+      }, cottage);
+      await page.waitForSelector('[data-move-notes]');
+    };
+    await openFile(p);
     await p.click('[data-move-notes]');
     await p.waitForSelector('#pins .pin-text');
     expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');
+
+    const mover = await ctx.newPage();
+    const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
+    for (const changed of [false, true]) {
+      await openFile(mover);
+      await p.click('[data-pin-edit="0"]');
+      if (changed) await p.fill('#pin-text', 'Edited');
+      await mover.click('[data-move-notes]');
+      const stored = () => mover.evaluate(() => localStorage.getItem('litweb.pins'));
+      const moved = await stored();
+      await p.click('[data-pin-save]');
+      expect((await stored()) === moved, 'saving a stale draft added or changed a note');
+      expect((await warning.count()) === Number(changed), 'unexpected warning count for a stale draft');
+      if (changed) {
+        expect((await p.inputValue('#pin-text')) === 'Edited', 'the disputed draft was lost');
+        await p.click('[data-pin-cancel]');
+        expect(!(await warning.count()), 'cancelling the disputed draft left a warning');
+      } else expect(!(await p.isVisible('#pin-text')), 'an unchanged draft stayed open');
+    }
+    await mover.close();
     await p.goto(`${ORIGIN}/named.html`);
     await loaded();
     expect(
