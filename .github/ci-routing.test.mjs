@@ -22,7 +22,13 @@ const required = step('- name: Require the verified Mac result');
 const head = 'a'.repeat(40);
 const merge = 'b'.repeat(40);
 const status = { context: 'litescape/mac/12/345/2', creator: { id: 207302983 }, description: merge, state: 'success' };
-const pr = { state: 'open', head: { sha: head }, base: { ref: 'main' }, labels: [{ name: 'vouch:trusted' }] };
+const pr = {
+  state: 'open',
+  merge_commit_sha: merge,
+  head: { sha: head },
+  base: { ref: 'main' },
+  labels: [{ name: 'vouch:trusted' }],
+};
 
 function route(statuses, pull = pr) {
   const mock = `gh() {
@@ -53,7 +59,7 @@ function route(statuses, pull = pr) {
     });
     assert.equal(result.stderr, '');
     if (result.status !== 0) return 'failed';
-    return readFileSync(output, 'utf8').trim() === 'mac=true' ? 'mac' : 'hosted';
+    return readFileSync(output, 'utf8').trim() === 'mac_attempt=2' ? 'mac' : 'hosted';
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -71,6 +77,7 @@ test('only the owner result for this head, merge, PR, run and attempt selects th
   for (const change of [
     { state: 'closed' },
     { head: { sha: merge } },
+    { merge_commit_sha: head },
     { labels: [] },
     { labels: [...pr.labels, { name: 'vouch:untrusted' }] },
   ]) {
@@ -79,19 +86,21 @@ test('only the owner result for this head, merge, PR, run and attempt selects th
 });
 
 test('the required checks reject missing, failed or cancelled work on either route', () => {
-  function passes(mac, code, patch = {}) {
-    const jobs = { changes: { result: 'success', outputs: { code, mac } } };
+  function passes(macAttempt, code, patch = {}) {
+    const jobs = { changes: { result: 'success', outputs: { code, mac_attempt: macAttempt } } };
     for (const name of ['versions', 'minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
-      const skip = mac === 'true' || (code === 'false' && ['minecraft', 'stonecutter'].includes(name));
+      const skip = macAttempt !== '' || (code === 'false' && ['minecraft', 'stonecutter'].includes(name));
       jobs[name] = { result: skip ? 'skipped' : 'success' };
     }
     return (
       spawnSync('bash', ['-ec', required], {
-        env: { PATH: process.env.PATH, RESULTS: JSON.stringify({ ...jobs, ...patch }) },
+        env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: '2', RESULTS: JSON.stringify({ ...jobs, ...patch }) },
       }).status === 0
     );
   }
-  assert.ok(passes('true', ''));
+  assert.ok(passes('2', ''));
+  assert.ok(!passes('1', ''), 'partial rerun inherited an earlier verified attempt');
+  assert.ok(!passes('2', '', { versions: undefined }), 'missing job');
   assert.ok(passes('', 'true'));
   assert.ok(passes('', 'false'));
   for (const name of ['changes', 'versions', 'minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
@@ -99,6 +108,6 @@ test('the required checks reject missing, failed or cancelled work on either rou
       assert.ok(!passes('', 'true', { [name]: { result } }), name);
     }
   }
-  assert.ok(!passes('true', '', { changes: { result: 'failure', outputs: { mac: 'true' } } }));
-  assert.ok(!passes('true', '', { web: { result: 'failure' } }));
+  assert.ok(!passes('2', '', { changes: { result: 'failure', outputs: { mac_attempt: '2' } } }));
+  assert.ok(!passes('2', '', { web: { result: 'failure' } }));
 });

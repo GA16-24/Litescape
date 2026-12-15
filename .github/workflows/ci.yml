@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
-      mac: ${{ steps.receipt.outputs.mac }}
+      mac_attempt: ${{ steps.receipt.outputs.mac_attempt }}
     steps:
       # Only the owner can publish a receipt for this exact merge and rerun. A label never selects the Mac.
       - id: receipt
@@ -43,22 +43,22 @@ jobs:
           jq -e --arg merge "$GITHUB_SHA" '
             .creator.id == 207302983 and .state == "success" and .description == $merge
           ' <<<"$status"
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD_SHA" '
-            .state == "open" and .head.sha == $head and .base.ref == "main" and
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD_SHA" --arg merge "$GITHUB_SHA" '
+            .state == "open" and .head.sha == $head and .base.ref == "main" and .merge_commit_sha == $merge and
             any(.labels[]; .name == "vouch:trusted") and all(.labels[]; .name != "vouch:untrusted")'
-          echo "mac=true" >> "$GITHUB_OUTPUT"
+          echo "mac_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
-        if: steps.receipt.outputs.mac != 'true'
+        if: steps.receipt.outputs.mac_attempt == ''
         with:
           fetch-depth: 2
           persist-credentials: false
       - id: diff
-        if: steps.receipt.outputs.mac != 'true'
+        if: steps.receipt.outputs.mac_attempt == ''
         run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
 
   versions:
     needs: changes
-    if: needs.changes.outputs.mac != 'true'
+    if: needs.changes.outputs.mac_attempt == ''
     name: List Minecraft versions
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -82,7 +82,7 @@ jobs:
   minecraft:
     name: Minecraft ${{ matrix.minecraft }}
     needs: [changes, versions]
-    if: needs.changes.outputs.mac != 'true' && needs.changes.outputs.code != 'false'
+    if: needs.changes.outputs.mac_attempt == '' && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -132,7 +132,7 @@ jobs:
   stonecutter:
     name: Version comments switch cleanly
     needs: changes
-    if: needs.changes.outputs.mac != 'true' && needs.changes.outputs.code != 'false'
+    if: needs.changes.outputs.mac_attempt == '' && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -160,7 +160,7 @@ jobs:
   web:
     name: Hosted web checks
     needs: changes
-    if: needs.changes.outputs.mac != 'true'
+    if: needs.changes.outputs.mac_attempt == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -214,7 +214,7 @@ jobs:
   secrets:
     name: Hosted secret scan
     needs: changes
-    if: needs.changes.outputs.mac != 'true'
+    if: needs.changes.outputs.mac_attempt == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -233,7 +233,7 @@ jobs:
   workflows:
     name: Hosted workflow checks
     needs: changes
-    if: needs.changes.outputs.mac != 'true'
+    if: needs.changes.outputs.mac_attempt == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -278,10 +278,12 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<<"$RESULTS"
-          jq -e '
+          # A partial rerun can inherit the selector's outputs from a previous attempt.
+          jq -e --arg attempt "$GITHUB_RUN_ATTEMPT" '
             .changes.result == "success" and
-            (if .changes.outputs.mac == "true" then
-              del(.changes) | all(.[]; .result == "skipped")
+            (if (.changes.outputs.mac_attempt // "") != "" then
+              .changes.outputs.mac_attempt == $attempt and
+              all(.versions, .minecraft, .stonecutter, .web, .secrets, .workflows; .result == "skipped")
             else
               .versions.result == "success" and .web.result == "success" and
               .secrets.result == "success" and .workflows.result == "success" and
