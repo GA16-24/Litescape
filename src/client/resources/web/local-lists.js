@@ -95,7 +95,7 @@ function gains(previous, records) {
 
 // Another window can finish several moves and edit their results before our next read.
 // Notes unique to one source and destination identify the move even when other notes repeat.
-function includeCompletedMoves(previous, records, pending) {
+function includeCompletedMoves(previous, records, pending, uncertain) {
   if (!pending.moving.size) return previous;
   const gained = gains(previous, records);
   const lost = gains(records, previous);
@@ -121,6 +121,7 @@ function includeCompletedMoves(previous, records, pending) {
     const rows = moved.filter((pin) => {
       if (confirmed) return true;
       const key = pinKey(pin);
+      if (gained.get(key) === null) uncertain.add(pin);
       return !gained.has(key) || gained.get(key)?.id === id;
     });
     if (rows.length) arrivals.get(id).push({ rows, index: targets.get(id) });
@@ -128,6 +129,10 @@ function includeCompletedMoves(previous, records, pending) {
   const combined = { ...previous };
   for (const [id, moves] of arrivals) {
     if (moves.every((move) => move.index !== undefined)) moves.sort((a, b) => a.index - b.index);
+    else if (moves.length > 1) {
+      // The order requested here need not be the order saved by another window.
+      for (const { rows } of moves) for (const pin of rows) uncertain.add(pin);
+    }
     combined[id] = [...list(previous, id), ...moves.flatMap((move) => move.rows)];
   }
   return combined;
@@ -161,40 +166,51 @@ function survivingRows(prior, current) {
 }
 
 function reconcilePins(previous, records, pending) {
-  const combined = includeCompletedMoves(previous, records, pending);
-  const replaced = new Set();
+  const uncertain = new Set();
+  const combined = includeCompletedMoves(previous, records, pending, uncertain);
+  const deleted = new Set();
   for (const changes of pending.changes.values()) {
-    for (const change of changes) if (change.before) replaced.add(change.before.ref);
+    for (const { before, after } of changes) if (before && !after) deleted.add(before.ref);
   }
   for (const [id, notes] of Object.entries(records)) {
     if (!Array.isArray(notes)) continue;
     const original = list(combined, id);
-    const savedCount = list(previous, id).length;
     const prior = groups(original);
     const current = groups(notes);
     let survivors;
     for (const [key, rows] of current) {
       const old = prior.get(key) || [];
       let matches = old;
-      if (rows.length < old.length) {
+      if (rows.length > old.length) matches = [];
+      else if (old.every((index) => deleted.has(original[index]))) {
+        // Every original copy was deleted here, so which one survived elsewhere is immaterial.
+        for (const i of old) uncertain.delete(original[i]);
+      } else if (old.length > 1 && old.some((i) => uncertain.has(original[i]))) matches = [];
+      else if (rows.length < old.length) {
         survivors ??= survivingRows(prior, current);
-        const aligned = rows.map((index) => survivors[index]);
-        const allReplaced = old.every((index) => replaced.has(original[index]));
-        matches = allReplaced && aligned.includes(undefined) ? old : aligned;
+        matches = rows.map((index) => survivors[index]);
+      }
+      if (!matches.length || matches.includes(undefined)) {
+        for (const i of old) uncertain.add(original[i]);
       }
       rows.forEach((index, occurrence) => {
         const row = matches[occurrence];
-        // Extra copies could have been added before or after the move.
-        if (row !== undefined && (rows.length <= old.length || row < savedCount)) notes[index] = original[row];
+        if (row !== undefined) notes[index] = original[row];
         else localRows.add(notes[index]);
       });
     }
   }
+  // Keep an unresolved build local for this session. Never commit or transfer a guess.
+  for (const id of pending.changes.keys()) {
+    if (pending.conflicts.has(id) || withPins(records, id, pending, uncertain)) continue;
+    pending.conflicts.set(id, withPins(previous, id, pending));
+    pending.changes.set(id, []);
+  }
 }
 
-function withPins(records, id, { changes, moving }) {
+function withPins(records, id, { changes, moving, conflicts }, uncertain) {
   if (moving.has(id)) return [];
-  const notes = list(records, id).filter(validPin);
+  const notes = (conflicts.get(id) ?? list(records, id)).filter(validPin);
   for (const { before, after, from } of changes.get(id) || []) {
     if (from) {
       notes.push(...list(records, from).filter(validPin));
@@ -202,6 +218,7 @@ function withPins(records, id, { changes, moving }) {
     }
     const index = before ? pinIndex(notes, before) : -1;
     if (index >= 0) notes.splice(index, 1, ...(after ? [after] : []));
+    else if (uncertain && before?.ref && (after || uncertain.has(before.ref))) return null;
     else if (after) notes.push(after);
   }
   return notes;
@@ -248,7 +265,7 @@ function withTicks(records, id, { changes, moving }) {
 }
 
 export function localLists(warn, storage = () => localStorage) {
-  const pins = { changes: new Map(), moving: new Set() };
+  const pins = { changes: new Map(), moving: new Set(), conflicts: new Map() };
   const ticks = { changes: new Map(), moving: new Set() };
   const last = { [PINS]: {}, [TICKS]: {} };
   const snapshots = {};
@@ -290,6 +307,7 @@ export function localLists(warn, storage = () => localStorage) {
       const saved = [];
       const moved = [];
       for (const [id, changes] of pending.changes) {
+        if (pending.conflicts?.has(id)) continue;
         const items = [...apply(records, id, pending)];
         if (key === PINS && items.length > MAX_PINS) continue;
         if (items.length) records[id] = items;
@@ -322,8 +340,10 @@ export function localLists(warn, storage = () => localStorage) {
     pins: (id) => withPins(latest(PINS), id, pins),
     pinsForTransfer(id) {
       try {
-        return withPins(read(PINS), id, pins);
+        const records = read(PINS);
+        return pins.conflicts.has(id) ? [] : withPins(records, id, pins);
       } catch {
+        if (pins.conflicts.has(id)) return [];
         const pending = new Set(pins.changes.get(id)?.map(({ after }) => after));
         return withPins(last[PINS], id, pins).filter((pin) => pending.has(pin));
       }
