@@ -341,6 +341,8 @@ export default {
   'Loaded in Litematica': 'Chargée dans Litematica',
   'Loading textures…': 'Chargement des textures…',
   'Loading…': 'Chargement…',
+  'Local notes and ticks may be lost on reload.':
+    'Les notes et cases cochées locales risquent d’être perdues au rechargement.',
   'Lock slot {slot}': 'Verrouiller l’emplacement {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
@@ -893,6 +895,7 @@ export default {
   'Unknown blocks': 'Blocs inconnus',
   'Unknown shader pack': 'Pack de shaders inconnu',
   'Unlock slot {slot}': 'Déverrouiller l’emplacement {slot}',
+  'Unsaved changes': 'Modifications non enregistrées',
   Untitled: 'Sans nom',
   'Up to': 'Jusqu’à',
   'Update copy': 'Mettre à jour la copie',

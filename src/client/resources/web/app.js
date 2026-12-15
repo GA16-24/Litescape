@@ -11,6 +11,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
+import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialsJson } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
@@ -3820,16 +3821,16 @@ const PIN_SPOTS = [
 const pinDir = new THREE.Vector3();
 
 /** Where this view's notes live, from this view's schematic corner: its share, the exported file, or this browser. */
-function pinSource() {
+function pinSource(localPins = lists.pins) {
   if (EXPORT) return { list: EXPORT.pins || [], off: [0, 0, 0] };
   const pl = S.desc?.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const sh = S.desc?.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
   const d = S.data;
-  const shift = (list, off) => list.map((p) => ({ at: p.at.map((v, a) => v + off[a]), text: p.text }));
   if (!sh) {
     // One selection key covers every box it moves to, so its notes keep their place in the world.
     const off = S.desc?.type === 'selection' && d ? d.origin.map((v, a) => -v - pinBox(d)[0][a]) : [0, 0, 0];
-    return { list: shift(localPins(keyOf(S.desc)), off), off, edit: !readOnly };
+    const local = localPins(keyOf(S.desc));
+    return { list: shiftPins(local, off), local, off, edit: !readOnly };
   }
   // A placement folded into a bigger share sits inside it; the share's notes count from the share's corner.
   const off =
@@ -3837,13 +3838,17 @@ function pinSource() {
       ? sh.origin.map((v, a) => v - d.origin[a] - pinBox(d)[0][a])
       : [0, 0, 0];
   return {
-    list: shift(sh.pins || [], off),
+    list: shiftPins(sh.pins || [], off),
     off,
     sh,
     edit: !!sh.manage && isLive() && !readOnly && Array.isArray(sh.pins),
   }; // older servers have no pins
 }
-const localPins = (key) => stored('litweb.pins')[key] || [];
+const lists = localLists(() =>
+  toast(t('Unsaved changes'), t('Local notes and ticks may be lost on reload.'), { error: true }),
+);
+let renderedPins = [];
+let markerPins = [];
 /** The schematic's corner in the view and its size: surroundings put it off the view's own corner. */
 const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 0, 0], d.size]);
 
@@ -3851,6 +3856,7 @@ const pinBox = (d) => (d.inner ? [d.inner.slice(0, 3), d.inner.slice(3)] : [[0, 
 function syncPins() {
   const d = S.data;
   const { list } = pinSource();
+  markerPins = list;
   const done = gathered();
   const sig = JSON.stringify([
     keyOf(S.desc),
@@ -3875,7 +3881,7 @@ function syncPins() {
     el.className = `pin-tag${done.has(`pin:${p.at}`) ? ' done' : ''}`;
     el.textContent = k + 1;
     el.setAttribute('aria-label', t('Note {n}: {text}', { n: k + 1, text: p.text }));
-    el.addEventListener('click', () => goPin(k));
+    el.addEventListener('click', () => goPin(pinTarget(markerPins, k)));
     pinLayer.append(el);
     pinMarks.push({ el, i: (y * sz + z) * sx + x, p: new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5) });
   });
@@ -3912,11 +3918,14 @@ function placePins() {
   }
 }
 
-/** Turns the camera to note `k`'s block and marks its row. */
-function goPin(k) {
+/** Turns the camera to the displayed note's block and marks its current row. */
+function goPin(original) {
   const d = S.data;
-  const p = pinSource().list[k];
-  if (!d || !p) return;
+  if (!d) return;
+  const { list } = pinSource();
+  const k = pinIndex(list, original);
+  if (k < 0) return renderInspector();
+  const p = list[k];
   const [c] = pinBox(d);
   S.pinOpen = k;
   S.pendingFit = false;
@@ -3934,7 +3943,9 @@ function pinBlock(hit) {
   if (!at || at.some((v, a) => v < 0 || v >= size[a])) return; // the surroundings aren't part of the build
   S.pinPick = false;
   canvas.style.cursor = '';
-  S.pinDraft = { at, text: '', k: -1 };
+  // A selection can move while the note form is open. Keep local drafts in storage coordinates.
+  const pos = S.desc.type === 'selection' ? at.map((v, a) => v + c[a] + d.origin[a]) : at;
+  S.pinDraft = { at: pos, text: '', k: -1 };
   renderInspector();
   // Not before the click this tap ends with, which would press whatever the panel shows under the finger
   const write = () => {
@@ -3944,13 +3955,19 @@ function pinBlock(hit) {
   canvas.addEventListener('click', write, { once: true });
 }
 
-async function savePins(list) {
-  const { sh, off } = pinSource();
-  const pins = list.map((p) => ({ at: p.at.map((v, a) => v - off[a]), text: p.text }));
+async function savePin({ sh, off, list, local }, index, after) {
+  const toSource = (pin) => ({ at: pin.at.map((value, axis) => value - off[axis]), text: pin.text });
   S.pinOpen = -1; // the numbers may have moved
   const focused = () => $('pins')?.contains(document.activeElement);
   let here = focused();
   if (sh) {
+    const view = keyOf(S.desc);
+    const draft = S.pinDraft;
+    const text = draft?.text;
+    const pins = list.map(toSource);
+    if (!after) pins.splice(index, 1);
+    else if (index < 0) pins.push(toSource(after));
+    else pins[index] = toSource(after);
     S.busy.add('pins');
     renderInspector();
     try {
@@ -3965,33 +3982,47 @@ async function savePins(list) {
       S.busy.delete('pins');
       renderInspector();
     }
+    // The viewer can restore another build's unsaved draft while the request is in flight.
+    if (keyOf(S.desc) !== view || S.pinDraft !== draft || draft?.text !== text) return;
   } else {
-    const all = stored('litweb.pins');
-    if (pins.length) all[keyOf(S.desc)] = pins;
-    else delete all[keyOf(S.desc)];
-    store('litweb.pins', all);
+    lists.changePin(keyOf(S.desc), pinTarget(local, index), after);
   }
   if (here) return cancelPin(); // which keeps the focus among the notes
-  S.pinDraft = null;
+  clearPinDraft();
   renderInspector();
+}
+
+function clearPinDraft() {
+  if (S.pinDraft?.held) lists.holdDraft(keyOf(S.desc), null);
+  S.pinDraft = null;
 }
 
 function savePinDraft() {
   const dr = S.pinDraft;
   const text = dr?.text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').trim(); // one line of plain text, as the server keeps it
   if (!text || S.busy.has('pins')) return;
-  const list = [...pinSource().list];
-  const k = dr.k < 0 ? -1 : editedPin(list, dr);
-  if (k >= 0) list[k] = { at: dr.at, text };
-  else list.push({ at: dr.at, text });
-  savePins(list);
+  const source = pinSource();
+  let index = -1;
+  if (dr.k >= 0) {
+    index = pinIndex(source.list, dr.original);
+    if (index < 0 && source.sh && dr.sharedId === source.sh.id) index = editedPin(source.list, dr);
+    else if (index < 0) {
+      if (text === dr.was) return cancelPin();
+      dr.held = true;
+      lists.holdDraft(keyOf(S.desc), dr);
+      renderInspector();
+      $('pin-text')?.focus();
+      return;
+    }
+  }
+  savePin(source, index, { at: dr.at, text });
 }
 
 /** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */
 function cancelPin() {
   const k = S.pinDraft?.k ?? -1;
   S.pinPick = false;
-  S.pinDraft = null;
+  clearPinDraft();
   canvas.style.cursor = '';
   renderInspector();
   $('inspector')
@@ -4003,7 +4034,7 @@ function cancelPin() {
 function pinClick(el) {
   const old = el.closest('[data-move-notes]')?.dataset.moveNotes;
   if (old) {
-    FILES.moveNotes(S.desc.id, old, stored, store);
+    FILES.moveNotes(S.desc.id, old, lists);
     renderInspector();
     return true;
   }
@@ -4011,18 +4042,35 @@ function pinClick(el) {
     '[data-pin-go], [data-pin-done], [data-pin-edit], [data-pin-del], [data-pin-add], [data-pin-save], [data-pin-cancel]',
   );
   if (!b) return false;
-  const k = Number(b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel);
-  const list = pinSource().list;
+  if (S.pinDraft?.held && ('pinEdit' in b.dataset || 'pinDel' in b.dataset)) {
+    $('pin-text')?.focus();
+    return true;
+  }
+  const row = b.dataset.pinGo ?? b.dataset.pinEdit ?? b.dataset.pinDel;
+  const original = pinTarget(renderedPins, Number(row));
+  const source = pinSource();
+  const k = original ? pinIndex(source.list, original) : -1;
+  if (row !== undefined && k < 0) {
+    renderInspector();
+    return true;
+  }
   if ('pinGo' in b.dataset || 'pinDone' in b.dataset) {
-    if ('pinGo' in b.dataset) goPin(k);
+    if ('pinGo' in b.dataset) goPin(original);
     else setGathered(b.dataset.pinDone, b.getAttribute('aria-checked') !== 'true');
   } else if ('pinEdit' in b.dataset) {
-    S.pinDraft = { ...list[k], k, was: list[k].text };
+    S.pinDraft = {
+      at: source.local?.[k].at ?? original.at,
+      text: original.text,
+      k,
+      was: original.text,
+      original,
+      sharedId: source.sh?.id,
+    };
     renderInspector();
     $('pin-text')?.focus();
   } else if ('pinDel' in b.dataset) {
     if (!b.matches(':focus-visible')) b.blur(); // after a click, Enter would delete the note that moves up here
-    savePins(list.filter((_, j) => j !== k));
+    savePin(source, k);
   } else if ('pinSave' in b.dataset) savePinDraft();
   else if ('pinCancel' in b.dataset) cancelPin();
   else {
@@ -4041,6 +4089,7 @@ function pinClick(el) {
 /** The numbered notes, which go to their blocks, and for whoever may edit them, a way to pin, change and remove them. */
 function pinsHtml() {
   const { list, sh, edit } = pinSource();
+  renderedPins = list;
   if (!list.length && !edit) return '';
   const done = gathered();
   const busy = S.busy.has('pins');
@@ -4058,7 +4107,7 @@ function pinsHtml() {
       })
       .join('')}</ol>`;
   if (!edit) return `${h}</section>`;
-  const records = FILES?.legacyRecords(S.desc.id, stored);
+  const records = FILES?.legacyRecords(S.desc.id, lists);
   if (records?.length) {
     h += `<div class="pin-label" id="older-notes">${t('Move older notes and ticks to this build')}</div><div role="group" aria-labelledby="older-notes">`;
     for (const { key, modified, note, tick } of records) {
@@ -4078,6 +4127,7 @@ function pinsHtml() {
     }
     h += '</div>';
   }
+  if (!sh) S.pinDraft ??= lists.heldDraft(keyOf(S.desc));
   const dr = S.pinDraft;
   if (dr)
     h += `<label class="pin-label" for="pin-text">${t(dr.k >= 0 ? 'Edit note {n}' : 'New note', { n: dr.k + 1 })}</label>
@@ -4086,7 +4136,7 @@ function pinsHtml() {
   else if (S.pinPick)
     h += `<p class="updated" role="status" style="margin:0 0 8px">${t('Click a block to pin the note to.')}</p><div class="btn-row" style="margin:0 0 6px"><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
   else
-    h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= 50 ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
+    h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= MAX_PINS ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
   return `${h}<p class="updated" style="margin:0 0 12px">${sh ? t('Everyone who can see it reads these.') : t('Kept in this browser.')}</p></section>`;
 }
 
@@ -5434,11 +5484,20 @@ async function sharePlacement(id, swaps = []) {
             .join(',')}`
         : '';
     const sw = swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : '';
+    const pinsToShare = () => {
+      if (!p || p.sharedId || merges.length) return [];
+      const size = boxSize(p.boxes);
+      return lists
+        .pinsForTransfer(keyOf({ type: 'placement', id }))
+        .filter((pin) => pin.at.every((value, axis) => value >= 0 && value < size[axis]));
+    };
+    if (pinsToShare().length > MAX_PINS) throw new Error(t('A build can have at most 50 notes'));
     const made = await api(`api/share?id=${encodeURIComponent(id)}&margin=${margin}${at}${sw}`, { method: 'POST' });
     S.at.delete(id);
-    const pins = !p?.sharedId && !merges.length && localPins(keyOf({ type: 'placement', id }));
-    const kept = pins && p ? pins.filter((q) => q.at.every((v, a) => v >= 0 && v < boxSize(p.boxes)[a])) : [];
-    if (kept.length)
+    const kept = pinsToShare();
+    if (kept.length > MAX_PINS)
+      toast(t("Couldn't save the notes"), t('A build can have at most 50 notes'), { error: true });
+    else if (kept.length)
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: made.id, pins: kept }) }).catch((err) =>
         toast(t("Couldn't save the notes"), err.message, { error: true }),
       ); // a new share takes the placement's notes; the share itself is done either way
@@ -5481,35 +5540,13 @@ async function unshare(sharedId, placementId) {
   }
 }
 
-// Where the browser blocks site data, or an exported page is shown inside another site, it lasts until a reload.
-const unsaved = {};
-function stored(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) || '{}');
-  } catch {
-    return unsaved[key] || {};
-  }
-}
-function store(key, value) {
-  unsaved[key] = value;
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {}
-}
-
 /** Materials ticked off as gathered, per schematic, in this browser only. */
 const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
 function gathered() {
-  return new Set(stored('litweb.gathered')[gatheredKey()]);
+  return lists.gathered(gatheredKey());
 }
 function setGathered(n, on) {
-  const all = stored('litweb.gathered');
-  const set = new Set(all[gatheredKey()]);
-  if (on) set.add(n);
-  else set.delete(n);
-  all[gatheredKey()] = [...set];
-  if (!set.size) delete all[gatheredKey()];
-  store('litweb.gathered', all);
+  lists.setGathered(gatheredKey(), n, on);
   renderInspector();
 }
 
@@ -6006,7 +6043,7 @@ function openExport() {
   if (!S.data || EXPORT) return;
   const pl = S.desc.type === 'placement' ? S.api.placements?.find((p) => p.id === S.desc.id) : null;
   const shared = S.desc.type === 'shared' ? findShared(S.desc.id) : pl?.sharedId && findShared(pl.sharedId);
-  const pins = pinSource();
+  const pins = pinSource(lists.pinsForTransfer);
   Object.assign(EXP, {
     desc: S.desc,
     swaps: (S.swaps.get(keyOf(S.desc)) || []).map(({ from, to }) => ({ from, to })),
@@ -6056,7 +6093,7 @@ async function buildExport() {
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
-    if (seq === EXP.seq) EXP.error = err.message;
+    if (seq === EXP.seq) EXP.error = t(err.message);
   }
   if (seq === EXP.seq) renderExport();
 }
@@ -7240,8 +7277,12 @@ function setLang(code) {
   applyLanguage();
 }
 
+function canReloadWindow() {
+  return !lists.hasPending() && canReload(S);
+}
+
 function syncLangButton() {
-  if (!$('lang-pending').hidden) $('reload-lang').disabled = !canReload(S);
+  if (!$('lang-pending').hidden) $('reload-lang').disabled = !canReloadWindow();
 }
 
 let languageNotice;
@@ -7252,7 +7293,7 @@ function applyLanguage() {
   $('lang-help').hidden = code !== lang;
   $('lang-pending').hidden = code === lang;
   if (code === lang) return;
-  if (canReload(S)) return location.reload();
+  if (canReloadWindow()) return location.reload();
   $('reload-lang').disabled = true;
   if (!$('settings').open)
     languageNotice = toast(t('Language: {name}', { name: LANGS[code] }), $('lang-wait').textContent, {

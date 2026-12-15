@@ -27,30 +27,21 @@ export function cancelAutoOpen() {
   selection++;
 }
 
-export function legacyRecords(id, stored) {
+export function legacyRecords(id, lists) {
   const legacy = files.get(id)?.legacy;
   if (!legacy) return [];
-  const pins = stored('litweb.pins');
-  const ticks = stored('litweb.gathered');
   const records = [];
   for (const [key, modified] of legacy) {
-    const note = pins[key]?.[0]?.text;
-    const tick = ticks[key]?.[0];
+    const note = lists.pins(key)[0]?.text;
+    const [tick] = lists.gathered(key);
     if (note || tick) records.push({ key, modified, note, tick });
   }
   return records.sort((left, right) => right.modified - left.modified);
 }
 
-export function moveNotes(id, old, stored, store) {
+export function moveNotes(id, old, lists) {
   if (!files.get(id)?.legacy?.has(old)) return;
-  const key = `file:${id}`;
-  for (const field of ['litweb.pins', 'litweb.gathered']) {
-    const all = stored(field);
-    if (!all[old]?.length) continue;
-    all[key] = [...new Set([...(all[key] || []), ...all[old]])];
-    delete all[old];
-    store(field, all);
-  }
+  lists.move(old, `file:${id}`);
 }
 
 async function add(list) {

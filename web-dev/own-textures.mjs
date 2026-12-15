@@ -38,6 +38,11 @@ const server = createServer((req, res) => {
     if (pathname === '/api/view') return json({ ...view, type: 'file', id: 'a' });
     if (pathname.startsWith('/tex/') && pathname.endsWith('.png')) return send('image/png', GREY);
     try {
+      if (pathname === '/files.html')
+        return send(
+          'text/html',
+          readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', '$&<meta name="litescape-files">'),
+        );
       if (pathname === '/named.html')
         return send('text/html', readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', `$&${NAMED}`));
       const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -50,6 +55,64 @@ const server = createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
+// Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
+async function checkHeldDraft(browser, expect) {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const p = await ctx.newPage();
+  const state = JSON.parse(readFileSync(new URL('../website/fixtures/state.json', import.meta.url)));
+  const [placement] = state.placements;
+  delete placement.sharedId;
+  const [share] = state.shared;
+  share.pins = [{ at: [1, 2, 3], text: 'Shared' }];
+  await p.route('**/api/state', (route) => route.fulfill({ json: state }));
+  const pending = Promise.withResolvers();
+  await p.route('**/api/pins', (route) => pending.resolve(route));
+  const key = `placement:${placement.id}`;
+  await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
+  const write = (text) =>
+    p.evaluate(
+      ({ key, text }) => localStorage.setItem('litweb.pins', JSON.stringify({ [key]: [{ at: [1, 2, 3], text }] })),
+      { key, text },
+    );
+  await write('Saved');
+  await p.reload();
+  await p.click('[data-pin-edit="0"]');
+  await p.fill('#pin-text', 'Draft');
+  await write('Changed elsewhere');
+  await p.click('[data-pin-save]');
+  const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
+  await warning.waitFor();
+  await p.evaluate((id) => {
+    location.hash = `#/shared/${id}`;
+  }, share.id);
+  await p.locator('#pins .pin-text', { hasText: 'Shared' }).waitFor();
+  // The placement's draft still belongs to this window even while another build is open.
+  const other = await ctx.newPage();
+  await other.goto(`${ORIGIN}/api/state`);
+  await other.evaluate(() => localStorage.setItem('litweb.lang', 'de'));
+  await p.waitForSelector('#lang-pending:not([hidden])', { state: 'attached', timeout: 5000 });
+  await p.click('#open-settings');
+  expect(await p.isDisabled('#reload-lang'), 'a language change could discard the hidden draft');
+  await p.click('#close-settings');
+  await p.click('[data-pin-del="0"]');
+  await p.evaluate((id) => {
+    location.hash = `#/placement/${id}`;
+  }, placement.id);
+  await p.waitForSelector('[data-pin-save]:disabled');
+  share.pins = [];
+  await (await pending.promise).fulfill({ json: {} });
+  await p.waitForSelector('[data-pin-del="0"]:enabled');
+  expect(
+    (await p.evaluate(() => document.getElementById('pin-text')?.value)) === 'Draft',
+    'a shared save cleared a different draft',
+  );
+  expect((await warning.count()) === 1, 'a shared save cleared a different warning');
+  await p.click('[data-pin-cancel]');
+  await p.click('#open-settings');
+  expect(await p.isEnabled('#reload-lang'), 'reload stayed blocked after dismissing the draft');
+  await ctx.close();
+}
+
 async function check(name, browserType, executablePath) {
   const browser = await browserType.launch({
     executablePath,
@@ -59,6 +122,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
+    await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();
     p.setDefaultTimeout(20000);
@@ -96,6 +160,63 @@ async function check(name, browserType, executablePath) {
         (await page.locator('#gl').screenshot()).toString('base64'),
       );
 
+    const cottage = Array.from(
+      readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url)),
+    );
+    const openFile = async (page) => {
+      await page.goto(`${ORIGIN}/files.html`);
+      await page.waitForSelector('[data-open-file]', { state: 'attached' });
+      await page.evaluate((bytes) => {
+        const file = new File([new Uint8Array(bytes)], 'Cottage.litematic', { lastModified: 123 });
+        const legacy = `file:${file.name}:${file.size}:${file.lastModified}`;
+        const notes = JSON.parse(localStorage.getItem('litweb.pins') || '{}');
+        notes[legacy] = [{ at: [1, 2, 3], text: 'Local note' }];
+        localStorage.setItem('litweb.pins', JSON.stringify(notes));
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+      }, cottage);
+      await page.waitForSelector('[data-move-notes]');
+    };
+    await openFile(p);
+    await p.click('[data-move-notes]');
+    await p.waitForSelector('#pins .pin-text');
+    expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');
+
+    const mover = await ctx.newPage();
+    const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
+    const stored = () => mover.evaluate(() => localStorage.getItem('litweb.pins'));
+    for (const scenario of ['unchanged', 'disputed', 'identified']) {
+      await openFile(p);
+      await openFile(mover);
+      await p.click('[data-pin-edit="0"]');
+      if (scenario !== 'unchanged') await p.fill('#pin-text', 'Edited');
+      await mover.click('[data-move-notes]');
+      if (scenario === 'unchanged') {
+        // Simulate an older tab rewriting the list without IDs. The next
+        // draft starts on an unidentified row that the mover will upgrade.
+        await mover.evaluate(() => {
+          const notes = JSON.parse(localStorage.getItem('litweb.pins'));
+          for (const rows of Object.values(notes)) for (const row of rows) delete row.localId;
+          localStorage.setItem('litweb.pins', JSON.stringify(notes));
+        });
+      }
+      const expected = JSON.parse(await stored());
+      if (scenario === 'identified') {
+        const [rows] = Object.values(expected);
+        expect(!!rows[0].localId, 'a moved note has no local ID');
+        rows[0].text = 'Edited';
+      }
+      await p.click('[data-pin-save]');
+      expect((await stored()) === JSON.stringify(expected), `wrong note saved for a ${scenario} draft`);
+      expect((await warning.count()) === Number(scenario === 'disputed'), 'unexpected warning count for a draft');
+      if (scenario === 'disputed') {
+        expect((await p.inputValue('#pin-text')) === 'Edited', 'the disputed draft was lost');
+        await p.click('[data-pin-cancel]');
+        expect(!(await warning.count()), 'cancelling the disputed draft left a warning');
+      } else expect(!(await p.isVisible('#pin-text')), 'a resolved draft stayed open');
+    }
+    await mover.close();
     await p.goto(`${ORIGIN}/named.html`);
     await loaded();
     expect(
