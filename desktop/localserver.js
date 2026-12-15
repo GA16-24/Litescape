@@ -35,6 +35,7 @@ export function javaDirs(
   });
   return [
     env.JAVA_HOME,
+    process.platform === 'darwin' && path.join(home, 'Library', 'Java', 'JavaVirtualMachines'),
     ...brew,
     path.join(home, '.sdkman', 'candidates', 'java'),
     path.join(home, '.asdf', 'installs', 'java'),

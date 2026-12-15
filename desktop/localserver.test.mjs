@@ -312,6 +312,26 @@ test('findJava picks the newest Java that is new enough', { skip }, async () => 
   assert.equal((await findJava([path.join(tmp, 'runtime', 'java-runtime-gamma')], 99))?.bin, undefined);
 });
 
+test('findJava considers per-user macOS JDKs alongside launcher runtimes', { skip }, async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-jdks-'));
+  t.after(() => fs.rmSync(home, { recursive: true }));
+  t.mock.property(process, 'platform', 'darwin');
+  const previousPath = process.env.PATH;
+  process.env.PATH = home;
+  t.after(() => {
+    process.env.PATH = previousPath;
+  });
+  const roots = { vanilla: [home], prism: [], modrinth: [], curseforge: [] };
+  const find = () => findJava(javaDirs(roots, {}, home, []), 25);
+  const jdks = path.join(home, 'Library', 'Java', 'JavaVirtualMachines');
+  fakeJava(path.join(jdks, 'jdk-21.jdk', 'Contents', 'Home'), 21);
+  assert.equal(await find(), null);
+  const user = fakeJava(path.join(jdks, 'jdk-25.jdk', 'Contents', 'Home'), 25);
+  assert.deepEqual(await find(), { bin: user, major: 25 });
+  const launcher = fakeJava(path.join(home, 'runtime', 'jre'), 26);
+  assert.deepEqual(await find(), { bin: launcher, major: 26 });
+});
+
 test('findJava finds Java from Homebrew, SDKMAN, asdf and mise without their PATH', { skip }, async () => {
   // Like an app opened from the Dock: no JAVA_HOME, and the managers' bin folders aren't on the PATH
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-home-'));
