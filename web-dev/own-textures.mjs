@@ -55,6 +55,52 @@ const server = createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
+// Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
+async function checkHeldDraft(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const state = JSON.parse(readFileSync(new URL('../website/fixtures/state.json', import.meta.url)));
+  const [placement] = state.placements;
+  delete placement.sharedId;
+  const [share] = state.shared;
+  share.pins = [{ at: [1, 2, 3], text: 'Shared' }];
+  await p.route('**/api/state', (route) => route.fulfill({ json: state }));
+  const pending = Promise.withResolvers();
+  await p.route('**/api/pins', (route) => pending.resolve(route));
+  const key = `placement:${placement.id}`;
+  await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
+  const write = (text) =>
+    p.evaluate(
+      ({ key, text }) => localStorage.setItem('litweb.pins', JSON.stringify({ [key]: [{ at: [1, 2, 3], text }] })),
+      { key, text },
+    );
+  await write('Saved');
+  await p.reload();
+  await p.click('[data-pin-edit="0"]');
+  await p.fill('#pin-text', 'Draft');
+  await write('Changed elsewhere');
+  await p.click('[data-pin-save]');
+  const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
+  await warning.waitFor();
+  await p.evaluate((id) => {
+    location.hash = `#/shared/${id}`;
+  }, share.id);
+  await p.locator('#pins .pin-text', { hasText: 'Shared' }).waitFor();
+  await p.click('[data-pin-del="0"]');
+  await p.evaluate((id) => {
+    location.hash = `#/placement/${id}`;
+  }, placement.id);
+  await p.waitForSelector('[data-pin-save]:disabled');
+  share.pins = [];
+  await (await pending.promise).fulfill({ json: {} });
+  await p.waitForSelector('[data-pin-del="0"]:enabled');
+  expect(
+    (await p.evaluate(() => document.getElementById('pin-text')?.value)) === 'Draft',
+    'a shared save cleared a different draft',
+  );
+  expect((await warning.count()) === 1, 'a shared save cleared a different warning');
+  await p.close();
+}
+
 async function check(name, browserType, executablePath) {
   const browser = await browserType.launch({
     executablePath,
@@ -64,6 +110,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
+    await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();
     p.setDefaultTimeout(20000);

@@ -3894,6 +3894,9 @@ async function savePin({ sh, off, list, local }, index, after) {
   const focused = () => $('pins')?.contains(document.activeElement);
   let here = focused();
   if (sh) {
+    const view = keyOf(S.desc);
+    const draft = S.pinDraft;
+    const text = draft?.text;
     const pins = list.map(toSource);
     if (!after) pins.splice(index, 1);
     else if (index < 0) pins.push(toSource(after));
@@ -3912,6 +3915,8 @@ async function savePin({ sh, off, list, local }, index, after) {
       S.busy.delete('pins');
       renderInspector();
     }
+    // The viewer can restore another build's unsaved draft while the request is in flight.
+    if (keyOf(S.desc) !== view || S.pinDraft !== draft || draft?.text !== text) return;
   } else {
     lists.changePin(keyOf(S.desc), pinTarget(local, index), after);
   }

@@ -968,6 +968,28 @@ test('ticks keep their edit order when another window completes a pending move',
   }
 });
 
+test('a completed move retires earlier unticks even when another moved tick changes later', () => {
+  for (const later of ['birch', 'oak']) {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    disk.set(ticks, JSON.stringify({ [towerId]: ['oak'], [firstId]: ['oak', 'birch'] }));
+    full.add(ticks);
+    view.setGathered(towerId, 'oak', false);
+    view.setGathered(towerId, 'glass', true);
+    view.move(firstId, towerId);
+    full.clear();
+    other.move(firstId, towerId);
+    assert.deepEqual(view.gathered(towerId), new Set(['oak', 'birch', 'glass']));
+    other.setGathered(towerId, later, false);
+    view.setGathered(towerId, 'stone', true);
+    const expected = new Set(['oak', 'birch', 'glass', 'stone']);
+    expected.delete(later);
+    assert.deepEqual(open().gathered(towerId), expected);
+    assert.deepEqual(events, ['warn', 'clear']);
+  }
+});
+
 test('moving older records retries only failed writes and preserves later edits in both windows', () => {
   const { disk, full, events, storage, open } = browser();
   const view = open();

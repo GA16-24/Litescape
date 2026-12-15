@@ -168,6 +168,25 @@ function withPins(records, id, { changes, moving }) {
   return notes;
 }
 
+// Once another window completes a move, retire the actions it superseded.
+// A later change to one moved item must not revive an earlier untick of another.
+function reconcileTicks(records, { changes, moving }) {
+  for (const [id, { actions }] of changes) {
+    const saved = new Set(list(records, id));
+    const resolved = new Set();
+    for (let i = actions.length - 1; i >= 0; i--) {
+      const { items, from, source } = actions[i];
+      if (items) {
+        for (const item of resolved) items.delete(item);
+      } else if (!records[from] && source.every((item) => saved.has(item))) {
+        for (const item of source) resolved.add(item);
+        moving.delete(from);
+        actions.splice(i, 1);
+      }
+    }
+  }
+}
+
 function withTicks(records, id, { changes, moving }) {
   const result = new Set();
   if (moving.has(id)) return result;
@@ -175,15 +194,9 @@ function withTicks(records, id, { changes, moving }) {
     for (const item of list(records, key)) if (typeof item === 'string') result.add(item);
   };
   add(id);
-  const saved = new Set(list(records, id));
-  for (const { from, source, items } of changes.get(id)?.actions || []) {
+  for (const { from, items } of changes.get(id)?.actions || []) {
     if (from) {
-      if (records[from]) add(from);
-      // If the complete set is already here, the move supersedes earlier
-      // unticks. A later untick in this window still wins.
-      else if (source.every((item) => saved.has(item))) {
-        for (const item of source) result.add(item);
-      }
+      add(from);
       continue;
     }
     for (const [item, on] of items) {
@@ -216,6 +229,7 @@ export function localLists(warn, storage = () => localStorage) {
     if (raw !== snapshots[key]) {
       const records = parse(raw);
       if (key === PINS) reconcilePins(last[key], parse(snapshots[key]), records, pins);
+      else reconcileTicks(records, ticks);
       last[key] = records;
       snapshots[key] = raw;
     }
