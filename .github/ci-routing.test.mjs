@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 const ci = readFileSync(new URL('./workflows/ci.yml', import.meta.url), 'utf8');
@@ -30,23 +32,31 @@ function route(statuses, pull = pr) {
       *) exit 1 ;;
     esac
   }`;
-  const result = spawnSync('bash', ['-c', `${mock}\n${receipt}`], {
-    encoding: 'utf8',
-    env: {
-      PATH: process.env.PATH,
-      HEAD_SHA: head,
-      GITHUB_SHA: merge,
-      PR: '12',
-      GITHUB_RUN_ID: '345',
-      GITHUB_RUN_ATTEMPT: '2',
-      GITHUB_REPOSITORY: 'GA16-24/Litescape',
-      GITHUB_OUTPUT: '/dev/stdout',
-      STATUSES: JSON.stringify(statuses),
-      PULL: JSON.stringify(pull),
-    },
-  });
-  if (result.status !== 0) return 'failed';
-  return result.stdout.includes('mac=true') ? 'mac' : 'hosted';
+  const dir = mkdtempSync(join(tmpdir(), 'litescape-ci-'));
+  try {
+    const output = join(dir, 'output');
+    writeFileSync(output, '');
+    const result = spawnSync('bash', ['-c', `${mock}\n${receipt}`], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        HEAD_SHA: head,
+        GITHUB_SHA: merge,
+        PR: '12',
+        GITHUB_RUN_ID: '345',
+        GITHUB_RUN_ATTEMPT: '2',
+        GITHUB_REPOSITORY: 'GA16-24/Litescape',
+        GITHUB_OUTPUT: output,
+        STATUSES: JSON.stringify(statuses),
+        PULL: JSON.stringify(pull),
+      },
+    });
+    assert.equal(result.stderr, '');
+    if (result.status !== 0) return 'failed';
+    return readFileSync(output, 'utf8').trim() === 'mac=true' ? 'mac' : 'hosted';
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test('only the owner result for this head, merge, PR, run and attempt selects the Mac', () => {
