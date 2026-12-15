@@ -86,7 +86,8 @@ function gains(previous, records) {
     if (!Array.isArray(notes)) continue;
     const prior = groups(list(previous, id));
     for (const [key, rows] of groups(notes)) {
-      if (rows.length > (prior.get(key)?.length ?? 0)) result.set(key, result.has(key) ? null : id);
+      const index = rows[prior.get(key)?.length ?? 0];
+      if (index !== undefined) result.set(key, result.has(key) ? null : { id, index });
     }
   }
   return result;
@@ -98,24 +99,36 @@ function includeCompletedMoves(previous, records, pending) {
   if (!pending.moving.size) return previous;
   const gained = gains(previous, records);
   const lost = gains(records, previous);
-  const combined = { ...previous };
+  const requested = new Map();
   for (const [id, changes] of pending.changes) {
-    for (const { from } of changes) {
-      if (!from || records[from] || !previous[from]) continue;
-      const moved = list(previous, from).filter(validPin);
-      const targets = new Set();
-      for (const pin of moved) {
-        const key = pinKey(pin);
-        const target = gained.get(key);
-        if (target && lost.get(key) === from) targets.add(target);
-      }
-      const rows = moved.filter((pin) => {
-        if (targets.size === 1) return targets.has(id);
-        const key = pinKey(pin);
-        return !gained.has(key) || gained.get(key) === id;
-      });
-      combined[id] = [...list(combined, id), ...rows];
+    for (const { from } of changes) if (from && !records[from]) requested.set(from, id);
+  }
+  // A destination can also receive records moved only by the other window.
+  // Restore their observed order before comparing duplicate occurrences.
+  const arrivals = new Map([...requested.values()].map((id) => [id, []]));
+  for (const from of new Set([...requested.keys(), ...Object.keys(previous)])) {
+    if (records[from] || !previous[from]) continue;
+    const moved = list(previous, from).filter(validPin);
+    const targets = new Map();
+    for (const pin of moved) {
+      const key = pinKey(pin);
+      const target = gained.get(key);
+      if (target && lost.get(key)?.id === from) targets.set(target.id, target.index);
     }
+    const confirmed = targets.size === 1 ? targets.keys().next().value : null;
+    const id = confirmed ?? requested.get(from);
+    if (!arrivals.has(id)) continue;
+    const rows = moved.filter((pin) => {
+      if (confirmed) return true;
+      const key = pinKey(pin);
+      return !gained.has(key) || gained.get(key)?.id === id;
+    });
+    if (rows.length) arrivals.get(id).push({ rows, index: targets.get(id) });
+  }
+  const combined = { ...previous };
+  for (const [id, moves] of arrivals) {
+    if (moves.every((move) => move.index !== undefined)) moves.sort((a, b) => a.index - b.index);
+    combined[id] = [...list(previous, id), ...moves.flatMap((move) => move.rows)];
   }
   return combined;
 }

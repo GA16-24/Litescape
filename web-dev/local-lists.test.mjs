@@ -419,6 +419,31 @@ for (const action of ['added', 'moved']) {
   });
 }
 
+test('a second move into the same build keeps edits with their original record in either order', () => {
+  const first = [note, { ...note, text: 'Unique A' }];
+  const second = [note, { ...note, text: 'Unique B' }];
+  for (const reverse of [false, true]) {
+    for (const after of [null, { ...note, text: 'Edited' }]) {
+      const { disk, full, open, events } = browser();
+      const view = open();
+      const other = open();
+      disk.set(pins, JSON.stringify({ first, second }));
+      full.add(pins);
+      view.move('first', 'tower');
+      view.changePin('tower', pinTarget(view.pins('tower'), 0), after);
+      full.clear();
+      other.move(reverse ? 'second' : 'first', 'tower');
+      other.move(reverse ? 'first' : 'second', 'tower');
+      const updated = after ? [after, first[1]] : [first[1]];
+      const tower = reverse ? [...second, ...updated] : [...updated, ...second];
+      assert.deepEqual(view.pinsForTransfer('tower'), tower);
+      view.setGathered('tower', 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { tower });
+      assert.deepEqual(events, ['warn', 'clear']);
+    }
+  }
+});
+
 test('a matching note in another build cannot undo edits to a uniquely moved note', () => {
   const start = { ...note, text: 'Start' };
   const unique = { ...note, text: 'Unique A' };
