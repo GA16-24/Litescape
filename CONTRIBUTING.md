@@ -77,7 +77,7 @@ You need JDK 25 and Node 24. Gradle downloads JDK 21 for the 1.21.x tests if you
 
 # Web app: lint, format, import order (warnings fail), then unit tests
 npx @biomejs/biome@2.6.6 ci --error-on-warnings .
-node --test 'web-dev/*.test.mjs' 'open-look/*.test.mjs'
+node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' 'open-look/*.test.mjs' '.github/*.test.mjs'
 
 # Comments in .js, .mjs, .java and .css: four lines at most, no section dividers, no commented-out code
 node .github/comments.mjs
@@ -88,6 +88,22 @@ node .github/comments.mjs
 A docs-only PR, one that changes nothing but markdown at the root or in `.github/`, files in `.github/ISSUE_TEMPLATE/`, `.agents/` or `docs/`, and `LICENSE`, skips the Minecraft builds and game tests, the Stonecutter switch, dependency review, the browser export test and the CodeQL Java analysis. `.github/docs-only.sh` holds the list. The secret scan, workflow lint, Biome, Node tests and comment check still run.
 
 For the web dev server, shader dev server and fixtures, see the Development section of the [README](README.md#development). You can work on the web viewer without starting Minecraft.
+
+### Where PR checks run
+
+New commits get GitHub-hosted CI. `vouch:untrusted` (or no label) is the default and says nothing about the author.
+After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac. Adding `vouch:trusted` alone cannot start a run or approve a merge.
+
+Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA` from the private CI checkout.
+The command leaves hosted CI running if its original merge commit differs from the current one.
+Otherwise it cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
+Only after the private checks pass does the owner command publish a result for the exact PR, head, merge and CI rerun.
+The rerun verifies that result against the owner account before reporting the four required checks.
+
+A push or reopen resets the label. To withdraw trust, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
+If the Mac is offline, the result is missing or a check fails, the PR still needs passing checks to merge.
+
+The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging also keep their platform builds. Main and merge queues always run hosted CI.
 
 ## Project conventions
 
