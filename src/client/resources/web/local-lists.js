@@ -3,7 +3,7 @@ const TICKS = 'litweb.gathered';
 export const MAX_PINS = 50;
 
 const sourcePin = Symbol();
-const localRows = new WeakSet();
+const localRows = new WeakMap(); // storage ID, or null for an unidentified local row
 
 export function shiftPins(notes, offset) {
   return notes.map((pin) => ({
@@ -41,7 +41,10 @@ function position(notes, index) {
 
 export function pinTarget(notes, index) {
   const pin = notes[index];
-  return pin ? { at: pin.at, text: pin.text, ref: pin[sourcePin] ?? pin, ...position(notes, index) } : null;
+  if (!pin) return null;
+  const ref = pin[sourcePin] ?? pin;
+  const target = { at: pin.at, text: pin.text, ref };
+  return localRows.has(ref) ? target : { ...target, ...position(notes, index) };
 }
 
 export function pinIndex(notes, original) {
@@ -63,135 +66,62 @@ function pinList(records, id) {
   return list(records, id).filter(validPin);
 }
 
-function groups(notes) {
-  const rows = new Map();
-  notes.forEach((pin, index) => {
-    const key = `${pin.at}:${pin.text}`;
-    if (!rows.has(key)) rows.set(key, []);
-    rows.get(key).push(index);
-  });
-  return rows;
+function publicPin({ at, text }) {
+  return { at: [...at], text };
 }
 
-function fileName(id) {
-  return /^file:(.+):[a-f0-9]{64}$/s.exec(id)?.[1];
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function sameNotes(a, b) {
-  return a.length === b.length && a.every((pin, i) => samePin(pin, b[i]));
-}
-
-// A move appends a complete older record and removes its key in one write.
-// Only a complete append to another file with the same name rules out that source.
-function missingSources(previous, records, id) {
-  const name = fileName(id);
-  if (!name) return [];
-  const sources = Object.keys(previous).filter(
-    (key) => !records[key] && /^file:(.+):\d+:-?\d+$/s.exec(key)?.[1] === name,
-  );
-  if (!sources.length) return [];
-  const others = Object.keys(records)
-    .filter((key) => key !== id && fileName(key) === name)
-    .map((key) => ({ saved: pinList(previous, key), current: pinList(records, key) }))
-    .filter(({ saved, current }) => !sameNotes(saved, current));
-  const missing = [];
-  for (const from of sources) {
-    const rows = pinList(previous, from);
-    if (!rows.length) continue;
-    const repeated = sources.some((key) => key !== from && sameNotes(rows, pinList(previous, key)));
-    if (!repeated && others.some(({ saved, current }) => sameNotes([...saved, ...rows], current))) continue;
-    // Keep the content for snapshot comparisons, but never reuse a reference
-    // that another changed build can also claim.
-    const disputed = (pin) => others.some(({ current }) => current.some((row) => samePin(row, pin)));
-    missing.push({ from, rows: rows.map((pin) => (disputed(pin) ? { ...pin } : pin)) });
+// A row reference denotes one version of one local note. Reuse it across
+// changes only for a unique ID with the same coordinates and text, even on moves.
+function reconcilePins(previous, rawPrevious, records, pending) {
+  const known = new Map();
+  const missingFiles = new Set();
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const key of Object.keys(previous)) {
+    const file = /^file:(.+):\d+:-?\d+$/s.exec(key);
+    if (file && !records[key]) missingFiles.add(file[1]);
+    for (const row of pinList(previous, key)) {
+      const id = localRows.get(row);
+      if (id) known.set(id, row);
+    }
   }
-  return missing;
-}
-
-// Verify whole snapshots. Every record must have exactly one disjoint match.
-// A repeated row or the order in which moves were requested cannot prove identity.
-function completeMoves(saved, sources, current) {
-  if (saved.length + sources.reduce((n, rows) => n + rows.length, 0) !== current.length) return;
-  if (!sameNotes(saved, current.slice(0, saved.length))) return;
-  const result = saved.slice();
-  for (const rows of sources) {
-    const starts = matchingRows(current, rows[0]).filter((i) => sameNotes(rows, current.slice(i, i + rows.length)));
-    if (starts.length !== 1 || rows.some((_, i) => result[starts[0] + i])) return;
-    rows.forEach((row, i) => {
-      result[starts[0] + i] = row;
+  for (const key of Object.keys(records)) {
+    for (const { localId } of pinList(records, key)) {
+      if (seen.has(localId)) duplicates.add(localId);
+      seen.add(localId);
+    }
+  }
+  for (const key of Object.keys(records)) {
+    // An old tab can move an identical replacement into a file. A vanished
+    // source invalidates unidentified rows in that file family, even at equal content.
+    const file = /^file:(.+):[a-f0-9]{64}$/s.exec(key);
+    const unchanged = !missingFiles.has(file?.[1]) && JSON.stringify(records[key]) === JSON.stringify(rawPrevious[key]);
+    const prior = pinList(previous, key);
+    records[key] = pinList(records, key).map((pin, i) => {
+      const id = pin.localId;
+      const unique = typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) && !duplicates.has(id);
+      const old = unique ? known.get(id) : null;
+      if (old && samePin(old, pin)) return old;
+      if (!unique && unchanged && !localRows.get(prior[i])) return prior[i];
+      const row = publicPin(pin);
+      localRows.set(row, unique ? id : null);
+      return row;
     });
   }
-  return result;
-}
-
-function refreshNotes(previous, records, id, current, changes, removed) {
-  const saved = pinList(previous, id);
-  const missing = missingSources(previous, records, id);
-  const sources = missing.map(({ rows }) => rows);
-  const original = [...saved, ...sources.flat()];
-  // A disappearing record made up entirely of existing copies may have moved elsewhere.
-  const singleMove =
-    sources.length === 1 &&
-    (changes.some(({ from }) => from === missing[0].from) ||
-      sources[0].some((pin) => !saved.some((row) => samePin(pin, row))));
-  if (!sources.length || singleMove) {
-    if (sameNotes(original, current)) return original;
-    // A unique, exact deletion explains the entire change, including any shifted rows.
-    if (original.length === current.length + 1) {
-      const without = (pin) => original.filter((row) => row !== pin);
-      const matches = original.filter((pin) => sameNotes(without(pin), current));
-      if (matches.length === 1) {
-        removed.add(matches[0]);
-        return without(matches[0]);
-      }
-    }
-  }
-  if (sources.length > 1) {
-    const complete = completeMoves(saved, sources, current);
-    if (complete) return complete;
-  }
-
-  // Outside a verified transition, reuse only independent, unique targets.
-  const deleted = new Set(changes.filter((change) => !change.after).map((change) => change.before?.ref));
-  const prior = groups(original);
-  for (const [key, rows] of groups(current)) {
-    const old = prior.get(key)?.map((i) => original[i]) ?? [];
-    if (old.length === 1 && rows.length === 1) current[rows[0]] = old[0];
-    else if (rows.length <= old.length && old.every((pin) => deleted.has(pin))) {
-      rows.forEach((row, i) => {
-        current[row] = old[i];
-      });
-      for (const pin of old) removed.add(pin);
-    }
-  }
-  return current;
-}
-
-function reconcilePins(previous, records, pending) {
-  const removed = new Set();
-  for (const [id, rows] of Object.entries(records)) {
-    if (!Array.isArray(rows)) continue;
-    const notes = refreshNotes(
-      previous,
-      records,
-      id,
-      rows.filter(validPin),
-      pending.changes.get(id)?.actions ?? [],
-      removed,
-    );
-    for (const row of notes) localRows.add(row);
-    let index = 0;
-    records[id] = rows.length === notes.length ? notes : rows.map((row) => (validPin(row) ? notes[index++] : row));
-  }
   for (const [id, build] of pending.changes) {
-    if (!build.conflict && !withPins(records, id, pending, removed)) build.conflict = true;
+    if (!build.conflict && !withPins(records, id, pending)) build.conflict = true;
   }
 }
 
 function applyPin(notes, { before, after, from, source }, records) {
   if (from) {
-    if (!records[from]) return true; // A completed move is already reflected in the destination snapshot.
-    if (!sameNotes(source, pinList(records, from))) return false;
+    if (!records[from]) return source.every((pin) => localRows.get(pin));
+    const current = pinList(records, from);
+    if (source.length !== current.length || source.some((row, i) => row !== current[i])) return false;
     notes.push(...source);
   } else if (!before) notes.push(after);
   else {
@@ -207,54 +137,35 @@ function applyPin(notes, { before, after, from, source }, records) {
 function queuePin(records, id, pending, action) {
   const local = withPins(records, id, pending);
   if (action.before && !action.before.ref) {
-    const index = pinIndex(local, action.before);
-    if (index < 0) return;
-    action.before = pinTarget(local, index);
+    const rows = matchingRows(local, action.before);
+    if (rows.length !== 1) return;
+    action.before = pinTarget(local, rows[0]);
   }
+  if (action.after) localRows.set(action.after, localRows.get(action.before?.ref) ?? null);
   if (!applyPin(local, action, records)) return;
   const build = queue(pending, id);
   build.local = local;
   if (!build.conflict) build.actions.push(action);
 }
 
-function withPins(records, id, { changes, moving }, removed) {
+function withPins(records, id, { changes, moving }) {
   if (moving.has(id)) return [];
   const build = changes.get(id);
   if (build?.conflict) return build.local.slice();
   const notes = pinList(records, id);
   if (!build) return notes;
-  const missing = new Set();
+  const completed = new Set();
   for (const action of build.actions) {
     if (applyPin(notes, action, records)) continue;
     if (action.after || action.from) return null;
-    missing.add(action);
+    // Only an identified deletion can be confirmed by absence. An older
+    // writer may have stripped an ID, or edited the target in place.
+    const target = localRows.get(action.before.ref);
+    if (!target || list(records, id).some((pin) => !localRows.get(pin) || localRows.get(pin) === target)) return null;
+    completed.add(action);
   }
-  for (const { before } of missing) {
-    if (!removed?.has(before.ref) && notes.some((pin) => samePin(pin, before))) return null;
-  }
-  // A deletion already made in another window must never target a later addition.
-  if (missing.size) build.actions = build.actions.filter((action) => !missing.has(action));
+  if (completed.size) build.actions = build.actions.filter((action) => !completed.has(action));
   return notes;
-}
-
-function reconcileTicks(previous, records, pending) {
-  for (const [id, { actions: changes }] of pending.changes) {
-    for (const move of changes) {
-      if (!move.from || records[move.from] || !previous[move.from]) continue;
-      const moved = new Set(list(previous, move.from));
-      const gained = (key) => {
-        const prior = new Set(list(previous, key));
-        return list(records, key).some((item) => moved.has(item) && !prior.has(item));
-      };
-      if (!gained(id) && Object.keys(records).some((key) => fileName(key) === fileName(id) && gained(key))) continue;
-      // Another window already merged the ticks. Earlier unticks must not undo that move.
-      for (const change of changes) {
-        if (change === move) break;
-        if (!change.items) continue;
-        for (const item of moved) if (change.items.get(item) === false) change.items.delete(item);
-      }
-    }
-  }
 }
 
 function withTicks(records, id, { changes, moving }) {
@@ -264,9 +175,15 @@ function withTicks(records, id, { changes, moving }) {
     for (const item of list(records, key)) if (typeof item === 'string') result.add(item);
   };
   add(id);
-  for (const { from, items } of changes.get(id)?.actions || []) {
+  const saved = new Set(list(records, id));
+  for (const { from, source, items } of changes.get(id)?.actions || []) {
     if (from) {
-      add(from);
+      if (records[from]) add(from);
+      // If the complete set is already here, the move supersedes earlier
+      // unticks. A later untick in this window still wins.
+      else if (source.every((item) => saved.has(item))) {
+        for (const item of source) result.add(item);
+      }
       continue;
     }
     for (const [item, on] of items) {
@@ -282,8 +199,8 @@ export function localLists(warn, storage = () => localStorage) {
   const ticks = { changes: new Map(), moving: new Set() };
   const last = { [PINS]: {}, [TICKS]: {} };
   const snapshots = {};
-  let warning;
   const drafts = new Map();
+  let warning;
 
   function parse(raw) {
     if (!raw) return {};
@@ -298,8 +215,7 @@ export function localLists(warn, storage = () => localStorage) {
     const raw = storage().getItem(key);
     if (raw !== snapshots[key]) {
       const records = parse(raw);
-      if (key === PINS) reconcilePins(last[key], records, pins);
-      else if (ticks.moving.size) reconcileTicks(last[key], records, ticks);
+      if (key === PINS) reconcilePins(last[key], parse(snapshots[key]), records, pins);
       last[key] = records;
       snapshots[key] = raw;
     }
@@ -330,9 +246,27 @@ export function localLists(warn, storage = () => localStorage) {
         for (const { from } of actions) if (from) moved.push(from);
       }
       if (!saved.length) return;
-      for (const from of moved) delete records[from];
-      const raw = JSON.stringify(records);
+      // Assign IDs only to the records being saved and trust them only after setItem succeeds.
+      const output = key === PINS ? parse(snapshots[key]) : records;
+      const assigned = new Map();
+      if (key === PINS) {
+        for (const id of saved) {
+          if (!records[id]) delete output[id];
+          else
+            output[id] = records[id].map((pin) => {
+              const localId = localRows.get(pin) ?? newId();
+              assigned.set(pin, localId);
+              return { ...publicPin(pin), localId };
+            });
+        }
+      }
+      for (const from of moved) {
+        delete records[from];
+        delete output[from];
+      }
+      const raw = JSON.stringify(output);
       storage().setItem(key, raw);
+      for (const [pin, localId] of assigned) localRows.set(pin, localId);
       snapshots[key] = raw;
       last[key] = records;
       for (const id of saved) pending.changes.delete(id);
@@ -366,17 +300,18 @@ export function localLists(warn, storage = () => localStorage) {
       if (drafts.has(id)) return [];
       try {
         const records = read(PINS);
-        return pins.changes.get(id)?.conflict ? [] : withPins(records, id, pins);
+        return pins.changes.get(id)?.conflict ? [] : withPins(records, id, pins).map(publicPin);
       } catch {
         if (pins.changes.get(id)?.conflict) return [];
         const pending = new Set(pins.changes.get(id)?.actions.map(({ after }) => after));
-        return withPins(last[PINS], id, pins).filter((pin) => pending.has(pin));
+        return withPins(last[PINS], id, pins)
+          .filter((pin) => pending.has(pin))
+          .map(publicPin);
       }
     },
     changePin(id, before, after) {
       if ((before || after) && before?.text !== after?.text) {
         const next = after && { at: before?.at ?? after.at, text: after.text };
-        if (next) localRows.add(next);
         queuePin(before?.ref ? last[PINS] : latest(PINS), id, pins, { before, after: next });
       }
       save();
@@ -395,9 +330,10 @@ export function localLists(warn, storage = () => localStorage) {
         pins.moving.add(from);
         queuePin(records, to, pins, { from, source });
       }
-      if (withTicks(latest(TICKS), from, ticks).size) {
+      const items = [...withTicks(latest(TICKS), from, ticks)];
+      if (items.length) {
         ticks.moving.add(from);
-        queue(ticks, to).actions.push({ from });
+        queue(ticks, to).actions.push({ from, source: items });
       }
       save();
     },

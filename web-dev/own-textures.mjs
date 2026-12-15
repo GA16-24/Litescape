@@ -126,21 +126,36 @@ async function check(name, browserType, executablePath) {
 
     const mover = await ctx.newPage();
     const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
-    for (const changed of [false, true]) {
+    const stored = () => mover.evaluate(() => localStorage.getItem('litweb.pins'));
+    for (const scenario of ['unchanged', 'disputed', 'identified']) {
+      await openFile(p);
       await openFile(mover);
       await p.click('[data-pin-edit="0"]');
-      if (changed) await p.fill('#pin-text', 'Edited');
+      if (scenario !== 'unchanged') await p.fill('#pin-text', 'Edited');
       await mover.click('[data-move-notes]');
-      const stored = () => mover.evaluate(() => localStorage.getItem('litweb.pins'));
-      const moved = await stored();
+      if (scenario === 'unchanged') {
+        // Simulate an older tab rewriting the list without IDs. The next
+        // draft starts on an unidentified row that the mover will upgrade.
+        await mover.evaluate(() => {
+          const notes = JSON.parse(localStorage.getItem('litweb.pins'));
+          for (const rows of Object.values(notes)) for (const row of rows) delete row.localId;
+          localStorage.setItem('litweb.pins', JSON.stringify(notes));
+        });
+      }
+      const expected = JSON.parse(await stored());
+      if (scenario === 'identified') {
+        const [rows] = Object.values(expected);
+        expect(!!rows[0].localId, 'a moved note has no local ID');
+        rows[0].text = 'Edited';
+      }
       await p.click('[data-pin-save]');
-      expect((await stored()) === moved, 'saving a stale draft added or changed a note');
-      expect((await warning.count()) === Number(changed), 'unexpected warning count for a stale draft');
-      if (changed) {
+      expect((await stored()) === JSON.stringify(expected), `wrong note saved for a ${scenario} draft`);
+      expect((await warning.count()) === Number(scenario === 'disputed'), 'unexpected warning count for a draft');
+      if (scenario === 'disputed') {
         expect((await p.inputValue('#pin-text')) === 'Edited', 'the disputed draft was lost');
         await p.click('[data-pin-cancel]');
         expect(!(await warning.count()), 'cancelling the disputed draft left a warning');
-      } else expect(!(await p.isVisible('#pin-text')), 'an unchanged draft stayed open');
+      } else expect(!(await p.isVisible('#pin-text')), 'a resolved draft stayed open');
     }
     await mover.close();
     await p.goto(`${ORIGIN}/named.html`);

@@ -158,12 +158,20 @@ test('older metadata-only notes and ticks move only to the build chosen, once', 
   storage['litweb.gathered'][key] = ['wood', 'stone'];
   viewer.moveNotes(chosen.id, legacy, lists);
   viewer.moveNotes(other.id, legacy, lists);
-  assert.deepEqual(storage['litweb.pins'], { [key]: [newer, note] });
+  const moved = storage['litweb.pins'][key];
+  for (const pin of moved) assert.match(pin.localId, /^[a-f0-9]{32}$/);
+  assert.notEqual(moved[0].localId, moved[1].localId);
+  const expected = [
+    { ...newer, localId: moved[0].localId },
+    { ...note, localId: moved[1].localId },
+  ];
+  assert.deepEqual(storage['litweb.pins'], { [key]: expected });
+  assert.deepEqual(lists.pinsForTransfer(key), [newer, note]);
   assert.deepEqual(storage['litweb.gathered'], { [key]: ['wood', 'stone', 'pin:1,2,3'] });
   const next = await page();
   await next.pick(left, right);
   const [same, different] = await next.files();
-  assert.deepEqual(storage['litweb.pins'][`file:${same.id}`], [newer, note]);
+  assert.deepEqual(storage['litweb.pins'][`file:${same.id}`], expected);
   assert.equal(storage['litweb.gathered'][`file:${different.id}`], undefined);
 });
 
