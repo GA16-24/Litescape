@@ -79,67 +79,67 @@ function groups(notes) {
   return rows;
 }
 
-// A null entry means more than one build gained this note.
-function gains(previous, records) {
+// A null entry means more than one build gained this note. A repeated note
+// can identify the destination but cannot establish where a move started.
+function gains(previous, records, ids) {
   const result = new Map();
-  for (const [id, notes] of Object.entries(records)) {
-    if (!Array.isArray(notes)) continue;
+  for (const id of ids) {
     const prior = groups(list(previous, id));
-    for (const [key, rows] of groups(notes)) {
-      const index = rows[prior.get(key)?.length ?? 0];
-      if (index !== undefined) result.set(key, result.has(key) ? null : { id, index });
+    for (const [key, rows] of groups(list(records, id))) {
+      if (rows.length <= (prior.get(key)?.length ?? 0)) continue;
+      const index = rows.length === 1 ? rows[0] : undefined;
+      result.set(key, result.has(key) ? null : { id, index });
     }
   }
   return result;
 }
 
-// Another window can finish several moves and edit their results before our next read.
-// Notes unique to one source and destination identify the move even when other notes repeat.
-function includeCompletedMoves(previous, records, pending, uncertain, unassigned) {
-  if (!pending.changes.size || !Object.keys(previous).some((id) => !records[id])) return previous;
-  const gained = gains(previous, records);
-  const lost = gains(records, previous);
-  const requested = new Map();
-  for (const [id, changes] of pending.changes) {
-    for (const { from } of changes) if (from && !records[from]) requested.set(from, id);
-  }
-  // A destination can also receive records moved only by the other window.
-  // Restore their observed order before comparing duplicate occurrences.
-  const arrivals = new Map([...pending.changes.keys()].map((id) => [id, []]));
-  for (const from of new Set([...requested.keys(), ...Object.keys(previous)])) {
-    if (records[from] || !previous[from]) continue;
+function fileName(id) {
+  return /^file:(.+):[a-f0-9]{64}$/s.exec(id)?.[1];
+}
+
+// Only older file records with the same filename can move into this build.
+// Placements, selections and other files can contain identical notes.
+function includeCompletedMoves(previous, records, id, changes, uncertain, unassigned) {
+  const saved = list(previous, id);
+  const name = changes && fileName(id);
+  if (!name) return saved;
+  const sources = Object.keys(previous).filter(
+    (key) => !records[key] && /^file:(.+):\d+:-?\d+$/s.exec(key)?.[1] === name,
+  );
+  if (!sources.length) return saved;
+  const destinations = Object.keys(records).filter((key) => fileName(key) === name);
+  const gained = gains(previous, records, destinations);
+  const lost = gains(records, previous, sources);
+  const requested = new Set(changes.map((change) => change.from));
+  const moves = [];
+  for (const from of sources) {
     const moved = list(previous, from).filter(validPin);
     const targets = new Map();
     for (const pin of moved) {
       const key = pinKey(pin);
       const target = gained.get(key);
-      if (target && lost.get(key)?.id === from) targets.set(target.id, target.index);
+      const source = lost.get(key);
+      if (target && source?.id === from) targets.set(target.id, source.index === undefined ? undefined : target.index);
     }
     const confirmed = targets.size === 1 ? targets.keys().next().value : null;
-    const id = confirmed ?? requested.get(from);
-    if (id === undefined) {
-      // A vanished record could have replaced an identical note without changing its count.
-      for (const pin of moved) unassigned.add(pinKey(pin));
-    }
-    if (!arrivals.has(id)) continue;
+    if (confirmed && confirmed !== id) continue;
     const rows = moved.filter((pin) => {
       if (confirmed) return true;
       const key = pinKey(pin);
-      if (gained.get(key) === null) uncertain.add(pin);
-      return !gained.has(key) || gained.get(key)?.id === id;
+      uncertain.add(pin);
+      if (requested.has(from) && (!gained.has(key) || gained.get(key)?.id === id)) return true;
+      // The missing source may have replaced a saved copy without changing its count.
+      unassigned.add(key);
+      return false;
     });
-    if (rows.length) arrivals.get(id).push({ rows, index: targets.get(id) });
+    if (rows.length) moves.push({ rows, index: targets.get(id) });
   }
-  const combined = { ...previous };
-  for (const [id, moves] of arrivals) {
-    if (moves.every((move) => move.index !== undefined)) moves.sort((a, b) => a.index - b.index);
-    else if (moves.length > 1) {
-      // The order requested here need not be the order saved by another window.
-      for (const { rows } of moves) for (const pin of rows) uncertain.add(pin);
-    }
-    combined[id] = [...list(previous, id), ...moves.flatMap((move) => move.rows)];
+  if (moves.every((move) => move.index !== undefined)) moves.sort((a, b) => a.index - b.index);
+  else if (moves.length > 1) {
+    for (const { rows } of moves) for (const pin of rows) uncertain.add(pin);
   }
-  return combined;
+  return [...saved, ...moves.flatMap((move) => move.rows)];
 }
 
 // When copies disappeared, a survivor is identifiable if matching the remaining
@@ -171,15 +171,14 @@ function survivingRows(prior, current) {
 
 function reconcilePins(previous, records, pending) {
   const uncertain = new Set();
-  const unassigned = new Set();
-  const combined = includeCompletedMoves(previous, records, pending, uncertain, unassigned);
   const deleted = new Set();
   for (const changes of pending.changes.values()) {
     for (const { before, after } of changes) if (before && !after) deleted.add(before.ref);
   }
   for (const [id, notes] of Object.entries(records)) {
     if (!Array.isArray(notes)) continue;
-    const original = list(combined, id);
+    const unassigned = new Set();
+    const original = includeCompletedMoves(previous, records, id, pending.changes.get(id), uncertain, unassigned);
     const prior = groups(original);
     const current = groups(notes);
     let survivors;
@@ -208,9 +207,13 @@ function reconcilePins(previous, records, pending) {
   // Keep an unresolved build local for this session. Never commit or transfer a guess.
   for (const id of pending.changes.keys()) {
     if (pending.conflicts.has(id) || withPins(records, id, pending, uncertain)) continue;
-    pending.conflicts.set(id, withPins(previous, id, pending));
-    pending.changes.set(id, []);
+    keepLocal(previous, id, pending);
   }
+}
+
+function keepLocal(records, id, pending) {
+  pending.conflicts.set(id, withPins(records, id, pending));
+  pending.changes.set(id, []);
 }
 
 function withPins(records, id, { changes, moving, conflicts }, uncertain) {
@@ -369,7 +372,11 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     move(from, to) {
-      if (withPins(latest(PINS), from, pins).length) queueMove(pins, from, to);
+      const records = latest(PINS);
+      if (withPins(records, from, pins).length) {
+        queueMove(pins, from, to);
+        if (pins.conflicts.has(to)) keepLocal(records, to, pins);
+      }
       if (withTicks(latest(TICKS), from, ticks).size) queueMove(ticks, from, to);
       save();
     },

@@ -185,8 +185,111 @@ test('a repeated deletion or stale draft never retargets a surviving duplicate',
   }
 });
 
-for (const source of ['house', 'legacy']) {
-  test(`deleting every copy from ${source} survives another window deleting either duplicate`, () => {
+const towerId = `file:tower.nbt:${'a'.repeat(64)}`;
+const farmId = `file:tower.nbt:${'b'.repeat(64)}`;
+const firstId = 'file:tower.nbt:3:123';
+const secondId = 'file:tower.nbt:3:456';
+
+for (const after of [null, { ...note, text: 'Renamed' }]) {
+  const action = after ? 'rename' : 'deletion';
+
+  test(`a pending ${action} cannot target a replacement from competing legacy sources`, () => {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    const middle = { ...note, text: 'Middle' };
+    disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: [note], [secondId]: [note] }));
+    full.add(pins);
+    view.move(firstId, towerId);
+    view.move(secondId, towerId);
+    view.changePin(towerId, pinTarget(view.pins(towerId), 0), after);
+    const local = [...(after ? [after] : []), middle, note, note];
+    assert.deepEqual(view.pins(towerId), local);
+    full.clear();
+    other.move(firstId, towerId);
+    other.move(secondId, farmId);
+    other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+    assert.deepEqual(view.pinsForTransfer(towerId), []);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [middle, note], [farmId]: [note] });
+    assert.deepEqual(view.pins(towerId), local);
+    assert.deepEqual(view.pinsForTransfer(farmId), [note]);
+    assert.deepEqual(events, ['warn']);
+  });
+
+  test(`a repeated gain cannot determine move order for a pending ${action}`, () => {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    const a = { ...note, text: 'A' };
+    const b = { ...note, text: 'B' };
+    disk.set(pins, JSON.stringify({ [firstId]: [note, a], [secondId]: [note, b] }));
+    full.add(pins);
+    view.move(firstId, towerId);
+    view.changePin(towerId, pinTarget(view.pins(towerId), 0), after);
+    full.clear();
+    other.changePin(towerId, null, b);
+    other.move(firstId, towerId);
+    other.move(secondId, towerId);
+    assert.deepEqual(view.pinsForTransfer(towerId), []);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [b, note, a, note, b] });
+    assert.deepEqual(view.pins(towerId), after ? [after, a] : [a]);
+    assert.deepEqual(events, ['warn']);
+  });
+}
+
+test('an unrelated disappearing record cannot prevent a placement or file retry', () => {
+  for (const [tower, source] of [
+    ['placement:tower', 'placement:farm'],
+    ['placement:tower', firstId],
+    [towerId, 'placement:farm'],
+    [towerId, 'file:other.nbt:3:123'],
+  ]) {
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    const renamed = { ...note, text: 'Local' };
+    const added = { ...note, text: 'Added' };
+    disk.set(pins, JSON.stringify({ [tower]: [note], [source]: [note] }));
+    full.add(pins);
+    view.changePin(tower, pinTarget(view.pins(tower), 0), renamed);
+    full.clear();
+    other.changePin(source, pinTarget(other.pins(source), 0), null);
+    view.setGathered(tower, 'stone', true);
+    view.changePin(tower, null, added);
+    assert.deepEqual(view.pins(tower), [renamed, added]);
+    assert.deepEqual(view.pinsForTransfer(tower), [renamed, added]);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [tower]: [renamed, added] });
+    assert.deepEqual(events, ['warn', 'clear']);
+  }
+});
+
+test('a later move into a conflicted build survives the other window completing it', () => {
+  const { disk, full, open, events } = browser();
+  const view = open();
+  const other = open();
+  const local = { ...note, text: 'Local' };
+  const remote = { ...note, text: 'Remote' };
+  const moved = { ...note, text: 'Other' };
+  disk.set(pins, JSON.stringify({ [towerId]: [note], [firstId]: [moved] }));
+  full.add(pins);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), local);
+  full.clear();
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), remote);
+  assert.deepEqual(view.pins(towerId), [local]);
+  view.move(firstId, towerId);
+  assert.deepEqual(view.pins(towerId), [local, moved]);
+  other.move(firstId, towerId);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(view.pins(towerId), [local, moved]);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [remote, moved] });
+  assert.deepEqual(events, ['warn']);
+});
+
+for (const source of [towerId, firstId]) {
+  test(`deleting every copy from ${source === firstId ? 'legacy' : 'house'} survives another window deleting either duplicate`, () => {
     const middle = { ...note, text: 'Middle' };
     for (const first of [0, 2]) {
       for (const concurrent of [0, 2]) {
@@ -195,16 +298,16 @@ for (const source of ['house', 'legacy']) {
         const other = open();
         disk.set(pins, JSON.stringify({ [source]: [note, middle, note] }));
         full.add(pins);
-        if (source === 'legacy') view.move(source, 'house');
-        view.changePin('house', pinTarget(view.pins('house'), first), null);
-        view.changePin('house', pinTarget(view.pins('house'), first === 0 ? 1 : 0), null);
-        assert.deepEqual(view.pins('house'), [middle]);
+        if (source === firstId) view.move(source, towerId);
+        view.changePin(towerId, pinTarget(view.pins(towerId), first), null);
+        view.changePin(towerId, pinTarget(view.pins(towerId), first === 0 ? 1 : 0), null);
+        assert.deepEqual(view.pins(towerId), [middle]);
         full.clear();
-        if (source === 'legacy') other.move(source, 'house');
-        other.changePin('house', pinTarget(other.pins('house'), concurrent), null);
-        assert.deepEqual(view.pinsForTransfer('house'), [middle]);
-        view.setGathered('house', 'stone', true);
-        assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle] });
+        if (source === firstId) other.move(source, towerId);
+        other.changePin(towerId, pinTarget(other.pins(towerId), concurrent), null);
+        assert.deepEqual(view.pinsForTransfer(towerId), [middle]);
+        view.setGathered(towerId, 'stone', true);
+        assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [middle] });
         assert.deepEqual(events, ['warn', 'clear']);
       }
     }
@@ -214,29 +317,29 @@ for (const source of ['house', 'legacy']) {
 test('deletions from two older records survive both moves completing in another window', () => {
   const middle = { ...note, text: 'Middle' };
   for (const order of [
-    ['first', 'second'],
-    ['second', 'first'],
+    [firstId, secondId],
+    [secondId, firstId],
   ]) {
     for (const remove of [null, 'first', 'last']) {
       const { disk, full, open, events } = browser();
       const view = open();
       const other = open();
-      disk.set(pins, JSON.stringify({ first: [note, middle], second: [note] }));
+      disk.set(pins, JSON.stringify({ [firstId]: [note, middle], [secondId]: [note] }));
       full.add(pins);
-      view.move('first', 'house');
-      view.move('second', 'house');
-      view.changePin('house', pinTarget(view.pins('house'), 2), null);
-      view.changePin('house', pinTarget(view.pins('house'), 0), null);
+      view.move(firstId, towerId);
+      view.move(secondId, towerId);
+      view.changePin(towerId, pinTarget(view.pins(towerId), 2), null);
+      view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
       full.clear();
-      for (const from of order) other.move(from, 'house');
+      for (const from of order) other.move(from, towerId);
       if (remove) {
-        const notes = other.pins('house');
+        const notes = other.pins(towerId);
         const row = remove === 'first' ? 0 : notes.findLastIndex((pin) => pin.text === note.text);
-        other.changePin('house', pinTarget(notes, row), null);
+        other.changePin(towerId, pinTarget(notes, row), null);
       }
-      assert.deepEqual(view.pinsForTransfer('house'), [middle]);
-      view.setGathered('house', 'stone', true);
-      assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle] });
+      assert.deepEqual(view.pinsForTransfer(towerId), [middle]);
+      view.setGathered(towerId, 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [middle] });
       assert.deepEqual(events, ['warn', 'clear']);
     }
   }
@@ -247,16 +350,16 @@ test('deleting just one moved copy in both windows leaves the other copy alone',
   const view = open();
   const other = open();
   const middle = { ...note, text: 'Middle' };
-  disk.set(pins, JSON.stringify({ legacy: [note, middle, note] }));
+  disk.set(pins, JSON.stringify({ [firstId]: [note, middle, note] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  view.move(firstId, towerId);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
   full.clear();
-  other.move('legacy', 'house');
-  other.changePin('house', pinTarget(other.pins('house'), 0), null);
-  assert.deepEqual(view.pinsForTransfer('house'), [middle, note]);
-  view.setGathered('house', 'stone', true);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle, note] });
+  other.move(firstId, towerId);
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.deepEqual(view.pinsForTransfer(towerId), [middle, note]);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [middle, note] });
 });
 
 test('duplicates split across a move stay on their own side of a distinct note', () => {
@@ -273,17 +376,17 @@ test('duplicates split across a move stay on their own side of a distinct note',
         const { disk, full, open, events } = browser();
         const view = open();
         const other = open();
-        disk.set(pins, JSON.stringify({ house: [note, middle], legacy }));
+        disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: legacy }));
         full.add(pins);
-        view.move('legacy', 'house');
-        view.changePin('house', pinTarget(view.pins('house'), local), null);
+        view.move(firstId, towerId);
+        view.changePin(towerId, pinTarget(view.pins(towerId), local), null);
         full.clear();
-        other.move('legacy', 'house');
-        other.changePin('house', pinTarget(other.pins('house'), remote), null);
+        other.move(firstId, towerId);
+        other.changePin(towerId, pinTarget(other.pins(towerId), remote), null);
         const expected = combined.filter((_, i) => i !== local && i !== remote);
-        assert.deepEqual(view.pinsForTransfer('house'), expected);
-        view.setGathered('house', 'stone', true);
-        assert.deepEqual(JSON.parse(disk.get(pins)), { house: expected });
+        assert.deepEqual(view.pinsForTransfer(towerId), expected);
+        view.setGathered(towerId, 'stone', true);
+        assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: expected });
         assert.deepEqual(events, ['warn', 'clear']);
       }
     }
@@ -297,17 +400,17 @@ test('editing one copy and deleting the other keeps the edited note in place acr
   const middle = { ...note, text: 'Middle' };
   const last = { ...note, text: 'Last' };
   const edited = { ...note, text: 'Edited' };
-  disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note, last] }));
+  disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: [note, last] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  view.changePin('house', pinTarget(view.pins('house'), 2), edited);
-  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  view.move(firstId, towerId);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 2), edited);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
   full.clear();
-  other.move('legacy', 'house');
-  other.changePin('house', pinTarget(other.pins('house'), 0), null);
-  assert.deepEqual(view.pinsForTransfer('house'), [middle, edited, last]);
-  view.setGathered('house', 'stone', true);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [middle, edited, last] });
+  other.move(firstId, towerId);
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.deepEqual(view.pinsForTransfer(towerId), [middle, edited, last]);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [middle, edited, last] });
 });
 
 test('an ambiguous deletion across two adjacent copies never consumes the survivor', () => {
@@ -315,17 +418,17 @@ test('an ambiguous deletion across two adjacent copies never consumes the surviv
   const view = open();
   const other = open();
   const last = { ...note, text: 'Last' };
-  disk.set(pins, JSON.stringify({ house: [note], legacy: [note, last] }));
+  disk.set(pins, JSON.stringify({ [towerId]: [note], [firstId]: [note, last] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  view.changePin('house', pinTarget(view.pins('house'), 0), null);
+  view.move(firstId, towerId);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
   full.clear();
-  other.move('legacy', 'house');
-  other.changePin('house', pinTarget(other.pins('house'), 0), null);
-  assert.deepEqual(view.pins('house'), [note, last]);
-  assert.deepEqual(view.pinsForTransfer('house'), []);
-  view.setGathered('house', 'stone', true);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, last] });
+  other.move(firstId, towerId);
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.deepEqual(view.pins(towerId), [note, last]);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [note, last] });
   assert.deepEqual(events, ['warn']);
 });
 
@@ -419,22 +522,22 @@ for (const action of ['added', 'moved']) {
     const other = open();
     const neighbor = { ...note, text: 'Other' };
     const edited = { ...note, text: 'Edited' };
-    const display = () => shiftPins(view.pins('house'), [3, 4, 5]);
+    const display = () => shiftPins(view.pins(towerId), [3, 4, 5]);
     full.add(pins);
     if (action === 'moved') {
-      disk.set(pins, JSON.stringify({ legacy: [note] }));
-      view.move('legacy', 'house');
-    } else view.changePin('house', null, { ...note });
+      disk.set(pins, JSON.stringify({ [firstId]: [note] }));
+      view.move(firstId, towerId);
+    } else view.changePin(towerId, null, { ...note });
     const draft = pinTarget(display(), 0);
     full.clear();
-    other.changePin('house', null, { ...note });
-    other.changePin('house', null, neighbor);
+    other.changePin(towerId, null, { ...note });
+    other.changePin(towerId, null, neighbor);
     assert.equal(pinIndex(display(), draft), 2);
-    view.setGathered('house', 'stone', true);
+    view.setGathered(towerId, 'stone', true);
     const index = pinIndex(display(), draft);
     assert.equal(index, 2);
-    view.changePin('house', pinTarget(view.pins('house'), index), edited);
-    assert.deepEqual(other.pins('house'), [note, neighbor, edited]);
+    view.changePin(towerId, pinTarget(view.pins(towerId), index), edited);
+    assert.deepEqual(other.pins(towerId), [note, neighbor, edited]);
     assert.equal(pinIndex(display(), draft), -1);
   });
 }
@@ -447,18 +550,18 @@ test('a second move into the same build keeps edits with their original record i
       const { disk, full, open, events } = browser();
       const view = open();
       const other = open();
-      disk.set(pins, JSON.stringify({ first, second }));
+      disk.set(pins, JSON.stringify({ [firstId]: first, [secondId]: second }));
       full.add(pins);
-      view.move('first', 'tower');
-      view.changePin('tower', pinTarget(view.pins('tower'), 0), after);
+      view.move(firstId, towerId);
+      view.changePin(towerId, pinTarget(view.pins(towerId), 0), after);
       full.clear();
-      other.move(reverse ? 'second' : 'first', 'tower');
-      other.move(reverse ? 'first' : 'second', 'tower');
+      other.move(reverse ? secondId : firstId, towerId);
+      other.move(reverse ? firstId : secondId, towerId);
       const updated = after ? [after, first[1]] : [first[1]];
       const tower = reverse ? [...second, ...updated] : [...updated, ...second];
-      assert.deepEqual(view.pinsForTransfer('tower'), tower);
-      view.setGathered('tower', 'stone', true);
-      assert.deepEqual(JSON.parse(disk.get(pins)), { tower });
+      assert.deepEqual(view.pinsForTransfer(towerId), tower);
+      view.setGathered(towerId, 'stone', true);
+      assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: tower });
       assert.deepEqual(events, ['warn', 'clear']);
     }
   }
@@ -474,29 +577,29 @@ test('unresolved edits across competing moves stay local without blocking ticks 
         const { disk, full, open, events, storage } = browser();
         const view = open();
         const other = open();
-        disk.set(pins, JSON.stringify({ first, second }));
+        disk.set(pins, JSON.stringify({ [firstId]: first, [secondId]: second }));
         full.add(pins);
-        view.move('first', 'tower');
-        if (moveBoth) view.move('second', 'tower');
-        view.changePin('tower', pinTarget(view.pins('tower'), 1), after);
+        view.move(firstId, towerId);
+        if (moveBoth) view.move(secondId, towerId);
+        view.changePin(towerId, pinTarget(view.pins(towerId), 1), after);
         const local = first.toSpliced(1, 1, ...(after ? [after] : []));
         if (moveBoth) local.push(...second);
-        assert.deepEqual(view.pins('tower'), local);
+        assert.deepEqual(view.pins(towerId), local);
         full.clear();
-        other.move(reverse ? 'second' : 'first', 'tower');
-        other.move(reverse ? 'first' : 'second', 'tower');
+        other.move(reverse ? secondId : firstId, towerId);
+        other.move(reverse ? firstId : secondId, towerId);
         const tower = reverse ? [...second, ...first] : [...first, ...second];
-        assert.deepEqual(view.pinsForTransfer('tower'), []);
-        view.setGathered('tower', 'stone', true);
-        assert.deepEqual(JSON.parse(disk.get(pins)), { tower });
-        assert.deepEqual(other.gathered('tower'), new Set(['stone']));
-        view.changePin('tower', null, added);
-        view.changePin('farm', null, added);
-        assert.deepEqual(JSON.parse(disk.get(pins)), { tower, farm: [added] });
-        assert.deepEqual(view.pins('tower'), [...local, added]);
-        assert.deepEqual(view.pinsForTransfer('farm'), [added]);
+        assert.deepEqual(view.pinsForTransfer(towerId), []);
+        view.setGathered(towerId, 'stone', true);
+        assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: tower });
+        assert.deepEqual(other.gathered(towerId), new Set(['stone']));
+        view.changePin(towerId, null, added);
+        view.changePin(farmId, null, added);
+        assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: tower, [farmId]: [added] });
+        assert.deepEqual(view.pins(towerId), [...local, added]);
+        assert.deepEqual(view.pinsForTransfer(farmId), [added]);
         storage.blocked = true;
-        assert.deepEqual(view.pinsForTransfer('tower'), []);
+        assert.deepEqual(view.pinsForTransfer(towerId), []);
         assert.deepEqual(events, ['warn']);
       }
     }
@@ -509,17 +612,17 @@ test('a pending rename of a singleton stays local when a second record contains 
   const other = open();
   const second = [note, { ...note, text: 'Unique B' }];
   const edited = { ...note, text: 'Edited A' };
-  disk.set(pins, JSON.stringify({ first: [note], second }));
+  disk.set(pins, JSON.stringify({ [firstId]: [note], [secondId]: second }));
   full.add(pins);
-  view.move('first', 'tower');
-  view.changePin('tower', pinTarget(view.pins('tower'), 0), edited);
+  view.move(firstId, towerId);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), edited);
   full.clear();
-  other.move('second', 'tower');
-  other.move('first', 'tower');
-  view.setGathered('tower', 'stone', true);
-  assert.deepEqual(view.pins('tower'), [edited]);
-  assert.deepEqual(view.pinsForTransfer('tower'), []);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { tower: [...second, note] });
+  other.move(secondId, towerId);
+  other.move(firstId, towerId);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(view.pins(towerId), [edited]);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [...second, note] });
   assert.deepEqual(events, ['warn']);
 });
 
@@ -530,17 +633,17 @@ test('a deletion cannot consume the replacement from a move made only in the oth
     const { disk, full, open, events } = browser();
     const view = open();
     const other = open();
-    disk.set(pins, JSON.stringify({ tower: [note, saved], legacy }));
+    disk.set(pins, JSON.stringify({ [towerId]: [note, saved], [firstId]: legacy }));
     full.add(pins);
-    view.changePin('tower', pinTarget(view.pins('tower'), 0), null);
+    view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
     full.clear();
-    other.move('legacy', 'tower');
-    other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
+    other.move(firstId, towerId);
+    other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
     const tower = [saved, ...legacy];
-    assert.deepEqual(view.pinsForTransfer('tower'), identifiable ? tower : []);
-    view.setGathered('tower', 'stone', true);
-    assert.deepEqual(view.pins('tower'), identifiable ? tower : [saved]);
-    assert.deepEqual(JSON.parse(disk.get(pins)), { tower });
+    assert.deepEqual(view.pinsForTransfer(towerId), identifiable ? tower : []);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(view.pins(towerId), identifiable ? tower : [saved]);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: tower });
     assert.deepEqual(events, identifiable ? ['warn', 'clear'] : ['warn']);
   }
 });
@@ -554,19 +657,22 @@ test('a matching note in another build cannot undo edits to a uniquely moved not
       const { disk, full, events, open } = browser();
       const view = open();
       const other = open();
-      disk.set(pins, JSON.stringify({ first: [start, unique], second: farm }));
+      disk.set(pins, JSON.stringify({ [firstId]: [start, unique], [secondId]: farm }));
       full.add(pins);
-      view.move('first', 'tower');
-      view.changePin('tower', pinTarget(view.pins('tower'), 1), after);
+      view.move(firstId, towerId);
+      view.changePin(towerId, pinTarget(view.pins(towerId), 1), after);
       full.clear();
-      other.move('first', 'tower');
-      other.move('second', 'farm');
-      if (removeStart) other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
+      other.move(firstId, towerId);
+      other.move(secondId, farmId);
+      if (removeStart) other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
       const tower = removeStart ? [] : [start];
       if (after) tower.push(after);
-      assert.deepEqual(view.pinsForTransfer('tower'), tower);
-      view.setGathered('tower', 'stone', true);
-      assert.deepEqual(JSON.parse(disk.get(pins)), tower.length ? { tower, farm } : { farm });
+      assert.deepEqual(view.pinsForTransfer(towerId), tower);
+      view.setGathered(towerId, 'stone', true);
+      assert.deepEqual(
+        JSON.parse(disk.get(pins)),
+        tower.length ? { [towerId]: tower, [farmId]: farm } : { [farmId]: farm },
+      );
       assert.deepEqual(events, ['warn', 'clear']);
     }
   }
@@ -579,17 +685,17 @@ test('a second move with the same text cannot retarget a deletion to the survivi
   const saved = { ...note, text: 'Saved' };
   const first = [note, { ...note, text: 'Unique A' }];
   const second = [note, { ...note, text: 'Unique B' }];
-  disk.set(pins, JSON.stringify({ tower: [note, saved], first, second }));
+  disk.set(pins, JSON.stringify({ [towerId]: [note, saved], [firstId]: first, [secondId]: second }));
   full.add(pins);
-  view.move('first', 'tower');
-  view.changePin('tower', pinTarget(view.pins('tower'), 0), null);
+  view.move(firstId, towerId);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
   full.clear();
-  other.move('first', 'tower');
-  other.move('second', 'farm');
-  other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
-  assert.deepEqual(view.pinsForTransfer('tower'), [saved, ...first]);
-  view.setGathered('tower', 'stone', true);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { tower: [saved, ...first], farm: second });
+  other.move(firstId, towerId);
+  other.move(secondId, farmId);
+  other.changePin(towerId, pinTarget(other.pins(towerId), 0), null);
+  assert.deepEqual(view.pinsForTransfer(towerId), [saved, ...first]);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [saved, ...first], [farmId]: second });
 });
 
 test('a deletion from a pending move cannot consume a duplicate when another window moves the source elsewhere', () => {
@@ -597,19 +703,19 @@ test('a deletion from a pending move cannot consume a duplicate when another win
   const view = open();
   const other = open();
   const neighbor = { ...note, text: 'Other' };
-  disk.set(pins, JSON.stringify({ legacy: [note] }));
+  disk.set(pins, JSON.stringify({ [firstId]: [note] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  const moved = pinTarget(view.pins('house'), 0);
-  view.changePin('house', moved, null);
+  view.move(firstId, towerId);
+  const moved = pinTarget(view.pins(towerId), 0);
+  view.changePin(towerId, moved, null);
   full.clear();
-  other.changePin('house', null, { ...note });
-  other.changePin('house', null, neighbor);
-  other.move('legacy', 'farm');
-  assert.deepEqual(view.pinsForTransfer('house'), []);
-  view.setGathered('house', 'stone', true);
-  assert.equal(pinIndex(view.pins('house'), moved), -1);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, neighbor], farm: [note] });
+  other.changePin(towerId, null, { ...note });
+  other.changePin(towerId, null, neighbor);
+  other.move(firstId, farmId);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  view.setGathered(towerId, 'stone', true);
+  assert.equal(pinIndex(view.pins(towerId), moved), -1);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [note, neighbor], [farmId]: [note] });
   assert.deepEqual(events, ['warn']);
 });
 
@@ -618,20 +724,20 @@ test('deleting a moved duplicate during blocked reads survives the same move in 
   const view = open();
   const other = open();
   const middle = { ...note, text: 'Middle' };
-  disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note] }));
+  disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: [note] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  const moved = pinTarget(view.pins('house'), 2);
+  view.move(firstId, towerId);
+  const moved = pinTarget(view.pins(towerId), 2);
   full.clear();
-  other.move('legacy', 'house');
+  other.move(firstId, towerId);
   storage.blocked = true;
-  view.changePin('house', moved, null);
-  assert.deepEqual(view.pins('house'), [note, middle]);
-  assert.deepEqual(view.pinsForTransfer('house'), []);
+  view.changePin(towerId, moved, null);
+  assert.deepEqual(view.pins(towerId), [note, middle]);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
   storage.blocked = false;
-  assert.deepEqual(view.pinsForTransfer('house'), [note, middle]);
-  view.setGathered('house', 'stone', true);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [note, middle] });
+  assert.deepEqual(view.pinsForTransfer(towerId), [note, middle]);
+  view.setGathered(towerId, 'stone', true);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [note, middle] });
   assert.deepEqual(events, ['warn', 'clear']);
 });
 
@@ -640,16 +746,16 @@ test('deleting both copies in either order stays deleted when the legacy note mo
     const { disk, full, open } = browser();
     const view = open();
     const other = open();
-    disk.set(pins, JSON.stringify({ house: [note], legacy: [note] }));
+    disk.set(pins, JSON.stringify({ [towerId]: [note], [firstId]: [note] }));
     full.add(pins);
-    view.move('legacy', 'house');
-    view.changePin('house', pinTarget(view.pins('house'), first), null);
-    view.changePin('house', pinTarget(view.pins('house'), 0), null);
+    view.move(firstId, towerId);
+    view.changePin(towerId, pinTarget(view.pins(towerId), first), null);
+    view.changePin(towerId, pinTarget(view.pins(towerId), 0), null);
     full.clear();
-    other.move('legacy', 'farm');
-    assert.deepEqual(view.pinsForTransfer('house'), []);
-    view.setGathered('house', 'stone', true);
-    assert.deepEqual(JSON.parse(disk.get(pins)), { farm: [note] });
+    other.move(firstId, farmId);
+    assert.deepEqual(view.pinsForTransfer(towerId), []);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [farmId]: [note] });
   }
 });
 
@@ -659,17 +765,17 @@ test('a saved duplicate stays editable when another window takes the pending mov
     const view = open();
     const other = open();
     const middle = { ...note, text: 'Middle' };
-    disk.set(pins, JSON.stringify({ house: [note, middle], legacy: [note] }));
+    disk.set(pins, JSON.stringify({ [towerId]: [note, middle], [firstId]: [note] }));
     full.add(pins);
-    view.move('legacy', 'house');
-    const saved = pinTarget(view.pins('house'), 0);
-    view.changePin('house', saved, after);
+    view.move(firstId, towerId);
+    const saved = pinTarget(view.pins(towerId), 0);
+    view.changePin(towerId, saved, after);
     full.clear();
-    other.move('legacy', 'farm');
+    other.move(firstId, farmId);
     const house = after ? [after, middle] : [middle];
-    assert.deepEqual(view.pinsForTransfer('house'), house);
-    view.setGathered('house', 'stone', true);
-    assert.deepEqual(JSON.parse(disk.get(pins)), { house, farm: [note] });
+    assert.deepEqual(view.pinsForTransfer(towerId), house);
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: house, [farmId]: [note] });
   }
 });
 
@@ -692,43 +798,43 @@ test('moving older notes and ticks respects edits before and after the move, eve
     const { disk, full, open } = browser();
     const view = open();
     const local = { ...note, text: 'Before move' };
-    disk.set(pins, JSON.stringify({ legacy: [note] }));
-    disk.set(ticks, JSON.stringify({ legacy: ['oak', 'glass'] }));
+    disk.set(pins, JSON.stringify({ [firstId]: [note] }));
+    disk.set(ticks, JSON.stringify({ [firstId]: ['oak', 'glass'] }));
     if (blocked) {
       full.add(pins);
       full.add(ticks);
     }
-    view.setGathered('house', 'oak', true);
-    view.setGathered('house', 'oak', false);
-    view.changePin('house', null, local);
-    view.move('legacy', 'house');
-    assert.deepEqual(view.pins('house'), [local, note]);
-    assert.deepEqual([...view.gathered('house')], ['oak', 'glass']);
-    view.setGathered('house', 'glass', false);
+    view.setGathered(towerId, 'oak', true);
+    view.setGathered(towerId, 'oak', false);
+    view.changePin(towerId, null, local);
+    view.move(firstId, towerId);
+    assert.deepEqual(view.pins(towerId), [local, note]);
+    assert.deepEqual([...view.gathered(towerId)], ['oak', 'glass']);
+    view.setGathered(towerId, 'glass', false);
     full.clear();
-    view.setGathered('house', 'stone', true);
-    assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['oak', 'stone'] });
-    assert.deepEqual(JSON.parse(disk.get(pins)), { house: [local, note] });
+    view.setGathered(towerId, 'stone', true);
+    assert.deepEqual(JSON.parse(disk.get(ticks)), { [towerId]: ['oak', 'stone'] });
+    assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [local, note] });
   }
 });
 
 test('ticks keep their edit order when another window completes a pending move', () => {
-  for (const destination of ['house', 'farm']) {
+  for (const destination of [towerId, farmId]) {
     const { disk, full, open, events } = browser();
     const view = open();
     const other = open();
-    disk.set(ticks, JSON.stringify({ house: ['oak'], legacy: ['oak', 'ash'] }));
+    disk.set(ticks, JSON.stringify({ [towerId]: ['oak'], [firstId]: ['oak', 'ash'] }));
     full.add(ticks);
-    view.setGathered('house', 'oak', false);
-    view.move('legacy', 'house');
-    assert.deepEqual(view.gathered('house'), new Set(['oak', 'ash']));
+    view.setGathered(towerId, 'oak', false);
+    view.move(firstId, towerId);
+    assert.deepEqual(view.gathered(towerId), new Set(['oak', 'ash']));
     full.clear();
-    other.move('legacy', destination);
-    const expected = destination === 'house' ? ['oak', 'ash'] : [];
-    assert.deepEqual(view.gathered('house'), new Set(expected));
-    view.setGathered('house', 'ash', false);
-    assert.deepEqual([...other.gathered('house')], expected.slice(0, 1));
-    if (destination === 'farm') assert.deepEqual([...other.gathered('farm')], ['oak', 'ash']);
+    other.move(firstId, destination);
+    const expected = destination === towerId ? ['oak', 'ash'] : [];
+    assert.deepEqual(view.gathered(towerId), new Set(expected));
+    view.setGathered(towerId, 'ash', false);
+    assert.deepEqual([...other.gathered(towerId)], expected.slice(0, 1));
+    if (destination === farmId) assert.deepEqual([...other.gathered(farmId)], ['oak', 'ash']);
     assert.deepEqual(events, ['warn', 'clear']);
   }
 });
@@ -739,23 +845,23 @@ test('moving older records retries only failed writes and preserves later edits 
   const other = open();
   const neighbor = { ...note, text: 'Other' };
   const edited = { ...note, text: 'Edited' };
-  disk.set(pins, JSON.stringify({ legacy: [note] }));
-  disk.set(ticks, JSON.stringify({ legacy: ['wood'], house: ['stone'] }));
+  disk.set(pins, JSON.stringify({ [firstId]: [note] }));
+  disk.set(ticks, JSON.stringify({ [firstId]: ['wood'], [towerId]: ['stone'] }));
   full.add(pins);
-  view.move('legacy', 'house');
-  assert.deepEqual(view.pins('legacy'), []);
-  assert.deepEqual(view.pins('house'), [note]);
-  assert.deepEqual(other.pins('legacy'), [note]);
-  assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['stone', 'wood'] });
+  view.move(firstId, towerId);
+  assert.deepEqual(view.pins(firstId), []);
+  assert.deepEqual(view.pins(towerId), [note]);
+  assert.deepEqual(other.pins(firstId), [note]);
+  assert.deepEqual(JSON.parse(disk.get(ticks)), { [towerId]: ['stone', 'wood'] });
   storage.blocked = true;
-  assert.deepEqual(view.pinsForTransfer('house'), []);
-  view.changePin('house', pinTarget(view.pins('house'), 0), edited);
+  assert.deepEqual(view.pinsForTransfer(towerId), []);
+  view.changePin(towerId, pinTarget(view.pins(towerId), 0), edited);
   storage.blocked = false;
   full.clear();
-  other.changePin('house', null, neighbor);
-  view.setGathered('house', 'wood', false);
-  assert.deepEqual(JSON.parse(disk.get(pins)), { house: [neighbor, edited] });
-  assert.deepEqual(JSON.parse(disk.get(ticks)), { house: ['stone'] });
+  other.changePin(towerId, null, neighbor);
+  view.setGathered(towerId, 'wood', false);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { [towerId]: [neighbor, edited] });
+  assert.deepEqual(JSON.parse(disk.get(ticks)), { [towerId]: ['stone'] });
   assert.deepEqual(events, ['warn', 'clear']);
 });
 
