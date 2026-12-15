@@ -2,7 +2,7 @@ import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './asse
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
 import { updateNear } from './clipping.js';
-import { progressText, serverStatus } from './connection.js';
+import { apiJson, ConnectionError, clearProgress, progressText, retryView, serverStatus } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
@@ -156,6 +156,7 @@ const S = {
   status: null,
   counts: null,
   statusAt: 0,
+  statusRequest: 0,
   statusSig: '',
   shortfalls: null,
   vis: null,
@@ -567,8 +568,6 @@ const monogram = (name, key) =>
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-class ConnectionError extends Error {}
-
 async function api(path, opts) {
   if (EXPORT) {
     // The page's one view and its state; everything else needs Litescape in Minecraft.
@@ -577,13 +576,7 @@ async function api(path, opts) {
     return structuredClone(body); // open() adds its own fields to the view
   }
   if (FILES) return FILES.api(path);
-  const r = await fetch(path, opts).catch((err) => {
-    if (S.api?.app || err.name === 'AbortError') throw err;
-    throw new ConnectionError(t("Can't reach Minecraft"), { cause: err });
-  });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error ? t(body.error) : `${r.status} ${r.statusText}`);
-  return body;
+  return apiJson(fetch(path, opts), t, S.api?.app);
 }
 
 const worker = newWorker('mesher.js');
@@ -902,19 +895,9 @@ async function open(desc, { force = false, replace = false } = {}) {
     S.farmAfkBlocked = null;
     S.farmRefused = '';
     S.farmHot = null;
-    S.status = null;
-    S.placed = null;
-    S.contents = null;
-    S.counts = null;
-    S.statusErr = null;
-    S.statusAt = 0;
-    S.statusSig = '';
-    S.shortfalls = null;
-    S.swapOld = false;
+    clearProgress(S);
     S.iso = -1;
-    S.filter = 'all';
     S.layerMode = 'all';
-    S.walk = null;
     S.data = null;
     meshSeq++; // what the worker is still drawing is the previous view's
     S.vis = null; // never show the previous view's blocks under the new name
@@ -931,12 +914,9 @@ async function open(desc, { force = false, replace = false } = {}) {
   S.loadingKey = token;
   const big = S.data && !changedView;
   if (S.connected === false) {
-    S.loadingKey = null;
-    if (S.data) {
-      S.sig = null; // retry the requested reload on the next successful state poll
-      return;
-    }
-    return readOnly ? showUnpaired() : showOffline();
+    retryView(S);
+    if (!S.data) return readOnly ? showUnpaired() : showOffline();
+    return;
   }
   showOverlay(loadingHtml(desc), big);
   try {
@@ -952,9 +932,9 @@ async function open(desc, { force = false, replace = false } = {}) {
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
-    if (S.data && err instanceof ConnectionError) {
-      S.sig = null;
-      return hideOverlayIfLoaded();
+    if (retryView(S, err)) {
+      if (S.data) return hideOverlayIfLoaded();
+      return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
     }
     showError(desc, err.message, err);
   }
@@ -1786,12 +1766,11 @@ function swapItems(q) {
 }
 
 let statusTimer = 0;
-let statusRequest = 0;
 // A rebuild mid-press swallows the click; polls skip it and the next one catches up.
 const pressing = () => !!$('inspector').querySelector(':active');
 async function pollStatus(now) {
   clearTimeout(statusTimer);
-  const request = ++statusRequest;
+  const request = ++S.statusRequest;
   const d = S.desc;
   const data = S.data;
   if (!S.connected || !d || d.type === 'selection' || !S.data || !isLive()) return;
@@ -1809,7 +1788,7 @@ async function pollStatus(now) {
     const r = await api(
       `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}${swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : ''}`,
     );
-    if (request !== statusRequest || S.data !== data) return;
+    if (request !== S.statusRequest || S.data !== data) return;
     if (!Array.isArray(r.counts)) throw new ConnectionError('Invalid build progress');
     S.swapOld = r.swapped === false;
     {
@@ -1844,7 +1823,7 @@ async function pollStatus(now) {
       renderTop();
     }
   } catch (err) {
-    if (request !== statusRequest || S.data !== data) return;
+    if (request !== S.statusRequest || S.data !== data) return;
     if (err.message !== 'rate-limited') {
       S.statusErr = err instanceof ConnectionError ? t('Retrying…') : checkError(err);
       renderTop();
@@ -2050,7 +2029,7 @@ async function pollState() {
     noticeShares();
   } catch {
     if (S.connected) {
-      statusRequest++; // a late progress reply belongs to the previous connection
+      S.statusRequest++; // a late progress reply belongs to the previous connection
       if (S.data && isLive()) S.statusErr = t('Retrying…');
     }
     S.connected = false;
@@ -2074,6 +2053,14 @@ function onState() {
   const started = S.liveKey === undefined;
   // Joining a server switches the page to it, unless it's the one already on screen or this is the first poll.
   if (live && S.liveKey !== undefined && live !== S.liveKey && live !== S.viewing) resetView(null);
+  if (S.desc?.type === 'shared' && S.liveKey === S.viewing && !isLive()) {
+    clearProgress(S);
+    if (S.data && exists(S.desc)) {
+      countMaterials();
+      remesh();
+      renderInspector();
+    }
+  }
   S.liveKey = live;
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
@@ -2769,11 +2756,7 @@ function resetView(key) {
   S.desc = null;
   S.data = null;
   S.loadingKey = null;
-  S.status = null;
-  S.shortfalls = null;
-  S.placed = null;
-  S.contents = null;
-  S.counts = null;
+  clearProgress(S);
   S.access = null;
   clearScene();
   history.replaceState(null, '', pageUrl());
@@ -2929,7 +2912,7 @@ function renderTop() {
     }
     const asked = d.type === 'shared' && isLive() && findShared(d.id);
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
-    if (S.counts && S.connected && !S.statusErr)
+    if (S.counts && S.connected && isLive() && !S.statusErr)
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;

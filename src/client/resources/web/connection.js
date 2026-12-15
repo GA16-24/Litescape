@@ -1,3 +1,43 @@
+export class ConnectionError extends Error {}
+
+// A download can break after fetch has returned the headers. Keep the server's own errors distinct.
+export async function apiJson(response, t, app) {
+  let r;
+  try {
+    r = await response;
+    if (r.ok) return await r.json();
+  } catch (err) {
+    if (app || err.name === 'AbortError') throw err;
+    throw new ConnectionError(t("Can't reach Minecraft"), { cause: err });
+  }
+  const body = await r.json().catch(() => null);
+  throw new Error(body?.error ? t(body.error) : `${r.status} ${r.statusText}`);
+}
+
+// The next state poll opens an unloaded view or reloads a cached one whose signature no longer matches.
+export function retryView(state, err) {
+  if (err && !(err instanceof ConnectionError)) return false;
+  state.loadingKey = null;
+  state.sig = null;
+  return true;
+}
+
+export function clearProgress(state) {
+  state.statusRequest++; // ignore a reply from the live share even if the saved copy has the same id
+  state.status = null;
+  state.placed = null;
+  state.contents = null;
+  state.contentsOff = null;
+  state.counts = null;
+  state.statusErr = null;
+  state.statusAt = 0;
+  state.statusSig = '';
+  state.shortfalls = null;
+  state.swapOld = false;
+  state.filter = 'all';
+  state.walk = null;
+}
+
 // The last world stays on screen when the viewer loses contact with Minecraft.
 export function serverStatus({ connected, stateAt }, t, lang, address) {
   if (connected) return address ? `${t('Connected')} · ${address}` : t('Connected');
