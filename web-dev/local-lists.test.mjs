@@ -503,6 +503,48 @@ test('unresolved edits across competing moves stay local without blocking ticks 
   }
 });
 
+test('a pending rename of a singleton stays local when a second record contains the same note', () => {
+  const { disk, full, open, events } = browser();
+  const view = open();
+  const other = open();
+  const second = [note, { ...note, text: 'Unique B' }];
+  const edited = { ...note, text: 'Edited A' };
+  disk.set(pins, JSON.stringify({ first: [note], second }));
+  full.add(pins);
+  view.move('first', 'tower');
+  view.changePin('tower', pinTarget(view.pins('tower'), 0), edited);
+  full.clear();
+  other.move('second', 'tower');
+  other.move('first', 'tower');
+  view.setGathered('tower', 'stone', true);
+  assert.deepEqual(view.pins('tower'), [edited]);
+  assert.deepEqual(view.pinsForTransfer('tower'), []);
+  assert.deepEqual(JSON.parse(disk.get(pins)), { tower: [...second, note] });
+  assert.deepEqual(events, ['warn']);
+});
+
+test('a deletion cannot consume the replacement from a move made only in the other window', () => {
+  const saved = { ...note, text: 'Unique A' };
+  for (const identifiable of [false, true]) {
+    const legacy = identifiable ? [note, { ...note, text: 'Unique B' }] : [note];
+    const { disk, full, open, events } = browser();
+    const view = open();
+    const other = open();
+    disk.set(pins, JSON.stringify({ tower: [note, saved], legacy }));
+    full.add(pins);
+    view.changePin('tower', pinTarget(view.pins('tower'), 0), null);
+    full.clear();
+    other.move('legacy', 'tower');
+    other.changePin('tower', pinTarget(other.pins('tower'), 0), null);
+    const tower = [saved, ...legacy];
+    assert.deepEqual(view.pinsForTransfer('tower'), identifiable ? tower : []);
+    view.setGathered('tower', 'stone', true);
+    assert.deepEqual(view.pins('tower'), identifiable ? tower : [saved]);
+    assert.deepEqual(JSON.parse(disk.get(pins)), { tower });
+    assert.deepEqual(events, identifiable ? ['warn', 'clear'] : ['warn']);
+  }
+});
+
 test('a matching note in another build cannot undo edits to a uniquely moved note', () => {
   const start = { ...note, text: 'Start' };
   const unique = { ...note, text: 'Unique A' };

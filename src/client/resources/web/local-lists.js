@@ -95,8 +95,8 @@ function gains(previous, records) {
 
 // Another window can finish several moves and edit their results before our next read.
 // Notes unique to one source and destination identify the move even when other notes repeat.
-function includeCompletedMoves(previous, records, pending, uncertain) {
-  if (!pending.moving.size) return previous;
+function includeCompletedMoves(previous, records, pending, uncertain, unassigned) {
+  if (!pending.changes.size || !Object.keys(previous).some((id) => !records[id])) return previous;
   const gained = gains(previous, records);
   const lost = gains(records, previous);
   const requested = new Map();
@@ -105,7 +105,7 @@ function includeCompletedMoves(previous, records, pending, uncertain) {
   }
   // A destination can also receive records moved only by the other window.
   // Restore their observed order before comparing duplicate occurrences.
-  const arrivals = new Map([...requested.values()].map((id) => [id, []]));
+  const arrivals = new Map([...pending.changes.keys()].map((id) => [id, []]));
   for (const from of new Set([...requested.keys(), ...Object.keys(previous)])) {
     if (records[from] || !previous[from]) continue;
     const moved = list(previous, from).filter(validPin);
@@ -117,6 +117,10 @@ function includeCompletedMoves(previous, records, pending, uncertain) {
     }
     const confirmed = targets.size === 1 ? targets.keys().next().value : null;
     const id = confirmed ?? requested.get(from);
+    if (id === undefined) {
+      // A vanished record could have replaced an identical note without changing its count.
+      for (const pin of moved) unassigned.add(pinKey(pin));
+    }
     if (!arrivals.has(id)) continue;
     const rows = moved.filter((pin) => {
       if (confirmed) return true;
@@ -167,7 +171,8 @@ function survivingRows(prior, current) {
 
 function reconcilePins(previous, records, pending) {
   const uncertain = new Set();
-  const combined = includeCompletedMoves(previous, records, pending, uncertain);
+  const unassigned = new Set();
+  const combined = includeCompletedMoves(previous, records, pending, uncertain, unassigned);
   const deleted = new Set();
   for (const changes of pending.changes.values()) {
     for (const { before, after } of changes) if (before && !after) deleted.add(before.ref);
@@ -181,7 +186,7 @@ function reconcilePins(previous, records, pending) {
     for (const [key, rows] of current) {
       const old = prior.get(key) || [];
       let matches = old;
-      if (rows.length > old.length) matches = [];
+      if (rows.length > old.length || unassigned.has(key)) matches = [];
       else if (old.every((index) => deleted.has(original[index]))) {
         // Every original copy was deleted here, so which one survived elsewhere is immaterial.
         for (const i of old) uncertain.delete(original[i]);
