@@ -91,17 +91,19 @@ For the web dev server, shader dev server and fixtures, see the Development sect
 
 ### Where PR checks run
 
-New commits get GitHub-hosted CI. `vouch:untrusted` (or no label) is the default and says nothing about the author.
-After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac. Adding `vouch:trusted` alone cannot start a run or approve a merge.
+Every PR starts on GitHub-hosted CI. PR size checks the PR author's GitHub account ID on open, push and reopen.
+All PRs by GA16-24 get `vouch:trusted`, including forks and workflow changes. Other authors get `vouch:untrusted`.
+These labels identify the author only. They say nothing about who pushed the latest commit or whether it passed review.
 
+After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac.
 Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA` from the private CI checkout.
-The command leaves hosted CI running if its original merge commit differs from the current one.
-Otherwise it cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
-Only after the private checks pass does the owner command publish a result for the exact PR, head, merge and CI rerun.
-The rerun verifies that result against the owner account before reporting the four required checks.
+The command leaves CI hosted if the merge or workflow definitions changed. Otherwise it marks the request with `vouch:local`,
+cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
+Only after the private checks pass does the command publish a result for the exact PR, head, merge, request and CI rerun.
+The rerun verifies the owner, active request and result before reporting the four required checks. No label can start a Mac run.
 
-A push or reopen resets the label. To withdraw trust, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
-If the Mac is offline, the result is missing or a check fails, the PR still needs passing checks to merge.
+A push or reopen requires a new local request. To withdraw one, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
+Revocation keeps the author label. Reapplying a label cannot restore an old result.
 
 The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging also keep their platform builds. Main and merge queues always run hosted CI.
 

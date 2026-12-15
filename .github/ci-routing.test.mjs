@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const ci = readFileSync(new URL('./workflows/ci.yml', import.meta.url), 'utf8');
-function step(name) {
-  const lines = ci.split(name)[1].split('run: |\n')[1].split('\n');
+function step(name, workflow = ci) {
+  const lines = workflow.split(name)[1].split('run: |\n')[1].split('\n');
   return lines
     .slice(
       0,
@@ -17,24 +17,87 @@ function step(name) {
     .join('\n');
 }
 
+const label = step(
+  '- name: Label the author',
+  readFileSync(new URL('./workflows/pr-size.yml', import.meta.url), 'utf8'),
+);
 const receipt = step('- id: receipt');
 const required = step('- name: Require the verified Mac result');
 const head = 'a'.repeat(40);
 const merge = 'b'.repeat(40);
-const status = { context: 'litescape/mac/12/345/2', creator: { id: 207302983 }, description: merge, state: 'success' };
+const status = {
+  context: 'litescape/mac/12/345/2',
+  creator: { id: 207302983 },
+  description: `${merge}/456`,
+  state: 'success',
+};
+const owner = { id: 207302983, type: 'User' };
+const local = { name: 'vouch:local' };
+const trusted = { name: 'vouch:trusted' };
+const untrusted = { name: 'vouch:untrusted' };
+const request = { event: 'labeled', id: 456, actor: owner, label: local };
 const pr = {
+  user: owner,
   state: 'open',
   merge_commit_sha: merge,
   head: { sha: head },
   base: { ref: 'main' },
-  labels: [{ name: 'vouch:trusted' }],
+  labels: [trusted, local],
 };
 
-function route(statuses, pull = pr) {
+function changes(pull, attempt = '1', hadRequest = 'true') {
   const mock = `gh() {
     case "$2" in
-      "repos/GA16-24/Litescape/commits/$HEAD_SHA/statuses?per_page=100") echo "$STATUSES" ;;
       "repos/GA16-24/Litescape/pulls/12") echo "$PULL" ;;
+      "-X") echo "$@" ;;
+      *) exit 1 ;;
+    esac
+  }`;
+  const result = spawnSync('bash', ['-c', `${mock}\n${label}`], {
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HEAD_SHA: head,
+      REPO: 'GA16-24/Litescape',
+      PR: '12',
+      GITHUB_RUN_ATTEMPT: attempt,
+      HAD_REQUEST: hadRequest,
+      PULL: JSON.stringify(pull),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim().split('\n').filter(Boolean);
+}
+
+test('only the verified PR author sets visible trust, including fork and workflow changes', () => {
+  const endpoint = 'repos/GA16-24/Litescape/issues/12/labels';
+  const remove = (name) => `api -X DELETE ${endpoint}/vouch:${name} --silent`;
+  const add = (name) => `api -X POST ${endpoint} -f labels[]=vouch:${name} --silent`;
+  const fork = { ...pr, head: { sha: head, repo: { fork: true } }, labels: [untrusted] };
+  assert.deepEqual(changes(fork), [remove('untrusted'), add('trusted')]);
+  assert.deepEqual(changes({ ...pr, labels: [] }), [add('trusted')]);
+  assert.deepEqual(changes({ ...pr, labels: [trusted, untrusted] }), [remove('untrusted')]);
+  assert.deepEqual(changes({ ...pr, labels: [trusted] }), []);
+  for (const user of [{ login: 'GA16-24', type: 'User', id: 1 }, { ...owner, type: 'Bot' }, null]) {
+    assert.deepEqual(changes({ ...pr, user, labels: [trusted] }), [remove('trusted'), add('untrusted')]);
+    assert.deepEqual(changes({ ...pr, user, labels: [untrusted] }), []);
+  }
+  assert.deepEqual(changes(pr), [remove('local')]);
+  assert.deepEqual(changes(pr, '2'), []);
+  assert.deepEqual(changes(pr, '1', 'false'), []);
+  assert.deepEqual(changes({ ...pr, head: { sha: merge } }), []);
+  assert.deepEqual(changes({ ...pr, state: 'closed' }), []);
+});
+
+function route(statuses, pull = pr, events = [request]) {
+  const mock = `gh() {
+    case "$2" in
+      --paginate)
+        [[ "$3" == "repos/GA16-24/Litescape/issues/12/events?per_page=100" ]] || exit 1
+        [[ -f "$GITHUB_OUTPUT.read" ]] || exit 1
+        echo "$EVENTS" ;;
+      "repos/GA16-24/Litescape/commits/$HEAD_SHA/statuses?per_page=100") echo "$STATUSES" ;;
+      "repos/GA16-24/Litescape/pulls/12") touch "$GITHUB_OUTPUT.read"; echo "$PULL" ;;
       *) exit 1 ;;
     esac
   }`;
@@ -54,6 +117,7 @@ function route(statuses, pull = pr) {
         GITHUB_REPOSITORY: 'GA16-24/Litescape',
         GITHUB_OUTPUT: output,
         STATUSES: JSON.stringify(statuses),
+        EVENTS: JSON.stringify(events),
         PULL: JSON.stringify(pull),
       },
     });
@@ -79,10 +143,23 @@ test('only the owner result for this head, merge, PR, run and attempt selects th
     { head: { sha: merge } },
     { merge_commit_sha: head },
     { labels: [] },
-    { labels: [...pr.labels, { name: 'vouch:untrusted' }] },
+    { labels: [trusted] },
   ]) {
     assert.equal(route([status], { ...pr, ...change }), 'failed');
   }
+});
+
+test('author labels cannot authorize a run or revive a revoked local request', () => {
+  assert.equal(route([], { ...pr, labels: [trusted] }), 'hosted');
+  assert.equal(route([status], { ...pr, labels: [untrusted, local] }), 'mac');
+  assert.equal(route([{ ...status, description: merge }]), 'failed');
+  assert.equal(route([status], pr, []), 'failed');
+  assert.equal(route([status], pr, [{ ...request, actor: { id: 1 } }]), 'failed');
+  for (const event of ['closed', 'reopened', 'head_ref_force_pushed', 'unlabeled', 'labeled']) {
+    const label = ['labeled', 'unlabeled'].includes(event) ? local : undefined;
+    assert.equal(route([status], pr, [request, { event, label, id: 457, actor: owner }]), 'failed');
+  }
+  assert.equal(route([status], pr, [request, { ...request, label: trusted, id: 458 }]), 'mac');
 });
 
 test('the required checks reject missing, failed or cancelled work on either route', () => {

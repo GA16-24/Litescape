@@ -19,7 +19,7 @@ jobs:
     name: Select checks
     permissions:
       statuses: read # read the result for this attempt
-      pull-requests: read # confirm the current head and vouch labels
+      pull-requests: read # confirm the current head and local request
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -40,12 +40,17 @@ jobs:
           status=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" |
             jq -c --arg ctx "$context" 'first(.[] | select(.context == $ctx)) // empty')
           [ -n "$status" ] || exit 0
-          jq -e --arg merge "$GITHUB_SHA" '
-            .creator.id == 207302983 and .state == "success" and .description == $merge
-          ' <<<"$status"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD_SHA" --arg merge "$GITHUB_SHA" '
             .state == "open" and .head.sha == $head and .base.ref == "main" and .merge_commit_sha == $merge and
-            any(.labels[]; .name == "vouch:trusted") and all(.labels[]; .name != "vouch:untrusted")'
+            any(.labels[]; .name == "vouch:local")'
+          # Each application of the local label has a distinct GitHub event ID, even on the same SHA.
+          request=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events?per_page=100" | jq -ser '
+            add | map(select(.event == "closed" or .event == "reopened" or
+              .event == "head_ref_force_pushed" or .label.name == "vouch:local"))
+            | max_by(.id) | select(.event == "labeled" and .actor.id == 207302983) | .id')
+          jq -e --arg receipt "$GITHUB_SHA/$request" '
+            .creator.id == 207302983 and .state == "success" and .description == $receipt
+          ' <<<"$status"
           echo "mac_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         if: steps.receipt.outputs.mac_attempt == ''

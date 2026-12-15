@@ -1,4 +1,5 @@
 name: PR size
+run-name: PR ${{ github.event.pull_request.number }} head ${{ github.event.pull_request.head.sha }}
 
 # pull_request_target so fork PRs get a token that can label. This job never checks out or runs PR code:
 # it reads metadata and sets labels. GitHub blocks this trigger on public repos unless
@@ -26,17 +27,27 @@ jobs:
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
     steps:
-      - name: Reset the vouch on a new or reopened PR head
+      - name: Label the author and clear old local requests
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HAD_REQUEST: ${{ contains(github.event.pull_request.labels.*.name, 'vouch:local') }}
         run: |
           set -euo pipefail
           pr=$(gh api "repos/$REPO/pulls/$PR")
-          [ "$(jq -r .head.sha <<<"$pr")" = "$HEAD_SHA" ] || exit 0
-          if jq -e 'any(.labels[]; .name == "vouch:trusted")' <<<"$pr" >/dev/null; then
-            gh api -X DELETE "repos/$REPO/issues/$PR/labels/vouch:trusted" --silent
+          jq -e --arg head "$HEAD_SHA" '.state == "open" and .head.sha == $head' <<<"$pr" >/dev/null || exit 0
+          labels="repos/$REPO/issues/$PR/labels"
+          has_label() { jq -e --arg name "$1" 'any(.labels[]; .name == $name)' <<<"$pr" >/dev/null; }
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ] && [ "$HAD_REQUEST" = true ] && has_label vouch:local; then
+            gh api -X DELETE "$labels/vouch:local" --silent
           fi
-          gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=vouch:untrusted' --silent
+          want=vouch:untrusted
+          other=vouch:trusted
+          if jq -e '.user.id == 207302983 and .user.type == "User"' <<<"$pr" >/dev/null; then
+            want=vouch:trusted
+            other=vouch:untrusted
+          fi
+          if has_label "$other"; then gh api -X DELETE "$labels/$other" --silent; fi
+          if ! has_label "$want"; then gh api -X POST "$labels" -f "labels[]=$want" --silent; fi
       - name: Count changed lines and set the size label
         if: ${{ !cancelled() }}
         run: |
