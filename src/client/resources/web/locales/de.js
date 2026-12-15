@@ -304,6 +304,7 @@ export default {
   Language: 'Sprache',
   'Language: {name}': 'Sprache: {name}',
   'Last seen {when}': 'Zuletzt gesehen: {when}',
+  'Last sync {time}': 'Letzter Abgleich {time}',
   Lava: 'Lava',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'Lava kommt nach dem Wasser. Fließt Wasser auf eine Lavaquelle, wird sie zu Obsidian.',
@@ -594,6 +595,7 @@ export default {
   'Reset {n}': '{n} zurücksetzen',
   Resolution: 'Auflösung',
   Retry: 'Erneut versuchen',
+  'Retrying…': 'Neuer Versuch…',
   Review: 'Prüfen',
   Right: 'Rechts',
   'Right-drag': 'Mit rechter Maustaste ziehen',
