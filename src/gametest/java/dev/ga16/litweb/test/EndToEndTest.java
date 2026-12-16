@@ -124,6 +124,11 @@ public class EndToEndTest implements FabricClientGameTest {
 			ProcessHandle.current().parent().ifPresent(p -> System.setProperty("litweb.appPid", String.valueOf(p.pid())));
 			String viewAccount = json(call(ctx, "GET", "/api/state")).get("viewAccount").getAsString();
 			check(!viewAccount.isBlank() && !viewAccount.equals(account.getFileName().toString()), "saved views have an opaque account key in the menus");
+			//? if >=26.3 {
+			// Stay at the title long enough for a premature block export to reach the vault before item components bind.
+			ctx.waitTicks(40);
+			check(ctx.computeOnClient(mc -> mc.level == null), "still at the menu before the first world");
+			//?}
 			try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 				waitForChunks(sp);
 				// A dead player gets no more block changes, and this one can spawn in the cottage's wall (before 26.1) or fall too far in Builders.
@@ -529,7 +534,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				crossDimension(ctx, sp);
 			}
 			//? if >=26.3 {
-			// The desktop app draws schematic files from the block table the mod saves from the menus.
+			// The first world supplies the item components for the desktop app's block table.
 			Path table = Path.of(System.getProperty("user.home"), ".litescape", "blocks", net.minecraft.SharedConstants.getCurrentVersion().name());
 			// A table from an older build lacks "looks"; wait for this build's to replace it.
 			JsonObject saved = null;
