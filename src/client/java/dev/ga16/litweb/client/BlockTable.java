@@ -46,8 +46,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
-	/** Block states turned into models per tick, so the title screen doesn't stall. */
-	private static final int PER_TICK = 2000;
+	private static final int PER_TICK = 250;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
 	private static final int FORMAT = 13;
 
@@ -74,13 +73,17 @@ final class BlockTable {
 	}
 
 	private static void tick(Minecraft mc) {
-		if (mc.gui.overlay() != null) {
-			next = -1; // resources are (re)loading; start over once they're in
+		// Even constructing a vault needs item components, which 26.3 binds when joining a world.
+		if (mc.level == null || mc.gui.overlay() != null) {
+			next = -1;
 			return;
 		}
 		if (next < 0) {
-			if (mc.level != null && !writing && !entitiesSaved.equals(saved) && saved.equals(key(mc))) entities(mc);
-			if (mc.level != null || writing || saved.equals(key(mc))) return; // only from the menus, where nothing else needs the frame
+			if (writing) return;
+			if (saved.equals(key(mc))) {
+				if (!entitiesSaved.equals(saved)) entities(mc);
+				return;
+			}
 			states = new ArrayList<>();
 			for (BlockState s : Block.BLOCK_STATE_REGISTRY) states.add(s);
 			models = new Models(null, BlockPos.ZERO, Models.SpawnRule.of(null, null));
@@ -210,7 +213,7 @@ final class BlockTable {
 					Files.write(file, pngs.get(sprite));
 					continue;
 				}
-				if (Files.exists(file)) continue; // saved with the table, from the packs the menus had
+				if (Files.exists(file)) continue; // saved with the block table
 				var res = mc.getResourceManager().getResource(id.withPath(p -> "textures/" + p + ".png"));
 				if (res.isEmpty()) continue;
 				try (InputStream in = res.get().open(); OutputStream o = Files.newOutputStream(file)) {

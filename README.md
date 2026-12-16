@@ -119,7 +119,7 @@ Press **Run test**. The first run downloads the server from Fabric and Mojang, a
 
 What it can't do yet: containers you don't keep full start empty, block data like a spawner's mob isn't copied, mobs and minecarts in the schematic are left out, and there's no terrain around the farm, so mob farm rates are a best case. The cost is measured on your computer, not your server's.
 
-The app learns how blocks look from the mod, so start Minecraft 26.3 with Litescape once before using it.
+The app learns how blocks look from the mod. Before your first farm test, open a world in Minecraft 26.3 with Litescape and give it a few seconds to save the block models.
 
 ## Test server
 
