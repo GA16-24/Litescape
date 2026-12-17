@@ -3,7 +3,7 @@
 /** The control in `next`, a newer copy of the panel `el`, that stands for `el`'s control `c`. Matched on what it's for. */
 function counterpart(c, el, next) {
   if (c.localName === 'summary') return next.querySelector('summary');
-  const own = (n) => /^(href|name|data-(?!tip$|key$).*)$/.test(n) || (n === 'value' && c.type === 'radio');
+  const own = (n) => /^(href|name|data-(?!tip$|key$|group$).*)$/.test(n) || (n === 'value' && c.type === 'radio');
   const attrs = c.id ? ['id'] : c.getAttributeNames().filter(own);
   if (!attrs.length) return null;
   const sel = c.localName + attrs.map((n) => `[${n}="${CSS.escape(c.getAttribute(n))}"]`).join('');
@@ -20,8 +20,11 @@ function replace(el, next, box, now) {
   const rows = [...el.querySelectorAll(kind)];
   const after = rows.filter((r) => box.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING);
   const before = rows.filter((r) => !after.includes(r)).reverse();
-  const near = box.matches(':focus-visible') ? [box.closest(kind), ...after, ...before] : [];
-  const to = now || near.map((r) => r && counterpart(r, el, next)).find(Boolean);
+  const keyboard = box.matches(':focus-visible');
+  const group = keyboard && box.dataset.expand;
+  const remaining = group && next.querySelector(`[data-group="${CSS.escape(group)}"]`);
+  const near = keyboard ? [box.closest(kind), ...after, ...before] : [];
+  const to = now || remaining || near.map((r) => r && counterpart(r, el, next)).find(Boolean);
   el.replaceChildren(...next.childNodes);
   to?.focus({ preventScroll: true });
 }

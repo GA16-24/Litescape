@@ -34,6 +34,15 @@ export function groupShares(shares) {
   return [...groups.values()];
 }
 
+/** Only a visible request takes the current marker from its group. */
+export function requestRows(pending, open, desc) {
+  const total = pending.length;
+  const first = total > 4 ? 3 : total;
+  const visible = open || first === total ? pending : pending.slice(0, first);
+  const current = desc?.type === 'shared' && visible.some((s) => s.id === desc.id);
+  return { total, first, visible, open, current };
+}
+
 /** The share a group's row opens: yours, else the oldest you accepted, else the oldest. */
 export function primary(group, answerOf = (s) => s.answer) {
   const rank = (s) => (s.mine ? 0 : answerOf(s) === 'accepted' ? 1 : 2);

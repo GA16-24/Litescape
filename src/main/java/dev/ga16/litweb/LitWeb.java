@@ -212,6 +212,7 @@ public final class LitWeb implements ModInitializer {
 		config.setProperty("terrain-capture", "ops");
 		config.setProperty("terrain-max-margin", "32");
 		config.setProperty("player-positions", "everyone");
+		boolean hashed = false;
 		try {
 			if (Files.exists(cfg)) {
 				try (Reader r = Files.newBufferedReader(cfg)) {
@@ -226,7 +227,6 @@ public final class LitWeb implements ModInitializer {
 			Files.createDirectories(dir);
 			Path file = dir.resolve("index.json");
 			List<Shared> list = SaveFile.read(file, json -> GSON.fromJson(json, new TypeToken<List<Shared>>() {}.getType()));
-			boolean hashed = false;
 			if (list != null) for (Shared s : list) {
 				if (s == null) continue; // a trailing comma left by a hand edit
 				if (s.contributors == null) s.contributors = new LinkedHashMap<>(); // index.json from before contributors existed
@@ -249,9 +249,14 @@ public final class LitWeb implements ModInitializer {
 				shared.put(s.id, s);
 			}
 			index = file;
-			if (hashed) saveIndexAndBroadcast(server); // so the next start doesn't read every schematic again
 		} catch (IOException e) {
 			LOG.error("Could not load the shared schematics, so changes to them won't be saved until the server restarts", e);
+			return;
+		}
+		try {
+			if (hashed) saveIndexAndBroadcast(server);
+		} catch (IOException e) {
+			LOG.warn("Loaded the shared schematics but could not save their block hashes to {}", index, e);
 		}
 	}
 

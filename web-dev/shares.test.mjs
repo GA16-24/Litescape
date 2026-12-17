@@ -9,6 +9,7 @@ import {
   mergesWith,
   ownerLabel,
   primary,
+  requestRows,
 } from '../src/client/resources/web/shares.js';
 
 const share = (name, origin, size) => ({ name, origin, size });
@@ -88,6 +89,18 @@ test('the same build at the same spot groups, whatever the names and however man
   ];
   assert.deepEqual(ids(groupShares(list)), want);
   assert.deepEqual(ids(groupShares([...list].reverse())), want, 'the groups do not depend on the order of the list');
+});
+
+test('only a visible share request takes the current marker from its group', () => {
+  const pending = ['a', 'b', 'c', 'd', 'e'].map((id) => copy(id, id, { answer: 'pending' }));
+  const selected = { type: 'shared', id: 'd' };
+  const folded = requestRows(pending, false, selected);
+  assert.deepEqual(folded.visible, pending.slice(0, 3));
+  assert.equal(folded.current, false);
+  assert.equal(requestRows(pending, true, selected).current, true);
+  assert.equal(requestRows(pending.slice(0, 4), false, selected).current, true);
+  assert.equal(requestRows(pending, false, { type: 'shared', id: 'a' }).current, true);
+  assert.equal(requestRows(pending, true, { type: 'placement', id: 'd' }).current, false);
 });
 
 test('the row opens yours, else the oldest you accepted, else the oldest', () => {
