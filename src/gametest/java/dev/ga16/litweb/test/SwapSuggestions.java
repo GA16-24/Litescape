@@ -28,9 +28,15 @@ final class SwapSuggestions {
 		check(as(v, "Alice", "suggest", request).contains("pending"), "only one pending request per player");
 		String unsafe = request.replace(ReplacedFile.SWAPS, "[[\"minecraft:chest\",\"minecraft:stone\"]]");
 		check(as(v, "Bob", "suggest", unsafe).equals("ok"), "second builder suggests a destructive swap");
+		// Fake players return on the server thread before the owner's client has necessarily received both pushes.
 		JsonObject pending = shared(v);
+		for (int i = 0; i < 40 && pending.getAsJsonArray("suggestions").size() < 2; i++) {
+			ctx.waitTicks(5);
+			pending = shared(v);
+		}
 		var list = pending.getAsJsonArray("suggestions");
-		check(list.size() == 2 && pending.get("hash").equals(before.get("hash")), "submitting leaves the plan alone");
+		check(list.size() == 2, "owner received both suggestions: " + list);
+		check(pending.get("hash").equals(before.get("hash")), "submitting leaves the plan alone");
 		var alice = list.get(0).getAsJsonObject();
 		check(alice.get("name").getAsString().equals("Alice") && alice.get("swaps").toString().equals(ReplacedFile.SWAPS), "sender and ordered pairs");
 		String accept = unsafe.replace("}", ",\"suggestion\":" + alice.get("id") + ",\"accept\":true}");
