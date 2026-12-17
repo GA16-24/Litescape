@@ -60,6 +60,22 @@ test('published template needs one issue, specific actions and outcomes, and an 
   assert.match(warnings(`${body}\nMotion, timing or camera: yes`)[0], /camera/);
 });
 
+test('a non-result needs a concrete follow-up on the same line', () => {
+  const check = (value) => warnings(body.replace(/Observed:.+/, `Observed: ${value}`));
+  for (const generic of [
+    'Not run.',
+    'No tests run.',
+    'No results yet.',
+    'All tests are passing.',
+    'No issues found.',
+  ]) {
+    assert.match(check(generic)[0], /Observed/);
+    assert.deepEqual(check(`${generic} The label stayed centered when I reopened the window.`), []);
+  }
+  assert.match(warnings(body.replace(/Tried:.+/, 'Tried: Not run.'))[0], /Tried/);
+  assert.deepEqual(check('The server did not run the rejected command.'), []);
+});
+
 test('scope rejects other closing keywords and direct issue links', () => {
   for (const extra of [
     'Closes: #508',
@@ -111,6 +127,28 @@ test('Markdown tables allow optional outer pipes and still check each row', () =
   assert.match(warnings(extra, [web, desktop])[0], /Web/);
   assert.equal(warnings(`${extra}\n${table.split('\n').at(-1)}`, [web, desktop]).length, 2);
   assert.match(warnings(`${body}${table}\n${webRow.replace('Web', 'Web (second view)')}`, [web, desktop])[0], /Web/);
+});
+
+test('a one-cell row does not end a screenshot table or hide a later duplicate', () => {
+  const pair = (n) => `![Before](${asset(n)}) | ![After](${asset(2)})`;
+  const webTable = `${body}\nSurface | Before | After\n--- | --- | ---\nWeb | ${pair(1)}`;
+  const single = `${body}\nBefore | After\n--- | ---\n${pair(1)}`;
+  assert.match(warnings(`${webTable}\nWeb\nWeb | ${pair(3)}`, [web])[0], /Web/);
+  assert.match(warnings(`${single}\n![Before](${asset(4)})\n${pair(3)}`, [web])[0], /Web/);
+  const after = `${body}${table}\nWeb\n${table.split('\n').at(-1)}`;
+  assert.equal(warnings(after, [web, desktop]).length, 2);
+  for (const ending of ['\nWeb', '## Council review', '- Tested on Linux', '> Recheck desktop.']) {
+    assert.deepEqual(warnings(`${webTable}\n${ending}`, [web]), []);
+    assert.deepEqual(warnings(`${single}\n${ending}`, [web]), []);
+  }
+});
+
+test('inline code cannot open or close a collapsed section', () => {
+  const example = '<details>\n\nUse `</details>` to close the logs.';
+  assert.match(warnings(`${body}\n${example}\n${table}\n</details>`, [web])[0], /Web/);
+  const instruction = 'Use `<details>` for logs.';
+  assert.deepEqual(warnings(`${body}\n${instruction}\n${table}`, [web]), []);
+  assert.deepEqual(warnings(`${body}\n${example}\n</details>\n${table}`, [web]), []);
 });
 
 test('examples, local paths, lookalikes and reused assets do not count', () => {

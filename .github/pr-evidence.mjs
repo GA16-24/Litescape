@@ -22,14 +22,18 @@ function visibleLines(body) {
       continue;
     }
     fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) continue;
+    if (fence) {
+      lines.push('');
+      continue;
+    }
     let skip = hidden.length > 0;
-    for (const [, slash, tag] of line.toLowerCase().matchAll(/<(\/?)(details|pre|code)(?=[\s>]|$)/g)) {
+    const markup = line.toLowerCase().replace(/`+[^`]*`+/g, '');
+    for (const [, slash, tag] of markup.matchAll(/<(\/?)(details|pre|code)(?=[\s>]|$)/g)) {
       skip = true;
       if (!slash) hidden.push(tag);
       else if (hidden.at(-1) === tag) hidden.pop();
     }
-    if (!skip) lines.push(line.trimEnd());
+    lines.push(skip ? '' : line.trimEnd());
   }
   return lines;
 }
@@ -48,9 +52,11 @@ function field(lines, name) {
 }
 
 function cells(line = '') {
-  if (!line.includes('|') || /^(?: {4}| *\t)/.test(line)) return [];
-  return line
-    .trim()
+  // A single cell with no pipes is still a table row until a blank line or another block.
+  if (!line || /^(?: {4}| *\t)/.test(line)) return [];
+  const text = line.trim();
+  if (/^(?:#{1,6}(?:\s|$)|>|(?:[-+*]|\d+[.)])\s|(?:-{3,}|_{3,}|\*{3,})$)/.test(text)) return [];
+  return text
     .replace(/^\||\|$/g, '')
     .split('|')
     .map((cell) => cell.trim());
@@ -92,7 +98,8 @@ function normalized(value) {
     .match(/[\p{L}\p{N}]+/gu);
   return (words ?? [])
     .join(' ')
-    .replace(/\b(?:all )?(?:tests?|checks?) pass(?:ed)?(?: successfully)?\b/g, '')
+    .replace(/\b(?:all )?(?:tests?|checks?) (?:(?:are |is )?passing|pass(?:ed)?)(?: successfully)?\b/g, '')
+    .replace(/\b(?:not run|no (?:tests? (?:were )?run|results? yet|issues? found))\b/g, '')
     .replace(/\b(?:it )?works(?: now| as expected)?\b|\ball green\b|\beverything passed\b/g, '')
     .replace(/ +/g, ' ')
     .trim();
