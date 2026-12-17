@@ -38,11 +38,18 @@ export function summarize(samples, frames) {
   return summary;
 }
 
-export function compare(reference, report) {
+export function baselineSummary(reference, { version, fixture, frames }) {
+  assert(reference && typeof reference === 'object' && !Array.isArray(reference), 'Invalid baseline report');
   assert.equal(reference.inject, false, 'Cannot use an injected run as a baseline');
-  for (const key of ['version', 'fixture', 'environment'])
-    assert.deepEqual(reference[key], report[key], `Different ${key}, measure a new baseline`);
-  const before = summarize(reference.samples, report.environment.frames);
+  assert.equal(reference.version, version, 'Different version, measure a new baseline');
+  assert.deepEqual(reference.fixture, fixture, 'Different fixture, measure a new baseline');
+  assert.equal(reference.environment?.frames, frames, 'Different orbit, measure a new baseline');
+  return summarize(reference.samples, frames);
+}
+
+export function compare(reference, report) {
+  const before = baselineSummary(reference, { ...report, frames: report.environment.frames });
+  assert.deepEqual(reference.environment, report.environment, 'Different environment, measure a new baseline');
   const metrics = {};
   for (const [key, [relative, absolute]] of Object.entries(budgets)) {
     const { median, mad, sd } = before[key];

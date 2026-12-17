@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compare, summarize } from './benchmark-report.mjs';
+import { baselineSummary, compare, summarize } from './benchmark-report.mjs';
 
 function report(loads, frame = 16, rssMiB = 1000) {
   const samples = loads.map((coldMs) => ({ coldMs, warmMs: coldMs / 2, rssMiB, intervals: Array(20).fill(frame) }));
@@ -35,6 +35,14 @@ test('compares raw baseline trials using relative, absolute and noise floors', (
   const slower = report([1250, 1300, 1350], 40, 1200);
   assert(Object.values(compare(reference, slower).metrics).every((m) => m.advisory));
   assert.equal(compare(report([800, 1000, 1200]), slower).metrics.coldMs.advisory, false);
+});
+
+test('baseline validation rejects JSON primitives before running trials', () => {
+  const good = report([1000, 1100, 1000]);
+  const options = { version: 1, fixture: good.fixture, frames: 20 };
+  for (const value of [null, false, 0, '', true, []])
+    assert.throws(() => baselineSummary(value, options), /Invalid baseline report/);
+  assert.deepEqual(baselineSummary(good, options), good.summary);
 });
 
 test('refuses mismatched, injected and incomplete baselines', () => {

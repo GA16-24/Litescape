@@ -9,7 +9,7 @@ import { extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import { drawPng, names } from '../open-look/look.mjs';
-import { compare, summarize } from './benchmark-report.mjs';
+import { baselineSummary, compare, summarize } from './benchmark-report.mjs';
 
 const {
   values: { profile, runs, baseline, inject },
@@ -24,7 +24,8 @@ const {
 assert(['darwin', 'linux'].includes(process.platform), 'Browser RSS requires macOS or Linux ps');
 assert(['city', 'perimeter', 'megabase'].includes(profile), 'Choose city, perimeter or megabase');
 assert(Number.isSafeInteger(+runs) && +runs >= 3, 'Use at least three runs');
-const reference = baseline ? JSON.parse(readFileSync(baseline, 'utf8')) : null;
+const version = 1;
+const reference = baseline === undefined ? undefined : JSON.parse(readFileSync(baseline, 'utf8'));
 const viewport = { width: 1280, height: 800 };
 const frames = 120;
 const start = performance.now();
@@ -44,6 +45,7 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
+if (baseline !== undefined) baselineSummary(reference, { version, fixture, frames });
 
 // Append a probe only to the copy served here. The loading overlay disappears before the last chunk.
 function probe(ready, controls, renderer) {
@@ -207,7 +209,7 @@ try {
   server.close();
 }
 const report = {
-  version: 1,
+  version,
   revision,
   dirty,
   fixture,
@@ -217,5 +219,5 @@ const report = {
   summary: summarize(samples, frames),
   seconds: (performance.now() - start) / 1000,
 };
-if (reference) report.comparison = compare(reference, report);
+if (baseline !== undefined) report.comparison = compare(reference, report);
 console.log(JSON.stringify(report, null, 2));
