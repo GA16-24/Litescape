@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'Punto AFK',
   About: 'Acerca de',
   Accept: 'Aceptar',
+  'Accept and update copy': 'Aceptar y actualizar copia',
   'Accept {placed} for {block} in this build': 'Aceptar {placed} en lugar de {block} en esta construcción',
   'Accepted substitutes': 'Sustitutos aceptados',
   Access: 'Acceso',
@@ -355,6 +356,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Hecho con <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marcar bloques donde pueden aparecer criaturas',
+  'Material suggestions': 'Sugerencias de materiales',
   Materials: 'Materiales',
   'Materials, build progress, sharing and shaders for the open view.':
     'Materiales, progreso de construcción, compartir y shaders de la vista abierta.',
@@ -551,6 +553,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Pulsa Elegir archivo. Pega esto en el cuadro Nombre y pulsa Intro:',
   'Press Esc to show everything': 'Pulsa Esc para mostrarlo todo',
+  Preview: 'Vista previa',
   'Previous change': 'Cambio anterior',
   'Previous problem': 'Problema anterior',
   'Problem {n} of {total}': 'Problema {n} de {total}',
@@ -655,6 +658,7 @@ export default {
   'Select the items you farm to add up their rate.': 'Selecciona los objetos que farmeas para sumar su ritmo.',
   Selection: 'Selección',
   'Selection has no complete boxes': 'La selección no tiene cajas completas',
+  'Send suggestion': 'Enviar sugerencia',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     'Envía el archivo del esquema en su lugar. Cualquiera con la aplicación Litescape puede abrirlo.',
   Server: 'Servidor',
@@ -743,6 +747,9 @@ export default {
   'Stop test': 'Detener prueba',
   'Stopped sharing': 'Se dejó de compartir',
   Substituted: 'Sustituido',
+  'Suggested by {name}': 'Sugerencia de {name}',
+  'Suggestion declined': 'Sugerencia rechazada',
+  'Suggestion sent': 'Sugerencia enviada',
   Sunrise: 'Amanecer',
   Sunset: 'Atardecer',
   Surroundings: 'Alrededores',
@@ -945,6 +952,7 @@ export default {
   'Y levels': 'Niveles Y',
   You: 'Tú',
   'You and {n} players': { one: 'Tú y {n} jugador', other: 'Tú y {n} jugadores' },
+  'You have a pending suggestion for this build': 'Tienes una sugerencia pendiente para esta construcción',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     'No lo has abierto en {server}, así que no hay copia guardada. Entra al servidor en Minecraft y ábrelo una vez para conservarlo aquí.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

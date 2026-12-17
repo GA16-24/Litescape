@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'AFK-Platz',
   About: 'Über',
   Accept: 'Annehmen',
+  'Accept and update copy': 'Annehmen und Kopie aktualisieren',
   'Accept {placed} for {block} in this build': '{placed} statt {block} in diesem Bau akzeptieren',
   'Accepted substitutes': 'Akzeptierter Ersatz',
   Access: 'Zugriff',
@@ -354,6 +355,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Erstellt mit <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Blöcke markieren, auf denen Mobs spawnen können',
+  'Material suggestions': 'Materialvorschläge',
   Materials: 'Materialien',
   'Materials, build progress, sharing and shaders for the open view.':
     'Materialien, Baufortschritt, Teilen und Shader der geöffneten Ansicht.',
@@ -552,6 +554,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Klicke auf „Datei wählen“. Füge das hier ins Feld „Dateiname“ ein und drücke die Eingabetaste:',
   'Press Esc to show everything': 'Drücke Esc, um alles anzuzeigen',
+  Preview: 'Vorschau',
   'Previous change': 'Vorherige Änderung',
   'Previous problem': 'Vorheriges Problem',
   'Problem {n} of {total}': 'Problem {n} von {total}',
@@ -657,6 +660,7 @@ export default {
     'Wähle die Items aus, die du farmst, um ihre Rate zusammenzuzählen.',
   Selection: 'Auswahl',
   'Selection has no complete boxes': 'Die Auswahl hat keine vollständigen Boxen',
+  'Send suggestion': 'Vorschlag senden',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     'Schick stattdessen die Schematic-Datei. Jeder mit der Litescape-App kann sie öffnen.',
   Server: 'Server',
@@ -745,6 +749,9 @@ export default {
   'Stop test': 'Test stoppen',
   'Stopped sharing': 'Nicht mehr geteilt',
   Substituted: 'Ersetzt',
+  'Suggested by {name}': 'Vorschlag von {name}',
+  'Suggestion declined': 'Vorschlag abgelehnt',
+  'Suggestion sent': 'Vorschlag gesendet',
   Sunrise: 'Sonnenaufgang',
   Sunset: 'Sonnenuntergang',
   Surroundings: 'Umgebung',
@@ -948,6 +955,7 @@ export default {
   'Y levels': 'Y-Bereich',
   You: 'Du',
   'You and {n} players': { one: 'Du und {n} Spieler', other: 'Du und {n} Spieler' },
+  'You have a pending suggestion for this build': 'Du hast noch einen offenen Vorschlag für dieses Bauwerk',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     'Du hast diese Schematic auf {server} noch nicht geöffnet, daher gibt es keine gespeicherte Kopie. Tritt dem Server in Minecraft bei und öffne sie einmal, um sie hier zu behalten.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

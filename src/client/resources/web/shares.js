@@ -34,6 +34,8 @@ export function groupShares(shares) {
   return [...groups.values()];
 }
 
+export const suggestionCount = (shares) => shares.reduce((n, s) => n + (s.suggestions?.length || 0), 0);
+
 /** Only a visible request takes the current marker from its group. */
 export function requestRows(pending, open, desc) {
   const total = pending.length;

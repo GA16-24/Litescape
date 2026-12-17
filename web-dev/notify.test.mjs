@@ -1,7 +1,16 @@
 // node --test web-dev/notify.test.mjs — each event gets one notification, and a hidden page polls only when it has to.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claim, clip, doneEvent, messages, SLOW, shareEvents, statusPoll } from '../src/client/resources/web/notify.js';
+import {
+  claim,
+  clip,
+  doneEvent,
+  messages,
+  recordProgress,
+  SLOW,
+  shareEvents,
+  statusPoll,
+} from '../src/client/resources/web/notify.js';
 
 const isPending = (s) => s.answer === 'pending';
 const share = (id, answer, updated = 1, more = {}) => ({
@@ -92,6 +101,20 @@ test('100% is told once: not when the view opens finished, not again after a dip
   assert.deepEqual(done2(0.98, 1), []); // came back to 100%
   const [m] = messages(doneEvent('srv', 'placement:p', 'Cottage', 0.5, 1), t);
   assert.deepEqual([m.title, m.body, m.open], ['Build finished', 'Cottage', 'placement:p']);
+});
+
+test('a completed suggestion preview leaves the real build’s progress and completion notification alone', () => {
+  const progress = new Map(),
+    told = {};
+  const update = (pct, preview) =>
+    claim(told, recordProgress(progress, 'srv', 'shared:s', 'Cottage', pct, preview), 1000, false);
+  assert.deepEqual(update(0.75, null), []);
+  assert.deepEqual(update(1, { id: 'suggestion' }), []);
+  assert.equal(progress.get('shared:s'), 0.75);
+  assert.deepEqual(
+    update(1, null).map((e) => e.key),
+    ['done:srv:shared:s'],
+  );
 });
 
 test('records stay while seen, and a claim for one kind keeps the others', () => {

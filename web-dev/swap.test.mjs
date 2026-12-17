@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromDense } from '../src/client/resources/web/sections.js';
-import { applySwaps, carry, keepsData, losesData, withData } from '../src/client/resources/web/swap.js';
+import {
+  applySwaps,
+  carry,
+  currentSwapView,
+  keepsData,
+  losesData,
+  remainingSwaps,
+  withData,
+} from '../src/client/resources/web/swap.js';
 
 const states = (n, keys, def, tex = 0) => {
   let list = [''];
@@ -161,4 +169,49 @@ test("a lectern's Book protects it from replacement with stone even without disp
   };
   assert.equal(withData(data, lectern.n), 1);
   assert.equal(losesData({ ...data, palette: [null, { n: 'minecraft:stone' }] }, data.palette), 'minecraft:stone');
+});
+
+test('an open sender applies an accepted exchange once and keeps later edits', () => {
+  const oak = 'minecraft:oak_planks',
+    birch = 'minecraft:birch_planks',
+    spruce = 'minecraft:spruce_planks';
+  const blocks = new Map([oak, birch, spruce].map((id) => [id, states(id, {}, '')]));
+  const list = [
+    { from: oak, to: birch },
+    { from: spruce, to: oak },
+    { from: birch, to: spruce },
+  ];
+  const sent = { id: 'mine', list };
+  const data = { tex: [], palette: [oak, spruce].map((n) => ({ n, p: '' })) };
+  applySwaps(data, list, blocks);
+  applySwaps(data, remainingSwaps(list, sent, 'mine'), blocks);
+  assert.deepEqual(
+    data.palette.map((e) => e.n),
+    [spruce, oak],
+  );
+  const extra = { from: spruce, to: birch };
+  assert.deepEqual(remainingSwaps([...list, extra], sent, 'mine'), [extra]);
+  assert.equal(remainingSwaps(list, sent, 'other'), list);
+  assert.equal(remainingSwaps(list, sent, undefined), list);
+  const edited = list.slice(1);
+  assert.equal(remainingSwaps(edited, sent, 'mine'), edited);
+  assert.equal(remainingSwaps(undefined, undefined, 'mine'), undefined);
+});
+
+test('stale Undo and Reset cannot touch a later swap before or during the accepted copy download', () => {
+  const first = { from: 'oak', to: 'spruce' };
+  const later = { from: 'stone', to: 'bricks' };
+  const list = [first, later];
+  const view = { data: { scope: 'v1', swapList: list, loadToken: Symbol() }, loadingKey: null };
+  assert.ok(currentSwapView(view, 'v1', list));
+  const remaining = remainingSwaps(list, { id: 'mine', list: [first] }, 'mine');
+  assert.deepEqual(remaining, [later]);
+  assert.ok(!currentSwapView(view, 'v1', remaining));
+  assert.ok(!currentSwapView(view, 'v2', list));
+  assert.ok(!currentSwapView(view, 'v2', remaining));
+  view.loadingKey = Symbol();
+  assert.ok(!currentSwapView(view, 'v2', remaining));
+  assert.ok(!currentSwapView(view, 'v1', list));
+  view.data = { scope: 'v2', swapList: remaining, loadToken: view.loadingKey };
+  assert.ok(currentSwapView(view, 'v2', remaining));
 });

@@ -123,7 +123,7 @@ final class SharedSwaps {
 		return (CompoundTag) ((CompoundTag) root.get("Schematics")).get("Regions");
 	}
 
-	private static JsonObject shared(EndToEndTest.Views v) {
+	static JsonObject shared(EndToEndTest.Views v) {
 		for (var e : json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared"))
 			if (e.getAsJsonObject().get("id").getAsString().equals(v.sharedId())) return e.getAsJsonObject();
 		throw new AssertionError("Missing share " + v.sharedId());

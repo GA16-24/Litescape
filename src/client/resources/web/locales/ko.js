@@ -18,6 +18,7 @@ export default {
   'AFK spot': '잠수 위치',
   About: '정보',
   Accept: '수락',
+  'Accept and update copy': '수락하고 사본 업데이트',
   'Accept {placed} for {block} in this build': '이 건축에서 {block} 대신 {placed} 허용',
   'Accepted substitutes': '허용된 대체 블록',
   Access: '공개 범위',
@@ -347,6 +348,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>로 만듦',
   'Mark blocks mobs can spawn on': '몹이 스폰될 수 있는 블록 표시',
+  'Material suggestions': '재료 제안',
   Materials: '재료',
   'Materials, build progress, sharing and shaders for the open view.':
     '열린 보기의 재료, 건설 진행 상황, 공유, 셰이더.',
@@ -542,6 +544,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     '파일 선택을 누르세요. 파일 이름 칸에 아래를 붙여넣고 Enter를 누르세요:',
   'Press Esc to show everything': 'Esc를 누르면 전부 표시돼요',
+  Preview: '미리 보기',
   'Previous change': '이전 변경',
   'Previous problem': '이전 문제',
   'Problem {n} of {total}': '문제 {n} / {total}',
@@ -645,6 +648,7 @@ export default {
   'Select the items you farm to add up their rate.': '농사짓는 아이템을 선택하면 효율을 합산합니다.',
   Selection: '선택 영역',
   'Selection has no complete boxes': '선택 영역에 완성된 상자가 없어요',
+  'Send suggestion': '제안 보내기',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     '대신 설계도 파일을 보내세요. Litescape 앱이 있으면 누구나 열 수 있습니다.',
   Server: '서버',
@@ -732,6 +736,9 @@ export default {
   'Stop test': '테스트 중지',
   'Stopped sharing': '공유를 중지했어요',
   Substituted: '대체됨',
+  'Suggested by {name}': '{name}님의 제안',
+  'Suggestion declined': '제안을 거절했습니다',
+  'Suggestion sent': '제안을 보냈습니다',
   Sunrise: '일출',
   Sunset: '일몰',
   Surroundings: '주변',
@@ -926,6 +933,7 @@ export default {
   'Y levels': 'Y 좌표',
   You: '나',
   'You and {n} players': { other: '나와 플레이어 {n}명' },
+  'You have a pending suggestion for this build': '이 건축물에 보낸 제안이 검토 중입니다',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '{server}에서 이 설계도를 연 적이 없어서 저장된 사본이 없어요. Minecraft에서 서버에 접속해 한 번 열면 여기에 보관돼요.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

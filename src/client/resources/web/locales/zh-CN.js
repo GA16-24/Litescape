@@ -18,6 +18,7 @@ export default {
   'AFK spot': '挂机点',
   About: '关于',
   Accept: '接受',
+  'Accept and update copy': '接受并更新副本',
   'Accept {placed} for {block} in this build': '在此建筑中接受用 {placed} 代替 {block}',
   'Accepted substitutes': '已接受的替代方块',
   Access: '访问权限',
@@ -342,6 +343,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '由 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 制作',
   'Mark blocks mobs can spawn on': '标出生物能生成的方块',
+  'Material suggestions': '材料替换建议',
   Materials: '材料',
   'Materials, build progress, sharing and shaders for the open view.': '当前视图的材料、建造进度、共享和光影。',
   Measure: '测量',
@@ -527,6 +529,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     '点“选择文件”，把下面的路径粘贴到“文件名”框中并按回车：',
   'Press Esc to show everything': '按 Esc 显示全部',
+  Preview: '预览',
   'Previous change': '上一处改动',
   'Previous problem': '上一个问题',
   'Problem {n} of {total}': '问题 {n} / {total}',
@@ -629,6 +632,7 @@ export default {
   'Select the items you farm to add up their rate.': '选择你要刷的物品，即可合计它们的效率。',
   Selection: '选区',
   'Selection has no complete boxes': '选区没有完整的选框',
+  'Send suggestion': '发送建议',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     '请改为发送投影文件。安装了 Litescape 应用的人都能打开它。',
   Server: '服务器',
@@ -713,6 +717,9 @@ export default {
   'Stop test': '停止测试',
   'Stopped sharing': '已停止共享',
   Substituted: '已替代',
+  'Suggested by {name}': '{name} 的建议',
+  'Suggestion declined': '已拒绝建议',
+  'Suggestion sent': '建议已发送',
   Sunrise: '日出',
   Sunset: '日落',
   Surroundings: '周边环境',
@@ -899,6 +906,7 @@ export default {
   'Y levels': 'Y 坐标',
   You: '你',
   'You and {n} players': '你和 {n} 名玩家',
+  'You have a pending suggestion for this build': '你对这个建筑的建议正在等待处理',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '你还没有在 {server} 上打开过它，所以没有保存的副本。在 Minecraft 中加入该服务器并打开一次，即可保存在这里。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

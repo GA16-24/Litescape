@@ -18,6 +18,7 @@ export default {
   'AFK spot': '掛機點',
   About: '關於',
   Accept: '接受',
+  'Accept and update copy': '接受並更新副本',
   'Accept {placed} for {block} in this build': '在此建築中接受用 {placed} 代替 {block}',
   'Accepted substitutes': '已接受的替代方塊',
   Access: '存取權',
@@ -342,6 +343,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '以 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 製作',
   'Mark blocks mobs can spawn on': '標出生物能生成的方塊',
+  'Material suggestions': '材料替換建議',
   Materials: '材料',
   'Materials, build progress, sharing and shaders for the open view.': '目前檢視的材料、建造進度、共享和光影。',
   Measure: '測量',
@@ -528,6 +530,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     '點「選擇檔案」，把下面的路徑貼到「檔案名稱」欄並按 Enter：',
   'Press Esc to show everything': '按 Esc 顯示全部',
+  Preview: '預覽',
   'Previous change': '上一處變更',
   'Previous problem': '上一個問題',
   'Problem {n} of {total}': '問題 {n} / {total}',
@@ -630,6 +633,7 @@ export default {
   'Select the items you farm to add up their rate.': '選擇你要刷的物品，即可合計它們的效率。',
   Selection: '選取範圍',
   'Selection has no complete boxes': '選取範圍沒有完整的選框',
+  'Send suggestion': '傳送建議',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     '請改為傳送投影檔案。安裝了 Litescape 應用程式的人都能開啟它。',
   Server: '伺服器',
@@ -714,6 +718,9 @@ export default {
   'Stop test': '停止測試',
   'Stopped sharing': '已停止分享',
   Substituted: '已替代',
+  'Suggested by {name}': '{name} 的建議',
+  'Suggestion declined': '已拒絕建議',
+  'Suggestion sent': '已傳送建議',
   Sunrise: '日出',
   Sunset: '日落',
   Surroundings: '周圍環境',
@@ -899,6 +906,7 @@ export default {
   'Y levels': 'Y 座標',
   You: '你',
   'You and {n} players': '你和 {n} 位玩家',
+  'You have a pending suggestion for this build': '你對這個建築的建議正在等待處理',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '你還沒在 {server} 上開啟過它，所以沒有儲存的副本。在 Minecraft 中加入該伺服器並開啟一次，就能保留在這裡。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':
