@@ -297,6 +297,50 @@ async function check(name, browserType, executablePath) {
             (before) => document.querySelector('#hover:not([hidden]) .hc-pos')?.textContent === before,
             pos,
           );
+          await p.focus('#act-measure');
+          await p.keyboard.press('m');
+          const click = async () => {
+            await p.mouse.down();
+            await p.mouse.up();
+          };
+          await click();
+          await p.keyboard.down('Shift');
+          await p.waitForFunction((before) => {
+            const hover = document.querySelector('#hover:not([hidden]) .num');
+            return hover && hover.textContent !== before;
+          }, pos);
+          const front = await p.textContent('#hover .num');
+          await click();
+          await p.keyboard.up('Shift');
+          const ends = await p.locator('.measure-end .num').allTextContents();
+          const size = await p.textContent('.measure-size');
+          if (ends[0] !== pos || ends[1] !== front || size.split(' × ').sort().join() !== '1,1,2')
+            problems.push(`measuring ${pos} to ${front} shows ${ends.join(' to ')} spanning ${size}`);
+          await click();
+          if ((await p.locator('.measure-end').count()) !== 1) problems.push('a third click did not start over');
+          await click();
+          await p.setViewportSize({ width: 568, height: 320 });
+          await p.click('[data-cam=on]');
+          await p.waitForSelector('#measure-card.below-controls');
+          const bounds = await p.locator('#measure-card').boundingBox();
+          if (bounds.y + bounds.height > 320) problems.push('Blueprint clips the Measure card in landscape');
+          await p.locator('.measure-end').nth(1).scrollIntoViewIfNeeded();
+          const cubeReachable = await p.locator('#nav-cube').evaluate((cube) => {
+            const { x, y, width, height } = cube.getBoundingClientRect();
+            return cube.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          });
+          if (!cubeReachable) problems.push('Measure covers the view cube in landscape');
+          await p.keyboard.press('Escape');
+          if (await p.isVisible('#measure-card')) problems.push('Escape left Measure on');
+          await p.click('#toggle-sidebar');
+          await p.click('#open-palette');
+          await p.fill('#palette-input', 'Measure');
+          await p.press('#palette-input', 'Enter');
+          if (!(await p.isVisible('#measure-card')) || (await p.locator('.main').evaluate((el) => el.inert)))
+            problems.push('choosing Measure from the sidebar left the view unavailable');
+          await p.keyboard.press('Escape');
+          await p.setViewportSize({ width: 1280, height: 800 });
+          await p.click('[data-cam=""]');
         }
         await p.click('[data-mode=order]');
         await p.waitForSelector('#order-card:not([hidden])', { timeout: 20000 });

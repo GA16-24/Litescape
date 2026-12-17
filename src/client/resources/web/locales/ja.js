@@ -59,6 +59,7 @@ export default {
   'Blocks are replaced in this window only. See Replaced in this view.':
     'ブロックはこのウィンドウでだけ置き換えられています。「このビューで置き換え中」を参照してください。',
   'Blocks around it': '周囲のブロック数',
+  'Blocks, counting both ends': '両端を含むブロック数',
   Blueprint: '設計図',
   'Blueprint shows the build without shaders.': '設計図ビューはシェーダーなしで表示します。',
   'Blueprint side': '設計図の向き',
@@ -108,7 +109,10 @@ export default {
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
   'Choose who': '公開範囲を選ぶ',
   Clear: '晴れ',
+  'Click a block to measure from. Shift-click picks the space in front of it.':
+    '始点のブロックをクリックします。Shift キーを押しながらクリックすると、手前のマスを選べます。',
   'Click a block to pin the note to.': 'メモを付けるブロックをクリックしてください。',
+  'Click a second block.': '2 つ目のブロックをクリックします。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'ビューでチェスト、樽、ホッパーをクリックすると、アイテムで満タンに保てます。かまどなら原石の鉄と石炭など。',
   'Click the block to stand on.': '立つブロックをクリックしてください。',
@@ -150,6 +154,7 @@ export default {
   'Copy all': 'すべてコピー',
   'Copy as text': 'テキストとしてコピー',
   'Copy block report': 'ブロックレポートをコピー',
+  'Copy coordinates': '座標をコピー',
   'Copy error message': 'エラーメッセージをコピー',
   'Copy material list': '資材リストをコピー',
   'Copy screenshot': 'スクリーンショットをコピー',
@@ -243,6 +248,7 @@ export default {
     'まだ置いていないブロックと、すべてのエンティティ用アイテムの分です。',
   'For the blocks not placed yet.': 'まだ置いていないブロックの分です。',
   'Forget this file': 'このファイルを忘れる',
+  From: '始点',
   'From Modrinth': 'Modrinth から',
   'From server': 'サーバーから',
   'From the east': '東から',
@@ -348,6 +354,8 @@ export default {
   Materials: '資材',
   'Materials, build progress, sharing and shaders for the open view.':
     '開いているビューの資材、建築の進捗、共有、シェーダー。',
+  Measure: '計測',
+  'Measure shows the build without shaders.': '計測中はシェーダーなしで建築物を表示します。',
   'Merge and share': '統合して共有',
   'Merge with your other shares?': 'ほかの共有と統合しますか？',
   Midnight: '真夜中',
@@ -725,6 +733,7 @@ export default {
   'Still missing': '未設置',
   'Stop accepting': '認めるのをやめる',
   'Stop accepting {placed} for {block}': '{block} の代わりの {placed} を認めるのをやめる',
+  'Stop measuring': '計測を終了',
   'Stop sharing': '共有を停止',
   'Stop sharing this placement': 'この配置の共有を停止',
   'Stop test': 'テストを停止',
@@ -858,6 +867,7 @@ export default {
   "This zip has no shaders folder, so it isn't a shader pack":
     'この zip には shaders フォルダーがないため、シェーダーパックではありません',
   'Time of day': '時刻',
+  To: '終点',
   'Toggle details panel': '詳細パネルの表示切り替え',
   'Toggle sidebar': 'サイドバーの表示切り替え',
   'Too big to send. Export a smaller part of the build.':

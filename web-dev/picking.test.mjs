@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { beats, entityGroup, pickEntity } from '../src/client/resources/web/entities.js';
 import { Heads } from '../src/client/resources/web/heads.js';
-import { pickVoxel } from '../src/client/resources/web/picking.js';
-import { sections, set } from '../src/client/resources/web/sections.js';
+import { blockSpan, pickVoxel } from '../src/client/resources/web/picking.js';
+import { sections, set, slotXYZ } from '../src/client/resources/web/sections.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
 
 const center = new THREE.Vector2();
@@ -77,4 +77,40 @@ test('returning to perspective restores its eye origin and unbounded reach', () 
   assert.ok(ray.ray.origin.equals(camera.position));
   assert.equal(ray.far, Infinity);
   assert.equal(pickEntity(carts(110, 5), ray).e.pos[1], 5);
+});
+
+test('measure counts both end blocks and keeps the direction of each world offset', () => {
+  const a = [20, -63, -3];
+  const b = [9, -59, 3];
+  assert.deepEqual(blockSpan(a, b), { size: [12, 5, 7], delta: [-11, 4, 6] });
+  assert.deepEqual(blockSpan(b, a), { size: [12, 5, 7], delta: [11, -4, -6] });
+  assert.deepEqual(blockSpan(a, a), { size: [1, 1, 1], delta: [0, 0, 0] });
+});
+
+test('Blueprint picks the cell in front of the first visible layer from either side', () => {
+  const ray = new THREE.Raycaster();
+  assert.deepEqual(pick(ray, blueprint(200, -1), 255).front, [0, 256, 0]);
+  assert.deepEqual(pick(ray, blueprint(30, 1), 0).front, [0, -1, 0]);
+  assert.deepEqual(pick(ray, blueprint(110, -1), 12, 64).front, [0, 65, 0]);
+  assert.deepEqual(pick(ray, blueprint(110, 1), 12, 64).front, [0, 11, 0]);
+});
+
+test('perspective uses the face crossed at the hit, including when isolation hides nearer blocks', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const blocks = sections([20, 1, 3]);
+  set(blocks, 19, 0, 0, 1);
+  set(blocks, 16, 0, 1, 1);
+  const visible = blocks.data.slice();
+  const ray = new THREE.Raycaster();
+  const aim = (x, z) => {
+    camera.position.set(x, 0.5, z);
+    camera.lookAt(16.5, 0.5, 1.5);
+    camera.updateMatrixWorld();
+    return pickVoxel(ray, camera, center, blocks, visible);
+  };
+  assert.deepEqual(aim(23.5, -0.5).front, [20, 0, 0]);
+  visible[slotXYZ(blocks, 19, 0, 0)] = 0;
+  assert.deepEqual(aim(23.5, -0.5).front, [17, 0, 1]);
+  assert.deepEqual(aim(16.5, 10).front, [16, 0, 2]);
+  assert.equal(aim(16.5, 1.3).front, null);
 });

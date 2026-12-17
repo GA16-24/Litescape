@@ -18,7 +18,7 @@ import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNam
 import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
-import { pickVoxel } from './picking.js';
+import { blockSpan, pickVoxel } from './picking.js';
 import { qr } from './qr.js';
 import { bundles, itemAmounts } from './quantities.js';
 import { rawMaterials } from './raw.js';
@@ -133,6 +133,8 @@ const ICON = {
     '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></svg>',
   camera:
     '<svg class="i" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>',
+  ruler:
+    '<svg class="i" viewBox="0 0 24 24"><path d="m3.5 15.5 12-12 5 5-12 12z"/><path d="m7.5 11.5 2 2M10.5 8.5l2 2M13.5 5.5l2 2"/></svg>',
   layers:
     '<svg class="i" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg>',
   filter: '<svg class="i" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>',
@@ -215,7 +217,8 @@ const S = {
   farmHot: null, // "x,y,z" of the picked block whose row the pointer or focus is on
   farmRefused: '', // the block the last click in the view couldn't pick
   farmFeed: new Map(), // "x,y,z" of a container -> item id the test keeps it full of
-  farmPick: null, // 'afk', 'flip' or 'feed' while choosing them in the view
+  pickMode: null, // 'measure', or 'afk', 'flip' or 'feed' for the farm test
+  measure: [], // up to two [x, y, z] points in world coordinates
   farmTicks: 72000,
   farmBiome: 'minecraft:plains',
   farmDim: 'minecraft:overworld',
@@ -297,6 +300,14 @@ changeBox.scale.setScalar(1.15);
 changeBox.visible = false;
 changeBox.renderOrder = 10;
 scene.add(changeBox);
+// Measure's two ends and the line between them, drawn through the blocks in front like the walk's box.
+const measureMat = walkBox.material.clone();
+const measureEnds = [0, 1].map(() => new THREE.LineSegments(cursor.geometry, measureMat));
+const measureLine = new THREE.Line(new THREE.BufferGeometry(), measureMat);
+for (const o of [...measureEnds, measureLine]) {
+  Object.assign(o, { visible: false, renderOrder: 10, frustumCulled: false });
+  scene.add(o);
+}
 // Blocks mobs can spawn on: a magenta square on top of each, apart from the build status colors.
 const spawnMarks = new THREE.Mesh(
   new THREE.BufferGeometry(),
@@ -357,6 +368,7 @@ function applyTheme() {
   cursor.material.color.set(light ? 0x111111 : 0xffffff);
   syncWalkBox(); // its color comes from the theme's status colors
   if (boxLines) boxLines.material.color.set(cssVar('--accent'));
+  measureMat.color.set(cssVar('--accent-text'));
   if (farmMarks.children.length) renderFarmMarks();
   if (S.changes?.data) drawChanges();
   if (gridHelper) setGridColors();
@@ -377,6 +389,9 @@ function resize() {
   const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
   inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
+  const measure = $('measure-card').classList;
+  measure.toggle('below-controls', r.width - inset < 620);
+  measure.toggle('below-cube', r.height < 460 && r.width - inset >= 440);
   renderer.getSize(renderSize);
   const ratio = pixelRatio();
   if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
@@ -893,7 +908,6 @@ async function open(desc, { force = false, replace = false } = {}) {
   }
   if (changedView) {
     // Picking in the view belongs to the view it started in
-    S.farmPick = null;
     S.farmAfkBlocked = null;
     S.farmRefused = '';
     S.farmHot = null;
@@ -1092,6 +1106,7 @@ function prepare(data, atlas, refit) {
   if (refit && data.nonAir > LOD_BLOCKS) frameBlocks(); // so the first chunks are coarse or not from where the camera ends up
   remesh();
   renderAll();
+  renderMeasure();
   renderFarmMarks();
 }
 
@@ -2175,6 +2190,9 @@ function parseHash(hash = location.hash) {
 function clearScene() {
   for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   clearFarmMarks();
+  canvas.style.cursor = '';
+  S.pickMode = null;
+  renderMeasure();
   hideHover();
   walkBox.visible = false;
   clearChanges();
@@ -2956,7 +2974,7 @@ function renderTop() {
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
   const has = !!data;
-  for (const id of ['act-refresh', 'act-fit', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
+  for (const id of ['act-refresh', 'act-fit', 'act-measure', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
     $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
   views.update($('overlay').hidden);
@@ -3660,7 +3678,6 @@ function farmHtml(d, data) {
     S.farmAfkBlocked = null;
     S.farmHot = null;
     S.farmRefused = '';
-    S.farmPick = null;
     S.farmError = '';
   }
   const f = S.farm.id === d.id && S.farm.modified === data.modified ? S.farm : {};
@@ -3674,10 +3691,10 @@ function farmHtml(d, data) {
 
   // Three pickers that work alike: a heading with Choose in 3D, a hint while picking, then one row per picked block with
   // the numbered badge its label in the view carries, so nobody has to read coordinates.
-  if (shaderOn() && (S.farmPick || S.farmAfk || S.farmFlip.size || S.farmFeed.size))
+  if (shaderOn() && (S.pickMode || S.farmAfk || S.farmFlip.size || S.farmFeed.size))
     h += `<p class="updated farm-hint">${t("The marks don't show while a shader pack is on.")}</p>`;
   const picker = (kind, title, hint) => {
-    const on = S.farmPick === kind;
+    const on = S.pickMode === kind;
     const label = on ? (kind === 'afk' ? t('Cancel') : t('Done')) : t('Choose in 3D');
     const refused = on && S.farmRefused;
     return `<div class="sh-field farm-head"><span>${title}</span><button class="link" id="farm-pick-${kind}" aria-pressed="${on}" ${off}>${label}</button></div>${
@@ -3701,7 +3718,7 @@ function farmHtml(d, data) {
       t('On {block}', { block: S.farmAfkOn }),
       remove('id="farm-clear-afk"', t('AFK spot')),
     );
-  else if (S.farmPick !== 'afk') h += none(t('Not set, so no mobs spawn.'));
+  else if (S.pickMode !== 'afk') h += none(t('Not set, so no mobs spawn.'));
 
   if (farmTriggers(data).length) {
     h += picker(
@@ -3713,7 +3730,7 @@ function farmHtml(d, data) {
     flipped.forEach(([at, n], i) => {
       h += row('flip', at, i + 1, nameOf(n), remove(`data-farm-flip="${at}"`, `${nameOf(n)} ${i + 1}`));
     });
-    if (!flipped.length && S.farmPick !== 'flip') h += none(t('None, so the farm runs as built.'));
+    if (!flipped.length && S.pickMode !== 'flip') h += none(t('None, so the farm runs as built.'));
   }
 
   const containers = farmContainers(data);
@@ -3726,7 +3743,7 @@ function farmHtml(d, data) {
       ),
     );
     const fed = farmPicked(data, farmContainers, S.farmFeed);
-    if (!fed.length && S.farmPick !== 'feed') h += none(t('None, so every container starts empty.'));
+    if (!fed.length && S.pickMode !== 'feed') h += none(t('None, so every container starts empty.'));
     fed.forEach(([at, n], i) => {
       const name = `${nameOf(n)} ${i + 1}`;
       const items = FEED_ITEMS.map(
@@ -4128,6 +4145,7 @@ function pinClick(el) {
   } else if ('pinSave' in b.dataset) savePinDraft();
   else if ('pinCancel' in b.dataset) cancelPin();
   else {
+    if (S.pickMode) setPickMode(null);
     S.pinPick = true;
     canvas.style.cursor = 'crosshair';
     renderInspector();
@@ -4365,7 +4383,6 @@ function clearFarmMarks() {
   farmMarks.clear();
   farmTagLayer.replaceChildren();
   farmTags = [];
-  canvas.style.cursor = '';
 }
 // One box's edges; the candidates while picking share one object, since a storage build can have thousands of hoppers.
 const EDGES = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04)).attributes.position.array;
@@ -4373,7 +4390,6 @@ const EDGES = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04)).a
 function renderFarmMarks() {
   clearFarmMarks();
   needsRender = true;
-  if (S.farmPick) canvas.style.cursor = 'crosshair';
   const d = S.data;
   if (!d || S.desc?.type !== 'file') return;
   const local = (at, dy) => {
@@ -4439,20 +4455,18 @@ function renderFarmMarks() {
     mark(at, 1.04, 1.04, 'flip', num(i + 1, nameOf(n), at));
   for (const [i, [at]] of farmPicked(d, farmContainers, S.farmFeed).entries())
     mark(at, 1.04, 1.04, 'feed', num(i + 1, nameOf(S.farmFeed.get(at)), at));
-  if (S.farmPick === 'flip') candidates(farmTriggers(d), S.farmFlip);
-  if (S.farmPick === 'feed') candidates(farmContainers(d), S.farmFeed);
+  if (S.pickMode === 'flip') candidates(farmTriggers(d), S.farmFlip);
+  if (S.pickMode === 'feed') candidates(farmContainers(d), S.farmFeed);
 }
 
-/** A click in the view while choosing the AFK spot or the levers. Returns whether it was used. */
 function farmClick(hit) {
-  if (!S.farmPick || !hit) return false;
   const d = S.data;
-  const at = [d.origin[0] + hit.x, d.origin[1] + hit.y, d.origin[2] + hit.z];
+  const at = worldPoint([hit.x, hit.y, hit.z]);
   const block = blockAtWorld(d, at);
   const clicked = nameOf(block.n);
   const refuse = t("{block} can't be picked here.", { block: clicked });
   S.farmRefused = '';
-  if (S.farmPick === 'afk') {
+  if (S.pickMode === 'afk') {
     // Standing on top of the clicked block, with room for a player's feet and head.
     const feet = [at[0], at[1] + 1, at[2]];
     if (!block.collides) {
@@ -4460,16 +4474,16 @@ function farmClick(hit) {
       S.farmAfkBlocked = null;
       renderFarmMarks();
       renderInspector();
-      return true;
+      return;
     }
     const blocked = [feet, [at[0], at[1] + 2, at[2]]].find((p) => blockAtWorld(d, p)?.collides);
     S.farmAfkBlocked = blocked && { block: nameOf(blockAtWorld(d, blocked).n), at: blocked.join(',') };
     if (!blocked) {
       S.farmAfk = feet.join(',');
       S.farmAfkOn = clicked;
-      S.farmPick = null;
+      return setPickMode(null);
     }
-  } else if (S.farmPick === 'feed') {
+  } else if (S.pickMode === 'feed') {
     const key = at.join(',');
     if (!farmContainers(d).some(([k]) => k === key))
       S.farmRefused = /^minecraft:(furnace|smoker|blast_furnace)$/.test(block.n)
@@ -4490,8 +4504,89 @@ function farmClick(hit) {
   }
   renderFarmMarks();
   renderInspector();
-  return true;
 }
+
+function setPickMode(mode) {
+  const wasShaded = shaderWanted();
+  S.pinPick = false;
+  S.pickMode = mode;
+  canvas.style.cursor = mode ? 'crosshair' : '';
+  S.farmAfkBlocked = null;
+  S.farmRefused = '';
+  if (wasShaded !== shaderWanted()) remesh();
+  if (SH.settings.enabled) syncShaderView();
+  pickQueued = true;
+  renderMeasure();
+  renderFarmMarks();
+  renderInspector();
+}
+
+function toggleMeasure() {
+  if (!S.data) return;
+  if (narrow.matches && S.pickMode !== 'measure') {
+    toggle('sidebar', false);
+    toggle('inspector', false);
+  }
+  setPickMode(S.pickMode === 'measure' ? null : 'measure');
+}
+
+function pickCell(hit, shift) {
+  return S.pickMode === 'measure' && shift && hit.front ? hit.front : [hit.x, hit.y, hit.z];
+}
+
+const worldPoint = (at) => at.map((v, i) => v + S.data.origin[i]);
+
+function measureClick(at) {
+  if (S.measure.length === 2) S.measure = [];
+  S.measure.push(at);
+  renderMeasure();
+  say([...$('measure-result').children].map((el) => el.textContent).join('. '));
+  pickQueued = true;
+}
+
+function drawMeasure(hover) {
+  const [from, to = hover] = S.measure;
+  measureEnds.forEach((box, i) => {
+    const at = i ? to : from;
+    box.visible = !!at;
+    if (at) box.position.set(...at.map((v, a) => v - S.data.origin[a] + 0.5));
+  });
+  measureLine.visible = !!to;
+  if (to) measureLine.geometry.setFromPoints(measureEnds.map((box) => box.position));
+  needsRender = true;
+}
+
+const spanText = (size) => size.map((v) => fmt.format(v)).join(' × ');
+
+function renderMeasure() {
+  const on = S.pickMode === 'measure';
+  if (!on) S.measure = [];
+  $('act-measure').setAttribute('aria-pressed', String(on));
+  drawMeasure();
+  const card = $('measure-card');
+  card.hidden = !on;
+  if (!on) return;
+  const [from, to] = S.measure;
+  let result;
+  if (to) {
+    const { size, delta } = blockSpan(from, to);
+    const offset = delta.map((v, i) => `d${'xyz'[i]} ${v > 0 ? '+' : ''}${fmt.format(v)}`).join(' · ');
+    result = `<div class="measure-size num">${spanText(size)}</div><div class="measure-note">${t('Blocks, counting both ends')}</div><div class="num">${offset}</div>`;
+  } else {
+    result = `<div class="measure-note">${from ? t('Click a second block.') : t('Click a block to measure from. Shift-click picks the space in front of it.')}</div>`;
+  }
+  const row = (label, at) =>
+    `<div class="measure-end"><span>${label}</span> <span class="num">${at.join(', ')}</span>${navigator.clipboard ? `<button type="button" class="icon-btn sm" data-copy-at="${at.join(' ')}" aria-label="${t('Copy coordinates')}" data-tip="${t('Copy coordinates')}">${ICON.copy}</button>` : ''}</div>`;
+  $('measure-result').innerHTML =
+    `<div class="hc-title">${ICON.ruler}${t('Measure')}<button type="button" class="icon-btn sm" id="measure-close" aria-label="${t('Stop measuring')}" data-tip="${t('Stop measuring')}" data-key="Esc">${ICON.x}</button></div>
+    ${result}${from ? row(t('From'), from) : ''}${to ? row(t('To'), to) : ''}`;
+}
+$('measure-card').addEventListener('click', (e) => {
+  if (e.target.closest('#measure-close')) return setPickMode(null);
+  const b = e.target.closest('[data-copy-at]');
+  if (b) copyToast(b, b.dataset.copyAt);
+});
+$('act-measure').addEventListener('click', toggleMeasure);
 
 let farmTimer;
 async function pollFarm() {
@@ -4521,11 +4616,8 @@ async function farmRun() {
   });
   if (S.farmAfk) q.set('afk', S.farmAfk);
   if (S.farmAgree) q.set('agree', '1');
-  S.farmPick = null;
-  S.farmAfkBlocked = null;
-  S.farmRefused = '';
   S.farmError = '';
-  renderFarmMarks();
+  setPickMode(null);
   try {
     S.farm = await api(`api/farm?${q}`, { method: 'POST' });
   } catch (err) {
@@ -5284,13 +5376,7 @@ $('inspector').addEventListener('click', (e) => {
       : t.closest('#farm-pick-feed')
         ? 'feed'
         : null;
-  if (pickAs) {
-    S.farmPick = S.farmPick === pickAs ? null : pickAs;
-    S.farmAfkBlocked = null;
-    S.farmRefused = '';
-    renderFarmMarks();
-    return renderInspector();
-  }
+  if (pickAs) return setPickMode(S.pickMode === pickAs ? null : pickAs);
   const unfeed = t.closest('[data-farm-unfeed]')?.dataset.farmUnfeed;
   if (unfeed) {
     S.farmFeed.delete(unfeed);
@@ -6295,10 +6381,19 @@ $('open-palette').addEventListener('click', () => openPalette(''));
 // Picking walks the voxel grid along the mouse ray, which is much faster than a triangle raycast.
 const ndc = new THREE.Vector2();
 const ray = new THREE.Raycaster();
+let shiftHeld = false;
+function updateShift(e) {
+  if (shiftHeld !== e.shiftKey && S.pickMode === 'measure') pickQueued = true;
+  shiftHeld = e.shiftKey;
+}
+document.addEventListener('keydown', updateShift);
+document.addEventListener('keyup', updateShift);
+
 let lastMouse = null,
   downAt = null;
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
+  shiftHeld = e.shiftKey;
   pickQueued = true;
 });
 canvas.addEventListener('pointerleave', () => {
@@ -6315,12 +6410,16 @@ canvas.addEventListener('pointerup', (e) => {
     pickQueued = true;
   }
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
-  if (narrow.matches && e.isPrimary && !S.pinPick && !S.farmPick && !$('app').classList.contains('no-inspector'))
+  if (narrow.matches && e.isPrimary && !S.pinPick && !S.pickMode && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
   const hit = voxelAt(e);
   if (S.pinPick) return pinBlock(hit);
   if (entityAhead(hit)) return;
-  if (farmClick(hit)) return;
+  if (S.pickMode === 'measure') {
+    if (hit) measureClick(worldPoint(pickCell(hit, e.shiftKey)));
+    return;
+  }
+  if (S.pickMode && hit) return farmClick(hit);
   const block = hit && S.data.palette[blockAt(S.data.sec, hit.i)];
   if (block && !block.t) isolate(block.mid);
   else if (S.iso >= 0) isolate(S.iso); // empty space or the surroundings: show everything again
@@ -6350,7 +6449,7 @@ canvas.addEventListener(
 
 /** The entity under the pointer if the ray reaches it before the block voxelAt found; shader packs don't draw entities. */
 function entityAhead(hit) {
-  const ent = S.vis && !shaderOn() && !S.farmPick && pickEntity(entityMeshes, ray); // voxelAt has aimed the ray
+  const ent = S.vis && !shaderOn() && !S.pickMode && pickEntity(entityMeshes, ray); // voxelAt has aimed the ray
   return ent && beats(ent, hit, ray.ray, S.data.origin) ? ent.e : null;
 }
 
@@ -6372,7 +6471,7 @@ function pick() {
   }
   camera.updateMatrixWorld();
   const hit = voxelAt(lastMouse);
-  const head = S.vis && !shaderOn() && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
+  const head = S.vis && !shaderOn() && !S.pickMode && heads.pick(ray); // voxelAt aimed the ray; heads draw over the build
   if (head) return showHead(head);
   const ent = entityAhead(hit);
   if (ent) return showEntity(ent);
@@ -6381,20 +6480,28 @@ function pick() {
     return;
   }
   const d = S.data;
-  const e = d.palette[blockAt(d.sec, hit.i)];
-  cursor.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+  const measuring = S.pickMode === 'measure';
+  S.hover = pickCell(hit, shiftHeld);
+  cursor.position.set(...S.hover.map((v) => v + 0.5));
   cursor.scale.setScalar(1);
   cursor.visible = true;
-  S.hover = [hit.x, hit.y, hit.z];
   needsRender = true;
-  const st = S.status ? S.status[hit.i] : 0;
   const card = $('hover');
+  if (measuring) {
+    const at = worldPoint(S.hover);
+    const preview = S.measure.length === 1;
+    if (preview) drawMeasure(at);
+    card.innerHTML = `<div class="num">${at.join(', ')}</div>${preview ? `<div class="hc-measure num">${spanText(blockSpan(S.measure[0], at).size)}</div>` : ''}`;
+    return placeCard(card);
+  }
+  const e = d.palette[blockAt(d.sec, hit.i)];
+  const st = S.status ? S.status[hit.i] : 0;
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
-    ${props && !S.farmPick ? `<div class="hc-sub">${esc(props)}</div>` : ''}
+    ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
-    ${S.farmPick ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
+    ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
     ${itemsHtml(want)}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
     ${contentsHtml(hit.i, st, want)}
@@ -6436,7 +6543,7 @@ function showEntity(e) {
   const items = (e.items || []).map(([id, n]) => [0, n, '', d.icons?.[id], id]);
   card.innerHTML = `<div class="hc-title">${icon ? `<img alt="" src="${icon}" width="16" height="16" style="image-rendering:pixelated">` : ''}${esc(nameOf(e.id))}</div>
     ${typeof e.art?.[0] === 'string' ? `<div class="hc-sub">${esc(artName(e.art[0]))}</div>` : ''}
-    ${S.farmPick ? '' : `<div class="hc-pos">${e.pos.map(Math.floor).join(', ')}</div>`}
+    ${S.pickMode ? '' : `<div class="hc-pos">${e.pos.map(Math.floor).join(', ')}</div>`}
     ${itemsHtml(items)}
     ${S.status ? `<div class="hc-status">${t("Build progress doesn't check entities")}</div>` : ''}`;
   placeCard(card);
@@ -6469,6 +6576,7 @@ function itemsHtml(items) {
 function hideHover() {
   $('hover').hidden = true;
   S.hover = null;
+  if (measureLine.visible && !S.measure[1]) drawMeasure(); // the line to the pointer goes with it
   if (cursor.visible) {
     cursor.visible = false;
     needsRender = true;
@@ -6524,7 +6632,8 @@ if (iris)
     renderInspector();
   };
 
-const shaderWanted = () => !!iris && SH.settings.enabled && SH.live && camera === persp && lightFits();
+const shaderWanted = () =>
+  !!iris && SH.settings.enabled && SH.live && camera === persp && S.pickMode !== 'measure' && lightFits();
 function shaderOn() {
   return shaderWanted() && SH.meshReady && !!S.data && !iris.lost && $('overlay').hidden;
 }
@@ -6575,7 +6684,9 @@ function syncShaderView() {
   if (!on) needsRender = true;
   const pill = $('shader-pill');
   const flat = !!S.data && SH.settings.enabled && camera === ortho && !!iris;
-  const showPill = (!!S.data && SH.settings.enabled && SH.status === 'compiling') || flat;
+  const measuring = !!S.data && SH.settings.enabled && S.pickMode === 'measure' && !!iris;
+  $('measure-shaders').hidden = !measuring;
+  const showPill = !measuring && ((!!S.data && SH.settings.enabled && SH.status === 'compiling') || flat);
   pill.hidden = !showPill;
   if (flat) pill.textContent = t('Blueprint shows the build without shaders.');
   else if (showPill)
@@ -7204,6 +7315,7 @@ const COMMANDS = () => {
     has && VIDEO && { title: t('Record video: turntable'), icon: ICON.video, run: () => record('turntable') },
     has && VIDEO && { title: t('Record video: build timelapse'), icon: ICON.video, run: () => record('timelapse') },
     has && !EXPORT && { title: t('Export as web page'), icon: ICON.page, run: openExport },
+    has && { title: t('Measure'), key: 'M', icon: ICON.ruler, run: toggleMeasure },
     has && {
       title: t(camera === ortho ? 'Perspective view' : 'Blueprint view'),
       key: 'B',
@@ -7531,6 +7643,7 @@ const KEYS = [
       [t('Shaders on or off'), 'V'],
       [t('Perspective or blueprint view'), 'B'],
       [t('Missing-block ghosts'), 'G'],
+      [t('Measure'), 'M'],
     ],
   ],
   [
@@ -7793,14 +7906,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (S.pinPick) return cancelPin();
-    if (S.farmPick) {
-      S.farmPick = null;
-      S.farmAfkBlocked = null;
-      S.farmRefused = '';
-      renderFarmMarks();
-      renderInspector();
-      return;
-    }
+    if (S.pickMode) return setPickMode(null);
     if (narrow.matches && !e.defaultPrevented) {
       const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));
       if (panel) return toggle(panel, false);
@@ -7831,6 +7937,7 @@ document.addEventListener('keydown', (e) => {
     2: () => setFilter('remaining'),
     3: () => setFilter('problems'),
     n: () => (steppingChanges() ? stepChange : walk)(e.shiftKey ? -1 : 1),
+    m: () => !e.repeat && toggleMeasure(),
     ArrowUp: () =>
       S.layerMode === 'order'
         ? setStep(S.step + 1)

@@ -69,6 +69,9 @@
             </form>
             <div id="view-list"></div>
           </section>
+          <button class="icon-btn" id="act-measure" type="button" aria-label="Measure" aria-pressed="false" data-tip="Measure" data-key="M">
+            <svg aria-hidden="true" class="i" viewBox="0 0 24 24"><path d="m3.5 15.5 12-12 5 5-12 12z"/><path d="m7.5 11.5 2 2M10.5 8.5l2 2M13.5 5.5l2 2"/></svg>
+          </button>
           <button class="icon-btn" id="act-shaders" type="button" data-no-export aria-label="Shaders" aria-pressed="false" data-tip="Shaders" data-key="V">
             <svg aria-hidden="true" class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7-5.6-1.9L10.1 9z"/><path d="M19 15.5v4M17 17.5h4"/></svg>
           </button>
@@ -109,6 +112,10 @@
         </div>
         <div class="overlay" id="overlay" hidden></div>
         <div class="hover-card" id="hover" hidden></div>
+        <fieldset class="hover-card measure-card" id="measure-card" aria-label="Measure" hidden>
+          <div id="measure-result"></div>
+          <div class="measure-note" id="measure-shaders" role="status" hidden>Measure shows the build without shaders.</div>
+        </fieldset>
         <fieldset class="nav-cube" id="nav-cube" aria-label="View cube" hidden><div class="nav-cube-turn"></div></fieldset>
         <div class="layers" id="layers" hidden>
           <!-- biome-ignore-start lint/a11y/useSemanticElements: segmented buttons; app.js keeps aria-checked in sync -->
