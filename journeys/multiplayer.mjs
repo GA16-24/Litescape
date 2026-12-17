@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+
+import { checkPlan, receiver } from './live.mjs';
 
 const setup = JSON.parse(readFileSync('versions/26.3/build/multiplayer.json'));
 // The dedicated server derives these UUIDs from OfflinePlayer:<name>.
@@ -17,6 +19,39 @@ const origins = Array.from({ length: 10 }, (_, i) => `http://127.0.0.1:${8723 + 
 const root = mkdtempSync(join(tmpdir(), 'litescape-pair-'));
 const server = { name: 'server' };
 const children = new Set();
+let live;
+
+async function playerCommand(who, line, reply) {
+  who.log = '';
+  const file = join(root, who.name, 'command');
+  writeFileSync(file, `litescape live ${line}`);
+  await until(line, () => !existsSync(file) && who.log.includes(reply));
+}
+
+async function grant(id, persist) {
+  server.log = '';
+  command('litescape live inspect RiverOwner');
+  await until('console inspection', () => server.log.includes(`grant ${id}`));
+  command(`litescape live grant${persist ? '-persistent' : ''} ${id}`);
+  await until('grant', () => server.log.includes(`Approved for ${owner.uuid}`));
+}
+
+async function liveEvent(method) {
+  const event = await until(method, () => live.events.shift());
+  assert.equal(event.method, method);
+  return event;
+}
+
+async function haltServer() {
+  command('stop');
+  assert.equal(await server.done, 0);
+  server.child = null;
+}
+
+async function startServer() {
+  start(server, ['net.fabricmc.loader.impl.launch.knot.KnotServer', 'nogui']);
+  await until('server startup', () => server.log.includes('Done ('));
+}
 
 function start(who, args) {
   const cwd = join(root, who.name);
@@ -98,8 +133,7 @@ const mark = (who, file) => writeFileSync(join(root, who.name, file), '');
 
 async function boot(port) {
   const address = `127.0.0.1:${port}`;
-  start(server, ['net.fabricmc.loader.impl.launch.knot.KnotServer', 'nogui']);
-  await until('server startup', () => server.log.includes('Done ('));
+  await startServer();
   command('setworldspawn 0 -60 0');
   command('forceload add 0 0');
   for (const who of players) {
@@ -199,6 +233,7 @@ try {
   socket.close();
   const world = join(root, 'server');
   mkdirSync(world);
+  live = await receiver(world);
   writeFileSync(join(world, 'eula.txt'), 'eula=true\n');
   writeFileSync(join(world, 'whitelist.json'), JSON.stringify(players));
   writeFileSync(
@@ -212,6 +247,7 @@ spawn-protection=0
 max-players=2
 view-distance=4
 simulation-distance=4
+pause-when-empty-seconds=-1
 gamemode=creative
 difficulty=peaceful
 generate-structures=false
@@ -243,8 +279,32 @@ level-seed=816742
   await progress(id, [1, 2, 2, 2]);
   rmSync(join(root, builder.name, 'place'));
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
+  await playerCommand(owner, 'publish Bridge', 'No live permission');
+  await grant(id, false);
+  await playerCommand(builder, 'publish Bridge', 'No live permission');
+  await playerCommand(owner, 'publish-persistent Bridge', 'ends on server restart');
+  assert.equal(live.events.length, 0);
+  await playerCommand(owner, 'publish Bridge', 'Publishing');
+  const first = await liveEvent('PUT');
+  checkPlan(first, 'Bridge');
+  await until('copyable public link', () => owner.log.includes('[Copy public link]'));
+  await playerCommand(owner, 'stop', 'removal pending');
+  assert.equal((await liveEvent('DELETE')).path, first.path);
+  await until('owner stop', () => server.log.includes('Public link removed'));
+  await grant(id, true);
+  await playerCommand(owner, 'publish-persistent Bridge', 'Publishing');
+  const changed = await liveEvent('PUT');
+  await api(owner, `share?id=${placement.id}`, {});
+  assert.equal((await liveEvent('DELETE')).path, changed.path);
+  await until('revision change', () => server.log.includes('Public link removed'));
+  await grant(id, false);
+  await playerCommand(owner, 'publish Bridge', 'Publishing');
+  const session = await liveEvent('PUT');
+  checkPlan(session, 'Bridge');
   await stop();
   await boot(port);
+  assert.equal((await liveEvent('DELETE')).path, session.path);
+  await playerCommand(owner, 'publish Bridge', 'No live permission');
   for (const who of players) {
     const share = await shared(who);
     assert.equal(share.access, 'players');
@@ -261,13 +321,69 @@ level-seed=816742
   await until('revocation', async () => !(await shared(builder)));
   await denied(id);
   await api(owner, `view?type=shared&id=${id}`);
-  await stop();
+  await grant(id, true);
+  await playerCommand(owner, 'publish Bridge', 'continues after server restarts');
+  await playerCommand(owner, 'publish-persistent River Span', 'Publishing');
+  const publication = await liveEvent('PUT');
+  checkPlan(publication, 'River Span');
+  assert.notEqual(publication.path, session.path);
+  await playerCommand(builder, 'stop', 'No live permission');
+  mark(owner, 'stop');
+  assert.equal(await owner.done, 0);
+  owner.child = null;
+  command('setblock 1 -60 0 minecraft:stone');
+  const update = await liveEvent('PATCH');
+  assert.equal(update.path, publication.path);
+  assert.deepEqual([...Buffer.from(update.body.status, 'base64')], [1, 1, 2, 2]);
+  assert.deepEqual(Object.keys(update.body).sort(), ['observedAt', 'status', 'version']);
+  command('forceload remove all');
+  mark(builder, 'stop');
+  assert.equal(await builder.done, 0);
+  builder.child = null;
+  await haltServer();
+  const config = join(world, 'config');
+  const resume = join(config, 'litweb-live-resume.json');
+  const pending = join(config, 'litweb-live-link.json');
+  const saved = readFileSync(resume, 'utf8');
+  const link = readFileSync(pending, 'utf8');
+  await startServer();
+  command('execute unless loaded 0 -60 0 run say unloaded-before');
+  await until('unloaded chunk', () => server.log.includes('unloaded-before'));
+  const resumed = await liveEvent('PATCH');
+  assert.equal(resumed.path, publication.path);
+  assert.deepEqual([...Buffer.from(resumed.body.status, 'base64')], [1, 1, 2, 2]);
+  command('execute unless loaded 0 -60 0 run say unloaded-after');
+  await until('no tickets', () => server.log.includes('unloaded-after'));
+  live.service.offline = true;
+  command('litescape live revoke');
+  assert.equal((await liveEvent('DELETE')).path, publication.path);
+  await haltServer();
+  live.service.offline = false;
+  await startServer();
+  assert.equal((await liveEvent('DELETE')).path, publication.path);
+  await until('confirmed deletion', () => server.log.includes('Public link removed'));
+  await haltServer();
+  assert(!existsSync(resume) && !existsSync(pending));
+  const altered = JSON.parse(saved);
+  altered.grant.revision++;
+  writeFileSync(resume, JSON.stringify(altered));
+  writeFileSync(pending, link);
+  await startServer();
+  assert.equal((await liveEvent('DELETE')).path, publication.path);
+  await until('changed grant rejected', () => server.log.includes('Public link removed'));
+  await haltServer();
+  assert(!existsSync(resume) && !existsSync(pending));
+  assert.equal(live.events.length, 0);
+  process.stdout.write(
+    'Live permissions, publication, creator disconnect, saved chunk, restart and pending revocation passed\n',
+  );
   process.stdout.write('Private access, invitation, progress, restart and revocation passed\n');
 } catch (error) {
   for (const who of [server, ...players]) console.error(who.name, who.log?.slice(-2000));
   throw error;
 } finally {
   clearTimeout(timeout);
+  live?.service.close();
   cleanup();
   await Promise.all([server.done, owner.done, builder.done]);
   rmSync(root, { recursive: true, force: true, maxRetries: 3 });

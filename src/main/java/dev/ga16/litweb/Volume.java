@@ -170,18 +170,26 @@ public final class Volume {
 					BlockState want = plan[blocks[i] & 0xFFFF];
 					if (want == null || want.isAir()) continue;
 					BlockState have = world.apply(pos.set(x0 + x, y0 + y, z0 + z));
-					boolean sub = have != null && subs.getOrDefault(want.getBlock(), Set.of()).contains(have.getBlock());
-					byte s = have == null ? UNKNOWN
-						: same(want, have) ? OK
-						: sub ? agrees(want, have) ? SUBSTITUTED : WRONG_STATE
-						: have.isAir() || have.canBeReplaced() && !have.is(want.getBlock()) ? MISSING
-						: have.is(want.getBlock()) ? redstone(want, have) ? WRONG_REDSTONE : WRONG_STATE : WRONG_BLOCK;
+					boolean sub = substitutes(want, have, subs);
+					byte s = compare(want, have, sub);
 					out[i] = s;
 					counts[s]++;
 					if (s == WRONG_STATE && shortfalls != null)
 						shortfalls.write(sub ? 255 : Math.max(0, items(want) - items(have)));
 				}
 		return out;
+	}
+
+	static boolean substitutes(BlockState want, @Nullable BlockState have, Map<Block, Set<Block>> subs) {
+		return have != null && subs.getOrDefault(want.getBlock(), Set.of()).contains(have.getBlock());
+	}
+
+	static byte compare(BlockState want, @Nullable BlockState have, boolean sub) {
+		return have == null ? UNKNOWN
+			: same(want, have) ? OK
+			: sub ? agrees(want, have) ? SUBSTITUTED : WRONG_STATE
+			: have.isAir() || have.canBeReplaced() && !have.is(want.getBlock()) ? MISSING
+			: have.is(want.getBlock()) ? redstone(want, have) ? WRONG_REDSTONE : WRONG_STATE : WRONG_BLOCK;
 	}
 
 	private static final Set<String> FACES = Set.of("up", "down", "north", "south", "east", "west");

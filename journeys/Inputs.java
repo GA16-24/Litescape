@@ -4,6 +4,8 @@ import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.util.PositionUtils;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
@@ -29,6 +31,15 @@ public class Inputs implements ClientModInitializer {
 			}
 			var player = mc.player;
 			if (player == null || mc.level == null || mc.gameMode == null) return;
+			Path command = Path.of("command");
+			if (Files.exists(command)) {
+				try {
+					player.connection.sendCommand(Files.readString(command));
+					Files.delete(command);
+				} catch (IOException e) {
+					throw new UncheckedIOException(e);
+				}
+			}
 			var start = new BlockPos(0, -60, 6);
 			var end = start.offset(3, 0, 0);
 			if (!created && Files.exists(Path.of("create")) && mc.level.getBlockState(start).is(Blocks.STONE)

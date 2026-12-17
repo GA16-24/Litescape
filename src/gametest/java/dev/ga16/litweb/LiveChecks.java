@@ -1,0 +1,41 @@
+package dev.ga16.litweb;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class LiveChecks {
+	public static void verify() {
+		CompoundTag chunk = new CompoundTag();
+		chunk.putString("Status", "minecraft:full");
+		chunk.putInt("xPos", -3);
+		chunk.putInt("zPos", 9);
+		//? if >=1.21.6 {
+		chunk.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
+		//?} else
+		//chunk.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+		ListTag sections = new ListTag();
+		CompoundTag section = new CompoundTag(), states = new CompoundTag();
+		ListTag palette = new ListTag();
+		palette.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.STONE.defaultBlockState()).getOrThrow());
+		states.put("palette", palette);
+		section.putByte("Y", (byte) -4);
+		section.put("block_states", states);
+		sections.add(section);
+		chunk.put("sections", sections);
+		var decoded = LiveObservation.section(chunk, -3, -4, 9);
+		if (decoded == null || !decoded.get(15, 0, 7).is(Blocks.STONE)) throw new AssertionError("Saved full section missing");
+		if (LiveObservation.section(chunk, 3, -4, 9) != null || LiveObservation.section(chunk, -3, 0, 9) != null)
+			throw new AssertionError("Read outside the approved section");
+		chunk.putString("Status", "minecraft:features");
+		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Incomplete chunk counted as known");
+		chunk.putString("Status", "minecraft:full");
+		chunk.putInt("DataVersion", 1);
+		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Unconverted chunk counted as known");
+	}
+
+	private LiveChecks() {}
+}

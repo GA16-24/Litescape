@@ -143,6 +143,7 @@ public final class LitWeb implements ModInitializer {
 	private final Set<String> creditedDirty = new HashSet<>();
 
 	private final Map<String, Shared> shared = new LinkedHashMap<>();
+	private final LivePublisher live = new LivePublisher(shared);
 	/** Decoded shares, least recently used first; cache() keeps them within LOADED_MAX blocks. */
 	private final LinkedHashMap<String, Volume> loaded = new LinkedHashMap<>(16, 0.75f, true);
 	/** What each share's containers should hold, from <id>.contents.json; absent for shares uploaded before contents were checked. */
@@ -167,6 +168,8 @@ public final class LitWeb implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(Reply.TYPE, Reply.CODEC);
 		*///?}
 		instance = this;
+		new LiveCommands(live, shared);
+		ServerLifecycleEvents.SERVER_STOPPING.register(s -> live.stop());
 		ServerLifecycleEvents.SERVER_STARTED.register(this::load);
 		//? if >=26.3 {
 		Farm.init();
@@ -179,6 +182,7 @@ public final class LitWeb implements ModInitializer {
 		*///?}
 		// Contribution counts change on every placed block; save and push them at most every 5 seconds.
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
+			live.tick();
 			if (s.getTickCount() % 100 == 0) flushContributors();
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
@@ -212,6 +216,8 @@ public final class LitWeb implements ModInitializer {
 		allowance.clear();
 		contributorsDirty = flushFailed = false;
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve("litweb-server.properties");
+		config.clear();
+		config.setProperty("live-publishing", "false");
 		config.setProperty("region-read", "ops");
 		config.setProperty("shared-progress", "everyone");
 		config.setProperty("max-shared-per-player", "20");
@@ -257,7 +263,12 @@ public final class LitWeb implements ModInitializer {
 				shared.put(s.id, s);
 			}
 			index = file;
+			live.load(server, dir, config);
 		} catch (IOException e) {
+			if (server.isDedicatedServer()) {
+				config.setProperty("live-publishing", "false");
+				live.load(server, server.getWorldPath(LevelResource.ROOT).resolve("litweb"), config);
+			}
 			LOG.error("Could not load the shared schematics, so changes to them won't be saved until the server restarts", e);
 			return;
 		}

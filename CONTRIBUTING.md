@@ -129,7 +129,7 @@ The three CodeQL analyses and Dependency review remain required on GitHub. They 
 - Code in `src/main` runs on both sides, so it can't touch client classes. Client-only code goes in `src/client`.
 - The web app is plain ES modules with no build step. Don't add a bundler, framework or npm dependency. `vendor/` holds third-party code and is excluded from Biome. Don't edit it.
 - New Gradle dependencies need a reason in the PR. Dependency review fails on any known vulnerability.
-- Server reads must only touch chunks that are already loaded. Never load or generate terrain on behalf of a request.
+- Server reads must only touch chunks that are already loaded. Never load or generate terrain on behalf of a request. The only exception for saved data is [#516](https://github.com/GA16-24/Litescape/issues/516). An autonomous, explicitly authorized live observation may also read already saved FULL chunks within the approved placement, without tickets, ticking or generation.
 - `README.md` is also the [Modrinth page](https://modrinth.com/mod/litescape). Every merge that changes it or `src/main/resources/assets/litweb/icon.png` pushes both there (`.github/workflows/modrinth.yml`), so write the README for players and link to repo files with relative paths.
 
 ## Reading the hosted-links count
