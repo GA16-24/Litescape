@@ -2,7 +2,7 @@
   "required": true,
   "package": "dev.ga16.litweb.test.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["NetworkSynchronizerMixin"],
+  "client": ["IntegratedServerMixin", "NetworkSynchronizerMixin"],
   "injectors": {
     "defaultRequire": 1
   }
