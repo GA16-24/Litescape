@@ -15,11 +15,13 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BrewingStandBlock;
 import net.minecraft.world.level.block.ChestBlock;
@@ -27,7 +29,6 @@ import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DecoratedPotBlock;
 import net.minecraft.world.level.block.DispenserBlock;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.JukeboxBlock;
 import net.minecraft.world.level.block.LecternBlock;
@@ -75,25 +76,40 @@ public final class Contents {
 		return out;
 	}
 
-	static List<Want> swapped(List<Want> wants, Volume before, Volume after) {
+	static List<Want> swapped(List<Want> wants, Volume before, Volume after, Map<BlockPos, CompoundTag> entities, HolderLookup.Provider registries) {
 		List<Want> out = new ArrayList<>();
 		for (Want w : wants) {
 			BlockPos p = w.pos();
-			int x = p.getX() - after.x0, y = p.getY() - after.y0, z = p.getZ() - after.z0;
-			if (x < 0 || y < 0 || z < 0 || x >= after.sx || y >= after.sy || z >= after.sz) continue;
-			int i = after.at(x, y, z);
+			int i = index(after, p);
+			if (i < 0) continue;
+			BlockState was = before.state(i), now = after.state(i);
+			if (now == was || (!entities.containsKey(p) && was != null && now != null && compatible(was, now))) out.add(w);
+		}
+		// A swap can also reveal items that weren't checked before, e.g. a lectern's Book after a round trip through a barrel.
+		for (var entry : entities.entrySet()) {
+			BlockPos p = entry.getKey();
+			int i = index(after, p);
+			if (i < 0) continue;
 			BlockState now = after.state(i);
-			if (now == before.state(i)) out.add(w);
-			else if (now != null && now.getBlock() instanceof EntityBlock block) {
-				BlockEntity be = block.newBlockEntity(p, now);
-				if (be instanceof Container container) {
-					var items = new TreeMap<>(w.items());
-					items.tailMap(container.getContainerSize()).clear();
-					out.add(new Want(p, items, be instanceof CrafterBlockEntity ? w.locked() : Set.of()));
-				} else if (be instanceof LecternBlockEntity) out.add(new Want(p, Map.of(), Set.of()));
-			}
+			if (now == null || now == before.state(i)) continue;
+			BlockEntity be = BlockEntity.loadStatic(p, now, entry.getValue(), registries);
+			var items = held(be);
+			if (items != null) out.add(new Want(p, items, locked(be)));
 		}
 		return out;
+	}
+
+	private static int index(Volume v, BlockPos p) {
+		int x = p.getX() - v.x0, y = p.getY() - v.y0, z = p.getZ() - v.z0;
+		return x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz ? -1 : v.at(x, y, z);
+	}
+
+	/** Without a placement, keep only inventories known to share a format. */
+	private static boolean compatible(BlockState was, BlockState now) {
+		if ((was.getBlock() instanceof ChestBlock || was.getBlock() instanceof BarrelBlock)
+			&& (now.getBlock() instanceof ChestBlock || now.getBlock() instanceof BarrelBlock)) return true;
+		String type = Volume.blockEntityType(was);
+		return type != null && type.equals(Volume.blockEntityType(now));
 	}
 
 	/** A container the schematic leaves empty isn't checked: people keep things in it, and machines move items through it. */

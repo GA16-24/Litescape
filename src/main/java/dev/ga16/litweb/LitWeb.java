@@ -36,6 +36,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -712,16 +713,17 @@ public final class LitWeb implements ModInitializer {
 		if (hash.equals(s.hash)) throw new IOException("These swaps don't change any blocks in the shared copy");
 		Map<Path, byte[]> files = new LinkedHashMap<>();
 		files.put(dir.resolve(s.id + ".bin"), bin);
+		Map<BlockPos, CompoundTag> entities = new HashMap<>();
 		if (s.placement) {
 			Path placement = dir.resolve(s.id + ".litematic");
 			NbtAccounter budget = NbtAccounter.create(256L << 20);
 			try {
-				files.put(placement, SharedPlacement.swap(placement, swaps, budget));
+				files.put(placement, SharedPlacement.swap(placement, swaps, budget, entities));
 			} finally {
 				spend(player, budget.getUsage()); // the upload may expand far beyond its compressed size
 			}
 		}
-		var filled = wants(s).map(list -> Contents.swapped(list, before, after));
+		var filled = wants(s).map(list -> Contents.swapped(list, before, after, entities, server.registryAccess()));
 		if (filled.isPresent()) files.put(dir.resolve(s.id + ".contents.json"),
 			GSON.toJson(Contents.toJson(filled.get(), server.registryAccess())).getBytes(StandardCharsets.UTF_8));
 		long updated = s.updated;

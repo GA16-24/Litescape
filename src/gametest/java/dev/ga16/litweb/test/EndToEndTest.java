@@ -371,11 +371,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "32";
+				String entities = "33";
 				//?} else if >=1.21.9 {
-				/*String entities = "36"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "37"; // before 26.2, each half of a bed has a block entity too
 				*///?} else {
-				/*String entities = "35"; // and before 1.21.9 there's no shelf
+				/*String entities = "36"; // and before 1.21.9 there's no shelf
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -1208,6 +1208,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (String c : special) s.runCommand(c);
 		// A feature area with its own file builds its blocks here, one line each in name order (CONTRIBUTING.md, Parallel PRs).
 		PlacedItems.build(s);
+		SharedSwaps.build(s);
 		for (int i = 0; i < 5; i++) {
 			int y = -56 + i;
 			s.runCommand("fill 5 " + y + " " + (5 + i) + " 15 " + y + " " + (5 + i) + " spruce_stairs[facing=south]");

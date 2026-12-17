@@ -11,6 +11,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+//? if >=1.21.4 {
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+//?} else {
+/*import dev.ga16.litweb.test.legacy.ClientGameTests.TestServerContext;
+*///?}
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -18,6 +23,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 
 final class SharedSwaps {
+	static void build(TestServerContext s) {
+		s.runCommand("setblock 19 -59 3 lectern[has_book=true]{Book:{id:\"minecraft:writable_book\",count:1}}");
+	}
+
 	static void verify(EndToEndTest.Views v) throws IOException {
 		var ctx = v.ctx();
 		Path dir = v.server().computeOnServer(s -> s.getWorldPath(LevelResource.ROOT).resolve("litweb"));
@@ -51,9 +60,15 @@ final class SharedSwaps {
 		Files.delete(temp.resolve("shared.litematic"));
 		Files.delete(temp);
 		check(Files.readString(contents).contains("minecraft:bread"), "barrel keeps its bread");
+		check(Files.readString(contents).contains("minecraft:writable_book"), "lectern holds a book");
 		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
-			+ ",\"swaps\":[[\"minecraft:hopper\",\"minecraft:stone\"]]}");
+			+ ",\"swaps\":[[\"minecraft:hopper\",\"minecraft:stone\"],[\"minecraft:lectern\",\"minecraft:barrel\"]]}");
 		check(!Files.readString(contents).replaceAll("\\s", "").contains("\"p\":[38,-60,13]"), "no hopper contents expected in stone");
+		check(!Files.readString(contents).contains("minecraft:writable_book"), "a barrel does not load the lectern's Book tag");
+		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
+			+ ",\"swaps\":[[\"minecraft:barrel\",\"minecraft:lectern\"]]}");
+		String restored = Files.readString(contents);
+		check(restored.contains("minecraft:writable_book") && !restored.contains("minecraft:bread"), "lecterns load Book, not Items");
 		call(ctx, "POST", "/api/share?id=" + v.placementId() + "&margin=" + before.get("margin"));
 		check(shared(v).get("hash").equals(before.get("hash")), "owner restores the original placement");
 	}
