@@ -38,7 +38,7 @@ import {
   suggestionCount,
 } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
-import { applySwaps, keepsData, losesData, remainingSwaps, withData } from './swap.js';
+import { applySwaps, currentSwapView, keepsData, losesData, remainingSwaps, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
@@ -1638,7 +1638,12 @@ async function reswap(failed = t("Couldn't replace the block")) {
   return true;
 }
 
-async function swapTo(from, to) {
+function canEditSwaps() {
+  if (!S.desc || S.preview) return false;
+  return S.desc.type !== 'shared' || currentSwapView(S, viewScope(S.desc), S.swaps.get(keyOf(S.desc)));
+}
+
+async function swapTo(from, to, loadToken) {
   const key = keyOf(S.desc);
   S.pendingSwaps++;
   try {
@@ -1650,7 +1655,7 @@ async function swapTo(from, to) {
     if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
-  if (S.preview || keyOf(S.desc) !== key) return;
+  if (loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
   if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
   S.swaps.set(key, [...list, { from, to }]);
   reswap();
@@ -1852,8 +1857,9 @@ async function saveSwapped() {
   }
 }
 
-let picking = null; // { from, fromBe, held, keys, rows } while the palette lists blocks to replace `from` with
+let picking = null; // the view and options for replacing a block while the palette is open
 async function openSwapPicker(from) {
+  const d = S.data;
   let rows;
   try {
     rows = await blocksToPick();
@@ -1861,19 +1867,19 @@ async function openSwapPicker(from) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  const d = S.data,
-    m = d?.mats.find((m) => m.n === from);
+  if (d !== S.data || !canEditSwaps()) return;
+  const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
   const fromBe = d.palette[m.pal[0]].be;
   // Files and shared copies without placement extras may hold data the viewer cannot see.
   const held = S.desc.type === 'file' || (S.desc.type === 'shared' && !d.contents) ? !!fromBe : withData(d, from);
-  openPalette('', { from, fromBe, held, keys, rows });
+  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows });
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
 function swapItems(q) {
-  const { from, fromBe, held, keys, rows } = picking;
+  const { loadToken, from, fromBe, held, keys, rows } = picking;
   const kind = (n) => n.slice(n.lastIndexOf('_') + 1);
   const group = [t('Similar blocks'), t('Same properties'), t('Other blocks')];
   const items = [];
@@ -1893,7 +1899,7 @@ function swapItems(q) {
       hit,
       run: lost
         ? () => toast(t("Can't replace with {block}", { block: title }), why, { error: true })
-        : () => swapTo(from, n),
+        : () => swapTo(from, n, loadToken),
     });
   }
   const order = (x) => group.indexOf(x.group);
@@ -5419,6 +5425,7 @@ $('inspector').addEventListener('click', (e) => {
   if (legend) return setFilter(legend === '1' || legend === '7' ? 'all' : legend === '2' ? 'remaining' : 'problems');
   const sub = t.closest('[data-substitute]');
   if (sub) return substitute(sub.dataset.for, sub.dataset.substitute, true);
+  if (t.closest('[data-swap], [data-unswap], [data-swap-reset]') && !canEditSwaps()) return;
   const sw = t.closest('[data-swap]');
   if (sw) return openSwapPicker(sw.dataset.swap);
   const unsw = t.closest('[data-unswap]');
