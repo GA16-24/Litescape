@@ -1,6 +1,5 @@
-// The Farm Test window: the mod's viewer, served from the bundled mod jar on a private litescape-app:// origin, with an
-// API that shows schematic files and runs farm tests on the test server. No network port, so other programs can't use it,
-// and only this window's session answers it, so no other page in the app can either.
+// The file viewer and Farm Test share the bundled mod's viewer and a private litescape-app:// session.
+// Its API has no network port and isn't available to the app's other pages.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +117,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   const openLook = () => (look ??= import('./openlook.js'));
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
   let farmWin = null;
+  let fileWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
   const latest = () =>
     run &&
@@ -288,7 +288,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       } catch {
         return json({ error: "Litescape can't save there. Choose another folder." }, 500);
       }
-      return json({ id: await openFiles([dest], false) });
+      return json({ id: await openFiles([dest], null) });
     }
   }
 
@@ -359,14 +359,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         else if (run) run = { ...run, state: 'stopped' };
         return json(farmStatus());
       case '/api/app/open':
-        return post ? json({ id: await pickSchematic(false) }) : json({ error: 'Use POST' }, 405);
+        return post ? json({ id: await pickSchematic(null) }) : json({ error: 'Use POST' }, 405);
       default:
         return json({ error: 'Not available in the app' }, 404);
     }
   }
 
   async function file(url) {
-    const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+    const farm = url.pathname === '/farm.html';
+    const rel = farm || url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
     if (rel.includes('..')) return new Response('Not found', { status: 404 });
     if (rel.startsWith('/tex/')) {
       try {
@@ -383,7 +384,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     let data = mod && readZipEntry(mod.file, `web${rel}`);
     if (!data) return new Response('Not found', { status: 404 });
     // The viewer opens in the app's language until the player picks one in this window (i18n.js).
-    if (rel === '/index.html') data = data.toString().replace('<html', `<html data-lang="${lang}"`);
+    if (rel === '/index.html')
+      data = data.toString().replace('<html', `<html data-lang="${lang}"${farm ? ' data-farm' : ''}`);
     return new Response(data, { headers: { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream' } });
   }
 
@@ -397,40 +399,47 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
 
-  /** Shows the window, on the file with that id if one is given (the viewer's #/file/<id>, see parseHash in app.js). */
-  function openFarm(id) {
+  const openFarm = (id) => showWindow(true, id);
+  const openViewer = (id) => showWindow(false, id);
+
+  function showWindow(farm, id) {
     const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
-    if (farmWin && !farmWin.isDestroyed()) {
-      if (farmWin.isMinimized()) farmWin.restore();
-      if (hash) farmWin.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
-      return farmWin.focus();
+    const existing = farm ? farmWin : fileWin;
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) existing.restore();
+      if (hash) existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+      return existing.focus();
     }
-    farmWin = new BrowserWindow({
+    const win = new BrowserWindow({
       width: 1280,
       height: 820,
-      title: t('Farm Test'),
+      title: farm ? t('Farm Test') : 'Litescape',
       backgroundColor: '#171a21',
       webPreferences: { partition: PARTITION },
     });
-    farmWin.on('page-title-updated', (e) => e.preventDefault()); // the viewer names its view; this window stays "Farm Test"
-    farmWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (farm) {
+      farmWin = win;
+      win.on('page-title-updated', (e) => e.preventDefault());
+    } else fileWin = win;
+    win.webContents.setWindowOpenHandler(({ url }) => {
       openOutside(url);
       return { action: 'deny' };
     });
-    farmWin.webContents.on('will-navigate', (e, url) => {
+    win.webContents.on('will-navigate', (e, url) => {
       if (url.startsWith(ORIGIN)) return;
       e.preventDefault();
       openOutside(url);
     });
-    // Every second, since the server reports a test's end on its own: done, failed, stopped, or the server quit.
-    const check = setInterval(awake, 1000);
-    farmWin.on('closed', () => {
-      clearInterval(check);
-      farmWin = null;
-      awake();
-      look?.then((m) => m.forgetBlocks()); // 300 MB, which only this window's swaps use
+    const check = farm && setInterval(awake, 1000);
+    win.on('closed', () => {
+      if (farm) {
+        clearInterval(check);
+        farmWin = null;
+        awake();
+      } else fileWin = null;
+      if (!fileWin && !farmWin) look?.then((m) => m.forgetBlocks());
     });
-    farmWin.loadURL(`${ORIGIN}/index.html${hash}`);
+    win.loadURL(`${ORIGIN}/${farm ? 'farm' : 'index'}.html${hash}`);
   }
 
   /** What the player should read when the system won't let the app read a file, or false for any other error. */
@@ -452,9 +461,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
 
   /**
    * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
-   * Files are never moved or written. show: false is for Open file…, whose page opens the file. Returns the shown id.
+   * Files are never moved or written. Pass null when the page opens the file itself. Returns the shown id.
    */
-  async function openFiles(paths, show = true) {
+  async function openFiles(paths, show = openViewer) {
     const ok = [];
     const failed = [];
     for (const p of new Set(paths)) {
@@ -478,7 +487,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       } catch (e) {
         failed.push(...ok.map((p) => [p, e.message]));
       }
-    if (id && show) openFarm(id);
+    if (id) show?.(id);
     if (failed.length) {
       const name = (p) => path.basename(p);
       // Ten, so the box fits on the screen
@@ -505,9 +514,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   ipcMain.on('open-files', (e, paths) => {
     if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string')) return;
     // In the open look the viewer takes a game file or resource pack itself, for its textures.
-    const taken = e.sender === farmWin?.webContents && !table();
+    const farm = e.sender === farmWin?.webContents;
+    const taken = (farm || e.sender === fileWin?.webContents) && !table();
     const rest = taken ? paths.filter((p) => !/\.(jar|zip)$/i.test(p)) : paths;
-    if (rest.length) openFiles(rest);
+    if (rest.length) openFiles(rest, farm ? openFarm : openViewer);
   });
   return { openFarm, openFiles, pickSchematic };
 }

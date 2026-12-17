@@ -19,6 +19,8 @@ export default {
   'Click to see what it made in the Farm Test window.': 'クリックすると、装置テストのウインドウで成果を確認できます。',
   Close: '閉じる',
   'Close Window': 'ウインドウを閉じる',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    'インスタンスを作成する前に Minecraft Launcher を閉じてください。Litescape が Fabric と必要な MOD をインストールします。',
   'Command, like op Steve': 'コマンド（例：op Steve）',
   Copy: 'コピー',
   'Copy Link': 'リンクをコピー',
@@ -27,8 +29,6 @@ export default {
   "Couldn't open {name}": '{name} を開けませんでした',
   "Couldn't reach {host}": '{host}に接続できませんでした',
   'Create Litescape instance': 'Litescape インスタンスを作成',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    '「作成」を押すと、Fabric、Fabric API、MaLiLib、Litematica と MOD を入れた Litescape プロファイルが Minecraft Launcher に追加されます。新しいプロファイルが上書きされないよう、先に Minecraft Launcher を閉じてください。',
   Cut: '切り取り',
   Day: '昼にする',
   Delete: '削除',
@@ -76,6 +76,8 @@ export default {
     other: '見つかった {n} 個のインスタンスのうち、{ready} 個で Litescape {version} が使えます。',
   },
   'Looking for Minecraft instances…': 'Minecraft のインスタンスを探しています…',
+  'Measure a farm’s hourly output on a local test server.':
+    'ローカルのテストサーバーで装置の 1 時間あたりの生産量を測定します。',
   Memory: 'メモリ',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher が見つかりません。インストールして一度起動してから、もう一度お試しください',
@@ -86,14 +88,11 @@ export default {
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth にはまだ Minecraft {mc} 用の {mod} がありません',
   'New Window': '新規ウインドウ',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    'Minecraft のインスタンスが見つかりません。作成するか、ほかのランチャーを使っている場合はそのインスタンスのフォルダーを追加してください。',
+  'No Minecraft instances found.': 'Minecraft のインスタンスが見つかりません。',
   'No folders added yet.': 'まだフォルダーが追加されていません。',
   'Not a Fabric instance': 'Fabric のインスタンスではありません',
   OK: 'OK',
   'Open a schematic': '設計図を開く',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    '設計図を開き、待機場所と使うレバーをクリックすると、1時間あたりの生産量がわかります。テストはバックグラウンドのテストサーバーで動くので、Minecraft は閉じたままで構いません。',
   'Open folder': 'フォルダーを開く',
   Paste: '貼り付け',
   'Paste and Match Style': 'スタイルを合わせて貼り付け',
@@ -121,8 +120,8 @@ export default {
   Speech: 'スピーチ',
   'Sprint a day': '1日分を早送り',
   Start: '起動',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    'Litescape MOD を入れたインスタンスで Minecraft を起動してください。ゲームが起動すると、ここにビューアーが開きます。',
+  'Start Minecraft with Litescape to see your placements here.':
+    'Litescape を導入した Minecraft を起動すると、ここに配置が表示されます。',
   'Start Speaking': '読み上げを開始',
   'Starting…': '起動中…',
   Stop: '停止',
@@ -161,6 +160,8 @@ export default {
   Undo: '元に戻す',
   Unfreeze: '再開',
   View: '表示',
+  'View a build in 3D and check its materials without Minecraft.':
+    'Minecraft を起動せずに建築を 3D で表示し、必要な資材を確認できます。',
   'Waiting for Minecraft': 'Minecraft を待っています',
   Window: 'ウインドウ',
   'Working… Downloads can take a minute.': '処理中… ダウンロードには 1 分ほどかかることがあります。',

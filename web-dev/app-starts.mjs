@@ -2,7 +2,8 @@
 // main process's modules, the preload script, the page's own modules and the bundled mod jar, and for the schematic
 // to show, which takes readfile.js's process inside the package.
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
-import { globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
@@ -40,7 +41,9 @@ try {
     }
     throw new Error(`No window at ${part}`);
   };
-  await (await windowAt('waiting.html')).getByText('No Minecraft instances found').waitFor();
+  const launcher = await windowAt('waiting.html');
+  await launcher.getByText('No Minecraft instances found').waitFor();
+  await launcher.locator('header #open:enabled').waitFor();
   const view = await windowAt('#/file/');
   // The build's size and blocks: it read. If not, what the window shows instead says why.
   await view
@@ -50,7 +53,33 @@ try {
       const shows = (await view.locator('body').textContent()).replace(/\s+/g, ' ').slice(0, 600);
       throw new Error(`${e.message}\nPage errors: ${errors.join(' | ')}\nThe window shows: ${shows}`);
     });
-  console.log(`${exe} starts and shows a schematic`);
+  const title = async (page) => (await app.browserWindow(page)).evaluate((win) => win.getTitle());
+  assert.equal(await title(view), 'cottage · Litescape');
+  assert.equal(await view.locator('#farm, #farm-agree, #farm-run').count(), 0);
+  assert.equal(
+    await view.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/api/farm'))),
+    false,
+  );
+  await view.locator('#jump-mats').click();
+  await view.locator('#materials:focus').waitFor();
+
+  await launcher.locator('#farm').click();
+  const farm = await windowAt('farm.html');
+  await farm.locator('#farm-agree').waitFor();
+  assert.equal(await title(farm), 'Farm Test');
+  await farm.locator('#farm-pick-afk').click();
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+  }, COTTAGE);
+  await view.close();
+  await launcher.locator('#open').click();
+  const reopened = await windowAt('viewer/index.html');
+  await reopened.locator('#jump-mats').waitFor();
+  assert.equal(await title(reopened), 'cottage · Litescape');
+  assert.equal(await reopened.locator('#farm').count(), 0);
+  await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
+  assert.equal(existsSync(join(home, 'server')), false);
+  console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
   await app?.close();
   rmSync(home, { recursive: true, force: true, maxRetries: 10 });

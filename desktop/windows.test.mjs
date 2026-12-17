@@ -163,7 +163,32 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
   const viewer = BrowserWindow.getAllWindows().at(-1);
   assert.match(viewer.webContents.getURL(), /^litescape-app:\/\/viewer\/index\.html#\/file\/.+/);
   assert.deepEqual(JSON.parse(fs.readFileSync(recent, 'utf8')), [file]);
+  assert.equal(viewer.getTitle(), 'Litescape');
+
+  await stub.handlers['open-farm'](home);
+  const farm = BrowserWindow.getAllWindows().at(-1);
+  assert.equal(farm.getTitle(), 'Farm Test');
+  assert.equal(farm.webContents.getURL(), 'litescape-app://viewer/farm.html');
+  farm.focus();
+  canceled = true;
+  await open(home);
+  assert.equal(stub.focused, farm);
+  canceled = false;
+  const hash = viewer.webContents.getURL().split('#')[1];
+  const scripts = [];
+  viewer.webContents.executeJavaScript = async (script) => scripts.push(script);
+  await open(home);
+  assert.equal(stub.focused, viewer);
+  assert.deepEqual(scripts, [`location.hash = "#${hash}"`]);
+  item('Farm Test…').click();
+  assert.equal(stub.focused, farm);
+  const command = item('Open a schematic…');
+  assert.equal(command.accelerator, 'CmdOrCtrl+O');
+  await command.click();
+  assert.equal(stub.focused, viewer);
+  assert.equal(BrowserWindow.getAllWindows().length, count + 2);
   viewer.close();
+  farm.close();
 });
 
 test('Test Server… brings back its minimized window', () => {

@@ -19,6 +19,8 @@ export default {
   'Click to see what it made in the Farm Test window.': '点击即可在农场测试窗口中查看产出。',
   Close: '关闭',
   'Close Window': '关闭窗口',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    '创建实例前请先关闭 Minecraft 启动器。Litescape 会安装 Fabric 和所需的模组。',
   'Command, like op Steve': '命令，如 op Steve',
   Copy: '复制',
   'Copy Link': '复制链接',
@@ -27,8 +29,6 @@ export default {
   "Couldn't open {name}": '无法打开 {name}',
   "Couldn't reach {host}": '无法连接到 {host}',
   'Create Litescape instance': '创建 Litescape 实例',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    '“创建”会在 Minecraft Launcher 中添加一个 Litescape 配置，装有 Fabric、Fabric API、MaLiLib、Litematica 和本模组。请先关闭 Minecraft Launcher，以免它覆盖新配置。',
   Cut: '剪切',
   Day: '白天',
   Delete: '删除',
@@ -76,6 +76,7 @@ export default {
     other: '在找到的 {n} 个实例中，有 {ready} 个可以使用 Litescape {version}。',
   },
   'Looking for Minecraft instances…': '正在查找 Minecraft 实例…',
+  'Measure a farm’s hourly output on a local test server.': '在本地测试服务器上测量农场每小时的产量。',
   Memory: '内存',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     '未找到 Minecraft Launcher。请安装并打开一次，然后重试',
@@ -84,14 +85,11 @@ export default {
   'Missing {mods}. Install downloads them from Modrinth.': { other: '缺少 {mods}。点击“安装”会从 Modrinth 下载。' },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth 上还没有适用于 Minecraft {mc} 的 {mod}',
   'New Window': '新建窗口',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    '未找到 Minecraft 实例。请创建一个；如果你使用其他启动器，请添加该实例的文件夹。',
+  'No Minecraft instances found.': '未找到 Minecraft 实例。',
   'No folders added yet.': '尚未添加文件夹。',
   'Not a Fabric instance': '不是 Fabric 实例',
   OK: '确定',
   'Open a schematic': '打开投影',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    '打开投影，点击挂机点和要使用的拉杆，即可看到它每小时的产量。测试在后台的测试服务器上运行，Minecraft 可以保持关闭。',
   'Open folder': '打开文件夹',
   Paste: '粘贴',
   'Paste and Match Style': '粘贴并匹配样式',
@@ -119,8 +117,8 @@ export default {
   Speech: '语音',
   'Sprint a day': '加速一天',
   Start: '启动',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    '请在装有 Litescape 模组的实例中启动 Minecraft。游戏运行后，查看器会在这里打开。',
+  'Start Minecraft with Litescape to see your placements here.':
+    '启动装有 Litescape 的 Minecraft，即可在这里查看已放置的投影。',
   'Start Speaking': '开始朗读',
   'Starting…': '正在启动…',
   Stop: '停止',
@@ -157,6 +155,8 @@ export default {
   Undo: '撤销',
   Unfreeze: '解冻',
   View: '视图',
+  'View a build in 3D and check its materials without Minecraft.':
+    '无需启动 Minecraft，即可查看建筑的 3D 模型和材料清单。',
   'Waiting for Minecraft': '正在等待 Minecraft',
   Window: '窗口',
   'Working… Downloads can take a minute.': '处理中… 下载可能需要一分钟。',

@@ -19,6 +19,8 @@ export default {
   'Click to see what it made in the Farm Test window.': '클릭하면 농장 테스트 창에서 결과를 볼 수 있습니다.',
   Close: '닫기',
   'Close Window': '창 닫기',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    '인스턴스를 만들기 전에 Minecraft Launcher를 닫으세요. Litescape가 Fabric과 필요한 모드를 설치합니다.',
   'Command, like op Steve': '명령어 (예: op Steve)',
   Copy: '복사',
   'Copy Link': '링크 복사',
@@ -27,8 +29,6 @@ export default {
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
   "Couldn't reach {host}": '{host}에 연결할 수 없습니다',
   'Create Litescape instance': 'Litescape 인스턴스 만들기',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    '만들기를 누르면 Minecraft Launcher에 Fabric, Fabric API, MaLiLib, Litematica와 이 모드가 든 Litescape 프로필이 추가됩니다. 새 프로필을 덮어쓰지 않도록 먼저 Minecraft Launcher를 닫으세요.',
   Cut: '잘라내기',
   Day: '낮',
   Delete: '삭제',
@@ -76,6 +76,7 @@ export default {
     other: 'Litescape {version}: 찾은 인스턴스 {n}개 중 {ready}개에서 작동합니다.',
   },
   'Looking for Minecraft instances…': 'Minecraft 인스턴스 찾는 중…',
+  'Measure a farm’s hourly output on a local test server.': '로컬 테스트 서버에서 농장의 시간당 생산량을 측정하세요.',
   Memory: '메모리',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher를 찾을 수 없습니다. 설치하고 한 번 실행한 뒤 다시 시도하세요',
@@ -86,14 +87,11 @@ export default {
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth에 아직 Minecraft {mc}용 {mod}이(가) 없습니다',
   'New Window': '새 창',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    'Minecraft 인스턴스를 찾지 못했습니다. 새로 만들거나, 다른 런처를 쓴다면 인스턴스 폴더를 추가하세요.',
+  'No Minecraft instances found.': 'Minecraft 인스턴스를 찾을 수 없습니다.',
   'No folders added yet.': '아직 추가한 폴더가 없습니다.',
   'Not a Fabric instance': 'Fabric 인스턴스가 아님',
   OK: '확인',
   'Open a schematic': '설계도 열기',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    '설계도를 열고 잠수 위치와 사용할 레버를 클릭하면 시간당 얼마나 나오는지 알 수 있습니다. 백그라운드의 테스트 서버에서 돌아가므로 Minecraft는 꺼 둬도 됩니다.',
   'Open folder': '폴더 열기',
   Paste: '붙여넣기',
   'Paste and Match Style': '붙여넣고 스타일 일치시키기',
@@ -121,8 +119,8 @@ export default {
   Speech: '말하기',
   'Sprint a day': '하루 빨리 돌리기',
   Start: '시작',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    'Litescape 모드가 있는 인스턴스에서 Minecraft를 실행하세요. 게임이 실행되면 여기에 뷰어가 열립니다.',
+  'Start Minecraft with Litescape to see your placements here.':
+    'Litescape가 설치된 Minecraft를 실행하면 여기에 배치가 표시됩니다.',
   'Start Speaking': '말하기 시작',
   'Starting…': '시작 중…',
   Stop: '중지',
@@ -160,6 +158,8 @@ export default {
   Undo: '실행 취소',
   Unfreeze: '정지 해제',
   View: '보기',
+  'View a build in 3D and check its materials without Minecraft.':
+    'Minecraft를 실행하지 않고 건축물을 3D로 보고 필요한 재료를 확인하세요.',
   'Waiting for Minecraft': 'Minecraft 기다리는 중',
   Window: '창',
   'Working… Downloads can take a minute.': '작업 중… 내려받는 데 1분쯤 걸릴 수 있습니다.',

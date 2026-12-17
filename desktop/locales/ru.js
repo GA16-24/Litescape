@@ -19,6 +19,8 @@ export default {
   'Click to see what it made in the Farm Test window.': 'Нажмите, чтобы увидеть выход фермы в окне «Тест фермы».',
   Close: 'Закрыть',
   'Close Window': 'Закрыть окно',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    'Закройте Minecraft Launcher перед созданием сборки. Litescape установит Fabric и необходимые моды.',
   'Command, like op Steve': 'Команда, например op Steve',
   Copy: 'Копировать',
   'Copy Link': 'Копировать ссылку',
@@ -27,8 +29,6 @@ export default {
   "Couldn't open {name}": 'Не удалось открыть {name}',
   "Couldn't reach {host}": 'Не удалось подключиться к {host}',
   'Create Litescape instance': 'Создать сборку Litescape',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    '«Создать сборку» добавляет в Minecraft Launcher профиль Litescape с Fabric, Fabric API, MaLiLib, Litematica и модом. Сначала закройте Minecraft Launcher, чтобы он не перезаписал новый профиль.',
   Cut: 'Вырезать',
   Day: 'День',
   Delete: 'Удалить',
@@ -80,6 +80,8 @@ export default {
     other: 'Litescape {version} работает с {ready} из {n} найденных сборок.',
   },
   'Looking for Minecraft instances…': 'Поиск сборок Minecraft…',
+  'Measure a farm’s hourly output on a local test server.':
+    'Измерьте часовую производительность фермы на локальном тестовом сервере.',
   Memory: 'Память',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher не найден. Установите его, откройте один раз и попробуйте снова',
@@ -93,14 +95,11 @@ export default {
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'На Modrinth пока нет {mod} для Minecraft {mc}',
   'New Window': 'Новое окно',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    'Сборки Minecraft не найдены. Создайте сборку или, если у вас другой лаунчер, добавьте её папку.',
+  'No Minecraft instances found.': 'Сборки Minecraft не найдены.',
   'No folders added yet.': 'Папки пока не добавлены.',
   'Not a Fabric instance': 'Не сборка Fabric',
   OK: 'ОК',
   'Open a schematic': 'Открыть схему',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    'Откройте схему, отметьте АФК-точку и нужные рычаги — и узнайте, сколько ферма даёт в час. Тест идёт на тестовом сервере в фоне, так что Minecraft можно не запускать.',
   'Open folder': 'Открыть папку',
   Paste: 'Вставить',
   'Paste and Match Style': 'Вставить и согласовать стиль',
@@ -128,8 +127,8 @@ export default {
   Speech: 'Речь',
   'Sprint a day': 'Промотать день',
   Start: 'Запустить',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    'Запустите Minecraft в сборке с модом Litescape. Просмотр откроется здесь, как только игра запустится.',
+  'Start Minecraft with Litescape to see your placements here.':
+    'Запустите Minecraft с Litescape, чтобы увидеть здесь свои размещения.',
   'Start Speaking': 'Начать воспроизведение',
   'Starting…': 'Запуск…',
   Stop: 'Остановить',
@@ -168,6 +167,8 @@ export default {
   Undo: 'Отменить',
   Unfreeze: 'Разморозить',
   View: 'Вид',
+  'View a build in 3D and check its materials without Minecraft.':
+    'Смотрите постройку в 3D и проверяйте список материалов без запуска Minecraft.',
   'Waiting for Minecraft': 'Ожидание Minecraft',
   Window: 'Окно',
   'Working… Downloads can take a minute.': 'Идёт работа… Загрузка может занять минуту.',

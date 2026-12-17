@@ -19,6 +19,8 @@ export default {
   'Click to see what it made in the Farm Test window.': '點擊即可在農場測試視窗中查看產出。',
   Close: '關閉',
   'Close Window': '關閉視窗',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    '建立實例前請先關閉 Minecraft 啟動器。Litescape 會安裝 Fabric 和必要的模組。',
   'Command, like op Steve': '指令，例如 op Steve',
   Copy: '複製',
   'Copy Link': '複製連結',
@@ -27,8 +29,6 @@ export default {
   "Couldn't open {name}": '無法開啟 {name}',
   "Couldn't reach {host}": '無法連線到 {host}',
   'Create Litescape instance': '建立 Litescape 實例',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    '「建立」會在 Minecraft Launcher 中加入一個 Litescape 設定檔，裝有 Fabric、Fabric API、MaLiLib、Litematica 和本模組。請先關閉 Minecraft Launcher，以免它覆寫新設定檔。',
   Cut: '剪下',
   Day: '白天',
   Delete: '刪除',
@@ -76,6 +76,7 @@ export default {
     other: '在找到的 {n} 個實例中，有 {ready} 個可以使用 Litescape {version}。',
   },
   'Looking for Minecraft instances…': '正在尋找 Minecraft 實例…',
+  'Measure a farm’s hourly output on a local test server.': '在本機測試伺服器上測量農場每小時的產量。',
   Memory: '記憶體',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     '找不到 Minecraft Launcher。請安裝並開啟一次，然後再試一次',
@@ -84,14 +85,11 @@ export default {
   'Missing {mods}. Install downloads them from Modrinth.': { other: '缺少 {mods}。點擊「安裝」會從 Modrinth 下載。' },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth 上還沒有適用於 Minecraft {mc} 的 {mod}',
   'New Window': '新增視窗',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    '找不到 Minecraft 實例。請建立一個；如果你使用其他啟動器，請加入該實例的資料夾。',
+  'No Minecraft instances found.': '找不到 Minecraft 實例。',
   'No folders added yet.': '尚未加入資料夾。',
   'Not a Fabric instance': '不是 Fabric 實例',
   OK: '確定',
   'Open a schematic': '開啟投影',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    '開啟投影，點擊掛機點和要使用的拉桿，即可看到它每小時的產量。測試在背景的測試伺服器上執行，Minecraft 可以保持關閉。',
   'Open folder': '開啟資料夾',
   Paste: '貼上',
   'Paste and Match Style': '貼上並符合樣式',
@@ -119,8 +117,8 @@ export default {
   Speech: '語音',
   'Sprint a day': '加速一天',
   Start: '啟動',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    '請在裝有 Litescape 模組的實例中啟動 Minecraft。遊戲執行後，檢視器會在這裡開啟。',
+  'Start Minecraft with Litescape to see your placements here.':
+    '啟動裝有 Litescape 的 Minecraft，即可在這裡查看已放置的投影。',
   'Start Speaking': '開始朗讀',
   'Starting…': '正在啟動…',
   Stop: '停止',
@@ -157,6 +155,8 @@ export default {
   Undo: '還原',
   Unfreeze: '解除凍結',
   View: '檢視',
+  'View a build in 3D and check its materials without Minecraft.':
+    '不必啟動 Minecraft，就能查看建築的 3D 模型和材料清單。',
   'Waiting for Minecraft': '正在等待 Minecraft',
   Window: '視窗',
   'Working… Downloads can take a minute.': '處理中… 下載可能需要一分鐘。',

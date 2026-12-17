@@ -20,6 +20,8 @@ export default {
     "Cliquez pour voir ce qu'elle a produit dans la fenêtre Test de ferme.",
   Close: 'Fermer',
   'Close Window': 'Fermer la fenêtre',
+  'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
+    'Fermez le Minecraft Launcher avant de créer une instance. Litescape installe Fabric et les mods nécessaires.',
   'Command, like op Steve': 'Commande, par ex. op Steve',
   Copy: 'Copier',
   'Copy Link': 'Copier le lien',
@@ -28,8 +30,6 @@ export default {
   "Couldn't open {name}": "Impossible d'ouvrir {name}",
   "Couldn't reach {host}": 'Impossible de joindre {host}',
   'Create Litescape instance': 'Créer une instance Litescape',
-  "Create adds a Litescape profile to the Minecraft Launcher with Fabric, Fabric API, MaLiLib, Litematica and the mod. Close the Minecraft Launcher first so it doesn't overwrite the new profile.":
-    "Créer ajoute au Minecraft Launcher un profil Litescape avec Fabric, Fabric API, MaLiLib, Litematica et le mod. Fermez d'abord le Minecraft Launcher pour qu'il n'écrase pas le nouveau profil.",
   Cut: 'Couper',
   Day: 'Jour',
   Delete: 'Supprimer',
@@ -79,6 +79,8 @@ export default {
     other: 'Litescape {version} fonctionne avec {ready} des {n} instances trouvées.',
   },
   'Looking for Minecraft instances…': 'Recherche des instances Minecraft…',
+  'Measure a farm’s hourly output on a local test server.':
+    'Mesurez la production horaire d’une ferme sur un serveur de test local.',
   Memory: 'Mémoire',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher introuvable. Installez-le et ouvrez-le une fois, puis réessayez',
@@ -90,14 +92,11 @@ export default {
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': "Modrinth n'a pas encore {mod} pour Minecraft {mc}",
   'New Window': 'Nouvelle fenêtre',
-  "No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.":
-    "Aucune instance Minecraft trouvée. Créez-en une ou, si vous utilisez un autre launcher, ajoutez le dossier de l'instance.",
+  'No Minecraft instances found.': 'Aucune instance Minecraft trouvée.',
   'No folders added yet.': 'Aucun dossier ajouté.',
   'Not a Fabric instance': 'Pas une instance Fabric',
   OK: 'OK',
   'Open a schematic': 'Ouvrir une schématique',
-  'Open a schematic, click its AFK spot and the levers to use, and see how much it makes an hour. It runs on a test server in the background, so Minecraft can stay closed.':
-    'Ouvrez une schématique, cliquez sur son point AFK et les leviers à utiliser, et voyez combien elle produit par heure. Le test tourne en arrière-plan sur un serveur de test, Minecraft peut donc rester fermé.',
   'Open folder': 'Ouvrir le dossier',
   Paste: 'Coller',
   'Paste and Match Style': 'Coller et adapter le style',
@@ -125,8 +124,8 @@ export default {
   Speech: 'Parole',
   'Sprint a day': 'Accélérer un jour',
   Start: 'Démarrer',
-  'Start Minecraft in an instance with the Litescape mod. The viewer opens here once the game is running.':
-    "Lancez Minecraft dans une instance avec le mod Litescape. La visionneuse s'ouvre ici dès que le jeu tourne.",
+  'Start Minecraft with Litescape to see your placements here.':
+    'Lancez Minecraft avec Litescape pour voir vos placements ici.',
   'Start Speaking': 'Commencer la lecture',
   'Starting…': 'Démarrage…',
   Stop: 'Arrêter',
@@ -165,6 +164,8 @@ export default {
   Undo: 'Annuler',
   Unfreeze: 'Dégeler',
   View: 'Affichage',
+  'View a build in 3D and check its materials without Minecraft.':
+    'Visualisez une construction en 3D et consultez ses matériaux sans lancer Minecraft.',
   'Waiting for Minecraft': 'En attente de Minecraft',
   Window: 'Fenêtre',
   'Working… Downloads can take a minute.': 'En cours… Les téléchargements peuvent prendre une minute.',
