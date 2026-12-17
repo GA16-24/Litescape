@@ -43,6 +43,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **Cross-dimension farms.** Connect the parts of a farm that live in different dimensions, like a gold farm on the Nether roof and its storage in the Overworld. The Portals panel shows where every portal really leads, by the game's own rules, and flags the ones that would send your items somewhere else.
 - **Sharing.** Click Share and other players with the mod can follow along. It's opt-in per placement. Only the owner or an op can unshare. Share a placement over one of your own shares and the two become one, so nobody sees the same spot listed twice. When several players share the same build at the same spot, the list shows it as one row with every owner, and the row opens to each player's share.
 - **Export as web page.** Send a build to someone without the mod. It saves one `.html` file that opens by double-click in Chrome, Firefox or Safari, with no Minecraft, server or internet, and shows the build in the same viewer: layers, Order mode, hover and the materials list. A house-sized build comes to about 0.6 MB, most of it the viewer. Over 10 MB it warns you, and it won't make a file over 100 MB.
+- **Live Cloud links (pilot).** A dedicated server operator can approve one shared placement. Its owner can then publish a read-only link that keeps showing progress after they leave. [Setup, privacy and stopping a link](docs/live-publishing.md).
 - **Share requests.** Someone shares with you, you Accept or Deny. The server remembers. You can hide it again later.
 - **Notifications.** While you're in Minecraft, a system notification says when a share request arrives, when the owner updates a schematic you accepted, or when the build you have open is finished. Click one to jump to that view. On in the app, off in a browser until you turn them on in Settings → Notifications.
 - **Access control.** Everyone, only the players you pick, or only you (the default). The server enforces it. In Your placements, check who can see your build beside Shared. Open the placement and use Access to change it.
@@ -148,7 +149,7 @@ The mod preprocesses a pack like Iris does, compiles it with glslang, converts i
 | `terrain-max-margin`    | `32`       | Max blocks of surroundings, up to 64.                                                                                      |
 | `player-positions`      | `everyone` | Who may show others where they are in a shared build (`ops`, `everyone`, `none`). Each player still turns it on per build. |
 
-Shares live in `<world>/litweb/`. Server reads only touch loaded chunks, so nobody can stall the server with a far-away selection.
+Shares live in `<world>/litweb/`. Player requests can only read loaded chunks. The [live publishing pilot](docs/live-publishing.md) is off by default. Only its scheduled progress check can also read saved, complete chunks inside an operator-approved placement. It never generates terrain or keeps chunks ticking.
 
 ## Privacy and security
 
