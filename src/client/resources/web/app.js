@@ -389,7 +389,9 @@ function resize() {
   const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
   inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
-  $('measure-card').classList.toggle('below-controls', r.width - inset < 620);
+  const measure = $('measure-card').classList;
+  measure.toggle('below-controls', r.width - inset < 620);
+  measure.toggle('below-cube', r.height < 460 && r.width - inset >= 440);
   renderer.getSize(renderSize);
   const ratio = pixelRatio();
   if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)

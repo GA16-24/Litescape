@@ -834,7 +834,7 @@ button {
   border: 0;
   min-inline-size: 0;
   top: var(--measure-top);
-  max-height: calc(100% - var(--measure-top) - 12px);
+  max-height: max(44px, calc(100% - var(--measure-top) - var(--measure-bottom, 104px)));
   overflow: auto;
   left: 12px;
   z-index: 2;
@@ -843,6 +843,10 @@ button {
 .measure-card.below-controls {
   --measure-top: 88px;
   max-width: min(300px, calc(100% - var(--inset, 0px) - 80px));
+}
+.measure-card.below-cube {
+  --measure-top: 100px;
+  --measure-bottom: 12px;
 }
 .stage:has(#cam-preset:not([hidden])) .measure-card.below-controls {
   --measure-top: 126px;
@@ -894,6 +898,10 @@ button {
 .nav-cube:has(:focus-visible) {
   outline: 2px solid var(--accent); /* a focused face can be on the far side */
   border-radius: 12px;
+}
+.measure-card.below-cube:not([hidden]) + .nav-cube {
+  top: 0;
+  bottom: auto;
 }
 .nav-cube-turn {
   position: relative;

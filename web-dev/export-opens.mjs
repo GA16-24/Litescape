@@ -319,6 +319,11 @@ async function check(name, browserType, executablePath) {
           const bounds = await p.locator('#measure-card').boundingBox();
           if (bounds.y + bounds.height > 320) problems.push('Blueprint clips the Measure card in landscape');
           await p.locator('.measure-end').nth(1).scrollIntoViewIfNeeded();
+          const cubeReachable = await p.locator('#nav-cube').evaluate((cube) => {
+            const { x, y, width, height } = cube.getBoundingClientRect();
+            return cube.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          });
+          if (!cubeReachable) problems.push('Measure covers the view cube in landscape');
           await p.keyboard.press('Escape');
           if (await p.isVisible('#measure-card')) problems.push('Escape left Measure on');
           await p.click('#toggle-sidebar');
