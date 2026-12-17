@@ -90,8 +90,18 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   };
   // The page polls state every second; walking the folders every few seconds is plenty.
   let listed = { at: 0, files: [] };
+  let farmWin = null;
+  let fileWin = null;
   const files = () => {
-    if (Date.now() - listed.at > 3000)
+    if (Date.now() - listed.at > 3000) {
+      const extra = opened();
+      // Opening a file in one window can push the other window's file out of the 50 most recent.
+      for (const win of [fileWin, farmWin]) {
+        if (!win || win.isDestroyed()) continue;
+        const url = win.webContents.getURL();
+        const current = listed.files.find((f) => url.endsWith(`#/file/${f.id}`));
+        if (current && !extra.includes(current.path)) extra.push(current.path);
+      }
       listed = {
         at: Date.now(),
         files: schematicFiles(
@@ -100,9 +110,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
             path.join(d, 'schematics'),
             path.join(d, 'config', 'worldedit', 'schematics'),
           ]),
-          opened(),
+          extra,
         ),
       };
+    }
     return listed.files;
   };
   /** How blocks look in the game, or null while it hasn't saved that, or not whole. The window shows the open look then. */
@@ -116,8 +127,6 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   let look = null;
   const openLook = () => (look ??= import('./openlook.js'));
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
-  let farmWin = null;
-  let fileWin = null;
   // The server's report once it's about this window's test, else the window's own state for it
   const latest = () =>
     run &&

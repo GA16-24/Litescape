@@ -3,7 +3,7 @@
 // to show, which takes readfile.js's process inside the package.
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
 import assert from 'node:assert/strict';
-import { existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
@@ -68,15 +68,23 @@ try {
   await farm.locator('#farm-agree').waitFor();
   assert.equal(await title(farm), 'Farm Test');
   await farm.locator('#farm-pick-afk').click();
+  // Opening another file can push the one being tested off the end of the recent list.
+  const recent = Array.from({ length: 49 }, (_, i) => join(home, `old-${i}.litematic`));
+  writeFileSync(join(home, 'schematics.json'), JSON.stringify([...recent, COTTAGE]));
+  const other = join(home, 'cottage.litematic');
+  copyFileSync(COTTAGE, other);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
-  }, COTTAGE);
+  }, other);
   await view.close();
   await launcher.locator('#open').click();
   const reopened = await windowAt('viewer/index.html');
   await reopened.locator('#jump-mats').waitFor();
   assert.equal(await title(reopened), 'cottage · Litescape');
   assert.equal(await reopened.locator('#farm').count(), 0);
+  const { files } = await farm.evaluate(() => fetch('/api/state').then((r) => r.json()));
+  assert.equal(files.length, 2);
+  assert.ok(files.some(({ id }) => farm.url().endsWith(`#/file/${id}`)));
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
   assert.equal(existsSync(join(home, 'server')), false);
   console.log(`${exe} opens schematics separately from Farm Test`);

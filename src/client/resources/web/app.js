@@ -4359,6 +4359,7 @@ function clearFarmMarks() {
 const EDGES = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04)).attributes.position.array;
 
 function renderFarmMarks() {
+  if (!FARM_TEST) return;
   clearFarmMarks();
   needsRender = true;
   if (S.farmPick) canvas.style.cursor = 'crosshair';
