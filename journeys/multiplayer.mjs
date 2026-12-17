@@ -42,6 +42,10 @@ async function grant(id, persist) {
   );
 }
 
+function assertRemoved(file) {
+  assert.throws(() => readFileSync(file), { code: 'ENOENT' });
+}
+
 async function liveEvent(method) {
   const event = await until(method, () => live.events.shift());
   assert.equal(event.method, method);
@@ -316,7 +320,7 @@ level-seed=816742
   const repaired = JSON.parse(readFileSync(pending, 'utf8'));
   assert.equal(repaired.removalOnly, true);
   assert.equal(`/api/live/${repaired.id}`, changed.path);
-  assert(!existsSync(resume));
+  assertRemoved(resume);
   delayed.resolve();
   assert.equal((await liveEvent('DELETE')).path, changed.path);
   await until('revision change', () => server.log.includes('Public link removed'));
@@ -383,7 +387,7 @@ level-seed=816742
   command('litescape live stop');
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   assert.deepEqual(JSON.parse(readFileSync(pending, 'utf8')), { ...JSON.parse(link), removalOnly: true });
-  assert(!existsSync(resume));
+  assertRemoved(resume);
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await haltServer();
   live.service.offline = false;
@@ -391,7 +395,8 @@ level-seed=816742
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await until('confirmed deletion', () => server.log.includes('Public link removed'));
   await haltServer();
-  assert(!existsSync(resume) && !existsSync(pending));
+  assertRemoved(resume);
+  assertRemoved(pending);
   process.stdout.write('Active record damage repaired before removal, failed DELETE survived restart\n');
   const altered = JSON.parse(saved);
   altered.grant.revision++;
@@ -412,7 +417,8 @@ level-seed=816742
     assert.equal((await liveEvent('DELETE')).path, publication.path);
     await until('recovered for deletion only', () => server.log.includes('Public link removed'));
     await haltServer();
-    assert(!existsSync(resume) && !existsSync(pending));
+    assertRemoved(resume);
+    assertRemoved(pending);
     assert.equal(live.events.length, 0);
   }
   process.stdout.write('Unreadable, missing, mistyped and removal-only flags never republished after restart\n');
