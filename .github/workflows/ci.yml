@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      scope: ${{ steps.diff.outputs.scope }}
+      tests: ${{ steps.list.outputs.tests }}
       mac_attempt: ${{ steps.receipt.outputs.mac_attempt }}
     steps:
       # Only the owner can publish a receipt for this exact merge and rerun. A label never selects the Mac.
@@ -59,24 +60,10 @@ jobs:
           persist-credentials: false
       - id: diff
         if: steps.receipt.outputs.mac_attempt == ''
-        run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
-
-  versions:
-    needs: changes
-    if: needs.changes.outputs.mac_attempt == ''
-    name: List Minecraft versions
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      tests: ${{ steps.list.outputs.tests }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
+        run: .github/docs-only.sh --scope | tee -a "$GITHUB_OUTPUT"
       # One job per test.<Minecraft version> line in versions/*/gradle.properties, so new lines get CI without editing this file.
       - id: list
+        if: steps.diff.outputs.scope == 'full'
         run: |
           set -euo pipefail
           for f in versions/*/gradle.properties; do
@@ -86,8 +73,8 @@ jobs:
 
   minecraft:
     name: Minecraft ${{ matrix.minecraft }}
-    needs: [changes, versions]
-    if: needs.changes.outputs.mac_attempt == '' && needs.changes.outputs.code != 'false'
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -95,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.versions.outputs.tests) }}
+        include: ${{ fromJSON(needs.changes.outputs.tests) }}
     env:
       LINE: ${{ matrix.line }}
       MINECRAFT: ${{ matrix.minecraft }}
@@ -137,7 +124,7 @@ jobs:
   stonecutter:
     name: Version comments switch cleanly
     needs: changes
-    if: needs.changes.outputs.mac_attempt == '' && needs.changes.outputs.code != 'false'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -189,7 +176,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: node .github/comments.mjs
       - name: The open look covers Minecraft 1.21.1 and 26.3, keeps their colors and isn't like their textures
-        if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+        if: needs.changes.outputs.scope != 'docs'
         env:
           JARS: 30c73b1c5da787909b2f73340419fdf13b9def88 e877b6a07acd633fb3bb475002175cec036e7b87
         run: |
@@ -201,7 +188,7 @@ jobs:
       # Export as web page makes a file that runs the viewer's own code from disk, so any viewer change can break it.
       - name: Install headless browsers
         id: browsers
-        if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+        if: needs.changes.outputs.scope != 'docs'
         timeout-minutes: 12
         run: |
           npm ci --prefix web-dev
@@ -269,7 +256,7 @@ jobs:
 
   required:
     name: ${{ matrix.check }}
-    needs: [changes, versions, minecraft, stonecutter, web, secrets, workflows]
+    needs: [changes, minecraft, stonecutter, web, secrets, workflows]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -292,11 +279,12 @@ jobs:
             .changes.result == "success" and
             (if (.changes.outputs.mac_attempt // "") != "" then
               .changes.outputs.mac_attempt == $attempt and
-              all(.versions, .minecraft, .stonecutter, .web, .secrets, .workflows; .result == "skipped")
+              all(.minecraft, .stonecutter, .web, .secrets, .workflows; .result == "skipped")
             else
-              .versions.result == "success" and .web.result == "success" and
+              .web.result == "success" and
               .secrets.result == "success" and .workflows.result == "success" and
-              (if .changes.outputs.code == "false" then "skipped" else "success" end) as $expected |
+              ({docs: "skipped", app: "skipped", full: "success"}[.changes.outputs.scope]) as $expected |
+              $expected != null and
               (.minecraft.result == $expected and .stonecutter.result == $expected)
             end)
           ' <<<"$RESULTS"

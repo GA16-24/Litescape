@@ -87,6 +87,8 @@ node .github/comments.mjs
 
 A docs-only PR, one that changes nothing but markdown at the root or in `.github/`, files in `.github/ISSUE_TEMPLATE/`, `.agents/` or `docs/`, and `LICENSE`, skips the Minecraft builds and game tests, the Stonecutter switch, dependency review, the browser export test and the CodeQL Java analysis. `.github/docs-only.sh` holds the list. The secret scan, workflow lint, Biome, Node tests and comment check still run.
 
+Hosted PRs changing only `desktop/`, `website/` or `web-dev/` and optional documentation skip the Minecraft matrix and Stonecutter. Browser tests, security checks and applicable desktop builds still run. The viewer under `src/client/resources/web/` ships inside the mod, so it keeps the full matrix. A move checks both paths. Missing or empty diffs, unrecognized paths, main and merge groups get full coverage.
+
 For the web dev server, shader dev server and fixtures, see the Development section of the [README](README.md#development). You can work on the web viewer without starting Minecraft.
 
 ### Where PR checks run
