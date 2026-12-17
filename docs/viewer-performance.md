@@ -35,12 +35,12 @@ node -p 'require("./build/perf/slow.json").comparison.metrics'
 
 ## Initial advisory budgets
 
-| Metric | Relative increase | Absolute increase |
-| --- | ---: | ---: |
-| Cold or warm load | 15% | 100 ms |
-| Median frame interval | 15% | 3 ms |
-| 95th percentile frame interval | 20% | 5 ms |
-| Browser RSS | 10% | 64 MiB |
+| Metric                         | Relative increase | Absolute increase |
+| ------------------------------ | ----------------: | ----------------: |
+| Cold or warm load              |               15% |            100 ms |
+| Median frame interval          |               15% |              3 ms |
+| 95th percentile frame interval |               20% |              5 ms |
+| Browser RSS                    |               10% |            64 MiB |
 
 These are starting points for investigation. A tenth of a second on load and a fraction of a 16.7 ms frame are useful on fast machines. Relative limits matter more for slower runs. Recalibrate with fresh pairs when changing the benchmark, browser or hardware. Bump the report version when changing the measurement protocol.
 
