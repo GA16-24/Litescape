@@ -1,0 +1,11 @@
+// Keep Loom's LWJGL filters and the build's exclusive repositories intact.
+def useMirror = { repositories ->
+	repositories.withType(MavenArtifactRepository).all { repo ->
+		if (repo.url == URI.create('https://repo.maven.apache.org/maven2/')) {
+			repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+		}
+	}
+}
+
+beforeSettings { settings -> useMirror(settings.pluginManagement.repositories) }
+allprojects { useMirror(repositories) }
