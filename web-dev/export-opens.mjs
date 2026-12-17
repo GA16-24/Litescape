@@ -312,8 +312,24 @@ async function check(name, browserType, executablePath) {
             problems.push(`measuring ${pos} to ${front} shows ${ends.join(' to ')} spanning ${size}`);
           await click();
           if ((await p.locator('.measure-end').count()) !== 1) problems.push('a third click did not start over');
+          await click();
+          await p.setViewportSize({ width: 568, height: 320 });
+          await p.click('[data-cam=on]');
+          await p.waitForSelector('#measure-card.below-controls');
+          const bounds = await p.locator('#measure-card').boundingBox();
+          if (bounds.y + bounds.height > 320) problems.push('Blueprint clips the Measure card in landscape');
+          await p.locator('.measure-end').nth(1).scrollIntoViewIfNeeded();
           await p.keyboard.press('Escape');
           if (await p.isVisible('#measure-card')) problems.push('Escape left Measure on');
+          await p.click('#toggle-sidebar');
+          await p.click('#open-palette');
+          await p.fill('#palette-input', 'Measure');
+          await p.press('#palette-input', 'Enter');
+          if (!(await p.isVisible('#measure-card')) || (await p.locator('.main').evaluate((el) => el.inert)))
+            problems.push('choosing Measure from the sidebar left the view unavailable');
+          await p.keyboard.press('Escape');
+          await p.setViewportSize({ width: 1280, height: 800 });
+          await p.click('[data-cam=""]');
         }
         await p.click('[data-mode=order]');
         await p.waitForSelector('#order-card:not([hidden])', { timeout: 20000 });

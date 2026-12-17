@@ -829,20 +829,23 @@ button {
 }
 
 .measure-card {
+  --measure-top: 12px;
   margin: 0;
   border: 0;
   min-inline-size: 0;
-  top: 12px;
+  top: var(--measure-top);
+  max-height: calc(100% - var(--measure-top) - 12px);
+  overflow: auto;
   left: 12px;
   z-index: 2;
   pointer-events: auto;
 }
 .measure-card.below-controls {
-  top: 88px;
+  --measure-top: 88px;
   max-width: min(300px, calc(100% - var(--inset, 0px) - 80px));
 }
 .stage:has(#cam-preset:not([hidden])) .measure-card.below-controls {
-  top: 126px;
+  --measure-top: 126px;
 }
 .measure-end .num {
   user-select: all;

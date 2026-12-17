@@ -4508,7 +4508,10 @@ function setPickMode(mode) {
 
 function toggleMeasure() {
   if (!S.data) return;
-  if (narrow.matches && S.pickMode !== 'measure') toggle('inspector', false);
+  if (narrow.matches && S.pickMode !== 'measure') {
+    toggle('sidebar', false);
+    toggle('inspector', false);
+  }
   setPickMode(S.pickMode === 'measure' ? null : 'measure');
 }
 
