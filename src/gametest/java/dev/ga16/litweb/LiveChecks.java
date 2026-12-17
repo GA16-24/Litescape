@@ -1,11 +1,13 @@
 package dev.ga16.litweb;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 public final class LiveChecks {
 	public static void verify(net.minecraft.server.MinecraftServer server) {
@@ -44,10 +46,15 @@ public final class LiveChecks {
 		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Ambiguous duplicate section");
 		sections.remove(1);
 		var stone = palette.get(0);
-		var log = (CompoundTag) BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.OAK_LOG.defaultBlockState()).getOrThrow();
-		palette.set(0, log);
+		var log = Blocks.OAK_LOG.defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.X);
+		palette.set(0, BlockState.CODEC.encodeStart(NbtOps.INSTANCE, log).getOrThrow());
 		if (LiveObservation.section(chunk, -3, -4, 9) == null) throw new AssertionError("Valid properties rejected");
-		((CompoundTag) log.get("Properties")).putString("axis", "invalid");
+		// Default states may encode as a string. Supply the malformed compound explicitly.
+		CompoundTag invalid = new CompoundTag(), properties = new CompoundTag();
+		invalid.putString("Name", "minecraft:oak_log");
+		properties.putString("axis", "invalid");
+		invalid.put("Properties", properties);
+		palette.set(0, invalid);
 		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Invalid property counted as known");
 		palette.set(0, stone);
 		palette.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.DIRT.defaultBlockState()).getOrThrow());
