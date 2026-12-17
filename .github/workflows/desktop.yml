@@ -97,7 +97,12 @@ jobs:
         shell: bash
         run: |
           npm ci --prefix ../web-dev
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node ../web-dev/app-starts.mjs; else node ../web-dev/app-starts.mjs; fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            # Some Xvfb defaults trigger the narrow layout, which hides the inspector.
+            xvfb-run -a -s "-screen 0 1280x1024x24" node ../web-dev/app-starts.mjs
+          else
+            node ../web-dev/app-starts.mjs
+          fi
       # Release builds are ~550 MB per run, too much to keep for every PR push.
       - if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7.0.2

@@ -9,8 +9,24 @@ export async function cottage(page, style = '') {
     const size = Math.min(visible, height) * 0.4;
     return { x: x + (visible - size) / 2, y: y + (height - size) / 2, width: size, height: size };
   });
+  // The overlay can disappear before the first WebGL frame reaches the screen on software renderers.
+  // Sample negative controls just once, after the unmodified scene has passed.
+  const deadline = performance.now() + 5000;
+  for (;;) {
+    const detail = await sample(page, clip, style);
+    if (detail.every(({ filled, edges }) => filled > 1500 && edges > 100)) {
+      return { x: clip.x + clip.width / 2, y: clip.y + clip.height / 2 };
+    }
+    if (style || performance.now() >= deadline) {
+      assert.fail(`Missing cottage detail in one or more quadrants: ${JSON.stringify(detail)}`);
+    }
+    await page.waitForTimeout(100);
+  }
+}
+
+async function sample(page, clip, style) {
   const shot = await page.screenshot({ clip, style, scale: 'css' });
-  const detail = await page.evaluate(async (png) => {
+  return page.evaluate(async (png) => {
     const img = new Image();
     img.src = `data:image/png;base64,${png}`;
     await img.decode();
@@ -35,9 +51,4 @@ export async function cottage(page, style = '') {
       }
     return counts;
   }, shot.toString('base64'));
-  assert(
-    detail.every(({ filled, edges }) => filled > 1500 && edges > 100),
-    `Missing cottage detail in one or more quadrants: ${JSON.stringify(detail)}`,
-  );
-  return { x: clip.x + clip.width / 2, y: clip.y + clip.height / 2 };
 }

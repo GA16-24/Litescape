@@ -130,7 +130,6 @@ async function check(name, browserType, executablePath) {
         throw new Error([e.message.split('\n')[0], ...problems].join('\n  '));
       }
       await p.waitForFunction(() => document.getElementById('overlay').hidden, null, { timeout: 20000 });
-      await p.waitForTimeout(500);
       await cottage(p);
       if (scheme === 'dark') {
         await assert.rejects(cottage(p, '#gl { opacity: 0 !important }'), /Missing cottage detail/);

@@ -1,7 +1,7 @@
-// Starts the packaged desktop app with a schematic and waits for its first window to list instances, which takes the
-// main process's modules, the preload script, the page's own modules and the bundled mod jar, and for the schematic
-// to show, which takes readfile.js's process inside the package.
+// Open a schematic in the packaged desktop app with an empty home. Check the launcher, the rendered build
+// and the separate Farm Test window without installing Minecraft or starting a server.
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
+// On headless Linux, prefix the last command with xvfb-run -a -s "-screen 0 1280x1024x24" for the desktop layout.
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
