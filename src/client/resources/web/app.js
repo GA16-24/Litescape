@@ -7954,7 +7954,8 @@ restorePanels();
 if (canPopOut) $('pal-new-window').hidden = false;
 // Another window or tab changed a setting they all share. The view, server and panels stay this window's own.
 addEventListener('storage', (e) => {
-  if (e.key === 'litweb.lang') applyLanguage();
+  // A reload from the other window would discard the farm setup. The next Farm Test opens in the new language.
+  if (e.key === 'litweb.lang' && !S.farmFor) applyLanguage();
   if (e.key === 'litweb.theme') {
     if (e.newValue) document.documentElement.dataset.theme = e.newValue;
     else delete document.documentElement.dataset.theme;

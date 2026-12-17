@@ -186,6 +186,16 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
   assert.equal(command.accelerator, 'CmdOrCtrl+O');
   await command.click();
   assert.equal(stub.focused, viewer);
+  const farmScripts = [];
+  farm.webContents.executeJavaScript = async (script) => farmScripts.push(script);
+  stub.listeners['open-files'](fromPage(farm), [file]);
+  await until(() => stub.focused === farm);
+  assert.deepEqual(farmScripts, [`location.hash = "#${hash}"`]);
+  for (const target of [viewer, main]) {
+    farm.focus();
+    stub.listeners['open-files'](fromPage(target), [file]);
+    await until(() => stub.focused === viewer);
+  }
   assert.equal(BrowserWindow.getAllWindows().length, count + 2);
   viewer.close();
   farm.close();

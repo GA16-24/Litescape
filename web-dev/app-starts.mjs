@@ -43,6 +43,13 @@ try {
   };
   const launcher = await windowAt('waiting.html');
   await launcher.getByText('No Minecraft instances found').waitFor();
+  // Leave the next instance scan unfinished. The launcher must still open both kinds of viewer.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('instances');
+    ipcMain.handle('instances', () => new Promise(() => {}));
+  });
+  await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await launcher.locator('#add:disabled').waitFor();
   await launcher.locator('header #open:enabled').waitFor();
   const view = await windowAt('#/file/');
   // The build's size and blocks: it read. If not, what the window shows instead says why.
@@ -85,6 +92,8 @@ try {
   const { files } = await farm.evaluate(() => fetch('/api/state').then((r) => r.json()));
   assert.equal(files.length, 2);
   assert.ok(files.some(({ id }) => farm.url().endsWith(`#/file/${id}`)));
+  await reopened.locator('#set-lang').selectOption('de', { force: true });
+  await reopened.locator('html[lang="de"] #jump-mats').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
   assert.equal(existsSync(join(home, 'server')), false);
   console.log(`${exe} opens schematics separately from Farm Test`);
