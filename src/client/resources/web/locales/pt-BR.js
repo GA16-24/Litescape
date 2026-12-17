@@ -955,6 +955,7 @@ export default {
   'Y levels': 'Níveis Y',
   You: 'Você',
   'You and {n} players': { one: 'Você e {n} jogador', other: 'Você e {n} jogadores' },
+  'You have a pending suggestion for this build': 'Você tem uma sugestão pendente para esta construção',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     'Você ainda não abriu este em {server}, então não há cópia salva. Entre no servidor no Minecraft e abra uma vez para guardá-lo aqui.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

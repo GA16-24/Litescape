@@ -955,6 +955,7 @@ export default {
   'Y levels': 'Y-Bereich',
   You: 'Du',
   'You and {n} players': { one: 'Du und {n} Spieler', other: 'Du und {n} Spieler' },
+  'You have a pending suggestion for this build': 'Du hast noch einen offenen Vorschlag für dieses Bauwerk',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     'Du hast diese Schematic auf {server} noch nicht geöffnet, daher gibt es keine gespeicherte Kopie. Tritt dem Server in Minecraft bei und öffne sie einmal, um sie hier zu behalten.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

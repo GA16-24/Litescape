@@ -416,10 +416,15 @@ button {
   padding-left: 8px;
   border-left: 1px solid var(--border-strong);
 }
-.row-meta:has(.count) {
+.row-meta:has(.count, .chip.accent) {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.row-meta:has(.ask + .accent) {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 .mini-bar {
   height: 3px;

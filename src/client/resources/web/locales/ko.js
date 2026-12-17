@@ -933,6 +933,7 @@ export default {
   'Y levels': 'Y 좌표',
   You: '나',
   'You and {n} players': { other: '나와 플레이어 {n}명' },
+  'You have a pending suggestion for this build': '이 건축물에 보낸 제안이 검토 중입니다',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '{server}에서 이 설계도를 연 적이 없어서 저장된 사본이 없어요. Minecraft에서 서버에 접속해 한 번 열면 여기에 보관돼요.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

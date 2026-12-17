@@ -906,6 +906,7 @@ export default {
   'Y levels': 'Y 座標',
   You: '你',
   'You and {n} players': '你和 {n} 位玩家',
+  'You have a pending suggestion for this build': '你對這個建築的建議正在等待處理',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '你還沒在 {server} 上開啟過它，所以沒有儲存的副本。在 Minecraft 中加入該伺服器並開啟一次，就能保留在這裡。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

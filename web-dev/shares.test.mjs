@@ -10,6 +10,7 @@ import {
   ownerLabel,
   primary,
   requestRows,
+  suggestionCount,
 } from '../src/client/resources/web/shares.js';
 
 const share = (name, origin, size) => ({ name, origin, size });
@@ -89,6 +90,18 @@ test('the same build at the same spot groups, whatever the names and however man
   ];
   assert.deepEqual(ids(groupShares(list)), want);
   assert.deepEqual(ids(groupShares([...list].reverse())), want, 'the groups do not depend on the order of the list');
+});
+
+test('group counts include suggestions on other copies and pending share requests visible to an operator', () => {
+  const mine = copy('you', 'Kestrel', { mine: true, suggestions: [{ id: 'x' }] });
+  const pending = copy('bob', 'Bob', { answer: 'pending', manage: true, suggestions: [{ id: 'y' }, { id: 'z' }] });
+  const [group] = groupShares([mine, pending, copy('other', 'Other')]);
+  assert.equal(suggestionCount(group), 3);
+  assert.deepEqual(
+    group.map((s) => suggestionCount([s])),
+    [1, 2, 0],
+  );
+  assert.equal(suggestionCount(requestRows([pending], false, null).visible), 2);
 });
 
 test('only a visible share request takes the current marker from its group', () => {

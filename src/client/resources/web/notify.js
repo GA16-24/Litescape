@@ -36,6 +36,14 @@ export const doneEvent = (server, key, name, before, pct) =>
       ]
     : [];
 
+/** A preview can reach 100% without the actual build finishing. Keep its counts out of the sidebar and notifications. */
+export function recordProgress(progress, server, key, name, pct, preview) {
+  if (preview) return [];
+  const before = progress.get(key);
+  progress.set(key, pct);
+  return doneEvent(server, key, name, before, pct);
+}
+
 /** Records `events` in `told` (key -> when last seen, at most a day out, shared by every viewer page and kept across
  * reloads) and returns the new ones to tell. A `quiet` pass, the page's first look at a server, only records. Keys
  * unseen for KEEP go, so a server left that long is told about again unless the page reloaded in between. */

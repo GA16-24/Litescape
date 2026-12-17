@@ -943,6 +943,7 @@ export default {
   'Y levels': 'Y座標',
   You: 'あなた',
   'You and {n} players': 'あなたと{n}人のプレイヤー',
+  'You have a pending suggestion for this build': 'この建築には確認待ちの提案があります',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     '{server} でまだ開いていないため、保存されたコピーがありません。Minecraft でサーバーに参加して一度開くと、ここに保存されます。',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

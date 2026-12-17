@@ -969,6 +969,7 @@ export default {
     one: 'Вы и ещё {n} игрок',
     other: 'Вы и ещё {n} игрока',
   },
+  'You have a pending suggestion for this build': 'Ваше предложение для этой постройки ожидает рассмотрения',
   "You haven't opened this one on {server}, so there's no saved copy. Join the server in Minecraft and open it once to keep it here.":
     'Вы ещё не открывали эту схему на {server}, поэтому сохранённой копии нет. Зайдите на сервер в Minecraft и откройте её один раз, чтобы она сохранилась здесь.',
   'Your browser blocks notifications from this page. Allow them in its site settings, then turn one on.':

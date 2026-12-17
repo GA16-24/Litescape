@@ -4,6 +4,7 @@ import static dev.ga16.litweb.test.EndToEndTest.call;
 import static dev.ga16.litweb.test.EndToEndTest.check;
 import static dev.ga16.litweb.test.EndToEndTest.json;
 import static dev.ga16.litweb.test.EndToEndTest.send;
+import static dev.ga16.litweb.test.SharedSwaps.shared;
 
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
@@ -55,10 +56,6 @@ final class SwapSuggestions {
 		call(ctx, "POST", restore);
 		call(ctx, "POST", "/api/access", "{\"id\":\"" + id + "\",\"access\":\"private\",\"players\":{}}");
 		check(shared(v).get("hash").equals(before.get("hash")), "original plan restored");
-	}
-
-	private static JsonObject shared(EndToEndTest.Views v) {
-		return json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
 	}
 
 	private static String as(EndToEndTest.Views v, String name, String op, String request) {

@@ -15,7 +15,7 @@ import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialsJson, materialTickKeys } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
-import { claim, clip, doneEvent, messages, shareEvents, statusPoll } from './notify.js';
+import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
 import { blockSpan, pickVoxel } from './picking.js';
@@ -26,7 +26,17 @@ import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoTyp
 import { redraw } from './redraw.js';
 import { canReload } from './reload.js';
 import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
-import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary, requestRows } from './shares.js';
+import {
+  byOwner,
+  editedPin,
+  groupKey,
+  groupShares,
+  mergesWith,
+  ownerLabel,
+  primary,
+  requestRows,
+  suggestionCount,
+} from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, losesData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -1731,7 +1741,9 @@ function swapsHtml() {
       if (shared.swapBlocks && shared.manage)
         update += `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${disabled}>${ICON.share}${t('Update copy with these blocks')}</button></div>`;
       if (typeof shared.suggested === 'boolean')
-        update += `<div class="btn-row"><button type="button" class="btn sm" data-suggest-swap ${shared.suggested ? 'disabled' : disabled}>${shared.suggested ? ICON.check + t('Suggestion sent') : ICON.share + t('Send suggestion')}</button></div>`;
+        update += shared.suggested
+          ? `<p class="updated">${t('You have a pending suggestion for this build')}</p>`
+          : `<div class="btn-row"><button type="button" class="btn sm" data-suggest-swap ${disabled}>${ICON.share}${t('Send suggestion')}</button></div>`;
     }
   }
   const save = placed
@@ -1741,7 +1753,7 @@ function swapsHtml() {
       : /\.(schem|nbt)$/i.test(name)
         ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
         : button(t('Save as a new file…'));
-  return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${preview ? t('Suggested by {name}', { name: esc(preview.name) }) : t('Replaced in this view')}</h3>${preview ? `<button type="button" class="link" data-cancel-swap>${t('Cancel')}</button>` : `<button type="button" class="link" data-swap-reset>${t('Reset all')}</button>`}</div>
+  return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${preview ? t('Suggested by {name}', { name: esc(preview.name) }) : t('Replaced in this view')}</h3>${preview ? `<button type="button" class="link" data-cancel-swap="${esc(preview.id)}">${t('Cancel')}</button>` : `<button type="button" class="link" data-swap-reset>${t('Reset all')}</button>`}</div>
     <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
     ${list
       .map(
@@ -1905,6 +1917,7 @@ async function pollStatus(now) {
     return;
   }
   const key = keyOf(d);
+  const preview = S.preview;
   try {
     const swaps = activeSwaps().map(({ from, to }) => [from, to]);
     const r = await api(
@@ -1938,8 +1951,7 @@ async function pollStatus(now) {
       const total = r.counts.slice(1).reduce((a, b) => a + b, 0);
       const pct = total ? (r.counts[1] + (r.counts[7] || 0)) / total : 0;
       const server = S.api.server?.key || '';
-      tell(doneEvent(server, key, viewName(d), S.pct.get(key), pct));
-      S.pct.set(key, pct);
+      tell(recordProgress(S.pct, server, key, viewName(d), pct, preview));
       if (!pressing()) renderInspector();
       renderNav();
       renderTop();
@@ -2573,6 +2585,13 @@ function shareAction(s) {
     ? ''
     : `<button class="row-action" ${s.answer ? `data-answer="${esc(s.id)}" data-accept="${hid}"` : `data-hide="${esc(s.id)}"`} data-tip="${hid ? t('Show it in your list again') : t('Hide it from your list')}">${hid ? `${ICON.eye}${t('Unhide')}` : `${ICON.eyeOff}${t('Hide')}`}</button>`;
 }
+function suggestionBadge(shares) {
+  const n = suggestionCount(shares);
+  if (!n) return '';
+  const label = esc(t('Material suggestions'));
+  return `<span class="chip accent" role="img" aria-label="${label} ${n}" data-tip="${label}">${ICON.swap}${n}</span>`;
+}
+
 const shareRowHtml = (s) =>
   rowHtml({
     group: groupKey(s),
@@ -2580,11 +2599,7 @@ const shareRowHtml = (s) =>
     icon: ICON.shared,
     title: s.name,
     sub: `${s.mine ? t('You') : esc(s.ownerName)} · ${dims(s.size)}${dimNote(s)}`,
-    meta:
-      accessBadge(s) +
-      (s.suggestions?.length
-        ? `<span class="count" role="img" aria-label="${t('Material suggestions')}" data-tip="${t('Material suggestions')}">${s.suggestions.length}</span>`
-        : ''),
+    meta: accessBadge(s) + suggestionBadge([s]),
     action: shareAction(s),
     pct: isLive() ? S.pct.get(`shared:${s.id}`) : null,
   });
@@ -2606,7 +2621,7 @@ function groupRowHtml(g, currentRequest) {
     icon: ICON.shared,
     title: p.name,
     sub: `<span aria-hidden="true">${esc(ownerLabel(names))}</span><span class="sr-only">${esc(new Intl.ListFormat(lang).format(names))}</span> · ${dims(p.size)}${dimNote(p)}`,
-    meta: `${accessBadge(p)}${pending ? `<span class="count" role="img" aria-label="${esc(asks)}" data-tip="${esc(asks)}">${pending}</span>` : ''}`,
+    meta: `${accessBadge(p)}${open ? '' : suggestionBadge(g)}${pending ? `<span class="count" role="img" aria-label="${esc(asks)}" data-tip="${esc(asks)}">${pending}</span>` : ''}`,
     action: `<button type="button" class="row-action group-toggle" data-expand="${esc(key)}" aria-expanded="${!!open}" aria-label="${esc(label)}" data-tip="${esc(label)}">${ICON.chevron}${g.length}</button>`,
     pct: isLive() ? S.pct.get(`shared:${p.id}`) : null,
     current: !currentRequest && !open && !!picked,
@@ -2620,7 +2635,7 @@ function groupRowHtml(g, currentRequest) {
       icon: ICON.user,
       title: s.mine ? t('You') : s.ownerName,
       sub: esc(s.name),
-      meta: asking(s) ? `<span class="chip ask">${t('Share request')}</span>` : accessBadge(s),
+      meta: (asking(s) ? `<span class="chip ask">${t('Share request')}</span>` : accessBadge(s)) + suggestionBadge([s]),
       action: shareAction(s),
     });
   return `${h}</div>`;
@@ -2637,7 +2652,7 @@ function requestsNavHtml({ visible, total, first, open }) {
         icon: ICON.shared,
         title: s.name,
         sub: `${esc(s.ownerName)} · ${dims(s.size)}`,
-        meta: accessBadge(s),
+        meta: accessBadge(s) + suggestionBadge([s]),
       })}${answerButtons(s.id, 'sm')}</div>`,
   );
   if (total > first) {
@@ -5398,7 +5413,10 @@ $('inspector').addEventListener('click', (e) => {
   const review = t.closest('[data-preview-swap], [data-accept-swap], [data-deny-swap]')?.dataset;
   if (review?.previewSwap) return previewSuggestion(review.previewSwap);
   if (review) return updateSwaps('answerSwaps', review.acceptSwap || review.denySwap, !!review.acceptSwap);
-  if (t.closest('[data-cancel-swap]')) {
+  const cancel = t.closest('[data-cancel-swap]');
+  if (cancel) {
+    // An old button can outlive its preview while the replacement view downloads.
+    if (!S.preview || S.preview.id !== cancel.dataset.cancelSwap || S.preview.scope !== viewScope(S.desc)) return;
     S.preview = null;
     return reswap();
   }
