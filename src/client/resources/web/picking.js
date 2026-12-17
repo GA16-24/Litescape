@@ -13,6 +13,7 @@ export function pickVoxel(raycaster, camera, ndc, sections, visible) {
   const [sx, sy, sz] = size;
   const start = origin.toArray();
   const delta = direction.toArray();
+  let face = -1;
   let enter = 0;
   let exit = raycaster.far;
   for (let axis = 0; axis < 3; axis++) {
@@ -22,7 +23,11 @@ export function pickVoxel(raycaster, camera, ndc, sections, visible) {
     }
     const low = -start[axis] / delta[axis];
     const high = (size[axis] - start[axis]) / delta[axis];
-    enter = Math.max(enter, Math.min(low, high));
+    const entry = Math.min(low, high);
+    if (entry >= enter) {
+      enter = entry;
+      face = axis;
+    }
     exit = Math.min(exit, Math.max(low, high));
   }
   if (enter > exit || (camera.isOrthographicCamera && enter === exit)) return null;
@@ -39,12 +44,22 @@ export function pickVoxel(raycaster, camera, ndc, sections, visible) {
   const stride = delta.map((value) => (Math.abs(value) < 1e-9 ? Infinity : Math.abs(1 / value)));
   for (let count = 0; count < sx + sy + sz + 3; count++) {
     const index = (cell[1] * sz + cell[2]) * sx + cell[0];
-    if (visible[slot(sections, index)]) return { x: cell[0], y: cell[1], z: cell[2], i: index };
+    if (visible[slot(sections, index)]) {
+      // The cell across the face can be outside the volume. A ray starting inside the block crossed no face.
+      const front = face < 0 ? null : cell.map((v, i) => (i === face ? v - step[i] : v));
+      return { x: cell[0], y: cell[1], z: cell[2], i: index, front };
+    }
     const axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2;
     if (next[axis] >= raycaster.far) return null;
+    face = axis;
     cell[axis] += step[axis];
     if (cell[axis] < 0 || cell[axis] >= size[axis]) return null;
     next[axis] += stride[axis];
   }
   return null;
+}
+
+export function blockSpan(from, to) {
+  const delta = to.map((v, i) => v - from[i]);
+  return { delta, size: delta.map((v) => Math.abs(v) + 1) };
 }

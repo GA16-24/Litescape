@@ -58,6 +58,7 @@ export default {
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Os blocos só foram substituídos nesta janela. Veja Substituído nesta visualização.',
   'Blocks around it': 'Blocos ao redor',
+  'Blocks, counting both ends': 'Blocos, incluindo as duas pontas',
   Blueprint: 'Planta',
   'Blueprint shows the build without shaders.': 'Planta mostra a construção sem shaders.',
   'Blueprint side': 'Lado da planta',
@@ -107,7 +108,10 @@ export default {
   'Choose one you have, or get a popular one.': 'Escolha um que você já tem ou baixe um popular.',
   'Choose who': 'Escolher quem',
   Clear: 'Limpo',
+  'Click a block to measure from. Shift-click picks the space in front of it.':
+    'Clique no bloco inicial. Use Shift + clique para selecionar o espaço logo à frente dele.',
   'Click a block to pin the note to.': 'Clique em um bloco para fixar a nota nele.',
+  'Click a second block.': 'Clique em um segundo bloco.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Clique em baús, barris e funis na visualização para mantê-los cheios de um item, como ferro bruto e carvão para fornalhas.',
   'Click the block to stand on.': 'Clique no bloco onde ficar.',
@@ -149,6 +153,7 @@ export default {
   'Copy all': 'Copiar tudo',
   'Copy as text': 'Copiar como texto',
   'Copy block report': 'Copiar relatório de blocos',
+  'Copy coordinates': 'Copiar coordenadas',
   'Copy error message': 'Copiar mensagem de erro',
   'Copy material list': 'Copiar lista de materiais',
   'Copy screenshot': 'Copiar captura de tela',
@@ -244,6 +249,7 @@ export default {
     'Para os blocos ainda não colocados, mais cada item de entidade.',
   'For the blocks not placed yet.': 'Para os blocos ainda não colocados.',
   'Forget this file': 'Esquecer este arquivo',
+  From: 'De',
   'From Modrinth': 'Do Modrinth',
   'From server': 'Do servidor',
   'From the east': 'Do leste',
@@ -352,6 +358,8 @@ export default {
   Materials: 'Materiais',
   'Materials, build progress, sharing and shaders for the open view.':
     'Materiais, progresso da construção, compartilhamento e shaders da visualização aberta.',
+  Measure: 'Medir',
+  'Measure shows the build without shaders.': 'Durante a medição, a construção aparece sem shaders.',
   'Merge and share': 'Juntar e compartilhar',
   'Merge with your other shares?': 'Juntar com seus outros compartilhamentos?',
   Midnight: 'Meia-noite',
@@ -730,6 +738,7 @@ export default {
   'Still missing': 'Ainda faltando',
   'Stop accepting': 'Deixar de aceitar',
   'Stop accepting {placed} for {block}': 'Deixar de aceitar {placed} no lugar de {block}',
+  'Stop measuring': 'Parar de medir',
   'Stop sharing': 'Parar de compartilhar',
   'Stop sharing this placement': 'Parar de compartilhar este posicionamento',
   'Stop test': 'Parar teste',
@@ -870,6 +879,7 @@ export default {
   "This zip has no shaders folder, so it isn't a shader pack":
     'Este zip não tem a pasta shaders, então não é um pacote de shaders',
   'Time of day': 'Hora do dia',
+  To: 'Até',
   'Toggle details panel': 'Mostrar ou ocultar o painel de detalhes',
   'Toggle sidebar': 'Mostrar ou ocultar a barra lateral',
   'Too big to send. Export a smaller part of the build.':

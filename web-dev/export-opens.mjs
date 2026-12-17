@@ -291,6 +291,29 @@ async function check(name, browserType, executablePath) {
             (before) => document.querySelector('#hover:not([hidden]) .hc-pos')?.textContent === before,
             pos,
           );
+          await p.focus('#act-measure');
+          await p.keyboard.press('m');
+          const click = async () => {
+            await p.mouse.down();
+            await p.mouse.up();
+          };
+          await click();
+          await p.keyboard.down('Shift');
+          await p.waitForFunction((before) => {
+            const hover = document.querySelector('#hover:not([hidden]) .num');
+            return hover && hover.textContent !== before;
+          }, pos);
+          const front = await p.textContent('#hover .num');
+          await click();
+          await p.keyboard.up('Shift');
+          const ends = await p.locator('.measure-end .num').allTextContents();
+          const size = await p.textContent('.measure-size');
+          if (ends[0] !== pos || ends[1] !== front || size.split(' × ').sort().join() !== '1,1,2')
+            problems.push(`measuring ${pos} to ${front} shows ${ends.join(' to ')} spanning ${size}`);
+          await click();
+          if ((await p.locator('.measure-end').count()) !== 1) problems.push('a third click did not start over');
+          await p.keyboard.press('Escape');
+          if (await p.isVisible('#measure-card')) problems.push('Escape left Measure on');
         }
         await p.click('[data-mode=order]');
         await p.waitForSelector('#order-card:not([hidden])', { timeout: 20000 });

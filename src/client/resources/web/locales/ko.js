@@ -58,6 +58,7 @@ export default {
   'Blocks are replaced in this window only. See Replaced in this view.':
     '블록은 이 창에서만 바뀌었습니다. 이 보기에서 바꾼 블록을 확인하세요.',
   'Blocks around it': '주변 블록 수',
+  'Blocks, counting both ends': '양 끝을 포함한 블록 수',
   Blueprint: '설계도',
   'Blueprint shows the build without shaders.': '설계도 보기는 셰이더 없이 보여 줍니다.',
   'Blueprint side': '설계도 방향',
@@ -106,7 +107,10 @@ export default {
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
   'Choose who': '공개 대상 선택',
   Clear: '맑음',
+  'Click a block to measure from. Shift-click picks the space in front of it.':
+    '시작 블록을 클릭하세요. Shift 키를 누른 채 클릭하면 바로 앞 칸을 선택합니다.',
   'Click a block to pin the note to.': '메모를 붙일 블록을 클릭하세요.',
+  'Click a second block.': '두 번째 블록을 클릭하세요.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '보기에서 상자, 통, 호퍼를 클릭하면 아이템으로 가득 채워 둡니다. 화로라면 철 원석과 석탄처럼요.',
   'Click the block to stand on.': '서 있을 블록을 클릭하세요.',
@@ -148,6 +152,7 @@ export default {
   'Copy all': '모두 복사',
   'Copy as text': '텍스트로 복사',
   'Copy block report': '블록 보고서 복사',
+  'Copy coordinates': '좌표 복사',
   'Copy error message': '오류 메시지 복사',
   'Copy material list': '재료 목록 복사',
   'Copy screenshot': '스크린샷 복사',
@@ -239,6 +244,7 @@ export default {
   'For the blocks not placed yet, plus every entity item.': '아직 놓지 않은 블록과 모든 엔티티 아이템 기준입니다.',
   'For the blocks not placed yet.': '아직 놓지 않은 블록 기준입니다.',
   'Forget this file': '이 파일 잊기',
+  From: '시작점',
   'From Modrinth': 'Modrinth에서',
   'From server': '서버에서',
   'From the east': '동쪽에서',
@@ -344,6 +350,8 @@ export default {
   Materials: '재료',
   'Materials, build progress, sharing and shaders for the open view.':
     '열린 보기의 재료, 건설 진행 상황, 공유, 셰이더.',
+  Measure: '측정',
+  'Measure shows the build without shaders.': '측정 중에는 셰이더 없이 건축물을 표시합니다.',
   'Merge and share': '합쳐서 공유',
   'Merge with your other shares?': '다른 공유와 합칠까요?',
   Midnight: '자정',
@@ -718,6 +726,7 @@ export default {
   'Still missing': '아직 없음',
   'Stop accepting': '허용 중지',
   'Stop accepting {placed} for {block}': '{block} 대신 {placed} 허용 중지',
+  'Stop measuring': '측정 종료',
   'Stop sharing': '공유 중지',
   'Stop sharing this placement': '이 배치 공유 중지',
   'Stop test': '테스트 중지',
@@ -848,6 +857,7 @@ export default {
   'This view is gone': '이 보기는 더 이상 없어요',
   "This zip has no shaders folder, so it isn't a shader pack": '이 zip에는 shaders 폴더가 없어서 셰이더 팩이 아니에요',
   'Time of day': '시간대',
+  To: '끝점',
   'Toggle details panel': '세부 정보 패널 열기/닫기',
   'Toggle sidebar': '사이드바 열기/닫기',
   'Too big to send. Export a smaller part of the build.':

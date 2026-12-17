@@ -58,6 +58,7 @@ export default {
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Блоки заменены только в этом окне. См. «Заменено в этом виде».',
   'Blocks around it': 'Радиус в блоках',
+  'Blocks, counting both ends': 'Блоки с учётом обоих концов',
   Blueprint: 'Чертёж',
   'Blueprint shows the build without shaders.': 'Чертёж показывает постройку без шейдеров.',
   'Blueprint side': 'Сторона чертежа',
@@ -107,7 +108,10 @@ export default {
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
   'Choose who': 'Выбрать, кому',
   Clear: 'Ясно',
+  'Click a block to measure from. Shift-click picks the space in front of it.':
+    'Нажмите на начальный блок. Чтобы выбрать ячейку перед ним, нажмите с зажатой клавишей Shift.',
   'Click a block to pin the note to.': 'Нажмите на блок, чтобы прикрепить к нему заметку.',
+  'Click a second block.': 'Нажмите на второй блок.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Нажимайте на сундуки, бочки и воронки в окне просмотра, чтобы держать их полными предмета, например сырого железа и угля для печей.',
   'Click the block to stand on.': 'Нажмите на блок, на котором стоять.',
@@ -149,6 +153,7 @@ export default {
   'Copy all': 'Скопировать всё',
   'Copy as text': 'Копировать как текст',
   'Copy block report': 'Скопировать отчёт о блоках',
+  'Copy coordinates': 'Копировать координаты',
   'Copy error message': 'Скопировать текст ошибки',
   'Copy material list': 'Копировать список материалов',
   'Copy screenshot': 'Копировать скриншот',
@@ -253,6 +258,7 @@ export default {
     'Для ещё не поставленных блоков и всех предметов для сущностей.',
   'For the blocks not placed yet.': 'Для ещё не поставленных блоков.',
   'Forget this file': 'Забыть этот файл',
+  From: 'От',
   'From Modrinth': 'С Modrinth',
   'From server': 'С сервера',
   'From the east': 'С востока',
@@ -363,6 +369,8 @@ export default {
   Materials: 'Материалы',
   'Materials, build progress, sharing and shaders for the open view.':
     'Материалы, прогресс постройки, общий доступ и шейдеры открытого вида.',
+  Measure: 'Измерить',
+  'Measure shows the build without shaders.': 'При измерении постройка отображается без шейдеров.',
   'Merge and share': 'Объединить и поделиться',
   'Merge with your other shares?': 'Объединить с другими вашими публикациями?',
   Midnight: 'Полночь',
@@ -745,6 +753,7 @@ export default {
   'Still missing': 'Ещё не поставлено',
   'Stop accepting': 'Больше не принимать',
   'Stop accepting {placed} for {block}': 'Больше не принимать {placed} вместо {block}',
+  'Stop measuring': 'Завершить измерение',
   'Stop sharing': 'Снять с публикации',
   'Stop sharing this placement': 'Снять это размещение с публикации',
   'Stop test': 'Остановить тест',
@@ -879,6 +888,7 @@ export default {
   'This view is gone': 'Этого вида больше нет',
   "This zip has no shaders folder, so it isn't a shader pack": 'В этом zip нет папки shaders, так что это не шейдерпак',
   'Time of day': 'Время суток',
+  To: 'До',
   'Toggle details panel': 'Показать или скрыть панель сведений',
   'Toggle sidebar': 'Показать или скрыть боковую панель',
   'Too big to send. Export a smaller part of the build.':
