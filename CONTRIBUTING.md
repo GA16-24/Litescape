@@ -2,11 +2,12 @@
 
 Litescape is a small project with one maintainer. Reviewing a PR takes more time than writing one, so this guide exists to make your PR quick to review and likely to merge.
 
-The short version: fix one real bug, show that the fix works, and use the PR template.
+Agree on one problem, show what changed and use the PR template.
 
 ## Before you open a PR
 
-- **Search first.** Check open issues and PRs. If one already covers your problem, test it and comment with what you saw. That helps more than a second PR.
+- **Search first.** Check open and closed issues and PRs. If one already covers your problem, test it and comment with what you saw. That helps more than a second PR.
+- **Agree on the issue first.** Before starting any PR, including a small fix, wait for the maintainer to confirm the problem and scope on the issue.
 - **Bugs go in issues.** Include the Minecraft, Fabric Loader, Litematica and mod versions, what you did, what you expected and what happened. Logs help.
 - **Features start as an issue.** Describe the problem you want solved before writing code. A feature PR without an issue the maintainer agreed to will be closed.
 - **Security problems are private.** Follow [SECURITY.md](SECURITY.md). Do not open a public issue or PR.
@@ -31,17 +32,29 @@ Closed without review:
 
 ### One problem per PR
 
-Fix one problem. Include every change the fix needs: the mod, the web app, the game test and the README if behavior changes. Cleanup and a second fix go in their own PRs.
+Use the [PR template](.github/pull_request_template.md). Put `Fixes #123` on its own line under Scope with the agreed issue number. Explain the problem and why each part of the change belongs in this PR. Include the game test and README updates the change needs. Cleanup and unrelated fixes get their own issues.
 
 ### Show that it works
 
-Say how you found the bug, how you checked the fix, and what you saw. "Tests pass" is not evidence.
+Give reproducible steps, relevant versions and the result you expected. Complete the template lines with what you did and what actually happened, for example
 
-- Web viewer changes need before and after screenshots. Add a short video when the change is about motion, timing or the camera.
-- Multiplayer changes need a test on a dedicated server with at least two clients, or a note saying you couldn't run one.
-- Shader changes name the packs you tried.
+```text
+Tried: On the cottage fixture, I changed the layer from 3 to 4 and back.
+Observed: The four windows disappeared at layer 3 and reappeared at layer 4.
+Motion, timing or camera: no
+```
 
-Upload screenshots and videos to the PR. Do not commit them.
+- For any change under `src/client/resources/web/` or `desktop/`, including a move out of either directory, show the same state and viewport on `main` and your branch. Copy the template table out of its comment and keep a **Before | After** pair for each affected surface. Use distinct GitHub uploads in Markdown image cells. For the viewer, `node web-dev/serve.mjs` serves game test fixtures on port 8194.
+- Answer the motion, timing or camera question for every PR. If yes, add a short recording showing the interaction. Put `Recording: ` and the GitHub attachment URL on one line.
+- Test multiplayer changes on a dedicated server with at least two clients or explain why you couldn't. For shaders, name the packs you tried.
+
+Upload media to the PR. Keep it out of git. If a fixture misses the state, extend the game test. Describe any remaining gaps for the maintainer to resolve before merge.
+
+### Independent review
+
+For every visible change, even a one-line fix outside those directories, an independent reviewer checks the player journey during normal review. Compare the captures and try the interaction. Can players find the action, understand the result and recover from a mistake? Record what you tried, the product and UX verdict and any blockers on the PR. Resolve blockers and recheck affected behavior before merge. Start alongside CI. For large PRs, one member of the existing council covers this review.
+
+The advisory **PR evidence** report checks the description and changed paths on open, push, reopen and edit. Edit the description to correct omissions. Reviewers confirm the maintainer's agreement, scope, actual outcomes, visibility, motion and media contents on the latest revision. The report cannot establish these or grant approval. It identifies the head and description it inspected. If GitHub returns an incomplete list or the PR changes during the check, review the current evidence manually.
 
 ### Keep it passing and mergeable
 

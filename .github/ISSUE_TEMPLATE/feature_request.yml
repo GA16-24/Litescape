@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Feature PRs need an issue the maintainer agreed to first; see [CONTRIBUTING.md](https://github.com/GA16-24/Litescape/blob/main/CONTRIBUTING.md). Support for other mod loaders or Minecraft versions is out of scope.
+        Describe one problem and the outcome you want. Wait for maintainer agreement before starting a PR. See [CONTRIBUTING.md](https://github.com/GA16-24/Litescape/blob/main/CONTRIBUTING.md). Support for other mod loaders or Minecraft versions is out of scope.
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What you're trying to do and what gets in the way. Describe the problem before the solution.
+      description: What you're trying to do and what gets in the way. How would you tell that this was fixed?
     validations:
       required: true
   - type: textarea

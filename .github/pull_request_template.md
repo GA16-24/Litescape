@@ -1,32 +1,36 @@
-<!--
-Read CONTRIBUTING.md first. Fix one problem per PR.
-Title: a Conventional Commits title in plain language, such as
-"fix(web): ghost blocks no longer flicker when slicing layers".
--->
+<!-- Use a Conventional Commits title. Read CONTRIBUTING.md and keep one agreed problem per PR. -->
 
 ## Problem
 
-<!-- What is broken, in a sentence or two. Include expected behavior, steps to
-reproduce, and the Minecraft, Litematica and mod versions where relevant. -->
+<!-- Who encounters it, how to reproduce it, what happened and what should happen? Include relevant versions. -->
 
 ## Change
 
-<!-- How this fixes it. If the change touches more than one part (client,
-server, web app, game test), say why each part is needed for this fix. -->
+<!-- How does this solve it? Explain why each part of the change belongs here. -->
 
 ## Scope
 
-<!-- Link the issue: "Fixes #123". For a small, obvious bug, say why it needs
-no issue. For a feature, link the issue where the maintainer agreed to it. -->
+<!-- Replace the line below with the agreed issue number. -->
+Fixes #
 
 ## Verification
 
-<!-- What you ran or tried, and what you saw. "Tests pass" alone is not enough.
-- Web viewer changes: before and after screenshots, plus a short video for
-  motion, timing or camera changes. Upload them here; don't commit them.
-- Multiplayer changes: say whether you tested on a dedicated server with two
-  or more clients.
-- Shader changes: name the packs you tried.
-State anything you could not check. -->
+<!-- Complete both lines with concrete steps and results. Add more detail and limitations below. -->
+Tried:
+Observed:
 
-<!-- If you used an AI agent, name the model and harness here. -->
+<!-- Keep one answer. For yes, add "Recording: " followed by a short GitHub video attachment URL. -->
+Motion, timing or camera: yes/no
+
+<!-- For each touched viewer or desktop path, include its row with distinct GitHub uploads at the same state and viewport.
+For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
+| Surface | Before | After |
+| --- | --- | --- |
+| Web | ![Before](...) | ![After](...) |
+| Desktop | ![Before](...) | ![After](...) |
+
+For multiplayer, report a dedicated server test with two clients or explain why it couldn't run.
+For shaders, name the packs tested. For any visible change, ask an independent reviewer to
+check the player journey and record their product and UX verdict during the normal review. -->
+
+<!-- If you used AI, name the model and harness at the end. -->
