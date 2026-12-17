@@ -60,7 +60,7 @@ final class LiveObservation {
 					BlockState want = v.state(i);
 					if (want == null || want.isAir()) continue;
 					BlockState have = loaded != null ? loaded.getBlockState(pos.set(x, y, z))
-						: section == null ? null : section.get(x & 15, y & 15, z & 15);
+						: savedBlock(section, x, y, z);
 					status[i] = Volume.compare(want, have, Volume.substitutes(want, have, substitutes));
 				}
 		if (++cy * 16 < v.y0 + v.sy) return false;
@@ -69,6 +69,15 @@ final class LiveObservation {
 		if (++cx * 16 < v.x0 + v.sx) return false;
 		cx = v.x0 >> 4;
 		return ++cz * 16 >= v.z0 + v.sz;
+	}
+
+	static @Nullable BlockState savedBlock(@Nullable PalettedContainer<BlockState> section, int x, int y, int z) {
+		try {
+			return section == null ? null : section.get(x & 15, y & 15, z & 15);
+		} catch (RuntimeException invalidIndex) {
+			// Some palettes only validate packed indices at lookup time.
+			return null;
+		}
 	}
 
 	static @Nullable PalettedContainer<BlockState> section(@Nullable CompoundTag chunk, int x, int y, int z) {
@@ -91,7 +100,11 @@ final class LiveObservation {
 			//?} else
 			//if (!section.contains("Y", 1) || section.getInt("Y") != y) continue;
 			if (!(section.get("block_states") instanceof CompoundTag data)) return null;
-			return STATES.parse(NbtOps.INSTANCE, data).result().orElse(null);
+			try {
+				return STATES.parse(NbtOps.INSTANCE, data).result().orElse(null);
+			} catch (RuntimeException malformed) {
+				return null;
+			}
 		}
 		return null;
 	}

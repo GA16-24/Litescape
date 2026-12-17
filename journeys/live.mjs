@@ -8,13 +8,23 @@ import { join } from 'node:path';
 export async function receiver(world) {
   const key = randomBytes(32).toString('hex');
   const events = [];
+  const spent = new Set();
   const service = createServer(async (req, res) => {
     if (req.headers.authorization !== `Bearer ${key}`) return res.writeHead(403).end();
     let body = '';
     for await (const chunk of req) body += chunk;
     const event = { path: req.url, method: req.method, body: body && JSON.parse(body) };
     events.push(event);
-    res.writeHead(service.offline ? 503 : req.method === 'PUT' ? 201 : 200).end();
+    if (service.offline) return res.writeHead(503).end();
+    if (req.method === 'PUT') {
+      if (service.waitForCreate) await service.waitForCreate;
+      if (spent.has(event.path) || service.active) return res.writeHead(409).end();
+      service.active = event.path;
+    } else if (req.method === 'DELETE') {
+      spent.add(event.path);
+      if (service.active === event.path) service.active = undefined;
+    } else if (event.path !== service.active) return res.writeHead(404).end();
+    res.writeHead(req.method === 'PUT' ? 201 : 200).end();
   });
   service.listen(0, '127.0.0.1');
   await once(service, 'listening');

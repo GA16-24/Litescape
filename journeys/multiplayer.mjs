@@ -29,11 +29,16 @@ async function playerCommand(who, line, reply) {
 }
 
 async function grant(id, persist) {
+  owner.log = '';
   server.log = '';
   command('litescape live inspect RiverOwner');
   await until('console inspection', () => server.log.includes(`grant ${id}`));
   command(`litescape live grant${persist ? '-persistent' : ''} ${id}`);
   await until('grant', () => server.log.includes(`Approved for ${owner.uuid}`));
+  return until(
+    'owner approval prompt',
+    () => owner.log.match(/publish(?:-persistent)? ([0-9a-f]{16}) <public title>/)?.[1],
+  );
 }
 
 async function liveEvent(method) {
@@ -247,7 +252,7 @@ spawn-protection=0
 max-players=2
 view-distance=4
 simulation-distance=4
-pause-when-empty-seconds=-1
+pause-when-empty-seconds=5
 gamemode=creative
 difficulty=peaceful
 generate-structures=false
@@ -280,25 +285,36 @@ level-seed=816742
   rmSync(join(root, builder.name, 'place'));
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
   await playerCommand(owner, 'publish Bridge', 'No live permission');
-  await grant(id, false);
-  await playerCommand(builder, 'publish Bridge', 'No live permission');
+  const firstApproval = await grant(id, false);
+  command(`execute as ${owner.name} run litescape live publish ${firstApproval} Indirect`);
+  await until('indirect command denied', () => server.log.includes('No live permission'));
+  process.stdout.write('Indirect publish as the owner denied with current approval\n');
+  await playerCommand(builder, `publish ${firstApproval} Bridge`, 'No live permission');
   await playerCommand(owner, 'publish-persistent Bridge', 'ends on server restart');
   assert.equal(live.events.length, 0);
-  await playerCommand(owner, 'publish Bridge', 'Publishing');
+  await playerCommand(owner, `publish ${firstApproval} Bridge`, 'Publishing');
   const first = await liveEvent('PUT');
   checkPlan(first, 'Bridge');
   await until('copyable public link', () => owner.log.includes('[Copy public link]'));
   await playerCommand(owner, 'stop', 'removal pending');
   assert.equal((await liveEvent('DELETE')).path, first.path);
   await until('owner stop', () => server.log.includes('Public link removed'));
-  await grant(id, true);
-  await playerCommand(owner, 'publish-persistent Bridge', 'Publishing');
+  const revisedApproval = await grant(id, true);
+  const delayed = Promise.withResolvers();
+  live.service.waitForCreate = delayed.promise;
+  await playerCommand(owner, `publish-persistent ${revisedApproval} Bridge`, 'Publishing');
   const changed = await liveEvent('PUT');
   await api(owner, `share?id=${placement.id}`, {});
+  await until('grant withdrawn during PUT', () => owner.log.includes('Live publishing stopped'));
+  await delay(500);
+  assert.equal(live.events.length, 0);
+  delayed.resolve();
   assert.equal((await liveEvent('DELETE')).path, changed.path);
   await until('revision change', () => server.log.includes('Public link removed'));
-  await grant(id, false);
-  await playerCommand(owner, 'publish Bridge', 'Publishing');
+  assert.equal(live.service.active, undefined);
+  const sessionApproval = await grant(id, false);
+  await playerCommand(owner, `publish ${firstApproval} Bridge`, 'Use the current approval');
+  await playerCommand(owner, `publish ${sessionApproval} Bridge`, 'Publishing');
   const session = await liveEvent('PUT');
   checkPlan(session, 'Bridge');
   await stop();
@@ -321,9 +337,10 @@ level-seed=816742
   await until('revocation', async () => !(await shared(builder)));
   await denied(id);
   await api(owner, `view?type=shared&id=${id}`);
-  await grant(id, true);
+  const persistentApproval = await grant(id, true);
   await playerCommand(owner, 'publish Bridge', 'continues after server restarts');
-  await playerCommand(owner, 'publish-persistent River Span', 'Publishing');
+  await playerCommand(owner, `publish-persistent ${persistentApproval} River Span`, 'Publishing');
+  process.stdout.write('Persistent grant explicitly confirmed by owner\n');
   const publication = await liveEvent('PUT');
   checkPlan(publication, 'River Span');
   assert.notEqual(publication.path, session.path);
@@ -354,8 +371,10 @@ level-seed=816742
   assert.deepEqual([...Buffer.from(resumed.body.status, 'base64')], [1, 1, 2, 2]);
   command('execute unless loaded 0 -60 0 run say unloaded-after');
   await until('no tickets', () => server.log.includes('unloaded-after'));
+  await until('empty server paused', () => server.log.includes('seconds, pausing'));
   live.service.offline = true;
-  command('litescape live revoke');
+  command('litescape live stop');
+  assert.equal((await liveEvent('DELETE')).path, publication.path);
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await haltServer();
   live.service.offline = false;
@@ -363,14 +382,19 @@ level-seed=816742
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await until('confirmed deletion', () => server.log.includes('Public link removed'));
   await haltServer();
-  assert(!existsSync(resume) && !existsSync(pending));
   const altered = JSON.parse(saved);
   altered.grant.revision++;
-  writeFileSync(resume, JSON.stringify(altered));
-  writeFileSync(pending, link);
+  writeFileSync(resume, JSON.stringify(altered), { flag: 'wx' });
+  writeFileSync(pending, link, { flag: 'wx' });
   await startServer();
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await until('changed grant rejected', () => server.log.includes('Public link removed'));
+  await haltServer();
+  writeFileSync(resume, saved, { flag: 'wx' });
+  writeFileSync(pending, 'invalid', { flag: 'wx' });
+  await startServer();
+  assert.equal((await liveEvent('DELETE')).path, publication.path);
+  await until('damaged record recovered for deletion only', () => server.log.includes('Public link removed'));
   await haltServer();
   assert(!existsSync(resume) && !existsSync(pending));
   assert.equal(live.events.length, 0);

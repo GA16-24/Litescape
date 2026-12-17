@@ -12,7 +12,12 @@ import org.jspecify.annotations.Nullable;
 
 /** Outside the save, so switching or restoring worlds can't restore a revoked permission. */
 final class LiveJournal {
-	record Pending(String origin, String id) {}
+	record Pending(String origin, String id, boolean removalOnly) {
+		Pending {
+			if (origin == null || origin.isBlank() || id == null || !id.matches("[a-z2-7]{16}")) throw new IllegalArgumentException("Invalid link.");
+		}
+	}
+	record Recovery(@Nullable Pending link, @Nullable Resume consent) {}
 	record Resume(Pending link, String world, String marker, String credentialHash, LivePlan.Grant grant, String title, boolean published) {}
 	private static final Gson JSON = new Gson();
 	private final Path pending, resume;
@@ -22,20 +27,34 @@ final class LiveJournal {
 		resume = config.resolve("litweb-live-resume.json");
 	}
 
-	@Nullable Pending pending() throws IOException {
-		if (Files.notExists(pending)) return null;
-		Pending link = JSON.fromJson(Files.readString(pending), Pending.class);
-		if (link == null || !link.id.matches("[a-z2-7]{16}")) throw new IOException("Unreadable pending link.");
-		return link;
+	Recovery recover() throws IOException {
+		Pending link = read(pending, Pending.class);
+		Resume saved = read(resume, Resume.class);
+		Pending backup = saved == null ? null : saved.link;
+		if (link == null && backup == null) {
+			if (Files.notExists(pending) && Files.notExists(resume)) return new Recovery(null, null);
+			throw new IOException("No readable live link.");
+		}
+		if (link == null) {
+			// A crash between repairing the deletion record and unlinking consent must never restore publication.
+			link = new Pending(backup.origin, backup.id, true);
+			write(pending, link);
+		}
+		if (backup != null && (!link.id.equals(backup.id) || !link.origin.equals(backup.origin)))
+			throw new IOException("Conflicting live links.");
+		return new Recovery(link, link.removalOnly || backup == null || backup.removalOnly ? null : saved);
 	}
 
-	@Nullable Resume resume() throws IOException {
-		return Files.notExists(resume) ? null : JSON.fromJson(Files.readString(resume), Resume.class);
+	private static <T> @Nullable T read(Path file, Class<T> type) {
+		try {
+			return JSON.fromJson(Files.readString(file), type);
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	void begin(Pending link, Path dir, String credentialHash, LivePlan.Grant grant, String title, boolean persist) throws IOException {
-		if (Files.exists(pending)) throw new IOException("Previous publication still needs removal.");
-		revoke();
+		if (!Files.notExists(pending) || !Files.notExists(resume)) throw new IOException("Previous publication still needs removal.");
 		write(pending, link);
 		if (persist) {
 			Path marker = dir.resolve("live-world");
@@ -46,7 +65,7 @@ final class LiveJournal {
 	}
 
 	void confirm(Pending link) throws IOException {
-		Resume saved = resume();
+		Resume saved = read(resume, Resume.class);
 		if (saved == null || !link.equals(saved.link)) throw new IOException("Permission was removed.");
 		if (!saved.published) write(resume, new Resume(link, saved.world, saved.marker, saved.credentialHash, saved.grant, saved.title, true));
 	}

@@ -27,8 +27,8 @@ final class LiveCommands {
 				live.then(Commands.literal(op).requires(source -> op.equals("stop") || console(source))
 					.executes(ctx -> run(ctx.getSource(), op, "")));
 			for (String op : new String[] {"publish", "publish-persistent"})
-				live.then(Commands.literal(op).then(Commands.argument("public title", StringArgumentType.greedyString())
-					.executes(ctx -> run(ctx.getSource(), op, StringArgumentType.getString(ctx, "public title")))));
+				live.then(Commands.literal(op).then(Commands.argument("approval and public title", StringArgumentType.greedyString())
+					.executes(ctx -> run(ctx.getSource(), op, StringArgumentType.getString(ctx, "approval and public title")))));
 			for (String op : new String[] {"inspect", "grant", "grant-persistent"})
 				live.then(Commands.literal(op).requires(LiveCommands::console).then(Commands.argument("target", StringArgumentType.word())
 					.executes(ctx -> run(ctx.getSource(), op, StringArgumentType.getString(ctx, "target")))));
@@ -38,6 +38,12 @@ final class LiveCommands {
 
 	private static boolean console(CommandSourceStack source) {
 		return ((CommandSourceAccessor) source).litweb$source() == source.getServer() && source.getEntity() == null;
+	}
+
+	static boolean direct(CommandSourceStack source, ServerPlayer player) {
+		// Rewards can run a function with the player's own source and suppressed output.
+		return !source.isSilent() && ((CommandSourceAccessor) source).litweb$source()
+			== ((CommandSourceAccessor) player.createCommandSourceStack()).litweb$source();
 	}
 
 	private int run(CommandSourceStack source, String operation, String input) {
@@ -52,7 +58,7 @@ final class LiveCommands {
 
 	private String handle(CommandSourceStack source, String operation, String input) throws IOException {
 		if (console(source)) {
-			if (operation.equals("revoke")) {
+			if (operation.equals("revoke") || operation.equals("stop")) {
 				inspected.clear();
 				return publisher.revoke();
 			}
@@ -83,9 +89,7 @@ final class LiveCommands {
 			return publisher.status() + " Use litescape live inspect <player> or litescape live revoke.";
 		}
 		ServerPlayer player = source.getPlayer();
-		// An execute-as command must not give consent or read a link on another player's behalf.
-		if (player == null || ((CommandSourceAccessor) source).litweb$source()
-			!= ((CommandSourceAccessor) player.createCommandSourceStack()).litweb$source() || !publisher.owner(player))
+		if (player == null || !direct(source, player) || !publisher.owner(player))
 			return "No live permission. Ask the server operator to approve one of your shared placements.";
 		return switch (operation) {
 			case "stop" -> publisher.revoke();

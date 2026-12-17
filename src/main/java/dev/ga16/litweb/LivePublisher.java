@@ -24,14 +24,14 @@ final class LivePublisher {
 	private final Path config = FabricLoader.getInstance().getConfigDir();
 	private MinecraftServer server;
 	private Path dir;
-	private boolean enabled, persistent, create, announced;
+	private boolean enabled, persistent, create, announced, removing;
 	private @Nullable LiveTransport transport;
 	private @Nullable Pending link;
 	private @Nullable Grant grant;
 	private @Nullable LivePlan plan;
 	private @Nullable LiveObservation scan;
 	private @Nullable CompletableFuture<Integer> request;
-	private String title = "", message = "No live grant.";
+	private String title = "", message = "No live grant.", approval = "";
 	private long next;
 	private int failures;
 
@@ -45,12 +45,13 @@ final class LivePublisher {
 		this.server = server;
 		this.dir = dir;
 		try {
-			link = journal.pending();
+			var recovery = journal.recover();
+			link = recovery.link();
 			enabled = "true".equals(settings.getProperty("live-publishing"));
 			if (!enabled && link == null) return;
 			transport = new LiveTransport(server, settings.getProperty("live-origin", ""), config);
 			if (link == null) return;
-			Resume saved = journal.resume();
+			Resume saved = recovery.consent();
 			if (enabled && saved != null && link.equals(saved.link()) && link.origin().equals(transport.origin)
 				&& transport.credentialHash.equals(saved.credentialHash()) && LiveJournal.sameWorld(dir, saved)
 				&& matches(saved.grant()) && validTitle(saved.title())) {
@@ -63,8 +64,8 @@ final class LivePublisher {
 			revoke();
 		} catch (IOException | RuntimeException e) {
 			enabled = false;
-			LitWeb.LOG.error("Live publishing disabled. Check online mode, live-origin, publisher key, world and pending removal.");
-			revoke();
+			LitWeb.LOG.error("Live publishing disabled. Check online mode, live-origin, publisher key, world and pending removal. Preserve both live records if they conflict.");
+			if (link != null) revoke();
 		}
 	}
 
@@ -89,11 +90,12 @@ final class LivePublisher {
 		if (grant != null || link != null) return "Revoke the previous grant and wait for removal first.";
 		if (!matches(approved)) return "The shared copy changed. Inspect it again.";
 		authorize(approved, persist);
-		message = "Approved “" + shares.get(approved.id()).name + "” in " + approved.bounds() + ". Anyone with the link can copy the plan and see progress even after you leave. "
+		approval = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+		message = "Approved “" + shares.get(approved.id()).name + "” in " + approved.bounds() + ", revision " + approved.revision() + ". Anyone with the link can copy the plan and see progress even after you leave. "
 			+ (persist ? "This continues after server restarts. " : "This ends on server restart. ")
-			+ "To agree, run /litescape live " + (persist ? "publish-persistent" : "publish") + " <public title>.";
+			+ "To agree, run " + suggestion() + "<public title>.";
 		notifyOwner(message);
-		return "Approved for " + approved.owner() + ". " + message;
+		return "Approved for " + approved.owner() + ". Waiting for the creator to publish.";
 	}
 
 	boolean enabled() {
@@ -110,8 +112,20 @@ final class LivePublisher {
 		if (player != null) player.sendSystemMessage(reply(text));
 	}
 
+	private String suggestion() {
+		return "/litescape live " + (persistent ? "publish-persistent " : "publish ") + approval + " ";
+	}
+
 	Component reply(String text) {
 		var response = Component.literal(text);
+		if (grant != null && link == null && text.equals(message)) {
+			//? if >=1.21.5 {
+			ClickEvent suggest = new ClickEvent.SuggestCommand(suggestion());
+			//?} else
+			//ClickEvent suggest = new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, suggestion());
+			return response.append(Component.literal(" [Add public title]").withStyle(style ->
+				style.withClickEvent(suggest).withColor(net.minecraft.ChatFormatting.AQUA).withUnderlined(true)));
+		}
 		if (!announced || link == null || !text.equals(status())) return response;
 		String url = link.origin() + "/live/" + link.id();
 		//? if >=1.21.5 {
@@ -132,20 +146,23 @@ final class LivePublisher {
 				|| Character.getType(c) == Character.LINE_SEPARATOR || Character.getType(c) == Character.PARAGRAPH_SEPARATOR);
 	}
 
-	String publish(String name, boolean persist) throws IOException {
+	String publish(String input, boolean persist) throws IOException {
 		if (link != null || grant == null || persist != persistent) return status();
 		if (!matches(grant)) return revoke();
+		if (!input.startsWith(approval + " ")) return "Use the current approval for this revision. Run /litescape live.";
+		String name = input.substring(approval.length() + 1);
 		if (!validTitle(name)) return "Use a public title of 1–80 characters on one line.";
 		SecureRandom random = new SecureRandom();
 		StringBuilder id = new StringBuilder();
 		for (int i = 0; i < 16; i++) id.append("abcdefghijklmnopqrstuvwxyz234567".charAt(random.nextInt(32)));
-		Pending fresh = new Pending(transport.origin, id.toString());
+		Pending fresh = new Pending(transport.origin, id.toString(), false);
 		try {
 			journal.begin(fresh, dir, transport.credentialHash, grant, name, persist);
 			link = fresh;
 		} catch (IOException e) {
 			enabled = false;
-			revoke();
+			grant = null;
+			plan = null;
 			throw new IOException("Couldn't save live permission. Check the server files.");
 		}
 		title = name;
@@ -157,11 +174,11 @@ final class LivePublisher {
 	}
 
 	String revoke() {
+		if (removing || (link == null && grant == null)) return message;
 		notifyOwner("Live publishing stopped. Public link removal may take a moment.");
 		grant = null;
 		plan = null;
 		scan = null;
-		request = null;
 		announced = false;
 		next = 0;
 		failures = 0;
@@ -172,14 +189,51 @@ final class LivePublisher {
 			message = "Stopped observing. Cannot clear permission on disk. Remove litweb-live-resume.json before restarting!";
 			LitWeb.LOG.error(message);
 		}
+		if (link != null) {
+			removing = true;
+			if (transport == null || !transport.origin.equals(link.origin())) {
+				message = "Removal pending. Restore the original live origin and publisher key, then restart.";
+				LitWeb.LOG.error(message);
+			} else if (request == null) removeLink();
+			else {
+				request.whenCompleteAsync((result, error) -> removeLink(), server);
+				request = null;
+			}
+		}
 		return message;
 	}
 
+	// Paused servers process tasks and console commands, but skip the simulation tick hook.
+	private void removeLink() {
+		if (transport == null || link == null) return;
+		transport.send(link.id(), "DELETE", null).thenAcceptAsync(result -> {
+			if (transport == null) return;
+			if (result == 200) {
+				try {
+					journal.removed();
+					link = null;
+					removing = false;
+					message = "Public link removed. No live grant.";
+					LitWeb.LOG.info(message);
+					return;
+				} catch (IOException e) {
+					LitWeb.LOG.error("Cannot clear the pending removal record.");
+				}
+			}
+			if (failures == 0) LitWeb.LOG.warn("Live removal pending. Retrying until confirmed.");
+			failures = Math.min(5, failures + 1);
+			CompletableFuture.delayedExecutor(5L << failures, java.util.concurrent.TimeUnit.SECONDS, server).execute(this::removeLink);
+		}, server);
+	}
+
 	void tick() {
-		if (transport == null) return;
+		if (transport == null || grant == null) return;
 		try {
-			if (grant != null && !matches(grant)) revoke();
-			if (link == null || !transport.origin.equals(link.origin())) return;
+			if (!matches(grant)) {
+				revoke();
+				return;
+			}
+			if (link == null) return;
 			long now = System.currentTimeMillis();
 			if (request != null) {
 				if (!request.isDone()) return;
@@ -189,10 +243,6 @@ final class LivePublisher {
 				return;
 			}
 			if (now < next) return;
-			if (grant == null) {
-				request = transport.send(link.id(), "DELETE", null);
-				return;
-			}
 			if (scan == null) scan = new LiveObservation(plan.volume(), Volume.blocks(grant.substitutes()));
 			if (!scan.step(level(grant))) return;
 			if (now - scan.started < 55000) {
@@ -208,14 +258,7 @@ final class LivePublisher {
 	}
 
 	private void finish(long now, int result) throws IOException {
-		if (grant == null && result == 200) {
-			journal.removed();
-			link = null;
-			message = "Public link removed. No live grant.";
-			LitWeb.LOG.info(message);
-			return;
-		}
-		if (grant != null && result == (create ? 201 : 200)) {
+		if (result == (create ? 201 : 200)) {
 			if (persistent && !announced) journal.confirm(link);
 			create = false;
 			message = "Publishing “" + title + "”" + (persistent ? " across restarts." : " until server restart.");
@@ -227,8 +270,8 @@ final class LivePublisher {
 			return;
 		}
 		// A lost creation response is recoverable only under this same random id.
-		if (grant != null && create && result == 409) create = false;
-		if (grant != null && (result == 400 || result == 413)) {
+		if (create && result == 409) create = false;
+		if (result == 400 || result == 413) {
 			notifyOwner("Cloud rejected this plan. Check its size and block states.");
 			revoke();
 			return;
@@ -239,7 +282,7 @@ final class LivePublisher {
 			case 422 -> "Check the server clock";
 			default -> "Cloud replied " + result;
 		};
-		message = reason + (grant == null ? ". Public link removal pending." : ". Updates delayed.") + " Retrying.";
+		message = reason + ". Updates delayed. Retrying.";
 		if (failures == 0) {
 			notifyOwner(message);
 			LitWeb.LOG.warn(message);

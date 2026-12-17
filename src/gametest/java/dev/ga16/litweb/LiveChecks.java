@@ -8,7 +8,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class LiveChecks {
-	public static void verify() {
+	public static void verify(net.minecraft.server.MinecraftServer server) {
+		var player = server.getPlayerList().getPlayers().getFirst();
+		var direct = player.createCommandSourceStack();
+		if (!LiveCommands.direct(direct, player) || LiveCommands.direct(direct.withSuppressedOutput(), player)
+			|| LiveCommands.direct(server.createCommandSourceStack().withEntity(player), player))
+			throw new AssertionError("Only a direct owner command may publish");
 		CompoundTag chunk = new CompoundTag();
 		chunk.putString("Status", "minecraft:full");
 		chunk.putInt("xPos", -3);
@@ -33,6 +38,12 @@ public final class LiveChecks {
 		chunk.putString("Status", "minecraft:features");
 		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Incomplete chunk counted as known");
 		chunk.putString("Status", "minecraft:full");
+		palette.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.DIRT.defaultBlockState()).getOrThrow());
+		long[] packed = new long[256];
+		packed[0] = 15;
+		states.putLongArray("data", packed);
+		if (LiveObservation.savedBlock(LiveObservation.section(chunk, -3, -4, 9), 0, 0, 0) != null)
+			throw new AssertionError("Invalid packed palette index counted as known");
 		chunk.putInt("DataVersion", 1);
 		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Unconverted chunk counted as known");
 	}
