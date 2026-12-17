@@ -158,8 +158,13 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
   await open(home);
   assert.equal(BrowserWindow.getAllWindows().length, count);
   assert.equal(fs.existsSync(recent), false);
+  // A malformed CurseForge profile breaks instance discovery, but the selected file is independent of it.
+  const folders = path.join(stub.userData, 'folders.json');
+  fs.writeFileSync(path.join(stub.userData, 'minecraftinstance.json'), '{"baseModLoader":{"name":42}}');
+  fs.writeFileSync(folders, JSON.stringify([stub.userData]));
   canceled = false;
   await open(home);
+  fs.rmSync(folders);
   const viewer = BrowserWindow.getAllWindows().at(-1);
   assert.match(viewer.webContents.getURL(), /^litescape-app:\/\/viewer\/index\.html#\/file\/.+/);
   assert.deepEqual(JSON.parse(fs.readFileSync(recent, 'utf8')), [file]);

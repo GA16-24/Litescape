@@ -7956,6 +7956,7 @@ if (canPopOut) $('pal-new-window').hidden = false;
 addEventListener('storage', (e) => {
   // A reload from the other window would discard the farm setup. The next Farm Test opens in the new language.
   if (e.key === 'litweb.lang' && !S.farmFor) applyLanguage();
+  if (S.api?.app && S.data && (e.key === 'litweb.pins' || e.key === 'litweb.gathered')) renderInspector();
   if (e.key === 'litweb.theme') {
     if (e.newValue) document.documentElement.dataset.theme = e.newValue;
     else delete document.documentElement.dataset.theme;

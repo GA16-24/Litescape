@@ -74,6 +74,8 @@ try {
   const farm = await windowAt('farm.html');
   await farm.locator('#farm-agree').waitFor();
   assert.equal(await title(farm), 'Farm Test');
+  await farm.locator('.mat-tick').first().click();
+  await view.locator('.mat-tick:checked').first().waitFor();
   await farm.locator('#farm-pick-afk').click();
   // Opening another file can push the one being tested off the end of the recent list.
   const recent = Array.from({ length: 49 }, (_, i) => join(home, `old-${i}.litematic`));
@@ -91,7 +93,10 @@ try {
   assert.equal(await reopened.locator('#farm').count(), 0);
   const { files } = await farm.evaluate(() => fetch('/api/state').then((r) => r.json()));
   assert.equal(files.length, 2);
-  assert.ok(files.some(({ id }) => farm.url().endsWith(`#/file/${id}`)));
+  assert.deepEqual(
+    [farm, reopened].map((page) => new URL(page.url()).hash).sort(),
+    files.map(({ id }) => `#/file/${id}`).sort(),
+  );
   await reopened.locator('#set-lang').selectOption('de', { force: true });
   await reopened.locator('html[lang="de"] #jump-mats').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();

@@ -343,10 +343,18 @@ function setupServer(mod, mods) {
     await server.start(SERVER_DIR(), mod, java.bin);
   };
   // Scanning reads every mod jar, so the schematic file list rescans the instances at most every 30 seconds.
-  let dirs = { at: 0, list: [] };
+  const dirs = { at: 0, list: [] };
   const instanceDirs = () => {
-    if (Date.now() - dirs.at > 30000)
-      dirs = { at: Date.now(), list: scan(defaultRoots(), folders(), mods).map((i) => i.dir) };
+    if (Date.now() - dirs.at > 30000) {
+      dirs.at = Date.now();
+      try {
+        dirs.list = scan(defaultRoots(), folders(), mods).map((i) => i.dir);
+      } catch (e) {
+        // The installer reports discovery errors. Files opened directly need no instance.
+        console.warn("Couldn't list instance schematics:", e.message);
+        dirs.list = [];
+      }
+    }
     return dirs.list;
   };
   const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
