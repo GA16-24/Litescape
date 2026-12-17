@@ -1,12 +1,13 @@
-// Starts the packaged desktop app with a schematic and waits for its first window to list instances, which takes the
-// main process's modules, the preload script, the page's own modules and the bundled mod jar, and for the schematic
-// to show, which takes readfile.js's process inside the package.
+// Open a schematic in the packaged desktop app with an empty home. Check the launcher, the rendered build
+// and the separate Farm Test window without installing Minecraft or starting a server.
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
+// On headless Linux, prefix the last command with xvfb-run -a -s "-screen 0 1280x1024x24" for the desktop layout.
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
+import { cottage } from './cottage.mjs';
 
 const APP = {
   darwin: 'mac*/Litescape.app/Contents/MacOS/Litescape',
@@ -67,6 +68,26 @@ try {
     await view.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/api/farm'))),
     false,
   );
+  assert.deepEqual(
+    app
+      .windows()
+      .map((w) => w.url())
+      .sort(),
+    [launcher.url(), view.url()].sort(),
+  );
+  assert.deepEqual(await launcher.evaluate(() => window.litescape.server()), {
+    state: 'stopped',
+    log: [],
+    eula: false,
+    load: null,
+  });
+  assert.equal(existsSync(join(home, 'server')), false);
+  assert.equal(existsSync(join(home, '.minecraft')), false);
+  assert.equal(existsSync(join(home, 'Library/Application Support/minecraft')), false);
+  await view.locator('#overlay').waitFor({ state: 'hidden' });
+  const { x, y } = await cottage(view);
+  await view.mouse.move(x, y);
+  await view.locator('#hover .hc-pos').waitFor({ timeout: 5000 });
   await view.locator('#jump-mats').click();
   await view.locator('#materials:focus').waitFor();
 
@@ -74,6 +95,7 @@ try {
   const farm = await windowAt('farm.html');
   await farm.locator('#farm-agree').waitFor();
   assert.equal(await title(farm), 'Farm Test');
+  assert.equal(await farm.locator('#farm-agree').isChecked(), false);
   await farm.locator('.mat-tick').first().click();
   await view.locator('.mat-tick:checked').first().waitFor();
   await farm.locator('#farm-pick-afk').click();
@@ -101,6 +123,7 @@ try {
   await reopened.locator('html[lang="de"] #jump-mats').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
   assert.equal(existsSync(join(home, 'server')), false);
+  assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
   await app?.close();
