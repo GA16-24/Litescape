@@ -54,10 +54,10 @@ final class Builders {
 		check(seen.get().equals("[]"), "spectators don't show: " + seen.get());
 		s.runCommand("gamemode " + back[1] + " @a");
 		s.runCommand("effect give @a invisibility 30");
-		ctx.waitTicks(2); // the invisible flag follows the effect on the player's next tick
+		waitForInvisibility(v, true);
 		check(seen.get().equals("[]"), "invisible players don't show: " + seen.get());
 		s.runCommand("effect clear @a");
-		ctx.waitTicks(2);
+		waitForInvisibility(v, false);
 		check(seen.get().contains("\"name\""), "visible again: " + seen.get());
 		String margin = "&margin=" + st.getAsJsonArray("shared").get(0).getAsJsonObject().get("margin").getAsInt();
 		call(ctx, "POST", "/api/share?id=" + placement + margin);
@@ -71,5 +71,13 @@ final class Builders {
 		check(seen.get().equals("[]"), "off again: " + seen.get());
 		call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"private\",\"players\":{}}");
 		s.runCommand("tp @a " + back[0]);
+	}
+
+	// The flag changes on a player tick, and the legacy runner counts client ticks independently.
+	private static void waitForInvisibility(EndToEndTest.Views v, boolean invisible) {
+		for (int i = 0; i < 100; i++, v.ctx().waitTicks(1)) {
+			if (v.server().computeOnServer(server -> server.getPlayerList().getPlayers().getFirst().isInvisible()) == invisible) return;
+		}
+		throw new AssertionError("Server player did not become " + (invisible ? "invisible" : "visible"));
 	}
 }
