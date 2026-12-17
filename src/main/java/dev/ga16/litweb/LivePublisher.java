@@ -183,13 +183,13 @@ final class LivePublisher {
 		next = 0;
 		failures = 0;
 		message = link == null ? "No live grant." : "Stopped observing. Public link removal pending.";
-		try {
-			journal.revoke();
-		} catch (IOException e) {
-			message = "Stopped observing. Cannot clear permission on disk. Remove litweb-live-resume.json before restarting!";
-			LitWeb.LOG.error(message);
-		}
 		if (link != null) {
+			try {
+				journal.revoke(link);
+			} catch (IOException e) {
+				message = "Stopped observing. Cannot save revocation. Keep the server running until removal is confirmed and fix the config directory.";
+				LitWeb.LOG.error(message);
+			}
 			removing = true;
 			if (transport == null || !transport.origin.equals(link.origin())) {
 				message = "Removal pending. Restore the original live origin and publisher key, then restart.";

@@ -109,12 +109,14 @@ final class LiveJournal {
 		Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 	}
 
-	void revoke() throws IOException {
+	void revoke(Pending link) throws IOException {
+		// The pending file may have disappeared since startup. Keep the backup until removal is durable.
+		write(pending, new Pending(link.origin, link.id, true));
 		Files.deleteIfExists(resume);
 	}
 
 	void removed() throws IOException {
-		revoke();
+		Files.deleteIfExists(resume);
 		Files.deleteIfExists(pending);
 	}
 }

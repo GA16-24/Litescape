@@ -33,6 +33,8 @@ Keep the files in `config/` separate from world restores. The server saves the p
 
 While the server is down the last snapshot stays readable. On startup a session publication is removed. A persistent publication keeps its URL only after validating the world, configuration, credential and exact share. Changing the shared copy or its accepted substitutes requires a new approval. After an interruption, check the server clock and `litescape live` before sharing a link again.
 
+If a new link reports a conflict (409) followed by repeated missing-link errors (404), check whether the service's single publishing slot is occupied. Revoke the failed attempt and wait for confirmation. Ask the previous publisher to stop or contact the service operator if that publisher is gone. Once the slot is available, inspect the placement again, grant permission and have the creator approve a new link.
+
 ## What runs on the server
 
 The server observes the approved box roughly every 30 seconds, whether it has zero viewers or a full audience. One plan may have up to 262,144 positions, 256 per side, 64 chunks, 4,096 vanilla states including air and a bounded encoded size. The server compares at most one 16 × 16 × 16 section per tick and has at most one saved chunk read outstanding for the scan.

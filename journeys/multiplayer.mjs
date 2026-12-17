@@ -240,6 +240,9 @@ try {
   const world = join(root, 'server');
   mkdirSync(world);
   live = await receiver(world);
+  const config = join(world, 'config');
+  const resume = join(config, 'litweb-live-resume.json');
+  const pending = join(config, 'litweb-live-link.json');
   writeFileSync(join(world, 'eula.txt'), 'eula=true\n');
   writeFileSync(join(world, 'whitelist.json'), JSON.stringify(players));
   writeFileSync(
@@ -305,10 +308,15 @@ level-seed=816742
   live.service.waitForCreate = delayed.promise;
   await playerCommand(owner, `publish-persistent ${revisedApproval} Bridge`, 'Publishing');
   const changed = await liveEvent('PUT');
+  writeFileSync(pending, 'truncated');
   await api(owner, `share?id=${placement.id}`, {});
   await until('grant withdrawn during PUT', () => owner.log.includes('Live publishing stopped'));
   await delay(500);
   assert.equal(live.events.length, 0);
+  const repaired = JSON.parse(readFileSync(pending, 'utf8'));
+  assert.equal(repaired.removalOnly, true);
+  assert.equal(`/api/live/${repaired.id}`, changed.path);
+  assert(!existsSync(resume));
   delayed.resolve();
   assert.equal((await liveEvent('DELETE')).path, changed.path);
   await until('revision change', () => server.log.includes('Public link removed'));
@@ -359,9 +367,6 @@ level-seed=816742
   assert.equal(await builder.done, 0);
   builder.child = null;
   await haltServer();
-  const config = join(world, 'config');
-  const resume = join(config, 'litweb-live-resume.json');
-  const pending = join(config, 'litweb-live-link.json');
   const saved = readFileSync(resume, 'utf8');
   const link = readFileSync(pending, 'utf8');
   await startServer();
@@ -373,9 +378,12 @@ level-seed=816742
   command('execute unless loaded 0 -60 0 run say unloaded-after');
   await until('no tickets', () => server.log.includes('unloaded-after'));
   await until('empty server paused', () => server.log.includes('seconds, pausing'));
+  rmSync(pending);
   live.service.offline = true;
   command('litescape live stop');
   assert.equal((await liveEvent('DELETE')).path, publication.path);
+  assert.deepEqual(JSON.parse(readFileSync(pending, 'utf8')), { ...JSON.parse(link), removalOnly: true });
+  assert(!existsSync(resume));
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await haltServer();
   live.service.offline = false;
@@ -383,6 +391,8 @@ level-seed=816742
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await until('confirmed deletion', () => server.log.includes('Public link removed'));
   await haltServer();
+  assert(!existsSync(resume) && !existsSync(pending));
+  process.stdout.write('Active record damage repaired before removal, failed DELETE survived restart\n');
   const altered = JSON.parse(saved);
   altered.grant.revision++;
   writeFileSync(resume, JSON.stringify(altered), { flag: 'wx' });
