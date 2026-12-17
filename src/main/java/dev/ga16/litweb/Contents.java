@@ -6,6 +6,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,11 +16,15 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BrewingStandBlock;
 import net.minecraft.world.level.block.ChestBlock;
@@ -72,6 +77,34 @@ public final class Contents {
 		Set<Integer> out = new TreeSet<>();
 		if (be instanceof CrafterBlockEntity c) for (int i = 0; i < 9; i++) if (c.isSlotDisabled(i)) out.add(i);
 		return out;
+	}
+
+	/** Includes stacks the client cannot decode and containers with a single item outside the Items list. */
+	public static boolean occupied(CompoundTag entity) {
+		return entity.contains("Book") || entity.contains("RecordItem") || entity.contains("item") || entity.contains("LootTable")
+			|| entity.get("Items") instanceof ListTag list && !list.isEmpty()
+			|| entity.get("disabled_slots") instanceof IntArrayTag slots && slots.size() > 0;
+	}
+
+	/** A covering merge may keep inventories from an older share that aren't in the newer placement. */
+	static void checkSwaps(List<Want> wants, Volume before, Volume after) throws IOException {
+		for (Want w : wants) {
+			if (!checked(w)) continue;
+			int x = w.pos().getX() - before.x0, y = w.pos().getY() - before.y0, z = w.pos().getZ() - before.z0;
+			if (x < 0 || y < 0 || z < 0 || x >= before.sx || y >= before.sy || z >= before.sz) continue;
+			int i = before.at(x, y, z);
+			BlockState was = before.state(i), now = after.state(i);
+			if (was != null && now != null && now != was) checkCompatible(was, now);
+		}
+	}
+
+	/** Same rule as the picker. Chests and barrels share 27 slots even though their entity types differ. */
+	static void checkCompatible(BlockState was, BlockState now) throws IOException {
+		if ((was.getBlock() instanceof ChestBlock || was.getBlock() instanceof BarrelBlock)
+			&& (now.getBlock() instanceof ChestBlock || now.getBlock() instanceof BarrelBlock)) return;
+		String type = Volume.blockEntityType(was);
+		if (type == null || !type.equals(Volume.blockEntityType(now)))
+			throw new IOException("These swaps would lose items, text or patterns in the shared copy.");
 	}
 
 	/** A container the schematic leaves empty isn't checked: people keep things in it, and machines move items through it. */

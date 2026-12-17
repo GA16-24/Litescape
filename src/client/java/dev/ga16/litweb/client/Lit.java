@@ -374,10 +374,12 @@ final class Lit {
 					show.add(slot);
 				}
 				JsonArray sign = sign(entity, ops), layer = layers(entity);
-				if (items.isEmpty() && sign == null && layer == null) continue;
+				// An empty row still protects data the item list cannot show, including a lectern's Book and unknown stacks.
+				boolean occupied = Contents.occupied(entity);
+				if (!occupied && sign == null && layer == null) continue;
 				BlockPos pos = r.world(sp, rel, e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
 				String at = pos.getX() + "," + pos.getY() + "," + pos.getZ();
-				if (!items.isEmpty()) out.add(at, items);
+				if (occupied) out.add(at, items);
 				if (sign != null) signs.add(at, sign);
 				if (layer != null) layers.add(at, layer);
 				if (!show.isEmpty()) placed.add(at, show);
@@ -409,7 +411,7 @@ final class Lit {
 				//CompoundTag tag = e.getValue().copy();
 				BlockState was = r.container.get(k.getX(), k.getY(), k.getZ()), now = Volume.swap(was, swaps);
 				if (now != was) {
-					String type = Models.blockEntityType(now); // as the swapped schematic has it
+					String type = Volume.blockEntityType(now); // as the swapped schematic has it
 					if (type == null) continue;
 					tag.putString("id", type);
 				}
@@ -670,7 +672,7 @@ final class Lit {
 				BlockState was = blocks.get(at.getX(), at.getY(), at.getZ());
 				BlockState now = swapped.computeIfAbsent(was, b -> Volume.swap(b, swaps));
 				if (now == was) continue;
-				String type = Models.blockEntityType(now);
+				String type = Volume.blockEntityType(now);
 				if (type == null) it.remove();
 				else e.getValue().putString("id", type);
 			}

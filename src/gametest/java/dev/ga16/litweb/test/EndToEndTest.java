@@ -353,6 +353,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
 					"the inventory never reaches the server's shared copy");
 				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("minecraft:redstone"), "hopper contents travel with the share");
+				check(sv.getAsJsonObject("contents").has("49,-59,3"), "the shared picker protects the lectern's book");
 				checkEntities(sv, true);
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.
@@ -371,11 +372,11 @@ public class EndToEndTest implements FabricClientGameTest {
 					return "missing";
 				});
 				//? if >=26.2 {
-				String entities = "32";
+				String entities = "33";
 				//?} else if >=1.21.9 {
-				/*String entities = "36"; // before 26.2, each half of a bed has a block entity too
+				/*String entities = "37"; // before 26.2, each half of a bed has a block entity too
 				*///?} else {
-				/*String entities = "35"; // and before 1.21.9 there's no shelf
+				/*String entities = "36"; // and before 1.21.9 there's no shelf
 				*///?}
 				check(loaded.equals("31, -63, 1 " + entities), "loaded at the shared origin with the block entities: " + loaded);
 				call(ctx, "POST", "/api/unload?id=" + shared);
@@ -515,6 +516,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				PlacedItems.verify(views);
 				ReplacedFile.verify(views);
 				ServerLimits.verify(views);
+				SharedSwaps.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
 
@@ -760,7 +762,18 @@ public class EndToEndTest implements FabricClientGameTest {
 		int[] iron = s.computeOnServer(server -> java.util.stream.IntStream.of(-58, -59).map(y -> server.overworld().getBlockEntity(new BlockPos(2, y, 27)) instanceof net.minecraft.world.Container h ? h.getItem(0).getCount() : -1).toArray());
 		int below = s.computeOnServer(server -> server.overworld().getBlockEntity(new BlockPos(2, -59, 28)) instanceof net.minecraft.world.Container h ? h.countItem(Items.IRON_INGOT) : -1);
 		check(iron[0] == 18 && (iron[1] == 1 || below == 65), "the sorter moved the extra ingot: filter " + iron[0] + ", output hopper " + iron[1] + ", chest " + below);
-		call(ctx, "POST", "/api/unshare?id=" + id);
+		// The wider placement has air over the old output chests. Only the merged volume and saved requirements still know them.
+		s.runCommand("fill 1 -59 28 6 -59 28 air");
+		s.runCommand("setblock 7 -59 28 chest");
+		String wider = sharePart(ctx, s, "Wider sorter", new BlockPos(1, -61, 24), new BlockPos(7, -56, 29), Level.OVERWORLD);
+		JsonObject state = json(call(ctx, "GET", "/api/state")), merged = shared(state, wider);
+		check(shared(state, id) == null && merged.get("placement").getAsBoolean(), "the wider placement covers the old sorter");
+		check(!json(call(ctx, "GET", "/api/view?type=shared&id=" + wider)).getAsJsonObject("contents").has("2,-59,28"), "the new placement omits the old chest");
+		String edit = "{\"id\":\"" + wider + "\",\"updated\":" + merged.get("updated") + ",\"swaps\":[[\"minecraft:chest\",\"minecraft:stone\"]]}";
+		check(send(ctx, "POST", "/api/swaps", edit).body().contains("would lose items")
+			&& merged.equals(shared(json(call(ctx, "GET", "/api/state")), wider)), "a swap cannot discard the old sorter's filled chests");
+		call(ctx, "POST", "/api/unshare?id=" + wider);
+		s.runCommand("setblock 7 -59 28 air");
 	}
 
 	/** Shares the blocks between two corners as a placement, from the dimension the player is in now. */
@@ -1207,6 +1220,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (String c : special) s.runCommand(c);
 		// A feature area with its own file builds its blocks here, one line each in name order (CONTRIBUTING.md, Parallel PRs).
 		PlacedItems.build(s);
+		SharedSwaps.build(s);
 		for (int i = 0; i < 5; i++) {
 			int y = -56 + i;
 			s.runCommand("fill 5 " + y + " " + (5 + i) + " 15 " + y + " " + (5 + i) + " spruce_stairs[facing=south]");

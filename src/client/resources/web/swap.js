@@ -30,16 +30,27 @@ const CHESTS = new Set(['minecraft:chest', 'minecraft:trapped_chest', 'minecraft
 export const keepsData = (a, aBe, b, bBe) => (CHESTS.has(a) && CHESTS.has(b)) || (aBe || '') === (bBe || '');
 
 /** How many blocks `n` in the view hold data it knows about: container items, sign text, banner patterns or sherds. */
-export function withData(data, n) {
+export function withData(data, n, palette = data.palette) {
   const [sx, sy, sz] = data.size;
   const keys = new Set([data.contents, data.signs, data.layers].flatMap((o) => Object.keys(o || {})));
   let count = 0;
   for (const key of keys) {
     const [x, y, z] = key.split(',').map((v, k) => v - data.origin[k]);
     if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
-    count += data.palette[blockXYZ(data.sec, x, y, z)]?.n === n;
+    count += palette[blockXYZ(data.sec, x, y, z)]?.n === n;
   }
   return count;
+}
+
+/** Check the final replacements against this revision, even if the picker ran on an earlier copy. */
+export function losesData(data, original) {
+  for (let i = 0; i < original.length; i++) {
+    const from = original[i],
+      to = data.palette[i];
+    if (!from?.be || from === to || keepsData(from.n, from.be, to.n, to.be)) continue;
+    if (!data.contents || withData(data, from.n, original)) return to.n;
+  }
+  return null;
 }
 
 /**

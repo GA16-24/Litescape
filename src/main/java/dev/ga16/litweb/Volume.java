@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LeverBlock;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.block.RedstoneTorchBlock;
 import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.TripWireHookBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -73,6 +75,7 @@ public final class Volume {
 	public final List<@Nullable BlockState> palette = new ArrayList<>();
 	public final short[] blocks;
 	private final Map<@Nullable BlockState, Short> index = new HashMap<>();
+	boolean missingBlocks; // unknown states display as air, but must never be saved over the original palette
 
 	public Volume(int x0, int y0, int z0, int sx, int sy, int sz) {
 		if (sx <= 0 || sy <= 0 || sz <= 0 || blocks(sx, sy, sz) > MAX_VOLUME) {
@@ -278,11 +281,24 @@ public final class Volume {
 		return p.getValue(value).map(v -> s.setValue(p, v)).orElse(s);
 	}
 
+	/** The id of the block entity a block in `state` has, or null; a modded one that needs a level counts as none. */
+	public static @Nullable String blockEntityType(BlockState state) {
+		if (!(state.getBlock() instanceof EntityBlock eb)) return null;
+		try {
+			BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
+			return be == null ? null : BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()).toString();
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
 	/** [["minecraft:oak_planks", "minecraft:spruce_planks"], ...] from a viewer, as blocks; throws with the reason on a bad pair. */
 	public static List<Block[]> swaps(String json) {
 		List<Block[]> out = new ArrayList<>();
 		for (var e : com.google.gson.JsonParser.parseString(json).getAsJsonArray()) {
 			var pair = e.getAsJsonArray();
+			if (pair.size() != 2 || !pair.get(0).isJsonPrimitive() || !pair.get(1).isJsonPrimitive())
+				throw new IllegalArgumentException("A swap needs two block ids");
 			Block a = block(pair.get(0).getAsString()), b = block(pair.get(1).getAsString());
 			if (a == null || b == null) throw new IllegalArgumentException("Unknown block in a swap");
 			out.add(new Block[] {a, b});
@@ -428,7 +444,15 @@ public final class Volume {
 			if (n < 1 || n > 65535) throw new IOException("Bad palette size " + n);
 			v.palette.clear();
 			v.index.clear();
-			for (int i = 0; i < n; i++) v.palette.add(parse(in.readUTF()));
+			for (int i = 0; i < n; i++) {
+				String name = in.readUTF();
+				BlockState state = parseKnown(name);
+				if (state == null && !name.equals("?")) {
+					v.missingBlocks = true;
+					state = Blocks.AIR.defaultBlockState();
+				}
+				v.palette.add(state);
+			}
 			for (int i = 0; i < v.blocks.length; i++) {
 				short b = in.readShort();
 				if ((b & 0xFFFF) >= n) throw new IOException("Bad palette index");
@@ -440,6 +464,11 @@ public final class Volume {
 	}
 
 	public static @Nullable BlockState parse(String s) {
+		BlockState state = parseKnown(s);
+		return state == null && !s.equals("?") ? Blocks.AIR.defaultBlockState() : state;
+	}
+
+	private static @Nullable BlockState parseKnown(String s) {
 		if (s.equals("?")) return null;
 		try {
 			//? if >=1.21.2 {
@@ -447,7 +476,7 @@ public final class Volume {
 			//?} else
 			//return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState();
 		} catch (Exception e) {
-			return Blocks.AIR.defaultBlockState(); // block from a mod that isn't installed here
+			return null;
 		}
 	}
 }

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import dev.ga16.litweb.Volume;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -65,8 +66,6 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GrassColor;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -154,17 +153,6 @@ final class Models {
 		return tex;
 	}
 
-	/** The id of the block entity a block in `state` has, or null; a modded one that needs a level counts as none. */
-	static @Nullable String blockEntityType(BlockState state) {
-		if (!(state.getBlock() instanceof EntityBlock eb)) return null;
-		try {
-			BlockEntity be = eb.newBlockEntity(BlockPos.ZERO, state);
-			return be == null ? null : BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()).toString();
-		} catch (RuntimeException e) {
-			return null;
-		}
-	}
-
 	JsonObject block(BlockState state) {
 		JsonObject o = new JsonObject();
 		String n = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
@@ -185,7 +173,7 @@ final class Models {
 		o.addProperty("air", state.isAir());
 		if (state.isAir()) return o;
 		// The block entity type, so the viewer knows which swaps keep a block's data (sign text, items).
-		String be = blockEntityType(state);
+		String be = Volume.blockEntityType(state);
 		if (be != null) o.addProperty("be", be);
 		//? if >=1.21.2 {
 		o.addProperty("opaque", state.isSolidRender());

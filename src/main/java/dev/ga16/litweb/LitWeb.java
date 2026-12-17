@@ -36,6 +36,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -365,6 +366,20 @@ public final class LitWeb implements ModInitializer {
 				send(player, req.req(), "", status(volume(s, player, true), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
 			}
 			case "upload" -> upload(server, player, req);
+			case "swaps" -> {
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				Shared s = require(player, a.get("id").getAsString());
+				if (!canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can change these blocks");
+				if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+				List<Block[]> swaps;
+				try {
+					swaps = Volume.swaps(a.get("swaps").toString());
+				} catch (RuntimeException e) {
+					throw new IOException("Invalid material swaps");
+				}
+				swap(server, player, s, swaps);
+				send(player, req.req(), "", new byte[0]);
+			}
 			case "access" -> {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
 				Shared s = require(player, a.get("id").getAsString());
@@ -513,7 +528,7 @@ public final class LitWeb implements ModInitializer {
 
 		byte[] all = buf.toByteArray();
 		spend(player, all.length);
-		// The last `placement` bytes are the Litematica placement, which only clients read; old clients send none.
+		// The last `placement` bytes are the Litematica placement, which old clients omit.
 		int placementLen = meta.has("placement") ? meta.get("placement").getAsInt() : 0;
 		// Before it, the `contents` bytes say what its containers should hold, in world coordinates; old clients send none.
 		int contentsLen = meta.has("contents") ? meta.get("contents").getAsInt() : -1;
@@ -689,6 +704,93 @@ public final class LitWeb implements ModInitializer {
 		}
 		saveIndexAndBroadcast(server);
 		send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void swap(MinecraftServer server, ServerPlayer player, Shared s, List<Block[]> swaps) throws IOException {
+		if (swaps.isEmpty()) throw new IOException("Choose blocks to replace first");
+		afford(player);
+		Volume before = volume(s, player, false);
+		if (before.missingBlocks) throw new IOException("This server can't read every block in the shared copy. Restore the missing blocks before replacing materials.");
+		spend(player, before.blocks.length + (1 << 18)); // even small edits rewrite the index and push a list to every player
+		byte[] bin = before.encode(swaps);
+		Volume after = Volume.decode(bin);
+		String hash = after.hash();
+		if (hash.equals(s.hash)) throw new IOException("These swaps don't change any blocks in the shared copy");
+		Map<Path, byte[]> files = new LinkedHashMap<>();
+		files.put(dir.resolve(s.id + ".bin"), bin);
+		if (s.placement) {
+			Path placement = dir.resolve(s.id + ".litematic");
+			NbtAccounter budget = NbtAccounter.create(256L << 20);
+			try {
+				files.put(placement, SharedPlacement.swap(placement, swaps, budget));
+			} finally {
+				spend(player, budget.getUsage()); // the upload may expand far beyond its compressed size
+			}
+		}
+		Path contents = dir.resolve(s.id + ".contents.json");
+		var filled = wants(s);
+		if (filled.isPresent()) {
+			// A missing item mod can make a saved stack drop out of the progress check. Don't save that loss.
+			var saved = GSON.fromJson(Files.readString(contents), com.google.gson.JsonArray.class);
+			if (!Contents.toJson(filled.get(), server.registryAccess()).equals(saved))
+				throw new IOException("This server can't read every item in the shared copy. Restore the missing items before replacing materials.");
+			// Compatible swaps keep the very same slots, so the saved requirements stay byte-for-byte intact.
+			Contents.checkSwaps(filled.get(), before, after);
+		}
+		long updated = s.updated;
+		String original = s.hash;
+		try {
+			s.updated = Math.max(System.currentTimeMillis(), updated + 1);
+			s.hash = hash;
+			files.put(index(), GSON.toJson(shared.values()).getBytes(StandardCharsets.UTF_8));
+			replaceFiles(files);
+		} catch (IOException | RuntimeException e) {
+			s.updated = updated;
+			s.hash = original;
+			throw e;
+		}
+		cache(loaded, s.id, after, LOADED_MAX);
+		broadcast(server);
+	}
+
+	/** Stage all changed files before publishing any, and keep the originals until the index is in place. */
+	private void replaceFiles(Map<Path, byte[]> files) throws IOException {
+		Map<Path, Path> staged = new LinkedHashMap<>(), backups = new LinkedHashMap<>();
+		try {
+			for (var e : files.entrySet()) {
+				Path file = e.getKey();
+				Path tmp = Files.createTempFile(dir, "swap", ".tmp");
+				staged.put(file, tmp);
+				Files.write(tmp, e.getValue());
+				Path backup = Files.createTempFile(dir, "swap", ".bak");
+				backups.put(file, backup);
+				Files.copy(file, backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
+			List<Path> changed = new ArrayList<>();
+			try {
+				for (var e : staged.entrySet()) {
+					Files.move(e.getValue(), e.getKey(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+					changed.add(e.getKey());
+				}
+			} catch (IOException | RuntimeException failure) {
+				for (Path file : changed) {
+					try {
+						Files.move(backups.remove(file), file, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+					} catch (IOException rollback) {
+						failure.addSuppressed(rollback);
+					}
+				}
+				throw failure;
+			}
+		} finally {
+			for (var batch : List.of(staged, backups)) for (Path tmp : batch.values()) {
+				try {
+					Files.deleteIfExists(tmp);
+				} catch (IOException e) {
+					LOG.warn("Couldn't remove {}", tmp, e);
+				}
+			}
+		}
 	}
 
 	/** Drops a share and its files. Callers fix up the links that pointed at it. */
@@ -1048,7 +1150,9 @@ public final class LitWeb implements ModInitializer {
 		for (Shared s : shared.values()) {
 			if (!canSee(player, s)) continue;
 			JsonObject o = GSON.toJsonTree(s).getAsJsonObject();
-			o.addProperty("manage", canManage(player, s));
+			boolean manage = canManage(player, s);
+			o.addProperty("manage", manage);
+			if (manage) o.addProperty("swapBlocks", true);
 			o.remove("answers"); // who turned it down is their own business
 			o.remove("positions"); // each player learns only whether they show themselves
 			o.addProperty("showMe", s.positions.contains(player.getStringUUID()));
@@ -1076,6 +1180,10 @@ public final class LitWeb implements ModInitializer {
 		Path tmp = dir.resolve("index.json.tmp");
 		Files.writeString(tmp, GSON.toJson(shared.values()));
 		Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		broadcast(server);
+	}
+
+	private void broadcast(MinecraftServer server) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, Reply.TYPE)) send(p, Net.PUSH_LIST, "", listJson(p));
 		}

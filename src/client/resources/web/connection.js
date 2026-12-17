@@ -1,4 +1,5 @@
 export class ConnectionError extends Error {}
+class BusyError extends Error {}
 
 // A download can break after fetch has returned the headers. Keep the server's own errors distinct.
 export async function apiJson(response, t, app) {
@@ -11,12 +12,14 @@ export async function apiJson(response, t, app) {
     throw new ConnectionError(t("Can't reach Minecraft"), { cause: err });
   }
   const body = await r.json().catch(() => null);
-  throw new Error(body?.error ? t(body.error) : `${r.status} ${r.statusText}`);
+  const Failure = r.status === 429 ? BusyError : Error;
+  throw new Failure(body?.error ? t(body.error) : `${r.status} ${r.statusText}`);
 }
 
 // The next state poll opens an unloaded view or reloads a cached one whose signature no longer matches.
 export function retryView(state, err) {
-  if (err && !(err instanceof ConnectionError)) return false;
+  if (err && !(err instanceof ConnectionError) && !(state.desc?.type === 'shared' && err instanceof BusyError))
+    return false;
   state.loadingKey = null;
   state.sig = null;
   return true;

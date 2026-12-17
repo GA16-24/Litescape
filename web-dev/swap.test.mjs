@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromDense } from '../src/client/resources/web/sections.js';
-import { applySwaps, carry, keepsData, withData } from '../src/client/resources/web/swap.js';
+import { applySwaps, carry, keepsData, losesData, withData } from '../src/client/resources/web/swap.js';
 
 const states = (n, keys, def, tex = 0) => {
   let list = [''];
@@ -128,4 +128,37 @@ test('only blocks of the swapped kind count as holding data', () => {
   assert.equal(withData(data, 'minecraft:chest'), 1);
   assert.equal(withData(data, 'minecraft:oak_sign'), 1);
   assert.equal(withData(data, 'minecraft:stone'), 0);
+});
+
+test('a shared preview rechecks retained swaps on reload and treats unavailable contents as unknown', () => {
+  const chest = { n: 'minecraft:chest', be: 'minecraft:chest' };
+  const barrel = { n: 'minecraft:barrel', be: 'minecraft:barrel' };
+  const original = [null, chest];
+  const data = {
+    size: [1, 1, 1],
+    origin: [10, 64, 10],
+    sec: fromDense([1, 1, 1], new Uint16Array([1])),
+    palette: [null, { n: 'minecraft:stone' }],
+    contents: {},
+  };
+  assert.equal(losesData(data, original), null);
+  data.contents['10,64,10'] = [[0, 1, 'Bread', 'minecraft:item/bread']];
+  assert.equal(losesData(data, original), 'minecraft:stone');
+  delete data.contents;
+  assert.equal(losesData(data, original), 'minecraft:stone');
+  data.palette[1] = barrel;
+  assert.equal(losesData(data, original), null);
+});
+
+test("a lectern's Book protects it from replacement with stone even without displayable Items", () => {
+  const lectern = { n: 'minecraft:lectern', be: 'minecraft:lectern' };
+  const data = {
+    size: [1, 1, 1],
+    origin: [49, -59, 3],
+    sec: fromDense([1, 1, 1], new Uint16Array([1])),
+    palette: [null, lectern],
+    contents: { '49,-59,3': [] },
+  };
+  assert.equal(withData(data, lectern.n), 1);
+  assert.equal(losesData({ ...data, palette: [null, { n: 'minecraft:stone' }] }, data.palette), 'minecraft:stone');
 });

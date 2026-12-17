@@ -56,6 +56,12 @@ final class ServerLimits {
 		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++, ctx.waitTicks(10)) contributors = shared(v, small).getAsJsonObject("contributors");
 		check(contributors != null && !contributors.isEmpty(), "the contribution is saved once the folder is writable again");
 
+		byte[] unknown = encoded(-1000, -60, -1000, 1, 1, 1, "absentmod:roof");
+		check(ok(upload(v, "limits-small", "Unknown", unknown)).equals(small), "existing copy with a missing mod");
+		String edit = "{\"id\":\"" + small + "\",\"updated\":" + shared(v, small).get("updated") + ",\"swaps\":[[\"minecraft:stone\",\"minecraft:dirt\"]]}";
+		check(request(v, "swaps", edit, new byte[0]).contains("can't read every block")
+			&& java.util.Arrays.equals(unknown, Files.readAllBytes(dir.resolve(small + ".bin"))), "a swap can't save air over missing blocks");
+
 		op(v, true); // region reads are for operators by default, and the test player isn't one
 		try {
 			byte[] twice = LitWeb.writeBoxes(List.of(new int[] {0, -64, 0, 255, -1, 255}, new int[] {0, -64, 0, 255, -1, 255}));
@@ -81,10 +87,13 @@ final class ServerLimits {
 			check(upload(v, "limits-big", "Big", big).startsWith("ok:"), "once refilled, a share of the largest size goes through");
 			check(request(v, "region", "", one).equals(busy), "a region read waits for the allowance");
 			check(request(v, "get", small, new byte[0]).equals(busy), "downloading a share waits for the allowance");
+			String view = "/api/view?type=shared&id=" + small;
+			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 429, "a busy share download can be retried");
 			check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(busy), "a capture waits for the allowance");
 			check(request(v, "recipes", "", new byte[0]).equals(busy), "a recipe table waits for the allowance");
 			refill(v, one, busy);
 			ctx.waitTicks(100); // so the checks after this one start well above zero
+			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 200, "the share downloads once the allowance recovers");
 		} finally {
 			op(v, false);
 		}
