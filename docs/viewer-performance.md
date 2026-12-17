@@ -22,13 +22,26 @@ Use a separate file per profile. Pass `--profile city` (default), `perimeter` or
 
 ## Read the comparison
 
-Run five pairs by default. Use `--runs N` for longer experiments (minimum three). Each metric shows the median, median absolute deviation (MAD), minimum and maximum. A comparison rejects different fixtures, environments or report versions and recomputes the baseline from raw samples.
+Run five pairs by default. Use `--runs N` for longer experiments (minimum three). Each metric shows the median, median absolute deviation (MAD), sample standard deviation (SD), minimum and maximum. A comparison rejects different fixtures, environments or report versions and recomputes the baseline from raw samples.
 
-An advisory means the candidate median exceeds the baseline median by more than all three of the relative budget, absolute budget and three baseline MADs. Repeat on the same idle machine and inspect the raw trials before investigating. A noisy baseline can hide a real change. No advisory changes the exit code. Missing measurements, invalid baselines and browser errors fail the command.
+An advisory means the candidate median exceeds the baseline median by more than all three of the relative budget, absolute budget and three baseline MADs. Frame comparisons also require a rise greater than three baseline SDs because frame intervals can cluster at several refresh rates while the MAD is zero. Repeat on the same idle machine and inspect the raw trials before investigating. A noisy baseline can hide a real change. No advisory changes the exit code. Missing measurements, invalid baselines and browser errors fail the command.
 
-To verify detection, use a separate output file. This delays each schematic response by 1.5 seconds and adds 65 ms of busy work per frame inside the benchmark. Check both load times and frame times on a machine with adequate headroom. Injected reports cannot serve as baselines.
+To verify detection, use a separate output file. This delays each schematic response by 1.5 seconds and adds a 250 ms stall every tenth frame inside the benchmark. Check both load times and the 95th percentile frame time on a machine with adequate headroom. Injected reports cannot serve as baselines.
 
 ```sh
 node web-dev/benchmark.mjs --runs 3 --inject --baseline build/perf/base.json > build/perf/slow.json
 node -p 'require("./build/perf/slow.json").comparison.metrics'
 ```
+
+## Initial advisory budgets
+
+| Metric | Relative increase | Absolute increase |
+| --- | ---: | ---: |
+| Cold or warm load | 15% | 100 ms |
+| Median frame interval | 15% | 3 ms |
+| 95th percentile frame interval | 20% | 5 ms |
+| Browser RSS | 10% | 64 MiB |
+
+These are starting points for investigation. A tenth of a second on load and a fraction of a 16.7 ms frame are useful on fast machines. Relative limits matter more for slower runs. Recalibrate with fresh pairs when changing the benchmark, browser or hardware. Bump the report version when changing the measurement protocol.
+
+On an Apple M4 with 16 GiB, macOS kernel 25.6.0, Node 24.24.0 and Chromium 151.0.7922.34 using Metal, two five-trial city runs took 67 seconds each. Cold medians were 888 and 808 ms, warm medians 773 and 764 ms and RSS medians 1,184 and 1,190 MiB. Both median frame intervals were 100 ms, but the 95th percentiles moved from 100.5 to 141.2 ms without a code change. The first run’s median frame MAD was zero even though individual trial medians ranged from 16.7 to 133.3 ms. Including SD raised the 95th percentile warning level from 123.3 to 150.9 ms. These timings describe this headless setup only.

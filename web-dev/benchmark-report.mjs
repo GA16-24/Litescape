@@ -31,7 +31,9 @@ export function summarize(samples, frames) {
     const values = rows.map((row) => row[key]);
     const center = median(values);
     const mad = median(values.map((n) => Math.abs(n - center)));
-    summary[key] = { median: center, mad, min: Math.min(...values), max: Math.max(...values) };
+    const mean = values.reduce((a, b) => a + b) / values.length;
+    const sd = Math.sqrt(values.reduce((sum, n) => sum + (n - mean) ** 2, 0) / (values.length - 1));
+    summary[key] = { median: center, mad, sd, min: Math.min(...values), max: Math.max(...values) };
   }
   return summary;
 }
@@ -43,8 +45,10 @@ export function compare(reference, report) {
   const before = summarize(reference.samples, report.environment.frames);
   const metrics = {};
   for (const [key, [relative, absolute]] of Object.entries(budgets)) {
-    const { median, mad } = before[key];
-    const limit = median + Math.max(median * relative, absolute, 3 * mad);
+    const { median, mad, sd } = before[key];
+    // Frame times can cluster on several refresh intervals, giving a zero MAD even with large swings.
+    const noise = key.startsWith('frame') ? Math.max(sd, mad) : mad;
+    const limit = median + Math.max(median * relative, absolute, 3 * noise);
     const value = report.summary[key].median;
     metrics[key] = { baseline: median, changePct: 100 * (value / median - 1), limit, advisory: value > limit };
   }

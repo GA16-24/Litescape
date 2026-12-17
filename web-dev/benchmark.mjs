@@ -71,7 +71,7 @@ function probe(ready, controls, renderer) {
       if (gl.isContextLost() || !triangles || frame <= previous) throw new Error('Missing orbit frame');
       previous = frame;
       times.push(performance.now());
-      if (delay && i < count) {
+      if (delay && i % 10 === 0 && i < count) {
         const end = performance.now() + delay;
         while (performance.now() < end) {}
       }
@@ -161,7 +161,7 @@ async function trial(url) {
           globalThis.intervals = times;
         });
       },
-      { count: frames, delay: inject ? 65 : 0 },
+      { count: frames, delay: inject ? 250 : 0 },
     );
     const intervals = await waitFor('intervals');
     const rssMiB = await memory(browser);

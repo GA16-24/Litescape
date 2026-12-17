@@ -18,7 +18,9 @@ test('summarizes trials separately so a single stall cannot dominate a run', () 
   const { samples } = report([1100, 900, 1000, 5000]);
   for (const sample of samples) sample.intervals.splice(0, 2, 100, 25);
   const summary = summarize(samples, 20);
-  assert.deepEqual(summary.coldMs, { median: 1050, mad: 100, min: 900, max: 5000 });
+  assert.equal(summary.coldMs.median, 1050);
+  assert.equal(summary.coldMs.mad, 100);
+  assert.equal(summary.coldMs.max, 5000);
   assert.equal(summary.frameP50Ms.median, 16);
   assert.equal(summary.frameP95Ms.median, 25);
 });
@@ -44,4 +46,16 @@ test('refuses mismatched, injected and incomplete baselines', () => {
   assert.throws(() => compare(bad, good), /Invalid measurement/);
   bad.samples[0].intervals.shift();
   assert.throws(() => compare(bad, good), /Incomplete orbit/);
+});
+
+test('frame noise includes refresh steps even when three of five trials match', () => {
+  const loads = Array(5).fill(1000);
+  const reference = report(loads, 100);
+  reference.samples[0].intervals.fill(70);
+  reference.samples[4].intervals.fill(130);
+  const { frameP95Ms } = summarize(reference.samples, 20);
+  assert.equal(frameP95Ms.mad, 0);
+  assert.equal(frameP95Ms.sd, Math.sqrt(450));
+  assert.equal(compare(reference, report(loads, 141)).metrics.frameP95Ms.advisory, false);
+  assert.equal(compare(reference, report(loads, 250)).metrics.frameP95Ms.advisory, true);
 });
