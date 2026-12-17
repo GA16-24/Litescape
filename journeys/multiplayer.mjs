@@ -287,7 +287,7 @@ level-seed=816742
   await playerCommand(owner, 'publish Bridge', 'No live permission');
   const firstApproval = await grant(id, false);
   command(`execute as ${owner.name} run litescape live publish ${firstApproval} Indirect`);
-  await until('indirect command denied', () => server.log.includes('No live permission'));
+  await until('indirect command denied', () => owner.log.includes('No live permission'));
   process.stdout.write('Indirect publish as the owner denied with current approval\n');
   await playerCommand(builder, `publish ${firstApproval} Bridge`, 'No live permission');
   await playerCommand(owner, 'publish-persistent Bridge', 'ends on server restart');
