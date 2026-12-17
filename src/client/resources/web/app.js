@@ -1661,6 +1661,11 @@ function swapsHtml() {
         ? `<div class="btn-row"><button type="button" class="btn sm" data-share-swaps="${esc(pl.id)}" ${S.busy.has(pl.id) || !validAt(pl) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
         : ''
     }`;
+  const shared = S.desc.type === 'shared' && findShared(S.desc.id);
+  const update =
+    shared?.swapBlocks && shared.manage && isLive() && !readOnly
+      ? `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${S.busy.has(shared.id) || !S.data.swapped || S.data.scope !== viewScope(S.desc) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
+      : '';
   const save = placed
     ? button(t('Save as a new schematic'))
     : !name
@@ -1675,7 +1680,31 @@ function swapsHtml() {
         (w, k) =>
           `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(nameOf(w.from)), to: esc(nameOf(w.to)) })}">${ICON.x}</button></div>`,
       )
-      .join('')}${progress}${save}</section>`;
+      .join('')}${progress}${save}${update}</section>`;
+}
+
+async function updateSwaps() {
+  const { id } = S.desc,
+    key = keyOf(S.desc),
+    list = S.swaps.get(key),
+    shared = findShared(id);
+  if (!shared?.swapBlocks || !list || S.busy.has(id) || S.data?.scope !== viewScope(S.desc)) return;
+  S.busy.add(id);
+  renderInspector();
+  try {
+    const swaps = list.map(({ from, to }) => [from, to]);
+    await api('api/swaps', { method: 'POST', body: JSON.stringify({ id, updated: shared.updated, swaps }) });
+    if (S.swaps.get(key) === list) {
+      S.swaps.delete(key);
+      if (keyOf(S.desc) === key) S.swapOld = false;
+    }
+    toast(t('Shared copy updated'), t('Everyone who can see it gets the new version.'));
+  } catch (err) {
+    toast(t("Couldn't share"), err.message, { error: true });
+  } finally {
+    S.busy.delete(id);
+    renderInspector();
+  }
 }
 
 /**
@@ -5177,6 +5206,7 @@ $('inspector').addEventListener('click', (e) => {
   const unsw = t.closest('[data-unswap]');
   if (unsw) return unswap(+unsw.dataset.unswap);
   if (t.closest('[data-swap-save]')) return saveSwapped();
+  if (t.closest('[data-update-swaps]')) return updateSwaps();
   const ss = t.closest('[data-share-swaps]');
   if (ss)
     return sharePlacement(

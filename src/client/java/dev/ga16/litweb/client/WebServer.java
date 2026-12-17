@@ -232,6 +232,13 @@ final class WebServer {
 						await(Bridge.request("access", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
+					case "/api/swaps" -> {
+						if (!post) throw new HttpError(405, "Use POST");
+						byte[] body = ex.getRequestBody().readNBytes(Net.UP_PART + 1);
+						if (body.length > Net.UP_PART) throw new HttpError(413, "Too many swaps");
+						await(Bridge.request("swaps", new String(body, StandardCharsets.UTF_8), new byte[0]));
+						json(ex, 200, new JsonObject());
+					}
 					case "/api/notes", "/api/pins" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						// {id, notes} or {id, pins: [{at, text}]}; the server checks who may edit them and how long they are.

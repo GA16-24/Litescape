@@ -24,7 +24,7 @@ import net.minecraft.world.level.storage.LevelResource;
  * the same swaps saved from the placement in game into Litematica's schematics folder, and the owner's shared copy.
  */
 final class ReplacedFile {
-	private static final String SWAPS = "[[\"minecraft:oak_planks\",\"minecraft:spruce_planks\"],[\"minecraft:chest\",\"minecraft:barrel\"],"
+	static final String SWAPS = "[[\"minecraft:oak_planks\",\"minecraft:spruce_planks\"],[\"minecraft:chest\",\"minecraft:barrel\"],"
 		+ "[\"minecraft:trapped_chest\",\"minecraft:chest\"],[\"minecraft:birch_sign\",\"minecraft:spruce_sign\"],[\"minecraft:ender_chest\",\"minecraft:stone\"]]";
 
 	static void verify(EndToEndTest.Views v) throws IOException {
@@ -102,7 +102,7 @@ final class ReplacedFile {
 	}
 
 	/** Checks the cottage `file` in `dir` has the swaps above, its block entities following their blocks. */
-	private static void replaced(EndToEndTest.Views v, Path dir, String file) {
+	static void replaced(EndToEndTest.Views v, Path dir, String file) {
 		// On the client thread: Litematica tells the player when a file comes from a newer Minecraft.
 		//? if >=1.21.5 {
 		LitematicaSchematic s = v.ctx().computeOnClient(unused -> LitematicaSchematic.createFromFile(dir, file));

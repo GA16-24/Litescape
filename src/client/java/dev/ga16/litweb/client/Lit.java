@@ -409,7 +409,7 @@ final class Lit {
 				//CompoundTag tag = e.getValue().copy();
 				BlockState was = r.container.get(k.getX(), k.getY(), k.getZ()), now = Volume.swap(was, swaps);
 				if (now != was) {
-					String type = Models.blockEntityType(now); // as the swapped schematic has it
+					String type = Volume.blockEntityType(now); // as the swapped schematic has it
 					if (type == null) continue;
 					tag.putString("id", type);
 				}
@@ -670,7 +670,7 @@ final class Lit {
 				BlockState was = blocks.get(at.getX(), at.getY(), at.getZ());
 				BlockState now = swapped.computeIfAbsent(was, b -> Volume.swap(b, swaps));
 				if (now == was) continue;
-				String type = Models.blockEntityType(now);
+				String type = Volume.blockEntityType(now);
 				if (type == null) it.remove();
 				else e.getValue().putString("id", type);
 			}

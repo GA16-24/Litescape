@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.ChiseledBookShelfBlock;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.DecoratedPotBlock;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.JukeboxBlock;
 import net.minecraft.world.level.block.LecternBlock;
@@ -71,6 +72,27 @@ public final class Contents {
 	public static Set<Integer> locked(@Nullable BlockEntity be) {
 		Set<Integer> out = new TreeSet<>();
 		if (be instanceof CrafterBlockEntity c) for (int i = 0; i < 9; i++) if (c.isSlotDisabled(i)) out.add(i);
+		return out;
+	}
+
+	static List<Want> swapped(List<Want> wants, Volume before, Volume after) {
+		List<Want> out = new ArrayList<>();
+		for (Want w : wants) {
+			BlockPos p = w.pos();
+			int x = p.getX() - after.x0, y = p.getY() - after.y0, z = p.getZ() - after.z0;
+			if (x < 0 || y < 0 || z < 0 || x >= after.sx || y >= after.sy || z >= after.sz) continue;
+			int i = after.at(x, y, z);
+			BlockState now = after.state(i);
+			if (now == before.state(i)) out.add(w);
+			else if (now != null && now.getBlock() instanceof EntityBlock block) {
+				BlockEntity be = block.newBlockEntity(p, now);
+				if (be instanceof Container container) {
+					var items = new TreeMap<>(w.items());
+					items.tailMap(container.getContainerSize()).clear();
+					out.add(new Want(p, items, be instanceof CrafterBlockEntity ? w.locked() : Set.of()));
+				} else if (be instanceof LecternBlockEntity) out.add(new Want(p, Map.of(), Set.of()));
+			}
+		}
 		return out;
 	}
 
