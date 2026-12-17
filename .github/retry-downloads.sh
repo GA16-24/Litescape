@@ -4,15 +4,28 @@
 set -uo pipefail
 log=$(mktemp) || exit 1
 trap 'rm -f "$log"' EXIT
+# Gradle's ten attempts with exponential backoff can consume the job before we switch repositories.
+set -- "$@" -Dorg.gradle.internal.repository.max.tentatives=3
+mirror=2
+if [ "${LITESCAPE_MAVEN_MIRROR:-}" = 1 ]; then mirror=1; fi
 for attempt in 1 2 3; do
-  # Change repository on a rate limit, then revalidate cached misses against Central.
   case $attempt in
-    1) "$@" ;;
-    2) "$@" --init-script .github/maven-mirror.init.gradle ;;
+    "$mirror") "$@" --init-script .github/maven-mirror.init.gradle ;;
     3) "$@" --refresh-dependencies ;;
+    *) "$@" ;;
   esac 2>&1 | tee "$log"
   status=${PIPESTATUS[0]}
-  [ "$status" -eq 0 ] && exit 0
+  if [ "$status" -eq 0 ]; then
+    # The production test is a separate Gradle invocation in the same job.
+    if [ "$attempt" -gt 1 ] && [ -n "${GITHUB_ENV:-}" ]; then
+      if [ "$attempt" -eq "$mirror" ]; then
+        echo 'LITESCAPE_MAVEN_MIRROR=1' >> "$GITHUB_ENV" || exit 1
+      else
+        echo 'LITESCAPE_MAVEN_MIRROR=0' >> "$GITHUB_ENV" || exit 1
+      fi
+    fi
+    exit 0
+  fi
   # Ignore client log messages before Gradle reports the failure. Wrapper downloads can fail before that heading.
   awk '
     /^\* What went wrong:/ { download = 0 }
