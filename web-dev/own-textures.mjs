@@ -6,13 +6,14 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { cottage as checkCottage } from './cottage.mjs';
 import { png, zip } from './zip.mjs';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const wanted = process.argv.slice(2);
 const view = JSON.parse(readFileSync(new URL('../website/fixtures/view-selection.json', import.meta.url), 'utf8'));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const GREY = png(16, 16, [128, 128, 128]);
+const GREY = png(16, 16, [160, 160, 160], [60, 60, 60]);
 const PINK = png(32, 32, [255, 0, 200], [255, 255, 255]); // twice the size the view was recorded with
 const NAMED = '<meta name="litescape-textures" content="Minecraft 26.3">'; // a page whose host says where its textures come from
 const at = (id) => `assets/minecraft/textures/block/${id}.png`;
@@ -179,6 +180,8 @@ async function check(name, browserType, executablePath) {
       await page.waitForSelector('[data-move-notes]');
     };
     await openFile(p);
+    await p.locator('#overlay').waitFor({ state: 'hidden' });
+    await checkCottage(p);
     await p.click('[data-move-notes]');
     await p.waitForSelector('#pins .pin-text');
     expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');

@@ -2,10 +2,13 @@
 // works without Minecraft. Needs npm ci --prefix web-dev && web-dev/node_modules/.bin/playwright-core install
 //   node web-dev/export-opens.mjs [--shots <dir>] [chromium|firefox|webkit ...]   (default: all that launch)
 // CHROMIUM / FIREFOX / WEBKIT env vars point at other executables of those engines, such as an installed Chrome.
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildPage } from '../src/client/resources/web/export.js';
+import { cottage } from './cottage.mjs';
+import { png } from './zip.mjs';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const FX = new URL('../website/fixtures/', import.meta.url);
@@ -13,11 +16,7 @@ const args = process.argv.slice(2);
 const shots = args.includes('--shots') ? args.splice(args.indexOf('--shots'), 2)[1] : null;
 const wanted = args.length ? args : ['chromium', 'firefox', 'webkit'];
 
-// A 2×2 greyscale PNG: black, grey, white and grey.
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNo+M/wvwEACQAC/4nBZ9YAAAAASUVORK5CYII=',
-  'base64',
-);
+const PNG = png(16, 16, [198, 128, 64], [80, 55, 35]);
 
 /** An exported page of the website's shared cottage, with its captured surroundings, from the repo's own files. */
 export async function fixturePage(opts = {}) {
@@ -132,24 +131,14 @@ async function check(name, browserType, executablePath) {
       }
       await p.waitForFunction(() => document.getElementById('overlay').hidden, null, { timeout: 20000 });
       await p.waitForTimeout(500);
-      const shot = await p.locator('#stage').screenshot();
-      // Pixels that differ from the background colour in the stage's top-left corner.
-      const drawn = await p.evaluate(async (png) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${png}`;
-        await img.decode();
-        const c = document.createElement('canvas');
-        c.width = img.width;
-        c.height = img.height;
-        const g = c.getContext('2d');
-        g.drawImage(img, 0, 0);
-        const px = g.getImageData(0, 0, c.width, c.height).data;
-        let n = 0;
-        for (let i = 0; i < px.length; i += 4)
-          n += Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) > 30;
-        return n / (px.length / 4);
-      }, shot.toString('base64'));
-      if (drawn < 0.05) problems.push(`${scheme}: the build covers only ${(drawn * 100).toFixed(1)}% of the view`);
+      await cottage(p);
+      if (scheme === 'dark') {
+        await assert.rejects(cottage(p, '#gl { opacity: 0 !important }'), /Missing cottage detail/);
+        await assert.rejects(
+          cottage(p, '#gl { clip-path: inset(0 calc(50% + var(--inset) / 2) 0 0) !important }'),
+          /Missing cottage detail/,
+        );
+      }
       const ui = await p.evaluate(() => {
         const shown = (id) => {
           const el = document.getElementById(id);

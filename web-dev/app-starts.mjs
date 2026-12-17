@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, globSync, mkdtempSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
+import { cottage } from './cottage.mjs';
 
 const APP = {
   darwin: 'mac*/Litescape.app/Contents/MacOS/Litescape',
@@ -67,6 +68,26 @@ try {
     await view.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/api/farm'))),
     false,
   );
+  assert.deepEqual(
+    app
+      .windows()
+      .map((w) => w.url())
+      .sort(),
+    [launcher.url(), view.url()].sort(),
+  );
+  assert.deepEqual(await launcher.evaluate(() => window.litescape.server()), {
+    state: 'stopped',
+    log: [],
+    eula: false,
+    load: null,
+  });
+  assert.equal(existsSync(join(home, 'server')), false);
+  assert.equal(existsSync(join(home, '.minecraft')), false);
+  assert.equal(existsSync(join(home, 'Library/Application Support/minecraft')), false);
+  await view.locator('#overlay').waitFor({ state: 'hidden' });
+  const { x, y } = await cottage(view);
+  await view.mouse.move(x, y);
+  await view.locator('#hover .hc-pos').waitFor({ timeout: 5000 });
   await view.locator('#jump-mats').click();
   await view.locator('#materials:focus').waitFor();
 
@@ -74,6 +95,7 @@ try {
   const farm = await windowAt('farm.html');
   await farm.locator('#farm-agree').waitFor();
   assert.equal(await title(farm), 'Farm Test');
+  assert.equal(await farm.locator('#farm-agree').isChecked(), false);
   await farm.locator('.mat-tick').first().click();
   await view.locator('.mat-tick:checked').first().waitFor();
   await farm.locator('#farm-pick-afk').click();
@@ -101,6 +123,7 @@ try {
   await reopened.locator('html[lang="de"] #jump-mats').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
   assert.equal(existsSync(join(home, 'server')), false);
+  assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
   await app?.close();

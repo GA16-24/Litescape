@@ -1,0 +1,44 @@
+import groovy.json.JsonOutput
+
+// Only this invocation builds the input mod. Use Loom's resolved production jars and assets.
+allprojects { p ->
+	if (p.path != ':26.3') return
+	afterEvaluate {
+		def sourceDir = rootProject.file('journeys')
+		def compile = tasks.register('compileInputs', JavaCompile) {
+			source sourceDir
+			include 'Inputs.java'
+			classpath = sourceSets.gametest.compileClasspath
+			destinationDirectory = layout.buildDirectory.dir('inputs')
+		}
+		def controls = tasks.register('inputJar', Jar) {
+			from compile
+			from new File(sourceDir, 'fabric.mod.json')
+			archiveClassifier = 'inputs'
+		}
+		tasks.register('prepareMultiplayer') {
+			def client = tasks.productionClientTest
+			def server = tasks.productionServerTest
+			dependsOn controls, client.mods, server.mods, 'downloadAssets'
+			doLast {
+				def mc = loom.minecraftProvider
+				def loader = client.classpath - configurations.minecraftTestClientRuntimeLibraries - files(mc.minecraftClientJar)
+				def players = ['RiverOwner', 'RiverBuilder'].collect { name ->
+					[name: name, uuid: UUID.nameUUIDFromBytes("OfflinePlayer:$name".getBytes('UTF-8')).toString()]
+				}
+				def mod = tasks.gametestJar.archiveFile.get().asFile
+				def setup = [
+					players: players,
+					java: client.javaLauncher.get().executablePath.asFile.absolutePath,
+					client: client.classpath.asPath,
+					server: files(loader, configurations.loaderLibraries, configurations.minecraftServerRuntimeLibraries, mc.minecraftExtractedServerJar).asPath,
+					clientMods: (client.mods - files(mod) + files(controls)).asPath,
+					serverMods: (server.mods - files(mod)).asPath,
+					assets: client.assetsDir.get().asFile.absolutePath,
+					index: client.assetsIndex.get(),
+				]
+				layout.buildDirectory.file('multiplayer.json').get().asFile.text = JsonOutput.toJson(setup)
+			}
+		}
+	}
+}

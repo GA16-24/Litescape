@@ -18,6 +18,7 @@ on:
       - src/client/resources/web/shapes/*.js
       - src/client/resources/web/translate.js
       - web-dev/app-starts.mjs
+      - web-dev/cottage.mjs
       - src/gametest/resources/litescape/cottage.litematic
       - .github/workflows/desktop.yml
 
