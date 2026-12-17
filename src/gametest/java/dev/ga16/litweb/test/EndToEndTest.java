@@ -762,7 +762,18 @@ public class EndToEndTest implements FabricClientGameTest {
 		int[] iron = s.computeOnServer(server -> java.util.stream.IntStream.of(-58, -59).map(y -> server.overworld().getBlockEntity(new BlockPos(2, y, 27)) instanceof net.minecraft.world.Container h ? h.getItem(0).getCount() : -1).toArray());
 		int below = s.computeOnServer(server -> server.overworld().getBlockEntity(new BlockPos(2, -59, 28)) instanceof net.minecraft.world.Container h ? h.countItem(Items.IRON_INGOT) : -1);
 		check(iron[0] == 18 && (iron[1] == 1 || below == 65), "the sorter moved the extra ingot: filter " + iron[0] + ", output hopper " + iron[1] + ", chest " + below);
-		call(ctx, "POST", "/api/unshare?id=" + id);
+		// The wider placement has air over the old output chests. Only the merged volume and saved requirements still know them.
+		s.runCommand("fill 1 -59 28 6 -59 28 air");
+		s.runCommand("setblock 7 -59 28 chest");
+		String wider = sharePart(ctx, s, "Wider sorter", new BlockPos(1, -61, 24), new BlockPos(7, -56, 29), Level.OVERWORLD);
+		JsonObject state = json(call(ctx, "GET", "/api/state")), merged = shared(state, wider);
+		check(shared(state, id) == null && merged.get("placement").getAsBoolean(), "the wider placement covers the old sorter");
+		check(!json(call(ctx, "GET", "/api/view?type=shared&id=" + wider)).getAsJsonObject("contents").has("2,-59,28"), "the new placement omits the old chest");
+		String edit = "{\"id\":\"" + wider + "\",\"updated\":" + merged.get("updated") + ",\"swaps\":[[\"minecraft:chest\",\"minecraft:stone\"]]}";
+		check(send(ctx, "POST", "/api/swaps", edit).body().contains("would lose items")
+			&& merged.equals(shared(json(call(ctx, "GET", "/api/state")), wider)), "a swap cannot discard the old sorter's filled chests");
+		call(ctx, "POST", "/api/unshare?id=" + wider);
+		s.runCommand("setblock 7 -59 28 air");
 	}
 
 	/** Shares the blocks between two corners as a placement, from the dimension the player is in now. */

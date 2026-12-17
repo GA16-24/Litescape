@@ -78,6 +78,9 @@ final class WebServer {
 		/*dir -> mc.execute(() -> net.minecraft.util.Util.getPlatform().openPath(dir)));
 		*///?}
 	private static volatile @Nullable Cached placementCache, sharedCache;
+	// A large edit can exhaust the player's allowance between downloads. Keep just the last unfinished revision.
+	private record Partial(String key, byte[] blocks, byte @Nullable [] terrain) {}
+	private static volatile @Nullable Partial partial;
 	private static @Nullable String wantsKey;
 	private static JsonArray wantsCache = new JsonArray();
 	private static @Nullable JsonArray decodedJson; // what wantsDecoded came from; server thread only
@@ -976,36 +979,52 @@ final class WebServer {
 			version = s.get("updated").getAsString() + ":" + (s.has("captured") ? s.get("captured").getAsString() : "");
 			dim = s.get("dim").getAsString();
 		}
+		String key = id + version + ":" + (server == null ? "" : server.key());
 		Cached c = sharedCache;
-		if (c == null || !c.key.equals(id + version)) {
-			byte[] blob = await(Bridge.request("get", id, new byte[0]));
-			Volume v = Volume.decode(blob);
-			c = new Cached(id + version, v);
-			if (margin > 0) {
-				Volume t = Volume.decode(await(Bridge.request("terrain", id, new byte[0])));
-				Volume all = Volume.around(v, t);
-				if (all != null) c = new Cached(id + version, all, v.palette.size(), new int[] {v.x0 - t.x0, v.y0 - t.y0, v.z0 - t.z0, v.sx, v.sy, v.sz}, null);
+		if (c == null || !c.key.equals(key)) {
+			Partial prior = partial;
+			if (prior != null && !prior.key.equals(key)) prior = null;
+			byte[] blob = prior == null ? null : prior.blocks, terrain = prior == null ? null : prior.terrain;
+			JsonObject extras = null;
+			try {
+				if (blob == null) blob = await(Bridge.request("get", id, new byte[0]));
+				if (margin > 0 && terrain == null) terrain = await(Bridge.request("terrain", id, new byte[0]));
+				if (hasPlacement && Schematics.LITEMATICA) extras = sharedExtras(id);
+			} catch (IllegalStateException e) {
+				if (!LitWeb.BUSY.equals(e.getMessage())) throw e;
+				if (blob != null) partial = new Partial(key, blob, terrain);
+				throw new HttpError(429, LitWeb.BUSY);
 			}
-			if (hasPlacement && Schematics.LITEMATICA) {
-				try {
-					byte[] placement = await(Bridge.request("placement", id, new byte[0]));
-					JsonObject extras = onClient(() -> {
-						try {
-							return Lit.sharedExtras(placement, mc.level.registryAccess());
-						} catch (IOException e) {
-							throw new IllegalStateException(e.getMessage(), e);
-						}
-					});
-					c = new Cached(c.key, c.volume, c.terrainFrom, c.inner, extras);
-				} catch (Exception e) {
-					LitWeb.LOG.debug("No container contents or entities for shared {}", id, e); // the blocks still show without them
-				}
+			partial = null;
+			Volume v = Volume.decode(blob);
+			c = new Cached(key, v, -1, null, extras);
+			if (terrain != null) {
+				Volume t = Volume.decode(terrain);
+				Volume all = Volume.around(v, t);
+				if (all != null) c = new Cached(key, all, v.palette.size(), new int[] {v.x0 - t.x0, v.y0 - t.y0, v.z0 - t.z0, v.sx, v.sy, v.sz}, extras);
 			}
 			// shortcut: saved copies for other servers keep only the schematic; cache the terrain too if people miss it offline.
 			if (server != null) Servers.saveBlob(server.key(), id, blob, v, dim); // before the cache, so a second window sees the earlier copy
 			sharedCache = c;
 		}
 		return c;
+	}
+
+	private static @Nullable JsonObject sharedExtras(String id) throws Exception {
+		try {
+			byte[] placement = await(Bridge.request("placement", id, new byte[0]));
+			return onClient(() -> {
+				try {
+					return Lit.sharedExtras(placement, mc.level.registryAccess());
+				} catch (IOException e) {
+					throw new IllegalStateException(e.getMessage(), e);
+				}
+			});
+		} catch (Exception e) {
+			if (LitWeb.BUSY.equals(e.getMessage())) throw e;
+			LitWeb.LOG.debug("No container contents or entities for shared {}", id, e);
+			return null;
+		}
 	}
 
 	private static int margin(Map<String, String> q) throws HttpError {

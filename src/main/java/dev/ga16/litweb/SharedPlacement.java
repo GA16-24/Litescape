@@ -4,13 +4,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
-import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -20,11 +16,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /** Edits the stored placement without needing Litematica on the server. */
 final class SharedPlacement {
-	static byte[] swap(Path file, List<Block[]> swaps, NbtAccounter budget, Map<BlockPos, CompoundTag> changedEntities) throws IOException {
+	static byte[] swap(Path file, List<Block[]> swaps, NbtAccounter budget) throws IOException {
 		CompoundTag root;
 		try {
 			root = NbtIo.readCompressed(file, budget);
@@ -33,7 +28,6 @@ final class SharedPlacement {
 		}
 		if (!(root.get("Schematics") instanceof CompoundTag schematic) || !(schematic.get("Regions") instanceof CompoundTag regions)
 			|| regions.isEmpty() || !(root.get("SubRegions") instanceof CompoundTag placements)) throw invalid();
-		BlockPos base = position(root, "Origin");
 		Transform main = Transform.read(root);
 		long left = Volume.MAX_VOLUME;
 		//? if >=1.21.5 {
@@ -47,11 +41,8 @@ final class SharedPlacement {
 			long count = Volume.blocks(x, y, z);
 			if (count == 0 || count > left) throw invalid();
 			left -= count;
-			BlockPos min = new BlockPos(Math.min(0, x + 1), Math.min(0, y + 1), Math.min(0, z + 1));
-			BlockPos origin = base.offset(main.apply(position(sub, "Pos")));
 			Transform local = Transform.read(sub);
-			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), state -> main.swap(state, local, swaps),
-				(pos, tag) -> changedEntities.put(origin.offset(local.apply(main.apply(min.offset(pos)))), tag));
+			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), state -> main.swap(state, local, swaps));
 		}
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		NbtIo.writeCompressed(root, out);
@@ -59,14 +50,13 @@ final class SharedPlacement {
 		return out.toByteArray();
 	}
 
-	private static void replace(CompoundTag region, int sx, int sy, int sz, UnaryOperator<BlockState> swap,
-		BiConsumer<BlockPos, CompoundTag> changedEntity) throws IOException {
+	private static void replace(CompoundTag region, int sx, int sy, int sz, UnaryOperator<BlockState> swap) throws IOException {
 		if (!(region.get("BlockStatePalette") instanceof ListTag palette) || palette.isEmpty() || palette.size() > 65536
 			|| !(region.get("BlockStates") instanceof LongArrayTag packed)) throw invalid();
 		int bits = Math.max(2, 32 - Integer.numberOfLeadingZeros(palette.size() - 1));
 		long[] words = packed.getAsLongArray();
 		if ((long) words.length * 64 < (long) sx * sy * sz * bits) throw invalid();
-		BlockState[] changed = new BlockState[palette.size()];
+		BlockState[] original = new BlockState[palette.size()], changed = new BlockState[palette.size()];
 		for (int i = 0; i < palette.size(); i++) {
 			if (!(palette.get(i) instanceof CompoundTag tag)) throw invalid();
 			// Minecraft 26.3 renamed these tags. Litematica still writes Name and Properties.
@@ -80,6 +70,7 @@ final class SharedPlacement {
 			//BlockState was = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag);
 			BlockState now = swap.apply(was);
 			if (now != was) {
+				original[i] = was;
 				changed[i] = now;
 				tag = NbtUtils.writeBlockState(now);
 				palette.set(i, tag);
@@ -99,31 +90,20 @@ final class SharedPlacement {
 			int index = (int) value & ((1 << bits) - 1);
 			if (index >= changed.length) throw invalid();
 			if (changed[index] == null) continue;
+			// The preview only sees the topmost block. Check each region's own entity before editing it.
+			if (Contents.occupied(entity) || entity.contains("front_text") || entity.contains("back_text")
+				|| entity.contains("patterns") || entity.contains("sherds")) Contents.checkCompatible(original[index], changed[index]);
 			String type = Volume.blockEntityType(changed[index]);
 			if (type == null) it.remove();
-			else {
-				entity.putString("id", type);
-				changedEntity.accept(new BlockPos(x, y, z), entity);
-			}
+			else entity.putString("id", type);
 		}
 	}
 
-	private static BlockPos position(CompoundTag tag, String key) throws IOException {
-		if (!(tag.get(key) instanceof IntArrayTag array) || array.size() != 3) throw invalid();
-		int[] xyz = array.getAsIntArray();
-		return new BlockPos(xyz[0], xyz[1], xyz[2]);
-	}
-
-	/** As in Lit.Region.world, only the main transform moves the region origin. Both apply to blocks within it. */
 	private record Transform(Mirror mirror, Rotation rotation) {
 		static Transform read(CompoundTag tag) throws IOException {
 			int m = number(tag, "Mirror"), r = number(tag, "Rotation");
 			if (m < 0 || m >= Mirror.values().length || r < 0 || r >= Rotation.values().length) throw invalid();
 			return new Transform(Mirror.values()[m], Rotation.values()[r]);
-		}
-
-		BlockPos apply(BlockPos pos) {
-			return StructureTemplate.transform(pos, mirror, rotation, BlockPos.ZERO);
 		}
 
 		/** The viewer swaps world states. A facing added by a swap must still point the same way when Litematica places it. */

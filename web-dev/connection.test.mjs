@@ -103,3 +103,15 @@ test('a share becoming a saved copy drops progress and invalidates late replies 
       assert.equal(state[field], null, field);
   }
 });
+
+test('a shared revision retries after a temporary download limit while keeping the preview', async () => {
+  const state = { desc: { type: 'shared' }, data: { name: 'Cottage' }, loadingKey: Symbol(), sig: 'old' };
+  const response = Response.json({ error: 'busy' }, { status: 429 });
+  const error = await apiJson(response, () => 'Server beschäftigt').catch((err) => err);
+  assert.equal(error.message, 'Server beschäftigt');
+  assert.equal(retryView({ desc: { type: 'placement' } }, error), false);
+  assert.equal(retryView(state, error), true);
+  assert.equal(state.sig, null);
+  assert.equal(state.loadingKey, null);
+  assert.equal(state.data.name, 'Cottage');
+});

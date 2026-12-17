@@ -6,6 +6,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +17,8 @@ import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
@@ -76,40 +79,32 @@ public final class Contents {
 		return out;
 	}
 
-	static List<Want> swapped(List<Want> wants, Volume before, Volume after, Map<BlockPos, CompoundTag> entities, HolderLookup.Provider registries) {
-		List<Want> out = new ArrayList<>();
+	/** Includes stacks the client cannot decode and containers with a single item outside the Items list. */
+	public static boolean occupied(CompoundTag entity) {
+		return entity.contains("Book") || entity.contains("RecordItem") || entity.contains("item") || entity.contains("LootTable")
+			|| entity.get("Items") instanceof ListTag list && !list.isEmpty()
+			|| entity.get("disabled_slots") instanceof IntArrayTag slots && slots.size() > 0;
+	}
+
+	/** A covering merge may keep inventories from an older share that aren't in the newer placement. */
+	static void checkSwaps(List<Want> wants, Volume before, Volume after) throws IOException {
 		for (Want w : wants) {
-			BlockPos p = w.pos();
-			int i = index(after, p);
-			if (i < 0) continue;
+			if (!checked(w)) continue;
+			int x = w.pos().getX() - before.x0, y = w.pos().getY() - before.y0, z = w.pos().getZ() - before.z0;
+			if (x < 0 || y < 0 || z < 0 || x >= before.sx || y >= before.sy || z >= before.sz) continue;
+			int i = before.at(x, y, z);
 			BlockState was = before.state(i), now = after.state(i);
-			if (now == was || (!entities.containsKey(p) && was != null && now != null && compatible(was, now))) out.add(w);
+			if (was != null && now != null && now != was) checkCompatible(was, now);
 		}
-		// A swap can also reveal items that weren't checked before, e.g. a lectern's Book after a round trip through a barrel.
-		for (var entry : entities.entrySet()) {
-			BlockPos p = entry.getKey();
-			int i = index(after, p);
-			if (i < 0) continue;
-			BlockState now = after.state(i);
-			if (now == null || now == before.state(i)) continue;
-			BlockEntity be = BlockEntity.loadStatic(p, now, entry.getValue(), registries);
-			var items = held(be);
-			if (items != null) out.add(new Want(p, items, locked(be)));
-		}
-		return out;
 	}
 
-	private static int index(Volume v, BlockPos p) {
-		int x = p.getX() - v.x0, y = p.getY() - v.y0, z = p.getZ() - v.z0;
-		return x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz ? -1 : v.at(x, y, z);
-	}
-
-	/** Without a placement, keep only inventories known to share a format. */
-	private static boolean compatible(BlockState was, BlockState now) {
+	/** Same rule as the picker. Chests and barrels share 27 slots even though their entity types differ. */
+	static void checkCompatible(BlockState was, BlockState now) throws IOException {
 		if ((was.getBlock() instanceof ChestBlock || was.getBlock() instanceof BarrelBlock)
-			&& (now.getBlock() instanceof ChestBlock || now.getBlock() instanceof BarrelBlock)) return true;
+			&& (now.getBlock() instanceof ChestBlock || now.getBlock() instanceof BarrelBlock)) return;
 		String type = Volume.blockEntityType(was);
-		return type != null && type.equals(Volume.blockEntityType(now));
+		if (type == null || !type.equals(Volume.blockEntityType(now)))
+			throw new IOException("These swaps would lose items, text or patterns in the shared copy.");
 	}
 
 	/** A container the schematic leaves empty isn't checked: people keep things in it, and machines move items through it. */

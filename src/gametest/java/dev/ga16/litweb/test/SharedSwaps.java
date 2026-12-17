@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 /*import dev.ga16.litweb.test.legacy.ClientGameTests.TestServerContext;
 *///?}
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.block.Blocks;
@@ -59,9 +60,27 @@ final class SharedSwaps {
 		CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
 		CompoundTag regions = regions(root), placements = (CompoundTag) root.get("SubRegions");
 		CompoundTag disabled = ((CompoundTag) placements.get("Unnamed")).copy();
-		disabled.putBoolean("Enabled", false);
 		placements.put("Hidden", disabled);
-		regions.put("Hidden", regions.get("Unnamed").copy());
+		CompoundTag hidden = ((CompoundTag) regions.get("Unnamed")).copy();
+		regions.put("Hidden", hidden);
+		// Move the copy's trapped chest under the main region's planks. Only the visible trapped chest is empty.
+		disabled.putIntArray("Pos", new int[] {5, 1, 0});
+		for (var tag : (ListTag) hidden.get("TileEntities")) {
+			CompoundTag entity = (CompoundTag) tag;
+			if (!entity.get("id").toString().contains("trapped_chest")) continue;
+			CompoundTag item = new CompoundTag();
+			item.putString("id", "minecraft:bread");
+			item.putInt("count", 1);
+			item.putByte("Slot", (byte) 0);
+			ListTag items = new ListTag();
+			items.add(item);
+			entity.put("Items", items);
+		}
+		NbtIo.writeCompressed(root, file);
+		String destructive = body.replace(ReplacedFile.SWAPS, "[[\"minecraft:trapped_chest\",\"minecraft:stone\"]]");
+		check(send(ctx, "POST", "/api/swaps", destructive).body().contains("would lose items")
+			&& root.equals(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap())) && shared(v).equals(before), "an obscured chest keeps its items");
+		disabled.putBoolean("Enabled", false);
 		NbtIo.writeCompressed(root, file);
 		call(ctx, "POST", "/api/swaps", body);
 		check(regions.get("Hidden").equals(regions(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap())).get("Hidden")),
@@ -78,14 +97,12 @@ final class SharedSwaps {
 		ReplacedFile.replaced(v, temp, "shared.litematic");
 		check(Files.readString(contents).contains("minecraft:bread"), "barrel keeps its bread");
 		check(Files.readString(contents).contains("minecraft:writable_book"), "lectern holds a book");
-		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
-			+ ",\"swaps\":[[\"minecraft:hopper\",\"minecraft:stone\"],[\"minecraft:lectern\",\"minecraft:barrel\"]]}");
-		check(!Files.readString(contents).replaceAll("\\s", "").contains("\"p\":[38,-60,13]"), "no hopper contents expected in stone");
-		check(!Files.readString(contents).contains("minecraft:writable_book"), "a barrel does not load the lectern's Book tag");
-		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
-			+ ",\"swaps\":[[\"minecraft:barrel\",\"minecraft:lectern\"]]}");
-		String restored = Files.readString(contents);
-		check(restored.contains("minecraft:writable_book") && !restored.contains("minecraft:bread"), "lecterns load Book, not Items");
+		for (String swap : new String[] {"hopper,stone", "lectern,barrel", "barrel,lectern"}) {
+			String pair = swap.replace(",", "\",\"minecraft:");
+			String edit = "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated") + ",\"swaps\":[[\"minecraft:" + pair + "\"]]}";
+			check(send(ctx, "POST", "/api/swaps", edit).body().contains("would lose items"), "refuse incompatible inventory swap " + swap);
+		}
+		check(Arrays.equals(wanted, Files.readAllBytes(contents)), "compatible swaps and rejected edits keep the exact inventory requirements");
 		// A rotated copy adds a stair facing in world coordinates. The saved schematic stores the inverse rotation.
 		CompoundTag rotated = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
 		rotated.putInt("Rotation", Rotation.CLOCKWISE_90.ordinal());

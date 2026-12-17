@@ -36,7 +36,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -714,12 +713,11 @@ public final class LitWeb implements ModInitializer {
 		if (hash.equals(s.hash)) throw new IOException("These swaps don't change any blocks in the shared copy");
 		Map<Path, byte[]> files = new LinkedHashMap<>();
 		files.put(dir.resolve(s.id + ".bin"), bin);
-		Map<BlockPos, CompoundTag> entities = new HashMap<>();
 		if (s.placement) {
 			Path placement = dir.resolve(s.id + ".litematic");
 			NbtAccounter budget = NbtAccounter.create(256L << 20);
 			try {
-				files.put(placement, SharedPlacement.swap(placement, swaps, budget, entities));
+				files.put(placement, SharedPlacement.swap(placement, swaps, budget));
 			} finally {
 				spend(player, budget.getUsage()); // the upload may expand far beyond its compressed size
 			}
@@ -731,8 +729,8 @@ public final class LitWeb implements ModInitializer {
 			var saved = GSON.fromJson(Files.readString(contents), com.google.gson.JsonArray.class);
 			if (!Contents.toJson(filled.get(), server.registryAccess()).equals(saved))
 				throw new IOException("This server can't read every item in the shared copy. Restore the missing items before replacing materials.");
-			filled = filled.map(list -> Contents.swapped(list, before, after, entities, server.registryAccess()));
-			files.put(contents, GSON.toJson(Contents.toJson(filled.get(), server.registryAccess())).getBytes(StandardCharsets.UTF_8));
+			// Compatible swaps keep the very same slots, so the saved requirements stay byte-for-byte intact.
+			Contents.checkSwaps(filled.get(), before, after);
 		}
 		long updated = s.updated;
 		String original = s.hash;
@@ -747,11 +745,10 @@ public final class LitWeb implements ModInitializer {
 			throw e;
 		}
 		cache(loaded, s.id, after, LOADED_MAX);
-		wants.put(s.id, filled);
 		broadcast(server);
 	}
 
-	/** Stage all four files before publishing any, and keep the originals until the index is in place. */
+	/** Stage all changed files before publishing any, and keep the originals until the index is in place. */
 	private void replaceFiles(Map<Path, byte[]> files) throws IOException {
 		Map<Path, Path> staged = new LinkedHashMap<>(), backups = new LinkedHashMap<>();
 		try {

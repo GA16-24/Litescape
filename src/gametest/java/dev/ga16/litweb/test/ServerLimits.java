@@ -87,10 +87,13 @@ final class ServerLimits {
 			check(upload(v, "limits-big", "Big", big).startsWith("ok:"), "once refilled, a share of the largest size goes through");
 			check(request(v, "region", "", one).equals(busy), "a region read waits for the allowance");
 			check(request(v, "get", small, new byte[0]).equals(busy), "downloading a share waits for the allowance");
+			String view = "/api/view?type=shared&id=" + small;
+			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 429, "a busy share download can be retried");
 			check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(busy), "a capture waits for the allowance");
 			check(request(v, "recipes", "", new byte[0]).equals(busy), "a recipe table waits for the allowance");
 			refill(v, one, busy);
 			ctx.waitTicks(100); // so the checks after this one start well above zero
+			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 200, "the share downloads once the allowance recovers");
 		} finally {
 			op(v, false);
 		}
