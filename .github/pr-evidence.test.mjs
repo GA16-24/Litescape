@@ -34,6 +34,10 @@ test('published template needs one issue, specific actions and outcomes, and an 
     'TODO',
     'N/A',
     'Fill in results',
+    'Insert results here',
+    '[Add results here]',
+    'All checks passed.',
+    '**Opened the same cottage twice.**',
     'Opened the same cottage twice.',
     'Not tested',
     asset(1),
@@ -43,7 +47,28 @@ test('published template needs one issue, specific actions and outcomes, and an 
   ]) {
     assert.match(warnings(body.replace(/Observed:.+/, `Observed: ${value}`))[0], /Observed/);
   }
+  assert.deepEqual(
+    warnings(body.replace(/Observed:.+/, 'Observed: Tests passed. The label stayed centered after reopening.')),
+    [],
+  );
   assert.match(warnings(`${body}\nMotion, timing or camera: yes`)[0], /camera/);
+});
+
+test('scope rejects other closing keywords and direct issue links', () => {
+  for (const extra of [
+    'Closes: #508',
+    'Resolves GA16-24/Litescape#508',
+    'Closes https://github.com/GA16-24/Litescape/issues/508',
+  ]) {
+    assert.match(warnings(`${body}\n${extra}`)[0], /issue/);
+  }
+});
+
+test('evidence remains hidden until the outer details or a valid closing fence', () => {
+  for (const opening of ['<details>\n<details>inner</details>', '~~~js\n    ~~~', '```\n\t```']) {
+    assert.equal(warnings(`${opening}\n${body}`).length, 6);
+  }
+  assert.deepEqual(warnings(`<details><details>inner</details></details>\n~~~js\n   ~~~~\n${body}`), []);
 });
 
 test('every affected surface has a matched pair, with two-column tables allowed for one surface', () => {
@@ -55,9 +80,19 @@ test('every affected surface has a matched pair, with two-column tables allowed 
   assert.equal(warnings(body + table.replace('Before | After', 'After | Before'), [web]).length, 1);
 });
 
+test('all rows need distinct uploads, including additional views of the same surface', () => {
+  const extra = (after) => `${recorded}${table}\n| Web | ![Before](${asset(6)}) | ![After](${after}) |`;
+  assert.deepEqual(warnings(extra(asset(7)), [web, desktop]), []);
+  assert.match(warnings(`${recorded}${table}\n${table.split('\n').at(-1)}`, [web, desktop])[0], /Desktop/);
+  for (const after of [asset(2), asset(5), asset(6), '...']) {
+    assert.match(warnings(extra(after), [web, desktop])[0], /Web/);
+  }
+});
+
 test('examples, local paths, lookalikes and reused assets do not count', () => {
   for (const hidden of [
     `<!--${table}-->`,
+    `<details><details>logs</details>${table}\n</details>`,
     `<details>${table}\n</details>`,
     `~~~md${table}\n~~~`,
     `\`\`\`\`\n${table}\n\`\`\`\``,

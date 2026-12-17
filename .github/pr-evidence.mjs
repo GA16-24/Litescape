@@ -14,18 +14,24 @@ function upload(url) {
 function visibleLines(body) {
   const lines = [];
   let fence;
+  const hidden = [];
   for (const line of body.replace(/<!--[\s\S]*?(?:-->|$)/g, '\n').split(/\r?\n/)) {
     if (fence) {
-      if (line.trim().startsWith(fence) && !line.trim().slice(fence.length).replaceAll(fence[0], '')) fence = null;
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
+      if (close?.startsWith(fence)) fence = null;
       continue;
     }
     fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (!fence) lines.push(line.trimEnd());
+    if (fence) continue;
+    let skip = hidden.length > 0;
+    for (const [, slash, tag] of line.toLowerCase().matchAll(/<(\/?)(details|pre|code)\b[^>]*>/g)) {
+      skip = true;
+      if (!slash) hidden.push(tag);
+      else if (hidden.at(-1) === tag) hidden.pop();
+    }
+    if (!skip) lines.push(line.trimEnd());
   }
-  return lines
-    .join('\n')
-    .replace(/<(details|pre|code)\b[\s\S]*?(?:<\/\1>|$)/gi, '\n')
-    .split('\n');
+  return lines;
 }
 
 function section(lines, name) {
@@ -62,32 +68,37 @@ function screenshots(lines, required) {
       const row = cells(lines[i]);
       if (row.length !== header.length) break;
       const surface = row.length === 3 ? row.shift() : required[0];
-      if (images.has(surface)) continue;
-      images.set(
-        surface,
-        row.map((cell) => upload(/^!\[[^\]]*\]\(([^)]+)\)$/.exec(cell)?.[1])),
-      );
+      if (!images.has(surface)) images.set(surface, []);
+      for (const cell of row) images.get(surface).push(upload(/^!\[[^\]]*\]\(([^)]+)\)$/.exec(cell)?.[1]));
     }
   }
   return images;
 }
 
+function normalized(value) {
+  const words = value
+    .replace(/https?:\/\/\S+/gi, '')
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu);
+  return words?.join(' ') ?? '';
+}
+
 function concrete(value) {
-  const words =
-    value
-      .replace(/https?:\/\/\S+/gi, '')
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (words.length < 2) return false;
-  return !/^(?:(?:all )?tests? pass(?:ed)?|works? (?:now|as expected)|all green|everything passed|to do|not (?:applicable|tested|yet)|n a|todo|tbd|placeholder|fill in|coming soon)\b/.test(
-    words.join(' '),
+  const text = normalized(value);
+  if (!text.includes(' ') || /^(?:todo|tbd|placeholder|fill in|(?:add|insert) .* here)\b/.test(text)) return false;
+  return !/^(?:(?:all )?(?:tests?|checks?) pass(?:ed)?|works? (?:now|as expected)|all green|everything passed|to do|not (?:applicable|tested|yet)|n a|coming soon)$/.test(
+    text,
   );
 }
 
 export function evidence(body, paths) {
   const lines = visibleLines(body);
   const warnings = [];
-  const fixes = lines.join('\n').match(/\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s+(?:[\w./:-]+)?#\d+/gi);
+  const fixes = lines
+    .join('\n')
+    .match(
+      /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/)\d+/gi,
+    );
   for (const name of ['Problem', 'Change']) {
     if (!section(lines, name).some(concrete)) warnings.push(`Describe the ${name} in the template.`);
   }
@@ -99,7 +110,8 @@ export function evidence(body, paths) {
   const tried = field(checks, 'Tried:');
   const observed = field(checks, 'Observed:');
   if (!concrete(tried)) warnings.push('Give concrete steps on the Tried: line.');
-  if (!concrete(observed) || observed === tried) warnings.push('Give the actual outcome on the Observed: line.');
+  if (!concrete(observed) || normalized(observed) === normalized(tried))
+    warnings.push('Give the actual outcome on the Observed: line.');
 
   const motion = field(checks, 'Motion, timing or camera:').toLowerCase();
   const used = new Set();
@@ -113,7 +125,7 @@ export function evidence(body, paths) {
   const images = screenshots(lines, required);
   for (const surface of required) {
     const ids = images.get(surface) ?? [];
-    if (ids.length !== 2 || ids.some((id) => !id || used.has(id)) || ids[0] === ids[1]) {
+    if (!ids.length || ids.some((id) => !id || used.has(id)) || new Set(ids).size !== ids.length) {
       warnings.push(`Use distinct GitHub image uploads in the ${surface} row of the Surface | Before | After table.`);
     }
     for (const id of ids) used.add(id);
