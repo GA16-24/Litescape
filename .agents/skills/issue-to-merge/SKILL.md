@@ -57,18 +57,18 @@ gh issue comment <n> --body-file triage.md
 gh issue close <n> --reason "not planned" --comment "Duplicate of #<m>."
 ```
 
-An issue with none of these labels and no maintainer comment is untriaged. Contributors wait on it, apart from small, obvious bugs (step 3).
+An issue with none of these labels and no maintainer comment is untriaged. A form label alone does not mean agreement. Wait for the maintainer to confirm the problem and scope.
 
 ## 3. File a PR
 
-Start work only on a triaged issue. A small, obvious bug fix can skip the issue if the PR says why it didn't need one. A feature without an agreed issue gets closed.
+Start every change on one agreed issue, including small bug fixes.
 
 Comment on the issue that you are working on it, so two people don't fix the same thing. Then:
 
 1. Branch from an up-to-date `main`. Fix one problem. Add strings, game tests and README bullets the way [Parallel PRs](../../../CONTRIBUTING.md#parallel-prs) says, so your PR doesn't conflict with the others.
 2. Run the local checks from CONTRIBUTING.md and fix what they report.
 3. Write the description from `.github/pull_request_template.md`. Put `Fixes #<n>` under Scope so the merge closes the issue.
-4. Add the evidence AGENTS.md asks for: Before | After screenshots for `src/client/resources/web/` or `desktop/` changes, a recording for motion or camera changes, a two-client dedicated server test for multiplayer changes.
+4. Give reproducible steps and observed outcomes. Follow [Show that it works](../../../CONTRIBUTING.md#show-that-it-works) for web and desktop Before | After pairs, the motion, timing or camera declaration and short recording, multiplayer and shader tests.
 5. Use a Conventional Commits title. PRs are squash-merged, so the title becomes the commit message.
 6. Name the model and harness at the end of the description if an agent wrote any of it.
 
@@ -79,6 +79,8 @@ gh pr create --base main --title "fix(web): ..." --body-file pr.md --attach befo
 Open a real PR, not a draft, so CI and review bots run.
 
 ## 4. Babysit the PR
+
+Start review alongside CI. For any visible change at any size, have a reviewer independent of the author [assess the product and UX](../../../CONTRIBUTING.md#independent-review) and record the journey, findings and verdict on the PR. Use a regular reviewer for small PRs and one existing council member for large ones. Recheck affected behavior after fixes.
 
 Stay with the PR until it is ready to merge:
 
@@ -105,9 +107,9 @@ The workflow (`pr-size.yml`) runs on `pull_request_target`, which GitHub blocks 
 | `size:XL`  | 500-999       | yes            |
 | `size:XXL` | 1,000+        | yes            |
 
-A PR labelled `size:L` or larger does not merge until a council has reviewed it: several reviewers read the whole change independently, each from a different angle (correctness, simplicity and scope, integration and risk), and each scores it out of 10. Fix what they find and review again until every reviewer gives 9 or higher in the same round. Put the final scores in the PR description under `## Council review`.
+A PR labelled `size:L` or larger does not merge until a council has reviewed it: several reviewers read the whole change independently, each from a different angle (correctness, simplicity and scope, integration and risk), and each scores it out of 10. Count all rounds across revisions. Require every score to reach 9 in the same round. After three rounds without agreement, hold the merge and report findings, fixes and remaining risks for a maintainer decision. Put the final scores in the PR description under `## Council review`.
 
-Agents acting for the maintainer run the `council` skill themselves once CI is green. The label can change with a push, so check it again after the last one. A contributor without a council says the PR is ready, and the maintainer runs the review.
+Agents acting for the maintainer arrange independent council reviews alongside CI. The label can change with a push, so check it again after the last one. A contributor without a council says the PR is ready, and the maintainer runs the review.
 
 Don't split a change into smaller PRs to stay under `size:L`. Split only where each part stands on its own.
 
@@ -117,7 +119,9 @@ Contributors are done here. Once the PR is ready, leave one comment saying so an
 
 ## 5. Merge and close (maintainer only)
 
-Right before merging, fetch and check the PR again:
+Right before merging, fetch the current head, description and files again. Confirm one agreed issue, scope, reproducible checks and observed results. Inspect both sides of each screenshot pair and play any required recording. Confirm independent product and UX review for visible changes and resolution of blockers. The advisory report only checks structure.
+
+Fetch the latest checks and labels:
 
 ```sh
 git fetch origin

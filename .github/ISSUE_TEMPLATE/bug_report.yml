@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Search [open and closed issues](https://github.com/GA16-24/Litescape/issues?q=is%3Aissue) first. If one matches, add what you saw there.
+        Report one problem. Wait for maintainer agreement before starting a PR. Search [open and closed issues](https://github.com/GA16-24/Litescape/issues?q=is%3Aissue) first. If one matches, add what you saw there.
 
         Only Fabric on the Minecraft version in the README is supported. Security problems go through [SECURITY.md](https://github.com/GA16-24/Litescape/blob/main/SECURITY.md), not here.
   - type: textarea

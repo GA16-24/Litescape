@@ -1,22 +1,22 @@
 name: PR size
-run-name: PR ${{ github.event.pull_request.number }} head ${{ github.event.pull_request.head.sha }}
+run-name: ${{ github.event.action == 'edited' && 'Evidence for PR' || 'PR' }} ${{ github.event.pull_request.number }} head ${{ github.event.pull_request.head.sha }}
 
-# pull_request_target so fork PRs get a token that can label. This job never checks out or runs PR code:
-# it reads metadata and sets labels. GitHub blocks this trigger on public repos unless
+# pull_request_target so fork PRs get a token that can label. Neither job checks out or runs PR code.
+# GitHub blocks this trigger on public repos unless
 # a repo Actions policy allows it; ours allows it for this file only. If runs end in startup_failure, check it:
 # gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/GA16-24/Litescape/actions/policies
 on: # zizmor: ignore[dangerous-triggers]
   pull_request_target:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, edited]
 
 permissions: {}
 
-concurrency:
-  group: pr-size-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   label:
+    if: github.event.action != 'edited'
+    concurrency:
+      group: pr-size-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     name: Label PR size
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -67,3 +67,25 @@ jobs:
             [ "$old" = "size:$size" ] || gh api -X DELETE "repos/$REPO/issues/$PR/labels/$old" --silent
           done
           gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=size:$size" --silent
+
+  evidence:
+    name: PR evidence (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: pr-evidence-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read # current description, revisions and filenames
+      issues: read # confirm the linked issue is open
+    steps:
+      - name: Check evidence using only the trusted workflow revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/pr-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" > "$RUNNER_TEMP/pr-evidence.mjs"
+          node "$RUNNER_TEMP/pr-evidence.mjs" "$PR"
