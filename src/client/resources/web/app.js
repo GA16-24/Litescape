@@ -4522,7 +4522,7 @@ function measureClick(at) {
   if (S.measure.length === 2) S.measure = [];
   S.measure.push(at);
   renderMeasure();
-  say([...$('measure-card').children].map((el) => el.textContent).join('. '));
+  say([...$('measure-result').children].map((el) => el.textContent).join('. '));
   pickQueued = true;
 }
 
@@ -4559,7 +4559,8 @@ function renderMeasure() {
   }
   const row = (label, at) =>
     `<div class="measure-end"><span>${label}</span> <span class="num">${at.join(', ')}</span>${navigator.clipboard ? `<button type="button" class="icon-btn sm" data-copy-at="${at.join(' ')}" aria-label="${t('Copy coordinates')}" data-tip="${t('Copy coordinates')}">${ICON.copy}</button>` : ''}</div>`;
-  card.innerHTML = `<div class="hc-title">${ICON.ruler}${t('Measure')}<button type="button" class="icon-btn sm" id="measure-close" aria-label="${t('Stop measuring')}" data-tip="${t('Stop measuring')}" data-key="Esc">${ICON.x}</button></div>
+  $('measure-result').innerHTML =
+    `<div class="hc-title">${ICON.ruler}${t('Measure')}<button type="button" class="icon-btn sm" id="measure-close" aria-label="${t('Stop measuring')}" data-tip="${t('Stop measuring')}" data-key="Esc">${ICON.x}</button></div>
     ${result}${from ? row(t('From'), from) : ''}${to ? row(t('To'), to) : ''}`;
 }
 $('measure-card').addEventListener('click', (e) => {
@@ -6666,10 +6667,10 @@ function syncShaderView() {
   const pill = $('shader-pill');
   const flat = !!S.data && SH.settings.enabled && camera === ortho && !!iris;
   const measuring = !!S.data && SH.settings.enabled && S.pickMode === 'measure' && !!iris;
-  const showPill = measuring || (!!S.data && SH.settings.enabled && SH.status === 'compiling') || flat;
+  $('measure-shaders').hidden = !measuring;
+  const showPill = !measuring && ((!!S.data && SH.settings.enabled && SH.status === 'compiling') || flat);
   pill.hidden = !showPill;
   if (flat) pill.textContent = t('Blueprint shows the build without shaders.');
-  else if (measuring) pill.textContent = t('Measure shows the build without shaders.');
   else if (showPill)
     pill.innerHTML = `<span class="spinner xs"></span>${t('Compiling {name} for the browser…', { name: esc(packName(SH.settings.pack)) })}`;
   renderTop();

@@ -112,7 +112,10 @@
         </div>
         <div class="overlay" id="overlay" hidden></div>
         <div class="hover-card" id="hover" hidden></div>
-        <fieldset class="hover-card measure-card" id="measure-card" aria-label="Measure" hidden></fieldset>
+        <fieldset class="hover-card measure-card" id="measure-card" aria-label="Measure" hidden>
+          <div id="measure-result"></div>
+          <div class="measure-note" id="measure-shaders" role="status" hidden>Measure shows the build without shaders.</div>
+        </fieldset>
         <fieldset class="nav-cube" id="nav-cube" aria-label="View cube" hidden><div class="nav-cube-turn"></div></fieldset>
         <div class="layers" id="layers" hidden>
           <!-- biome-ignore-start lint/a11y/useSemanticElements: segmented buttons; app.js keeps aria-checked in sync -->

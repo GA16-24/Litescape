@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { beats, entityGroup, pickEntity } from '../src/client/resources/web/entities.js';
 import { Heads } from '../src/client/resources/web/heads.js';
 import { blockSpan, pickVoxel } from '../src/client/resources/web/picking.js';
-import { sections, set } from '../src/client/resources/web/sections.js';
+import { sections, set, slotXYZ } from '../src/client/resources/web/sections.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
 
 const center = new THREE.Vector2();
@@ -100,15 +100,16 @@ test('perspective uses the face crossed at the hit, including when isolation hid
   const blocks = sections([20, 1, 3]);
   set(blocks, 19, 0, 0, 1);
   set(blocks, 16, 0, 1, 1);
+  const visible = blocks.data.slice();
   const ray = new THREE.Raycaster();
   const aim = (x, z) => {
     camera.position.set(x, 0.5, z);
     camera.lookAt(16.5, 0.5, 1.5);
     camera.updateMatrixWorld();
-    return pickVoxel(ray, camera, center, blocks, blocks.data);
+    return pickVoxel(ray, camera, center, blocks, visible);
   };
   assert.deepEqual(aim(23.5, -0.5).front, [20, 0, 0]);
-  set(blocks, 19, 0, 0, 0);
+  visible[slotXYZ(blocks, 19, 0, 0)] = 0;
   assert.deepEqual(aim(23.5, -0.5).front, [17, 0, 1]);
   assert.deepEqual(aim(16.5, 10).front, [16, 0, 2]);
   assert.equal(aim(16.5, 1.3).front, null);
