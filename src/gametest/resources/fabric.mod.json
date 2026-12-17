@@ -3,6 +3,7 @@
   "id": "litweb-gametest",
   "version": "1.0.0",
   "environment": "*",
+  "mixins": [{ "config": "litweb.gametest.mixins.json", "environment": "client" }],
   "entrypoints": {
     "fabric-client-gametest": ["dev.ga16.litweb.test.EndToEndTest"],
     "client": ["dev.ga16.litweb.test.LegacyClientGameTests"],
