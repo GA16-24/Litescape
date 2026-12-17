@@ -45,7 +45,11 @@ function start(who, args) {
     child.on('error', (error) => {
       who.log += error.message;
     });
-    child.once('close', resolve);
+    child.stdin.on('error', (error) => {
+      console.error(`${who.name} input failed`, error);
+      cleanup();
+    });
+    child.once('close', (code) => resolve(child.stdin.errored ? 1 : code));
   }).then((code) => {
     children.delete(child);
     return code;
@@ -162,9 +166,10 @@ async function stop() {
 }
 
 async function denied(id) {
-  assert.equal((await state(builder)).shared.length, 0);
   for (const endpoint of ['view', 'status'])
     await api(builder, `${endpoint}?type=shared&id=${id}`, undefined, /no longer shared/);
+  // The server sends the updated list before replying to these requests.
+  assert.equal((await state(builder)).shared.length, 0);
 }
 
 async function progress(id, expected) {
@@ -226,8 +231,10 @@ level-seed=816742
   await until('private copy', async () => (await shared(owner))?.access === 'private');
   await denied(id);
   await api(owner, 'access', { id, access: 'players', players: { [builder.uuid]: builder.name } });
-  await until('invitation', () => shared(builder));
+  const invitation = await until('invitation', () => shared(builder));
+  assert.equal(invitation.answer, 'pending');
   await api(builder, `answer?accept=true&id=${id}`, {});
+  await until('acceptance', async () => (await shared(builder))?.answer === 'accepted');
   await api(builder, 'access', { id, access: 'everyone', players: {} }, /operator/);
   await progress(id, [2, 2, 2, 2]);
   mark(builder, 'place');
