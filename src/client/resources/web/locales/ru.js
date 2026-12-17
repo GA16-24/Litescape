@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'АФК-точка',
   About: 'О программе',
   Accept: 'Принять',
+  'Accept and update copy': 'Принять и обновить копию',
   'Accept {placed} for {block} in this build': 'Принять {placed} вместо {block} в этой постройке',
   'Accepted substitutes': 'Принятые замены',
   Access: 'Доступ',
@@ -366,6 +367,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Сделано в <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Отмечать блоки, на которых могут спавниться мобы',
+  'Material suggestions': 'Предложения по материалам',
   Materials: 'Материалы',
   'Materials, build progress, sharing and shaders for the open view.':
     'Материалы, прогресс постройки, общий доступ и шейдеры открытого вида.',
@@ -563,6 +565,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Нажмите «Выбрать файл». Вставьте это в поле «Имя файла» и нажмите Enter:',
   'Press Esc to show everything': 'Нажмите Esc, чтобы показать всё',
+  Preview: 'Просмотр',
   'Previous change': 'Предыдущее изменение',
   'Previous problem': 'Предыдущая ошибка',
   'Problem {n} of {total}': 'Ошибка {n} из {total}',
@@ -672,6 +675,7 @@ export default {
   'Select the items you farm to add up their rate.': 'Выберите предметы, которые фармите, чтобы сложить их выход.',
   Selection: 'Выделение',
   'Selection has no complete boxes': 'В выделении нет завершённых областей',
+  'Send suggestion': 'Отправить предложение',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     'Отправьте вместо этого файл схемы. Его откроет любой, у кого есть приложение Litescape.',
   Server: 'Сервер',
@@ -759,6 +763,9 @@ export default {
   'Stop test': 'Остановить тест',
   'Stopped sharing': 'Снято с публикации',
   Substituted: 'Заменён',
+  'Suggested by {name}': 'Предложение от {name}',
+  'Suggestion declined': 'Предложение отклонено',
+  'Suggestion sent': 'Предложение отправлено',
   Sunrise: 'Рассвет',
   Sunset: 'Закат',
   Surroundings: 'Окрестности',

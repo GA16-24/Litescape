@@ -83,10 +83,15 @@ final class Servers {
 		e.name = id.name();
 		e.address = id.address();
 		e.seen = System.currentTimeMillis();
-		e.shared = sharedJson;
 		known.put(id.key(), e);
 		Set<String> ids = new HashSet<>();
-		for (var s : JsonParser.parseString(sharedJson).getAsJsonArray()) ids.add(s.getAsJsonObject().get("id").getAsString());
+		JsonArray shares = JsonParser.parseString(sharedJson).getAsJsonArray();
+		for (var s : shares) {
+			s.getAsJsonObject().remove("suggestions"); // only the live manager should see the queue
+			s.getAsJsonObject().remove("suggested");
+			ids.add(s.getAsJsonObject().get("id").getAsString());
+		}
+		e.shared = shares.toString();
 		try {
 			Files.createDirectories(DIR);
 			// Another game on the same account may save at the same time; the lock keeps either from dropping the other's servers.

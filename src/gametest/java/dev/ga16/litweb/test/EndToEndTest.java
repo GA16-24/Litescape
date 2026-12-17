@@ -517,6 +517,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				ReplacedFile.verify(views);
 				ServerLimits.verify(views);
 				SharedSwaps.verify(views);
+				SwapSuggestions.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
 

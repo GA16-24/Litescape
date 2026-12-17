@@ -2,6 +2,7 @@ package dev.ga16.litweb;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import dev.ga16.litweb.Net.Reply;
@@ -113,9 +114,12 @@ public final class LitWeb implements ModInitializer {
 		public List<String> positions = new ArrayList<>();
 		/** Notes the owner pinned to blocks, numbered in this order. */
 		public List<Pin> pins = new ArrayList<>();
+		private Map<String, Suggestion> suggestions = new LinkedHashMap<>(); // one pending suggestion per builder
 		/** Volume.hash of its blocks; null until set. */
 		public @org.jspecify.annotations.Nullable String hash;
 	}
+
+	private record Suggestion(String id, String name, JsonArray swaps) {}
 
 	/** A note on one block, which is given from the schematic's corner, so it moves with the build. */
 	public static final class Pin {
@@ -236,6 +240,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
+				if (s.suggestions == null) s.suggestions = new LinkedHashMap<>();
 				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
 				if (s.name != null) s.name = text(s.name, MAX_NAME); // index.json from before names were limited
 				if (s.author != null) s.author = text(s.author, 64);
@@ -366,18 +371,8 @@ public final class LitWeb implements ModInitializer {
 				send(player, req.req(), "", status(volume(s, player, true), level, s.substitutes, d.length > 0 ? d[0] : 0, swaps, wants(s).orElse(null), detail));
 			}
 			case "upload" -> upload(server, player, req);
-			case "swaps" -> {
-				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
-				Shared s = require(player, a.get("id").getAsString());
-				if (!canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can change these blocks");
-				if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
-				List<Block[]> swaps;
-				try {
-					swaps = Volume.swaps(a.get("swaps").toString());
-				} catch (RuntimeException e) {
-					throw new IOException("Invalid material swaps");
-				}
-				swap(server, player, s, swaps);
+			case "swaps", "suggest", "answerSwaps" -> {
+				swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
 				send(player, req.req(), "", new byte[0]);
 			}
 			case "access" -> {
@@ -592,6 +587,7 @@ public final class LitWeb implements ModInitializer {
 			s.substitutes = new LinkedHashMap<>(keep.substitutes);
 			s.positions = new ArrayList<>(keep.positions);
 		}
+		if (old != null) s.suggestions = old.suggestions;
 		if (old == null && meta.has("substitutes")) { // a new share takes the placement's list; Update copy keeps the share's
 			JsonObject subs = GSON.toJsonTree(s.substitutes).getAsJsonObject();
 			for (var e : meta.getAsJsonObject("substitutes").entrySet()) {
@@ -706,8 +702,70 @@ public final class LitWeb implements ModInitializer {
 		send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 	}
 
+	/** Server thread. The game test sends the same requests on behalf of other players. */
+	public static void swapRequest(MinecraftServer server, ServerPlayer player, String op, JsonObject a) throws IOException {
+		LitWeb w = instance;
+		if (w == null) throw new IOException("That schematic is no longer shared");
+		Shared s = w.require(player, a.get("id").getAsString());
+		if (!op.equals("suggest") && !canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can change these blocks");
+		if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+		switch (op) {
+			case "suggest" -> w.suggest(server, player, s, a);
+			case "answerSwaps" -> w.answerSwaps(server, player, s, a);
+			case "swaps" -> w.swap(server, player, s, swaps(a.get("swaps")));
+			default -> throw new IOException("Unknown swap request");
+		}
+	}
+
+	private static List<Block[]> swaps(com.google.gson.JsonElement pairs) throws IOException {
+		try {
+			List<Block[]> swaps = Volume.swaps(pairs.toString());
+			if (swaps.isEmpty()) throw new IOException("Choose blocks to replace first");
+			return swaps;
+		} catch (RuntimeException e) {
+			throw new IOException("Invalid material swaps");
+		}
+	}
+
+	private void suggest(MinecraftServer server, ServerPlayer player, Shared s, JsonObject a) throws IOException {
+		String sender = player.getStringUUID();
+		if (s.owner.equals(sender)) throw new IOException("You own this shared copy");
+		if (s.suggestions.containsKey(sender)) throw new IOException("You already have a pending suggestion");
+		if (s.suggestions.size() >= 16) throw new IOException("This shared copy has too many pending suggestions");
+		afford(player);
+		swaps(a.get("swaps"));
+		JsonArray pairs = a.getAsJsonArray("swaps").deepCopy();
+		spend(player, 1 << 21); // saving and broadcasting the index costs more than the incoming pairs
+		s.suggestions.put(sender, new Suggestion(UUID.randomUUID().toString(), player.getName().getString(), pairs));
+		try {
+			saveIndexAndBroadcast(server);
+		} catch (IOException | RuntimeException e) {
+			s.suggestions.remove(sender);
+			throw e;
+		}
+	}
+
+	private void answerSwaps(MinecraftServer server, ServerPlayer player, Shared s, JsonObject a) throws IOException {
+		if (!a.has("suggestion") || !a.get("suggestion").isJsonPrimitive()) throw new IOException("Choose a suggestion first");
+		String id = a.get("suggestion").getAsString();
+		if (!a.has("accept") || !a.get("accept").isJsonPrimitive() || !a.getAsJsonPrimitive("accept").isBoolean())
+			throw new IOException("Choose whether to accept this suggestion");
+		var entry = s.suggestions.entrySet().stream().filter(e -> e.getValue().id.equals(id)).findFirst()
+			.orElseThrow(() -> new IOException("This suggestion is no longer pending"));
+		// Remove it in the same index write as the edit. A rejected edit leaves it available for review.
+		var pending = s.suggestions;
+		s.suggestions = new LinkedHashMap<>(pending);
+		s.suggestions.remove(entry.getKey());
+		try {
+			if (a.get("accept").getAsBoolean()) swap(server, player, s, swaps(entry.getValue().swaps));
+			else saveIndexAndBroadcast(server);
+		} catch (IOException | RuntimeException e) {
+			s.suggestions = pending;
+			throw e;
+		}
+	}
+
 	private void swap(MinecraftServer server, ServerPlayer player, Shared s, List<Block[]> swaps) throws IOException {
-		if (swaps.isEmpty()) throw new IOException("Choose blocks to replace first");
 		afford(player);
 		Volume before = volume(s, player, false);
 		if (before.missingBlocks) throw new IOException("This server can't read every block in the shared copy. Restore the missing blocks before replacing materials.");
@@ -1152,7 +1210,11 @@ public final class LitWeb implements ModInitializer {
 			JsonObject o = GSON.toJsonTree(s).getAsJsonObject();
 			boolean manage = canManage(player, s);
 			o.addProperty("manage", manage);
-			if (manage) o.addProperty("swapBlocks", true);
+			if (manage) {
+				o.addProperty("swapBlocks", true);
+				o.add("suggestions", GSON.toJsonTree(s.suggestions.values()));
+			} else o.remove("suggestions");
+			if (!s.owner.equals(player.getStringUUID())) o.addProperty("suggested", s.suggestions.containsKey(player.getStringUUID()));
 			o.remove("answers"); // who turned it down is their own business
 			o.remove("positions"); // each player learns only whether they show themselves
 			o.addProperty("showMe", s.positions.contains(player.getStringUUID()));

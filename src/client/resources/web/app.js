@@ -230,6 +230,7 @@ const S = {
   hereSig: '', // who the Here now panel last listed
   headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
   swaps: new Map(), // view key -> [{ from, to, n }]: blocks replaced in this window only (swap.js), n of them in the view
+  preview: null, // a manager previews one suggestion without changing this window’s swaps
   pendingSwaps: 0,
   swapOld: false, // the server ignored the swaps, so build progress still compares with the original blocks
 };
@@ -908,6 +909,7 @@ async function open(desc, { force = false, replace = false } = {}) {
     return focusBlock();
   }
   if (changedView) {
+    S.preview = null;
     // Picking in the view belongs to the view it started in
     S.farmAfkBlocked = null;
     S.farmRefused = '';
@@ -972,7 +974,7 @@ async function withSwaps(data, swaps) {
 /** Draws a downloaded view, with the swaps made in this window for it. */
 async function show(desc, data, token, changedView) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
-  const swaps = S.swaps.get(keyOf(desc)) || [];
+  const swaps = activeSwaps();
   if (swaps.length) {
     const original = data.palette;
     const changed = await withSwaps(data, swaps);
@@ -1474,7 +1476,7 @@ function walkHtml() {
       ${contentsHtml(i, st)}
       <div class="walk-at num">${S.walk.join(', ')}</div>
       ${
-        st === 3 && placed && subs?.manage && !S.swaps.has(keyOf(S.desc))
+        st === 3 && placed && subs?.manage && !activeSwaps().length
           ? `<button type="button" class="btn" data-substitute="${esc(placed)}" data-for="${esc(e.n)}" ${S.busy.has('subs') ? 'disabled' : ''}>${ICON.check}${t('Accept {placed} for {block} in this build', { placed: esc(nameOf(placed)), block: esc(nameOf(e.n)) })}</button>`
           : ''
       }
@@ -1635,7 +1637,7 @@ async function swapTo(from, to) {
     if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
-  if (keyOf(S.desc) !== key) return;
+  if (S.preview || keyOf(S.desc) !== key) return;
   if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
   S.swaps.set(key, [...list, { from, to }]);
   reswap();
@@ -1647,6 +1649,40 @@ function unswap(k) {
   else S.swaps.delete(key);
   if (!list.length) S.swapOld = false;
   reswap();
+}
+
+const activeSwaps = () => S.preview?.list || S.swaps.get(keyOf(S.desc)) || [];
+
+function suggestion(id) {
+  if (readOnly || !isLive() || S.desc?.type !== 'shared') return;
+  const s = findShared(S.desc.id);
+  return s?.manage && s.suggestions?.find((item) => item.id === id);
+}
+
+async function previewSuggestion(id) {
+  const item = suggestion(id);
+  if (!item || S.preview || S.loadingKey || S.data?.scope !== viewScope(S.desc)) return;
+  const preview = { id, name: item.name, scope: S.data.scope, list: item.swaps.map(([from, to]) => ({ from, to })) };
+  S.preview = preview;
+  if (!(await reswap()) && S.preview === preview) {
+    S.preview = null;
+    renderInspector();
+  }
+}
+
+function suggestionsHtml(s) {
+  if (readOnly || S.preview || !s?.manage || !s.suggestions?.length) return '';
+  const disabled = S.busy.has(s.id) ? 'disabled' : '';
+  return `<section class="panel request"><div class="panel-head"><h3>${t('Material suggestions')}</h3></div>
+    ${s.suggestions
+      .map(({ id, name, swaps }) => {
+        const [[from, to]] = swaps;
+        const pair = t('{from} → {to}', { from: esc(nameOf(from)), to: esc(nameOf(to)) });
+        return `<div class="row"><span class="row-main"><span class="row-title">${esc(name)}</span><span class="row-sub">${pair}${swaps.length > 1 ? ` +${swaps.length - 1}` : ''}</span></span></div>
+        <div class="btn-row"><button type="button" class="btn sm" data-preview-swap="${esc(id)}" ${disabled}>${ICON.eye}${t('Preview')}</button>
+        <button type="button" class="btn sm" data-deny-swap="${esc(id)}" ${disabled}>${t('Deny')}</button></div>`;
+      })
+      .join('')}</section>`;
 }
 
 /** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
@@ -1663,7 +1699,7 @@ function swapsHtml() {
     <p class="updated">${t('These blocks were replaced in Litescape before this page was saved. The schematic itself still has the original blocks.')}</p>
     ${EXPORT.swaps.map(([from, to]) => `<div class="row">${icon(to)}<span class="row-main"><span class="row-title">${title(from, to)}</span></span></div>`).join('')}</section>`
       : '';
-  const list = S.swaps.get(keyOf(S.desc)) || [];
+  const list = activeSwaps();
   if (!list.length) return '';
   const progress =
     S.desc.type === 'selection' || !isLive()
@@ -1682,12 +1718,22 @@ function swapsHtml() {
         : ''
     }`;
   const shared = S.desc.type === 'shared' && findShared(S.desc.id);
-  const update =
-    shared?.swapBlocks && shared.manage && isLive() && !readOnly
-      ? S.data.lost
-        ? `<p class="updated warn-text">${t('{block} would lose the items, text or patterns these blocks hold', { block: esc(nameOf(S.data.lost)) })}</p>`
-        : `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${canUpdateSwaps(shared, list) ? '' : 'disabled'}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
-      : '';
+  const preview = S.preview;
+  let update = '';
+  if (shared && isLive() && !readOnly && (shared.swapBlocks || typeof shared.suggested === 'boolean')) {
+    const disabled = canUpdateSwaps(shared, list) ? '' : 'disabled';
+    if (S.data.lost)
+      update = `<p class="updated warn-text">${t('{block} would lose the items, text or patterns these blocks hold', { block: esc(nameOf(S.data.lost)) })}</p>`;
+    if (preview) {
+      update += `<div class="btn-row"><button type="button" class="btn sm primary" data-accept-swap="${esc(preview.id)}" ${disabled}>${ICON.check}${t('Accept and update copy')}</button>
+        <button type="button" class="btn sm" data-deny-swap="${esc(preview.id)}" ${S.busy.has(shared.id) ? 'disabled' : ''}>${t('Deny')}</button></div>`;
+    } else if (!S.data.lost) {
+      if (shared.swapBlocks && shared.manage)
+        update += `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${disabled}>${ICON.share}${t('Update copy with these blocks')}</button></div>`;
+      if (typeof shared.suggested === 'boolean')
+        update += `<div class="btn-row"><button type="button" class="btn sm" data-suggest-swap ${shared.suggested ? 'disabled' : disabled}>${shared.suggested ? ICON.check + t('Suggestion sent') : ICON.share + t('Send suggestion')}</button></div>`;
+    }
+  }
   const save = placed
     ? button(t('Save as a new schematic'))
     : !name
@@ -1695,12 +1741,12 @@ function swapsHtml() {
       : /\.(schem|nbt)$/i.test(name)
         ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
         : button(t('Save as a new file…'));
-  return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${t('Replaced in this view')}</h3><button type="button" class="link" data-swap-reset>${t('Reset all')}</button></div>
+  return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${preview ? t('Suggested by {name}', { name: esc(preview.name) }) : t('Replaced in this view')}</h3>${preview ? `<button type="button" class="link" data-cancel-swap>${t('Cancel')}</button>` : `<button type="button" class="link" data-swap-reset>${t('Reset all')}</button>`}</div>
     <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
     ${list
       .map(
         (w, k) =>
-          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span><button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(nameOf(w.from)), to: esc(nameOf(w.to)) })}">${ICON.x}</button></div>`,
+          `<div class="row">${icon(w.to)}<span class="row-main"><span class="row-title">${title(w.from, w.to)}</span><span class="row-sub">${t('{n} blocks', { n: fmt.format(w.n || 0) })}</span></span>${preview ? '' : `<button type="button" class="row-action on" data-unswap="${k}" data-tip="${t('Undo')}" aria-label="${t('Undo replacing {from} with {to}', { from: esc(nameOf(w.from)), to: esc(nameOf(w.to)) })}">${ICON.x}</button>`}</div>`,
       )
       .join('')}${progress}${save}${update}</section>`;
 }
@@ -1710,22 +1756,36 @@ function canUpdateSwaps(shared, list) {
   return d?.swapped && !d.lost && d.swapList === list && d.scope === viewScope(S.desc) && !S.busy.has(shared.id);
 }
 
-async function updateSwaps() {
+async function updateSwaps(op, suggestionId, accept) {
+  if (S.desc?.type !== 'shared' || readOnly || !isLive() || !S.connected) return;
   const { id } = S.desc,
     key = keyOf(S.desc),
-    list = S.swaps.get(key),
+    list = activeSwaps(),
     shared = findShared(id);
-  if (!shared?.swapBlocks || !list || !canUpdateSwaps(shared, list)) return;
+  if (!shared || S.busy.has(id)) return;
+  const body = { id, updated: shared.updated };
+  if (op === 'answerSwaps') {
+    if (!suggestion(suggestionId)) return;
+    if (accept && (S.preview?.id !== suggestionId || !canUpdateSwaps(shared, list))) return;
+    Object.assign(body, { suggestion: suggestionId, accept });
+  } else {
+    if (S.preview || !canUpdateSwaps(shared, list)) return;
+    if (op === 'suggest' ? shared.suggested !== false : !shared.swapBlocks) return;
+    body.swaps = list.map(({ from, to }) => [from, to]);
+  }
   S.busy.add(id);
   renderInspector();
   try {
-    const swaps = list.map(({ from, to }) => [from, to]);
-    await api('api/swaps', { method: 'POST', body: JSON.stringify({ id, updated: shared.updated, swaps }) });
-    if (S.swaps.get(key) === list) {
+    await api(`api/${op}`, { method: 'POST', body: JSON.stringify(body) });
+    if (op === 'swaps' && S.swaps.get(key) === list) {
       S.swaps.delete(key);
       if (keyOf(S.desc) === key) S.swapOld = false;
     }
-    toast(t('Shared copy updated'), t('Everyone who can see it gets the new version.'));
+    if (op === 'suggest') toast(t('Suggestion sent'));
+    else if (accept === false) toast(t('Suggestion declined'));
+    else toast(t('Shared copy updated'), t('Everyone who can see it gets the new version.'));
+    S.api = await api('api/state').catch(() => S.api);
+    onState();
   } catch (err) {
     toast(t("Couldn't share"), err.message, { error: true });
   } finally {
@@ -1846,7 +1906,7 @@ async function pollStatus(now) {
   }
   const key = keyOf(d);
   try {
-    const swaps = (S.swaps.get(key) || []).map(({ from, to }) => [from, to]);
+    const swaps = activeSwaps().map(({ from, to }) => [from, to]);
     const r = await api(
       `api/status?type=${d.type}&id=${encodeURIComponent(d.id)}${how === 'counts' ? '&counts=1' : ''}${swaps.length ? `&swaps=${encodeURIComponent(JSON.stringify(swaps))}` : ''}`,
     );
@@ -2127,6 +2187,10 @@ function onState() {
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
   S.viewing = viewServer();
+  if (S.preview && (!S.desc || S.preview.scope !== viewScope(S.desc) || !suggestion(S.preview.id))) {
+    S.preview = null;
+    if (S.data && S.desc && exists(S.desc) && S.data.scope === viewScope(S.desc)) reswap();
+  }
   syncHeads(); // your own head moves with each state, not on the players timer
   if (S.access) {
     const sh = findShared(S.access.id);
@@ -2516,7 +2580,11 @@ const shareRowHtml = (s) =>
     icon: ICON.shared,
     title: s.name,
     sub: `${s.mine ? t('You') : esc(s.ownerName)} · ${dims(s.size)}${dimNote(s)}`,
-    meta: accessBadge(s),
+    meta:
+      accessBadge(s) +
+      (s.suggestions?.length
+        ? `<span class="count" role="img" aria-label="${t('Material suggestions')}" data-tip="${t('Material suggestions')}">${s.suggestions.length}</span>`
+        : ''),
     action: shareAction(s),
     pct: isLive() ? S.pct.get(`shared:${s.id}`) : null,
   });
@@ -2829,6 +2897,7 @@ function renderServerMenu() {
 
 /** Clears the open view so the next state poll opens the first thing on the picked server. */
 function resetView(key) {
+  S.preview = null;
   S.server = key && key !== S.api?.server?.key ? key : null; // picking the connected server means "follow it"
   try {
     if (S.server) localStorage.setItem('litweb.server', S.server);
@@ -3001,7 +3070,7 @@ function renderTop() {
     if (unknown)
       chips += `<span class="chip warn" data-tip="${esc(t("Litescape doesn't know these blocks, so they show as plain cubes."))}">${t('{n} unknown blocks', { n: unknown })}</span>`;
     if (S.connected === false) chips += `<span class="chip warn">${t('Offline')} · ${t('Retrying…')}</span>`;
-    if (S.swaps.has(keyOf(d)))
+    if (activeSwaps().length)
       chips += `<span class="chip accent" data-tip="${t('Blocks are replaced in this window only. See Replaced in this view.')}">${ICON.swap}${t('Modified')}</span>`;
   }
   if (data && SH.settings.enabled && SH.settings.pack) {
@@ -3073,7 +3142,7 @@ function renderInspector() {
   const matShortcut = hasMaterials(data)
     ? `<button type="button" class="btn sm" id="jump-mats">${t('Materials')}${ICON.down}</button>`
     : '';
-  h += swapsHtml();
+  h += suggestionsHtml(asked) + swapsHtml();
   if (S.counts) {
     const c = S.counts;
     const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0) + (c[8] || 0);
@@ -3256,7 +3325,7 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME || S.preview ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
       })
       .join(
         '',
@@ -5324,7 +5393,15 @@ $('inspector').addEventListener('click', (e) => {
   const unsw = t.closest('[data-unswap]');
   if (unsw) return unswap(+unsw.dataset.unswap);
   if (t.closest('[data-swap-save]')) return saveSwapped();
-  if (t.closest('[data-update-swaps]')) return updateSwaps();
+  if (t.closest('[data-update-swaps]')) return updateSwaps('swaps');
+  if (t.closest('[data-suggest-swap]')) return updateSwaps('suggest');
+  const review = t.closest('[data-preview-swap], [data-accept-swap], [data-deny-swap]')?.dataset;
+  if (review?.previewSwap) return previewSuggestion(review.previewSwap);
+  if (review) return updateSwaps('answerSwaps', review.acceptSwap || review.denySwap, !!review.acceptSwap);
+  if (t.closest('[data-cancel-swap]')) {
+    S.preview = null;
+    return reswap();
+  }
   const ss = t.closest('[data-share-swaps]');
   if (ss)
     return sharePlacement(
@@ -6243,7 +6320,7 @@ function openExport() {
   const pins = pinSource(lists.pinsForTransfer);
   Object.assign(EXP, {
     desc: S.desc,
-    swaps: (S.swaps.get(keyOf(S.desc)) || []).map(({ from, to }) => ({ from, to })),
+    swaps: activeSwaps().map(({ from, to }) => ({ from, to })),
     raw: null,
     coords: false,
     withNotes: false,

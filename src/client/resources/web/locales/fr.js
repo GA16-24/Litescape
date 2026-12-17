@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'Point AFK',
   About: 'À propos',
   Accept: 'Accepter',
+  'Accept and update copy': 'Accepter et mettre à jour la copie',
   'Accept {placed} for {block} in this build': 'Accepter {placed} à la place de {block} dans cette construction',
   'Accepted substitutes': 'Remplacements acceptés',
   Access: 'Accès',
@@ -356,6 +357,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marquer les blocs où des monstres peuvent apparaître',
+  'Material suggestions': 'Suggestions de matériaux',
   Materials: 'Matériaux',
   'Materials, build progress, sharing and shaders for the open view.':
     'Matériaux, progression de la construction, partage et shaders de la vue ouverte.',
@@ -554,6 +556,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Cliquez sur Choisir un fichier. Collez ceci dans le champ Nom du fichier et appuyez sur Entrée :',
   'Press Esc to show everything': 'Appuyez sur Échap pour tout afficher',
+  Preview: 'Aperçu',
   'Previous change': 'Modification précédente',
   'Previous problem': 'Problème précédent',
   'Problem {n} of {total}': 'Problème {n} sur {total}',
@@ -660,6 +663,7 @@ export default {
     'Sélectionne les objets que tu farmes pour additionner leur débit.',
   Selection: 'Sélection',
   'Selection has no complete boxes': 'La sélection n’a aucune boîte complète',
+  'Send suggestion': 'Envoyer la suggestion',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     "Envoyez plutôt le fichier de la schématique. Toute personne qui a l'application Litescape peut l'ouvrir.",
   Server: 'Serveur',
@@ -748,6 +752,9 @@ export default {
   'Stop test': 'Arrêter le test',
   'Stopped sharing': 'Partage arrêté',
   Substituted: 'Remplacé',
+  'Suggested by {name}': 'Suggestion de {name}',
+  'Suggestion declined': 'Suggestion refusée',
+  'Suggestion sent': 'Suggestion envoyée',
   Sunrise: 'Lever du soleil',
   Sunset: 'Coucher du soleil',
   Surroundings: 'Alentours',

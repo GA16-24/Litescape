@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'Ponto AFK',
   About: 'Sobre',
   Accept: 'Aceitar',
+  'Accept and update copy': 'Aceitar e atualizar cópia',
   'Accept {placed} for {block} in this build': 'Aceitar {placed} no lugar de {block} nesta construção',
   'Accepted substitutes': 'Substitutos aceitos',
   Access: 'Acesso',
@@ -355,6 +356,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Feito com <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marcar blocos onde criaturas podem surgir',
+  'Material suggestions': 'Sugestões de materiais',
   Materials: 'Materiais',
   'Materials, build progress, sharing and shaders for the open view.':
     'Materiais, progresso da construção, compartilhamento e shaders da visualização aberta.',
@@ -552,6 +554,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Clique em Escolher arquivo. Cole isto na caixa Nome e pressione Enter:',
   'Press Esc to show everything': 'Pressione Esc para mostrar tudo',
+  Preview: 'Prévia',
   'Previous change': 'Alteração anterior',
   'Previous problem': 'Problema anterior',
   'Problem {n} of {total}': 'Problema {n} de {total}',
@@ -656,6 +659,7 @@ export default {
   'Select the items you farm to add up their rate.': 'Selecione os itens que você farma para somar a taxa deles.',
   Selection: 'Seleção',
   'Selection has no complete boxes': 'A seleção não tem caixas completas',
+  'Send suggestion': 'Enviar sugestão',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     'Envie o arquivo do esquemático em vez disso. Qualquer pessoa com o aplicativo Litescape pode abri-lo.',
   Server: 'Servidor',
@@ -744,6 +748,9 @@ export default {
   'Stop test': 'Parar teste',
   'Stopped sharing': 'Compartilhamento encerrado',
   Substituted: 'Substituído',
+  'Suggested by {name}': 'Sugestão de {name}',
+  'Suggestion declined': 'Sugestão recusada',
+  'Suggestion sent': 'Sugestão enviada',
   Sunrise: 'Nascer do sol',
   Sunset: 'Pôr do sol',
   Surroundings: 'Arredores',

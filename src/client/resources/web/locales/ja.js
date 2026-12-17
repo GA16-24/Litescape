@@ -19,6 +19,7 @@ export default {
   'AFK spot': '待機場所',
   About: 'このアプリについて',
   Accept: '承認',
+  'Accept and update copy': '承認してコピーを更新',
   'Accept {placed} for {block} in this build': 'この建築で {block} の代わりに {placed} を認める',
   'Accepted substitutes': '認めた代替ブロック',
   Access: 'アクセス',
@@ -351,6 +352,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
   'Mark blocks mobs can spawn on': 'モブがスポーンできるブロックを表示',
+  'Material suggestions': '素材の提案',
   Materials: '資材',
   'Materials, build progress, sharing and shaders for the open view.':
     '開いているビューの資材、建築の進捗、共有、シェーダー。',
@@ -547,6 +549,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     '「ファイルを選ぶ」を押し、これを「ファイル名」欄に貼り付けてEnterを押します:',
   'Press Esc to show everything': 'Esc ですべて表示',
+  Preview: 'プレビュー',
   'Previous change': '前の変更',
   'Previous problem': '前の問題',
   'Problem {n} of {total}': '問題 {n} / {total}',
@@ -651,6 +654,7 @@ export default {
   'Select the items you farm to add up their rate.': '集めたいアイテムを選ぶと、その合計の効率が表示されます。',
   Selection: '選択範囲',
   'Selection has no complete boxes': '選択範囲に完成したボックスがありません',
+  'Send suggestion': '提案を送る',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     '代わりに設計図ファイルを送ってください。Litescape アプリがあれば誰でも開けます。',
   Server: 'サーバー',
@@ -739,6 +743,9 @@ export default {
   'Stop test': 'テストを停止',
   'Stopped sharing': '共有を停止しました',
   Substituted: '代替',
+  'Suggested by {name}': '{name} からの提案',
+  'Suggestion declined': '提案を拒否しました',
+  'Suggestion sent': '提案を送信しました',
   Sunrise: '日の出',
   Sunset: '日の入り',
   Surroundings: '周辺',

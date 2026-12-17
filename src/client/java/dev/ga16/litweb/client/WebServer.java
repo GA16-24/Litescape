@@ -146,8 +146,10 @@ final class WebServer {
 				switch (path) {
 					case "/api/state" -> {
 						JsonObject o = onClient(WebServer::state);
-						if (phone) o.addProperty("phone", true); // the page hides what a paired device can't do
-						else o.addProperty("viewAccount", Servers.VIEW_ACCOUNT);
+						if (phone) {
+							o.addProperty("phone", true);
+							if (o.has("shared")) for (var share : o.getAsJsonArray("shared")) share.getAsJsonObject().remove("suggestions");
+						} else o.addProperty("viewAccount", Servers.VIEW_ACCOUNT);
 						json(ex, 200, o);
 					}
 					case "/api/phone" -> {
@@ -235,11 +237,11 @@ final class WebServer {
 						await(Bridge.request("access", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
-					case "/api/swaps" -> {
+					case "/api/swaps", "/api/suggest", "/api/answerSwaps" -> {
 						if (!post) throw new HttpError(405, "Use POST");
 						byte[] body = ex.getRequestBody().readNBytes(Net.UP_PART + 1);
 						if (body.length > Net.UP_PART) throw new HttpError(413, "Too many swaps");
-						await(Bridge.request("swaps", new String(body, StandardCharsets.UTF_8), new byte[0]));
+						await(Bridge.request(path.substring("/api/".length()), new String(body, StandardCharsets.UTF_8), new byte[0]));
 						json(ex, 200, new JsonObject());
 					}
 					case "/api/notes", "/api/pins" -> {

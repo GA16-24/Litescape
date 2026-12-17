@@ -1,0 +1,69 @@
+package dev.ga16.litweb.test;
+
+import static dev.ga16.litweb.test.EndToEndTest.call;
+import static dev.ga16.litweb.test.EndToEndTest.check;
+import static dev.ga16.litweb.test.EndToEndTest.json;
+import static dev.ga16.litweb.test.EndToEndTest.send;
+
+import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
+import dev.ga16.litweb.LitWeb;
+import java.io.IOException;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+
+final class SwapSuggestions {
+	static void verify(EndToEndTest.Views v) {
+		var ctx = v.ctx();
+		JsonObject before = shared(v);
+		String id = v.sharedId();
+		String request = "{\"id\":\"" + id + "\",\"updated\":" + before.get("updated") + ",\"swaps\":" + ReplacedFile.SWAPS + "}";
+		for (String op : new String[] {"suggest", "answerSwaps"})
+			check(send(ctx, "GET", "/api/" + op, null).statusCode() == 405, "only POST for " + op);
+		check(send(ctx, "POST", "/api/suggest", request).body().contains("You own"), "owners update directly");
+		check(as(v, "Alice", "suggest", request).contains("no longer shared"), "private copies refuse suggestions");
+		call(ctx, "POST", "/api/access", "{\"id\":\"" + id + "\",\"access\":\"everyone\",\"players\":{}}");
+		check(as(v, "Alice", "suggest", request.replace("minecraft:barrel", "minecraft:air")).contains("Invalid"), "air refused");
+		check(as(v, "Alice", "suggest", request).equals("ok"), "a builder suggests swaps");
+		check(as(v, "Alice", "suggest", request).contains("pending"), "only one pending request per player");
+		String unsafe = request.replace(ReplacedFile.SWAPS, "[[\"minecraft:chest\",\"minecraft:stone\"]]");
+		check(as(v, "Bob", "suggest", unsafe).equals("ok"), "second builder suggests a destructive swap");
+		JsonObject pending = shared(v);
+		var list = pending.getAsJsonArray("suggestions");
+		check(list.size() == 2 && pending.get("hash").equals(before.get("hash")), "submitting leaves the plan alone");
+		var alice = list.get(0).getAsJsonObject();
+		check(alice.get("name").getAsString().equals("Alice") && alice.get("swaps").toString().equals(ReplacedFile.SWAPS), "sender and ordered pairs");
+		String accept = unsafe.replace("}", ",\"suggestion\":" + alice.get("id") + ",\"accept\":true}");
+		String other = accept.replace(alice.get("id").toString(), list.get(1).getAsJsonObject().get("id").toString());
+		check(as(v, "Bob", "answerSwaps", accept).contains("operator"), "builders cannot decide");
+		check(send(ctx, "POST", "/api/answerSwaps", other).body().contains("would lose items") && shared(v).equals(pending), "failed edits stay pending");
+		call(ctx, "POST", "/api/answerSwaps", other.replace("true", "false"));
+		check(shared(v).getAsJsonArray("suggestions").size() == 1, "decline only Bob");
+		check(send(ctx, "POST", "/api/answerSwaps", other).body().contains("no longer pending"), "no double decision");
+		String restore = "/api/share?id=" + v.placementId() + "&margin=" + before.get("margin");
+		call(ctx, "POST", restore);
+		check(send(ctx, "POST", "/api/answerSwaps", accept).body().contains("shared copy changed"), "check the new revision first");
+		call(ctx, "POST", "/api/answerSwaps", accept.replace(before.get("updated").toString(), shared(v).get("updated").toString()));
+		JsonObject after = shared(v);
+		check(after.getAsJsonArray("suggestions").isEmpty() && !after.get("hash").equals(before.get("hash")), "accept uses stored pairs only");
+		call(ctx, "POST", restore);
+		call(ctx, "POST", "/api/access", "{\"id\":\"" + id + "\",\"access\":\"private\",\"players\":{}}");
+		check(shared(v).get("hash").equals(before.get("hash")), "original plan restored");
+	}
+
+	private static JsonObject shared(EndToEndTest.Views v) {
+		return json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
+	}
+
+	private static String as(EndToEndTest.Views v, String name, String op, String request) {
+		return v.server().computeOnServer(server -> {
+			var p = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
+			try {
+				LitWeb.swapRequest(server, p, op, json(request));
+				return "ok";
+			} catch (IOException e) {
+				return e.getMessage();
+			}
+		});
+	}
+}

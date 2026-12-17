@@ -18,6 +18,7 @@ export default {
   'AFK spot': 'AFK-Platz',
   About: 'Über',
   Accept: 'Annehmen',
+  'Accept and update copy': 'Annehmen und Kopie aktualisieren',
   'Accept {placed} for {block} in this build': '{placed} statt {block} in diesem Bau akzeptieren',
   'Accepted substitutes': 'Akzeptierter Ersatz',
   Access: 'Zugriff',
@@ -354,6 +355,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Erstellt mit <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Blöcke markieren, auf denen Mobs spawnen können',
+  'Material suggestions': 'Materialvorschläge',
   Materials: 'Materialien',
   'Materials, build progress, sharing and shaders for the open view.':
     'Materialien, Baufortschritt, Teilen und Shader der geöffneten Ansicht.',
@@ -552,6 +554,7 @@ export default {
   'Press Choose file. Paste this in the File name box and press Enter:':
     'Klicke auf „Datei wählen“. Füge das hier ins Feld „Dateiname“ ein und drücke die Eingabetaste:',
   'Press Esc to show everything': 'Drücke Esc, um alles anzuzeigen',
+  Preview: 'Vorschau',
   'Previous change': 'Vorherige Änderung',
   'Previous problem': 'Vorheriges Problem',
   'Problem {n} of {total}': 'Problem {n} von {total}',
@@ -657,6 +660,7 @@ export default {
     'Wähle die Items aus, die du farmst, um ihre Rate zusammenzuzählen.',
   Selection: 'Auswahl',
   'Selection has no complete boxes': 'Die Auswahl hat keine vollständigen Boxen',
+  'Send suggestion': 'Vorschlag senden',
   'Send the schematic file instead. Anyone with the Litescape app can open it.':
     'Schick stattdessen die Schematic-Datei. Jeder mit der Litescape-App kann sie öffnen.',
   Server: 'Server',
@@ -745,6 +749,9 @@ export default {
   'Stop test': 'Test stoppen',
   'Stopped sharing': 'Nicht mehr geteilt',
   Substituted: 'Ersetzt',
+  'Suggested by {name}': 'Vorschlag von {name}',
+  'Suggestion declined': 'Vorschlag abgelehnt',
+  'Suggestion sent': 'Vorschlag gesendet',
   Sunrise: 'Sonnenaufgang',
   Sunset: 'Sonnenuntergang',
   Surroundings: 'Umgebung',
