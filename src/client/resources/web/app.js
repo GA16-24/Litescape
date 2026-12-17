@@ -54,6 +54,7 @@ if (EXPORT) useNames(EXPORT.names[lang]);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
 const NO_GAME = !!(EXPORT || FILES);
+const FARM_TEST = document.documentElement.hasAttribute('data-farm');
 if (FILES) {
   document.documentElement.classList.add('exported');
   document.getElementById('act-export').removeAttribute('data-no-export');
@@ -3150,7 +3151,7 @@ function renderInspector() {
   if (shared) h += partsHtml(shared);
   if (shared) h += surroundingsHtml(shared);
   h += spawnHtml(shared);
-  if (d.type === 'file' && !NO_GAME) h += farmHtml(d, data); // farm tests run on the Litescape app's test server
+  if (FARM_TEST && d.type === 'file') h += farmHtml(d, data);
   if (shared?.manage && isLive()) h += accessHtml(shared);
   h += hereHtml(shared);
   if (shared) h += contributorsHtml(shared, a.player);
@@ -4388,6 +4389,7 @@ function clearFarmMarks() {
 const EDGES = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04)).attributes.position.array;
 
 function renderFarmMarks() {
+  if (!FARM_TEST) return;
   clearFarmMarks();
   needsRender = true;
   const d = S.data;
@@ -8072,7 +8074,9 @@ restorePanels();
 if (canPopOut) $('pal-new-window').hidden = false;
 // Another window or tab changed a setting they all share. The view, server and panels stay this window's own.
 addEventListener('storage', (e) => {
-  if (e.key === 'litweb.lang') applyLanguage();
+  // A reload from the other window would discard the farm setup. The next Farm Test opens in the new language.
+  if (e.key === 'litweb.lang' && !S.farmFor) applyLanguage();
+  if (S.api?.app && S.data && (e.key === 'litweb.pins' || e.key === 'litweb.gathered')) renderInspector();
   if (e.key === 'litweb.theme') {
     if (e.newValue) document.documentElement.dataset.theme = e.newValue;
     else delete document.documentElement.dataset.theme;
@@ -8143,5 +8147,5 @@ if (FILES)
   });
 pollState();
 if (!NO_GAME) pollPlayers();
-pollFarm();
+if (FARM_TEST) pollFarm();
 loadShaderIndex();

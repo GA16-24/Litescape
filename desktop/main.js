@@ -135,7 +135,7 @@ function show() {
 }
 // Schematic files the OS hands the app: double-clicked, picked with Open With, or dropped on its Dock icon or program
 // file. macOS sends open-file, even before the app is ready; Windows and Linux put them in the arguments of a launch,
-// and a second launch passes its arguments here. They wait in `pending` until the Farm Test window can open them.
+// and a second launch passes its arguments here. They wait in `pending` until the file viewer can open them.
 // A run from source (`electron .`) has the app's own path after the program's, so that one isn't a file to open.
 const launchFiles = (argv, cwd) => argFiles(process.defaultApp ? argv.slice(1) : argv, cwd);
 let pending = launchFiles(process.argv, process.cwd());
@@ -323,6 +323,7 @@ const server = new LocalServer(
 );
 
 let openFarm = () => {};
+let openSchematic = () => {};
 function setupServer(mod, mods) {
   const startServer = async () => {
     if (!mod) throw new Error(t('This build has no mod jar'));
@@ -341,20 +342,29 @@ function setupServer(mod, mods) {
       );
     await server.start(SERVER_DIR(), mod, java.bin);
   };
-  // Scanning reads every mod jar, so the farm window's file list rescans the instances at most every 30 seconds.
-  let dirs = { at: 0, list: [] };
+  // Scanning reads every mod jar, so the schematic file list rescans the instances at most every 30 seconds.
+  const dirs = { at: 0, list: [] };
   const instanceDirs = () => {
-    if (Date.now() - dirs.at > 30000)
-      dirs = { at: Date.now(), list: scan(defaultRoots(), folders(), mods).map((i) => i.dir) };
+    if (Date.now() - dirs.at > 30000) {
+      dirs.at = Date.now();
+      try {
+        dirs.list = scan(defaultRoots(), folders(), mods).map((i) => i.dir);
+      } catch (e) {
+        // The installer reports discovery errors. Files opened directly need no instance.
+        console.warn("Couldn't list instance schematics:", e.message);
+        dirs.list = [];
+      }
+    }
     return dirs.list;
   };
   const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
   openFarm = () => farm.openFarm();
+  openSchematic = () => farm.pickSchematic();
   openFiles = farm.openFiles;
   if (pending.length) openFiles(pending);
   pending = [];
   handle('open-farm', openFarm);
-  handle('open-schematic', () => farm.pickSchematic(true));
+  handle('open-schematic', openSchematic);
   handle('open-server', openServer);
   handle('server', () => ({
     state: server.state,
@@ -513,6 +523,7 @@ function setupMenu() {
   const mac = process.platform === 'darwin';
   const settings = { label: t('Settings…'), accelerator: 'CmdOrCtrl+,', click: openSettings };
   const testServer = { label: t('Test Server…'), accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
+  const schematic = { label: `${t('Open a schematic')}…`, accelerator: 'CmdOrCtrl+O', click: () => openSchematic() };
   const farmTest = { label: t('Farm Test…'), accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
   const updates = { label: t('Check for Updates…'), click: () => checkForUpdates() };
   const newWindow = {
@@ -550,6 +561,7 @@ function setupMenu() {
         label: t('File'),
         submenu: [
           newWindow,
+          schematic,
           SEP,
           settings,
           farmTest,
@@ -558,7 +570,7 @@ function setupMenu() {
           process.platform === 'win32' ? role('quit', 'Exit') : role('quit', 'Quit'),
         ],
       };
-  const file = mac && { label: t('File'), submenu: [newWindow, SEP, role('close', 'Close Window')] };
+  const file = mac && { label: t('File'), submenu: [newWindow, schematic, SEP, role('close', 'Close Window')] };
   const edit = {
     ...role('editMenu', 'Edit'),
     submenu: [

@@ -158,12 +158,52 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
   await open(home);
   assert.equal(BrowserWindow.getAllWindows().length, count);
   assert.equal(fs.existsSync(recent), false);
+  // A malformed CurseForge profile breaks instance discovery, but the selected file is independent of it.
+  const folders = path.join(stub.userData, 'folders.json');
+  fs.writeFileSync(path.join(stub.userData, 'minecraftinstance.json'), '{"baseModLoader":{"name":42}}');
+  fs.writeFileSync(folders, JSON.stringify([stub.userData]));
   canceled = false;
   await open(home);
+  fs.rmSync(folders);
   const viewer = BrowserWindow.getAllWindows().at(-1);
   assert.match(viewer.webContents.getURL(), /^litescape-app:\/\/viewer\/index\.html#\/file\/.+/);
   assert.deepEqual(JSON.parse(fs.readFileSync(recent, 'utf8')), [file]);
+  assert.equal(viewer.getTitle(), 'Litescape');
+
+  await stub.handlers['open-farm'](home);
+  const farm = BrowserWindow.getAllWindows().at(-1);
+  assert.equal(farm.getTitle(), 'Farm Test');
+  assert.equal(farm.webContents.getURL(), 'litescape-app://viewer/farm.html');
+  farm.focus();
+  canceled = true;
+  await open(home);
+  assert.equal(stub.focused, farm);
+  canceled = false;
+  const hash = viewer.webContents.getURL().split('#')[1];
+  const scripts = [];
+  viewer.webContents.executeJavaScript = async (script) => scripts.push(script);
+  await open(home);
+  assert.equal(stub.focused, viewer);
+  assert.deepEqual(scripts, [`location.hash = "#${hash}"`]);
+  item('Farm Test…').click();
+  assert.equal(stub.focused, farm);
+  const command = item('Open a schematic…');
+  assert.equal(command.accelerator, 'CmdOrCtrl+O');
+  await command.click();
+  assert.equal(stub.focused, viewer);
+  const farmScripts = [];
+  farm.webContents.executeJavaScript = async (script) => farmScripts.push(script);
+  stub.listeners['open-files'](fromPage(farm), [file]);
+  await until(() => stub.focused === farm);
+  assert.deepEqual(farmScripts, [`location.hash = "#${hash}"`]);
+  for (const target of [viewer, main]) {
+    farm.focus();
+    stub.listeners['open-files'](fromPage(target), [file]);
+    await until(() => stub.focused === viewer);
+  }
+  assert.equal(BrowserWindow.getAllWindows().length, count + 2);
   viewer.close();
+  farm.close();
 });
 
 test('Test Server… brings back its minimized window', () => {

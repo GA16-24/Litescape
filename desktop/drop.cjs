@@ -1,4 +1,4 @@
-// Every page in the app: files dropped on the window open in the Farm Test window (openFiles in farmwindow.js) instead
+// Every page in the app: files dropped on the window open in the file viewer (openFiles in farmwindow.js) instead
 // of the window navigating to them. Only trusted drops of files on disk count, so a page's script can't fake one.
 const { ipcRenderer, webUtils } = require('electron');
 

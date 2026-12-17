@@ -39,7 +39,7 @@ function row(i) {
         : i.installed !== i.mod.version
           ? t('Install {version}', { version: i.mod.version })
           : t('Add missing mods');
-      actions.push(el('button', { className: 'primary', type: 'button', onclick: () => act('install', i.dir) }, label));
+      actions.push(el('button', { type: 'button', onclick: () => act('install', i.dir) }, label));
     }
   }
   if (i.installed) actions.push(el('button', { type: 'button', onclick: () => act('uninstall', i.dir) }, t('Remove')));
@@ -51,7 +51,7 @@ function render({ mod, instances }) {
   summary.textContent = !mod
     ? t('This build of the app has no mod to install.')
     : instances.length === 0
-      ? t("No Minecraft instances found. Create one, or if you use another launcher, add the instance's folder.")
+      ? t('No Minecraft instances found.')
       : t('Litescape {version} works with {ready} of the {n} instances found.', {
           version: mod.version,
           ready,
@@ -65,7 +65,7 @@ async function act(action, arg) {
   if (busy) return; // the window got the focus back during an install
   busy = true;
   if (action !== 'instances') error.textContent = '';
-  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  for (const b of document.querySelectorAll('#installer button')) b.disabled = true;
   const before = summary.textContent;
   if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
   try {
@@ -80,7 +80,7 @@ async function act(action, arg) {
     error.scrollIntoView({ block: 'nearest' }); // it's below the list
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll('button')) b.disabled = false;
+    for (const b of document.querySelectorAll('#installer button')) b.disabled = false;
   }
 }
 
