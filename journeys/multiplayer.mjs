@@ -9,7 +9,11 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const setup = JSON.parse(readFileSync('versions/26.3/build/multiplayer.json'));
-const [owner, builder] = setup.players;
+// The dedicated server derives these UUIDs from OfflinePlayer:<name>.
+const owner = { name: 'RiverOwner', uuid: 'adb9ec66-577b-31b7-a6af-8354f376f9b6' };
+const builder = { name: 'RiverBuilder', uuid: '70648097-5c9b-3f76-98d2-6cec5c348cd7' };
+const players = [owner, builder];
+const origins = Array.from({ length: 10 }, (_, i) => `http://127.0.0.1:${8723 + i}`);
 const root = mkdtempSync(join(tmpdir(), 'litescape-pair-'));
 const server = { name: 'server' };
 const children = new Set();
@@ -94,7 +98,7 @@ async function boot(port) {
   await until('server startup', () => server.log.includes('Done ('));
   command('setworldspawn 0 -60 0');
   command('forceload add 0 0');
-  for (const who of setup.players) {
+  for (const who of players) {
     const cwd = join(root, who.name);
     mkdirSync(cwd, { recursive: true });
     rmSync(join(cwd, 'stop'), { force: true });
@@ -124,9 +128,8 @@ async function boot(port) {
       '--quickPlayMultiplayer',
       address,
     ]);
-    who.origin = await until(
-      `${who.name} viewer`,
-      () => who.log.match(/Litescape at (http:\/\/127\.0\.0\.1:\d+)/)?.[1],
+    who.origin = await until(`${who.name} viewer`, () =>
+      origins.find((origin) => who.log.includes(`Litescape at ${origin}/`)),
     );
     await until(`${who.name} join`, () => server.log.includes(`${who.name} joined`));
   }
@@ -151,11 +154,11 @@ async function boot(port) {
 }
 
 async function stop() {
-  for (const who of setup.players) mark(who, 'stop');
-  for (const who of setup.players) assert.equal(await who.done, 0);
+  for (const who of players) mark(who, 'stop');
+  for (const who of players) assert.equal(await who.done, 0);
   command('stop');
   assert.equal(await server.done, 0);
-  for (const who of [server, ...setup.players]) who.child = null;
+  for (const who of [server, ...players]) who.child = null;
 }
 
 async function denied(id) {
@@ -165,7 +168,7 @@ async function denied(id) {
 }
 
 async function progress(id, expected) {
-  for (const who of setup.players) {
+  for (const who of players) {
     await until(`${who.name} progress ${expected}`, async () => {
       const result = await api(who, `status?type=shared&id=${id}`);
       return (
@@ -192,7 +195,7 @@ try {
   const world = join(root, 'server');
   mkdirSync(world);
   writeFileSync(join(world, 'eula.txt'), 'eula=true\n');
-  writeFileSync(join(world, 'whitelist.json'), JSON.stringify(setup.players));
+  writeFileSync(join(world, 'whitelist.json'), JSON.stringify(players));
   writeFileSync(
     join(world, 'server.properties'),
     `server-ip=127.0.0.1
@@ -235,7 +238,7 @@ level-seed=816742
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
   await stop();
   await boot(port);
-  for (const who of setup.players) {
+  for (const who of players) {
     const share = await shared(who);
     assert.equal(share.access, 'players');
     assert.equal(share.owner, owner.uuid);
@@ -254,7 +257,7 @@ level-seed=816742
   await stop();
   process.stdout.write('Private access, invitation, progress, restart and revocation passed\n');
 } catch (error) {
-  for (const who of [server, ...setup.players]) console.error(who.name, who.log?.slice(-2000));
+  for (const who of [server, ...players]) console.error(who.name, who.log?.slice(-2000));
   throw error;
 } finally {
   clearTimeout(timeout);

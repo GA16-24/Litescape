@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   sharing:
+    name: Two players on Minecraft 26.3
     if: github.repository == 'GA16-24/Litescape'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

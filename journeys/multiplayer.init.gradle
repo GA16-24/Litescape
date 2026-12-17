@@ -23,12 +23,8 @@ allprojects { p ->
 			doLast {
 				def mc = loom.minecraftProvider
 				def loader = client.classpath - configurations.minecraftTestClientRuntimeLibraries - files(mc.minecraftClientJar)
-				def players = ['RiverOwner', 'RiverBuilder'].collect { name ->
-					[name: name, uuid: UUID.nameUUIDFromBytes("OfflinePlayer:$name".getBytes('UTF-8')).toString()]
-				}
 				def mod = tasks.gametestJar.archiveFile.get().asFile
 				def setup = [
-					players: players,
 					java: client.javaLauncher.get().executablePath.asFile.absolutePath,
 					client: client.classpath.asPath,
 					server: files(loader, configurations.loaderLibraries, configurations.minecraftServerRuntimeLibraries, mc.minecraftExtractedServerJar).asPath,
