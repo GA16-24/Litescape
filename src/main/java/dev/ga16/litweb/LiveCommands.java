@@ -36,8 +36,9 @@ final class LiveCommands {
 		});
 	}
 
-	private static boolean console(CommandSourceStack source) {
-		return ((CommandSourceAccessor) source).litweb$source() == source.getServer() && source.getEntity() == null;
+	static boolean console(CommandSourceStack source) {
+		return !source.isSilent() && source.getEntity() == null
+			&& ((CommandSourceAccessor) source).litweb$source() == source.getServer();
 	}
 
 	static boolean direct(CommandSourceStack source, ServerPlayer player) {

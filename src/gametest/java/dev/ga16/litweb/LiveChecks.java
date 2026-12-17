@@ -14,6 +14,8 @@ public final class LiveChecks {
 		if (!LiveCommands.direct(direct, player) || LiveCommands.direct(direct.withSuppressedOutput(), player)
 			|| LiveCommands.direct(server.createCommandSourceStack().withEntity(player), player))
 			throw new AssertionError("Only a direct owner command may publish");
+		if (LiveCommands.console(server.createCommandSourceStack().withSuppressedOutput()) || LiveCommands.console(direct))
+			throw new AssertionError("A silent function or player cannot act as the operator console");
 		CompoundTag chunk = new CompoundTag();
 		chunk.putString("Status", "minecraft:full");
 		chunk.putInt("xPos", -3);
@@ -38,6 +40,16 @@ public final class LiveChecks {
 		chunk.putString("Status", "minecraft:features");
 		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Incomplete chunk counted as known");
 		chunk.putString("Status", "minecraft:full");
+		sections.add(section.copy());
+		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Ambiguous duplicate section");
+		sections.remove(1);
+		var stone = palette.get(0);
+		var log = (CompoundTag) BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.OAK_LOG.defaultBlockState()).getOrThrow();
+		palette.set(0, log);
+		if (LiveObservation.section(chunk, -3, -4, 9) == null) throw new AssertionError("Valid properties rejected");
+		((CompoundTag) log.get("Properties")).putString("axis", "invalid");
+		if (LiveObservation.section(chunk, -3, -4, 9) != null) throw new AssertionError("Invalid property counted as known");
+		palette.set(0, stone);
 		palette.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, Blocks.DIRT.defaultBlockState()).getOrThrow());
 		long[] packed = new long[256];
 		packed[0] = 15;

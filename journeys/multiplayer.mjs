@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +24,8 @@ let live;
 async function playerCommand(who, line, reply) {
   who.log = '';
   const file = join(root, who.name, 'command');
-  writeFileSync(file, `litescape live ${line}`);
+  writeFileSync(`${file}.tmp`, `litescape live ${line}`, { flag: 'wx' });
+  renameSync(`${file}.tmp`, file);
   await until(line, () => !existsSync(file) && who.log.includes(reply));
 }
 
@@ -390,14 +391,21 @@ level-seed=816742
   assert.equal((await liveEvent('DELETE')).path, publication.path);
   await until('changed grant rejected', () => server.log.includes('Public link removed'));
   await haltServer();
-  writeFileSync(resume, saved, { flag: 'wx' });
-  writeFileSync(pending, 'invalid', { flag: 'wx' });
-  await startServer();
-  assert.equal((await liveEvent('DELETE')).path, publication.path);
-  await until('damaged record recovered for deletion only', () => server.log.includes('Public link removed'));
-  await haltServer();
-  assert(!existsSync(resume) && !existsSync(pending));
-  assert.equal(live.events.length, 0);
+  const active = JSON.parse(link);
+  const missing = JSON.stringify({ origin: active.origin, id: active.id });
+  const malformed = JSON.stringify({ ...active, removalOnly: 'false' });
+  const deleting = JSON.stringify({ ...active, removalOnly: true });
+  for (const record of ['invalid', missing, malformed, deleting]) {
+    writeFileSync(resume, saved, { flag: 'wx' });
+    writeFileSync(pending, record, { flag: 'wx' });
+    await startServer();
+    assert.equal((await liveEvent('DELETE')).path, publication.path);
+    await until('recovered for deletion only', () => server.log.includes('Public link removed'));
+    await haltServer();
+    assert(!existsSync(resume) && !existsSync(pending));
+    assert.equal(live.events.length, 0);
+  }
+  process.stdout.write('Unreadable, missing, mistyped and removal-only flags never republished after restart\n');
   process.stdout.write(
     'Live permissions, publication, creator disconnect, saved chunk, restart and pending revocation passed\n',
   );

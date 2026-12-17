@@ -93,19 +93,27 @@ final class LiveObservation {
 		/*if (!"minecraft:full".equals(chunk.getString("Status")) || chunk.getInt("DataVersion") != version
 			|| !chunk.contains("xPos", 3) || !chunk.contains("zPos", 3) || chunk.getInt("xPos") != x || chunk.getInt("zPos") != z) return null;
 		*///?}
+		CompoundTag data = null;
 		for (var tag : sections) {
 			if (!(tag instanceof CompoundTag section)) continue;
 			//? if >=1.21.5 {
 			if (section.getIntOr("Y", Integer.MIN_VALUE) != y) continue;
 			//?} else
 			//if (!section.contains("Y", 1) || section.getInt("Y") != y) continue;
-			if (!(section.get("block_states") instanceof CompoundTag data)) return null;
-			try {
-				return STATES.parse(NbtOps.INSTANCE, data).result().orElse(null);
-			} catch (RuntimeException malformed) {
-				return null;
-			}
+			if (data != null || !(section.get("block_states") instanceof CompoundTag states)) return null;
+			data = states;
 		}
-		return null;
+		if (data == null || !(data.get("palette") instanceof ListTag palette) || palette.isEmpty() || palette.size() > 4096) return null;
+		try {
+			// Minecraft may silently replace malformed properties with defaults. Require a lossless palette.
+			for (var entry : palette) {
+				BlockState state = BlockState.CODEC.parse(NbtOps.INSTANCE, entry).result().orElse(null);
+				if (state == null || !entry.equals(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).result().orElse(null)))
+					return null;
+			}
+			return STATES.parse(NbtOps.INSTANCE, data).result().orElse(null);
+		} catch (RuntimeException malformed) {
+			return null;
+		}
 	}
 }

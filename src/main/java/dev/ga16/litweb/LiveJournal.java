@@ -1,6 +1,8 @@
 package dev.ga16.litweb;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -28,9 +30,9 @@ final class LiveJournal {
 	}
 
 	Recovery recover() throws IOException {
-		Pending link = read(pending, Pending.class);
-		Resume saved = read(resume, Resume.class);
-		Pending backup = saved == null ? null : saved.link;
+		Pending link = identity(read(pending));
+		JsonObject record = read(resume);
+		Pending backup = record == null ? null : identity(record.get("link"));
 		if (link == null && backup == null) {
 			if (Files.notExists(pending) && Files.notExists(resume)) return new Recovery(null, null);
 			throw new IOException("No readable live link.");
@@ -42,12 +44,36 @@ final class LiveJournal {
 		}
 		if (backup != null && (!link.id.equals(backup.id) || !link.origin.equals(backup.origin)))
 			throw new IOException("Conflicting live links.");
-		return new Recovery(link, link.removalOnly || backup == null || backup.removalOnly ? null : saved);
+		return new Recovery(link, link.removalOnly || !link.equals(backup) ? null : consent(record));
 	}
 
-	private static <T> @Nullable T read(Path file, Class<T> type) {
+	// Salvage the deletion address independently of consent. Only an explicit JSON false allows resume.
+	private static @Nullable Pending identity(@Nullable JsonElement data) {
+		if (!(data instanceof JsonObject object)) return null;
 		try {
-			return JSON.fromJson(Files.readString(file), type);
+			String origin = object.getAsJsonPrimitive("origin").getAsString();
+			String id = object.getAsJsonPrimitive("id").getAsString();
+			Pending active = new Pending(origin, id, false);
+			return JSON.toJsonTree(active).equals(object) ? active : new Pending(origin, id, true);
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private static @Nullable Resume consent(@Nullable JsonObject record) {
+		if (record == null) return null;
+		try {
+			// Gson otherwise coerces strings to booleans and fills missing primitive fields with defaults.
+			Resume saved = JSON.fromJson(record, Resume.class);
+			return JSON.toJsonTree(saved).equals(record) ? saved : null;
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private static @Nullable JsonObject read(Path file) {
+		try {
+			return JSON.fromJson(Files.readString(file), JsonObject.class);
 		} catch (IOException | RuntimeException e) {
 			return null;
 		}
@@ -65,7 +91,7 @@ final class LiveJournal {
 	}
 
 	void confirm(Pending link) throws IOException {
-		Resume saved = read(resume, Resume.class);
+		Resume saved = consent(read(resume));
 		if (saved == null || !link.equals(saved.link)) throw new IOException("Permission was removed.");
 		if (!saved.published) write(resume, new Resume(link, saved.world, saved.marker, saved.credentialHash, saved.grant, saved.title, true));
 	}
