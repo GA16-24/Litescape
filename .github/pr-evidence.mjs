@@ -24,7 +24,7 @@ function visibleLines(body) {
     fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (fence) continue;
     let skip = hidden.length > 0;
-    for (const [, slash, tag] of line.toLowerCase().matchAll(/<(\/?)(details|pre|code)\b[^>]*>/g)) {
+    for (const [, slash, tag] of line.toLowerCase().matchAll(/<(\/?)(details|pre|code)(?=[\s>]|$)/g)) {
       skip = true;
       if (!slash) hidden.push(tag);
       else if (hidden.at(-1) === tag) hidden.pop();
@@ -47,31 +47,41 @@ function field(lines, name) {
   return values.length === 1 ? values[0].slice(name.length).trim() : '';
 }
 
-function cells(line) {
-  return line?.startsWith('|') && line.endsWith('|')
-    ? line
-        .slice(1, -1)
-        .split('|')
-        .map((cell) => cell.trim())
-    : [];
+function cells(line = '') {
+  if (!line.includes('|') || /^(?: {4}| *\t)/.test(line)) return [];
+  return line
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((cell) => cell.trim());
 }
 
-function screenshots(lines, required) {
+function screenshots(lines, required, warnings) {
   const images = new Map();
+  let columns = 0;
+  let unknown = false;
   for (let i = 0; i < lines.length; i++) {
-    const header = cells(lines[i]);
-    const labels = header.join('|');
-    if (labels !== 'Surface|Before|After' && !(required.length === 1 && labels === 'Before|After')) continue;
-    const divider = cells(lines[i + 1]);
-    if (divider.length !== header.length || !divider.every((cell) => /^:?-{3,}:?$/.test(cell))) continue;
-    for (i += 2; i < lines.length; i++) {
-      const row = cells(lines[i]);
-      if (row.length !== header.length) break;
-      const surface = row.length === 3 ? row.shift() : required[0];
-      if (!images.has(surface)) images.set(surface, []);
-      for (const cell of row) images.get(surface).push(upload(/^!\[[^\]]*\]\(([^)]+)\)$/.exec(cell)?.[1]));
+    const row = cells(lines[i]);
+    const labels = row.join('|');
+    if (labels === 'Surface|Before|After' || (required.length === 1 && labels === 'Before|After')) {
+      const divider = cells(lines[i + 1]);
+      columns = divider.length === row.length && divider.every((cell) => /^:?-{3,}:?$/.test(cell)) ? row.length : 0;
+      if (columns) i++;
+      continue;
     }
+    if (!row.length) columns = 0;
+    if (!columns) continue;
+    const surface = columns === 3 ? row.shift() : required[0];
+    if (!Object.hasOwn(surfaces, surface)) {
+      unknown = true;
+      continue;
+    }
+    if (!images.has(surface)) images.set(surface, []);
+    const ids = images.get(surface);
+    if (row.length !== 2) ids.push(null);
+    for (const cell of row) ids.push(upload(/^!\[[^\]]*\]\(([^)]+)\)$/.exec(cell)?.[1]));
   }
+  if (unknown) warnings.push('Use Web or Desktop in every Surface cell, including additional views.');
   return images;
 }
 
@@ -80,14 +90,21 @@ function normalized(value) {
     .replace(/https?:\/\/\S+/gi, '')
     .toLowerCase()
     .match(/[\p{L}\p{N}]+/gu);
-  return words?.join(' ') ?? '';
+  return (words ?? [])
+    .join(' ')
+    .replace(/\b(?:all )?(?:tests?|checks?) pass(?:ed)?(?: successfully)?\b/g, '')
+    .replace(/\b(?:it )?works(?: now| as expected)?\b|\ball green\b|\beverything passed\b/g, '')
+    .replace(/ +/g, ' ')
+    .trim();
 }
 
 function concrete(value) {
   const text = normalized(value);
-  if (!text.includes(' ') || /^(?:todo|tbd|placeholder|fill in|(?:add|insert) .* here)\b/.test(text)) return false;
-  return !/^(?:(?:all )?(?:tests?|checks?) pass(?:ed)?|works? (?:now|as expected)|all green|everything passed|to do|not (?:applicable|tested|yet)|n a|coming soon)$/.test(
-    text,
+  return (
+    text.includes(' ') &&
+    !/^(?:todo|tbd|to do|placeholder|fill in|(?:add|insert) .* here|not (?:applicable|tested|yet)|n a|coming soon)\b/.test(
+      text,
+    )
   );
 }
 
@@ -122,8 +139,8 @@ export function evidence(body, paths) {
   } else if (motion !== 'no') warnings.push('Answer Motion, timing or camera: with yes or no.');
 
   const required = Object.keys(surfaces).filter((surface) => paths.some((path) => path.startsWith(surfaces[surface])));
-  const images = screenshots(lines, required);
-  for (const surface of required) {
+  const images = screenshots(lines, required, warnings);
+  for (const surface of new Set([...required, ...images.keys()])) {
     const ids = images.get(surface) ?? [];
     if (!ids.length || ids.some((id) => !id || used.has(id)) || new Set(ids).size !== ids.length) {
       warnings.push(`Use distinct GitHub image uploads in the ${surface} row of the Surface | Before | After table.`);

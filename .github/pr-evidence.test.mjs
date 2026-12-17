@@ -40,6 +40,12 @@ test('published template needs one issue, specific actions and outcomes, and an 
     '**Opened the same cottage twice.**',
     'Opened the same cottage twice.',
     'Not tested',
+    'Not tested yet.',
+    'Not yet tested',
+    'Tests passed successfully.',
+    'Tests pass. Works as expected.',
+    'Tests passed. Opened the same cottage twice.',
+    'It works.',
     asset(1),
     'Works as expected',
     '...',
@@ -73,7 +79,13 @@ test('evidence remains hidden until the outer details or a valid closing fence',
 
 test('every affected surface has a matched pair, with two-column tables allowed for one surface', () => {
   assert.deepEqual(warnings(body + table, [web, desktop]), []);
-  const legacy = table.replace(' Surface |', '').replace(' --- |', '').replace(' Web |', '');
+  const legacy = table
+    .split('\n')
+    .slice(0, 4)
+    .join('\n')
+    .replace(' Surface |', '')
+    .replace(' --- |', '')
+    .replace(' Web |', '');
   assert.deepEqual(warnings(body.replace('Fixes #507', 'Fixes #507. Only this issue.') + legacy, [web]), []);
   assert.equal(warnings(body + legacy, [web, desktop]).length, 2);
   assert.equal(warnings(body + table.replace(asset(3), asset(2)), [web, desktop]).length, 1);
@@ -89,10 +101,24 @@ test('all rows need distinct uploads, including additional views of the same sur
   }
 });
 
+test('Markdown tables allow optional outer pipes and still check each row', () => {
+  const webRow = table.split('\n')[3];
+  for (const trim of [/^\|/gm, /\|$/gm, /^\||\|$/gm]) {
+    assert.deepEqual(warnings(body + table.replace(trim, ''), [web, desktop]), []);
+    assert.match(warnings(`${body}${table}\n${webRow.replace(trim, '')}`, [web, desktop])[0], /Web/);
+  }
+  const extra = `${body}${table}\n| Web | ... |`;
+  assert.match(warnings(extra, [web, desktop])[0], /Web/);
+  assert.equal(warnings(`${extra}\n${table.split('\n').at(-1)}`, [web, desktop]).length, 2);
+  assert.match(warnings(`${body}${table}\n${webRow.replace('Web', 'Web (second view)')}`, [web, desktop])[0], /Web/);
+});
+
 test('examples, local paths, lookalikes and reused assets do not count', () => {
   for (const hidden of [
     `<!--${table}-->`,
     `<details><details>logs</details>${table}\n</details>`,
+    `<details
+  class="extra">${table}\n</details>`,
     `<details>${table}\n</details>`,
     `~~~md${table}\n~~~`,
     `\`\`\`\`\n${table}\n\`\`\`\``,

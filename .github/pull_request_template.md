@@ -23,6 +23,7 @@ Observed:
 Motion, timing or camera: yes/no
 
 <!-- For each touched viewer or desktop path, include its row with distinct GitHub uploads at the same state and viewport.
+For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
 | Surface | Before | After |
 | --- | --- | --- |
 | Web | ![Before](...) | ![After](...) |
