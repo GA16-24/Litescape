@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./docs-only.sh', import.meta.url));
 
 // Builds the merge commit a pull_request checkout sees: HEAD^1 is the base, HEAD merges a branch that changed `paths`.
-function decide(paths, event = 'pull_request', remove = []) {
+function decide(paths, event = 'pull_request', remove = [], args = []) {
   const dir = mkdtempSync(join(tmpdir(), 'docs-only-'));
   const git = (...args) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
@@ -36,7 +36,7 @@ function decide(paths, event = 'pull_request', remove = []) {
     write('base.txt');
     git('commit', '-qam', 'main moved');
     git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
-    return execFileSync(script, { cwd: dir, env: { ...process.env, GITHUB_EVENT_NAME: event } })
+    return execFileSync(script, args, { cwd: dir, env: { ...process.env, GITHUB_EVENT_NAME: event } })
       .toString()
       .trim();
   } finally {
@@ -66,4 +66,29 @@ test('anything off the allow-list, a rename out of code, a push or an empty diff
   assert.equal(decide([], 'pull_request', [['src/Main.java', 'docs/Main.java']]), 'code=true');
   assert.equal(decide(['README.md'], 'push'), 'code=true');
   assert.equal(decide([]), 'code=true');
+});
+
+test('only standalone app paths drop the game jobs while keeping code checks', () => {
+  const scope = (paths, event, moves) => decide(paths, event, moves, ['--scope']);
+  assert.equal(scope(['README.md']), 'scope=docs');
+  for (const path of ['desktop/main.js', 'website/public/index.html', 'web-dev/export-opens.mjs']) {
+    assert.equal(scope([path, 'README.md']), 'scope=app');
+    assert.equal(decide([path]), 'code=true');
+  }
+  for (const path of ['src/client/resources/web/app.js', 'open-look/check.mjs', 'build.gradle', 'unknown']) {
+    assert.equal(scope(['desktop/main.js', path]), 'scope=full');
+  }
+  assert.equal(scope([], 'pull_request', [['src/Main.java', 'desktop/Main.java']]), 'scope=full');
+  assert.equal(scope([], 'pull_request', [['README.md', 'desktop/readme.txt']]), 'scope=app');
+  for (const event of ['merge_group', 'push', 'workflow_dispatch']) {
+    assert.equal(scope(['website/public/index.html'], event), 'scope=full');
+  }
+  assert.equal(scope([]), 'scope=full');
+  const dir = mkdtempSync(join(tmpdir(), 'missing-diff-'));
+  try {
+    const env = { ...process.env, GITHUB_EVENT_NAME: 'pull_request' };
+    assert.equal(execFileSync(script, ['--scope'], { cwd: dir, env, stdio: 'pipe' }).toString().trim(), 'scope=full');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

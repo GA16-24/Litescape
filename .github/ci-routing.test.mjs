@@ -163,10 +163,10 @@ test('author labels cannot authorize a run or revive a revoked local request', (
 });
 
 test('the required checks reject missing, failed or cancelled work on either route', () => {
-  function passes(macAttempt, code, patch = {}) {
-    const jobs = { changes: { result: 'success', outputs: { code, mac_attempt: macAttempt } } };
-    for (const name of ['versions', 'minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
-      const skip = macAttempt !== '' || (code === 'false' && ['minecraft', 'stonecutter'].includes(name));
+  function passes(macAttempt, scope, patch = {}) {
+    const jobs = { changes: { result: 'success', outputs: { scope, mac_attempt: macAttempt } } };
+    for (const name of ['minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
+      const skip = macAttempt !== '' || (scope !== 'full' && ['minecraft', 'stonecutter'].includes(name));
       jobs[name] = { result: skip ? 'skipped' : 'success' };
     }
     return (
@@ -177,12 +177,21 @@ test('the required checks reject missing, failed or cancelled work on either rou
   }
   assert.ok(passes('2', ''));
   assert.ok(!passes('1', ''), 'partial rerun inherited an earlier verified attempt');
-  assert.ok(!passes('2', '', { versions: undefined }), 'missing job');
-  assert.ok(passes('', 'true'));
-  assert.ok(passes('', 'false'));
-  for (const name of ['changes', 'versions', 'minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
+  assert.ok(!passes('2', '', { minecraft: undefined }), 'missing job');
+  assert.ok(passes('', 'full'));
+  for (const scope of ['docs', 'app']) {
+    assert.ok(passes('', scope));
+    for (const name of ['minecraft', 'stonecutter']) {
+      for (const result of ['success', 'failure', 'cancelled']) {
+        assert.ok(!passes('', scope, { [name]: { result } }));
+      }
+    }
+    assert.ok(!passes('', scope, { web: { result: 'skipped' } }));
+  }
+  for (const scope of ['', undefined, 'unknown']) assert.ok(!passes('', scope));
+  for (const name of ['changes', 'minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
     for (const result of ['failure', 'cancelled', 'skipped']) {
-      assert.ok(!passes('', 'true', { [name]: { result } }), name);
+      assert.ok(!passes('', 'full', { [name]: { result } }), name);
     }
   }
   assert.ok(!passes('2', '', { changes: { result: 'failure', outputs: { mac_attempt: '2' } } }));
