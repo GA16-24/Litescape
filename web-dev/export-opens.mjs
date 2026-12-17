@@ -69,6 +69,12 @@ async function redrawProblems(p) {
       document.getElementById('two').focus();
       redraw(el, rows(['one', 'three']));
       is('three', 'after a row went away');
+      for (const left of ['one', 'two']) {
+        redraw(el, `<div data-desc="one" tabindex="0"><button data-expand="spot">2</button></div>${rows(['three'])}`);
+        el.querySelector('button').focus();
+        redraw(el, `<div id="${left}" data-desc="${left}" data-group="spot" tabindex="0"></div>${rows(['three'])}`);
+        is(left, 'after a group shrank to one share');
+      }
       return wrong;
     },
     readFileSync(new URL('redraw.js', WEB), 'utf8'),

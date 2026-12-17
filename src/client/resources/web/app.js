@@ -26,7 +26,7 @@ import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoTyp
 import { redraw } from './redraw.js';
 import { canReload } from './reload.js';
 import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
-import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
+import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary, requestRows } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
 import { applySwaps, keepsData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -2332,9 +2332,20 @@ function renderConn() {
         : '';
 }
 
-function rowHtml({ desc, icon, title, sub, meta = '', action = '', pct, current = keyOf(desc) === keyOf(S.desc) }) {
+function rowHtml({
+  desc,
+  icon,
+  title,
+  sub,
+  meta = '',
+  action = '',
+  pct,
+  group,
+  current = keyOf(desc) === keyOf(S.desc),
+}) {
   const bar = pct == null ? '' : `<span class="mini-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></span>`;
-  return `<div class="row" role="button" tabindex="0" data-desc='${esc(JSON.stringify(desc))}' aria-current="${current}">
+  const key = group ? ` data-group="${esc(group)}"` : '';
+  return `<div class="row" role="button" tabindex="0"${key} data-desc='${esc(JSON.stringify(desc))}' aria-current="${current}">
     <span class="row-icon">${icon}</span>
     <span class="row-main"><span class="row-title">${esc(title)}</span>${sub ? `<span class="row-sub">${sub}</span>` : ''}${bar}</span>
     ${meta ? `<span class="row-meta">${meta}</span>` : ''}${action}</div>`;
@@ -2351,7 +2362,8 @@ function renderNav() {
     lastNav = null;
     return;
   }
-  $('toggle-sidebar').classList.toggle('dot', requests().length > 0); // shows while the sidebar is closed
+  const pending = requestRows(requests(), !!S.expanded.get('requests'), S.desc);
+  $('toggle-sidebar').classList.toggle('dot', pending.total > 0); // shows while the sidebar is closed
   const h = EXPORT
     ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: dims(EXPORT.view.size) })}</div>`
     : FILES?.single
@@ -2359,7 +2371,7 @@ function renderNav() {
       : a.app
         ? filesNavHtml(a)
         : isLive()
-          ? requestsNavHtml() + liveNavHtml(a) + sharedNavHtml()
+          ? requestsNavHtml(pending) + liveNavHtml(a) + sharedNavHtml(pending.current)
           : savedNoteHtml() + sharedNavHtml();
   if (h !== lastNav) {
     redraw(nav, h);
@@ -2408,7 +2420,7 @@ function savedNoteHtml() {
   return `<div class="saved-note" role="note">${ICON.server}<p>${t('<b>Saved copy</b> from {when}. Join {server} in Minecraft for your placements and live progress.', { when: info?.seen ? ago(info.seen) : t('your last visit'), server: esc(info?.name || t('this server')) })}</p></div>`;
 }
 
-function sharedNavHtml() {
+function sharedNavHtml(currentRequest = false) {
   const a = S.api;
   const live = isLive();
   const nHidden = sharedList().filter(isHidden).length;
@@ -2426,7 +2438,7 @@ function sharedNavHtml() {
     }</div>`;
   for (const g of groupShares(sharedList().filter((s) => S.showHidden || !isHidden(s)))) {
     if (live && g.every(isPending)) continue; // listed under Share requests
-    h += g.length > 1 ? groupRowHtml(g) : shareRowHtml(g[0]);
+    h += g.length > 1 ? groupRowHtml(g, currentRequest) : shareRowHtml(g[0]);
   }
   return `${h}</div>`;
 }
@@ -2440,6 +2452,7 @@ function shareAction(s) {
 }
 const shareRowHtml = (s) =>
   rowHtml({
+    group: groupKey(s),
     desc: { type: 'shared', id: s.id },
     icon: ICON.shared,
     title: s.name,
@@ -2450,7 +2463,7 @@ const shareRowHtml = (s) =>
   });
 
 /** One row for the same build shared at one spot by several players. It opens to a row per share, each with its own actions. */
-function groupRowHtml(g) {
+function groupRowHtml(g, currentRequest) {
   const p = primary(g, answerOf);
   const key = groupKey(p);
   const members = byOwner(g);
@@ -2469,13 +2482,14 @@ function groupRowHtml(g) {
     meta: `${accessBadge(p)}${pending ? `<span class="count" role="img" aria-label="${esc(asks)}" data-tip="${esc(asks)}">${pending}</span>` : ''}`,
     action: `<button type="button" class="row-action group-toggle" data-expand="${esc(key)}" aria-expanded="${!!open}" aria-label="${esc(label)}" data-tip="${esc(label)}">${ICON.chevron}${g.length}</button>`,
     pct: isLive() ? S.pct.get(`shared:${p.id}`) : null,
-    current: !open && !!picked,
+    current: !currentRequest && !open && !!picked,
   });
   if (!open) return h;
   h += `<div class="group-members" role="group" aria-label="${esc(label)}">`;
   for (const s of members)
     h += rowHtml({
       desc: { type: 'shared', id: s.id },
+      current: !currentRequest && picked === s,
       icon: ICON.user,
       title: s.mine ? t('You') : s.ownerName,
       sub: esc(s.name),
@@ -2485,13 +2499,13 @@ function groupRowHtml(g) {
   return `${h}</div>`;
 }
 
-function requestsNavHtml() {
-  const pending = requests();
-  if (!pending.length) return '';
-  const h = `<div class="nav-section"><div class="nav-head">${t('Share requests')}<span class="count">${pending.length}</span></div>`;
-  const cards = pending.map(
+function requestsNavHtml({ visible, total, first, open }) {
+  if (!total) return '';
+  const h = `<div class="nav-section"><div class="nav-head">${t('Share requests')}<span class="count">${total}</span></div>`;
+  const cards = visible.map(
     (s) =>
       `<div class="request">${rowHtml({
+        group: groupKey(s),
         desc: { type: 'shared', id: s.id },
         icon: ICON.shared,
         title: s.name,
@@ -2499,13 +2513,12 @@ function requestsNavHtml() {
         meta: accessBadge(s),
       })}${answerButtons(s.id, 'sm')}</div>`,
   );
-  if (cards.length > 4) {
-    const open = !!S.expanded.get('requests');
-    const rest = cards.splice(3);
-    cards.push(
-      `<button type="button" class="row-action group-toggle" data-expand="requests" aria-expanded="${open}">${ICON.chevron}${t('{n} more', { n: rest.length })}</button>`,
+  if (total > first) {
+    cards.splice(
+      first,
+      0,
+      `<button type="button" class="row-action group-toggle" data-expand="requests" aria-expanded="${open}">${ICON.chevron}${t('{n} more', { n: total - first })}</button>`,
     );
-    if (open) cards.push(...rest);
   }
   return `${h}${cards.join('')}</div>`;
 }
