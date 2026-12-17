@@ -205,8 +205,12 @@ jobs:
         timeout-minutes: 12
         run: |
           npm ci --prefix web-dev
+          # Prefer the Ubuntu archive before apt starts. It only tries the next mirror when a download fails.
+          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://azure.archive.ubuntu.com/ubuntu/\tpriority:2\n' |
+            sudo tee /etc/apt/apt-mirrors.txt
+          sudo sed -E -i 's#https?://([a-z0-9-]+\.)+archive\.ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/apt-mirrors.txt#g' /etc/apt/sources.list.d/ubuntu.sources
           web-dev/node_modules/.bin/playwright-core install --with-deps chromium firefox webkit
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
       - name: An exported web page opens from disk in Chromium, Firefox and WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         timeout-minutes: 5
