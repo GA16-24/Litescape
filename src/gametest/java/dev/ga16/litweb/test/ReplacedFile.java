@@ -101,14 +101,19 @@ final class ReplacedFile {
 		return "";
 	}
 
-	/** Checks the cottage `file` in `dir` has the swaps above, its block entities following their blocks. */
-	static void replaced(EndToEndTest.Views v, Path dir, String file) {
+	/** Loads the saved cottage in Litematica for the placement and shared-copy checks. */
+	static LitematicaSchematic load(EndToEndTest.Views v, Path dir, String file) {
 		// On the client thread: Litematica tells the player when a file comes from a newer Minecraft.
 		//? if >=1.21.5 {
 		LitematicaSchematic s = v.ctx().computeOnClient(unused -> LitematicaSchematic.createFromFile(dir, file));
 		//?} else
 		//LitematicaSchematic s = v.ctx().computeOnClient(unused -> LitematicaSchematic.createFromFile(dir.toFile(), file));
 		check(s != null, file + " loads");
+		return s;
+	}
+
+	static void replaced(EndToEndTest.Views v, Path dir, String file) {
+		LitematicaSchematic s = load(v, dir, file);
 		var blocks = s.getSubRegionContainer("Unnamed");
 		var entities = s.getBlockEntityMapForRegion("Unnamed");
 		boolean oak = false, spruce = false;

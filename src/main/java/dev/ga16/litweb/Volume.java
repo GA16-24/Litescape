@@ -75,6 +75,7 @@ public final class Volume {
 	public final List<@Nullable BlockState> palette = new ArrayList<>();
 	public final short[] blocks;
 	private final Map<@Nullable BlockState, Short> index = new HashMap<>();
+	boolean missingBlocks; // unknown states display as air, but must never be saved over the original palette
 
 	public Volume(int x0, int y0, int z0, int sx, int sy, int sz) {
 		if (sx <= 0 || sy <= 0 || sz <= 0 || blocks(sx, sy, sz) > MAX_VOLUME) {
@@ -443,7 +444,15 @@ public final class Volume {
 			if (n < 1 || n > 65535) throw new IOException("Bad palette size " + n);
 			v.palette.clear();
 			v.index.clear();
-			for (int i = 0; i < n; i++) v.palette.add(parse(in.readUTF()));
+			for (int i = 0; i < n; i++) {
+				String name = in.readUTF();
+				BlockState state = parseKnown(name);
+				if (state == null && !name.equals("?")) {
+					v.missingBlocks = true;
+					state = Blocks.AIR.defaultBlockState();
+				}
+				v.palette.add(state);
+			}
 			for (int i = 0; i < v.blocks.length; i++) {
 				short b = in.readShort();
 				if ((b & 0xFFFF) >= n) throw new IOException("Bad palette index");
@@ -455,6 +464,11 @@ public final class Volume {
 	}
 
 	public static @Nullable BlockState parse(String s) {
+		BlockState state = parseKnown(s);
+		return state == null && !s.equals("?") ? Blocks.AIR.defaultBlockState() : state;
+	}
+
+	private static @Nullable BlockState parseKnown(String s) {
 		if (s.equals("?")) return null;
 		try {
 			//? if >=1.21.2 {
@@ -462,7 +476,7 @@ public final class Volume {
 			//?} else
 			//return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState();
 		} catch (Exception e) {
-			return Blocks.AIR.defaultBlockState(); // block from a mod that isn't installed here
+			return null;
 		}
 	}
 }

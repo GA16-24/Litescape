@@ -56,6 +56,12 @@ final class ServerLimits {
 		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++, ctx.waitTicks(10)) contributors = shared(v, small).getAsJsonObject("contributors");
 		check(contributors != null && !contributors.isEmpty(), "the contribution is saved once the folder is writable again");
 
+		byte[] unknown = encoded(-1000, -60, -1000, 1, 1, 1, "absentmod:roof");
+		check(ok(upload(v, "limits-small", "Unknown", unknown)).equals(small), "existing copy with a missing mod");
+		String edit = "{\"id\":\"" + small + "\",\"updated\":" + shared(v, small).get("updated") + ",\"swaps\":[[\"minecraft:stone\",\"minecraft:dirt\"]]}";
+		check(request(v, "swaps", edit, new byte[0]).contains("can't read every block")
+			&& java.util.Arrays.equals(unknown, Files.readAllBytes(dir.resolve(small + ".bin"))), "a swap can't save air over missing blocks");
+
 		op(v, true); // region reads are for operators by default, and the test player isn't one
 		try {
 			byte[] twice = LitWeb.writeBoxes(List.of(new int[] {0, -64, 0, 255, -1, 255}, new int[] {0, -64, 0, 255, -1, 255}));

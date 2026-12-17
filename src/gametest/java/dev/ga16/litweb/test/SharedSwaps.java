@@ -20,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.storage.LevelResource;
 
 final class SharedSwaps {
@@ -57,8 +58,6 @@ final class SharedSwaps {
 		Path temp = Files.createTempDirectory("litescape-swapped");
 		NbtIo.writeCompressed((CompoundTag) NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).get("Schematics"), temp.resolve("shared.litematic"));
 		ReplacedFile.replaced(v, temp, "shared.litematic");
-		Files.delete(temp.resolve("shared.litematic"));
-		Files.delete(temp);
 		check(Files.readString(contents).contains("minecraft:bread"), "barrel keeps its bread");
 		check(Files.readString(contents).contains("minecraft:writable_book"), "lectern holds a book");
 		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
@@ -69,6 +68,18 @@ final class SharedSwaps {
 			+ ",\"swaps\":[[\"minecraft:barrel\",\"minecraft:lectern\"]]}");
 		String restored = Files.readString(contents);
 		check(restored.contains("minecraft:writable_book") && !restored.contains("minecraft:bread"), "lecterns load Book, not Items");
+		// A rotated copy adds a stair facing in world coordinates. The saved schematic stores the inverse rotation.
+		CompoundTag rotated = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+		rotated.putInt("Rotation", Rotation.CLOCKWISE_90.ordinal());
+		NbtIo.writeCompressed(rotated, file);
+		call(ctx, "POST", "/api/swaps", "{\"id\":\"" + id + "\",\"updated\":" + shared(v).get("updated")
+			+ ",\"swaps\":[[\"minecraft:spruce_planks\",\"minecraft:oak_stairs\"]]}");
+		NbtIo.writeCompressed((CompoundTag) NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).get("Schematics"), temp.resolve("shared.litematic"));
+		var stairs = ReplacedFile.load(v, temp, "shared.litematic").getSubRegionContainer("Unnamed").get(8, 4, 1);
+		check(stairs.rotate(Rotation.CLOCKWISE_90) == Blocks.OAK_STAIRS.defaultBlockState()
+			&& Volume.decode(Files.readAllBytes(bin)).palette.contains(Blocks.OAK_STAIRS.defaultBlockState()), "placed stairs face as previewed: " + stairs);
+		Files.delete(temp.resolve("shared.litematic"));
+		Files.delete(temp);
 		call(ctx, "POST", "/api/share?id=" + v.placementId() + "&margin=" + before.get("margin"));
 		check(shared(v).get("hash").equals(before.get("hash")), "owner restores the original placement");
 	}

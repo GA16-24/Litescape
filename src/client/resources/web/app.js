@@ -28,7 +28,7 @@ import { canReload } from './reload.js';
 import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
 import { byOwner, editedPin, groupKey, groupShares, mergesWith, ownerLabel, primary } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
-import { applySwaps, keepsData, withData } from './swap.js';
+import { applySwaps, keepsData, losesData, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
@@ -962,6 +962,10 @@ async function show(desc, data, token, changedView) {
     const original = data.palette;
     const changed = await withSwaps(data, swaps);
     if (S.loadingKey !== token) return;
+    if (desc.type === 'shared') {
+      data.swapList = swaps;
+      data.lost = losesData(data, original);
+    }
     const count = counts(data.sec, original.length);
     changed.forEach((idx, k) => {
       swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
@@ -1664,7 +1668,9 @@ function swapsHtml() {
   const shared = S.desc.type === 'shared' && findShared(S.desc.id);
   const update =
     shared?.swapBlocks && shared.manage && isLive() && !readOnly
-      ? `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${S.busy.has(shared.id) || !S.data.swapped || S.data.scope !== viewScope(S.desc) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
+      ? S.data.lost
+        ? `<p class="updated warn-text">${t('{block} would lose the items, text or patterns these blocks hold', { block: esc(nameOf(S.data.lost)) })}</p>`
+        : `<div class="btn-row"><button type="button" class="btn sm" data-update-swaps ${canUpdateSwaps(shared, list) ? '' : 'disabled'}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
       : '';
   const save = placed
     ? button(t('Save as a new schematic'))
@@ -1683,12 +1689,17 @@ function swapsHtml() {
       .join('')}${progress}${save}${update}</section>`;
 }
 
+function canUpdateSwaps(shared, list) {
+  const d = S.data;
+  return d?.swapped && !d.lost && d.swapList === list && d.scope === viewScope(S.desc) && !S.busy.has(shared.id);
+}
+
 async function updateSwaps() {
   const { id } = S.desc,
     key = keyOf(S.desc),
     list = S.swaps.get(key),
     shared = findShared(id);
-  if (!shared?.swapBlocks || !list || S.busy.has(id) || S.data?.scope !== viewScope(S.desc)) return;
+  if (!shared?.swapBlocks || !list || !canUpdateSwaps(shared, list)) return;
   S.busy.add(id);
   renderInspector();
   try {
@@ -1763,8 +1774,8 @@ async function openSwapPicker(from) {
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
   const fromBe = d.palette[m.pal[0]].be;
-  // A desktop file's container contents aren't in its view, so any block entity there may hold data.
-  const held = S.desc.type === 'file' ? !!fromBe : withData(d, from);
+  // Files and shared copies without placement extras may hold data the viewer cannot see.
+  const held = S.desc.type === 'file' || (S.desc.type === 'shared' && !d.contents) ? !!fromBe : withData(d, from);
   openPalette('', { from, fromBe, held, keys, rows });
 }
 

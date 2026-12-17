@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -49,7 +50,7 @@ final class SharedPlacement {
 			BlockPos origin = base.offset(main.apply(position(sub, "Pos")));
 			Transform local = Transform.read(sub);
 			boolean enabled = enabled(sub);
-			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), swaps, (pos, tag) -> {
+			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), state -> main.swap(state, local, swaps), (pos, tag) -> {
 				if (enabled) changedEntities.put(origin.offset(local.apply(main.apply(min.offset(pos)))), tag);
 			});
 		}
@@ -59,7 +60,7 @@ final class SharedPlacement {
 		return out.toByteArray();
 	}
 
-	private static void replace(CompoundTag region, int sx, int sy, int sz, List<Block[]> swaps,
+	private static void replace(CompoundTag region, int sx, int sy, int sz, UnaryOperator<BlockState> swap,
 		BiConsumer<BlockPos, CompoundTag> changedEntity) throws IOException {
 		if (!(region.get("BlockStatePalette") instanceof ListTag palette) || palette.isEmpty() || palette.size() > 65536
 			|| !(region.get("BlockStates") instanceof LongArrayTag packed)) throw invalid();
@@ -78,7 +79,7 @@ final class SharedPlacement {
 			BlockState was = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, tag);
 			//?} else
 			//BlockState was = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag);
-			BlockState now = Volume.swap(was, swaps);
+			BlockState now = swap.apply(was);
 			if (now != was) {
 				changed[i] = now;
 				tag = NbtUtils.writeBlockState(now);
@@ -124,6 +125,27 @@ final class SharedPlacement {
 
 		BlockPos apply(BlockPos pos) {
 			return StructureTemplate.transform(pos, mirror, rotation, BlockPos.ZERO);
+		}
+
+		/** The viewer swaps world states. A facing added by a swap must still point the same way when Litematica places it. */
+		BlockState swap(BlockState state, Transform sub, List<Block[]> swaps) {
+			BlockState world = sub.place(place(state));
+			BlockState changed = Volume.swap(world, swaps);
+			return changed == world ? state : undo(sub.undo(changed));
+		}
+
+		private BlockState place(BlockState state) {
+			if (mirror != Mirror.NONE) state = state.mirror(mirror);
+			return rotation == Rotation.NONE ? state : state.rotate(rotation);
+		}
+
+		private BlockState undo(BlockState state) {
+			if (rotation != Rotation.NONE) state = state.rotate(switch (rotation) {
+				case CLOCKWISE_90 -> Rotation.COUNTERCLOCKWISE_90;
+				case COUNTERCLOCKWISE_90 -> Rotation.CLOCKWISE_90;
+				default -> rotation;
+			});
+			return mirror == Mirror.NONE ? state : state.mirror(mirror);
 		}
 	}
 

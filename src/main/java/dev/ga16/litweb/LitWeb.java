@@ -706,6 +706,7 @@ public final class LitWeb implements ModInitializer {
 		if (swaps.isEmpty()) throw new IOException("Choose blocks to replace first");
 		afford(player);
 		Volume before = volume(s, player, false);
+		if (before.missingBlocks) throw new IOException("This server can't read every block in the shared copy. Restore the missing blocks before replacing materials.");
 		spend(player, before.blocks.length + (1 << 18)); // even small edits rewrite the index and push a list to every player
 		byte[] bin = before.encode(swaps);
 		Volume after = Volume.decode(bin);
