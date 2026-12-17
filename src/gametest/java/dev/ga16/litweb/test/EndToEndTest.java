@@ -353,6 +353,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(!sv.toString().contains("minecraft:sponge") && !json(st3).getAsJsonArray("shared").toString().contains("minecraft:sponge"),
 					"the inventory never reaches the server's shared copy");
 				check(String.valueOf(sv.getAsJsonObject("contents").get("38,-60,13")).contains("minecraft:redstone"), "hopper contents travel with the share");
+				check(sv.getAsJsonObject("contents").has("49,-59,3"), "the shared picker protects the lectern's book");
 				checkEntities(sv, true);
 
 				// Load in Litematica: the shared placement comes back as a placement of its own, from the schematics folder.

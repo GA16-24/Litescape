@@ -42,6 +42,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -374,10 +375,14 @@ final class Lit {
 					show.add(slot);
 				}
 				JsonArray sign = sign(entity, ops), layer = layers(entity);
-				if (items.isEmpty() && sign == null && layer == null) continue;
+				// An empty row still protects data the item list cannot show, including a lectern's Book and unknown stacks.
+				boolean occupied = entity.contains("Book") || entity.contains("RecordItem") || entity.contains("item") || entity.contains("LootTable")
+					|| entity.get("Items") instanceof ListTag list && !list.isEmpty()
+					|| entity.get("disabled_slots") instanceof IntArrayTag slots && slots.size() > 0;
+				if (!occupied && sign == null && layer == null) continue;
 				BlockPos pos = r.world(sp, rel, e.getKey().getX(), e.getKey().getY(), e.getKey().getZ());
 				String at = pos.getX() + "," + pos.getY() + "," + pos.getZ();
-				if (!items.isEmpty()) out.add(at, items);
+				if (occupied) out.add(at, items);
 				if (sign != null) signs.add(at, sign);
 				if (layer != null) layers.add(at, layer);
 				if (!show.isEmpty()) placed.add(at, show);

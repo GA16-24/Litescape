@@ -149,3 +149,16 @@ test('a shared preview rechecks retained swaps on reload and treats unavailable 
   data.palette[1] = barrel;
   assert.equal(losesData(data, original), null);
 });
+
+test("a lectern's Book protects it from replacement with stone even without displayable Items", () => {
+  const lectern = { n: 'minecraft:lectern', be: 'minecraft:lectern' };
+  const data = {
+    size: [1, 1, 1],
+    origin: [49, -59, 3],
+    sec: fromDense([1, 1, 1], new Uint16Array([1])),
+    palette: [null, lectern],
+    contents: { '49,-59,3': [] },
+  };
+  assert.equal(withData(data, lectern.n), 1);
+  assert.equal(losesData({ ...data, palette: [null, { n: 'minecraft:stone' }] }, data.palette), 'minecraft:stone');
+});

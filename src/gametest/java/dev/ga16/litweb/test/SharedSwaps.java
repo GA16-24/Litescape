@@ -47,7 +47,25 @@ final class SharedSwaps {
 		} finally {
 			Files.write(file, placement);
 		}
+		try {
+			String missing = Files.readString(contents).replace("minecraft:bread", "absentmod:bread");
+			Files.writeString(contents, missing);
+			check(send(ctx, "POST", "/api/swaps", body).body().contains("can't read every item"), "missing items stop the edit");
+			check(missing.equals(Files.readString(contents)) && Arrays.equals(placement, Files.readAllBytes(file))
+				&& Arrays.equals(blocks, Files.readAllBytes(bin)) && shared(v).equals(before), "missing stacks survive a failed swap");
+		} finally {
+			Files.write(contents, wanted);
+		}
+		CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+		CompoundTag regions = regions(root), placements = (CompoundTag) root.get("SubRegions");
+		CompoundTag disabled = ((CompoundTag) placements.get("Unnamed")).copy();
+		disabled.putBoolean("Enabled", false);
+		placements.put("Hidden", disabled);
+		regions.put("Hidden", regions.get("Unnamed").copy());
+		NbtIo.writeCompressed(root, file);
 		call(ctx, "POST", "/api/swaps", body);
+		check(regions.get("Hidden").equals(regions(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap())).get("Hidden")),
+			"a disabled region keeps its original blocks and inventories");
 		JsonObject after = shared(v);
 		check(after.get("updated").getAsLong() > before.get("updated").getAsLong() && !before.get("hash").equals(after.get("hash")), "new revision pushed");
 		check(send(ctx, "POST", "/api/swaps", body).body().contains("shared copy changed"), "a stale preview can't overwrite it");
@@ -82,6 +100,10 @@ final class SharedSwaps {
 		Files.delete(temp);
 		call(ctx, "POST", "/api/share?id=" + v.placementId() + "&margin=" + before.get("margin"));
 		check(shared(v).get("hash").equals(before.get("hash")), "owner restores the original placement");
+	}
+
+	private static CompoundTag regions(CompoundTag root) {
+		return (CompoundTag) ((CompoundTag) root.get("Schematics")).get("Regions");
 	}
 
 	private static JsonObject shared(EndToEndTest.Views v) {

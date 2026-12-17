@@ -40,19 +40,18 @@ final class SharedPlacement {
 		for (String name : regions.keySet()) {
 		//?} else
 		//for (String name : regions.getAllKeys()) {
+			if (!(placements.get(name) instanceof CompoundTag sub)) throw invalid();
+			if (!enabled(sub)) continue;
 			if (!(regions.get(name) instanceof CompoundTag region) || !(region.get("Size") instanceof CompoundTag size)) throw invalid();
 			int x = number(size, "x"), y = number(size, "y"), z = number(size, "z");
 			long count = Volume.blocks(x, y, z);
 			if (count == 0 || count > left) throw invalid();
 			left -= count;
-			if (!(placements.get(name) instanceof CompoundTag sub)) throw invalid();
 			BlockPos min = new BlockPos(Math.min(0, x + 1), Math.min(0, y + 1), Math.min(0, z + 1));
 			BlockPos origin = base.offset(main.apply(position(sub, "Pos")));
 			Transform local = Transform.read(sub);
-			boolean enabled = enabled(sub);
-			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), state -> main.swap(state, local, swaps), (pos, tag) -> {
-				if (enabled) changedEntities.put(origin.offset(local.apply(main.apply(min.offset(pos)))), tag);
-			});
+			replace(region, Math.abs(x), Math.abs(y), Math.abs(z), state -> main.swap(state, local, swaps),
+				(pos, tag) -> changedEntities.put(origin.offset(local.apply(main.apply(min.offset(pos)))), tag));
 		}
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		NbtIo.writeCompressed(root, out);

@@ -724,9 +724,16 @@ public final class LitWeb implements ModInitializer {
 				spend(player, budget.getUsage()); // the upload may expand far beyond its compressed size
 			}
 		}
-		var filled = wants(s).map(list -> Contents.swapped(list, before, after, entities, server.registryAccess()));
-		if (filled.isPresent()) files.put(dir.resolve(s.id + ".contents.json"),
-			GSON.toJson(Contents.toJson(filled.get(), server.registryAccess())).getBytes(StandardCharsets.UTF_8));
+		Path contents = dir.resolve(s.id + ".contents.json");
+		var filled = wants(s);
+		if (filled.isPresent()) {
+			// A missing item mod can make a saved stack drop out of the progress check. Don't save that loss.
+			var saved = GSON.fromJson(Files.readString(contents), com.google.gson.JsonArray.class);
+			if (!Contents.toJson(filled.get(), server.registryAccess()).equals(saved))
+				throw new IOException("This server can't read every item in the shared copy. Restore the missing items before replacing materials.");
+			filled = filled.map(list -> Contents.swapped(list, before, after, entities, server.registryAccess()));
+			files.put(contents, GSON.toJson(Contents.toJson(filled.get(), server.registryAccess())).getBytes(StandardCharsets.UTF_8));
+		}
 		long updated = s.updated;
 		String original = s.hash;
 		try {
