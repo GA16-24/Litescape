@@ -38,7 +38,7 @@ import {
   suggestionCount,
 } from './shares.js';
 import { signAtlas, signQuads } from './signs.js';
-import { applySwaps, keepsData, losesData, withData } from './swap.js';
+import { applySwaps, keepsData, losesData, remainingSwaps, withData } from './swap.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import * as THREE from './vendor/three.module.min.js';
 import { releaseOf } from './versions.js';
@@ -240,6 +240,7 @@ const S = {
   hereSig: '', // who the Here now panel last listed
   headsSig: '', // the heads last drawn, so an unchanged list doesn't redraw the view
   swaps: new Map(), // view key -> [{ from, to, n }]: blocks replaced in this window only (swap.js), n of them in the view
+  submitted: new WeakMap(), // first swap -> suggestion sent from this window, even if more swaps follow
   preview: null, // a manager previews one suggestion without changing this window’s swaps
   pendingSwaps: 0,
   swapOld: false, // the server ignored the swaps, so build progress still compares with the original blocks
@@ -1060,6 +1061,8 @@ function prepare(data, atlas, refit) {
     const only = S.data?.mats[S.iso]?.n;
     S.iso = data.mats.findIndex((m) => m.n === only); // the new copy lists its materials in another order
   }
+  // A rate-limited poll can leave progress for the other palette on screen after preview or Cancel.
+  if (S.data?.swapList !== data.swapList) clearProgress(S);
   S.data = data;
   // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
   S.statusSig = '';
@@ -1788,7 +1791,8 @@ async function updateSwaps(op, suggestionId, accept) {
   S.busy.add(id);
   renderInspector();
   try {
-    await api(`api/${op}`, { method: 'POST', body: JSON.stringify(body) });
+    const result = await api(`api/${op}`, { method: 'POST', body: JSON.stringify(body) });
+    if (op === 'suggest') S.submitted.set(list[0], { id: result.suggestion, list });
     if (op === 'swaps' && S.swaps.get(key) === list) {
       S.swaps.delete(key);
       if (keyOf(S.desc) === key) S.swapOld = false;
@@ -2199,6 +2203,18 @@ function onState() {
   // Your selection and placements left with the world; show the saved copy of the server instead.
   if (S.desc && S.desc.type !== 'shared' && S.desc.type !== 'file' && !isLive()) resetView(S.server);
   S.viewing = viewServer();
+  if (S.swaps.size && isLive()) {
+    for (const share of sharedList()) {
+      if (!share.acceptedSwap) continue;
+      const key = keyOf({ type: 'shared', id: share.id });
+      const list = S.swaps.get(key);
+      const remaining = remainingSwaps(list, S.submitted.get(list?.[0]), share.acceptedSwap);
+      if (remaining === list) continue;
+      if (remaining.length) S.swaps.set(key, remaining);
+      else S.swaps.delete(key);
+      if (key === keyOf(S.desc)) S.sig = null; // the acceptance may have arrived before the POST reply
+    }
+  }
   if (S.preview && (!S.desc || S.preview.scope !== viewScope(S.desc) || !suggestion(S.preview.id))) {
     S.preview = null;
     if (S.data && S.desc && exists(S.desc) && S.data.scope === viewScope(S.desc)) reswap();

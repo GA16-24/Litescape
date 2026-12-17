@@ -2,6 +2,12 @@
 
 import { blockXYZ } from './sections.js';
 
+/** The accepted copy already includes this prefix. Appending swaps keeps their objects, resetting creates new ones. */
+export function remainingSwaps(list, sent, accepted) {
+  if (!list || !accepted || sent?.id !== accepted) return list;
+  return sent.list.every((pair, i) => list[i] === pair) ? list.slice(sent.list.length) : list;
+}
+
 const props = (p) => Object.fromEntries(p ? p.split(',').map((kv) => kv.split('=')) : []);
 
 /**

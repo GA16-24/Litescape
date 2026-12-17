@@ -89,6 +89,7 @@ final class Servers {
 		for (var s : shares) {
 			s.getAsJsonObject().remove("suggestions"); // only the live manager should see the queue
 			s.getAsJsonObject().remove("suggested");
+			s.getAsJsonObject().remove("acceptedSwap");
 			ids.add(s.getAsJsonObject().get("id").getAsString());
 		}
 		e.shared = shares.toString();

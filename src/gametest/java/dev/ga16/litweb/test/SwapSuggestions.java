@@ -25,10 +25,10 @@ final class SwapSuggestions {
 		check(as(v, "Alice", "suggest", request).contains("no longer shared"), "private copies refuse suggestions");
 		call(ctx, "POST", "/api/access", "{\"id\":\"" + id + "\",\"access\":\"everyone\",\"players\":{}}");
 		check(as(v, "Alice", "suggest", request.replace("minecraft:barrel", "minecraft:air")).contains("Invalid"), "air refused");
-		check(as(v, "Alice", "suggest", request).equals("ok"), "a builder suggests swaps");
+		String receipt = as(v, "Alice", "suggest", request);
 		check(as(v, "Alice", "suggest", request).contains("pending"), "only one pending request per player");
 		String unsafe = request.replace(ReplacedFile.SWAPS, "[[\"minecraft:chest\",\"minecraft:stone\"]]");
-		check(as(v, "Bob", "suggest", unsafe).equals("ok"), "second builder suggests a destructive swap");
+		String otherReceipt = as(v, "Bob", "suggest", unsafe);
 		// Fake players return on the server thread before the owner's client has necessarily received both pushes.
 		JsonObject pending = shared(v);
 		for (int i = 0; i < 40 && pending.getAsJsonArray("suggestions").size() < 2; i++) {
@@ -39,6 +39,7 @@ final class SwapSuggestions {
 		check(list.size() == 2, "owner received both suggestions: " + list);
 		check(pending.get("hash").equals(before.get("hash")), "submitting leaves the plan alone");
 		var alice = list.get(0).getAsJsonObject();
+		check(receipt.equals(alice.get("id").getAsString()) && otherReceipt.equals(list.get(1).getAsJsonObject().get("id").getAsString()), "each sender gets their own id");
 		check(alice.get("name").getAsString().equals("Alice") && alice.get("swaps").toString().equals(ReplacedFile.SWAPS), "sender and ordered pairs");
 		String accept = unsafe.replace("}", ",\"suggestion\":" + alice.get("id") + ",\"accept\":true}");
 		String other = accept.replace(alice.get("id").toString(), list.get(1).getAsJsonObject().get("id").toString());
@@ -52,6 +53,7 @@ final class SwapSuggestions {
 		check(send(ctx, "POST", "/api/answerSwaps", accept).body().contains("shared copy changed"), "check the new revision first");
 		call(ctx, "POST", "/api/answerSwaps", accept.replace(before.get("updated").toString(), shared(v).get("updated").toString()));
 		JsonObject after = shared(v);
+		check(!after.has("acceptedSwaps") && !after.has("acceptedSwap"), "owner cannot see sender receipts");
 		check(after.getAsJsonArray("suggestions").isEmpty() && !after.get("hash").equals(before.get("hash")), "accept uses stored pairs only");
 		call(ctx, "POST", restore);
 		call(ctx, "POST", "/api/access", "{\"id\":\"" + id + "\",\"access\":\"private\",\"players\":{}}");
@@ -62,8 +64,7 @@ final class SwapSuggestions {
 		return v.server().computeOnServer(server -> {
 			var p = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
 			try {
-				LitWeb.swapRequest(server, p, op, json(request));
-				return "ok";
+				return LitWeb.swapRequest(server, p, op, json(request));
 			} catch (IOException e) {
 				return e.getMessage();
 			}

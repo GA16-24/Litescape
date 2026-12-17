@@ -115,6 +115,7 @@ public final class LitWeb implements ModInitializer {
 		/** Notes the owner pinned to blocks, numbered in this order. */
 		public List<Pin> pins = new ArrayList<>();
 		private Map<String, Suggestion> suggestions = new LinkedHashMap<>(); // one pending suggestion per builder
+		private Map<String, String> acceptedSwaps = new LinkedHashMap<>(); // last accepted suggestion id per sender
 		/** Volume.hash of its blocks; null until set. */
 		public @org.jspecify.annotations.Nullable String hash;
 	}
@@ -240,6 +241,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.links == null) s.links = new ArrayList<>(); // index.json from before connected parts existed
 				if (s.substitutes == null) s.substitutes = new LinkedHashMap<>(); // index.json from before substitutions existed
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
+				if (s.acceptedSwaps == null) s.acceptedSwaps = new LinkedHashMap<>();
 				if (s.suggestions == null) s.suggestions = new LinkedHashMap<>();
 				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
 				if (s.name != null) s.name = text(s.name, MAX_NAME); // index.json from before names were limited
@@ -372,8 +374,8 @@ public final class LitWeb implements ModInitializer {
 			}
 			case "upload" -> upload(server, player, req);
 			case "swaps", "suggest", "answerSwaps" -> {
-				swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
-				send(player, req.req(), "", new byte[0]);
+				String id = swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
+				send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 			}
 			case "access" -> {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
@@ -703,18 +705,22 @@ public final class LitWeb implements ModInitializer {
 	}
 
 	/** Server thread. The game test sends the same requests on behalf of other players. */
-	public static void swapRequest(MinecraftServer server, ServerPlayer player, String op, JsonObject a) throws IOException {
+	public static String swapRequest(MinecraftServer server, ServerPlayer player, String op, JsonObject a) throws IOException {
 		LitWeb w = instance;
 		if (w == null) throw new IOException("That schematic is no longer shared");
 		Shared s = w.require(player, a.get("id").getAsString());
 		if (!op.equals("suggest") && !canManage(player, s)) throw new IOException("Only " + s.ownerName + " or an operator can change these blocks");
 		if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
 		switch (op) {
-			case "suggest" -> w.suggest(server, player, s, a);
+			case "suggest" -> {
+				w.suggest(server, player, s, a);
+				return s.suggestions.get(player.getStringUUID()).id;
+			}
 			case "answerSwaps" -> w.answerSwaps(server, player, s, a);
 			case "swaps" -> w.swap(server, player, s, swaps(a.get("swaps")));
 			default -> throw new IOException("Unknown swap request");
 		}
+		return "";
 	}
 
 	private static List<Block[]> swaps(com.google.gson.JsonElement pairs) throws IOException {
@@ -754,13 +760,21 @@ public final class LitWeb implements ModInitializer {
 			.orElseThrow(() -> new IOException("This suggestion is no longer pending"));
 		// Remove it in the same index write as the edit. A rejected edit leaves it available for review.
 		var pending = s.suggestions;
+		var accepted = s.acceptedSwaps;
 		s.suggestions = new LinkedHashMap<>(pending);
 		s.suggestions.remove(entry.getKey());
 		try {
-			if (a.get("accept").getAsBoolean()) swap(server, player, s, swaps(entry.getValue().swaps));
-			else saveIndexAndBroadcast(server);
+			if (a.get("accept").getAsBoolean()) {
+				// The sender may miss a broadcast or reconnect. Save the receipt with the new blocks.
+				s.acceptedSwaps = new LinkedHashMap<>(accepted);
+				s.acceptedSwaps.remove(entry.getKey());
+				s.acceptedSwaps.put(entry.getKey(), id);
+				if (s.acceptedSwaps.size() > MAX_PLAYERS) s.acceptedSwaps.remove(s.acceptedSwaps.keySet().iterator().next());
+				swap(server, player, s, swaps(entry.getValue().swaps));
+			} else saveIndexAndBroadcast(server);
 		} catch (IOException | RuntimeException e) {
 			s.suggestions = pending;
+			s.acceptedSwaps = accepted;
 			throw e;
 		}
 	}
@@ -1215,6 +1229,9 @@ public final class LitWeb implements ModInitializer {
 				o.add("suggestions", GSON.toJsonTree(s.suggestions.values()));
 			} else o.remove("suggestions");
 			if (!s.owner.equals(player.getStringUUID())) o.addProperty("suggested", s.suggestions.containsKey(player.getStringUUID()));
+			o.remove("acceptedSwaps");
+			String accepted = s.acceptedSwaps.get(player.getStringUUID());
+			if (accepted != null) o.addProperty("acceptedSwap", accepted);
 			o.remove("answers"); // who turned it down is their own business
 			o.remove("positions"); // each player learns only whether they show themselves
 			o.addProperty("showMe", s.positions.contains(player.getStringUUID()));
