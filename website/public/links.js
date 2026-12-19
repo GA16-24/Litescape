@@ -1,37 +1,33 @@
-// Counts an arrival from the app's export dialog and a press of the button, once per browser, and sends nothing else.
 const button = document.getElementById('want');
+const status = document.getElementById('want-status');
+const from = new URLSearchParams(location.search).getAll('from');
+const source = from.length === 1 && ['export', 'door'].includes(from[0]) ? from[0] : 'other';
+if (location.search) history.replaceState(null, '', location.pathname);
 
-const counted = (name) => {
+async function count(path) {
   try {
-    return localStorage.getItem(`links.${name}`);
+    const res = await fetch(`/api/links/${path}`, { method: 'POST' });
+    if (res.status === 429) return { limited: true };
+    if (res.ok) return { saved: true, week: await res.text() };
   } catch {}
-};
-async function count(name) {
-  const res = await fetch(`/api/links/${name}`, { method: 'POST' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  try {
-    localStorage.setItem(`links.${name}`, '1');
-  } catch {}
-}
-function thank() {
-  button.disabled = true;
-  button.textContent = 'Thanks, noted';
+  return {};
 }
 
-if (new URLSearchParams(location.search).get('from') === 'export') {
-  history.replaceState(null, '', location.pathname); // so a copied address doesn't count as coming from the app
-  if (!counted('opened')) count('opened').catch(() => {});
-}
-
-if (counted('wanted')) thank();
+const opened = count(`opened/${source}`);
 button.addEventListener('click', async () => {
+  if (button.disabled) return;
   button.disabled = true;
-  try {
-    await count('wanted');
-    thank();
-    document.getElementById('want-status').textContent = 'You can close this page and go back to building.';
-  } catch {
-    button.disabled = false;
-    document.getElementById('want-status').textContent = "That didn't go through. Try again in a moment.";
+  status.textContent = 'Sending your vote…';
+  const load = await opened;
+  const vote = load.week && (await count(`wanted/${source}/${load.week}`));
+  if (load.limited || vote?.limited) {
+    status.textContent = 'Too many requests from this network. Reload the page in an hour to try again.';
+  } else if (!load.week) {
+    status.textContent = "We couldn't count this visit. Reload the page to try again.";
+  } else if (!vote.saved) {
+    status.textContent = "We couldn't confirm your vote. Reload the page to try again.";
+  } else {
+    button.textContent = 'Thanks, noted';
+    status.textContent = 'You can close this page and go back to building.';
   }
 });

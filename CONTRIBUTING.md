@@ -148,13 +148,15 @@ The three CodeQL analyses and Dependency review remain required on GitHub. They 
 
 ## Reading the hosted-links count
 
-The site's [/links](https://litescapemc.pages.dev/links) page asks whether people want hosted links. To read its totals, log in to the maintainer's Cloudflare account with `npx wrangler@4.168.0 login`, then:
+The site's [/links](https://litescapemc.pages.dev/links) page asks whether people want hosted links. To read its weekly totals, log in to the maintainer's Cloudflare account with `npx wrangler@4.168.0 login`, then run
 
 ```sh
-npx wrangler@4.168.0 d1 execute litescape-links --remote --config website/wrangler.jsonc --command "SELECT * FROM counts"
+npx wrangler@4.168.0 d1 execute litescape-links --remote --config website/wrangler.jsonc --command "$(cat website/links.sql)"
 ```
 
-`opened` is how many browsers came from the app's export dialog, `wanted` how many pressed "I'd use this". Both are approximate. A browser counts once until its site data is cleared, and each running copy of the Worker stops counting an address after five of each in an hour. It remembers that only in memory, so a determined person can still push the numbers up.
+Each row shows a Monday UTC week and entry with at least one counted load. Only a single `from=export` or `from=door` selects that entry. Everything else counts as `other`. A copied address drops the label. A reload counts as another visit. The first vote on a page counts toward its load's week, even across Sunday midnight. The Worker accepts votes for the current and preceding week.
+
+Read the percentage as votes divided by loads for that row. The old `opened` and `wanted` totals cover different audiences and stay separate. These are approximate page counts, not unique people. Each running Worker limits an address to five loads and five vote requests per hour across all entries, in memory only. Shared addresses, failed requests and repeated visits can skew the result.
 
 ## Parallel PRs
 
