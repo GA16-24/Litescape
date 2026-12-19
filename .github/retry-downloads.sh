@@ -4,6 +4,8 @@
 set -uo pipefail
 log=$(mktemp) || exit 1
 trap 'rm -f "$log"' EXIT
+# Gradle may handle an interrupt and report an ordinary failure instead of 130.
+trap 'exit 130' INT
 # Gradle's ten attempts with exponential backoff can consume the job before we switch repositories.
 set -- "$@" -Dorg.gradle.internal.repository.max.tentatives=3
 mirror=2
@@ -26,9 +28,12 @@ for attempt in 1 2 3; do
     fi
     exit 0
   fi
-  # Ignore client log messages before Gradle reports the failure. Wrapper downloads can fail before that heading.
+  # The child may receive a signal without the wrapper.
+  [ "$status" -lt 128 ] || exit "$status"
+  # Wrapper downloads can fail without a heading. Ignore the shader compiler's missing attributes.
   awk '
     /^\* What went wrong:/ { download = 0 }
+    { gsub(/Could not find vertex shader attribute/, "") }
     /Could not (resolve|download|GET|HEAD|find) |terminated the handshake|was not found in any of the following sources|Connection reset/ { download = 1 }
     END { exit !download }
   ' "$log" || exit "$status"

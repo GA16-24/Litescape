@@ -11,7 +11,7 @@ const task = 'Set active project to 1.21.1';
 const direct = `${task}|-Dorg.gradle.internal.repository.max.tentatives=3`;
 const mirror = `${direct}|--init-script|.github/maven-mirror.init.gradle`;
 
-function run(errors, preferMirror = '0') {
+function run(errors, preferMirror = '0', signal = '') {
   const dir = mkdtempSync(join(tmpdir(), 'litescape-retry-'));
   try {
     writeFileSync(join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
@@ -22,14 +22,24 @@ function run(errors, preferMirror = '0') {
       error=$(sed -n "$((attempt))p" errors)
       [ -n "$error" ] || exit 0
       printf '%b\\n' "$error" >&2
+      case "$SIGNAL" in
+        wrapper) kill -INT "$WRAPPER_PID" ;;
+        INT|TERM) kill -s "$SIGNAL" "$$" ;;
+      esac
       exit $((10 + attempt))
     `;
     writeFileSync(join(dir, 'errors'), `${errors.join('\n')}\n`);
     const env = join(dir, 'env');
     writeFileSync(env, '');
-    const result = spawnSync(retry, ['bash', '-c', gradle, 'gradlew', task], {
+    const command = ['bash', '-c', gradle, 'gradlew', task];
+    const result = spawnSync('bash', ['-c', 'export WRAPPER_PID=$$; exec "$@"', '_', retry, ...command], {
       cwd: dir,
-      env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_ENV: env, LITESCAPE_MAVEN_MIRROR: preferMirror },
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        GITHUB_ENV: env,
+        LITESCAPE_MAVEN_MIRROR: preferMirror,
+        SIGNAL: signal,
+      },
       encoding: 'utf8',
     });
     const calls = readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
@@ -68,4 +78,21 @@ test('build and test failures stop immediately even after a download retry', () 
     calls: [direct, mirror],
     next: '',
   });
+});
+
+test('a shader warning without a Gradle failure heading does not retry a failed client', () => {
+  const shader = "Could not find vertex shader attribute 'Normal' to match BindAttributeLocation request.";
+  assert.deepEqual(run([shader]), { status: 11, calls: [direct], next: '' });
+  const download = `${shader}\\n* What went wrong:\\nCould not find gson-2.14.0.jar`;
+  assert.deepEqual(run([download]), { status: 0, calls: [direct, mirror], next: 'LITESCAPE_MAVEN_MIRROR=1' });
+});
+
+test('an interrupted build stays failed even after a download error', () => {
+  for (const [signal, status] of [
+    ['INT', 130],
+    ['TERM', 143],
+    ['wrapper', 130],
+  ]) {
+    assert.deepEqual(run(['Connection reset'], '0', signal), { status, calls: [direct], next: '' });
+  }
 });
