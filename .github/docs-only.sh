@@ -10,6 +10,7 @@ if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]] && git rev-parse --verify -q HEA
     fi
     case "$path" in
       desktop/*|website/*|web-dev/*) scope=app ;;
+      open-look/README.md|open-look/LICENSE|journeys/README.md) scope=app ;;
       *) scope=full; break ;;
     esac
   done <<< "$files"
