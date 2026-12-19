@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+name=org.litescape.browser-ci
+domain="user/$(id -u)"
+file="$HOME/Library/LaunchAgents/$name.plist"
+case "${1:-status}" in
+    start)
+        for input in pins boot browsers.img Image ramdisk controller.py receipt.py docs-only.sh; do
+            if [[ ! -s "$input" ]]; then echo "Missing $input. Check the installation." >&2; exit 1; fi
+        done
+        if [[ ! -x boot || ! -x docs-only.sh ]]; then echo "Check executable permissions." >&2; exit 1; fi
+        mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.gradle"
+        /usr/bin/python3 - "$file" "$name" <<'PY'
+import os, plistlib, sys
+with open(sys.argv[1], "wb") as file:
+    plistlib.dump(dict(Label=sys.argv[2], LimitLoadToSessionType="Background", StartInterval=10,
+                       RunAtLoad=True, WorkingDirectory=os.getcwd(),
+                       ProgramArguments=["/usr/bin/python3", "-B", os.path.abspath("controller.py")],
+                       EnvironmentVariables={"PATH": "/opt/homebrew/bin:/usr/bin:/bin"}), file)
+PY
+        launchctl enable "$domain/$name"
+        launchctl bootstrap "$domain" "$file"
+        ;;
+    stop)
+        launchctl disable "$domain/$name"
+        launchctl bootout --wait "$domain/$name"
+        ;;
+    status) launchctl print "$domain/$name" ;;
+    *) exit 2 ;;
+esac
