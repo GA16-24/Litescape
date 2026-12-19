@@ -15,7 +15,7 @@ abstract class FarmPacingMixin {
 	// Fabric synchronizes the integrated server with the client and allows at most one tick per frame.
 	// During the farm's sprints let each frame advance a tick instead of waiting 50 ms.
 	@Inject(method = "getTickTargetMillis", at = @At("RETURN"), cancellable = true)
-	private void paceFarm(float normal, CallbackInfoReturnable<Float> result) {
+	private void paceFarm(CallbackInfoReturnable<Float> result) {
 		if (FarmPacing.active()) result.setReturnValue(1F);
 	}
 	//?}
