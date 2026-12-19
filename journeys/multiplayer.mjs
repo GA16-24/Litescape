@@ -132,6 +132,9 @@ async function checkAdmins(shareId, placement, port) {
   await op(owner, false);
   await playerCommand(builder, `grant ${id}`, 'Waiting for the creator');
   await playerCommand(builder, 'revoke', 'No live grant');
+  await until('unpublished approval withdrawn', () => owner.log.includes('Approval withdrawn. Nothing was published.'));
+  assert(!owner.log.includes('Public link removal'));
+  assert.equal(live.events.length, 0);
   await inspect(id);
   await op(builder, false);
   await playerCommand(builder, `grant ${id}`, '<--[HERE]');
@@ -418,6 +421,7 @@ level-seed=816742
   rmSync(join(root, builder.name, 'place'));
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
   await playerCommand(owner, 'publish Bridge', 'No live permission');
+  assert(owner.log.includes('inspect RiverOwner'));
   await checkAdmins(id, placement, port);
   const firstApproval = await adminGrant(id, false);
   await checkHelp(owner, 'creator');

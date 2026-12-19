@@ -26,6 +26,7 @@ public class Inputs implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			if (overlay) return;
 			for (var part : message.toFlatList())
 				if (part.getStyle().getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand click
 					&& click.command().startsWith("/litescape live grant"))

@@ -189,7 +189,8 @@ final class LivePublisher {
 
 	String revoke() {
 		if (removing || (link == null && grant == null)) return message;
-		notifyOwner("Live publishing stopped. Public link removal may take a moment.");
+		notifyOwner(link == null ? "Approval withdrawn. Nothing was published."
+			: "Live publishing stopped. Public link removal may take a moment.");
 		grant = null;
 		plan = null;
 		scan = null;

@@ -125,7 +125,7 @@ final class LiveCommands {
 				source.sendSystemMessage(Component.literal(manage(source, operation, input, token)));
 			} else {
 				source.sendSystemMessage(Component.literal("No live permission. Ask a full operator to run /litescape live inspect "
-					+ player.getName().getString() + "."));
+					+ source.getTextName() + "."));
 				return 0;
 			}
 			return 1;
