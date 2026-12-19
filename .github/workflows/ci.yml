@@ -223,7 +223,7 @@ jobs:
           printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://azure.archive.ubuntu.com/ubuntu/\tpriority:2\n' |
             sudo tee /etc/apt/apt-mirrors.txt
           sudo sed -E -i 's#https?://([a-z0-9-]+\.)+archive\.ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/apt-mirrors.txt#g' /etc/apt/sources.list.d/ubuntu.sources
-          web-dev/node_modules/.bin/playwright-core install --with-deps chromium firefox webkit
+          web-dev/node_modules/.bin/playwright-core install --with-deps --only-shell chromium firefox webkit
           sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
       - name: Check again after installation
         id: mac
