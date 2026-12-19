@@ -53,6 +53,23 @@ test('a later successful test step counts even when a different step fails the j
   assert.equal(flakes.incidents[0].type, 'unknown');
 });
 
+test('the hosted browser pair keeps per-engine attribution and rejects ambiguous or unrelated logs', async () => {
+  const start = 'timeZ ##[group]Run exec .github/browser-tests.sh web-dev/own-textures.mjs\n';
+  const failed = `${start}timeZ ✖ firefox:\ntimeZ [firefox]   faulty title\ntimeZ ✔ webkit: your own textures show\n`;
+  const passed = `${start}timeZ ✔ firefox: your own textures show\n`;
+  const retry = (log) => classify([job(1), job(2, 'success')], (j) => (j.id === 100 ? failed : log));
+  const [first] = (await retry(passed)).failures;
+  assert.equal(first.id, 'web-dev/own-textures.mjs · firefox');
+  assert.equal(first.pass, 200);
+  for (const log of [
+    passed + good,
+    passed.replace('own-textures', 'export-opens'),
+    passed.replace('.mjs', '.mjs.old'),
+  ]) {
+    assert.equal((await retry(log)).failures[0].pass, null);
+  }
+});
+
 test('another SHA, run, job, gate, skipped step, cancellation or missing log cannot confirm a pass', async () => {
   const retry = job(2, 'success');
   for (const other of [
