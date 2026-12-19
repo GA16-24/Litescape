@@ -385,7 +385,8 @@ public class EndToEndTest implements FabricClientGameTest {
 				JsonObject sst = json(save("status-shared.json", call(ctx, "GET", "/api/status?type=shared&id=" + shared)));
 				check(sst.getAsJsonArray("counts").toString().equals(c.toString()), "server status " + sst.get("counts") + " matches client " + c + ", substitutes included");
 				check(st.get("shortfalls").equals(sst.get("shortfalls")), "shared and local shopping shortfalls agree");
-				ctx.waitTicks(20); // the server answers one status request per player every 750 ms
+				long statusAt = System.currentTimeMillis();
+				ctx.waitFor(unused -> System.currentTimeMillis() - statusAt >= 750, 20);
 				JsonObject swst = json(call(ctx, "GET", "/api/status?type=shared&id=" + shared + "&counts=1&swaps=" + SWAP));
 				check(swst.get("swapped").getAsBoolean() && swst.getAsJsonArray("counts").equals(swappedCounts), "the server applies swaps like the client: " + swst + " vs " + swappedCounts);
 				check(String.valueOf(sst.getAsJsonObject("placed").get(String.valueOf(farm[0]))).equals("\"minecraft:wheat[age=2]\""), "a share's card says what is really there: " + sst.get("placed"));
@@ -530,13 +531,12 @@ public class EndToEndTest implements FabricClientGameTest {
 				Pinned.verify(views);
 				PlacedItems.verify(views);
 				ReplacedFile.verify(views);
-				ServerLimits.verify(views);
+				ServerLimits.verify(views, this);
 				SharedSwaps.verify(views);
 				SwapSuggestions.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
 
-				saveTextures(ctx);
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
 				call(ctx, "POST", "/api/load?id=" + shared);
 				call(ctx, "POST", "/api/unshare?id=" + shared);
@@ -685,6 +685,7 @@ public class EndToEndTest implements FabricClientGameTest {
 
 		// Each portal leads to the other, by the game's rules: nearest portal block, then the lowest.
 		JsonArray portals = json(save("portals.json", call(ctx, "GET", "/api/portals?id=" + overworld))).getAsJsonArray("portals");
+		long portalsAt = System.currentTimeMillis();
 		check(portals.size() == 2, "one portal in each part: " + portals);
 		JsonObject there = portals.get(0).getAsJsonObject(), back = portals.get(1).getAsJsonObject();
 		check(there.get("part").getAsString().equals(overworld) && there.get("lands").getAsString().equals("portal") && there.get("in").getAsString().equals(nether)
@@ -722,7 +723,9 @@ public class EndToEndTest implements FabricClientGameTest {
 		for (int i = 0; i < 40 && !links(st, overworld).isEmpty(); i++, ctx.waitTicks(5)) st = json(call(ctx, "GET", "/api/state"));
 		check(links(st, overworld).isEmpty(), "an unshared part leaves the other's list");
 		s.runCommand("execute in minecraft:the_nether run fill 8 71 2 9 73 2 air");
-		ctx.waitTicks(45); // the server answers a portal check at most every 2 s
+		ctx.waitTicks(5); // let the portal removal settle
+		// The other requests since the first portal check count toward the server's two-second cooldown.
+		ctx.waitFor(unused -> System.currentTimeMillis() - portalsAt >= 2000, 40);
 		JsonObject alone = json(call(ctx, "GET", "/api/portals?id=" + overworld)).getAsJsonArray("portals").get(0).getAsJsonObject();
 		check(alone.get("lands").getAsString().equals("new") && alone.get("at").toString().equals("[7,-59,2]"), "no portal in range: the game builds one " + alone);
 		call(ctx, "POST", "/api/unshare?id=" + overworld);
@@ -1451,7 +1454,7 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	/** The textures of every view collected so far, for web-dev/serve.mjs. */
-	private void saveTextures(ClientGameTestContext ctx) throws IOException {
+	void saveTextures(ClientGameTestContext ctx) throws IOException {
 		record Texture(String path, Path file, CompletableFuture<HttpResponse<byte[]>> response) {}
 		var remaining = textures.iterator();
 		while (remaining.hasNext()) {

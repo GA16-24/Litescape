@@ -25,7 +25,7 @@ import net.minecraft.world.level.storage.LevelResource;
 
 /** What the server bounds for each player: share names, decoded shares kept in memory, heavy requests, and contribution saves that fail. */
 final class ServerLimits {
-	static void verify(EndToEndTest.Views v) throws IOException {
+	static void verify(EndToEndTest.Views v, EndToEndTest test) throws IOException {
 		var ctx = v.ctx();
 		LinkedHashMap<String, Volume> cache = new LinkedHashMap<>(16, 0.75f, true);
 		LitWeb.cache(cache, "a", new Volume(0, 0, 0, 10, 1, 1), 25);
@@ -44,9 +44,12 @@ final class ServerLimits {
 		boolean readOnly = !Files.isWritable(dir); // as root it stays writable, and only the save itself is checked
 		try {
 			v.server().runOnServer(s -> LitWeb.onPlaced(s.getPlayerList().getPlayers().getFirst(), new BlockPos(-1000, -60, -1000), Blocks.STONE.defaultBlockState()));
+			int from = v.server().computeOnServer(MinecraftServer::getTickCount);
+			// Fetch the client textures while the server ticks toward its next save. They don't use the shares folder.
+			test.saveTextures(ctx);
 			if (readOnly) {
-				int from = v.server().computeOnServer(MinecraftServer::getTickCount);
 				for (int i = 0; i < 600 && v.server().computeOnServer(MinecraftServer::getTickCount) < from + 101; i++) ctx.waitTicks(5); // past one flush, which fails
+				check(v.server().computeOnServer(MinecraftServer::getTickCount) >= from + 101, "the server ran past a contribution flush");
 				check(shared(v, small).getAsJsonObject("contributors").isEmpty(), "no contributors are pushed while the save fails");
 			}
 		} finally {
@@ -92,7 +95,9 @@ final class ServerLimits {
 			check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(busy), "a capture waits for the allowance");
 			check(request(v, "recipes", "", new byte[0]).equals(busy), "a recipe table waits for the allowance");
 			refill(v, one, busy);
-			ctx.waitTicks(100); // so the checks after this one start well above zero
+			// The allowance refills by two million units per second. Leave four million for the following swap checks.
+			long recovered = System.currentTimeMillis();
+			ctx.waitFor(unused -> System.currentTimeMillis() - recovered >= 2000, 100);
 			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 200, "the share downloads once the allowance recovers");
 		} finally {
 			op(v, false);
