@@ -263,6 +263,11 @@ async function check(name, browserType, executablePath) {
             return h.hidden ? null : h.querySelector('.hc-pos')?.textContent;
           });
         }
+        const slide = (value) =>
+          p.locator('#layer-slider').evaluate((slider, position) => {
+            slider.value = position ?? slider.max;
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          }, value);
         const xyz = pos?.split(',').map(Number);
         if (!xyz || xyz.some((v, k) => !(v >= 0 && v < [20, 14, 19][k])))
           problems.push(`hovering a block shows ${JSON.stringify(pos)}, not a position in the build`);
@@ -318,6 +323,19 @@ async function check(name, browserType, executablePath) {
             return cube.contains(document.elementFromPoint(x + width / 2, y + height / 2));
           });
           if (!cubeReachable) problems.push('Measure covers the view cube in landscape');
+          await p.setViewportSize({ width: 320, height: 568 });
+          await p.click('[data-mode=order]');
+          await p.waitForSelector('#order-card .hc-title');
+          await slide('3');
+          await p.waitForSelector('#order-card .hc-sub:text("Stage 4 of")');
+          await p.waitForFunction(() => {
+            const rect = (id) => document.getElementById(id).getBoundingClientRect();
+            const measure = rect('measure-card');
+            return measure.height > 0 && measure.bottom <= rect('order-card').top;
+          });
+          await p.locator('.measure-end .num').nth(1).click({ trial: true });
+          await p.click('[data-mode=all]');
+          await p.locator('#measure-close').click({ trial: true });
           await p.keyboard.press('Escape');
           if (await p.isVisible('#measure-card')) problems.push('Escape left Measure on');
           await p.click('#toggle-sidebar');
@@ -365,11 +383,6 @@ async function check(name, browserType, executablePath) {
         if (densityProblem) problems.push(densityProblem);
         await p.click('[data-cam=on]');
         await p.click('[data-mode=single]');
-        const slide = (value) =>
-          p.locator('#layer-slider').evaluate((slider, position) => {
-            slider.value = position ?? slider.max;
-            slider.dispatchEvent(new Event('input', { bubbles: true }));
-          }, value);
         await slide('1');
         await p.click('#act-views');
         await p.fill('#view-name', 'Floor plan');
