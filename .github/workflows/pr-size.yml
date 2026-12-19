@@ -69,12 +69,12 @@ jobs:
           gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=size:$size" --silent
 
   evidence:
-    name: PR evidence (advisory)
+    name: PR evidence
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     concurrency:
-      group: pr-evidence-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' }}
-      cancel-in-progress: true
+      group: pr-evidence-${{ github.event.pull_request.head.sha }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read # current description, revisions and filenames
@@ -83,12 +83,8 @@ jobs:
       - name: Check evidence using only the trusted workflow revision
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          if ! gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/pr-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" > "$RUNNER_TEMP/pr-evidence.mjs"; then
-            echo "::warning::Evidence validator unavailable. Review the current PR manually."
-            exit 0
-          fi
-          node "$RUNNER_TEMP/pr-evidence.mjs" "$PR"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/pr-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" > "$RUNNER_TEMP/pr-evidence.mjs"
+          node "$RUNNER_TEMP/pr-evidence.mjs"
