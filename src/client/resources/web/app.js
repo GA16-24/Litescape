@@ -429,6 +429,12 @@ function frameCamera(w, h, cut) {
 }
 new ResizeObserver(resize).observe($('stage'));
 new ResizeObserver(resize).observe($('inspector'));
+const orderSpace = new ResizeObserver(() => {
+  const order = $('order-card');
+  const space = order.offsetHeight && $('stage').getBoundingClientRect().bottom - order.getBoundingClientRect().top + 8;
+  $('measure-card').style.setProperty('--order-space', `${space}px`);
+});
+for (const id of ['order-card', 'layers', 'cam-preset']) orderSpace.observe($(id));
 controls.addEventListener('change', () => {
   pickQueued = true;
   needsRender = true;
