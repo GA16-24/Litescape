@@ -4245,9 +4245,9 @@ function savePinDraft() {
 /** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */
 function cancelPin() {
   const k = S.pinDraft?.k ?? -1;
+  if (S.pinPick) canvas.style.cursor = '';
   S.pinPick = false;
   clearPinDraft();
-  canvas.style.cursor = '';
   renderInspector();
   $('inspector')
     .querySelector(k >= 0 ? `[data-pin-edit="${k}"]` : '[data-pin-add]')

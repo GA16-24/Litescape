@@ -181,10 +181,24 @@ async function check(name, browserType, executablePath) {
     };
     await openFile(p);
     await p.locator('#overlay').waitFor({ state: 'hidden' });
-    await checkCottage(p);
+    const { x, y } = await checkCottage(p);
     await p.click('[data-move-notes]');
     await p.waitForSelector('#pins .pin-text');
     expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');
+
+    const cursor = () => p.locator('#gl').evaluate((canvas) => getComputedStyle(canvas).cursor);
+    await p.click('[data-pin-add]');
+    expect((await cursor()) === 'crosshair', 'picking a note has no crosshair');
+    await p.click('[data-pin-cancel]');
+    expect((await cursor()) !== 'crosshair', 'canceling note placement kept the crosshair');
+    await p.click('[data-pin-edit="0"]');
+    await p.click('#act-measure');
+    await p.click('[data-pin-cancel]');
+    expect((await cursor()) === 'crosshair', 'canceling a note draft cleared the Measure crosshair');
+    await p.mouse.click(x, y);
+    expect((await p.locator('.measure-end').count()) === 1, 'Measure lost the next block after canceling a note');
+    await p.keyboard.press('Escape');
+    expect((await cursor()) !== 'crosshair', 'leaving Measure kept the crosshair');
 
     const mover = await ctx.newPage();
     const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });
