@@ -232,3 +232,28 @@ test('a confirmed GitHub rate limit stops new reads and marks partial coverage',
   assert.equal(report.coverage.incomplete, 29);
   assert.match(markdown(report), /rate limit reached/);
 });
+
+test('secondary limits in a 403 body stop collection even with remaining quota', async () => {
+  const runs = Array.from({ length: 300 }, (_, id) => ({ ...run, id }));
+  let requests = 0;
+  const report = await collect(async (path) => {
+    if (path.startsWith('actions/runs?')) {
+      const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+      return { total_count: 300, workflow_runs: runs.slice((page - 1) * 100, page * 100) };
+    }
+    if (path.startsWith('pulls?')) return [];
+    if (++requests === 1) return { total_count: 0, jobs: [] };
+    return github(path, async () =>
+      Response.json(
+        { message: 'You have exceeded a secondary rate limit. private detail' },
+        { status: 403, headers: { 'x-ratelimit-remaining': '987' } },
+      ),
+    );
+  });
+  assert.ok(requests <= 5, `started ${requests} job requests`);
+  assert.equal(report.coverage.rateLimited, true);
+  assert.equal(report.coverage.incomplete, 299);
+  assert.doesNotMatch(JSON.stringify(report) + markdown(report), /private detail/);
+  const denied = async () => Response.json({ message: 'Forbidden' }, { status: 403 });
+  await assert.rejects(github('actions/jobs/1/logs', denied), /GitHub returned 403/);
+});

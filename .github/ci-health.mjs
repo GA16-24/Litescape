@@ -10,8 +10,7 @@ const day = 86400000;
 
 class RateLimited extends Error {}
 
-async function read(response, limit) {
-  if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+async function readBody(response, limit) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
@@ -30,20 +29,26 @@ export async function github(path, request = fetch) {
     redirect: log ? 'manual' : 'error',
     headers: { Authorization: `Bearer ${process.env.GH_TOKEN}` },
   });
-  if (
-    response.status === 429 ||
-    (response.status === 403 &&
-      (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')))
-  )
-    throw new RateLimited();
-  if (!log) return JSON.parse(await read(response, 16 * 1024 * 1024));
+  if (response.status === 429) throw new RateLimited();
+  if (response.status === 403) {
+    if (
+      response.headers.get('x-ratelimit-remaining') === '0' ||
+      response.headers.has('retry-after') ||
+      (response.body && /secondary rate limit/i.test(await readBody(response, 16384)))
+    )
+      throw new RateLimited();
+  }
+  if (!response.ok && !(log && response.status === 302)) throw new Error(`GitHub returned ${response.status}`);
+  if (!log) return JSON.parse(await readBody(response, 16 * 1024 * 1024));
 
   // Signed log URLs are temporary credentials. Never send the API token to storage or print either URL.
   const url = new URL(response.headers.get('location'));
   if (response.status !== 302 || url.protocol !== 'https:' || !url.hostname.endsWith('.blob.core.windows.net')) {
     throw new Error('Unexpected log redirect');
   }
-  return read(await request(url, options), 4 * 1024 * 1024);
+  const download = await request(url, options);
+  if (!download.ok) throw new Error('Log unavailable');
+  return readBody(download, 4 * 1024 * 1024);
 }
 
 function seconds(start, end) {
