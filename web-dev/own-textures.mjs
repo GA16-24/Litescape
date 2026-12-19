@@ -92,6 +92,7 @@ async function checkHeldDraft(browser, expect) {
   await other.goto(`${ORIGIN}/api/state`);
   await other.evaluate(() => localStorage.setItem('litweb.lang', 'de'));
   await p.waitForSelector('#lang-pending:not([hidden])', { state: 'attached', timeout: 5000 });
+  await p.bringToFront();
   await p.click('#open-settings');
   expect(await p.isDisabled('#reload-lang'), 'a language change could discard the hidden draft');
   await p.click('#close-settings');
