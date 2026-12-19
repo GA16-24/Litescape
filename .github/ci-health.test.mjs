@@ -10,6 +10,7 @@ import {
   markdown,
   measure,
   selector,
+  slowdowns,
   summarize,
 } from './ci-health.mjs';
 
@@ -256,4 +257,31 @@ test('secondary limits in a 403 body stop collection even with remaining quota',
   assert.doesNotMatch(JSON.stringify(report) + markdown(report), /private detail/);
   const denied = async () => Response.json({ message: 'Forbidden' }, { status: 403 });
   await assert.rejects(github('actions/jobs/1/logs', denied), /GitHub returned 403/);
+});
+
+test('runner growth needs four sustained increases above both thresholds in one comparable scope', () => {
+  const sample = Array.from({ length: 15 }, (_, id) => ({
+    ...measure({ ...run, id, run_attempt: 1, created_at: at(id) }, [{ ...job, conclusion: 'success' }], []),
+    scope: 'full',
+    runnerSeconds: id >= 11 ? 500 : 400,
+    jobQueue: { p90: id >= 10 ? 101 : 1 },
+  }));
+  const report = (rows) => slowdowns(rows).join('\n');
+  assert.match(report(sample), /Runner 400 → 500 · \[4\/5 up\].*Queue 1 → 101/);
+  assert.match(report(sample), /docs · 0\/15/);
+  for (const change of [
+    { scope: 'app' },
+    { attempts: 2 },
+    { event: 'push' },
+    { workflow: 'desktop' },
+    { result: 'cancelled' },
+    { runnerSeconds: null },
+  ]) {
+    assert.match(report([...sample.slice(0, 14), { ...sample[14], ...change }]), /full · 14\/15/);
+  }
+  const slower = sample.map((r) => ({ ...r, runnerSeconds: 400, longestJob: r.id >= 11 ? 35 : 20 }));
+  assert.match(report(slower), /Longest job 20 → 35 · \[4\/5 up/);
+  assert.doesNotMatch(report(sample.map((r) => ({ ...r, runnerSeconds: r.runnerSeconds / 2 }))), /5 up/);
+  sample[14].runnerSeconds--;
+  assert.doesNotMatch(report(sample), /5 up/);
 });

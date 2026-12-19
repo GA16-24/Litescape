@@ -140,6 +140,7 @@ export function measure(run, jobs, prs) {
     pr: pr?.number ?? null,
     merge: pr ? seconds(pr.created_at, pr.merged_at) : null,
     jobQueue: stats(jobs.map((job) => seconds(job.created_at, job.started_at))),
+    longestJob: jobs.length ? Math.max(...jobs.map((job) => seconds(job.started_at, job.completed_at))) : null,
     runnerSeconds: jobs.length ? jobs.reduce((sum, job) => sum + seconds(job.started_at, job.completed_at), 0) : null,
   };
 }
@@ -298,6 +299,49 @@ export async function collect(get = github, now = new Date()) {
   };
 }
 
+export function slowdowns(rows) {
+  const lines = [
+    '## PR slowdowns',
+    '',
+    'CI successes without reruns. Median seconds, previous ten → latest five. Queue uses each run’s p90 job wait.',
+    '',
+  ];
+  for (const scope of ['docs', 'app', 'full']) {
+    const sample = rows
+      .filter(
+        (r) =>
+          r.workflow === 'ci' &&
+          r.event === 'pull_request' &&
+          r.scope === scope &&
+          r.result === 'success' &&
+          r.attempts === 1 &&
+          [r.green, r.runnerSeconds, r.longestJob, r.jobQueue?.p90].every(Number.isFinite),
+      )
+      .sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
+    if (sample.length < 15) {
+      lines.push(`- ${scope} · ${sample.length}/15 runs available`);
+      continue;
+    }
+    const recent = sample.slice(0, 5);
+    const baseline = sample.slice(5, 15);
+    const median = (group, read) => stats(group.map(read)).p50;
+    const pair = (read) => `${median(baseline, read)} → ${median(recent, read)}`;
+    function trend(label, read, floor) {
+      const previous = median(baseline, read);
+      const limit = previous + Math.max(floor, previous / 4);
+      const high = recent.filter((r) => read(r) >= limit);
+      const text = `${label} ${pair(read)}`;
+      return high.length >= 4 ? `**${text} · [${high.length}/5 up](${high[0].url})**` : text;
+    }
+    const work = trend('Runner', (r) => r.runnerSeconds, 60);
+    const longest = trend('Longest job', (r) => r.longestJob, 15);
+    lines.push(
+      `- ${scope} · ${work} · ${longest} · Queue ${pair((r) => r.jobQueue.p90)} · Green ${pair((r) => r.green)}`,
+    );
+  }
+  return [...lines, ''];
+}
+
 export function markdown({ generated, coverage, summary, rows, flakes }) {
   function cell({ p50, p90, n }, scale = 1) {
     const show = (value) => (scale === 1 ? value : (value / scale).toFixed(1));
@@ -309,6 +353,7 @@ export function markdown({ generated, coverage, summary, rows, flakes }) {
     `${generated} · ${rows.length} runs from ${coverage.listed} completed workflows since ${coverage.since}.${coverage.truncated ? ' **Newest 300 only.**' : ''}`,
     `${coverage.incomplete} incomplete runs excluded · ${coverage.unavailableLogs} unavailable logs · ${coverage.skippedLogs} test logs over budget. [Definitions and retention](https://github.com/${repo}/blob/main/docs/ci-health.md)`,
     '',
+    ...slowdowns(rows),
     ...flakeMarkdown(flakes),
     '## Workflow timing',
     '',
