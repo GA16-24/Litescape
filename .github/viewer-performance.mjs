@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { compare, summarize } from '../web-dev/benchmark-report.mjs';
 
 const repo = 'https://github.com/GA16-24/Litescape';
@@ -71,7 +72,7 @@ export function trend(reports, { sha, run, attempt, profile }) {
   return { comparisons, warnings, markdown: lines.join('\n') };
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
   const { GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt, GITHUB_STEP_SUMMARY: summary } = process.env;
   const sha = git('rev-parse', 'HEAD');
