@@ -33,7 +33,8 @@ final class WidePalette {
 		String id = upload(v, data, 0);
 		v.server().runOnServer(server -> LitWeb.onPlaced(server.getPlayerList().getPlayers().getFirst(), new BlockPos(X, Y, Z), Blocks.STONE.defaultBlockState()));
 		JsonObject contributors = null;
-		for (int i = 0; i < 60 && contributors == null; i++, ctx.waitTicks(10)) {
+		for (int i = 0; i < 60 && contributors == null; i++) {
+			if (i != 0) ctx.waitTicks(10);
 			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared")) {
 				JsonObject cs = e.getAsJsonObject().getAsJsonObject("contributors");
 				if (e.getAsJsonObject().get("id").getAsString().equals(id) && cs != null && !cs.isEmpty()) contributors = cs;

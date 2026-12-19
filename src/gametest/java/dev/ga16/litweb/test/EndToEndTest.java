@@ -336,7 +336,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				// Share with 8 blocks of surroundings: the view is the schematic set into the terrain around it.
 				String shared = json(call(ctx, "POST", "/api/share?id=" + placement + "&margin=8")).get("id").getAsString();
 				String st3 = "";
-				for (int i = 0; i < 40 && !st3.contains("\"sharedId\":\"" + shared); i++, ctx.waitTicks(5)) st3 = call(ctx, "GET", "/api/state");
+				for (int i = 0; i < 40 && !st3.contains("\"sharedId\":\"" + shared); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					st3 = call(ctx, "GET", "/api/state");
+				}
 				check(st3.contains("\"sharedId\":\"" + shared), "shared list push reached the client");
 				check(st3.contains("\"listed\":true"), "the state says the server's list has arrived");
 				check(st3.contains("\"access\":\"private\""), "a new share starts private");
@@ -398,7 +401,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				String alice = "b6d1f0f2-0000-4000-8000-00000000a1ce";
 				call(ctx, "POST", "/api/access", "{\"id\":\"" + shared + "\",\"access\":\"players\",\"players\":{\"" + alice + "\":\"Alice_Mines\"}}");
 				String limited = "";
-				for (int i = 0; i < 40 && !limited.contains("\"access\":\"players\""); i++, ctx.waitTicks(5)) limited = call(ctx, "GET", "/api/state");
+				for (int i = 0; i < 40 && !limited.contains("\"access\":\"players\""); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					limited = call(ctx, "GET", "/api/state");
+				}
 				check(limited.contains("\"access\":\"players\"") && limited.contains(alice), "access change reached the client");
 				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8");
 				String updated = call(ctx, "GET", "/api/state");
@@ -412,7 +418,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				// Notes: the owner saves them, every viewer gets them with the list, Update copy keeps them, too long is refused.
 				call(ctx, "POST", "/api/notes", "{\"id\":\"" + shared + "\",\"notes\":\"  Place the water before the trapdoors.\\n\"}");
 				String noted = "";
-				for (int i = 0; i < 40 && !noted.contains("\"notes\""); i++, ctx.waitTicks(5)) noted = call(ctx, "GET", "/api/state");
+				for (int i = 0; i < 40 && !noted.contains("\"notes\""); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					noted = call(ctx, "GET", "/api/state");
+				}
 				check(noted.contains("\"notes\":\"Place the water before the trapdoors.\""), "trimmed notes reached the client: " + noted);
 				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8");
 				check(call(ctx, "GET", "/api/state").contains("Place the water before the trapdoors."), "Update copy keeps the notes");
@@ -425,13 +434,18 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(tooLong.contains("at most 4000"), "notes over the limit refused: " + tooLong);
 				call(ctx, "POST", "/api/notes", "{\"id\":\"" + shared + "\",\"notes\":\" \"}");
 				String cleared = "";
-				for (int i = 0; i < 40 && (cleared.isEmpty() || cleared.contains("\"notes\"")); i++, ctx.waitTicks(5)) cleared = call(ctx, "GET", "/api/state");
+				for (int i = 0; i < 40 && (cleared.isEmpty() || cleared.contains("\"notes\"")); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					cleared = call(ctx, "GET", "/api/state");
+				}
 				check(!cleared.contains("\"notes\""), "blank notes clear them, back to the fixtures' state");
 				// Share at other coordinates: the placement moves there and the shared copy follows, then back for the fixtures.
 				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8&at=32,-63,1");
 				JsonObject moved = json(call(ctx, "GET", "/api/state"));
-				for (int i = 0; i < 40 && !moved.getAsJsonArray("shared").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"); i++, ctx.waitTicks(5))
+				for (int i = 0; i < 40 && !moved.getAsJsonArray("shared").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"); i++) {
+					if (i != 0) ctx.waitTicks(5);
 					moved = json(call(ctx, "GET", "/api/state"));
+				}
 				check(moved.getAsJsonArray("placements").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"), "placement moved: " + moved.get("placements"));
 				check(moved.getAsJsonArray("shared").get(0).getAsJsonObject().get("origin").toString().equals("[32,-63,1]"), "shared copy followed the move");
 				String hash = String.valueOf(json(st3).getAsJsonArray("shared").get(0).getAsJsonObject().get("hash"));
@@ -439,7 +453,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				call(ctx, "POST", "/api/share?id=" + placement + "&margin=8&at=31,-63,1");
 				call(ctx, "POST", "/api/capture?id=" + shared + "&margin=0");
 				String bare = "";
-				for (int i = 0; i < 40 && !bare.contains("\"margin\":0"); i++, ctx.waitTicks(5)) bare = call(ctx, "GET", "/api/state");
+				for (int i = 0; i < 40 && !bare.contains("\"margin\":0"); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					bare = call(ctx, "GET", "/api/state");
+				}
 				check(bare.contains("\"margin\":0"), "surroundings removed");
 				check(!json(call(ctx, "GET", "/api/view?type=shared&id=" + shared)).has("inner"), "view without surroundings is just the schematic");
 				String tooFar = "";
@@ -487,7 +504,8 @@ public class EndToEndTest implements FabricClientGameTest {
 					place(player, Items.OAK_PLANKS, new BlockPos(37, -58, 6), Direction.UP); // same spot again: no extra credit
 				});
 				JsonObject contrib = null;
-				for (int i = 0; i < 60 && contrib == null; i++, ctx.waitTicks(10)) {
+				for (int i = 0; i < 60 && contrib == null; i++) {
+					if (i != 0) ctx.waitTicks(10);
 					for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared")) {
 						JsonObject cs = e.getAsJsonObject().getAsJsonObject("contributors");
 						if (e.getAsJsonObject().get("id").getAsString().equals(shared) && cs != null && !cs.isEmpty()) contrib = cs;
@@ -541,7 +559,10 @@ public class EndToEndTest implements FabricClientGameTest {
 				call(ctx, "POST", "/api/load?id=" + shared);
 				call(ctx, "POST", "/api/unshare?id=" + shared);
 				JsonObject gone = json(call(ctx, "GET", "/api/state"));
-				for (int i = 0; i < 40 && !gone.getAsJsonArray("shared").isEmpty(); i++, ctx.waitTicks(5)) gone = json(call(ctx, "GET", "/api/state"));
+				for (int i = 0; i < 40 && !gone.getAsJsonArray("shared").isEmpty(); i++) {
+					if (i != 0) ctx.waitTicks(5);
+					gone = json(call(ctx, "GET", "/api/state"));
+				}
 				check(gone.getAsJsonArray("shared").isEmpty() && gone.getAsJsonArray("placements").size() == 2, "unshared load listed as a placement: " + gone.get("placements"));
 				call(ctx, "POST", "/api/unload?id=" + shared);
 
@@ -674,7 +695,10 @@ public class EndToEndTest implements FabricClientGameTest {
 
 		call(ctx, "POST", "/api/link?id=" + overworld + "&other=" + nether);
 		JsonObject st = json(call(ctx, "GET", "/api/state"));
-		for (int i = 0; i < 40 && links(st, overworld).isEmpty(); i++, ctx.waitTicks(5)) st = json(call(ctx, "GET", "/api/state"));
+		for (int i = 0; i < 40 && links(st, overworld).isEmpty(); i++) {
+			if (i != 0) ctx.waitTicks(5);
+			st = json(call(ctx, "GET", "/api/state"));
+		}
 		check(links(st, overworld).equals(List.of(nether)) && links(st, nether).equals(List.of(overworld)), "both parts list each other: " + st.get("shared"));
 		save("state-parts.json", st.toString());
 		// Update copy keeps the connection.
@@ -720,7 +744,10 @@ public class EndToEndTest implements FabricClientGameTest {
 
 		// Unsharing one part takes it out of the other's list. With the Nether portal gone too, the game would build a new one.
 		call(ctx, "POST", "/api/unshare?id=" + nether);
-		for (int i = 0; i < 40 && !links(st, overworld).isEmpty(); i++, ctx.waitTicks(5)) st = json(call(ctx, "GET", "/api/state"));
+		for (int i = 0; i < 40 && !links(st, overworld).isEmpty(); i++) {
+			if (i != 0) ctx.waitTicks(5);
+			st = json(call(ctx, "GET", "/api/state"));
+		}
 		check(links(st, overworld).isEmpty(), "an unshared part leaves the other's list");
 		s.runCommand("execute in minecraft:the_nether run fill 8 71 2 9 73 2 air");
 		ctx.waitTicks(5); // let the portal removal settle
@@ -766,8 +793,10 @@ public class EndToEndTest implements FabricClientGameTest {
 			s.runCommand(c);
 		String st = "";
 		JsonArray c = null;
-		for (int i = 0; i < 20 && (c == null || c.get(2).getAsInt() != 16); i++, ctx.waitTicks(20)) // the server answers status at most every 750 ms
+		for (int i = 0; i < 20 && (c == null || c.get(2).getAsInt() != 16); i++) { // the server answers status at most every 750 ms
+			if (i != 0) ctx.waitTicks(20);
 			c = json(st = call(ctx, "GET", "/api/status?type=shared&id=" + id)).getAsJsonArray("counts");
+		}
 		check(c.get(1).getAsInt() > 0 && c.toString().endsWith(",16,0,0,0,0,0,0]"), "sorter partly built: " + c);
 		save("status-sorter.json", st);
 		// It sorts: a 19th iron ingot leaves the filter hopper for the output hopper or chest below it.
@@ -809,13 +838,18 @@ public class EndToEndTest implements FabricClientGameTest {
 			new LitematicaSchematic.SchematicSaveInfo(false, false), "test", msg -> {}));
 		ctx.runOnClient(unused -> DataManager.getSchematicPlacementManager().addSchematicPlacement(SchematicPlacement.createFor(schem, a, name, true, true), false));
 		String id = null;
-		for (int i = 0; i < 40 && id == null; i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && id == null; i++) {
+			if (i != 0) ctx.waitTicks(5);
 			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("placements"))
 				if (e.getAsJsonObject().get("name").getAsString().equals(name)) id = e.getAsJsonObject().get("id").getAsString();
+		}
 		check(id != null, name + " placement listed");
 		String shared = json(call(ctx, "POST", "/api/share?id=" + id + "&margin=0")).get("id").getAsString();
 		String st = "";
-		for (int i = 0; i < 40 && !st.contains("\"sharedId\":\"" + shared); i++, ctx.waitTicks(5)) st = call(ctx, "GET", "/api/state");
+		for (int i = 0; i < 40 && !st.contains("\"sharedId\":\"" + shared); i++) {
+			if (i != 0) ctx.waitTicks(5);
+			st = call(ctx, "GET", "/api/state");
+		}
 		check(st.contains("\"sharedId\":\"" + shared), name + " shared");
 		return shared;
 	}
@@ -830,9 +864,11 @@ public class EndToEndTest implements FabricClientGameTest {
 		SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(0, -60, 0), "Too big", true, true);
 		ctx.runOnClient(unused -> DataManager.getSchematicPlacementManager().addSchematicPlacement(p, false));
 		String id = null;
-		for (int i = 0; i < 40 && id == null; i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && id == null; i++) {
+			if (i != 0) ctx.waitTicks(5);
 			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("placements"))
 				if (e.getAsJsonObject().get("name").getAsString().equals("Too big")) id = e.getAsJsonObject().get("id").getAsString();
+		}
 		check(id != null, "the too big placement is listed");
 		HttpResponse<String> r = send(ctx, "GET", "/api/view?type=placement&id=" + id, null);
 		check(r.statusCode() == 500 && r.body().contains("Open bigger ones from their file in the Litescape app."),
@@ -969,24 +1005,29 @@ public class EndToEndTest implements FabricClientGameTest {
 		sp.getServer().runCommand("setblock 51 -60 1 oak_stairs[facing=west]");
 		ctx.waitTicks(10);
 		JsonObject p = null;
-		for (int i = 0; i < 40 && p == null; i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && p == null; i++) {
+			if (i != 0) ctx.waitTicks(5);
 			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("placements"))
 				if (e.getAsJsonObject().get("name").getAsString().equals("Test tower")) p = e.getAsJsonObject();
+		}
 		check(p != null && p.get("id").getAsString().startsWith("buildprint:"), "BuildPrint build listed: " + p);
 		String id = java.net.URLEncoder.encode(p.get("id").getAsString(), java.nio.charset.StandardCharsets.UTF_8);
 		JsonObject view = json(call(ctx, "GET", "/api/view?type=placement&id=" + id));
 		check(view.getAsJsonArray("size").toString().equals("[2,2,1]"), "BuildPrint build size " + view.get("size"));
 		// One correct, one missing, one with the wrong state, once the client has the two blocks set above.
 		JsonArray c = null;
-		for (int i = 0; i < 40 && (c == null || !(c.get(1).getAsInt() == 1 && c.get(2).getAsInt() == 1 && c.get(4).getAsInt() == 1)); i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && (c == null || !(c.get(1).getAsInt() == 1 && c.get(2).getAsInt() == 1 && c.get(4).getAsInt() == 1)); i++) {
+			if (i != 0) ctx.waitTicks(5);
 			c = json(call(ctx, "GET", "/api/status?type=placement&id=" + id)).getAsJsonArray("counts");
+		}
 		check(c.get(1).getAsInt() == 1 && c.get(2).getAsInt() == 1 && c.get(4).getAsInt() == 1, "BuildPrint status counts " + c);
 
 		// The same build loaded a second time in the same spot gets its own row.
 		ctx.runOnClient(unused -> check(BuildprintBlueprints.set("litweb-test-2", "Test tower", new int[] {50, -60, 1, 50, -59, 1, 51, -60, 1},
 			new String[] {"minecraft:stone", "minecraft:oak_planks", "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"}) != null, "second blueprint written"));
 		Set<String> towers = new HashSet<>();
-		for (int i = 0; i < 40 && towers.size() < 2; i++, ctx.waitTicks(5)) {
+		for (int i = 0; i < 40 && towers.size() < 2; i++) {
+			if (i != 0) ctx.waitTicks(5);
 			towers.clear();
 			for (JsonElement e : json(call(ctx, "GET", "/api/state")).getAsJsonArray("placements"))
 				if (e.getAsJsonObject().get("name").getAsString().equals("Test tower")) towers.add(e.getAsJsonObject().get("id").getAsString());

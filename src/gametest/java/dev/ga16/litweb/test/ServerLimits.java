@@ -56,7 +56,10 @@ final class ServerLimits {
 			check(dir.toFile().setWritable(true), "the shares folder is writable again");
 		}
 		JsonObject contributors = null;
-		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++, ctx.waitTicks(10)) contributors = shared(v, small).getAsJsonObject("contributors");
+		for (int i = 0; i < 60 && (contributors == null || contributors.isEmpty()); i++) {
+			if (i != 0) ctx.waitTicks(10);
+			contributors = shared(v, small).getAsJsonObject("contributors");
+		}
 		check(contributors != null && !contributors.isEmpty(), "the contribution is saved once the folder is writable again");
 
 		byte[] unknown = encoded(-1000, -60, -1000, 1, 1, 1, "absentmod:roof");
