@@ -114,7 +114,7 @@ On a same-repository PR to main, a private Mac mini can run the two Playwright s
 It checks the owner’s account ID on the PR, CI run and latest push to that branch, the current merge and the installed CI definitions.
 The Mac runs the merge as an unprivileged user in a disposable offline Linux VM. The guest sees no host folders or credentials.
 CI checks for the owner’s exact result before and after installing browsers. It never waits for the Mac.
-If the result is missing or uncertain, the tests run on GitHub. A Mac test failure fails CI.
+If the result is missing or uncertain, the tests run on GitHub. A Mac failure reported by the final check fails CI. Later failures remain visible as commit statuses.
 Docs-only changes skip the browsers. Reruns use hosted browsers unless the owner explicitly requests the manual route.
 See [Mac browser checks](.github/mac/README.md) for setup, recovery and shutdown.
 

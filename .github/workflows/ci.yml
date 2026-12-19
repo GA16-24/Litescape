@@ -156,6 +156,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
+      browser_attempt: ${{ github.run_attempt }}
       browser_route: >-
         ${{ steps.export.outcome == 'success' && steps.textures.outcome == 'success' && 'hosted' ||
             (steps.early.outputs.mac_attempt || steps.mac.outputs.mac_attempt) && 'mac' || 'none' }}
@@ -208,6 +209,9 @@ jobs:
           if gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GITHUB_REPOSITORY/contents/.github/mac/receipt.py?ref=$BASE_SHA" > "$RUNNER_TEMP/receipt.py"; then
             python3 -I "$RUNNER_TEMP/receipt.py"
+          elif [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            echo "::error::Cannot verify inherited browser results. Re-run all jobs."
+            exit 1
           fi
       - name: Install headless browsers
         id: browsers
@@ -303,7 +307,7 @@ jobs:
           - Secret scan (full history)
           - Workflow lint, lockfile and security audit
     steps:
-      # Also catch failures posted after the hosted suites started, up to this final check.
+      # Recheck late failures even on a partial rerun inheriting the first browser attempt.
       - name: Revalidate the Mac browser result
         id: recheck
         if: >-
@@ -311,7 +315,7 @@ jobs:
           needs.web.result == 'success' && github.event.pull_request.user.id == 207302983 &&
           github.event.pull_request.head.repo.id == 1470984325 &&
           github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' &&
-          github.run_attempt == '1' && github.actor_id == '207302983'
+          needs.web.outputs.browser_attempt == '1' && github.actor_id == '207302983'
         env: *browser-env
         run: *browser-verifier
       - name: Reject stale or missing browser evidence
@@ -338,8 +342,10 @@ jobs:
               ({docs: "skipped", app: "skipped", full: "success"}[.changes.outputs.scope]) as $expected |
               .web.result == "success" and
               (if .changes.outputs.scope == "docs" then .web.outputs.browser_route == "none"
-               else .web.outputs.browser_route == "hosted" or
-                 (.web.outputs.browser_route == "mac" and $attempt == "1") end) and
+               else (.web.outputs.browser_attempt | tonumber) as $browser |
+                 $browser >= 1 and $browser <= ($attempt | tonumber) and
+                 (.web.outputs.browser_route == "hosted" or
+                   (.web.outputs.browser_route == "mac" and $attempt == "1")) end) and
               .secrets.result == "success" and .workflows.result == "success" and
               $expected != null and
               (.minecraft.result == $expected and .stonecutter.result == $expected)

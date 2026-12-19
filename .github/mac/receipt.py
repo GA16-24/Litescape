@@ -54,10 +54,13 @@ class Revision:
     def statuses(self):
         return [s for s in api(f"commits/{self.head}/statuses?per_page=100") if s["context"] == self.context]
 
-    def result(self):
+    def result(self, inherited=False):
         records = self.statuses()
         if not records:
             return None
+        # A partial rerun has no fresh hosted suites to supersede a previous failure.
+        if inherited and any(owner(s["creator"]) and s["state"] == "failure" for s in records):
+            return "failure"
         request = self.request()
         states = [s["state"] for s in records if owner(s["creator"]) and request and s["description"] == request]
         if "failure" in states:
@@ -70,9 +73,12 @@ class Revision:
 if __name__ == "__main__":
     env = os.environ
     revision = Revision(int(env["PR"]), int(env["GITHUB_RUN_ID"]), env["HEAD_SHA"], env["BASE_SHA"], env["GITHUB_SHA"])
+    inherited = env["GITHUB_RUN_ATTEMPT"] != "1"
     try:
-        result = revision.result()
+        result = revision.result(inherited)
     except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError):
+        if inherited:
+            raise SystemExit("Cannot verify inherited browser results. Re-run all jobs.")
         result = None
     if result == "failure":
         raise SystemExit("The Mac mini browser tests failed. Re-run all jobs for hosted diagnostics.")

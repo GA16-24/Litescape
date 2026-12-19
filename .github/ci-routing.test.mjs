@@ -169,7 +169,7 @@ test('the required checks reject missing, failed or cancelled work on either rou
       const skip = macAttempt !== '' || (scope !== 'full' && ['minecraft', 'stonecutter'].includes(name));
       jobs[name] = { result: skip ? 'skipped' : 'success' };
     }
-    jobs.web.outputs = { browser_route: scope === 'docs' ? 'none' : 'hosted' };
+    jobs.web.outputs = { browser_route: scope === 'docs' ? 'none' : 'hosted', browser_attempt: attempt };
     return (
       spawnSync('bash', ['-ec', required], {
         env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: attempt, RESULTS: JSON.stringify({ ...jobs, ...patch }) },
@@ -184,7 +184,9 @@ test('the required checks reject missing, failed or cancelled work on either rou
     assert.ok(!passes('', scope, { web: { result: 'success' } }), 'missing browser evidence');
     assert.ok(!passes('', scope, { web: { result: 'success', outputs: { browser_route: 'none' } } }));
   }
-  const browser = { web: { result: 'success', outputs: { browser_route: 'mac' } } };
+  const missing = { web: { result: 'success', outputs: { browser_route: 'hosted' } } };
+  assert.ok(!passes('', 'full', missing), 'lost browser attempt');
+  const browser = { web: { result: 'success', outputs: { browser_route: 'mac', browser_attempt: '1' } } };
   assert.ok(passes('', 'full', browser, '1'));
   assert.ok(passes('', 'app', browser, '1'));
   assert.ok(!passes('', 'docs', browser, '1'));
@@ -206,4 +208,11 @@ test('the required checks reject missing, failed or cancelled work on either rou
   }
   assert.ok(!passes('2', '', { changes: { result: 'failure', outputs: { mac_attempt: '2' } } }));
   assert.ok(!passes('2', '', { web: { result: 'failure' } }));
+});
+
+test('failed-jobs reruns recheck inherited first-attempt hosted results for late failures', () => {
+  const gate = ci.split('- name: Revalidate the Mac browser result')[1].split('env: *browser-env')[0];
+  assert.match(gate, /needs.web.outputs.browser_attempt == '1'/);
+  assert.doesNotMatch(gate, /github.run_attempt|browser_route/);
+  assert.match(ci, /browser_attempt: .+github\.run_attempt/);
 });

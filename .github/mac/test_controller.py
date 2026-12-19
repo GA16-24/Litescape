@@ -85,6 +85,10 @@ class Routing(unittest.TestCase):
         self.assertIsNone(REV.result())
         self.statuses = [dict(STATUS, state="failure")]
         self.assertEqual(REV.result(), "failure")
+        self.assertEqual(REV.result(inherited=True), "failure")
+        self.activity["id"] += 1
+        self.assertEqual(REV.result(inherited=True), "failure")
+        self.activity["id"] -= 1
         self.statuses.insert(0, dict(STATUS, creator={"id": 3}))
         self.assertEqual(REV.result(), "failure")
 
