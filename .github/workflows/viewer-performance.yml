@@ -1,0 +1,67 @@
+name: Viewer performance
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Seeded build
+        type: choice
+        options: [city, perimeter, megabase]
+        default: city
+
+permissions:
+  contents: read
+  actions: read # Find the last successful scheduled run.
+
+concurrency:
+  group: viewer-performance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Seeded viewer trends
+    if: github.repository == 'GA16-24/Litescape' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Skip unchanged inputs on scheduled runs
+        id: inputs
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/viewer-performance.yml/runs?branch=main&event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [[ -n "$previous" ]] && git diff --quiet "$previous" HEAD -- src/client/resources/web open-look \
+            web-dev/benchmark.mjs web-dev/benchmark-report.mjs web-dev/big-builds.mjs web-dev/package.json web-dev/package-lock.json \
+            .github/viewer-performance.mjs .github/workflows/viewer-performance.yml; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+            echo "Viewer and benchmark unchanged since $previous. Run manually to repeat." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v7.2.0
+        if: steps.inputs.outputs.skip != 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the benchmark browser
+        if: steps.inputs.outputs.skip != 'true'
+        run: |
+          npm ci --prefix web-dev --ignore-scripts
+          web-dev/node_modules/.bin/playwright-core install --no-shell chromium
+      - name: Measure the last three viewer revisions together
+        if: steps.inputs.outputs.skip != 'true'
+        env:
+          PROFILE: ${{ inputs.profile || 'city' }}
+        run: node .github/viewer-performance.mjs "$PROFILE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.inputs.outputs.skip != 'true'
+        with:
+          name: viewer-performance-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/viewer-performance/
+          retention-days: 90
+          if-no-files-found: error

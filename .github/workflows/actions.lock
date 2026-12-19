@@ -41,6 +41,10 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'github/codeql-action@v4.39.5'
         - 'ossf/scorecard-action@v2.6.0'
+    '.github/workflows/viewer-performance.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
+        - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/website.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
