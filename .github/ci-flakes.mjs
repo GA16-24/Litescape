@@ -37,7 +37,12 @@ const titles = nodeTitles();
 function stepOutput(groups, step) {
   const command = commands.get(step.name);
   if (!command) return '';
-  const matches = groups.filter((group) => group.startsWith(command));
+  const browser = browsers.get(step.name);
+  const matches = groups.filter(
+    (group) =>
+      group.startsWith(command) ||
+      (browser && group.split(/\r?\n/, 1)[0] === `exec .github/browser-tests.sh web-dev/${browser}.mjs`),
+  );
   if (matches.length !== 1) return '';
   return matches[0].split(/^\S+Z ##\[warning\]A download failed \(attempt /m).at(-1);
 }
