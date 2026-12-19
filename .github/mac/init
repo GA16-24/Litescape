@@ -1,0 +1,57 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+for k in virtio_blk crc16 mbcache jbd2 ext4; do insmod /$k.ko; done
+
+# Only the offline image builder has extra disks. It never receives a repository.
+if test -b /dev/vdb; then
+    mke2fs -q -t ext4 -F /dev/vda
+    mount /dev/vda /mnt
+    cd /mnt
+    for disk in /dev/vd[b-h]; do tar -xzf "$disk"; done
+    cd /
+    umount /mnt
+    echo BUILT
+    poweroff -f
+fi
+
+ip link set lo up
+mount -t ext4 -o ro,noload,nosuid /dev/vda /mnt
+mount -t tmpfs -o mode=1777,nosuid tmpfs /mnt/tmp
+mkdir -p /dev/shm /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t devpts devpts /dev/pts
+for fs in dev sys proc; do mount --rbind /$fs /mnt/$fs; done
+cp /source.pack /revision /playwright.tgz /mnt/tmp/
+chmod 444 /mnt/tmp/source.pack /mnt/tmp/revision /mnt/tmp/playwright.tgz
+export HOME=/tmp/work CI=true PLAYWRIGHT_BROWSERS_PATH=/ms-playwright LANG=C.UTF-8
+mkdir /mnt/tmp/work
+chown 1001:1001 /mnt/tmp/work
+
+# Only PID 1 reports the verdict. No guest test inherits the serial port.
+run() {
+    # shellcheck disable=SC2016
+    chroot /mnt /usr/bin/setpriv --no-new-privs --reuid=1001 --regid=1001 --clear-groups \
+        /bin/bash -ec 'cd "$HOME"; exec "$@"' sh "$@" </dev/null >/dev/null 2>&1
+}
+run /bin/bash -ec '
+    test "$(id -u)" = 1001 && test ! -w /dev/hvc0 || exit 1
+    git init -q
+    git unpack-objects </tmp/source.pack
+    git checkout -q --detach "$(cat /tmp/revision)"
+    mkdir -p web-dev/node_modules/playwright-core
+    tar xf /tmp/playwright.tgz --strip-components=1 -C web-dev/node_modules/playwright-core
+'
+run xvfb-run -n 90 node web-dev/export-opens.mjs chromium firefox webkit &
+first=$!
+run xvfb-run -n 91 node web-dev/own-textures.mjs chromium firefox webkit &
+second=$!
+if wait "$first" && wait "$second"; then
+    echo PASS
+else
+    echo FAIL
+fi
+poweroff -f

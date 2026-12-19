@@ -163,7 +163,7 @@ test('author labels cannot authorize a run or revive a revoked local request', (
 });
 
 test('the required checks reject missing, failed or cancelled work on either route', () => {
-  function passes(macAttempt, scope, patch = {}) {
+  function passes(macAttempt, scope, patch = {}, attempt = '2') {
     const jobs = { changes: { result: 'success', outputs: { scope, mac_attempt: macAttempt } } };
     for (const name of ['minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
       const skip = macAttempt !== '' || (scope !== 'full' && ['minecraft', 'stonecutter'].includes(name));
@@ -171,7 +171,7 @@ test('the required checks reject missing, failed or cancelled work on either rou
     }
     return (
       spawnSync('bash', ['-ec', required], {
-        env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: '2', RESULTS: JSON.stringify({ ...jobs, ...patch }) },
+        env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: attempt, RESULTS: JSON.stringify({ ...jobs, ...patch }) },
       }).status === 0
     );
   }
@@ -179,6 +179,11 @@ test('the required checks reject missing, failed or cancelled work on either rou
   assert.ok(!passes('1', ''), 'partial rerun inherited an earlier verified attempt');
   assert.ok(!passes('2', '', { minecraft: undefined }), 'missing job');
   assert.ok(passes('', 'full'));
+  const browser = { web: { result: 'success', outputs: { browser_attempt: '1' } } };
+  assert.ok(passes('', 'full', browser, '1'));
+  assert.ok(passes('', 'app', browser, '1'));
+  assert.ok(!passes('', 'docs', browser, '1'));
+  assert.ok(!passes('', 'full', browser), 'a partial rerun cannot inherit a browser receipt');
   for (const scope of ['docs', 'app']) {
     assert.ok(passes('', scope));
     for (const name of ['minecraft', 'stonecutter']) {

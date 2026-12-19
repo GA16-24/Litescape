@@ -1,0 +1,51 @@
+#!/bin/bash
+# Run in a new private installation directory, never from a contributor checkout.
+set -euo pipefail
+umask 077
+mkdir root
+echo '<plist version="1.0"><dict><key>com.apple.security.virtualization</key><true/></dict></plist>' > entitlements.plist
+swiftc boot.swift -o boot
+codesign -s - --entitlements entitlements.plist boot
+alpine=https://dl-cdn.alpinelinux.org/alpine/v3.23
+registry=https://mcr.microsoft.com/v2/playwright
+get() {
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$1" -o "$2"
+    echo "$3  $2" | shasum -a 256 -c -
+}
+get "$alpine/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz" base.tgz 3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473
+tar -xzf base.tgz -C root
+get "$alpine/main/aarch64/linux-virt-6.18.68-r0.apk" linux.apk 59b1fee473bdfb3809b408800925334a74231e984d31859f45a3d5436764b2e8
+tar -xzOf linux.apk boot/vmlinuz-virt | python3 -c '
+import sys,zlib
+image = sys.stdin.buffer.read()
+sys.stdout.buffer.write(zlib.decompress(image[image.index(b"\x1f\x8b\x08"):], 31))' > Image
+for k in virtio_blk crc16 mbcache jbd2 ext4; do
+    tar -xzOf linux.apk "*/$k.ko.gz" | gzip -d > "root/$k.ko"
+done
+while read -r package digest; do
+    get "$alpine/main/aarch64/$package.apk" tool.apk "$digest"
+    tar -xzf tool.apk -C root --exclude='.*'
+done <<'TOOLS'
+e2fsprogs-1.47.3-r0 101d03fd57d77d2b27d9c0fa0e9566c68d4a5660680b61cbede193c6c6a23bd7
+e2fsprogs-libs-1.47.3-r0 ae92909526785fc72515e248d2ab37ff1df08c4d1442ac4ccc40a71604e218f0
+libblkid-2.41.6-r1 0372923ddcaa28ec8f97992d2a03338ab6dde89686727c6ee54c210725e84724
+libcom_err-1.47.3-r0 d47a976ac1c3480b420b2ab48d3cf8585b0283bd7f1fdd0be544c61fbda05713
+libeconf-0.8.3-r0 d450d85a7ee3b9940639c0f6ea2f8b7feea821bbc3828256ec784437082aefde
+libuuid-2.41.6-r1 4dd5ed2791104a0043c4f27e433200117a36421a9bcd65906ce4b5c79284e478
+TOOLS
+cp init root/init
+get https://registry.npmjs.org/playwright-core/-/playwright-core-1.62.0.tgz root/playwright.tgz 257b0e29fb807039d3d67fe7c9188a2b9696403c57821b10cb6c8d635e39789a
+(cd root && find . | cpio -o -H newc -R 0:0) > ramdisk
+# Playwright v1.62.0-noble, Linux arm64. Attach the pinned layers as raw read-only disks.
+manifest=5361940f845a5077926d54746122f7b68a121cc2aa27df6241087b774203fc44
+get "$registry/manifests/sha256:$manifest" layers "$manifest"
+for i in {0..6}; do
+    sha=$(jq -er ".layers[$i].digest | split(\":\")[1]" layers)
+    get "$registry/blobs/sha256:$sha" "layer$i" "$sha"
+    python3 -c 'import sys; f=open(sys.argv[1],"ab"); f.write(bytes(-f.tell()%512))' "layer$i"
+done
+mkfile -n 4g build.img
+/usr/bin/lockf -k "$HOME/.gradle/litescape-checks.lock" ./boot ramdisk build.img layer{0..6} | tr -d '\r' | grep -x BUILT
+mv build.img browsers.img
+chmod 400 browsers.img
+rm -rf root base.tgz linux.apk tool.apk layers layer{0..6}

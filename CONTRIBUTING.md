@@ -110,6 +110,14 @@ Every PR starts on GitHub-hosted CI. PR size checks the PR author's GitHub accou
 All PRs by GA16-24 get `vouch:trusted`, including forks and workflow changes. Other authors get `vouch:untrusted`.
 These labels identify the author only. They say nothing about who pushed the latest commit or whether it passed review.
 
+On a same-repository PR to main, a private Mac mini can run the two Playwright suites automatically.
+It checks the owner’s account ID on the PR, CI run and latest push to that branch, the current merge and the installed CI definitions.
+The Mac runs the merge as an unprivileged user in a disposable offline Linux VM. The guest sees no host folders or credentials.
+CI checks for the owner’s exact result before and after installing browsers. It never waits for the Mac.
+If the result is missing or uncertain, the tests run on GitHub. A Mac test failure fails CI.
+Docs-only changes skip the browsers. Reruns use hosted browsers unless the owner explicitly requests the manual route.
+See [Mac browser checks](.github/mac/README.md) for setup, recovery and shutdown.
+
 After reviewing the exact head, the owner can move the Minecraft matrix, Stonecutter, web tests, secret scan and workflow checks to a private Mac.
 Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA` from the private CI checkout.
 The command leaves CI hosted if the merge or workflow definitions changed. Otherwise it marks the request with `vouch:local`,
