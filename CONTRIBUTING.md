@@ -54,7 +54,13 @@ Upload media to the PR. Keep it out of git. If a fixture misses the state, exten
 
 For every visible change, even a one-line fix outside those directories, an independent reviewer checks the player journey during normal review. Compare the captures and try the interaction. Can players find the action, understand the result and recover from a mistake? Record what you tried, the product and UX verdict and any blockers on the PR. Resolve blockers and recheck affected behavior before merge. Start alongside CI. For large PRs, one member of the existing council covers this review.
 
-The advisory **PR evidence** report checks the description and changed paths on open, push, reopen and edit. Edit the description to correct omissions. Reviewers confirm the maintainer's agreement, scope, actual outcomes, visibility, motion and media contents on the latest revision. The report cannot establish these or grant approval. It identifies the head and description it inspected. If GitHub returns an incomplete list or the PR changes during the check, review the current evidence manually.
+### PR evidence check
+
+**PR evidence** checks the template, one open issue and changed paths on open, push, reopen and edit. Keep the headings and complete each field on its own line. Changes entirely outside the two named directories need no screenshots. A declared motion, timing or camera change anywhere needs a recording. Edit the description to fix omissions. That runs the check without repeating the build or changing labels.
+
+A same-repository Dependabot PR may keep its generated description for a single GitHub-verified bot commit on a `dependabot/` branch touching only Gradle configuration, the wrapper or Actions workflows and their lockfile. Confirm it really is a dependency update and record the agreed issue in review. For any other scope, including `desktop/` manifests, or for a motion change, a maintainer must complete the template before merge.
+
+Review the latest **PR size** workflow summary before merging. Confirm the PR number, head and description digest, inspect the rendered evidence and check the issue is still agreed and open. The check cannot tell whether a recording is playable, whether motion was declared truthfully or whether the results match the change. See [recovery and rollout](docs/pr-evidence.md) for stale or missing results.
 
 ### Keep it passing and mergeable
 

@@ -119,7 +119,7 @@ Contributors are done here. Once the PR is ready, leave one comment saying so an
 
 ## 5. Merge and close (maintainer only)
 
-Right before merging, fetch the current head, description and files again. Confirm one agreed issue, scope, reproducible checks and observed results. Inspect both sides of each screenshot pair and play any required recording. Confirm independent product and UX review for visible changes and resolution of blockers. The advisory report only checks structure.
+Right before merging, fetch the current head, description and files again. Confirm one agreed issue, scope, reproducible checks and observed results. Inspect both sides of each screenshot pair and play any required recording. Confirm independent product and UX review for visible changes and resolution of blockers. Match the latest trusted PR evidence summary to this PR, head and [description digest](../../../docs/pr-evidence.md). The check only verifies structure. If it is stale, missing or ambiguous, get a fresh result before merging.
 
 Fetch the latest checks and labels:
 

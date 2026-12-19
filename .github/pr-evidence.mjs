@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const surfaces = { Web: 'src/client/resources/web/', Desktop: 'desktop/' };
@@ -137,15 +137,17 @@ export function evidence(body, paths) {
   if (!concrete(observed) || normalized(observed) === normalized(tried))
     warnings.push('Give the actual outcome on the Observed: line.');
 
-  const motion = field(checks, 'Motion, timing or camera:').toLowerCase();
+  const answers = lines.filter((line) => /^ {0,3}Motion, timing or camera:/i.test(line));
+  const motion = answers.length === 1 ? field(checks, 'Motion, timing or camera:').toLowerCase() : '';
   const used = new Set();
   if (motion === 'yes') {
     const recording = upload(field(checks, 'Recording:'));
     if (recording) used.add(recording);
     else warnings.push('Add a short GitHub video upload on the Recording: line.');
-  } else if (motion !== 'no') warnings.push('Answer Motion, timing or camera: with yes or no.');
+  } else if (motion !== 'no') warnings.push('Answer Motion, timing or camera: once in Verification with yes or no.');
 
   const required = Object.keys(surfaces).filter((surface) => paths.some((path) => path.startsWith(surfaces[surface])));
+  if (!required.length) return { issue, warnings };
   const images = screenshots(lines, required, warnings);
   for (const surface of new Set([...required, ...images.keys()])) {
     const ids = images.get(surface) ?? [];
@@ -157,17 +159,94 @@ export function evidence(body, paths) {
   return { issue, warnings };
 }
 
-export async function inspect(number, get) {
+function dependencyFile(path) {
+  return (
+    ['build.gradle', 'settings.gradle', 'gradle.properties'].includes(path) ||
+    /^versions\/[^/]+\/gradle\.properties$/.test(path) ||
+    /^gradle\/wrapper\/gradle-wrapper\.(?:jar|properties)$/.test(path) ||
+    /^\.github\/workflows\/(?:[^/]+\.ya?ml|actions\.lock)$/.test(path)
+  );
+}
+
+async function dependencyUpdate(pr, paths, get) {
+  if (
+    pr.user?.id !== 49699333 ||
+    pr.user.type !== 'Bot' ||
+    !pr.head.repo?.id ||
+    pr.head.repo.id !== pr.base.repo.id ||
+    !pr.head.ref.startsWith('dependabot/') ||
+    !pr.body ||
+    /^ {0,3}(?:## Verification|Motion, timing or camera:|Recording:)/im.test(pr.body) ||
+    !paths.every(dependencyFile) ||
+    pr.commits !== 1
+  )
+    return false;
+
+  // A person can push to a Dependabot branch after the bot opens the PR.
+  const commits = await get(`pulls/${pr.number}/commits`);
+  const [head] = commits;
+  return (
+    commits.length === 1 &&
+    head.sha === pr.head.sha &&
+    head.author?.id === pr.user.id &&
+    head.committer?.id === 19864447 &&
+    head.commit.verification.verified === true
+  );
+}
+
+function sameRevision(pr, other) {
+  return (
+    other.number === pr.number &&
+    other.state === 'open' &&
+    other.head.sha === pr.head.sha &&
+    other.base.sha === pr.base.sha &&
+    other.base.ref === pr.base.ref &&
+    other.body === pr.body
+  );
+}
+
+// Required checks belong to commits. Don't let one open PR supply another's evidence.
+async function uniqueHead(pr, get) {
+  let found = false;
+  for (let page = 1; ; page++) {
+    const batch = await get(`pulls?state=open&per_page=100&page=${page}`);
+    for (const other of batch) {
+      if (other.number === pr.number) {
+        if (found || !sameRevision(pr, other)) throw new Error('PR changed in the open requests list. Retry.');
+        found = true;
+      } else if (other.head.sha === pr.head.sha) {
+        throw new Error('Shared head. Push a distinct commit to each PR.');
+      }
+    }
+    if (batch.length < 100) break;
+  }
+  if (!found) throw new Error('PR head missing from open requests. Retry the latest run.');
+}
+
+export async function inspect(event, get) {
+  const { number } = event;
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error('Invalid PR number.');
   const endpoint = `pulls/${number}`;
   const pr = await get(endpoint);
-  if (pr.state !== 'open') throw new Error('PR is no longer open.');
+  if (
+    pr.state !== 'open' ||
+    pr.number !== number ||
+    !/^[a-f0-9]{40}$/.test(pr.base.sha) ||
+    !/^[a-f0-9]{40}$/.test(pr.head.sha) ||
+    pr.head.sha !== event.head.sha ||
+    pr.body !== event.body ||
+    pr.base.ref !== event.base.ref
+  )
+    throw new Error('Stale PR event. Check the latest run.');
+  if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 1 || pr.changed_files > 3000)
+    throw new Error('Cannot verify the complete file list.');
   const paths = [];
   const files = new Set();
   for (let page = 1; files.size < pr.changed_files; page++) {
     const batch = await get(`${endpoint}/files?per_page=100&page=${page}`);
     if (!batch.length) throw new Error('Incomplete file list.');
     for (const { filename, previous_filename, status } of batch) {
-      if (!filename || files.has(filename) || (status === 'renamed' && !previous_filename)) {
+      if (!filename || files.has(filename) || !status || (status === 'renamed' && !previous_filename)) {
         throw new Error('Incomplete or inconsistent file list.');
       }
       files.add(filename);
@@ -176,33 +255,29 @@ export async function inspect(number, get) {
     }
   }
   if (!files.size || files.size !== pr.changed_files) throw new Error('File count mismatch.');
-  const { issue, warnings } = evidence(pr.body ?? '', paths);
+  const automated = await dependencyUpdate(pr, paths, get);
+  const { issue, warnings } = automated ? { warnings: [] } : evidence(pr.body ?? '', paths);
   if (issue) {
     const linked = await get(`issues/${issue}`);
-    if (!linked || linked.pull_request || linked.state !== 'open')
+    if (linked?.number !== Number(issue) || linked.pull_request || linked.state !== 'open')
       warnings.push('Link an open issue in this repository.');
   }
 
+  await uniqueHead(pr, get);
   const current = await get(endpoint);
-  if (
-    current.state !== 'open' ||
-    current.head.sha !== pr.head.sha ||
-    current.base.sha !== pr.base.sha ||
-    current.body !== pr.body ||
-    current.changed_files !== pr.changed_files
-  ) {
+  if (!sameRevision(pr, current) || current.changed_files !== pr.changed_files || current.commits !== pr.commits) {
     throw new Error('PR changed during validation. Discard this report.');
   }
   const digest = createHash('sha256')
     .update(pr.body ?? '')
-    .digest('hex')
-    .slice(0, 12);
-  return { revision: `#${number} at ${pr.head.sha}, description ${digest}`, warnings };
+    .digest('hex');
+  return { revision: `#${number} at ${pr.head.sha}, description ${digest}`, automated, warnings };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { GH_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
-  const report = await inspect(process.argv[2], async (path) => {
+  const { GH_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, GITHUB_EVENT_PATH } = process.env;
+  const event = JSON.parse(readFileSync(GITHUB_EVENT_PATH, 'utf8')).pull_request;
+  const report = await inspect(event, async (path) => {
     const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/${path}`, {
       headers: { Authorization: `Bearer ${GH_TOKEN}` },
       redirect: 'error',
@@ -210,16 +285,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (response.status === 404 && path.startsWith('issues/')) return null;
     if (!response.ok) throw new Error(`GitHub metadata unavailable (HTTP ${response.status}).`);
     return response.json();
-  }).catch(() => ({
-    revision: 'No current result',
-    warnings: ['Check current PR, issue and file metadata manually.'],
-  }));
-  const lines = [`### Advisory evidence review for ${report.revision}`, ''];
+  });
+  const lines = [`### PR evidence for ${report.revision}`, ''];
+  if (report.automated) lines.push('Dependabot dependency update. Confirm dependency-only scope before merging.');
   for (const warning of report.warnings) {
-    process.stdout.write(`::warning::${warning}\n`);
+    process.stdout.write(`::error::${warning}\n`);
     lines.push(`- ${warning}`);
+  }
+  if (report.warnings.length) {
+    process.exitCode = 1;
+    lines.push('', 'Edit the PR description to run the check again.');
   }
   lines.push('', 'Review agreement, scope, outcomes, media and independent UX findings before merge.');
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, lines.join('\n'));
-  else process.stdout.write(`${lines.join('\n')}\n`);
+  process.stdout.write(`${lines.join('\n')}\n`);
 }

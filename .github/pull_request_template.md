@@ -15,15 +15,15 @@ Fixes #
 
 ## Verification
 
-<!-- Complete both lines with concrete steps and results. Add more detail and limitations below. -->
+<!-- Keep the headings. Complete both lines with concrete steps and results. Edit the description to recheck. -->
 Tried:
 Observed:
 
 <!-- Keep one answer. For yes, add "Recording: " followed by a short GitHub video attachment URL. -->
 Motion, timing or camera: yes/no
 
-<!-- For each touched viewer or desktop path, include its row with distinct GitHub uploads at the same state and viewport.
-For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
+<!-- For each affected surface, including moves out of src/client/resources/web/ or desktop/, copy its row and the header outside this comment. Use distinct GitHub uploads at the same state and viewport. Omit the table for other paths.
+Leave a blank line after the table. For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
 | Surface | Before | After |
 | --- | --- | --- |
 | Web | ![Before](...) | ![After](...) |
