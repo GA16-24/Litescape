@@ -19,7 +19,7 @@ function series() {
   }));
 }
 
-test('identical revisions have no warnings and the report links each commit and run attempt', () => {
+test('identical measurements have no warnings and the report links each commit and run attempt', () => {
   const reports = series();
   const { markdown, warnings } = trend(reports, provenance);
   assert.deepEqual(warnings, []);
@@ -82,9 +82,11 @@ test('the schedule skips unchanged inputs only after a successful scheduled run 
       [[ "$*" == 'diff --quiet abc HEAD -- src/client/resources/web open-look '* ]] || exit 1
       return ${result}
     }
-    GITHUB_OUTPUT=/dev/stdout
+    GITHUB_OUTPUT=$(mktemp)
+    trap 'rm -f "$GITHUB_OUTPUT"' EXIT
     GITHUB_STEP_SUMMARY=/dev/null
     ${step}
+    cat "$GITHUB_OUTPUT"
   `,
       ],
       { encoding: 'utf8' },
