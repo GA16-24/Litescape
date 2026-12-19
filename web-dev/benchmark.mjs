@@ -12,7 +12,7 @@ import { drawPng, names } from '../open-look/look.mjs';
 import { baselineSummary, compare, summarize } from './benchmark-report.mjs';
 
 const {
-  values: { profile, runs, baseline, inject, viewer },
+  values: { profile, runs, baseline, inject, viewer, 'short-orbit': shortOrbit },
 } = parseArgs({
   options: {
     profile: { type: 'string', default: 'city' },
@@ -20,15 +20,16 @@ const {
     baseline: { type: 'string' },
     inject: { type: 'boolean', default: false },
     viewer: { type: 'string' },
+    'short-orbit': { type: 'boolean', default: false },
   },
 });
 assert(['darwin', 'linux'].includes(process.platform), 'Browser RSS requires macOS or Linux ps');
 assert(['city', 'perimeter', 'megabase'].includes(profile), 'Choose city, perimeter or megabase');
 assert(Number.isSafeInteger(+runs) && +runs >= 3, 'Use at least three runs');
-const version = 1;
+const version = shortOrbit ? 2 : 1;
 const reference = baseline === undefined ? undefined : JSON.parse(readFileSync(baseline, 'utf8'));
 const viewport = { width: 1280, height: 800 };
-const frames = 120;
+const frames = shortOrbit ? 20 : 120;
 const start = performance.now();
 const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
 const harness = git('rev-parse', 'HEAD');

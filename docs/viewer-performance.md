@@ -6,6 +6,8 @@
 
 Open a measurement run's summary to see the three most recent first-parent commits that changed `src/client/resources/web/`. Each gets three cold/warm trials on the same Ubuntu runner using the city build. The benchmark reads each viewer directly from Git. All three share the run's benchmark, open textures, Node and Chromium. This isolates viewer changes, so the report cannot attribute changes in the textures or benchmark itself. The 30-minute job measures one profile at a time. **Run workflow** on main repeats the comparison even when nothing changed and also offers perimeter and megabase.
 
+Hosted software rendering exceeded 150 seconds on the first 120-interval city orbit. The rolling report uses `--short-orbit` (report version 2) for all three viewers. It covers the same full turn in 20 larger steps, keeping the build, viewport and load checks unchanged. Each trial’s p95 is the second slowest interval and is particularly sensitive to stalls. The default manual run still takes 120 intervals (version 1). The two protocols cannot be compared.
+
 Each warning compares the newest viewer with one of the older two. Check both comparisons for gradual changes. Red jobs indicate a collection or reporting failure. Slow measurements only produce advisories. The runner measures oldest to newest, so a change in host load during a job can bias the comparison. Repeat before attributing a slowdown to a commit.
 
 For a closer look, download the `viewer-performance-<sha>-<run>-<attempt>` artifact within 90 days. It contains `summary.md` and `report.json` with all three raw reports, fixture hashes, environments, costs, comparison limits and warnings. Keep a copy for longer investigations. Use the within-run deltas when reading successive reports, as the host and renderer can change between jobs. The window can miss intermediate commits on busy days.
@@ -36,7 +38,7 @@ For a specific historical viewer, pass `--viewer <full-commit-sha>` to `web-dev/
 ## What a trial measures
 
 - **Cold and warm load** measure navigation through a frame after the last mesh, with the expected block count, all layers and visible triangles. Each pair starts in a fresh headless Chromium process. The second navigation reuses its profile. The runner checks the main module came from cache on the second open only. Both fetch the schematic uncached from loopback, parse it in the file worker and render with the open look. Browser startup, OS disk cache, Minecraft and the desktop launcher are outside this measurement.
-- **Frame times** cover 120 intervals during a fixed camera orbit after the warm load. Each sample requires a new render. Times measure main-thread frame pacing, including stalls. They do not measure physical display presentation. The report takes each orbit’s median and nearest-rank 95th percentile before combining trials.
+- **Frame times** cover 120 intervals by default or 20 with `--short-orbit` during a fixed camera orbit after the warm load. Each sample requires a new render. Times measure main-thread frame pacing, including stalls. They do not measure physical display presentation. The report takes each orbit’s median and nearest-rank 95th percentile before combining trials.
 - **RSS** sums the resident memory of processes Chromium reports after the orbit, in MiB. Shared pages may count more than once. It includes browser overhead and does not measure peak usage or dedicated GPU memory.
 
 ## Read the comparison
