@@ -493,7 +493,21 @@ public class EndToEndTest implements FabricClientGameTest {
 					}
 				}
 				//? if >=26.3 {
-				farmTest(ctx, sp);
+				var pacing = ctx.computeOnClient(mc -> new FarmPacing(mc.options.framerateLimit().get(), mc.options.enableVsync().get()));
+				try {
+					ctx.runOnClient(mc -> {
+						mc.options.enableVsync().set(false);
+						mc.options.framerateLimit().set(net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF);
+						FarmPacing.active = true;
+					});
+					farmTest(ctx, sp);
+				} finally {
+					ctx.runOnClient(mc -> {
+						FarmPacing.active = false;
+						mc.options.framerateLimit().set(pacing.fps());
+						mc.options.enableVsync().set(pacing.vsync());
+					});
+				}
 				//?}
 				// Contributor faces: the test player plus the two example players web-dev/serve.mjs adds.
 				List<String> faces = new ArrayList<>(contrib.keySet());
@@ -837,9 +851,18 @@ public class EndToEndTest implements FabricClientGameTest {
 	}
 
 	//? if >=26.3 {
+	// Only the client thread reads and writes this, including the mixin that paces the client ticks.
+	public record FarmPacing(int fps, boolean vsync) {
+		private static boolean active;
+
+		public static boolean active() {
+			return active;
+		}
+	}
+
 	/**
 	 * The desktop app's farm test (Farm.java): a lever-and-piston pumpkin farm, a furnace fed from chests kept full, then a dark
-	 * stone box where mobs spawn around a stand-in. The game test runs at 20 ticks a second, so the runs are short.
+	 * stone box where mobs spawn around a stand-in.
 	 */
 	private void farmTest(ClientGameTestContext ctx, TestSingleplayerContext sp) throws IOException {
 		// x, y, z inside a 3×3×3 box at 60 -60 0; everything else is air
@@ -858,7 +881,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			"2,0,1", "minecraft:hopper[facing=west]", "2,1,1", "minecraft:chest"), null, "[]", 260)).getAsJsonObject();
 		smelter.add("feed", JsonParser.parseString("[[71,-58,1,\"minecraft:raw_iron\"],[72,-59,1,\"minecraft:coal\"]]"));
 		f = runFarm(ctx, sp, smelter.toString());
-		check(f.getAsJsonArray("items").toString().equals("[[\"minecraft:iron_ingot\",\"Iron Ingot\",1]]")
+		check(f.get("state").getAsString().equals("done") && f.get("ticks").getAsLong() == 260
+			&& f.getAsJsonArray("items").toString().equals("[[\"minecraft:iron_ingot\",\"Iron Ingot\",1]]")
 			&& f.get("smelting").toString().equals("{\"furnaces\":1,\"smelted\":1,\"top\":360}"), "the furnace smelted one raw iron in 10 seconds: " + f);
 
 		// A hollow 7×5×7 stone box is dark inside, so with a stand-in where the player stands, 36 blocks away, zombies spawn in it.
@@ -870,7 +894,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		String afk = "[" + me.getX() + "," + me.getY() + "," + me.getZ() + "]";
 		f = runFarm(ctx, sp, farmJob("box", new int[] {me.getX() + 36, me.getY(), me.getZ() - 3}, new int[] {7, 5, 7}, box, afk, "[]", 600));
 		sp.getServer().runCommand("gamerule spawn_mobs false");
-		check(f.get("mobs").getAsInt() > 0, "mobs spawn around the stand-in: " + f);
+		check(f.get("state").getAsString().equals("done") && f.get("ticks").getAsLong() == 600
+			&& f.get("mobs").getAsInt() > 0, "mobs spawn around the stand-in: " + f);
 		String gone = sp.getServer().computeOnServer(server -> String.valueOf(server.overworld().getBlockState(new BlockPos(61, -59, 1)).getBlock()));
 		check(gone.equals("Block{minecraft:air}"), "the last test's build is cleared before the next one: " + gone);
 	}
