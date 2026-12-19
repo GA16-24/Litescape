@@ -1452,16 +1452,26 @@ public class EndToEndTest implements FabricClientGameTest {
 
 	/** The textures of every view collected so far, for web-dev/serve.mjs. */
 	private void saveTextures(ClientGameTestContext ctx) throws IOException {
-		for (String t : textures) {
-			int colon = t.indexOf(':');
-			String path = "/tex/" + t.substring(0, colon) + "/" + t.substring(colon + 1);
-			Path file = out.resolve(path.substring(1) + ".png");
-			if (Files.exists(file)) continue;
-			CompletableFuture<HttpResponse<byte[]>> f = HTTP.sendAsync(req("GET", path), HttpResponse.BodyHandlers.ofByteArray());
-			ctx.waitFor(mc -> f.isDone(), 200);
-			check(f.join().statusCode() == 200, "texture " + path);
-			Files.createDirectories(file.getParent());
-			Files.write(file, f.join().body());
+		record Texture(String path, Path file, CompletableFuture<HttpResponse<byte[]>> response) {}
+		var remaining = textures.iterator();
+		while (remaining.hasNext()) {
+			var batch = new ArrayList<Texture>();
+			// Match the web server's eight workers. Keep ticking while a sprite is read on the client.
+			while (remaining.hasNext() && batch.size() < 8) {
+				String t = remaining.next();
+				int colon = t.indexOf(':');
+				String path = "/tex/" + t.substring(0, colon) + "/" + t.substring(colon + 1);
+				Path file = out.resolve(path.substring(1) + ".png");
+				if (!Files.exists(file)) batch.add(new Texture(path, file, HTTP.sendAsync(req("GET", path), HttpResponse.BodyHandlers.ofByteArray())));
+			}
+			if (batch.isEmpty()) break;
+			ctx.waitFor(mc -> batch.stream().allMatch(t -> t.response().isDone()), 200);
+			for (Texture t : batch) {
+				var response = t.response().join();
+				check(response.statusCode() == 200, "texture " + t.path());
+				Files.createDirectories(t.file().getParent());
+				Files.write(t.file(), response.body());
+			}
 		}
 	}
 
