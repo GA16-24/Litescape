@@ -81,4 +81,4 @@ if __name__ == "__main__":
         with open(env["GITHUB_OUTPUT"], "a") as output:
             print("mac_attempt=1", file=output)
     else:
-        print("No current Mac result. Running the browsers here.")
+        print("No verified Mac result. Hosted browser coverage is required.")

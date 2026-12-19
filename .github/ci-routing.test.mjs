@@ -169,6 +169,7 @@ test('the required checks reject missing, failed or cancelled work on either rou
       const skip = macAttempt !== '' || (scope !== 'full' && ['minecraft', 'stonecutter'].includes(name));
       jobs[name] = { result: skip ? 'skipped' : 'success' };
     }
+    jobs.web.outputs = { browser_route: scope === 'docs' ? 'none' : 'hosted' };
     return (
       spawnSync('bash', ['-ec', required], {
         env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: attempt, RESULTS: JSON.stringify({ ...jobs, ...patch }) },
@@ -179,7 +180,11 @@ test('the required checks reject missing, failed or cancelled work on either rou
   assert.ok(!passes('1', ''), 'partial rerun inherited an earlier verified attempt');
   assert.ok(!passes('2', '', { minecraft: undefined }), 'missing job');
   assert.ok(passes('', 'full'));
-  const browser = { web: { result: 'success', outputs: { browser_attempt: '1' } } };
+  for (const scope of ['app', 'full']) {
+    assert.ok(!passes('', scope, { web: { result: 'success' } }), 'missing browser evidence');
+    assert.ok(!passes('', scope, { web: { result: 'success', outputs: { browser_route: 'none' } } }));
+  }
+  const browser = { web: { result: 'success', outputs: { browser_route: 'mac' } } };
   assert.ok(passes('', 'full', browser, '1'));
   assert.ok(passes('', 'app', browser, '1'));
   assert.ok(!passes('', 'docs', browser, '1'));

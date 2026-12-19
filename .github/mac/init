@@ -45,13 +45,25 @@ run /bin/bash -ec '
     mkdir -p web-dev/node_modules/playwright-core
     tar xf /tmp/playwright.tgz --strip-components=1 -C web-dev/node_modules/playwright-core
 '
-run xvfb-run -n 90 node web-dev/export-opens.mjs chromium firefox webkit &
-first=$!
-run xvfb-run -n 91 node web-dev/own-textures.mjs chromium firefox webkit &
-second=$!
-if wait "$first" && wait "$second"; then
-    echo PASS
-else
-    echo FAIL
-fi
+# Record test exits separately from display setup errors, in completion order.
+mkfifo /outcomes
+exec 3<>/outcomes
+suite() {
+    result=0
+    # shellcheck disable=SC2016
+    run xvfb-run -n "$1" /bin/bash -c 'node "$@" || exit 70' sh "$2" chromium firefox webkit 3>&- || result=$?
+    echo "$result" >&3
+}
+suite 90 web-dev/export-opens.mjs &
+suite 91 web-dev/own-textures.mjs &
+outcome=PASS
+for _ in 1 2; do
+    read -r result <&3
+    case "$result" in
+        0) ;;
+        70) outcome=FAIL; break ;;
+        *) outcome=UNAVAILABLE ;;
+    esac
+done
+echo "$outcome"
 poweroff -f

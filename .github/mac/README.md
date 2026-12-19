@@ -4,7 +4,7 @@ The controller polls GitHub for a new CI run every ten seconds. It handles only 
 
 The Mac fetches the merge into a temporary bare repository without credentials. It checks the parents and installed definitions, then supplies only that revision’s objects to the VM. The VM has three CPUs, 3 GiB RAM, a read-only Ubuntu Playwright image, temporary memory, no external network and a 140-second timeout. The unprivileged tests have no access to the result console. Neither checks nor checkout run under the Mac account.
 
-The controller rechecks the CI run, PR, merge and push before starting the VM and before posting a commit status. The status on the head is named `litescape/browsers/PR/RUN/1` and contains the merge SHA and branch activity ID. The workflow looks for that exact owner result before installation and again before the browser suites. A fresh hosted job revalidates any skip before giving credit. No cancellation, job dispatch, label edit or rerun is needed. All security checks and the existing manual route remain separate.
+The controller rechecks the CI run, PR, merge and push before starting the VM and before posting a commit status. The status on the head is named `litescape/browsers/PR/RUN/1` and contains the merge SHA and branch activity ID. The workflow looks for that exact owner result before installation and again before the browser suites. The required web job revalidates any skip and checks for late failures up to its final lookup, even if both hosted suites passed. Later results remain separate commit statuses. No cancellation, job dispatch, label edit or rerun is needed. All security checks and the existing manual route remain separate.
 
 ## Install on the owner’s Apple silicon Mac
 

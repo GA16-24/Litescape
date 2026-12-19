@@ -156,7 +156,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
-      browser_attempt: ${{ steps.early.outputs.mac_attempt || steps.mac.outputs.mac_attempt }}
+      browser_route: >-
+        ${{ steps.export.outcome == 'success' && steps.textures.outcome == 'success' && 'hosted' ||
+            (steps.early.outputs.mac_attempt || steps.mac.outputs.mac_attempt) && 'mac' || 'none' }}
     permissions:
       statuses: read # verify the exact browser result
       pull-requests: read # check current head and merge
@@ -224,11 +226,13 @@ jobs:
         if: steps.browsers.outcome == 'success' && steps.early.outcome == 'success'
         env: *browser-env
         run: *browser-verifier
-      - name: An exported web page opens from disk in Chromium, Firefox and WebKit
+      - id: export
+        name: An exported web page opens from disk in Chromium, Firefox and WebKit
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && steps.mac.outputs.mac_attempt == '' }}
         timeout-minutes: 5
         run: xvfb-run -a node web-dev/export-opens.mjs chromium firefox webkit
-      - name: A visitor's own textures show and stay on their device
+      - id: textures
+        name: A visitor's own textures show and stay on their device
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' && steps.mac.outputs.mac_attempt == '' }}
         timeout-minutes: 5
         run: xvfb-run -a node web-dev/own-textures.mjs chromium firefox webkit
@@ -288,7 +292,7 @@ jobs:
       contents: read
       statuses: read # confirm the owner receipt independently
       pull-requests: read # verify the merge is still current
-    runs-on: ${{ needs.web.outputs.browser_attempt != '' && matrix.check == 'Web lint, format and tests' && 'ubuntu-24.04' || 'ubuntu-slim' }}
+    runs-on: ${{ github.event_name == 'pull_request' && matrix.check == 'Web lint, format and tests' && 'ubuntu-24.04' || 'ubuntu-slim' }}
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -299,20 +303,26 @@ jobs:
           - Secret scan (full history)
           - Workflow lint, lockfile and security audit
     steps:
-      # Check again outside the job that executed project code.
+      # Also catch failures posted after the hosted suites started, up to this final check.
       - name: Revalidate the Mac browser result
         id: recheck
         if: >-
-          matrix.check == 'Web lint, format and tests' && needs.web.outputs.browser_attempt != '' &&
+          matrix.check == 'Web lint, format and tests' && needs.changes.outputs.scope != 'docs' &&
+          needs.web.result == 'success' && github.event.pull_request.user.id == 207302983 &&
+          github.event.pull_request.head.repo.id == 1470984325 &&
           github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' &&
           github.run_attempt == '1' && github.actor_id == '207302983'
         env: *browser-env
         run: *browser-verifier
       - name: Reject stale or missing browser evidence
-        if: always() && matrix.check == 'Web lint, format and tests' && needs.web.outputs.browser_attempt != ''
+        if: always() && matrix.check == 'Web lint, format and tests' && needs.web.outputs.browser_route == 'mac'
         env:
           VERIFIED: ${{ steps.recheck.outputs.mac_attempt }}
-        run: test "$VERIFIED" = 1
+        run: |
+          if [ "$VERIFIED" != 1 ]; then
+            echo "::error::Mac evidence changed after skipping browsers. Re-run all jobs for hosted checks."
+            exit 1
+          fi
       - name: Require the verified Mac result or all applicable hosted checks
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -327,8 +337,9 @@ jobs:
             else
               ({docs: "skipped", app: "skipped", full: "success"}[.changes.outputs.scope]) as $expected |
               .web.result == "success" and
-              ((.web.outputs.browser_attempt // "") == "" or
-                (.web.outputs.browser_attempt == "1" and $attempt == "1" and .changes.outputs.scope != "docs")) and
+              (if .changes.outputs.scope == "docs" then .web.outputs.browser_route == "none"
+               else .web.outputs.browser_route == "hosted" or
+                 (.web.outputs.browser_route == "mac" and $attempt == "1") end) and
               .secrets.result == "success" and .workflows.result == "success" and
               $expected != null and
               (.minecraft.result == $expected and .stonecutter.result == $expected)

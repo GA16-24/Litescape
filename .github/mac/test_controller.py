@@ -80,6 +80,14 @@ class Routing(unittest.TestCase):
             self.assertEqual(REV.result(), result)
         self.assertFalse(self.statuses, "offline VM must leave CI hosted")
 
+    def test_failure_after_both_browser_lookups(self):
+        self.assertIsNone(REV.result())
+        self.assertIsNone(REV.result())
+        self.statuses = [dict(STATUS, state="failure")]
+        self.assertEqual(REV.result(), "failure")
+        self.statuses.insert(0, dict(STATUS, creator={"id": 3}))
+        self.assertEqual(REV.result(), "failure")
+
     def test_push_during_run(self):
         def push(_):
             self.pr["head"]["sha"] = REV.base
