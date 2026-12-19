@@ -5,10 +5,19 @@ const browsers = new Map([
   ["A visitor's own textures show and stay on their device", 'own-textures'],
 ]);
 const production = 'Release jar in a production client and dedicated server';
+const commands = new Map([
+  [production, '.github/retry-downloads.sh ./gradlew ":$LINE:productionTest"'],
+  [
+    'Build with all javac lints as errors and Gradle deprecations as errors',
+    '.github/retry-downloads.sh ./gradlew ":$LINE:build"',
+  ],
+  ['Node tests', 'node --test '],
+  ...[...browsers].map(([name, script]) => [name, `xvfb-run -a node web-dev/${script}.mjs `]),
+]);
 const setup =
   /^(Install headless browsers|Install virtual display and software Vulkan\/GL|Run (?:actions\/(?:setup-java|setup-node|checkout)|gradle\/actions\/setup-gradle)@.*)$/;
 const infra =
-  /Attempt \d+\/\d+ failed\. Reason: Server returned HTTP response code: (?:403|429|5\d\d) for URL:|Could not (?:GET|HEAD) 'https:|Failed to fetch https?:|browserType\.launch: (?:Executable doesn't exist|Failed to launch)/;
+  /Attempt \d+\/\d+ failed\. Reason: Server returned HTTP response code: (?:403|429|5\d\d) for URL:|Could not (?:GET|HEAD) 'https:|Failed to fetch https?:|browserType\.launch\b|Executable doesn't exist|Failed to launch|No browser launched/i;
 
 // Only print unique static titles from the trusted checkout. A failed PR can write anything into a log.
 function nodeTitles() {
@@ -25,11 +34,18 @@ function nodeTitles() {
 }
 const titles = nodeTitles();
 
-function tests(job, step, groups) {
+function stepOutput(groups, step) {
+  const command = commands.get(step.name);
+  if (!command) return '';
+  const matches = groups.filter((group) => group.startsWith(command));
+  if (matches.length !== 1) return '';
+  return matches[0].split(/^\S+Z ##\[warning\]A download failed \(attempt /m).at(-1);
+}
+
+function tests(job, step, section) {
   const failed = step.conclusion === 'failure';
   const browser = browsers.get(step.name);
   if (job.name === 'Hosted web checks' && browser) {
-    const section = groups.find((group) => group.startsWith(`xvfb-run -a node web-dev/${browser}.mjs `)) ?? '';
     if (infra.test(section)) return [];
     const results = new Map();
     for (const [, mark, engine, detail] of section.matchAll(/^\S+Z ([✔✖]) (chromium|firefox|webkit):(.*)$/gm)) {
@@ -43,18 +59,15 @@ function tests(job, step, groups) {
   }
   if (job.name === 'Hosted web checks' && step.name === 'Node tests') {
     // Node prints failing tests again after the totals, including arbitrary error details.
-    const output = groups.find((group) => group.startsWith('node --test ')) ?? '';
-    const [section] = output.split(/^\S+Z ℹ tests \d+$/m, 1);
+    const [output] = section.split(/^\S+Z ℹ tests \d+$/m, 1);
     const results = new Map();
-    for (const [, mark, title] of section.matchAll(/^\S+Z ([✔✖]) (.{1,140}) \([\d.]+ms\)$/gm)) {
+    for (const [, mark, title] of output.matchAll(/^\S+Z ([✔✖]) (.{1,140}) \([\d.]+ms\)$/gm)) {
       const id = titles.get(title);
       if (id) results.set(id, !results.has(id) && failed === (mark === '✖'));
     }
     return [...results].filter(([, matches]) => matches).map(([id]) => id);
   }
   if (/^Minecraft \d{1,2}\.\d{1,2}(?:\.\d{1,2})?$/.test(job.name) && step.name === production) {
-    const section =
-      groups.find((group) => group.startsWith('.github/retry-downloads.sh ./gradlew ":$LINE:productionTest"')) ?? '';
     const assertion =
       section.includes('java.lang.AssertionError: Failed: ') &&
       section.includes('dev.ga16.litweb.test.EndToEndTest.check(');
@@ -90,16 +103,19 @@ export async function classify(jobs, log) {
       const groups = text.split(/^\S+Z ##\[group\]Run /m).slice(1);
       const failuresHere = new Set();
       const passesHere = new Set();
+      let infrastructure = false;
       for (const step of job.steps) {
         const error = step.conclusion === 'failure';
         if (!(error && failed) && !(step.conclusion === 'success' && seen.size)) continue;
-        for (const id of tests(job, step, groups)) {
+        const section = stepOutput(groups, step);
+        if (error && infra.test(section)) infrastructure = true;
+        for (const id of tests(job, step, section)) {
           if (error) failuresHere.add(id);
           else if (seen.has(id)) passesHere.add(id);
         }
       }
       if (failed && !failuresHere.size) {
-        const type = setupFailed ? 'setup' : infra.test(text) ? 'infrastructure' : 'unknown';
+        const type = setupFailed ? 'setup' : infrastructure ? 'infrastructure' : 'unknown';
         incidents.push({ job: job.id, type });
       }
       for (const id of failuresHere) {
@@ -168,6 +184,7 @@ export function flakeMarkdown(summary) {
     '',
   ];
   if (!tests.length) return [...lines, 'No identifiable test failures in this sample.', ''];
+  if (tests.length > 15) lines.push(`Showing 15 of ${tests.length} tests. See report.json for the full list.`, '');
   return [
     ...lines,
     '| Test | Failed runs | Passed on rerun / retried | Rate | Example |',

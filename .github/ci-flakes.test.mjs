@@ -82,13 +82,55 @@ test('another SHA, run, job, gate, skipped step, cancellation or missing log can
 test('setup failures, download errors and unresolved failures stay separate from tests', async () => {
   const flakes = await classify(
     [job(1, 'failure', 'Install headless browsers'), job(2), job(3), job(4, 'success')],
-    (j) => (j.run_attempt === 2 ? "Could not GET 'https://example.com'" : ''),
+    (j) => (j.run_attempt === 2 ? `${command}timeZ Could not GET 'https://example.com'` : ''),
   );
   const summary = flakeSummary([row(flakes)]);
   assert.equal(summary.tests.length, 0);
   assert.equal(summary.setup, 1);
   assert.equal(summary.infra, 1);
   assert.equal(summary.unknown, 1);
+});
+
+test('a browser that never launched cannot produce a recovery', async () => {
+  for (const message of [
+    'browserType.launch: Timeout 30000ms exceeded.',
+    'browserType.launch: Target page, context or browser has been closed',
+    "browserType.launch: Executable doesn't exist",
+    'Failed to launch the browser process',
+    'No browser launched',
+  ]) {
+    const flakes = await classify([job(1), job(2, 'success')], (j) =>
+      j.id === 100 ? `${bad}\ntimeZ   ${message}` : good,
+    );
+    assert.deepEqual(flakes.failures, []);
+    assert.deepEqual(flakes.incidents, [{ job: 100, type: 'infrastructure' }]);
+  }
+});
+
+test('a recovered download cannot explain a later failure', async () => {
+  const build = 'timeZ ##[group]Run .github/retry-downloads.sh ./gradlew ":$LINE:build"';
+  const client = 'timeZ ##[group]Run .github/retry-downloads.sh ./gradlew ":$LINE:productionTest"';
+  const error = "timeZ Could not GET 'https://example.com'";
+  const retry = 'timeZ ##[warning]A download failed (attempt 1 of 3)';
+  const broken = { ...job(1, 'failure', production), name: 'Minecraft 26.1.2' };
+  for (const lines of [
+    [build, error, client, 'timeZ unrelated error'],
+    [client, error, retry, 'timeZ unrelated error'],
+  ]) {
+    const result = await classify([broken], () => lines.join('\n'));
+    assert.equal(result.incidents[0].type, 'unknown');
+  }
+  const result = await classify([broken], () => [client, error].join('\n'));
+  assert.equal(result.incidents[0].type, 'infrastructure');
+});
+
+test('the summary discloses its display limit and keeps all tests in JSON', () => {
+  const failures = Array.from({ length: 16 }, (_, job) => ({ id: `test ${job}`, job }));
+  const summary = flakeSummary([row({ failures, incidents: [] })]);
+  const lines = flakeMarkdown(summary);
+  assert.equal(summary.tests.length, 16);
+  assert.match(lines.join('\n'), /Showing 15 of 16 tests/);
+  assert.equal(lines.filter((line) => line.includes('[fail]')).length, 15);
 });
 
 test('game test watchdog needs a new production client execution on the identical version', async () => {

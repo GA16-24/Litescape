@@ -47,9 +47,9 @@ Start with **Test failures and reruns** in the same report. The table ranks the 
 
 A failure counts once per test per CI run. **Retried** counts those failing runs where a later attempt had another identifiable result for that test, including repeated failures. **Passed on rerun** is the subset with an observed later pass. The percentage divides these two counts. A dash means no observable retry. This is a conditional recovery rate. It excludes failures without observed retries and cannot estimate how often all executions flake.
 
-Only a later attempt of the same workflow run, head SHA, job and test can confirm recovery. A different push, a gate turning green, or a browser test moving to the Mac supplies no such evidence. Cancelled runs are counted separately. A failed setup step, recognizable download or launch errors, and unresolved jobs stay separate. The collector never requests a rerun.
+Only a later attempt of the same workflow run, head SHA, job and test can confirm recovery. A different push, a gate turning green, or a browser test moving to the Mac supplies no such evidence. Cancelled runs are counted separately. A failed setup step, recognizable download or launch errors, and unresolved jobs stay separate. Infrastructure detection uses the failed step and its last download attempt. The collector never requests a rerun.
 
-- Browser checks need the matching script and engine result in the corresponding step.
+- Browser checks need the matching script and engine result in the corresponding step. A browser launch error excludes that step from test recovery counts.
 - Node results need a unique static test title in the reviewed checkout. The report uses that local name. Dynamic, duplicate and unrecognized titles stay unattributed.
 - Minecraft reports the end-to-end client test per version. It needs a test assertion or the game test watchdog on failure and an executed production client task with a successful build on recovery. A general Gradle failure cannot qualify.
 - The step result must match the marker. A passing step still counts when a different step fails the job. A pass inside a failing step stays unconfirmed. Logs can be misleading, especially from forks. Inspect the evidence before diagnosing a cause or changing tests.
