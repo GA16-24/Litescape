@@ -73,13 +73,13 @@ def guest(directory):
 
 
 def current(rev, request):
-    return (candidate(api(f"actions/runs/{rev.run}")) == rev and not rev.statuses()
+    return (candidate(api(f"actions/runs/{rev.run}")) == rev and not any(rev.statuses())
             and request == rev.request())
 
 
 def execute(rev):
     request = rev.request()
-    if not request or rev.statuses():
+    if not request or any(rev.statuses()):
         return
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)

@@ -323,8 +323,8 @@ jobs:
         env:
           VERIFIED: ${{ steps.recheck.outputs.mac_attempt }}
         run: |
-          if [ "$VERIFIED" != 1 ]; then
-            echo "::error::Mac evidence changed after skipping browsers. Re-run all jobs for hosted checks."
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ] || [ "$VERIFIED" != 1 ]; then
+            echo "::error::Missing or inherited Mac evidence. Re-run all jobs for hosted checks."
             exit 1
           fi
       - name: Require the verified Mac result or all applicable hosted checks

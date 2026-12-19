@@ -1,6 +1,7 @@
 """Shared by the installed controller and the hosted verifier from the base commit."""
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -52,21 +53,27 @@ class Revision:
         return None
 
     def statuses(self):
-        return [s for s in api(f"commits/{self.head}/statuses?per_page=100") if s["context"] == self.context]
+        page = 1
+        while True:
+            rows = api(f"commits/{self.head}/statuses?per_page=100&page={page}")
+            yield from (s for s in rows if s["context"] == self.context)
+            if len(rows) < 100:
+                return
+            page += 1
 
-    def result(self, inherited=False):
-        records = self.statuses()
-        if not records:
-            return None
-        # A partial rerun has no fresh hosted suites to supersede a previous failure.
-        if inherited and any(owner(s["creator"]) and s["state"] == "failure" for s in records):
-            return "failure"
-        request = self.request()
-        states = [s["state"] for s in records if owner(s["creator"]) and request and s["description"] == request]
-        if "failure" in states:
-            return "failure"
-        if len(records) == 1 and states == ["success"]:
-            return "success"
+    def result(self):
+        records = []
+        for status in self.statuses():
+            # Advancing main can invalidate a pass, but cannot erase this run's failure.
+            if (status["state"] == "failure" and owner(status["creator"])
+                    and re.fullmatch(rf"{self.merge}/[1-9][0-9]*", status["description"] or "")):
+                return "failure"
+            records.append(status)
+        if len(records) == 1:
+            status = records[0]
+            if (status["state"] == "success" and owner(status["creator"])
+                    and status["description"] and status["description"] == self.request()):
+                return "success"
         return None
 
 
@@ -75,7 +82,7 @@ if __name__ == "__main__":
     revision = Revision(int(env["PR"]), int(env["GITHUB_RUN_ID"]), env["HEAD_SHA"], env["BASE_SHA"], env["GITHUB_SHA"])
     inherited = env["GITHUB_RUN_ATTEMPT"] != "1"
     try:
-        result = revision.result(inherited)
+        result = revision.result()
     except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError):
         if inherited:
             raise SystemExit("Cannot verify inherited browser results. Re-run all jobs.")

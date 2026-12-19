@@ -1,4 +1,7 @@
 import copy
+import json
+import os
+import runpy
 import unittest
 from unittest.mock import patch
 
@@ -38,8 +41,10 @@ class Routing(unittest.TestCase):
             return [self.activity]
         if path == "actions/runs/456":
             return RUN
-        if path == f"commits/{REV.head}/statuses?per_page=100":
-            return self.statuses
+        if path.startswith(f"commits/{REV.head}/statuses?per_page=100"):
+            page = int(path.split("&page=")[1]) if "&page=" in path else 1
+            start = (page - 1) * 100
+            return self.statuses[start:start+100]
         self.assertEqual(path, f"statuses/{REV.head}")
         self.statuses.append(dict(fields, creator=OWNER))
 
@@ -85,12 +90,44 @@ class Routing(unittest.TestCase):
         self.assertIsNone(REV.result())
         self.statuses = [dict(STATUS, state="failure")]
         self.assertEqual(REV.result(), "failure")
-        self.assertEqual(REV.result(inherited=True), "failure")
         self.activity["id"] += 1
-        self.assertEqual(REV.result(inherited=True), "failure")
+        self.assertEqual(REV.result(), "failure")
         self.activity["id"] -= 1
         self.statuses.insert(0, dict(STATUS, creator={"id": 3}))
         self.assertEqual(REV.result(), "failure")
+
+    def test_failure_survives_changed_base_and_unknown_mergeability(self):
+        for change in ({"base": dict(PR["base"], sha=REV.head)}, {"mergeable": None}):
+            with self.subTest(change=change):
+                self.pr = dict(PR, **change)
+                self.statuses = [STATUS]
+                self.assertIsNone(REV.result())
+                self.statuses = [dict(STATUS, state="failure")]
+                self.assertEqual(REV.result(), "failure")
+
+    def test_failure_on_second_page(self):
+        self.statuses = [dict(STATUS, context="other")] * 100 + [dict(STATUS, state="failure")]
+        self.assertEqual(REV.result(), "failure")
+
+    def test_final_gate_after_main_moves(self):
+        self.pr["base"]["sha"] = REV.head
+        self.statuses = [dict(STATUS, context="other")] * 100 + [dict(STATUS, state="failure")]
+
+        def gh(args, **kwargs):
+            return json.dumps(self.api(args[-1].split("/", 3)[-1])).encode()
+
+        for attempt in ("1", "2"):
+            env = dict(PR="13", GITHUB_RUN_ID="456", GITHUB_RUN_ATTEMPT=attempt,
+                       HEAD_SHA=REV.head, BASE_SHA=REV.base, GITHUB_SHA=REV.merge)
+            with self.subTest(attempt=attempt), patch.dict(os.environ, env), patch("subprocess.check_output", gh):
+                with self.assertRaisesRegex(SystemExit, "Mac mini browser tests failed"):
+                    runpy.run_path(receipt.__file__, run_name="__main__")
+
+    def test_unrelated_failures_are_ignored(self):
+        for change in ({"description": REV.base + "/789"}, {"description": None}, {"creator": {"id": 3}},
+                       {"context": "litescape/browsers/13/457/1"}):
+            self.statuses = [dict(STATUS, state="failure", **change)]
+            self.assertIsNone(REV.result())
 
     def test_push_during_run(self):
         def push(_):
