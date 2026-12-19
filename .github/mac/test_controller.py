@@ -2,7 +2,10 @@ import copy
 import json
 import os
 import runpy
+import tempfile
 import unittest
+from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import patch
 
 import controller
@@ -22,6 +25,13 @@ RUN = {"event": "pull_request", "workflow_id": 430049665, "status": "in_progress
 ACTIVITY = {"id": 789, "ref": "refs/heads/topic/branch", "actor": OWNER, "after": REV.head, "activity_type": "push"}
 STATUS = {"context": "litescape/browsers/13/456/1", "description": REV.merge + "/789",
           "creator": OWNER, "state": "success"}
+JOB = {"name": "Hosted web checks", "head_sha": REV.head, "run_id": REV.run, "run_attempt": 1,
+       "status": "queued", "started_at": None, "completed_at": None, "steps": []}
+LOOKUP = {"name": "Check for a completed Mac browser run", "status": "pending"}
+
+
+def stamp(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
 
 
 class Routing(unittest.TestCase):
@@ -29,6 +39,15 @@ class Routing(unittest.TestCase):
         self.pr = copy.deepcopy(PR)
         self.activity = copy.deepcopy(ACTIVITY)
         self.statuses = []
+        self.jobs = [dict(JOB)]
+        self.runs = [dict(RUN, created_at=stamp(0))]
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for target, value in (("controller.ROOT", Path(tmp.name)), ("controller.LOCK", Path(tmp.name) / "lock"),
+                              ("controller.time.time", lambda: 120), ("controller.signed_in", lambda: True)):
+            mock = patch(target, value)
+            mock.start()
+            self.addCleanup(mock.stop)
         for module in (receipt, controller):
             mock = patch.object(module, "api", self.api)
             mock.start()
@@ -40,7 +59,11 @@ class Routing(unittest.TestCase):
         if path == "activity?per_page=1&ref=refs%2Fheads%2Ftopic%2Fbranch":
             return [self.activity]
         if path == "actions/runs/456":
-            return RUN
+            return self.runs[-1]
+        if path == "actions/workflows/ci.yml/runs?event=pull_request&per_page=5":
+            return {"workflow_runs": self.runs}
+        if path == "actions/runs/456/attempts/1/jobs?per_page=100":
+            return {"jobs": self.jobs, "total_count": len(self.jobs)}
         if path.startswith(f"commits/{REV.head}/statuses?per_page=100"):
             page = int(path.split("&page=")[1]) if "&page=" in path else 1
             start = (page - 1) * 100
@@ -80,8 +103,10 @@ class Routing(unittest.TestCase):
     def test_terminal_result(self):
         for result in ("success", "failure", None):
             self.statuses.clear()
-            with patch.object(controller, "source", return_value=True), patch.object(controller, "guest", return_value=result):
-                controller.execute(REV)
+            with patch("controller.source", return_value=True), patch("controller.guest", return_value=result) as guest:
+                controller.tick()
+                guest.assert_called_once()
+            (controller.ROOT / "attempts" / str(REV.run)).unlink()
             self.assertEqual(REV.result(), result)
         self.assertFalse(self.statuses, "offline VM must leave CI hosted")
 
@@ -135,7 +160,101 @@ class Routing(unittest.TestCase):
             return "success"
 
         with patch.object(controller, "source", return_value=True), patch.object(controller, "guest", push):
-            controller.execute(REV)
+            controller.tick()
+        self.assertFalse(self.statuses)
+
+    def test_late_label_on_first_attempts(self):
+        # #533–535, seconds from trigger. #535 was cancelled during installation.
+        for label, created, start in [(58, 50, 71), (115, 44, 112), (29, 18, 44)]:
+            with self.subTest(label=label), patch.object(controller, "source", return_value=True), \
+                    patch.object(controller, "guest", return_value="success") as guest:
+                self.statuses.clear()
+                self.pr["labels"] = []
+                self.jobs = [dict(JOB)]
+                with patch("controller.time.time", return_value=created):
+                    controller.tick()
+                guest.assert_not_called()
+                self.pr["labels"] = PR["labels"]
+                if label >= start:
+                    self.jobs = [dict(JOB, status="in_progress", started_at=stamp(start), steps=[LOOKUP])]
+                with patch("controller.time.time", return_value=label + 10):
+                    controller.tick()
+                guest.assert_called_once()
+                self.assertEqual(REV.result(), "success")
+                (controller.ROOT / "attempts" / str(REV.run)).unlink()
+
+    def test_no_opportunity(self):
+        started = dict(JOB, status="in_progress", started_at=stamp(110), steps=[LOOKUP])
+        for jobs in ([], [JOB, JOB], [dict(JOB, status="completed")], [dict(JOB, run_attempt=2)],
+                     [dict(JOB, completed_at=stamp(119))], [dict(started, steps=[])],
+                     [dict(started, steps=[LOOKUP, {"name": "Install", "status": "in_progress"}])],
+                     [dict(JOB, head_sha=REV.base)], [dict(JOB, run_id=457)],
+                     [dict(started, started_at=stamp(94))], [dict(started, steps=[dict(LOOKUP, status="in_progress")])],
+                     [dict(started, steps=[dict(LOOKUP, status="completed")])]):
+            self.jobs = jobs
+            self.assertFalse(controller.opportunity(REV, stamp(0)))
+        self.jobs = [JOB]
+        self.assertFalse(controller.opportunity(REV, stamp(-181)))
+        self.assertFalse(controller.opportunity(REV, stamp(121)))
+
+    def test_busy_then_available(self):
+        with patch("controller.source", return_value=True), patch("controller.guest", return_value="success") as guest:
+            with patch("controller.fcntl.flock", side_effect=BlockingIOError):
+                controller.tick()
+            guest.assert_not_called()
+            controller.tick()
+            controller.tick()
+            guest.assert_called_once()
+
+    def test_push_during_preparation(self):
+        def prepare(*args):
+            self.activity["id"] += 1
+            return True
+
+        with patch("controller.source", prepare), patch("controller.guest") as guest:
+            controller.tick()
+            guest.assert_not_called()
+
+    def test_outage_after_failure(self):
+        def offline(path, **fields):
+            if fields:
+                raise OSError
+            return self.api(path)
+
+        with patch("controller.source", return_value=True), patch("controller.guest", return_value="failure") as guest:
+            with patch("controller.api", offline), self.assertRaises(OSError):
+                controller.tick()
+            self.jobs = [dict(JOB, status="completed")]
+            controller.tick()
+            controller.tick()
+            guest.assert_called_once()
+            self.assertEqual(len(self.statuses), 1)
+            self.assertEqual(REV.result(), "failure")
+
+    def test_recheck_after_preparation(self):
+        def prepare(*args):
+            self.jobs = [dict(JOB, status="completed")]
+            return True
+
+        with patch.object(controller, "source", prepare), patch.object(controller, "guest") as guest:
+            controller.tick()
+            guest.assert_not_called()
+
+    def test_failure_after_window_is_still_published(self):
+        def fail(_):
+            self.jobs = [dict(JOB, status="completed")]
+            return "failure"
+
+        with patch.object(controller, "source", return_value=True), patch.object(controller, "guest", fail):
+            controller.tick()
+        self.assertEqual(REV.result(), "failure")
+
+    def test_outage_does_not_restart_guest(self):
+        with patch.object(controller, "source", return_value=True), patch.object(controller, "guest", side_effect=OSError) as guest:
+            with self.assertRaises(OSError):
+                controller.tick()
+            controller.tick()
+            guest.assert_called_once()
         self.assertFalse(self.statuses)
 
 
