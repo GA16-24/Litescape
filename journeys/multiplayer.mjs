@@ -21,12 +21,125 @@ const server = { name: 'server' };
 const children = new Set();
 let live;
 
-async function playerCommand(who, line, reply) {
+async function playerCommand(who, line, reply, command = `litescape live ${line}`.trimEnd()) {
+  // Command spam accounting continues while an operator is exempt from kicks.
+  if (who.nextCommand > Date.now()) await delay(who.nextCommand - Date.now());
+  if (!command.endsWith('?')) who.nextCommand = Date.now() + 1100;
   who.log = '';
   const file = join(root, who.name, 'command');
-  writeFileSync(`${file}.tmp`, `litescape live ${line}`, { flag: 'wx' });
+  writeFileSync(`${file}.tmp`, command, { flag: 'wx' });
   renameSync(`${file}.tmp`, file);
   await until(line, () => !existsSync(file) && who.log.includes(reply));
+}
+
+async function checkHelp(who, role) {
+  const manages = role === 'operator' || who === server;
+  const end = 'Only the creator can confirm publication.';
+  let expected;
+  for (const line of [
+    'litescape',
+    'litescape help',
+    'litescape --help',
+    'litescape live help',
+    'litescape live --help',
+  ]) {
+    if (who === server) {
+      server.log = '';
+      command(line);
+      await until(line, () => server.log.includes(end));
+    } else await playerCommand(who, line, end, line);
+    const help = who.log.slice(who.log.indexOf('Litescape live links'), who.log.indexOf(end));
+    assert(help.includes('litescape live — check status'));
+    assert.equal(help.includes('/litescape'), who !== server);
+    assert.equal(help.includes('publish-persistent <approval>'), role === 'creator');
+    for (const verb of ['inspect', 'grant ', 'grant-persistent', 'revoke']) assert.equal(help.includes(verb), manages);
+    assert.doesNotMatch(help, /https?:|[a-f0-9]{16}|River|minecraft:|[a-f0-9]{8}-[a-f0-9]{4}/);
+    expected ??= help;
+    assert.equal(help, expected);
+  }
+  if (who !== server) {
+    for (const prefix of ['litescape ', 'litescape live ']) {
+      await playerCommand(who, prefix, 'Completions done', `${prefix}?`);
+      for (const word of ['help', '--help']) assert(who.log.includes(`Complete ${word}`));
+      if (prefix.includes('live')) assert.equal(who.log.includes('Complete inspect'), manages);
+    }
+  }
+  process.stdout.write(`Help aliases and role filtering passed for ${role}\n`);
+}
+
+async function op(who, enabled) {
+  server.log = '';
+  command(`${enabled ? 'op' : 'deop'} ${who.name}`);
+  await until('operator change', () => server.log.includes(who.name) && server.log.includes('operator'));
+}
+
+async function inspect(id, persistent = false) {
+  await playerCommand(builder, 'inspect RiverOwner', 'creator must still confirm');
+  assert.match(builder.log, /RiverOwner .*River Span.*minecraft:overworld at 0, -60, 0 \(4 × 1 × 1\).*revision/);
+  assert.match(builder.log, /\[Grant session\].*\[Allow restarts\]/);
+  const cmd = `grant${persistent ? '-persistent' : ''} ${id}`;
+  const token = builder.log.match(new RegExp(`Suggested /litescape live ${cmd} (\\d+)`))?.[1];
+  assert(token, 'missing clickable grant');
+  return `${cmd} ${token}`;
+}
+
+async function adminGrant(id, persistent) {
+  owner.log = '';
+  const action = await inspect(id, persistent);
+  assert(!owner.log.includes('[Grant session]'));
+  await playerCommand(builder, action, 'Waiting for the creator');
+  assert(builder.log.includes(persistent ? 'across restarts' : 'until server restart'));
+  const code = await until(
+    'private prompt',
+    () => owner.log.match(/publish(?:-persistent)? ([0-9a-f]{16}) <public title>/)?.[1],
+  );
+  assert(!builder.log.includes(code));
+  await playerCommand(builder, '', 'Waiting for the creator');
+  assert(!builder.log.includes(code) && !builder.log.includes('[Add public title]'));
+  server.log = '';
+  command('litescape live');
+  await until('console status', () => server.log.includes('Waiting for the creator'));
+  assert(!server.log.includes(code));
+  await playerCommand(builder, `publish ${code} Proxy`, 'Only the creator');
+  await playerCommand(owner, '', '[Add public title]');
+  assert(owner.log.includes(code));
+  assert.equal(live.events.length, 0);
+  return code;
+}
+
+async function checkAdmins(id, placement) {
+  await checkHelp(builder, 'player');
+  await playerCommand(builder, 'inspect RiverOwner', '<--[HERE]');
+  assert(!builder.log.includes(id));
+  await op(builder, true);
+  await checkHelp(builder, 'operator');
+  await playerCommand(builder, 'inspect RiverO?', 'Complete RiverOwner');
+  await playerCommand(builder, 'inspect RiverBuilder', 'no shared placements');
+  await playerCommand(builder, 'inspect Absent', 'Ask the creator to join');
+  await inspect(id);
+  await op(owner, true);
+  await playerCommand(owner, `grant ${id}`, 'No current selection');
+  await playerCommand(owner, 'inspect RiverBuilder', 'no shared placements');
+  await op(owner, false);
+  await playerCommand(builder, `grant ${id}`, 'Waiting for the creator');
+  await playerCommand(builder, 'revoke', 'No live grant');
+  await inspect(id);
+  await op(builder, false);
+  await playerCommand(builder, `grant ${id}`, '<--[HERE]');
+  await playerCommand(builder, 'revoke', '<--[HERE]');
+  await op(builder, true);
+  await playerCommand(builder, `grant ${id}`, 'No current selection');
+  const stale = await inspect(id);
+  await api(owner, `share?id=${placement.id}`, {});
+  await playerCommand(builder, `grant ${id}`, 'shared copy changed');
+  await inspect(id);
+  await playerCommand(builder, stale, 'No current selection');
+  await inspect(id);
+  await playerCommand(builder, 'indirect grant', 'No live permission', `execute run litescape live grant ${id}`);
+  await playerCommand(builder, 'revoke', 'No live grant');
+  process.stdout.write(
+    'Player autocomplete, private actions, separate operators, demotion and stale selections passed\n',
+  );
 }
 
 async function grant(id, persist) {
@@ -293,10 +406,14 @@ level-seed=816742
   rmSync(join(root, builder.name, 'place'));
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
   await playerCommand(owner, 'publish Bridge', 'No live permission');
-  const firstApproval = await grant(id, false);
+  await checkAdmins(id, placement);
+  const firstApproval = await adminGrant(id, false);
+  await checkHelp(owner, 'creator');
+  await checkHelp(server, 'console');
   command(`execute as ${owner.name} run litescape live publish ${firstApproval} Indirect`);
   await until('indirect command denied', () => owner.log.includes('No live permission'));
   process.stdout.write('Indirect publish as the owner denied with current approval\n');
+  await op(builder, false);
   await playerCommand(builder, `publish ${firstApproval} Bridge`, 'No live permission');
   await playerCommand(owner, 'publish-persistent Bridge', 'ends on server restart');
   assert.equal(live.events.length, 0);
@@ -325,13 +442,32 @@ level-seed=816742
   assert.equal((await liveEvent('DELETE')).path, changed.path);
   await until('revision change', () => server.log.includes('Public link removed'));
   assert.equal(live.service.active, undefined);
+  await op(builder, true);
+  const revoked = await adminGrant(id, false);
+  await playerCommand(owner, `publish ${revoked} Bridge`, 'Publishing');
+  const revocable = await liveEvent('PUT');
+  await until('active grant', () => owner.log.includes('[Copy public link]'));
+  await playerCommand(builder, '', 'Publishing “Bridge”');
+  assert(!builder.log.includes('/live/'));
+  await playerCommand(builder, 'revoke', 'removal pending');
+  assert.equal((await liveEvent('DELETE')).path, revocable.path);
+  await until('operator revoke', () => server.log.includes('Public link removed'));
+  await op(builder, false);
+  process.stdout.write('Operator revoked active link after separate owner consent\n');
   const sessionApproval = await grant(id, false);
   await playerCommand(owner, `publish ${firstApproval} Bridge`, 'Use the current approval');
   await playerCommand(owner, `publish ${sessionApproval} Bridge`, 'Publishing');
   const session = await liveEvent('PUT');
   checkPlan(session, 'Bridge');
   await stop();
+  writeFileSync(
+    join(world, 'ops.json'),
+    JSON.stringify([{ name: owner.name, uuid: owner.uuid, level: 3, bypassesPlayerLimit: false }]),
+  );
   await boot(port);
+  await playerCommand(owner, 'inspect RiverOwner', '<--[HERE]');
+  await op(owner, false);
+  process.stdout.write('Level 3 operator denied live administration\n');
   assert.equal((await liveEvent('DELETE')).path, session.path);
   await playerCommand(owner, 'publish Bridge', 'No live permission');
   for (const who of players) {
@@ -350,14 +486,15 @@ level-seed=816742
   await until('revocation', async () => !(await shared(builder)));
   await denied(id);
   await api(owner, `view?type=shared&id=${id}`);
-  const persistentApproval = await grant(id, true);
+  await op(builder, true);
+  const persistentApproval = await adminGrant(id, true);
   await playerCommand(owner, 'publish Bridge', 'continues after server restarts');
   await playerCommand(owner, `publish-persistent ${persistentApproval} River Span`, 'Publishing');
   process.stdout.write('Persistent grant explicitly confirmed by owner\n');
   const publication = await liveEvent('PUT');
   checkPlan(publication, 'River Span');
   assert.notEqual(publication.path, session.path);
-  await playerCommand(builder, 'stop', 'No live permission');
+  await playerCommand(builder, 'stop', 'Only the creator');
   mark(owner, 'stop');
   assert.equal(await owner.done, 0);
   owner.child = null;

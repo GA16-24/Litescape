@@ -17,6 +17,15 @@ public class ServerSmokeTest implements DedicatedServerModInitializer {
 		if (!Boolean.getBoolean("litweb.serverSmokeTest")) return;
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			if (!FabricLoader.getInstance().isModLoaded("litweb")) throw new IllegalStateException("litweb is not loaded");
+			var dispatcher = server.getCommands().getDispatcher();
+			var console = server.createCommandSourceStack();
+			for (String prefix : new String[] {"litescape ", "litescape live "}) {
+				var options = dispatcher.getCompletionSuggestions(dispatcher.parse(prefix, console)).join().getList()
+					.stream().map(s -> s.getText()).toList();
+				if (!options.contains("help") || !options.contains("--help"))
+					throw new AssertionError("Missing console help under " + prefix + options);
+			}
+			server.getCommands().performPrefixedCommand(console, "litescape --help");
 			started = true;
 			if (System.getProperty("litweb.appPid") == null) server.halt(false);
 		});

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -24,6 +25,12 @@ public class Inputs implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			for (var part : message.toFlatList())
+				if (part.getStyle().getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand click
+					&& click.command().startsWith("/litescape live grant"))
+					System.out.println("Suggested " + click.command());
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			if (Files.exists(Path.of("stop"))) {
 				mc.stop();
@@ -34,7 +41,15 @@ public class Inputs implements ClientModInitializer {
 			Path command = Path.of("command");
 			if (Files.exists(command)) {
 				try {
-					player.connection.sendCommand(Files.readString(command));
+					String input = Files.readString(command);
+					if (input.endsWith("?")) {
+						var dispatcher = player.connection.getCommands();
+						var parsed = dispatcher.parse(input.substring(0, input.length() - 1), player.connection.getSuggestionsProvider());
+						dispatcher.getCompletionSuggestions(parsed).thenAccept(options -> {
+							for (var option : options.getList()) System.out.println("Complete " + option.getText());
+							System.out.println("Completions done");
+						});
+					} else player.connection.sendCommand(input);
 					Files.delete(command);
 				} catch (IOException e) {
 					throw new UncheckedIOException(e);
