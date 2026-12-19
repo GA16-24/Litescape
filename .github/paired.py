@@ -10,9 +10,10 @@ from threading import Lock
 
 temp = Path(os.environ['RUNNER_TEMP'])
 if sys.argv[1] == '--gradle':
-    # Loom may delete existing assets on the wrapper's final refresh attempt.
+    # Loom can refresh shared files after a failed setup, even before --refresh-dependencies.
     with (temp / 'loom.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX if '--refresh-dependencies' in sys.argv else fcntl.LOCK_SH)
+        first = os.environ.get('LITESCAPE_DOWNLOAD_ATTEMPT') == '1'
+        fcntl.flock(lock, fcntl.LOCK_SH if first else fcntl.LOCK_EX)
         rc = subprocess.call(['./gradlew', *sys.argv[2:]])
         sys.exit(rc if rc >= 0 else 128 - rc)
 

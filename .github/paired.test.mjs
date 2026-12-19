@@ -12,6 +12,28 @@ const command = workflow.split(name)[1].split('run: ')[1].split('\n')[0];
 const gradle = `#!/bin/bash
 set -eu
 test "$2" = "-Ptest_minecraft=$MINECRAFT"
+if [[ "$FAULT" == retry ]]; then
+  if [[ ! -f "$RUNNER_TEMP/$MINECRAFT.ready" ]]; then
+    touch "$RUNNER_TEMP/$MINECRAFT.ready"
+    for ((i=0; i<200; i++)); do
+      if [[ -f "$RUNNER_TEMP/1.21.6.ready" && -f "$RUNNER_TEMP/1.21.8.ready" ]]; then
+        echo 'Could not download dependency'
+        exit 1
+      fi
+      /bin/sleep 0.01
+    done
+    exit 3
+  fi
+  python3 - "$RUNNER_TEMP/loom.lock" <<'PY'
+import fcntl, sys
+with open(sys.argv[1]) as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+    sys.exit("Retry lacks exclusive access")
+PY
+fi
 build="versions/$LINE/build"
 root="$build/production/$MINECRAFT"
 mkdir -p "$build/libs" "$root/client/litweb-fixtures" "$root/server"
@@ -31,7 +53,7 @@ if [[ "$MINECRAFT" == 1.21.8 ]]; then
   esac
 fi`;
 
-function attempt(FAULT, id) {
+function attempt(FAULT, id, mirror = '0') {
   const dir = mkdtempSync(join(tmpdir(), 'game-pair-'));
   try {
     for (const project of [dir, join(dir, 'litescape-sibling')]) {
@@ -41,16 +63,26 @@ function attempt(FAULT, id) {
     }
     mkdirSync(join(dir, 'build/libs'), { recursive: true });
     writeFileSync(join(dir, 'build/libs/test.jar'), 'release\n');
+    writeFileSync(join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     copyFileSync(new URL('./paired.py', import.meta.url), join(dir, '.github/paired.py'));
     const run = spawnSync('bash', ['-ec', command], {
       cwd: dir,
-      env: { PATH: process.env.PATH, RUNNER_TEMP: dir, LINE: '1.21.6', MINECRAFT: '1.21.6', ALSO: '1.21.8', FAULT },
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        LINE: '1.21.6',
+        MINECRAFT: '1.21.6',
+        ALSO: '1.21.8',
+        LITESCAPE_MAVEN_MIRROR: mirror,
+        FAULT,
+      },
       encoding: 'utf8',
       timeout: 10000,
     });
-    assert.equal(run.status, FAULT ? 1 : 0, run.stderr + run.stdout);
+    const failed = FAULT && FAULT !== 'retry';
+    assert.equal(run.status, failed ? 1 : 0, run.stderr + run.stdout);
     for (const v of ['1.21.6', '1.21.8']) assert.ok(run.stdout.includes(`Minecraft ${v} exited `), run.stdout);
-    const conclusion = FAULT ? 'failure' : 'success';
+    const conclusion = failed ? 'failure' : 'success';
     const log = `timeZ ##[group]Run ${command}\n${run.stdout.replace(/^/gm, 'timeZ ')}`;
     return {
       id,
@@ -66,6 +98,13 @@ function attempt(FAULT, id) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('first attempts overlap but simultaneous retries are exclusive in either repository order', () => {
+  for (const mirror of ['0', '1']) {
+    const { log } = attempt('retry', 1, mirror);
+    for (const v of ['1.21.6', '1.21.8']) assert.ok(log.includes(`[${v}] Could not download dependency`));
+  }
+});
 
 test('both targets finish, fail independently and only recover with their own complete evidence', async () => {
   const first = attempt('both', 1);
@@ -85,6 +124,8 @@ test('both targets finish, fail independently and only recover with their own co
     ['EndToEndTest · Minecraft 1.21.6'],
   );
   const result = await classify([first, second, third, ok], read);
+  const windows = await classify([first, second, third, ok], (job) => job.log.replaceAll('\n', '\r\n'));
+  assert.deepEqual(windows, result);
   assert.deepEqual(
     result.failures.map((f) => [f.id, f.pass]),
     [

@@ -135,9 +135,9 @@ jobs:
         # Stage shared assets before parallel consumers can race on a cold download.
         run: >-
           .github/retry-downloads.sh ./gradlew ":$LINE:build" ":$LINE:compileGametestJava"
-          ${{ matrix.also && '":$LINE:downloadAssets"' || '' }}
+          ${ALSO:+":$LINE:downloadAssets"}
           --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
-          ${{ matrix.also && '--build-cache --init-script .github/javac-only.gradle' || '' }}
+          ${ALSO:+--build-cache --init-script .github/javac-only.gradle}
       - name: Install virtual display and software Vulkan/GL
         run: |
           # Vulkan support starts at 26.2. Keep the full install for new or unknown versions.

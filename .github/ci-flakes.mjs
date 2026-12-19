@@ -52,8 +52,8 @@ const paired = 'Test both releases in production clients and dedicated servers';
 function observations(job, step, groups) {
   if (step.name !== paired) return [[job, step, stepOutput(groups, step)]];
   const pair = /^Minecraft (\d{1,2}\.\d{1,2}(?:\.\d{1,2})?) \+ (\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)$/.exec(job.name);
-  const matches = groups.filter((g) =>
-    g.startsWith('exec python3 .github/paired.py "$RUNNER_TEMP/litescape-sibling"\n'),
+  const matches = groups.filter(
+    (g) => g.split(/\r?\n/, 1)[0] === 'exec python3 .github/paired.py "$RUNNER_TEMP/litescape-sibling"',
   );
   if (!pair || pair[1] === pair[2] || matches.length !== 1) return [];
   const exits = [...matches[0].matchAll(/^\S+Z Minecraft ([\d.]+) exited (\d+)$/gm)];
