@@ -170,9 +170,17 @@ jobs:
       - name: Switch src/ to every Minecraft version and back
         run: |
           set -euo pipefail
+          switch_project() {
+            .github/retry-downloads.sh ./gradlew "$1" -q
+            # GitHub applies GITHUB_ENV at the next step. Keep this loop on the working repository too.
+            case "$(tail -n 1 "$GITHUB_ENV")" in
+              LITESCAPE_MAVEN_MIRROR=1) export LITESCAPE_MAVEN_MIRROR=1 ;;
+              LITESCAPE_MAVEN_MIRROR=0) export LITESCAPE_MAVEN_MIRROR=0 ;;
+            esac
+          }
           for line in versions/*; do
-            .github/retry-downloads.sh ./gradlew "Set active project to ${line#versions/}" -q
-            .github/retry-downloads.sh ./gradlew "Reset active project" -q
+            switch_project "Set active project to ${line#versions/}"
+            switch_project "Reset active project"
             git diff --exit-code
           done
 

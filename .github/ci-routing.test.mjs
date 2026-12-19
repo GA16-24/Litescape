@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -39,6 +39,50 @@ test('only known OpenGL versions with installed packages and a working display a
   for (const version of ['1.21.12', '26.1.3', '26.2', '26.3', '']) assert.equal(installs(version), true);
   for (const fault of ['xvfb', 'xauth', 'libgl1', 'libglx-mesa0', 'libgl1-mesa-dri', 'display']) {
     assert.equal(installs('1.21.6', fault), true);
+  }
+});
+
+test('version switches remember the working mirror and return to Central if the mirror fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'litescape-switch-'));
+  try {
+    const executable = (path, content) => writeFileSync(join(dir, path), content, { mode: 0o755 });
+    mkdirSync(join(dir, '.github'));
+    for (const line of ['1.21.1', '26.3']) mkdirSync(join(dir, 'versions', line), { recursive: true });
+    executable('.github/retry-downloads.sh', readFileSync(new URL('./retry-downloads.sh', import.meta.url)));
+    executable('sleep', '#!/bin/sh\nexit 0\n');
+    executable('git', '#!/bin/sh\necho "$*" >> calls\n');
+    executable(
+      'gradlew',
+      `#!/bin/bash
+      route=central
+      if [[ "$*" == *maven-mirror.init.gradle* ]]; then route=mirror; fi
+      echo "$route $1" >> calls
+      case "$route $1" in
+        'central Set active project to 1.21.1'|'mirror Set active project to 26.3')
+          echo 'Could not download artifact'; exit 1 ;;
+      esac
+      `,
+    );
+    const env = join(dir, 'env');
+    writeFileSync(env, '');
+    const result = spawnSync('bash', ['-ec', step('- name: Switch src/ to every Minecraft version and back')], {
+      cwd: dir,
+      env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_ENV: env },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n'), [
+      'central Set active project to 1.21.1',
+      'mirror Set active project to 1.21.1',
+      'mirror Reset active project',
+      'diff --exit-code',
+      'mirror Set active project to 26.3',
+      'central Set active project to 26.3',
+      'central Reset active project',
+      'diff --exit-code',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
