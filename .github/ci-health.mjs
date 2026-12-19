@@ -1,11 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const repo = 'GA16-24/Litescape';
 const actions = `https://github.com/${repo}/actions/runs`;
 const workflows = ['ci', 'dependencies', 'codeql', 'pr-size', 'desktop', 'multiplayer'];
 const events = ['pull_request', 'pull_request_target', 'merge_group', 'push', 'schedule'];
 const day = 86400000;
+
+class RateLimited extends Error {}
 
 async function read(response, limit) {
   if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
@@ -27,6 +30,12 @@ export async function github(path, request = fetch) {
     redirect: log ? 'manual' : 'error',
     headers: { Authorization: `Bearer ${process.env.GH_TOKEN}` },
   });
+  if (
+    response.status === 429 ||
+    (response.status === 403 &&
+      (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')))
+  )
+    throw new RateLimited();
   if (!log) return JSON.parse(await read(response, 16 * 1024 * 1024));
 
   // Signed log URLs are temporary credentials. Never send the API token to storage or print either URL.
@@ -99,6 +108,7 @@ export function measure(run, jobs, prs) {
     run.event === 'pull_request'
       ? prs.filter(
           (pr) =>
+            (!run.pull_requests?.length || run.pull_requests.some((link) => link.number === pr.number)) &&
             pr.head.sha === run.head_sha &&
             pr.merged_at &&
             seconds(pr.created_at, run.created_at) !== null &&
@@ -202,7 +212,7 @@ export function summarize(rows) {
 
 export async function collect(get = github, now = new Date()) {
   const since = new Date(now.getTime() - 7 * day).toISOString();
-  const coverage = { since, listed: 0, truncated: false, incomplete: 0, unavailableLogs: 0 };
+  const coverage = { since, listed: 0, truncated: false, incomplete: 0, unavailableLogs: 0, rateLimited: false };
   const runs = new Map();
   for (let page = 1; page <= 3; page++) {
     const response = await get(`actions/runs?per_page=100&page=${page}&status=completed&created=%3E%3D${since}`);
@@ -217,14 +227,25 @@ export async function collect(get = github, now = new Date()) {
   const prs = await get('pulls?state=closed&sort=updated&direction=desc&per_page=100');
   const rows = [];
   const pending = runs.values();
+  async function readSample(path) {
+    if (coverage.rateLimited) throw new RateLimited();
+    try {
+      return await get(path);
+    } catch (error) {
+      if (error instanceof RateLimited) coverage.rateLimited = true;
+      throw error;
+    }
+  }
   async function worker() {
     for (const run of pending) {
-      const row = await sample(run, prs, get, coverage);
+      if (coverage.rateLimited) break;
+      const row = await sample(run, prs, readSample, coverage);
       if (row) rows.push(row);
     }
   }
   await Promise.all(Array.from({ length: 4 }, worker));
-  if (runs.size && !rows.length) throw new Error('No complete job lists');
+  if (coverage.rateLimited) coverage.incomplete = runs.size - rows.length;
+  if (runs.size && !rows.length) throw coverage.rateLimited ? new RateLimited() : new Error('No complete job lists');
   rows.sort((a, b) => b.id - a.id);
   assignScopes(rows);
   return {
@@ -245,6 +266,7 @@ export function markdown({ generated, coverage, summary, rows }) {
   }
   return [
     '# CI health',
+    ...(coverage.rateLimited ? ['**GitHub rate limit reached. Collection stopped early.**', ''] : []),
     `${generated} · ${rows.length} runs from ${coverage.listed} completed workflows since ${coverage.since}.${coverage.truncated ? ' **Newest 300 only.**' : ''}`,
     `${coverage.incomplete} incomplete runs excluded · ${coverage.unavailableLogs} unavailable logs. [Definitions and retention](https://github.com/${repo}/blob/main/docs/ci-health.md)`,
     '',
@@ -267,15 +289,19 @@ export function markdown({ generated, coverage, summary, rows }) {
   ].join('\n');
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = process.argv[2];
   try {
     const report = await collect();
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'report.json'), JSON.stringify(report, null, 2));
     await writeFile(join(dir, 'report.md'), markdown(report));
-  } catch {
-    console.error('CI health collection failed. Check GitHub API access, quota and output directory.');
+  } catch (error) {
+    console.error(
+      error instanceof RateLimited
+        ? 'GitHub rate limit reached before a report could be produced.'
+        : 'CI health collection failed. Check GitHub API access, quota and output directory.',
+    );
     process.exitCode = 1;
   }
 }

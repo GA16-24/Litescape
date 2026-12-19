@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import {
   assignScopes,
@@ -46,6 +47,14 @@ const retry = {
   steps: [],
 };
 const pr = { number: 100, head: { sha: run.head_sha }, created_at: at(1), merged_at: at(120) };
+
+test('the CLI runs on Node 24 and fails without printing private API errors', () => {
+  const offline = 'data:text/javascript,globalThis.fetch=async()=>{throw Error("private")}';
+  const result = spawnSync(process.execPath, ['--import', offline, '.github/ci-health.mjs'], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /CI health collection failed/);
+  assert.doesNotMatch(result.stdout + result.stderr, /private/);
+});
 
 test('parallel jobs overlap on the clock but add runner time across attempts', () => {
   const jobs = executions(run, [
@@ -185,4 +194,25 @@ test('bounded collection de-duplicates pages and publishes only normalized obser
   assert.equal(report.summary[0].unknown, 1);
   assert.match(markdown(report), /Newest 300 only/);
   assert.doesNotMatch(JSON.stringify(report) + markdown(report), /private/);
+});
+
+test('explicit PR links disambiguate shared head commits and prevent unrelated attribution', () => {
+  const linked = { ...run, pull_requests: [{ number: pr.number }] };
+  const other = { ...pr, number: 456 };
+  assert.equal(measure(linked, [job], [other]).merge, null);
+  assert.equal(measure(linked, [job], [other, pr]).pr, pr.number);
+});
+
+test('a confirmed GitHub rate limit stops new reads and marks partial coverage', async () => {
+  let calls = 0;
+  const runs = Array.from({ length: 30 }, (_, id) => ({ ...run, id }));
+  const report = await collect(async (path) => {
+    if (path.startsWith('actions/runs?')) return { total_count: runs.length, workflow_runs: runs };
+    if (path.startsWith('pulls?')) return [];
+    if (++calls === 1) return { total_count: 0, jobs: [] };
+    return github(path, async () => new Response(null, { status: 429 }));
+  });
+  assert.ok(calls < runs.length);
+  assert.equal(report.coverage.incomplete, 29);
+  assert.match(markdown(report), /rate limit reached/);
 });
