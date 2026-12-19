@@ -1,0 +1,11 @@
+// Disposable directory created for a single CI job. Only javac may use it.
+settingsEvaluated { settings ->
+    settings.buildCache.local.directory = new File(System.getenv('LOCAL_COMPILE_CACHE'))
+}
+allprojects {
+    tasks.configureEach { task ->
+        if (!(task instanceof JavaCompile)) {
+            task.outputs.doNotCacheIf('Share compiled classes only') { true }
+        }
+    }
+}
