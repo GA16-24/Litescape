@@ -18,6 +18,9 @@ public final class LiveChecks {
 			throw new AssertionError("Only a direct owner command may publish");
 		if (LiveCommands.console(server.createCommandSourceStack().withSuppressedOutput()) || LiveCommands.console(direct))
 			throw new AssertionError("A silent function or player cannot act as the operator console");
+		var selection = new LiveCommands.Inspection(null, player, 0, "1", java.util.Map.of());
+		long limit = java.util.concurrent.TimeUnit.MINUTES.toNanos(2);
+		if (selection.expired(limit - 1) || !selection.expired(limit)) throw new AssertionError("Wrong live inspection lifetime");
 		CompoundTag chunk = new CompoundTag();
 		chunk.putString("Status", "minecraft:full");
 		chunk.putInt("xPos", -3);

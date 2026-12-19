@@ -31,7 +31,7 @@ final class LivePublisher {
 	private @Nullable LivePlan plan;
 	private @Nullable LiveObservation scan;
 	private @Nullable CompletableFuture<Integer> request;
-	private String title = "", message = "No live grant.", approval = "";
+	private String scope = "", title = "", message = "No live grant.", approval = "";
 	private long next;
 	private int failures;
 
@@ -82,6 +82,7 @@ final class LivePublisher {
 
 	private void authorize(Grant approved, boolean persist) throws IOException {
 		plan = approved.read(dir, level(approved));
+		scope = "“" + buildName(shares.get(approved.id())) + "” in " + approved.bounds() + ", revision " + approved.revision() + ". ";
 		grant = approved;
 		persistent = persist;
 	}
@@ -91,11 +92,19 @@ final class LivePublisher {
 		if (!matches(approved)) return "The shared copy changed. Inspect it again.";
 		authorize(approved, persist);
 		approval = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-		message = "Approved “" + shares.get(approved.id()).name + "” in " + approved.bounds() + ", revision " + approved.revision() + ". Anyone with the link can copy the plan and see progress even after you leave. "
-			+ (persist ? "This continues after server restarts. " : "This ends on server restart. ")
-			+ "To agree, run " + suggestion() + "<public title>.";
-		notifyOwner(message);
-		return "Approved for " + approved.owner() + ". Waiting for the creator to publish.";
+		message = "Waiting for the creator to publish.";
+		notifyOwner(status());
+		return adminStatus();
+	}
+
+	static String buildName(LitWeb.Shared share) {
+		return share.name == null ? "Unnamed" : share.name.replaceAll("[§\\p{Cf}]", "");
+	}
+
+	String adminStatus() {
+		if (grant == null) return message;
+		return "Approved for " + grant.owner() + ". " + scope
+			+ (persistent ? "Allowed across restarts. " : "Allowed until server restart. ") + message;
 	}
 
 	boolean enabled() {
@@ -118,7 +127,7 @@ final class LivePublisher {
 
 	Component reply(String text) {
 		var response = Component.literal(text);
-		if (grant != null && link == null && text.equals(message)) {
+		if (grant != null && link == null && text.equals(status())) {
 			//? if >=1.21.5 {
 			ClickEvent suggest = new ClickEvent.SuggestCommand(suggestion());
 			//?} else
@@ -137,6 +146,10 @@ final class LivePublisher {
 	}
 
 	String status() {
+		if (grant != null && link == null)
+			return "Approved " + scope + "Anyone with the link can copy the plan and see progress even after you leave. "
+				+ (persistent ? "This continues after server restarts. " : "This ends on server restart. ")
+				+ "To agree, run " + suggestion() + "<public title>.";
 		return message + (announced && link != null ? " " + link.origin() + "/live/" + link.id() + " — /litescape live stop" : "");
 	}
 
@@ -161,21 +174,23 @@ final class LivePublisher {
 			link = fresh;
 		} catch (IOException e) {
 			enabled = false;
+			message = "Couldn't save live permission. Check the server files.";
 			grant = null;
 			plan = null;
-			throw new IOException("Couldn't save live permission. Check the server files.");
+			throw new IOException(message);
 		}
 		title = name;
 		create = true;
 		failures = 0;
 		next = 0;
-		message = "Publishing “" + name + "”. Check /litescape live or use /litescape live stop.";
-		return message;
+		message = "Publishing “" + name + "”.";
+		return message + " Check /litescape live or use /litescape live stop.";
 	}
 
 	String revoke() {
 		if (removing || (link == null && grant == null)) return message;
-		notifyOwner("Live publishing stopped. Public link removal may take a moment.");
+		notifyOwner(link == null ? "Approval withdrawn. Nothing was published."
+			: "Live publishing stopped. Public link removal may take a moment.");
 		grant = null;
 		plan = null;
 		scan = null;
