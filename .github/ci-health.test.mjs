@@ -110,13 +110,13 @@ test('only known selector outputs propagate to workflows on the same event and S
   const ci = { workflow: 'ci', event: 'pull_request', sha: 'a', scope: 'app' };
   const code = { workflow: 'codeql', event: ci.event, sha: 'a' };
   const rows = [ci, code, { ...code, event: 'push' }, { ...code, sha: 'b' }, { ...code, event: 'pull_request_target' }];
-  assignScopes(rows);
+  assignScopes(rows, new Map());
   assert.deepEqual(
     rows.map((r) => r.scope),
     ['app', 'app', 'unknown', 'unknown', 'app'],
   );
   const ambiguous = { ...code, scope: undefined };
-  assignScopes([ci, { ...ci, scope: 'full' }, ambiguous]);
+  assignScopes([ci, { ...ci, scope: 'full' }, ambiguous], new Map());
   assert.equal(ambiguous.scope, 'unknown');
 });
 
@@ -201,6 +201,22 @@ test('explicit PR links disambiguate shared head commits and prevent unrelated a
   const other = { ...pr, number: 456 };
   assert.equal(measure(linked, [job], [other]).merge, null);
   assert.equal(measure(linked, [job], [other, pr]).pr, pr.number);
+  const ambiguous = { ...linked, pull_requests: [{ number: pr.number }, { number: other.number }] };
+  assert.equal(measure(ambiguous, [job], [pr]).merge, null);
+});
+
+test('a shared SHA cannot transfer scope across conflicting PR associations', () => {
+  const ci = { ...run, pull_requests: [{ number: 50 }] };
+  const code = { ...ci, path: '.github/workflows/codeql.yml', id: 42 };
+  const other = { ...code, id: 43, pull_requests: [{ number: 51 }] };
+  const runs = [ci, code, other];
+  const rows = runs.map((run) => measure(run, [], []));
+  rows[0].scope = 'docs';
+  assignScopes(rows, new Map(runs.map((run) => [run.id, run])));
+  assert.deepEqual(
+    rows.map((row) => row.scope),
+    ['docs', 'docs', 'unknown'],
+  );
 });
 
 test('a confirmed GitHub rate limit stops new reads and marks partial coverage', async () => {

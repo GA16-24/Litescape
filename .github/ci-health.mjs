@@ -108,7 +108,8 @@ export function measure(run, jobs, prs) {
     run.event === 'pull_request'
       ? prs.filter(
           (pr) =>
-            (!run.pull_requests?.length || run.pull_requests.some((link) => link.number === pr.number)) &&
+            (!run.pull_requests?.length ||
+              (run.pull_requests.length === 1 && run.pull_requests[0].number === pr.number)) &&
             pr.head.sha === run.head_sha &&
             pr.merged_at &&
             seconds(pr.created_at, run.created_at) !== null &&
@@ -171,7 +172,7 @@ async function sample(run, prs, get, coverage) {
   return row;
 }
 
-export function assignScopes(rows) {
+export function assignScopes(rows, runs) {
   const key = (row) => `${row.event === 'pull_request_target' ? 'pull_request' : row.event}/${row.sha}`;
   const scopes = Map.groupBy(
     rows.filter((row) => row.workflow === 'ci'),
@@ -179,7 +180,16 @@ export function assignScopes(rows) {
   );
   for (const row of rows) {
     const peers = scopes.get(key(row)) ?? [];
-    row.scope ??= peers.length === 1 ? (peers[0].scope ?? 'unknown') : 'unknown';
+    if (row.scope) continue;
+    const peer = peers.length === 1 ? peers[0] : null;
+    const links = new Set();
+    if (peer && row.event.startsWith('pull_request')) {
+      for (const item of [row, peer]) {
+        for (const link of runs.get(item.id)?.pull_requests ?? []) links.add(link.number);
+        if (item.pr) links.add(item.pr);
+      }
+    }
+    row.scope = links.size > 1 ? 'unknown' : (peer?.scope ?? 'unknown');
   }
 }
 
@@ -247,7 +257,7 @@ export async function collect(get = github, now = new Date()) {
   if (coverage.rateLimited) coverage.incomplete = runs.size - rows.length;
   if (runs.size && !rows.length) throw coverage.rateLimited ? new RateLimited() : new Error('No complete job lists');
   rows.sort((a, b) => b.id - a.id);
-  assignScopes(rows);
+  assignScopes(rows, runs);
   return {
     generated: now.toISOString(),
     sha: process.env.GITHUB_SHA,
