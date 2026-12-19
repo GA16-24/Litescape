@@ -8,7 +8,7 @@
     // takes from Mojang's client jar (none are in this repo), or "open" for Litescape's own look. One deploy switches it.
     "DEMO_LOOK": "minecraft"
   },
-  // The two totals from /links: CREATE TABLE counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL)
+  // Weekly /links totals: CREATE TABLE counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL)
   "d1_databases": [
     {
       "binding": "LINKS",
