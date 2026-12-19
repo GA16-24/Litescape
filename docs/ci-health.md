@@ -18,12 +18,12 @@ Each cell shows nearest-rank p50/p90 and the number of observations. A dash or J
 
 ## Bounds and verification
 
-The collector reads the newest 300 completed workflows created in the past seven days and reports CI, CodeQL, dependencies, PR size, desktop and multiplayer. It flags truncation and excludes incomplete lists, runs exceeding 100 jobs across attempts and runs that advanced during collection. On busy days this is a sample. A confirmed API rate limit stops new reads and flags partial coverage. An empty window produces an empty report. If eligible runs exist but none has a complete job list, collection fails. The job has four concurrent readers, a 15-minute limit and at most 904 GitHub API calls. It reads at most 4 MiB per sampled log in memory. Only the reviewed main checkout runs with read-only permissions. No log text, PR titles, branch names, cache keys or signed URLs go into reports.
+The collector reads the newest 300 completed workflows created in the past seven days and reports CI, CodeQL, dependencies, PR size, desktop and multiplayer. It flags truncation and excludes incomplete lists, runs exceeding 100 jobs across attempts and runs that advanced during collection. On busy days this is a sample. A confirmed API rate limit stops new reads and flags partial coverage. An empty window produces an empty report. If eligible runs exist but none has a complete job list, collection fails. The job has four concurrent readers, a 15-minute limit and at most 979 GitHub API calls. It reads at most 4 MiB per sampled log in memory. Only the reviewed main checkout runs with read-only permissions. No log text, PR titles, branch names, cache keys or signed URLs go into reports.
 
 To reproduce locally with Node 24 and a GitHub CLI login with Actions and pull request read access, run these commands from the repository root.
 
 ```sh
-node --test .github/ci-health.test.mjs
+node --test .github/ci-health.test.mjs .github/ci-flakes.test.mjs
 report_dir=$(mktemp -d)
 GH_TOKEN="$(gh auth token)" node .github/ci-health.mjs "$report_dir"
 cat "$report_dir/report.md"
@@ -40,3 +40,27 @@ On 19 December 2026 at 05:18 UTC the collector sampled 272 runs from the latest 
 | [Partial rerun](https://github.com/GA16-24/Litescape/actions/runs/50007869488)           |     3 |       637 |           263 |  1257 |     1356 |           5128 |
 
 For the first row, sum the 25 job durations and compare the earliest start and latest finish. The [sampled Gradle job](https://github.com/GA16-24/Litescape/actions/runs/50443931153/job/155646504150) restored a cache. The partial rerun returned 52 job records with 31 actual executions. GitHub may expire the source logs before the reports.
+
+## Test failures and reruns
+
+Start with **Test failures and reruns** in the same report. The table ranks the top 15 tests by the number of runs that went from failure to pass, then by failed runs. Follow the linked jobs to compare attempts. In `report.json`, each CI row has `flakes.failures` with all observed retry jobs and `flakes.incidents` for other failures. Open the row's URL and append `/job/<job ID>` for other evidence, including setup and unknown failures.
+
+A failure counts once per test per CI run. **Retried** counts those failing runs where a later attempt had another identifiable result for that test, including repeated failures. **Passed on rerun** is the subset with an observed later pass. The percentage divides these two counts. A dash means no observable retry. This is a conditional recovery rate. It excludes failures without observed retries and cannot estimate how often all executions flake.
+
+Only a later attempt of the same workflow run, head SHA, job and test can confirm recovery. A different push, a gate turning green, or a browser test moving to the Mac supplies no such evidence. Cancelled runs are counted separately. A failed setup step, recognizable download or launch errors, and unresolved jobs stay separate. Infrastructure detection uses the failed step and its last download attempt. The collector never requests a rerun.
+
+- Browser checks need the matching script and engine result in the corresponding step. A browser launch error excludes that step from test recovery counts.
+- Node results need a unique static test title in the reviewed checkout. The report uses that local name. Dynamic, duplicate and unrecognized titles stay unattributed.
+- Minecraft reports the end-to-end client test per version. It needs a test assertion or the game test watchdog on failure and an executed production client task with a successful build on recovery. A general Gradle failure cannot qualify.
+- The step result must match the marker. A passing step still counts when a different step fails the job. A pass inside a failing step stays unconfirmed. Logs can be misleading, especially from forks. Inspect the evidence before diagnosing a cause or changing tests.
+
+The same job lists and sampled logs feed both sections. Up to 75 extra log reads cover failed CI jobs and potential recoveries. Missing or over-budget logs can reduce both counts. No test jobs or artifacts are added to PRs.
+
+### Check the classifier
+
+The initial replay of 23 failed, cancelled or rerun CI runs on 19 December 2026 used nine extra log reads. It found two confirmed recoveries.
+
+- The WebKit own-textures check [failed](https://github.com/GA16-24/Litescape/actions/runs/50007869488/job/154149806605) and [passed on attempt two](https://github.com/GA16-24/Litescape/actions/runs/50007869488/job/154156678232).
+- The Minecraft 26.1.2 client watchdog [fired](https://github.com/GA16-24/Litescape/actions/runs/49988627893/job/154086791951) and the [same version passed](https://github.com/GA16-24/Litescape/actions/runs/49988627893/job/154095163258). A [second failed run](https://github.com/GA16-24/Litescape/actions/runs/49995288328/job/154110327452) had no retry. That gives two failing runs and one recovery in one observable retry.
+
+The [download failure](https://github.com/GA16-24/Litescape/actions/runs/50442196555/job/155640970237) stayed under infrastructure. A [network synchronizer error](https://github.com/GA16-24/Litescape/actions/runs/50001903787/job/154132477161) lacked a matching test assertion and stayed unknown despite a successful rerun.

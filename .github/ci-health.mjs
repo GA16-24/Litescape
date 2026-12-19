@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { classify, flakeMarkdown, flakeSummary } from './ci-flakes.mjs';
 
 const repo = 'GA16-24/Litescape';
 const actions = `https://github.com/${repo}/actions/runs`;
@@ -170,9 +171,22 @@ async function sample(run, prs, get, coverage) {
   const candidates = jobs.filter((job) =>
     job.steps.some((step) => step.name.startsWith('Run gradle/actions/setup-gradle@') && step.conclusion === 'success'),
   );
+  let sampled;
   if (candidates.length) {
     const job = candidates[run.id % candidates.length];
-    row.cache = { job: job.id, eligible: candidates.length, result: cacheResult(await log(job)) };
+    sampled = await log(job);
+    row.cache = { job: job.id, eligible: candidates.length, result: cacheResult(sampled) };
+  }
+  if (row.workflow === 'ci') {
+    row.flakes = await classify(row.result === 'cancelled' ? [] : jobs, (job) => {
+      if (job.id === row.cache?.job) return sampled;
+      if (coverage.testLogs >= 75) {
+        coverage.skippedLogs++;
+        return '';
+      }
+      coverage.testLogs++;
+      return log(job);
+    });
   }
   return row;
 }
@@ -227,7 +241,16 @@ export function summarize(rows) {
 
 export async function collect(get = github, now = new Date()) {
   const since = new Date(now.getTime() - 7 * day).toISOString();
-  const coverage = { since, listed: 0, truncated: false, incomplete: 0, unavailableLogs: 0, rateLimited: false };
+  const coverage = {
+    since,
+    listed: 0,
+    truncated: false,
+    incomplete: 0,
+    unavailableLogs: 0,
+    rateLimited: false,
+    testLogs: 0,
+    skippedLogs: 0,
+  };
   const runs = new Map();
   for (let page = 1; page <= 3; page++) {
     const response = await get(`actions/runs?per_page=100&page=${page}&status=completed&created=%3E%3D${since}`);
@@ -270,11 +293,12 @@ export async function collect(get = github, now = new Date()) {
     attempt: process.env.GITHUB_RUN_ATTEMPT,
     coverage,
     summary: summarize(rows),
+    flakes: flakeSummary(rows),
     rows,
   };
 }
 
-export function markdown({ generated, coverage, summary, rows }) {
+export function markdown({ generated, coverage, summary, rows, flakes }) {
   function cell({ p50, p90, n }, scale = 1) {
     const show = (value) => (scale === 1 ? value : (value / scale).toFixed(1));
     return n ? `${show(p50)}/${show(p90)} (${n})` : '—';
@@ -283,7 +307,10 @@ export function markdown({ generated, coverage, summary, rows }) {
     '# CI health',
     ...(coverage.rateLimited ? ['**GitHub rate limit reached. Collection stopped early.**', ''] : []),
     `${generated} · ${rows.length} runs from ${coverage.listed} completed workflows since ${coverage.since}.${coverage.truncated ? ' **Newest 300 only.**' : ''}`,
-    `${coverage.incomplete} incomplete runs excluded · ${coverage.unavailableLogs} unavailable logs. [Definitions and retention](https://github.com/${repo}/blob/main/docs/ci-health.md)`,
+    `${coverage.incomplete} incomplete runs excluded · ${coverage.unavailableLogs} unavailable logs · ${coverage.skippedLogs} test logs over budget. [Definitions and retention](https://github.com/${repo}/blob/main/docs/ci-health.md)`,
+    '',
+    ...flakeMarkdown(flakes),
+    '## Workflow timing',
     '',
     'Seconds, p50/p90 (samples). Runner time in minutes, including cancelled work. Other timings exclude cancelled runs. Cache counts are sampled Gradle hits / misses / unknowns. A dash means no observations.',
     '',
