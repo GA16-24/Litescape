@@ -1,4 +1,4 @@
-// Opt-in only. See docs/viewer-performance.md for the measurements and how to compare runs.
+// See docs/viewer-performance.md for the measurements and how to compare runs.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,13 +12,14 @@ import { drawPng, names } from '../open-look/look.mjs';
 import { baselineSummary, compare, summarize } from './benchmark-report.mjs';
 
 const {
-  values: { profile, runs, baseline, inject },
+  values: { profile, runs, baseline, inject, viewer },
 } = parseArgs({
   options: {
     profile: { type: 'string', default: 'city' },
     runs: { type: 'string', default: '5' },
     baseline: { type: 'string' },
     inject: { type: 'boolean', default: false },
+    viewer: { type: 'string' },
   },
 });
 assert(['darwin', 'linux'].includes(process.platform), 'Browser RSS requires macOS or Linux ps');
@@ -30,7 +31,9 @@ const viewport = { width: 1280, height: 800 };
 const frames = 120;
 const start = performance.now();
 const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
-const revision = git('rev-parse', 'HEAD');
+const harness = git('rev-parse', 'HEAD');
+if (viewer !== undefined) assert(/^[0-9a-f]{40}$/.test(viewer), 'Use a full viewer commit SHA');
+const revision = viewer === undefined ? harness : git('rev-parse', '--verify', `${viewer}^{commit}`);
 const dirty = !!git('status', '--porcelain');
 const dir = mkdtempSync(join(tmpdir(), 'litescape-perf-'));
 const file = join(dir, 'build.litematic');
@@ -85,8 +88,18 @@ function probe(ready, controls, renderer) {
 
 const root = '../src/client/resources/web';
 const assets = new Map();
-for (const path of git('ls-files', '-z', root).split('\0').filter(Boolean))
-  assets.set(path.slice(root.length), readFileSync(join(import.meta.dirname, path)));
+const paths =
+  viewer === undefined ? git('ls-files', '-z', root) : git('ls-tree', '-rz', '--name-only', revision, '--', root);
+for (const path of paths.split('\0').filter(Boolean)) {
+  const asset =
+    viewer === undefined
+      ? readFileSync(join(import.meta.dirname, path))
+      : execFileSync('git', ['cat-file', 'blob', `${revision}:./${path}`], {
+          cwd: import.meta.dirname,
+          maxBuffer: 16 << 20,
+        });
+  assets.set(path.slice(root.length), asset);
+}
 for (const name of names)
   assets.set(`/tex/${name.includes(':') ? name.replace(':', '/') : `minecraft/${name}`}.png`, drawPng(name));
 assets.set(
@@ -145,7 +158,10 @@ async function trial(url) {
     const page = await browser.newPage({ viewport, locale: 'en-US', deviceScaleFactor: 1 });
     page.on('pageerror', (e) => errors.push(e.message));
     async function waitFor(key) {
-      const result = await page.waitForFunction((name) => globalThis[name], key, { timeout: 90000, polling: 100 });
+      const result = await page.waitForFunction((name) => globalThis[name], key, {
+        timeout: key === 'intervals' ? 150000 : 90000,
+        polling: 100,
+      });
       return result.jsonValue();
     }
     async function open(pass) {
@@ -210,6 +226,7 @@ try {
 }
 const report = {
   version,
+  harness,
   revision,
   dirty,
   fixture,

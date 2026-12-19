@@ -1,10 +1,27 @@
 # Measure large files in the viewer
 
-Run this on a quiet Mac or Linux machine with Node 24, Git and `ps`. Keep power mode, display and other workloads steady. On a shared runner take its exclusive checks lock for the whole measurement. The browser benchmark is manual. Only the small report tests run in the Node suite.
+## Read the automated trend
+
+[Viewer performance](https://github.com/GA16-24/Litescape/actions/workflows/viewer-performance.yml) checks main daily at 04:41 UTC. It skips browser setup if the viewer, open textures, benchmark, dependencies and workflow are unchanged since the last successful scheduled run. A failed measurement leaves those changes eligible for retry. Only small tests run on PRs.
+
+Open a measurement run's summary to see the three most recent first-parent commits that changed `src/client/resources/web/`. Each gets three cold/warm trials on the same Ubuntu runner using the city build. The benchmark reads each viewer directly from Git. All three share the run's benchmark, open textures, Node and Chromium. This isolates viewer changes, so the report cannot attribute changes in the textures or benchmark itself. The 30-minute job measures one profile at a time. **Run workflow** on main repeats the comparison even when nothing changed and also offers perimeter and megabase.
+
+Each warning compares the newest viewer with one of the older two. Check both comparisons for gradual changes. Red jobs indicate a collection or reporting failure. Slow measurements only produce advisories. The runner measures oldest to newest, so a change in host load during a job can bias the comparison. Repeat before attributing a slowdown to a commit.
+
+For a closer look, download the `viewer-performance-<sha>-<run>-<attempt>` artifact within 90 days. It contains `summary.md` and `report.json` with all three raw reports, fixture hashes, environments, costs, comparison limits and warnings. Keep a copy for longer investigations. Use the within-run deltas when reading successive reports, as the host and renderer can change between jobs. The window can miss intermediate commits on busy days.
+
+## Repeat locally
+
+Run this on a quiet Mac or Linux machine with Node 24, Git and `ps`. Keep power mode, display and other workloads steady. On a shared runner take its exclusive checks lock for the whole measurement.
+
+To reproduce an older report, first check out its benchmark commit (`sha` in `report.json`) in a clean clone with full history. Use its recorded profile in place of `city`. Running on today's main can select a different set of viewer revisions.
 
 ```sh
 npm ci --prefix web-dev
 web-dev/node_modules/.bin/playwright-core install chromium
+# Reproduce the rolling report in build/viewer-performance/ from a clean checkout with full history.
+node .github/viewer-performance.mjs city
+# Or collect individual reports.
 mkdir -p build/perf
 node web-dev/benchmark.mjs > build/perf/base.json
 # Repeat on the revision under test, keeping the same benchmark and dependencies.
@@ -13,6 +30,8 @@ node -p 'require("./build/perf/current.json").comparison'
 ```
 
 Use a separate file per profile. Pass `--profile city` (default), `perimeter` or `megabase` on both runs. Each generates one 256 × 256 × 256 schematic with [big-builds.mjs](../web-dev/big-builds.mjs). The seed is 12345. The report records the file hash, occupancy, revision, dirty flag, hardware, software, viewport, raw trials and total seconds including setup. Use clean commits for published comparisons. Keep reports outside the source tree or under ignored `build/`.
+
+For a specific historical viewer, pass `--viewer <full-commit-sha>` to `web-dev/benchmark.mjs`. Use only trusted revisions. The report's `revision` identifies the viewer and `harness` identifies the checkout running the test. A viewer that no longer matches the probe may fail to load. Inspect that error before interpreting any timings.
 
 ## What a trial measures
 
@@ -47,3 +66,5 @@ These are starting points for investigation. A tenth of a second on load and a f
 On an Apple M4 with 16 GiB, macOS kernel 25.6.0, Node 24.24.0 and Chromium 151.0.7922.34 using Metal, two five-trial city runs took 67 seconds each. Cold medians were 888 and 808 ms, warm medians 773 and 764 ms and RSS medians 1,184 and 1,190 MiB. Both median frame intervals were 100 ms, but the 95th percentiles moved from 100.5 to 141.2 ms without a code change. The first run’s median frame MAD was zero even though individual trial medians ranged from 16.7 to 133.3 ms. Including SD raised the 95th percentile warning level from 123.3 to 150.9 ms. These timings describe this headless setup only.
 
 That first baseline put the median frame warning at 230.3 ms. A steady 150 ms per frame would clear both frame limits despite a 50% rise in the median. Look at the reported percentage changes even when no advisory fires.
+
+With the automated three-trial count on b555384c and the same Mac setup, three clean city runs took 36–38 seconds each. Cold medians ranged from 587 to 678 ms, warm from 626 to 647 ms, frame p50 from 83 to 100 ms, p95 from 121 to 140 ms and RSS from 1,183 to 1,203 MiB. Neither repeat raised an advisory against the first. The injected run raised only cold (2,259 ms), warm (2,146 ms) and p95 (251 ms) advisories. Hosted software rendering can have different variability.
