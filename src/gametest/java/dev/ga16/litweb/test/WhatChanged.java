@@ -25,8 +25,10 @@ final class WhatChanged {
 		int margin = sh.get("margin").getAsInt();
 		call(ctx, "GET", view);
 		call(ctx, "POST", "/api/share?id=" + placement + "&margin=" + margin + "&at=32,-63,1");
-		for (int i = 0; i < 40 && !sh.get("origin").toString().equals("[32,-63,1]"); i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && !sh.get("origin").toString().equals("[32,-63,1]"); i++) {
+			if (i != 0) ctx.waitTicks(5);
 			sh = json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
+		}
 		check(json(call(ctx, "GET", view)).has("changed"), "the share moved since it was opened, so the view offers a comparison");
 		JsonObject c = json(call(ctx, "GET", "/api/changes?id=" + shared));
 		check(c.has("moved") && c.get("added").getAsInt() + c.get("removed").getAsInt() + c.get("changed").getAsInt() == 0 && c.getAsJsonObject("materials").isEmpty(),
@@ -38,8 +40,10 @@ final class WhatChanged {
 			throw new java.io.UncheckedIOException(e);
 		}
 		call(ctx, "POST", "/api/share?id=" + placement + "&margin=" + margin + "&at=" + back);
-		for (int i = 0; i < 40 && !sh.get("origin").toString().equals(origin); i++, ctx.waitTicks(5))
+		for (int i = 0; i < 40 && !sh.get("origin").toString().equals(origin); i++) {
+			if (i != 0) ctx.waitTicks(5);
 			sh = json(call(ctx, "GET", "/api/state")).getAsJsonArray("shared").get(0).getAsJsonObject();
+		}
 		call(ctx, "GET", view);
 
 		Volume was = row(0, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
