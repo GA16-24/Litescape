@@ -23,7 +23,7 @@ Observed:
 Motion, timing or camera: yes/no
 
 <!-- For each affected surface, including moves out of src/client/resources/web/ or desktop/, copy its row and the header outside this comment. Use distinct GitHub uploads at the same state and viewport. Omit the table for other paths.
-For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
+Leave a blank line after the table. For additional views, repeat the exact Web or Desktop label and use fresh uploads for both cells.
 | Surface | Before | After |
 | --- | --- | --- |
 | Web | ![Before](...) | ![After](...) |

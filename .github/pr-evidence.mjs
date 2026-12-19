@@ -137,15 +137,17 @@ export function evidence(body, paths) {
   if (!concrete(observed) || normalized(observed) === normalized(tried))
     warnings.push('Give the actual outcome on the Observed: line.');
 
-  const motion = field(checks, 'Motion, timing or camera:').toLowerCase();
+  const answers = lines.filter((line) => /^ {0,3}Motion, timing or camera:/i.test(line));
+  const motion = answers.length === 1 ? field(checks, 'Motion, timing or camera:').toLowerCase() : '';
   const used = new Set();
   if (motion === 'yes') {
     const recording = upload(field(checks, 'Recording:'));
     if (recording) used.add(recording);
     else warnings.push('Add a short GitHub video upload on the Recording: line.');
-  } else if (motion !== 'no') warnings.push('Answer Motion, timing or camera: with yes or no.');
+  } else if (motion !== 'no') warnings.push('Answer Motion, timing or camera: once in Verification with yes or no.');
 
   const required = Object.keys(surfaces).filter((surface) => paths.some((path) => path.startsWith(surfaces[surface])));
+  if (!required.length) return { issue, warnings };
   const images = screenshots(lines, required, warnings);
   for (const surface of new Set([...required, ...images.keys()])) {
     const ids = images.get(surface) ?? [];
@@ -174,7 +176,7 @@ async function dependencyUpdate(pr, paths, get) {
     pr.head.repo.id !== pr.base.repo.id ||
     !pr.head.ref.startsWith('dependabot/') ||
     !pr.body ||
-    /^(?:## Verification|Motion, timing or camera:|Recording:)/im.test(pr.body) ||
+    /^ {0,3}(?:## Verification|Motion, timing or camera:|Recording:)/im.test(pr.body) ||
     !paths.every(dependencyFile) ||
     pr.commits !== 1
   )
@@ -192,15 +194,29 @@ async function dependencyUpdate(pr, paths, get) {
   );
 }
 
+function sameRevision(pr, other) {
+  return (
+    other.number === pr.number &&
+    other.state === 'open' &&
+    other.head.sha === pr.head.sha &&
+    other.base.sha === pr.base.sha &&
+    other.base.ref === pr.base.ref &&
+    other.body === pr.body
+  );
+}
+
 // Required checks belong to commits. Don't let one open PR supply another's evidence.
 async function uniqueHead(pr, get) {
   let found = false;
   for (let page = 1; ; page++) {
     const batch = await get(`pulls?state=open&per_page=100&page=${page}`);
     for (const other of batch) {
-      if (other.head.sha !== pr.head.sha) continue;
-      if (other.number !== pr.number) throw new Error('Shared head. Push a distinct commit to each PR.');
-      found = true;
+      if (other.number === pr.number) {
+        if (found || !sameRevision(pr, other)) throw new Error('PR changed in the open requests list. Retry.');
+        found = true;
+      } else if (other.head.sha === pr.head.sha) {
+        throw new Error('Shared head. Push a distinct commit to each PR.');
+      }
     }
     if (batch.length < 100) break;
   }
@@ -249,16 +265,7 @@ export async function inspect(event, get) {
 
   await uniqueHead(pr, get);
   const current = await get(endpoint);
-  if (
-    current.number !== number ||
-    current.state !== 'open' ||
-    current.base.ref !== pr.base.ref ||
-    current.head.sha !== pr.head.sha ||
-    current.base.sha !== pr.base.sha ||
-    current.body !== pr.body ||
-    current.changed_files !== pr.changed_files ||
-    current.commits !== pr.commits
-  ) {
+  if (!sameRevision(pr, current) || current.changed_files !== pr.changed_files || current.commits !== pr.commits) {
     throw new Error('PR changed during validation. Discard this report.');
   }
   const digest = createHash('sha256')

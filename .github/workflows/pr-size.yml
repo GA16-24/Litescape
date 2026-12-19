@@ -88,3 +88,4 @@ jobs:
           gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GITHUB_REPOSITORY/contents/.github/pr-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" > "$RUNNER_TEMP/pr-evidence.mjs"
           node "$RUNNER_TEMP/pr-evidence.mjs"
+          test -s "$GITHUB_STEP_SUMMARY"

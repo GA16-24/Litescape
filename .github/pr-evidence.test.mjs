@@ -276,6 +276,7 @@ test('description edits run only independent read-only validation from the trust
   assert.match(labels, /label:\n {4}if: github.event.action != 'edited'/);
   assert.doesNotMatch(workflow.split('jobs:')[0], /concurrency:/);
   assert.match(job, /pr-evidence\.mjs\?ref=\$GITHUB_WORKFLOW_SHA/);
+  assert.ok(job.includes('test -s "$GITHUB_STEP_SUMMARY"'));
   assert.match(job, /name: PR evidence\n/);
   assert.match(job, /group: pr-evidence-\$\{\{ github.event.pull_request.head.sha \}\}\n +cancel-in-progress: false/);
   assert.doesNotMatch(job, /checkout|write|needs:|pull_request\.body|exit 0|continue-on-error|if:/);
@@ -391,4 +392,23 @@ test('the actual job fails on omissions and API errors, then passes a repaired e
   assert.equal(fixed.status, 0, fixed.stderr);
   assert.match(fixed.stdout, /#12 at a{40}, description [a-f0-9]{64}/);
   assert.equal(run(recorded + table, 'true').status, 1);
+});
+
+test('one visible motion answer in Verification, even with other sections and Markdown indentation', () => {
+  for (const prefix of ['## More\n', ' ', '   ', '## More\n ']) {
+    assert.match(warnings(`${body}\n${prefix}Motion, timing or camera: yes`)[0], /camera/);
+  }
+  assert.deepEqual(warnings(`${body}\n    Motion, timing or camera: yes`), []);
+  assert.deepEqual(warnings(`${body}\nSurface | Before | After\n--- | --- | ---\nCI | 3m | 2m`), []);
+});
+
+test('open PR list must agree with both individual reads', async () => {
+  for (const patch of [
+    { body: '' },
+    { base: { ...pr.base, ref: 'release' } },
+    { base: { ...pr.base, sha: 'c'.repeat(40) } },
+    { head: { sha: 'd'.repeat(40) } },
+  ]) {
+    await assert.rejects(inspect(pr, mock({ open: [{ ...pr, ...patch }] })), /changed/);
+  }
 });
