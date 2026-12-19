@@ -1,7 +1,8 @@
 const button = document.getElementById('want');
 const status = document.getElementById('want-status');
 const from = new URLSearchParams(location.search).getAll('from');
-const source = from.length === 1 && ['export', 'door'].includes(from[0]) ? from[0] : 'other';
+const label = from.length === 1 ? from[0] : null;
+const source = label === 'export' ? 'export' : label === 'door' ? 'door' : 'other';
 if (location.search) history.replaceState(null, '', location.pathname);
 
 async function count(path) {
@@ -21,10 +22,13 @@ button.addEventListener('click', async () => {
   const load = await opened;
   const vote = load.week && (await count(`wanted/${source}/${load.week}`));
   if (load.limited || vote?.limited) {
+    button.textContent = 'Vote unavailable';
     status.textContent = 'Too many requests from this network. Reload the page in an hour to try again.';
   } else if (!load.week) {
+    button.textContent = 'Vote unavailable';
     status.textContent = "We couldn't count this visit. Reload the page to try again.";
   } else if (!vote.saved) {
+    button.textContent = 'Vote unconfirmed';
     status.textContent = "We couldn't confirm your vote. Reload the page to try again.";
   } else {
     button.textContent = 'Thanks, noted';

@@ -147,6 +147,7 @@ test('the address limit spans entries, resets on the hour and never admits an un
   const { button, status, calls } = visit('?from=door', post);
   await button.click();
   assert.deepEqual(calls, ['opened/door']);
+  assert.equal(button.textContent, 'Vote unavailable');
   assert.match(status.textContent, /Reload/);
   assert.equal((await post('opened/door', { ip: '192.0.2.2' })).status, 200);
   t.mock.timers.tick(1000);
@@ -165,6 +166,7 @@ test('a failed load prevents voting and a lost vote response cannot cause a seco
     });
     await button.click();
     await button.click();
+    assert.equal(button.textContent, failLoad ? 'Vote unavailable' : 'Vote unconfirmed');
     assert.match(status.textContent, failLoad ? /count this visit/ : /confirm your vote/);
     assert.equal(calls.length, failLoad ? 1 : 2);
   }
