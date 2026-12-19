@@ -135,8 +135,12 @@ final class LiveCommands {
 		}
 	}
 
+	private static String prefix(CommandSourceStack source) {
+		return console(source) ? "litescape live" : "/litescape live";
+	}
+
 	private String help(CommandSourceStack source) {
-		String cmd = console(source) ? "litescape live" : "/litescape live";
+		String cmd = prefix(source);
 		String text = "Litescape live links\n" + cmd + " — check status";
 		boolean manager = admin(source);
 		if (!console(source)) {
@@ -165,11 +169,12 @@ final class LiveCommands {
 	private String manage(CommandSourceStack source, String operation, String input, String token) {
 		if (operation.equals("revoke") || console(source) && operation.equals("stop")) return revoke();
 		if (!publisher.enabled()) return "Live publishing is disabled. Check online mode, live-publishing, live-origin and the server key.";
+		String cmd = prefix(source);
 		return switch (operation) {
 			case "inspect" -> inspect(source, input);
 			case "grant", "grant-persistent" -> grant(source, input, token, operation.equals("grant-persistent"));
-			case "status" -> publisher.adminStatus() + " Use /litescape live inspect <player> or /litescape live revoke.";
-			default -> "Only the creator can publish or stop their build. Use /litescape live revoke to withdraw permission.";
+			case "status" -> publisher.adminStatus() + " Use " + cmd + " inspect <player> or " + cmd + " revoke.";
+			default -> "Only the creator can publish or stop their build. Use " + cmd + " revoke to withdraw permission.";
 		};
 	}
 
@@ -211,7 +216,7 @@ final class LiveCommands {
 		if (selection == null || selection.expired(System.nanoTime()) || selection.operator() != operator(source)
 			|| !token.isEmpty() && !selection.token().equals(token) || !selection.choices().containsKey(id)
 			|| source.getServer().getPlayerList().getPlayer(selection.owner().getUUID()) != selection.owner())
-			return "No current selection. Run /litescape live inspect <player> again.";
+			return "No current selection. Run " + prefix(source) + " inspect <player> again.";
 		try {
 			return publisher.grant(selection.choices().get(id), persistent);
 		} catch (java.nio.file.FileSystemException e) {

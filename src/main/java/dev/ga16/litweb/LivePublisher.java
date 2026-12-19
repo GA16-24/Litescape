@@ -183,8 +183,8 @@ final class LivePublisher {
 		create = true;
 		failures = 0;
 		next = 0;
-		message = "Publishing “" + name + "”. Check /litescape live or use /litescape live stop.";
-		return message;
+		message = "Publishing “" + name + "”.";
+		return message + " Check /litescape live or use /litescape live stop.";
 	}
 
 	String revoke() {

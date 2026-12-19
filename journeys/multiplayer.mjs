@@ -77,15 +77,17 @@ async function inspect(id, persistent = false) {
   await playerCommand(builder, 'inspect RiverOwner', 'creator must still confirm');
   assert.match(builder.log, /RiverOwner .*River Span.*minecraft:overworld at 0, -60, 0 \(4 × 1 × 1\).*revision/);
   assert.match(builder.log, /\[Grant session\].*\[Allow restarts\]/);
-  const cmd = `grant${persistent ? '-persistent' : ''} ${id}`;
-  const token = builder.log.match(new RegExp(`Suggested /litescape live ${cmd} (\\d+)`))?.[1];
-  assert(token, 'missing clickable grant');
-  return `${cmd} ${token}`;
+  const verb = persistent ? 'grant-persistent' : 'grant';
+  const pattern = /Suggested \/litescape live (grant(?:-persistent)?) ([0-9a-f-]{36}) (\d+)$/gm;
+  const suggestion = [...builder.log.matchAll(pattern)].find((match) => match[1] === verb);
+  assert(suggestion, 'missing clickable grant');
+  assert.equal(suggestion[2], id);
+  return { id: suggestion[2], action: suggestion[0].slice('Suggested /litescape live '.length) };
 }
 
 async function adminGrant(id, persistent) {
   owner.log = '';
-  const action = await inspect(id, persistent);
+  const { action } = await inspect(id, persistent);
   assert(!owner.log.includes('[Grant session]'));
   await playerCommand(builder, action, 'Waiting for the creator');
   assert(builder.log.includes(persistent ? 'across restarts' : 'until server restart'));
@@ -99,7 +101,7 @@ async function adminGrant(id, persistent) {
   server.log = '';
   command('litescape live');
   await until('console status', () => server.log.includes('Waiting for the creator'));
-  assert(!server.log.includes(code));
+  assert(!server.log.includes(code) && !server.log.includes('/litescape'));
   await playerCommand(builder, `publish ${code} Proxy`, 'Only the creator');
   await playerCommand(owner, '', '[Add public title]');
   assert(owner.log.includes(code));
@@ -107,15 +109,22 @@ async function adminGrant(id, persistent) {
   return code;
 }
 
-async function checkAdmins(id, placement) {
+async function checkAdmins(shareId, placement, port) {
   await checkHelp(builder, 'player');
   await playerCommand(builder, 'inspect RiverOwner', '<--[HERE]');
-  assert(!builder.log.includes(id));
+  assert(!builder.log.includes(shareId));
   await op(builder, true);
   await checkHelp(builder, 'operator');
   await playerCommand(builder, 'inspect RiverO?', 'Complete RiverOwner');
   await playerCommand(builder, 'inspect RiverBuilder', 'no shared placements');
   await playerCommand(builder, 'inspect Absent', 'Ask the creator to join');
+  const { action, id } = await inspect(shareId);
+  mark(builder, 'stop');
+  assert.equal(await builder.done, 0);
+  builder.child = null;
+  server.log = '';
+  await boot(port);
+  await playerCommand(builder, action, 'No current selection');
   await inspect(id);
   await op(owner, true);
   await playerCommand(owner, `grant ${id}`, 'No current selection');
@@ -129,7 +138,7 @@ async function checkAdmins(id, placement) {
   await playerCommand(builder, 'revoke', '<--[HERE]');
   await op(builder, true);
   await playerCommand(builder, `grant ${id}`, 'No current selection');
-  const stale = await inspect(id);
+  const { action: stale } = await inspect(id);
   await api(owner, `share?id=${placement.id}`, {});
   await playerCommand(builder, `grant ${id}`, 'shared copy changed');
   await inspect(id);
@@ -138,7 +147,7 @@ async function checkAdmins(id, placement) {
   await playerCommand(builder, 'indirect grant', 'No live permission', `execute run litescape live grant ${id}`);
   await playerCommand(builder, 'revoke', 'No live grant');
   process.stdout.write(
-    'Player autocomplete, private actions, separate operators, demotion and stale selections passed\n',
+    'Player autocomplete, private actions, separate operators, reconnect, demotion and stale selections passed\n',
   );
 }
 
@@ -256,10 +265,13 @@ const mark = (who, file) => writeFileSync(join(root, who.name, file), '');
 
 async function boot(port) {
   const address = `127.0.0.1:${port}`;
-  await startServer();
-  command('setworldspawn 0 -60 0');
-  command('forceload add 0 0');
+  if (!server.child) {
+    await startServer();
+    command('setworldspawn 0 -60 0');
+    command('forceload add 0 0');
+  }
   for (const who of players) {
+    if (who.child) continue;
     const cwd = join(root, who.name);
     mkdirSync(cwd, { recursive: true });
     rmSync(join(cwd, 'stop'), { force: true });
@@ -406,7 +418,7 @@ level-seed=816742
   rmSync(join(root, builder.name, 'place'));
   await until('builder credit', async () => (await shared(owner)).contributors[builder.uuid]?.placed === 1);
   await playerCommand(owner, 'publish Bridge', 'No live permission');
-  await checkAdmins(id, placement);
+  await checkAdmins(id, placement, port);
   const firstApproval = await adminGrant(id, false);
   await checkHelp(owner, 'creator');
   await checkHelp(server, 'console');
@@ -429,6 +441,9 @@ level-seed=816742
   live.service.waitForCreate = delayed.promise;
   await playerCommand(owner, `publish-persistent ${revisedApproval} Bridge`, 'Publishing');
   const changed = await liveEvent('PUT');
+  command('litescape live');
+  await until('console status during publication', () => server.log.includes('Publishing “Bridge”'));
+  assert(!server.log.includes('/litescape') && !server.log.includes('live stop'));
   writeFileSync(pending, 'truncated');
   await api(owner, `share?id=${placement.id}`, {});
   await until('grant withdrawn during PUT', () => owner.log.includes('Live publishing stopped'));
