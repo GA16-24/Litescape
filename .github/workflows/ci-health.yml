@@ -1,0 +1,43 @@
+name: CI health
+
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-health
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report CI health
+    if: github.repository == 'GA16-24/Litescape' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read # read workflow runs, jobs and sampled logs
+      contents: read
+      pull-requests: read # match merged heads to PR timestamps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Measure completed runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/ci-health.mjs "$RUNNER_TEMP/ci-health"
+          cat "$RUNNER_TEMP/ci-health/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ci-health-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-health/
+          if-no-files-found: error
+          retention-days: 90
