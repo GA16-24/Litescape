@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./docs-only.sh', import.meta.url));
 
-// Builds the merge commit a pull_request checkout sees: HEAD^1 is the base, HEAD merges a branch that changed `paths`.
-function decide(paths, event = 'pull_request', remove = [], args = []) {
+// Each case merges a fresh PR into a detached copy of the same advanced main, without rebuilding the base history.
+function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'docs-only-'));
+  test.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
       cwd: dir,
@@ -19,30 +20,35 @@ function decide(paths, event = 'pull_request', remove = [], args = []) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     writeFileSync(join(dir, p), `${Math.random()}`);
   };
-  try {
-    git('init', '-q', '-b', 'main');
-    for (const p of ['README.md', 'src/Main.java', 'base.txt']) write(p);
-    git('add', '-A');
-    git('commit', '-qm', 'base');
-    git('switch', '-qc', 'pr');
+
+  git('init', '-q', '-b', 'main');
+  for (const p of ['README.md', 'src/Main.java', 'base.txt']) write(p);
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  write('base.txt');
+  git('commit', '-qam', 'main moved');
+
+  return function decide(paths, event = 'pull_request', remove = [], args = []) {
+    git('switch', '-qC', 'pr', 'main^');
     for (const p of paths) write(p);
     for (const [from, to] of remove) {
+      if (!to) {
+        git('rm', '-q', from);
+        continue;
+      }
       mkdirSync(dirname(join(dir, to)), { recursive: true });
       git('mv', from, to);
     }
     git('add', '-A');
     git('commit', '-qm', 'pr', '--allow-empty');
-    git('switch', '-q', 'main');
-    write('base.txt');
-    git('commit', '-qam', 'main moved');
+    git('switch', '-q', '--detach', 'main');
     git('merge', '-q', '--no-ff', '-m', 'merge', 'pr');
     return execFileSync(script, args, { cwd: dir, env: { ...process.env, GITHUB_EVENT_NAME: event } })
       .toString()
       .trim();
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  };
 }
+const decide = fixture();
 
 test('docs-only pull requests skip code jobs', () => {
   assert.equal(decide(['README.md', 'README.zh-CN.md', '.github/pull_request_template.md']), 'code=false');
@@ -68,8 +74,28 @@ test('anything off the allow-list, a rename out of code, a push or an empty diff
   assert.equal(decide([]), 'code=true');
 });
 
+const scope = (paths, event, moves) => decide(paths, event, moves, ['--scope']);
+
+test('standalone notes keep browser and security checks, including alongside website changes', () => {
+  const notes = ['open-look/README.md', 'open-look/LICENSE', 'journeys/README.md'];
+  for (const path of notes) assert.equal(scope([path]), 'scope=app', path);
+  assert.equal(decide(notes), 'code=true');
+  assert.equal(scope(['website/public/index.html', 'web-dev/glow.test.mjs', 'open-look/README.md']), 'scope=app');
+  for (const path of [
+    'open-look/LICENSE.txt',
+    'open-look/README.md.bak',
+    'journeys/nested/README.md',
+    'journeys/Inputs.java',
+    '.github/workflows/website.yml',
+    'versions/26.3/gradle.properties',
+  ]) {
+    assert.equal(scope([...notes, path]), 'scope=full', path);
+  }
+  assert.equal(scope([], 'pull_request', [['src/Main.java', 'open-look/LICENSE']]), 'scope=full');
+  assert.equal(scope(notes, 'pull_request', [['src/Main.java']]), 'scope=full');
+});
+
 test('only standalone app paths drop the game jobs while keeping code checks', () => {
-  const scope = (paths, event, moves) => decide(paths, event, moves, ['--scope']);
   assert.equal(scope(['README.md']), 'scope=docs');
   for (const path of ['desktop/main.js', 'website/public/index.html', 'web-dev/export-opens.mjs']) {
     assert.equal(scope([path, 'README.md']), 'scope=app');
