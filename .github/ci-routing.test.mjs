@@ -17,6 +17,31 @@ function step(name, workflow = ci) {
     .join('\n');
 }
 
+test('only known OpenGL versions with installed packages and a working display avoid apt', () => {
+  const display = step('- name: Install virtual display and software Vulkan/GL');
+  const mock = `dpkg-query() {
+    shift 2
+    for package in "$@"; do
+      if [[ "$package" != "$FAULT" ]]; then echo 'install ok installed'; fi
+    done
+  }
+  timeout() { [[ "$FAULT" != display ]]; }
+  sudo() { echo "$@"; }`;
+  function installs(MINECRAFT, FAULT = '') {
+    const result = spawnSync('bash', ['-ec', `${mock}\n${display}`], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, MINECRAFT, FAULT },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.includes('apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers');
+  }
+  for (const version of ['1.21.1', '1.21.11', '26.1', '26.1.2']) assert.equal(installs(version), false);
+  for (const version of ['1.21.12', '26.1.3', '26.2', '26.3', '']) assert.equal(installs(version), true);
+  for (const fault of ['xvfb', 'xauth', 'libgl1', 'libglx-mesa0', 'libgl1-mesa-dri', 'display']) {
+    assert.equal(installs('1.21.6', fault), true);
+  }
+});
+
 const label = step(
   '- name: Label the author',
   readFileSync(new URL('./workflows/pr-size.yml', import.meta.url), 'utf8'),

@@ -103,7 +103,18 @@ jobs:
         # --configure-on-demand: only this line's project, not all ten Minecraft setups (downloads, remapping) per job.
         run: .github/retry-downloads.sh ./gradlew ":$LINE:build" ":$LINE:compileGametestJava" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
       - name: Install virtual display and software Vulkan/GL
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
+        run: |
+          # Vulkan support starts at 26.2. Keep the full install for new or unknown versions.
+          packages=(xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri)
+          if [[ $MINECRAFT =~ ^(1\.21\.([1-9]|10|11)|26\.1(\.[12])?)$ ]] &&
+            installed=$(dpkg-query -W -f='${Status}\n' "${packages[@]}") &&
+            [[ $(grep -Fxc 'install ok installed' <<< "$installed") == "${#packages[@]}" ]] &&
+            timeout 10s xvfb-run -a true; then
+            echo "Using the runner's Xvfb and Mesa OpenGL for Minecraft $MINECRAFT"
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
+          fi
       - name: Release jar in a production client and dedicated server
         run: .github/retry-downloads.sh ./gradlew ":$LINE:productionTest" "-Ptest_minecraft=$MINECRAFT" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
       # Anyone can download this: no textures, skins or name lists, which are Minecraft's own files.
