@@ -7,7 +7,7 @@ import { trend } from './viewer-performance.mjs';
 const provenance = { sha: 'f'.repeat(40), profile: 'city', run: '1024', attempt: '2' };
 function series() {
   return ['a', 'b', 'c'].map((letter) => ({
-    version: 1,
+    version: 2,
     revision: letter.repeat(40),
     harness: provenance.sha,
     inject: false,
@@ -26,6 +26,7 @@ test('identical measurements have no warnings and the report links each commit a
   for (const { revision } of reports) assert(markdown.includes(`/commit/${revision}`));
   assert(markdown.includes(`/commit/${provenance.sha}`));
   assert.match(markdown, /runs\/1024\/attempts\/2/);
+  assert.match(markdown, /20 intervals/);
   assert.match(markdown, /20\.0 \/ 20\.0/);
 });
 
@@ -49,7 +50,7 @@ test('incompatible, dirty, injected or incomplete reports cannot produce a trend
   for (const change of [
     { dirty: true },
     { inject: true },
-    { version: 2 },
+    { version: 1 },
     { harness: 'other' },
     { samples: [] },
     { fixture: { profile: 'city', sha256: 'different' } },
@@ -63,6 +64,8 @@ test('incompatible, dirty, injected or incomplete reports cannot produce a trend
   }
   const reports = series();
   assert.throws(() => trend([reports[0], reports[0], reports[2]], provenance), /distinct/);
+  for (const report of reports) report.environment.frames = 120;
+  assert.throws(() => trend(reports, provenance), /short orbit/);
 });
 
 test('the schedule skips unchanged inputs only after a successful scheduled run on main', () => {

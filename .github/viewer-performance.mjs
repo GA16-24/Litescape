@@ -24,6 +24,7 @@ export function trend(reports, { sha, run, attempt, profile }) {
     assert.equal(report.harness, sha);
     assert.equal(report.fixture.profile, profile);
     assert.equal(report.samples.length, 3);
+    assert.equal(report.environment.frames, 20, 'Expected the short orbit');
     report.summary = summarize(report.samples, report.environment.frames);
   }
   const latest = reports.at(-1);
@@ -35,7 +36,7 @@ export function trend(reports, { sha, run, attempt, profile }) {
     '',
     `${link} · Benchmark and open textures ${commit(sha)} · ${environment.cpu} · Chromium ${environment.browser} · ${environment.gpu}`,
     '',
-    'Medians of three trials per viewer commit, oldest first. Lower is better.',
+    'Medians of three trials per viewer commit, oldest first. Lower is better. Each orbit samples 20 intervals, so p95 is the second slowest.',
     '',
     `| Viewer | ${Object.values(labels).join(' | ')} | Run s |`,
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -83,7 +84,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   assert.equal(revisions.length, 3, 'Fetch full history before measuring');
   assert(!git('status', '--porcelain'), 'Use a clean checkout');
   const reports = revisions.map((revision) => {
-    const args = ['web-dev/benchmark.mjs', '--viewer', revision, '--profile', profile, '--runs', '3'];
+    const args = ['web-dev/benchmark.mjs', '--viewer', revision, '--profile', profile, '--runs', '3', '--short-orbit'];
     const report = JSON.parse(execFileSync(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] }));
     assert.equal(report.revision, revision);
     return report;
