@@ -240,12 +240,64 @@ class Routing(unittest.TestCase):
             controller.tick()
             guest.assert_not_called()
 
+    def test_unknown_mergeability_retains_failure_across_polls(self):
+        def fail(_):
+            self.pr["mergeable"] = None
+            return "failure"
+
+        with patch("controller.source", return_value=True), patch("controller.guest", side_effect=fail) as guest:
+            controller.tick()
+            controller.tick()
+            self.assertFalse(self.statuses)
+            self.pr["mergeable"] = True
+            controller.tick()
+            controller.tick()
+            guest.assert_called_once()
+            self.assertEqual(len(self.statuses), 1)
+            self.assertEqual(REV.result(), "failure")
+
+    def test_retry_rejects_changed_push_and_partial_rerun(self):
+        with patch("controller.source", return_value=True), patch("controller.guest", return_value="failure") as guest:
+            with patch("controller.publish", side_effect=OSError), self.assertRaises(OSError):
+                controller.tick()
+            self.activity["id"] += 1
+            controller.tick()
+            self.runs[0]["run_attempt"] = 2
+            controller.tick()
+            guest.assert_called_once()
+            self.assertFalse(self.statuses)
+
+    def test_newer_job_does_not_hide_older_work_or_delay_failure_retry(self):
+        self.runs.insert(0, dict(RUN, id=457, created_at=stamp(10)))
+        newer = dict(JOB, run_id=457, status="completed")
+
+        def jobs(path, **fields):
+            if path == "actions/runs/457/attempts/1/jobs?per_page=100":
+                if newer["status"] == "queued":
+                    self.assertEqual(REV.result(), "failure")
+                return {"jobs": [newer], "total_count": 1}
+            if fields and newer["status"] == "completed":
+                raise OSError
+            return self.api(path, **fields)
+
+        with patch("controller.api", jobs), patch("controller.source", return_value=True), \
+                patch("controller.guest", return_value="failure") as guest:
+            with self.assertRaises(OSError):
+                controller.tick()
+            guest.assert_called_once()
+            newer["status"] = "queued"
+            with patch("controller.fcntl.flock", side_effect=BlockingIOError):
+                controller.tick()
+            self.assertEqual(REV.result(), "failure")
+
     def test_failure_after_window_is_still_published(self):
         def fail(_):
             self.jobs = [dict(JOB, status="completed")]
+            clock.return_value = 301
             return "failure"
 
-        with patch.object(controller, "source", return_value=True), patch.object(controller, "guest", fail):
+        with patch("controller.time.time", return_value=299) as clock, \
+                patch("controller.source", return_value=True), patch("controller.guest", fail):
             controller.tick()
         self.assertEqual(REV.result(), "failure")
 

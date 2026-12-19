@@ -100,10 +100,11 @@ def opportunity(rev, created):
     return len(checks) == 1 and all(step["status"] == "pending" for step in job["steps"][checks[0]:])
 
 
-def publish(rev, request, result):
+def publish(rev, request, result, marker):
     if current(rev, request):
         api(f"statuses/{rev.head}", context=rev.context, state=result, description=request,
             target_url=f"https://github.com/{REPO}/actions/runs/{rev.run}")
+        marker.write_text("")
         print(rev.context, result)
 
 
@@ -128,8 +129,7 @@ def execute(rev, created, marker):
     if result == "failure":
         marker.write_text(request)
     if result:
-        publish(rev, request, result)
-        marker.write_text("")
+        publish(rev, request, result, marker)
     return True
 
 
@@ -152,8 +152,7 @@ def tick():
         # Retry interrupted failure publication before starting any new VM.
         request = marker.read_text()
         if request and signed_in():
-            publish(rev, request, "failure")
-            marker.write_text("")
+            publish(rev, request, "failure", marker)
     for rev, created, marker in queue:
         if not 0 <= age(created) <= WINDOW or not opportunity(rev, created):
             continue
