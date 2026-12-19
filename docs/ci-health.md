@@ -58,7 +58,7 @@ Only a later attempt of the same workflow run, head SHA, job and test can confir
 - Browser checks need the matching script and engine result in the corresponding step. A browser launch error excludes that step from test recovery counts.
 - Node results need a unique static test title in the reviewed checkout. The report uses that local name. Dynamic, duplicate and unrecognized titles stay unattributed.
 - Minecraft reports the end-to-end client test per version. It needs a test assertion or the game test watchdog on failure and an executed production client task with a successful build on recovery. A general Gradle failure cannot qualify.
-- The step result must match the marker. A passing step still counts when a different step fails the job. A pass inside a failing step stays unconfirmed. Logs can be misleading, especially from forks. Inspect the evidence before diagnosing a cause or changing tests.
+- The step result must match the marker. A passing step still counts when a different step fails the job. A pass inside a failing step stays unconfirmed except for the paired Minecraft job. There the collector checks each version's own output and exit status, and requires the combined result of both exits to match the step result. Logs can be misleading, especially from forks. Inspect the evidence before diagnosing a cause or changing tests.
 
 The same job lists and sampled logs feed both sections. Up to 75 extra log reads cover failed CI jobs and potential recoveries. Missing or over-budget logs can reduce both counts. No test jobs or artifacts are added to PRs.
 

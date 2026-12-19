@@ -47,6 +47,35 @@ function stepOutput(groups, step) {
   return matches[0].split(/^\S+Z ##\[warning\]A download failed \(attempt /m).at(-1);
 }
 
+const paired = 'Test both releases in production clients and dedicated servers';
+
+function observations(job, step, groups) {
+  if (step.name !== paired) return [[job, step, stepOutput(groups, step)]];
+  const pair = /^Minecraft (\d{1,2}\.\d{1,2}(?:\.\d{1,2})?) \+ (\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)$/.exec(job.name);
+  const matches = groups.filter(
+    (g) => g.split(/\r?\n/, 1)[0] === 'exec python3 .github/paired.py "$RUNNER_TEMP/litescape-sibling"',
+  );
+  if (!pair || pair[1] === pair[2] || matches.length !== 1) return [];
+  const exits = [...matches[0].matchAll(/^\S+Z Minecraft ([\d.]+) exited (\d+)$/gm)];
+  if (exits.length !== 2 || exits.some((m) => m[2] !== '0') !== (step.conclusion === 'failure')) return [];
+  const lanes = new Map(pair.slice(1).map((v) => [v, []]));
+  for (const [, at, version, text] of matches[0].matchAll(/^(\S+Z) \[([\d.]+)\] (.*)$/gm)) {
+    lanes.get(version)?.push(`${at} ${text}`);
+  }
+  const results = [];
+  for (const [version, lines] of lanes) {
+    const status = exits.filter((m) => m[1] === version);
+    if (status.length !== 1) return [];
+    const conclusion = status[0][2] === '0' ? 'success' : 'failure';
+    const section = lines
+      .join('\n')
+      .split(/^\S+Z ::warning::A download failed \(attempt /m)
+      .at(-1);
+    results.push([{ name: `Minecraft ${version}` }, { name: production, conclusion }, section]);
+  }
+  return results;
+}
+
 function tests(job, step, section) {
   const failed = step.conclusion === 'failure';
   const browser = browsers.get(step.name);
@@ -109,17 +138,22 @@ export async function classify(jobs, log) {
       const failuresHere = new Set();
       const passesHere = new Set();
       let infrastructure = false;
+      let unclassifiedTarget = false;
       for (const step of job.steps) {
         const error = step.conclusion === 'failure';
         if (!(error && failed) && !(step.conclusion === 'success' && seen.size)) continue;
-        const section = stepOutput(groups, step);
-        if (error && infra.test(section)) infrastructure = true;
-        for (const id of tests(job, step, section)) {
-          if (error) failuresHere.add(id);
-          else if (seen.has(id)) passesHere.add(id);
+        for (const [target, outcome, section] of observations(job, step, groups)) {
+          const failedHere = outcome.conclusion === 'failure';
+          if (failedHere && infra.test(section)) infrastructure = true;
+          const ids = tests(target, outcome, section);
+          if (step.name === paired && failedHere && !ids.length) unclassifiedTarget = true;
+          for (const id of ids) {
+            if (failedHere) failuresHere.add(id);
+            else if (seen.has(id)) passesHere.add(id);
+          }
         }
       }
-      if (failed && !failuresHere.size) {
+      if (failed && (!failuresHere.size || unclassifiedTarget)) {
         const type = setupFailed ? 'setup' : infrastructure ? 'infrastructure' : 'unknown';
         incidents.push({ job: job.id, type });
       }

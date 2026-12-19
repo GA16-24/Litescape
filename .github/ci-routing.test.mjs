@@ -17,6 +17,42 @@ function step(name, workflow = ci) {
     .join('\n');
 }
 
+test('only exact pair members on the 1.21.6 line share a runner and every new target stays covered', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'minecraft-matrix-'));
+  try {
+    const line = '1.21.6';
+    const path = join(dir, 'versions', line);
+    mkdirSync(path, { recursive: true });
+    const select = (...versions) => {
+      writeFileSync(join(path, 'gradle.properties'), versions.map((v) => `test.${v}=api mod\n`).join(''));
+      return spawnSync('bash', ['-ec', step('- id: list')], {
+        cwd: dir,
+        env: { PATH: process.env.PATH, GITHUB_OUTPUT: join(path, 'output') },
+        encoding: 'utf8',
+      });
+    };
+    const matrix = (...versions) => {
+      const result = select(...versions);
+      assert.equal(result.status, 0, result.stderr);
+      const output = readFileSync(join(path, 'output'), 'utf8');
+      rmSync(join(path, 'output'));
+      return JSON.parse(output.replace(/^tests=/, ''));
+    };
+    const single = (minecraft) => ({ line, minecraft });
+    assert.deepEqual(matrix('1.21.6', '1.21.7', '1.21.8', '1.21.9'), [
+      { ...single(line), also: '1.21.8' },
+      single('1.21.7'),
+      single('1.21.9'),
+    ]);
+    for (const targets of [['1.21.6', '1.21.80'], ['1.21.8'], ['1.21.6']]) {
+      assert.deepEqual(matrix(...targets), targets.map(single));
+    }
+    assert.notEqual(select('1.21.6', '1.21.8', '1.21.8').status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('only known OpenGL versions with installed packages and a working display avoid apt', () => {
   const display = step('- name: Install virtual display and software Vulkan/GL');
   const mock = `dpkg-query() {

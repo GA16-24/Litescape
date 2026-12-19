@@ -11,6 +11,7 @@ set -- "$@" -Dorg.gradle.internal.repository.max.tentatives=3
 mirror=2
 if [ "${LITESCAPE_MAVEN_MIRROR:-}" = 1 ]; then mirror=1; fi
 for attempt in 1 2 3; do
+  export LITESCAPE_DOWNLOAD_ATTEMPT="$attempt"
   case $attempt in
     "$mirror") "$@" --init-script .github/maven-mirror.init.gradle ;;
     3) "$@" --refresh-dependencies ;;

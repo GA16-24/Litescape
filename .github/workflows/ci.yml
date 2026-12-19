@@ -62,7 +62,7 @@ jobs:
       - id: diff
         if: steps.receipt.outputs.mac_attempt == ''
         run: .github/docs-only.sh --scope | tee -a "$GITHUB_OUTPUT"
-      # One job per test.<Minecraft version> line in versions/*/gradle.properties, so new lines get CI without editing this file.
+      # Every test.<version> gets a production run. Only these two targets share a runner and strict build.
       - id: list
         if: steps.diff.outputs.scope == 'full'
         run: |
@@ -70,7 +70,14 @@ jobs:
           for f in versions/*/gradle.properties; do
             line=$(basename "$(dirname "$f")")
             sed -n "s/^test\.\([^=]*\)=.*/$line \1/p" "$f"
-          done | jq -R -s -c 'split("\n")[:-1] | map(split(" ") | {line: .[0], minecraft: .[1]})' | sed 's/^/tests=/' >> "$GITHUB_OUTPUT"
+          done | jq -R -s -c '
+            split("\n")[:-1] | map(split(" ") | {line: .[0], minecraft: .[1]})
+            | {line: "1.21.6", minecraft: "1.21.6"} as $first
+            | {line: "1.21.6", minecraft: "1.21.8"} as $second
+            | if (map(.minecraft) | unique | length) != length then error("Duplicate Minecraft target")
+              elif index($first) and index($second)
+              then map(if . == $first then .also = $second.minecraft elif . == $second then empty else . end)
+              else . end' | sed 's/^/tests=/' >> "$GITHUB_OUTPUT"
       # Reuse a recent parent save for one push. Missing entries, changed inputs or a failed lookup keep normal writes.
       - id: cache
         if: github.event_name == 'push' && !github.event.repository.private && github.ref_name == github.event.repository.default_branch
@@ -84,7 +91,7 @@ jobs:
           fi
 
   minecraft:
-    name: Minecraft ${{ matrix.minecraft }}
+    name: Minecraft ${{ matrix.also && format('{0} + {1}', matrix.minecraft, matrix.also) || matrix.minecraft }}
     needs: changes
     if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
@@ -98,6 +105,7 @@ jobs:
     env:
       LINE: ${{ matrix.line }}
       MINECRAFT: ${{ matrix.minecraft }}
+      ALSO: ${{ matrix.also }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -115,9 +123,21 @@ jobs:
           cache-read-only: >-
             ${{ github.event_name != 'push' || github.ref_name != github.event.repository.default_branch ||
                 contains(fromJSON(needs.changes.outputs.warm_versions || '[]'), matrix.minecraft) }}
+      - name: Prepare a clean sibling project and a job-local compiler cache
+        if: matrix.also != ''
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/litescape-sibling" "$RUNNER_TEMP/litescape-javac"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/litescape-sibling"
+          echo "LOCAL_COMPILE_CACHE=$RUNNER_TEMP/litescape-javac" >> "$GITHUB_ENV"
       - name: Build with all javac lints as errors and Gradle deprecations as errors
         # --configure-on-demand: only this line's project, not all ten Minecraft setups (downloads, remapping) per job.
-        run: .github/retry-downloads.sh ./gradlew ":$LINE:build" ":$LINE:compileGametestJava" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
+        # Stage shared assets before parallel consumers can race on a cold download.
+        run: >-
+          .github/retry-downloads.sh ./gradlew ":$LINE:build" ":$LINE:compileGametestJava"
+          ${ALSO:+":$LINE:downloadAssets"}
+          --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
+          ${ALSO:+--build-cache --init-script .github/javac-only.gradle}
       - name: Install virtual display and software Vulkan/GL
         run: |
           # Vulkan support starts at 26.2. Keep the full install for new or unknown versions.
@@ -132,7 +152,11 @@ jobs:
             sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
           fi
       - name: Release jar in a production client and dedicated server
+        if: matrix.also == ''
         run: .github/retry-downloads.sh ./gradlew ":$LINE:productionTest" "-Ptest_minecraft=$MINECRAFT" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
+      - name: Test both releases in production clients and dedicated servers
+        if: matrix.also != ''
+        run: exec python3 .github/paired.py "$RUNNER_TEMP/litescape-sibling"
       # Anyone can download this: no textures, skins or name lists, which are Minecraft's own files.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
@@ -145,6 +169,19 @@ jobs:
             versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/litweb-fixtures/*.json
             !versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/client/litweb-fixtures/names-*.json
             versions/${{ matrix.line }}/build/production/${{ matrix.minecraft }}/server/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: ${{ !cancelled() && matrix.also != '' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: minecraft-${{ matrix.also }}
+          path: |
+            ${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/reports/
+            ${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/production/${{ matrix.also }}/client/logs/
+            ${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/production/${{ matrix.also }}/client/screenshots/
+            ${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/production/${{ matrix.also }}/client/litweb-fixtures/*.json
+            !${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/production/${{ matrix.also }}/client/litweb-fixtures/names-*.json
+            ${{ runner.temp }}/litescape-sibling/versions/${{ matrix.line }}/build/production/${{ matrix.also }}/server/logs/
           if-no-files-found: ignore
           retention-days: 7
 
