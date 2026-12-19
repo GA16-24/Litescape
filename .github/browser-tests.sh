@@ -15,7 +15,7 @@ worker() {
   set +m
   local label=$1
   shift
-  xvfb-run "$@" 2>&1 | sed -uE "/^(✔|✖) /!s/^/[$label] /"
+  xvfb-run "$@" 2>&1 | python3 -I "$(dirname "$0")/browser-output.py" "$label"
 }
 worker firefox -a node "$1" firefox &
 firefox=$!
