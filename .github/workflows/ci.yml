@@ -26,6 +26,7 @@ jobs:
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
       tests: ${{ steps.list.outputs.tests }}
+      warm_versions: ${{ steps.cache.outputs.warm_versions }}
       mac_attempt: ${{ steps.receipt.outputs.mac_attempt }}
     steps:
       # Only the owner can publish a receipt for this exact merge and rerun. A label never selects the Mac.
@@ -70,6 +71,17 @@ jobs:
             line=$(basename "$(dirname "$f")")
             sed -n "s/^test\.\([^=]*\)=.*/$line \1/p" "$f"
           done | jq -R -s -c 'split("\n")[:-1] | map(split(" ") | {line: .[0], minecraft: .[1]})' | sed 's/^/tests=/' >> "$GITHUB_OUTPUT"
+      # Reuse a recent parent save for one push. Missing entries, changed inputs or a failed lookup keep normal writes.
+      - id: cache
+        if: github.event_name == 'push' && !github.event.repository.private && github.ref_name == github.event.repository.default_branch
+        env:
+          TESTS: ${{ steps.list.outputs.tests }}
+        run: |
+          if parent=$(git rev-parse --verify HEAD^) &&
+            git diff --quiet "$parent" HEAD -- .github gradle gradle.properties gradlew gradlew.bat '*.gradle' '*.gradle.kts' buildSrc versions &&
+            warm=$(node .github/gradle-cache.mjs "$parent"); then
+            echo "warm_versions=$warm" >> "$GITHUB_OUTPUT"
+          fi
 
   minecraft:
     name: Minecraft ${{ matrix.minecraft }}
@@ -99,6 +111,10 @@ jobs:
             25
       # Also validates gradle-wrapper.jar checksums against the official Gradle releases.
       - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: >-
+            ${{ github.event_name != 'push' || github.ref_name != github.event.repository.default_branch ||
+                contains(fromJSON(needs.changes.outputs.warm_versions || '[]'), matrix.minecraft) }}
       - name: Build with all javac lints as errors and Gradle deprecations as errors
         # --configure-on-demand: only this line's project, not all ten Minecraft setups (downloads, remapping) per job.
         run: .github/retry-downloads.sh ./gradlew ":$LINE:build" ":$LINE:compileGametestJava" --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail --stacktrace
