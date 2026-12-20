@@ -6,7 +6,15 @@ pluginManagement {
 			url = 'https://maven.fabricmc.net/'
 			content { includeGroupAndSubgroups 'net.fabricmc' }
 		}
-		mavenCentral()
+		// These pinned plugins are published on the Plugin Portal. Central rate limits can block that lookup.
+		mavenCentral {
+			content {
+				excludeVersion 'org.gradle.toolchains.foojay-resolver-convention', 'org.gradle.toolchains.foojay-resolver-convention.gradle.plugin', '1.0.0'
+				excludeVersion 'org.gradle.toolchains', 'foojay-resolver', '1.0.0'
+				excludeVersion 'dev.kikugie.stonecutter', 'dev.kikugie.stonecutter.gradle.plugin', '0.10.1'
+				excludeVersion 'dev.kikugie', 'stonecutter', '0.10.1'
+			}
+		}
 		gradlePluginPortal()
 	}
 }
