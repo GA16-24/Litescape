@@ -62,7 +62,7 @@ jobs:
       - id: diff
         if: steps.receipt.outputs.mac_attempt == ''
         run: .github/docs-only.sh --scope | tee -a "$GITHUB_OUTPUT"
-      # Every test.<version> gets a production run. Only these two targets share a runner and strict build.
+      # Every test.<version> gets a production run. Only exact pairs on the same release line share a build.
       - id: list
         if: steps.diff.outputs.scope == 'full'
         run: |
@@ -71,13 +71,17 @@ jobs:
             line=$(basename "$(dirname "$f")")
             sed -n "s/^test\.\([^=]*\)=.*/$line \1/p" "$f"
           done | jq -R -s -c '
+            def pair($line; $other):
+              {line: $line, minecraft: $line} as $first
+              | {line: $line, minecraft: $other} as $second
+              | if index($first) and index($second)
+                then map(if . == $first then .also = $other elif . == $second then empty else . end)
+                else . end;
             split("\n")[:-1] | map(split(" ") | {line: .[0], minecraft: .[1]})
-            | {line: "1.21.6", minecraft: "1.21.6"} as $first
-            | {line: "1.21.6", minecraft: "1.21.8"} as $second
-            | if (map(.minecraft) | unique | length) != length then error("Duplicate Minecraft target")
-              elif index($first) and index($second)
-              then map(if . == $first then .also = $second.minecraft elif . == $second then empty else . end)
-              else . end' | sed 's/^/tests=/' >> "$GITHUB_OUTPUT"
+            | if (map(.minecraft) | unique | length) != length then error("Duplicate Minecraft target") else . end
+            | pair("1.21.2"; "1.21.3")
+            | pair("1.21.6"; "1.21.8")
+            | pair("26.1"; "26.1.2")' | sed 's/^/tests=/' >> "$GITHUB_OUTPUT"
       # Reuse a recent parent save for one push. Missing entries, changed inputs or a failed lookup keep normal writes.
       - id: cache
         if: github.event_name == 'push' && !github.event.repository.private && github.ref_name == github.event.repository.default_branch
