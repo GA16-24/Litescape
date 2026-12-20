@@ -1,0 +1,16 @@
+// Trace the checked-in sources, not Stonecutter's generated copies. Legacy tests use Minecraft's older API.
+allprojects { project ->
+	if (project.path in [':26.3', ':1.21.1']) {
+		afterEvaluate {
+			tasks.register('compileCodeQL', JavaCompile) {
+				def roots = project.path == ':1.21.1' ? ['src/gametestLegacy/java'] :
+					['src/main/java', 'src/client/java', 'src/gametest/java', 'journeys']
+				roots.each { source rootProject.file(it) }
+				include '**/*.java'
+				// Resolve the real game test libraries without building any generated source sets.
+				classpath = files({ sourceSets.gametest.compileClasspath.files })
+				destinationDirectory = layout.buildDirectory.dir('codeql')
+			}
+		}
+	}
+}

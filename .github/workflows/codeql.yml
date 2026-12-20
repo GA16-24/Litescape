@@ -37,16 +37,37 @@ jobs:
       - id: docs
         if: matrix.language == 'java-kotlin'
         run: .github/docs-only.sh | tee -a "$GITHUB_OUTPUT"
+      - if: matrix.language == 'java-kotlin' && steps.docs.outputs.code != 'false'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - if: matrix.language == 'java-kotlin' && steps.docs.outputs.code != 'false'
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: true
       - if: steps.docs.outputs.code != 'false'
         uses: github/codeql-action/init@v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}
           queries: security-extended,security-and-quality
           config: |
             paths-ignore:
               - src/client/resources/web/vendor
-      - if: steps.docs.outputs.code != 'false'
+      - name: Compile all Java sources under CodeQL
+        if: matrix.language == 'java-kotlin' && steps.docs.outputs.code != 'false'
+        run: >-
+          .github/retry-downloads.sh ./gradlew :26.3:compileCodeQL :1.21.1:compileCodeQL
+          --configure-on-demand --init-script .github/codeql.init.gradle
+          --no-daemon --no-build-cache --no-configuration-cache --stacktrace
+      - id: results
+        if: steps.docs.outputs.code != 'false'
         uses: github/codeql-action/analyze@v4.39.5
         with:
           category: /language:${{ matrix.language }}
+      - name: Check Java source coverage
+        if: matrix.language == 'java-kotlin' && steps.docs.outputs.code != 'false'
+        env:
+          JAVA_DB: ${{ fromJSON(steps.results.outputs.db-locations).java }}
+        run: python3 .github/codeql-coverage.py
