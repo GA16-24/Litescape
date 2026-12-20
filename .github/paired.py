@@ -18,7 +18,7 @@ if sys.argv[1] == '--gradle':
         sys.exit(rc if rc >= 0 else 128 - rc)
 
 line, primary, other = (os.environ[k] for k in ('LINE', 'MINECRAFT', 'ALSO'))
-if (line, primary, other) != ('1.21.6', '1.21.6', '1.21.8'):
+if (line, primary, other) not in {('1.21.6', '1.21.6', '1.21.8'), ('1.21.2', '1.21.2', '1.21.3'), ('26.1', '26.1', '26.1.2')}:
     sys.exit('Unexpected Minecraft pair')
 release, = Path('build/libs').glob('*.jar')
 expected = release.read_bytes()

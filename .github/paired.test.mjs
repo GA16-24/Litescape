@@ -16,7 +16,7 @@ if [[ "$FAULT" == retry ]]; then
   if [[ ! -f "$RUNNER_TEMP/$MINECRAFT.ready" ]]; then
     touch "$RUNNER_TEMP/$MINECRAFT.ready"
     for ((i=0; i<200; i++)); do
-      if [[ -f "$RUNNER_TEMP/1.21.6.ready" && -f "$RUNNER_TEMP/1.21.8.ready" ]]; then
+      if [[ -f "$RUNNER_TEMP/$LINE.ready" && -f "$RUNNER_TEMP/$ALSO.ready" ]]; then
         echo 'Could not download dependency'
         exit 1
       fi
@@ -46,14 +46,14 @@ fi
 echo "> Task :$LINE:productionClientTest"
 echo 'BUILD SUCCESSFUL in 1s'
 touch "$root/client/litweb-fixtures/passed" "$root/server/litweb-server-ok"
-if [[ "$MINECRAFT" == 1.21.8 ]]; then
+if [[ "$MINECRAFT" == "$ALSO" ]]; then
   case "$FAULT" in
     missing) rm "$root/server/litweb-server-ok" ;;
     mismatch) echo different > "$build/libs/test.jar" ;;
   esac
 fi`;
 
-function attempt(FAULT, id, mirror = '0') {
+function attempt(FAULT, id, mirror = '0', line = '1.21.6', other = '1.21.8') {
   const dir = mkdtempSync(join(tmpdir(), 'game-pair-'));
   try {
     for (const project of [dir, join(dir, 'litescape-sibling')]) {
@@ -70,9 +70,9 @@ function attempt(FAULT, id, mirror = '0') {
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         RUNNER_TEMP: dir,
-        LINE: '1.21.6',
-        MINECRAFT: '1.21.6',
-        ALSO: '1.21.8',
+        LINE: line,
+        MINECRAFT: line,
+        ALSO: other,
         LITESCAPE_MAVEN_MIRROR: mirror,
         FAULT,
       },
@@ -81,12 +81,12 @@ function attempt(FAULT, id, mirror = '0') {
     });
     const failed = FAULT && FAULT !== 'retry';
     assert.equal(run.status, failed ? 1 : 0, run.stderr + run.stdout);
-    for (const v of ['1.21.6', '1.21.8']) assert.ok(run.stdout.includes(`Minecraft ${v} exited `), run.stdout);
+    for (const v of [line, other]) assert.ok(run.stdout.includes(`Minecraft ${v} exited `), run.stdout);
     const conclusion = failed ? 'failure' : 'success';
     const log = `timeZ ##[group]Run ${command}\n${run.stdout.replace(/^/gm, 'timeZ ')}`;
     return {
       id,
-      name: 'Minecraft 1.21.6 + 1.21.8',
+      name: `Minecraft ${line} + ${other}`,
       run_id: 1,
       head_sha: 'abc',
       run_attempt: id,
@@ -100,9 +100,14 @@ function attempt(FAULT, id, mirror = '0') {
 }
 
 test('first attempts overlap but simultaneous retries are exclusive in either repository order', () => {
-  for (const mirror of ['0', '1']) {
-    const { log } = attempt('retry', 1, mirror);
-    for (const v of ['1.21.6', '1.21.8']) assert.ok(log.includes(`[${v}] Could not download dependency`));
+  for (const [line, other, mirror] of [
+    ['1.21.6', '1.21.8', '0'],
+    ['1.21.6', '1.21.8', '1'],
+    ['1.21.2', '1.21.3', '0'],
+    ['26.1', '26.1.2', '1'],
+  ]) {
+    const { log } = attempt('retry', 1, mirror, line, other);
+    for (const v of [line, other]) assert.ok(log.includes(`[${v}] Could not download dependency`));
   }
 });
 

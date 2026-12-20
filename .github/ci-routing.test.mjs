@@ -17,7 +17,7 @@ function step(name, workflow = ci) {
     .join('\n');
 }
 
-test('only exact pair members on the 1.21.6 line share a runner and every new target stays covered', () => {
+test('only exact pairs on the same release line share a runner and every new target stays covered', () => {
   const dir = mkdtempSync(join(tmpdir(), 'minecraft-matrix-'));
   try {
     const line = '1.21.6';
@@ -47,6 +47,20 @@ test('only exact pair members on the 1.21.6 line share a runner and every new ta
     for (const targets of [['1.21.6', '1.21.80'], ['1.21.8'], ['1.21.6']]) {
       assert.deepEqual(matrix(...targets), targets.map(single));
     }
+    const addLine = (version, other) => {
+      const folder = join(dir, 'versions', version);
+      mkdirSync(folder);
+      writeFileSync(join(folder, 'gradle.properties'), `test.${version}=x\ntest.${other}=x\n`);
+    };
+    addLine('1.21.2', '1.21.3');
+    addLine('26.1', '26.1.2');
+    const legacy = { line: '1.21.2', minecraft: '1.21.2', also: '1.21.3' };
+    const recent = { line: '26.1', minecraft: '26.1', also: '26.1.2' };
+    assert.deepEqual(matrix('1.21.6', '1.21.8'), [legacy, { ...single(line), also: '1.21.8' }, recent]);
+    assert.deepEqual(matrix('1.21.6'), [legacy, single(line), recent]);
+    assert.notEqual(select('1.21.3').status, 0);
+    writeFileSync(join(dir, 'versions', '1.21.2', 'gradle.properties'), 'test.1.21.2=x\n');
+    assert.deepEqual(matrix('1.21.3'), [{ line: '1.21.2', minecraft: '1.21.2' }, single('1.21.3'), recent]);
     assert.notEqual(select('1.21.6', '1.21.8', '1.21.8').status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
