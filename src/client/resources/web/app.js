@@ -6323,7 +6323,7 @@ function lookHtml() {
       ? t('Press Choose file. Paste this in the File name box and press Enter:')
       : t('Press Choose file, then Ctrl+L. Paste this and press Enter:');
   const picker = `<p>${t("See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.")} <b>${promise}</b></p>
-    <div class="look-drop"><button type="button" class="btn primary" id="look-pick">${t('Choose file…')}</button><span>${t('or drop it here')}</span></div>${error}`;
+    <div class="look-drop"><button type="button" class="btn primary" id="look-pick">${t('Choose file…')}</button>${touch.matches ? '' : `<span>${t('or drop it here')}</span>`}</div>${error}`;
   if (touch.matches) return picker;
   return `${picker}
     <h3 id="look-where-l">${t("Where the game's .jar is")}</h3>
@@ -6365,7 +6365,8 @@ addEventListener('drop', (e) => {
   const file = [...e.dataTransfer.files].find((f) => $('look-dialog').open || /\.(jar|zip)$/i.test(f.name));
   if (!file) return;
   e.preventDefault();
-  if (!document.querySelector('dialog[open]:not(#look-dialog)')) pickOwn(file);
+  const inPicker = demoTextures && $('look-dialog').open && $('look-dialog').contains(e.target);
+  if (inPicker || !document.querySelector('dialog[open]:not(#look-dialog)')) pickOwn(file);
 });
 
 /** Opens the export dialog and builds the file, so it can say what's in it and how big it is before it's saved. */
