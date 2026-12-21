@@ -200,6 +200,32 @@ nav a:hover {
   gap: 6px;
 }
 
+#language {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+.guide {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  color: var(--accent-text);
+  font-size: 15px;
+}
+.guide a {
+  padding: 10px 0;
+  text-underline-offset: 3px;
+}
+:lang(zh-CN):is(h1, h2) {
+  letter-spacing: normal;
+  line-height: 1.25;
+}
+h1:lang(zh-CN) {
+  font-size: clamp(30px, 7vw, 64px);
+}
+
 .hero {
   text-align: center;
   padding: 44px 0 32px;
@@ -729,7 +755,7 @@ th {
   }
 }
 @media (max-width: 640px) {
-  nav a:not(.gh) {
+  nav a:not(.gh, #language) {
     display: none;
   }
   .hero {
@@ -755,6 +781,12 @@ th {
     padding-top: 88px;
   }
 }
+@media (max-width: 400px) {
+  .nav .gh span {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

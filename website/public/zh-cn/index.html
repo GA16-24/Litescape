@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Litescape｜在浏览器中查看 Litematica 投影</title>
+  <meta name="description" content="用 Litescape 在浏览器里查看 Litematica 的 3D 投影，找出缺失和放错的方块，在服务器上与队友共享投影、同步建造进度。">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Litescape｜在浏览器中查看 Litematica 投影">
+  <meta property="og:description" content="用 Litescape 在浏览器里查看 Litematica 的 3D 投影，找出缺失和放错的方块，在服务器上与队友共享投影、同步建造进度。">
+  <meta property="og:image" content="https://litescapemc.pages.dev/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" hreflang="en" href="https://litescapemc.pages.dev/">
+  <link rel="alternate" hreflang="zh-CN" href="https://litescapemc.pages.dev/zh-cn/">
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/style.css?v=zh-cn">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/zh-cn/"><img src="/assets/logo.svg" alt="" width="32" height="32">Litescape</a>
+      <nav aria-label="主导航">
+        <a href="#sharing">多人共建</a>
+        <a href="#install">安装</a>
+        <a href="#servers">服务器</a>
+        <a id="language" href="/" lang="en" hreflang="en">English</a>
+        <a class="gh" aria-label="GitHub" href="https://github.com/GA16-24/Litescape">
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <h1>在浏览器里看<br> Litematica 投影</h1>
+      <p class="lede">用 Litescape 查看 3D 投影，一眼看出还缺哪些方块。在服务器上和队友共享投影，一起把屋顶盖完。</p>
+      <div class="cta">
+        <a class="btn primary" id="download" href="https://github.com/GA16-24/homebrew-tap/releases/latest">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a1 1 0 0 1 1 1v8.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42L9 11.6V3a1 1 0 0 1 1-1ZM4 15a1 1 0 0 1 1 1v1h10v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>
+          <span id="download-label">下载桌面应用</span>
+        </a>
+        <a class="btn" href="https://github.com/GA16-24/Litescape/releases/latest">下载模组 JAR</a>
+        <a class="btn" href="/view/">打开投影文件</a>
+      </div>
+      <p class="sub">免费开源，采用 MIT 许可证。Litescape 0.5.0 支持 Minecraft 1.21.1 至 26.3。</p>
+      <div class="guide"><a href="#install">下载与安装</a><a href="#sharing">第一次多人共建</a></div>
+      <div class="brew" id="brew" hidden>
+        <span id="mac-note" hidden>Mac 版尚未通过 Apple 公证，建议用 Homebrew 安装。</span>
+        <button class="copy" type="button" data-copy="brew install --cask GA16-24/tap/litescape">
+          <span class="prompt" aria-hidden="true">$</span><code>brew install --cask GA16-24/tap/litescape</code><span class="copy-hint" aria-live="polite">复制</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="wrap demo" aria-label="实时演示">
+      <div class="frame">
+        <div class="frame-bar">
+          <span class="live"><i></i>实时演示</span>
+          <span class="frame-note">在真实的查看器里回放两位玩家一起盖房子的过程。</span>
+          <a href="/demo/#/shared/84f2fd63-bd08-305e-a049-e43ba45426ba" target="_blank" rel="noopener">全屏查看 ↗</a>
+        </div>
+        <div class="stage" id="stage">
+          <a class="stage-link" id="stage-link" href="/demo/#/shared/84f2fd63-bd08-305e-a049-e43ba45426ba">
+          <picture>
+            <source media="(max-width: 800px) and (prefers-color-scheme: light)" srcset="/assets/cottage-light.webp">
+            <source media="(max-width: 800px)" srcset="/assets/cottage-dark.webp">
+            <source media="(prefers-color-scheme: light)" srcset="/assets/viewer-light.webp">
+            <img src="/assets/viewer-dark.webp" width="2240" height="1400" alt="查看器中的小屋已建成约八成，尚未搭好的屋顶显示为半透明方块。">
+          </picture>
+          <span class="grab">打开实时演示</span>
+          </a>
+        </div>
+      </div>
+      <ul class="legend" aria-label="图例">
+        <li><span class="blk ok"></span>已放置</li>
+        <li><span class="blk missing"></span>还没放，显示为半透明方块</li>
+        <li><span class="blk wrong"></span>方块放错</li>
+        <li><span class="blk state"></span>朝向不对</li>
+        <li><span class="blk redstone"></span>红石设置有误</li>
+      </ul>
+      <p class="legend-note">进度每 2 秒更新一次。红石元件有专属标记，放反的侦测器就不会淹没在一堆装饰方块里。使用光影包需要安装模组。</p>
+    </section>
+
+    <section class="wrap row" id="sharing">
+      <div class="row-text">
+        <h2>第一次和队友一起建造</h2>
+        <p>先请服主<a href="#servers">装好服务端模组</a>。你和队友都要<a href="#install">安装客户端模组</a>，进入同一个服务器，各自输入 <code>/litweb</code> 打开查看器。</p>
+        <p><strong>发起共享：</strong>在 Litematica 中放置投影，在查看器中找到它，点“共享”。默认仅自己可见。选择“仅限你选择的人”并添加队友，或向全服开放。</p>
+        <p><strong>加入建造：</strong>队友点“接受”，打开共享投影，再点“加载到 Litematica”。两人都打开共享副本，在建筑旁按投影放好一个方块，看看双方的进度是否同步更新。</p>
+        <p class="note">服务器会记住你接受或拒绝的选择，并检查访问权限。只有共享者或管理员能停止共享。</p>
+      </div>
+      <figure class="shots">
+        <picture><source media="(prefers-color-scheme: light)" srcset="/assets/request-light.webp"><img src="/assets/request-dark.webp" width="754" height="364" alt="Alice_Mines 发来港口灯塔的共享请求，可选择接受或拒绝。"></picture>
+        <picture><source media="(prefers-color-scheme: light)" srcset="/assets/access-light.webp"><img src="/assets/access-dark.webp" width="875" height="1038" alt="访问权限设为仅限指定玩家，名单中有 Alice_Mines 和 bob。"></picture>
+      </figure>
+    </section>
+
+    <section class="wrap row flip">
+      <div class="row-text">
+        <h2>按生存模式的顺序搭建</h2>
+        <p>切到“顺序”模式，分阶段查看投影和每一步需要的材料。先围好水池再放水，最后才倒熔岩，免得一不小心浇出黑曜石。</p>
+        <p class="note">至于脚手架搭在哪儿、怎么走上去，还得你自己想办法。</p>
+      </div>
+      <figure class="shots wide">
+        <picture><source media="(prefers-color-scheme: light)" srcset="/assets/order-light.webp"><img src="/assets/order-dark.webp" width="1520" height="1172" alt="顺序模式第 9 步，共 18 步。砌墙需要 77 块橡木木板和 5 根橡木原木。"></picture>
+      </figure>
+    </section>
+
+    <section class="wrap row">
+      <div class="row-text">
+        <h2>谁放的方块最多？</h2>
+        <p>“贡献者”会列出每个人的 Minecraft 头像和放对的方块数。用桶、活塞或 <code>/fill</code> 放置的方块都不计入统计。</p>
+      </div>
+      <figure class="shots">
+        <picture><source media="(prefers-color-scheme: light)" srcset="/assets/contributors-light.webp"><img src="/assets/contributors-dark.webp" width="875" height="789" alt="Alice_Mines 放置的方块最多，bob 放了约三分之一，标记为你的 Player0 放了一块。"></picture>
+        <figcaption>Player0 就是你。五小时前放了一块。</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap more">
+      <h2>还有哪些功能？</h2>
+      <dl>
+        <div><dt>加载到 Litematica</dt><dd>一键把共享投影放到游戏里的对应坐标，连箱子和漏斗里的物品也一起加载。</dd></div>
+        <div><dt>直接打开文件</dt><dd><a href="/view/">把 <code>.litematic</code>、<code>.schem</code> 或 <code>.nbt</code> 文件拖进查看器</a>就能查看。无需安装或启动游戏，文件始终留在你的设备上。</dd></div>
+        <div><dt>周围地形</dt><dd>截取建筑周围 8、16 或 32 格的地形，让房子稳稳落在地上。</dd></div>
+        <div><dt>刷怪位置</dt><dd>标出视野内所有夜间可能刷出僵尸的方块，提前给农场做好防刷怪措施。</dd></div>
+        <div><dt>光影包</dt><dd>模组会编译你的 Iris 光影包，用 WebGL 2 渲染地形。支持 Complementary、BSL、Sildur’s 和 Solas。Photon 也能运行，但天空会显示为黑色。</dd></div>
+        <div><dt>资源包</dt><dd>模型使用你自己的纹理，游戏里的小屋长什么样，在这里就长什么样。</dd></div>
+        <div><dt>更多工具</dt><dd>逐层查看、单独显示某种材料、截图、使用命令面板，或切回曾经加入过的服务器。查看器提供浅色和深色主题，支持 10 种语言。</dd></div>
+      </dl>
+    </section>
+
+    <section class="wrap section" id="install">
+      <h2>下载与安装</h2>
+      <ol class="steps">
+        <li>
+          <h3><a href="https://github.com/GA16-24/homebrew-tap/releases/latest" data-download>下载桌面应用</a></h3>
+          <p>在电脑上打开应用，它会自动找到官方启动器、Prism、Modrinth App 和 CurseForge 中的游戏实例。</p>
+          <p id="mac-step" hidden>在 Mac 上也可以用 <code>brew install --cask GA16-24/tap/litescape</code> 安装。</p>
+        </li>
+        <li>
+          <h3>选择实例，点“安装”</h3>
+          <p>应用会装好 Litescape，并补齐缺少的 Fabric API、MaLiLib 和 Litematica。安装完成后，从这个实例启动游戏。</p>
+        </li>
+        <li>
+          <h3>在游戏中输入 <code>/litweb</code></h3>
+          <p>进入世界后，也可以点击聊天栏里的链接，在浏览器中打开本机查看器 <code>127.0.0.1:8723</code>。</p>
+        </li>
+      </ol>
+      <details class="manual">
+        <summary>如何手动安装模组？</summary>
+        <p>先安装 Fabric Loader 0.20.1 或更新版本和 Fabric API。使用 Litematica 时还需要 MaLiLib，也可以改用 BuildPrint 0.1.46。按下表选出与你的 Minecraft 版本对应的 Litescape JAR，把它和所需模组一起放入该实例的 <code>mods/</code> 文件夹。</p>
+        <table>
+          <thead><tr><th>JAR 文件名后缀</th><th>Minecraft 版本</th></tr></thead>
+          <tbody>
+            <tr><td><code>+1.21.1</code></td><td>1.21.1</td></tr>
+            <tr><td><code>+1.21.2</code></td><td>1.21.2, 1.21.3</td></tr>
+            <tr><td><code>+1.21.4</code></td><td>1.21.4</td></tr>
+            <tr><td><code>+1.21.5</code></td><td>1.21.5</td></tr>
+            <tr><td><code>+1.21.6</code></td><td>1.21.6, 1.21.7, 1.21.8</td></tr>
+            <tr><td><code>+1.21.9</code></td><td>1.21.9, 1.21.10</td></tr>
+            <tr><td><code>+1.21.11</code></td><td>1.21.11</td></tr>
+            <tr><td><code>+26.1</code></td><td>26.1, 26.1.1, 26.1.2</td></tr>
+            <tr><td><code>+26.2</code></td><td>26.2</td></tr>
+            <tr><td><code>+26.3</code></td><td>26.3</td></tr>
+          </tbody>
+        </table>
+        <p><a href="https://github.com/GA16-24/Litescape/releases/latest">前往 GitHub 下载模组 →</a></p>
+      </details>
+    </section>
+
+    <section class="wrap row" id="servers">
+      <div class="row-text">
+        <h2>服主需要安装什么？</h2>
+        <p>只装客户端时，玩家只能查看自己已加载的区块。要同步共享投影，请在 Fabric 服务器的 <code>mods/</code> 文件夹中放入与客户端相同的 Litescape JAR 和 Fabric API，然后重启服务器。默认只读取已加载的区块。若要限制远程查看进度，可设置 <code>shared-progress=ops</code>。</p>
+        <p class="note">查看器默认只监听本机的 <code>127.0.0.1</code>，并拒绝其他来源的请求，防止其他网站读取你的世界。</p>
+      </div>
+      <figure class="code-wrap">
+        <figcaption>config/litweb-server.properties</figcaption>
+        <pre class="code"><i>region-read=</i><b>ops</b>
+<i>shared-progress=</i><b>everyone</b>
+<i>max-shared-per-player=</i><b>20</b>
+<i>terrain-capture=</i><b>ops</b>
+<i>terrain-max-margin=</i><b>32</b></pre>
+      </figure>
+    </section>
+
+    <section class="wrap final">
+      <div class="bar" role="img" aria-label="建造进度：已放置 80.9%">
+        <div class="bar-head"><b>80.9%</b> 已放置<span>1,299 / 1,605</span></div>
+        <div class="bar-track"><i class="ok" style="width:80.9%"></i><i class="wrong" style="width:0.2%"></i></div>
+      </div>
+      <h2>该回去盖屋顶了。</h2>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/GA16-24/homebrew-tap/releases/latest" data-download>下载 Litescape</a>
+        <a class="btn" href="https://github.com/GA16-24/Litescape">查看源码</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <span>采用 MIT 许可证。Litescape 与 Mojang、Microsoft 及 Litematica 作者均无关联。界面设计借鉴了 <a href="https://github.com/pingdotgg/t3code">T3 Code</a>，他们知道我们来取过经。</span>
+    <span><a href="https://github.com/GA16-24/Litescape">GitHub</a> · <a href="https://github.com/GA16-24/Litescape/issues">反馈问题</a> · <a href="https://github.com/GA16-24/homebrew-tap/releases">版本下载</a></span>
+  </footer>
+
+  <script src="/main.js?v=zh-cn" defer></script>
+</body>
+</html>

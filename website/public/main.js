@@ -9,13 +9,22 @@ const os =
         : null;
 const $ = (id) => document.getElementById(id);
 
+const chinese = document.documentElement.lang === 'zh-CN';
+const language = $('language');
+function matchSection() {
+  language.hash = location.hash;
+}
+matchSection();
+window.addEventListener('hashchange', matchSection);
+
 // Homebrew covers macOS and Linux. On a Mac it's also the way around the missing notarization.
 if (os === 'mac' || os === 'linux') $('brew').hidden = false;
 if (os === 'mac') $('mac-note').hidden = $('mac-step').hidden = false;
 
 // Point the download buttons at this OS's installer. Without JS or the API they link to the releases page.
 if (os) {
-  $('download-label').textContent = `Download for ${{ mac: 'macOS', win: 'Windows', linux: 'Linux' }[os]}`;
+  const platform = { mac: 'macOS', win: 'Windows', linux: 'Linux' }[os];
+  $('download-label').textContent = chinese ? `下载 ${platform} 版` : `Download for ${platform}`;
   fetch('https://api.github.com/repos/GA16-24/homebrew-tap/releases/latest')
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then(async (rel) => {
@@ -51,14 +60,14 @@ if (matchMedia('(min-width: 960px) and (hover: hover)').matches && window.WebGL2
   const grab = document.createElement('button');
   grab.className = 'grab';
   grab.type = 'button';
-  grab.textContent = 'Click to take the camera';
+  grab.textContent = chinese ? '点击控制视角' : 'Click to take the camera';
   stage.append(grab);
   stage.closest('.demo').classList.add('has-live');
   let frame = null;
   const mount = () => {
     const f = document.createElement('iframe');
     frame = f;
-    f.title = 'Live demo of the Litescape viewer';
+    f.title = chinese ? 'Litescape 查看器实时演示' : 'Live demo of the Litescape viewer';
     f.inert = true;
     f.src = href;
     f.onload = () => setTimeout(() => frame === f && stage.classList.add('ready'), 600);
@@ -88,13 +97,13 @@ for (const b of document.querySelectorAll('[data-copy]')) {
     try {
       await navigator.clipboard.writeText(b.dataset.copy);
       b.classList.add('done');
-      hint.textContent = 'Copied';
+      hint.textContent = chinese ? '已复制' : 'Copied';
     } catch {
-      hint.textContent = 'Select and copy';
+      hint.textContent = chinese ? '请选中后复制' : 'Select and copy';
     }
     setTimeout(() => {
       b.classList.remove('done');
-      hint.textContent = 'Copy';
+      hint.textContent = chinese ? '复制' : 'Copy';
     }, 1600);
   });
 }
