@@ -3588,7 +3588,7 @@ details.more:not([open]) > summary {
   overflow-wrap: anywhere;
 }
 @media (pointer: coarse) and (hover: none) {
-  #set-look {
+  :root:not(:has(meta[data-demo])) #set-look {
     display: none; /* a phone has no game file to pick */
   }
 }

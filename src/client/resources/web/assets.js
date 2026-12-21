@@ -16,6 +16,9 @@ const open = {
   skin: () => '',
 };
 
+// The demo worker serves extensionless requests with the open look as fallback. Local files still have no player skins.
+const demo = { texture: (id) => (open.texture(id) ? game.texture(id) : ''), skin: open.skin };
+
 /** A page saved with Export as web page: the textures it carries, as data: URLs. */
 const exported = (tex) => ({
   texture: (id) => (Object.hasOwn(tex, id) ? tex[id] : ''),
@@ -57,8 +60,8 @@ export function loadImage(id) {
 }
 
 /** Draws with the look the page's state asks for ('open', or the game's); true when that's another one than before. */
-export function useLook(look) {
-  const next = page ?? (look === 'open' ? open : game);
+export function useLook(look, demoTextures = false) {
+  const next = page ?? (look === 'open' ? (demoTextures ? demo : open) : game);
   if (next === source) return false;
   source = next;
   images.clear();

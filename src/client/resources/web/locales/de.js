@@ -365,6 +365,7 @@ export default {
   'Merge with your other shares?': 'Mit deinen anderen Freigaben zusammenführen?',
   Midnight: 'Mitternacht',
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
+  'Missing textures use the site default.': 'Für fehlende Texturen wird der Standard der Website verwendet.',
   'Missing {n} {item}': '{n} {item} fehlen',
   'Missing {n} {item} in slot {slot}': '{n} {item} fehlen in Slot {slot}',
   'Missing-block ghosts': 'Geisterblöcke',

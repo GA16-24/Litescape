@@ -377,6 +377,7 @@ export default {
   'Merge with your other shares?': 'Объединить с другими вашими публикациями?',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing textures use the site default.': 'Для недостающих текстур используются стандартные текстуры сайта.',
   'Missing {n} {item}': 'Не хватает: {item} ×{n}',
   'Missing {n} {item} in slot {slot}': 'Не хватает в слоте {slot}: {item} ×{n}',
   'Missing-block ghosts': 'Призраки недостающих блоков',

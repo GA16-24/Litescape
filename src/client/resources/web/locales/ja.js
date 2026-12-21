@@ -362,6 +362,7 @@ export default {
   'Merge with your other shares?': 'ほかの共有と統合しますか？',
   Midnight: '真夜中',
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
+  'Missing textures use the site default.': '不足しているテクスチャにはサイトの既定のものを使用します。',
   'Missing {n} {item}': '{item} が {n} 個足りない',
   'Missing {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個足りない',
   'Missing-block ghosts': '未設置ブロックのゴースト',
