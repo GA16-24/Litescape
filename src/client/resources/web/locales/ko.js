@@ -358,6 +358,7 @@ export default {
   'Merge with your other shares?': '다른 공유와 합칠까요?',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing textures use the site default.': '없는 텍스처는 사이트 기본 텍스처로 대체됩니다.',
   'Missing {n} {item}': '{item} {n}개 부족',
   'Missing {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 부족',
   'Missing-block ghosts': '없는 블록 고스트',

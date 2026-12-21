@@ -65,3 +65,17 @@ test("a texture loaded before the file had its turn doesn't stay", async () => {
   assert.match((await a.loadImage(STONE)).url, /^blob:/);
   delete globalThis.Image;
 });
+
+test('local files can use demo textures without skins or losing personal overrides', async () => {
+  const a = await import(`${ASSETS}?demo`);
+  a.useLook('open', true);
+  assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone');
+  assert.equal(a.textureUrl('litescape:unknown'), '');
+  assert.equal(a.skinUrl('x'), '');
+  a.usePack({ png: async (id) => (id === STONE ? new Blob(['png']) : null) });
+  await a.unpack([STONE, 'minecraft:block/dirt']);
+  assert.match(a.textureUrl(STONE), /^blob:/);
+  assert.equal(a.textureUrl('minecraft:block/dirt'), 'tex/minecraft/block/dirt');
+  a.usePack(null);
+  assert.equal(a.textureUrl(STONE), 'tex/minecraft/block/stone');
+});

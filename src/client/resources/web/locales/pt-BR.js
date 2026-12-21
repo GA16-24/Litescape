@@ -366,6 +366,7 @@ export default {
   'Merge with your other shares?': 'Juntar com seus outros compartilhamentos?',
   Midnight: 'Meia-noite',
   'Minecraft is not reachable. Retrying.': 'Não foi possível conectar ao Minecraft. Tentando de novo.',
+  'Missing textures use the site default.': 'As texturas ausentes usam o padrão do site.',
   'Missing {n} {item}': 'Faltam {n} {item}',
   'Missing {n} {item} in slot {slot}': 'Faltam {n} {item} no espaço {slot}',
   'Missing-block ghosts': 'Fantasmas dos blocos que faltam',

@@ -2131,7 +2131,9 @@ let readOnly = false;
 /** No game is behind the page, so it shows Litescape's own textures and block shapes. */
 const openLook = () => S.api?.look === 'open';
 /** Where the page's textures come from, when its host names that with <meta name="litescape-textures">: then they aren't the open look's. */
-const namedLook = document.querySelector('meta[name="litescape-textures"]')?.content.trim() ?? '';
+const textures = document.querySelector('meta[name="litescape-textures"]');
+const namedLook = textures?.content.trim() ?? '';
+const demoTextures = !!FILES && !!textures?.hasAttribute('data-demo');
 // An icon the open look doesn't have, such as a modded item's, is blank instead of a broken image.
 document.addEventListener(
   'error',
@@ -2161,7 +2163,7 @@ async function pollState() {
     document.documentElement.classList.toggle('no-shaders', noShaders());
     document.documentElement.classList.toggle('open-look', openLook());
     if (openLook()) OWN.ready ??= restoreOwn();
-    if (useLook(a.look) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
+    if (useLook(a.look, demoTextures) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();
@@ -6142,8 +6144,9 @@ const OWN = {
   busy: false,
   error: '',
 };
-// A phone has no game file to pick.
-const noFile = matchMedia('(pointer: coarse) and (hover: none)');
+// The public viewer also accepts resource packs on touch devices.
+const touch = matchMedia('(pointer: coarse) and (hover: none)');
+const infoOnly = () => touch.matches && !demoTextures;
 const launchers = ['Minecraft Launcher', 'Prism Launcher', 'Modrinth App', 'CurseForge'];
 const isWin = /Win/.test(navigator.platform);
 const jarFolders = isMac
@@ -6249,7 +6252,7 @@ async function pickOwn(file) {
   const n = ids.filter((x) => pack.has(x.id)).length;
   toast(
     t('Showing the textures in {name}', { name }),
-    n < ids.length
+    !demoTextures && n < ids.length
       ? t("It has {n} of this build's {total} textures. The rest are Litescape's own.", { n, total: ids.length })
       : '',
   );
@@ -6269,7 +6272,7 @@ async function forgetOwn() {
 }
 
 async function openLookDialog() {
-  if (!OWN.pack && !noFile.matches) await loadKept();
+  if (!OWN.pack && !infoOnly()) await loadKept();
   renderLook();
   if (!$('look-dialog').open) $('look-dialog').showModal();
 }
@@ -6286,37 +6289,43 @@ function renderLook() {
     shownLook.set(id, html);
     if (focused) ($(focused) || $('look-pick'))?.focus();
   };
-  $('look-note').hidden = !S.data || !openLook();
+  $('look-note').hidden = !S.data || !openLook() || demoTextures;
   put(
     'look-note',
-    noFile.matches
+    infoOnly()
       ? `<button type="button" class="link" data-look>${look}</button>`
       : `<span>${own || look}</span><button type="button" class="link" data-look>${own ? t('Change') : t('Use my Minecraft textures')}</button>`,
   );
   put('set-look-now', own || look);
-  put('look-title', noFile.matches ? look : t('Use my Minecraft textures'));
+  put('look-title', infoOnly() ? look : t('Use my Minecraft textures'));
   put('look-body', lookHtml());
 }
 
 function lookHtml() {
-  if (noFile.matches && namedLook)
+  if (infoOnly() && namedLook)
     return `<p>${t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.")}</p>`;
-  if (noFile.matches)
+  if (infoOnly())
     return `<p>${t("This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.")}</p>`;
   const error = OWN.error ? `<p class="look-error" role="alert">${esc(OWN.error)}</p>` : '';
   const promise = t('The file stays on this device. Nothing is uploaded.');
-  if (OWN.pack)
-    return `<div class="set-card"><div class="set-row"><div class="set-text"><span id="look-on-l">${t('Textures from {name}', { name: esc(OWN.name) })}</span><p>${t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.")}</p></div><button type="button" class="switch" role="switch" id="look-on" aria-checked="${OWN.on}" aria-labelledby="look-on-l"></button></div></div>
+  if (OWN.pack) {
+    const fallback = demoTextures
+      ? t('Missing textures use the site default.')
+      : t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.");
+    return `<div class="set-card"><div class="set-row"><div class="set-text"><span id="look-on-l">${t('Textures from {name}', { name: esc(OWN.name) })}</span><p>${fallback}</p></div><button type="button" class="switch" role="switch" id="look-on" aria-checked="${OWN.on}" aria-labelledby="look-on-l"></button></div></div>
       <p class="set-note">${promise}</p>${error}
       <div class="btn-row look-btns"><button type="button" class="btn" id="look-pick">${t('Choose another file…')}</button><button type="button" class="btn" id="look-forget">${t('Forget this file')}</button></div>`;
+  }
   const path = jarFolders[launcher];
   const how = isMac
     ? t('Press Choose file, then ⇧⌘G. Paste this and press Return:')
     : isWin
       ? t('Press Choose file. Paste this in the File name box and press Enter:')
       : t('Press Choose file, then Ctrl+L. Paste this and press Enter:');
-  return `<p>${t("See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.")} <b>${promise}</b></p>
-    <div class="look-drop"><button type="button" class="btn primary" id="look-pick">${t('Choose file…')}</button><span>${t('or drop it here')}</span></div>${error}
+  const picker = `<p>${t("See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.")} <b>${promise}</b></p>
+    <div class="look-drop"><button type="button" class="btn primary" id="look-pick">${t('Choose file…')}</button>${touch.matches ? '' : `<span>${t('or drop it here')}</span>`}</div>${error}`;
+  if (touch.matches) return picker;
+  return `${picker}
     <h3 id="look-where-l">${t("Where the game's .jar is")}</h3>
     <select class="opt-select" id="look-where" aria-labelledby="look-where-l">${launchers.map((l, i) => `<option value="${i}"${i === launcher ? ' selected' : ''}>${l}</option>`).join('')}</select>
     <p>${how}</p>
@@ -6344,9 +6353,9 @@ $('look-file').addEventListener('change', (e) => {
 });
 $('look-dialog').addEventListener('close', () => {
   OWN.error = '';
-  if (document.activeElement === document.body) $('look-note').querySelector('button').focus(); // it was drawn again
+  if (document.activeElement === document.body && !demoTextures) $('look-note').querySelector('button').focus();
 });
-const dropsFile = (e) => openLook() && !noFile.matches && e.dataTransfer?.types.includes('Files');
+const dropsFile = (e) => openLook() && !infoOnly() && e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => {
   if (dropsFile(e)) e.preventDefault();
 });
@@ -6356,7 +6365,8 @@ addEventListener('drop', (e) => {
   const file = [...e.dataTransfer.files].find((f) => $('look-dialog').open || /\.(jar|zip)$/i.test(f.name));
   if (!file) return;
   e.preventDefault();
-  if (!document.querySelector('dialog[open]:not(#look-dialog)')) pickOwn(file);
+  const inPicker = demoTextures && $('look-dialog').open && $('look-dialog').contains(e.target);
+  if (inPicker || !document.querySelector('dialog[open]:not(#look-dialog)')) pickOwn(file);
 });
 
 /** Opens the export dialog and builds the file, so it can say what's in it and how big it is before it's saved. */
@@ -7525,7 +7535,7 @@ const COMMANDS = () => {
       icon: ICON.eye,
       run: toggleGhosts,
     },
-    openLook() && !noFile.matches && { title: t('Use my Minecraft textures'), icon: ICON.folder, run: openLookDialog },
+    openLook() && !infoOnly() && { title: t('Use my Minecraft textures'), icon: ICON.folder, run: openLookDialog },
     has && { title: t('Copy material list'), icon: ICON.copy, run: copyMaterials },
     has &&
       iris &&

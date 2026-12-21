@@ -352,6 +352,7 @@ export default {
   'Merge with your other shares?': '要與你的其他分享合併嗎？',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '無法連線至 Minecraft，正在重試。',
+  'Missing textures use the site default.': '缺少的材質會使用網站的預設材質。',
   'Missing {n} {item}': '缺少 {n} 個{item}',
   'Missing {n} {item} in slot {slot}': '第 {slot} 格缺少 {n} 個{item}',
   'Missing-block ghosts': '缺少方塊的虛影',

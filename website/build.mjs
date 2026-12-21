@@ -1,6 +1,6 @@
 // Builds public/demo/: the real viewer from src/client/resources/web, plus the open look's textures for it to draw with
 // and, when DEMO_LOOK in wrangler.jsonc is "minecraft", the game's textures and skins the demo uses in public/demo/game/;
-// and public/view/, a page of that viewer for visitors' own schematic files (files.js), which keeps the open look.
+// and public/view/, a page of that viewer for visitors' own schematic files (files.js), with the demo's textures.
 // Run before `wrangler pages deploy` (the website workflow does).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -57,5 +57,6 @@ if (look === 'minecraft') {
 } else if (look !== 'open') throw new Error(`DEMO_LOOK in wrangler.jsonc is "minecraft" or "open", not "${look}"`);
 mkdirSync(at('public/view'), { recursive: true });
 const head = '<head>\n  <base href="/demo/">\n  <meta name="litescape-files" content="">';
-const page = readFileSync(at('public/demo/index.html'), 'utf8').replace('<head>', head);
+const textures = look === 'minecraft' ? '\n  <meta name="litescape-textures" content="Minecraft 26.3" data-demo>' : '';
+const page = readFileSync(at('public/demo/index.html'), 'utf8').replace('<head>', head + textures);
 writeFileSync(at('public/view/index.html'), page.replace('<title>Litescape', '<title>Open a schematic · Litescape'));
