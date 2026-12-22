@@ -326,7 +326,20 @@ async function check(name, browserType, executablePath) {
           await p.setViewportSize({ width: 320, height: 568 });
           await p.click('[data-mode=order]');
           await p.waitForSelector('#order-card .hc-title');
+          const track = p.locator('#layer-slider');
+          const start = await track.boundingBox();
+          await slide(null);
+          const end = await track.boundingBox();
+          await slide('5');
+          const details = p.locator('#order-card');
+          await details.evaluate((el) => el.scrollTo(0, el.scrollHeight));
           await slide('3');
+          if (await details.evaluate((el) => el.scrollTop))
+            problems.push('Order kept the previous stage scroll offset');
+          const middle = await track.boundingBox();
+          for (const box of [middle, end]) {
+            if (box.y !== start.y || box.height !== start.height) problems.push('Order stage details moved the slider');
+          }
           await p.waitForSelector('#order-card .hc-sub:text("Stage 4 of")');
           await p.waitForFunction(() => {
             const rect = (id) => document.getElementById(id).getBoundingClientRect();
