@@ -1068,7 +1068,18 @@ button {
 .layer-slider[aria-disabled="true"] {
   opacity: 0.45;
 }
+/* Keep the range independent of the changing list of stage materials. */
+.layers:has(.order-card:not([hidden])) .layer-slider {
+  flex: none;
+  height: min(55%, 100% - 164px);
+  min-height: 80px;
+}
+:where(.layers:has(.order-card:not([hidden]))) .layer-slider input {
+  min-height: 0;
+}
 .layers .order-card {
+  min-height: 0;
+  overflow-y: auto;
   position: static;
   pointer-events: auto;
   width: 240px;
@@ -2981,10 +2992,6 @@ details.more:not([open]) > summary {
   }
   .nav {
     overflow: visible;
-  }
-  .layers .order-card {
-    min-height: 0;
-    overflow-y: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

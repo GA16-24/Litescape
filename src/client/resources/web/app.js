@@ -5234,7 +5234,9 @@ function setLayer(mode, y) {
 function setStep(n) {
   const build = S.data && steps();
   if (!build) return;
-  S.step = Math.max(0, Math.min(build.values.length, n));
+  const step = Math.max(0, Math.min(build.values.length, n));
+  if (step !== S.step) $('order-card').scrollTop = 0;
+  S.step = step;
   renderLayers();
   remesh();
 }
