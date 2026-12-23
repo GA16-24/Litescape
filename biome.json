@@ -21,6 +21,9 @@
   "linter": {
     "rules": {
       "preset": "recommended",
+      "correctness": {
+        "noUndeclaredVariables": "error"
+      },
       "nursery": {
         "noUndeclaredClasses": "error"
       },
