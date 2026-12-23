@@ -20,49 +20,58 @@ function parse(path, line) {
       line,
     );
   if (path === 'web-dev/package.json') return /^ +"([^"]+)": "(\d+\.\d+\.\d+)",?$/.exec(line);
-  if (path === lock)
-    return (
-      /^ +(?:- )?'([\w.-]+\/[\w.-]+)@v(\d+\.\d+\.\d+)':?$/.exec(line) ?? /^ +ref: '()v(\d+\.\d+\.\d+)'$/.exec(line)
-    );
   if (/^\.github\/workflows\/[\w-]+\.ya?ml$/.test(path))
     return /^ +(?:- )?uses: ([\w.-]+\/[\w.-]+)(?:\/[\w./-]+)?@v(\d+\.\d+\.\d+)$/.exec(line);
 }
 
+function checkLock(file, sign, name, version, workflows) {
+  const lines = changes(file, sign);
+  const key = `'${name}@v${version}'`;
+  const record = [`    ${key}:`, `        ref: 'v${version}'`, lines.at(-1)];
+  assert.match(record[2], /^ {8}commit: 'sha1-[a-f0-9]{40}'$/);
+  assert(file.patch.includes(record.map((line) => sign + line).join('\n')), 'Detached action pin');
+  assert.deepEqual(lines, [...Array(workflows).fill(`        - ${key}`), ...record], 'Unexpected action lock');
+  return record[2];
+}
+
 export function route(files, allowed = tools) {
-  const names = new Set();
-  const versions = new Set();
-  const pin = /^ +commit: 'sha1-[a-f0-9]{40}'$/;
-  let pins = 0;
-  let action = false;
+  const updates = new Set();
+  const manifests = files.filter((f) => f.filename !== lock);
   for (const file of files) {
-    const path = file.filename;
     assert(file.status === 'modified' && file.additions > 0 && file.additions === file.deletions, 'Unexpected diff');
+    if (file.filename === lock) continue;
     const before = changes(file, '-');
     const after = changes(file, '+');
     for (const [i, line] of before.entries()) {
-      if (path === lock && pin.test(line) && pin.test(after[i])) {
-        pins++;
-        continue;
-      }
-      const old = parse(path, line);
-      const next = parse(path, after[i]);
+      const old = parse(file.filename, line);
+      const next = parse(file.filename, after[i]);
       assert(
         old && next && line.replace(old[2], next[2]) === after[i] && old[1] === next[1],
         'Review unexpected edits',
       );
-      if (old[1]) names.add(old[1]);
-      versions.add(`${old[2]} ${next[2]}`);
-      if (path !== lock && path.startsWith('.github/workflows/')) action = true;
+      updates.add(`${old[1]} ${old[2]} ${next[2]}`);
     }
   }
-  assert(names.size === 1 && versions.size === 1, 'Review mixed or unknown updates');
-  const [name] = names;
-  const [change] = versions;
-  const [[major, minor, patch], [x, y, z]] = change.split(' ').map((v) => v.split('.').map(Number));
+  assert(updates.size === 1, 'Review mixed or unknown updates');
+  const [change] = updates;
+  const [name, from, to] = change.split(' ');
+  const [major, minor, patch] = from.split('.').map(Number);
+  const [x, y, z] = to.split('.').map(Number);
   const tool = files.length === 1 && files[0].filename === 'web-dev/package.json';
   const kind = tool && allowed.get(name);
   if (tool) assert(['lint', 'format', 'test'].includes(kind), 'Tool outside allowlist');
-  else assert((action && pins === 1) || (files.length === 1 && files[0].filename === wrapper), 'Check action lock');
+  else if (name === 'gradle' && files.length === 1) assert.equal(files[0].filename, wrapper);
+  else {
+    const pins = files.filter((f) => f.filename === lock);
+    assert(
+      pins.length === 1 && manifests.every((f) => f.filename.startsWith('.github/workflows/')),
+      'Check action lock',
+    );
+    assert.notEqual(
+      checkLock(pins[0], '-', name, from, manifests.length),
+      checkLock(pins[0], '+', name, to, manifests.length),
+    );
+  }
   assert(
     major === x && ((minor === y && z > patch) || (y > minor && ['lint', 'format'].includes(kind))),
     'Review version',
@@ -98,10 +107,8 @@ function ready(repo, pr, approval) {
   );
   assert([null, 'APPROVED'].includes(p.reviewDecision), 'Review pending');
   if (approval) {
-    const recorded = p.comments.nodes.some(
-      (c) => c.author?.databaseId === 207302983 && c.body.split(/\r?\n/).includes(approval),
-    );
-    assert(recorded, 'Missing owner record of independent review');
+    const latest = p.comments.nodes.findLast((c) => c.author?.databaseId === 207302983);
+    assert(latest?.body === approval, 'Missing current owner approval of independent review');
   }
   const threads = p.reviewThreads;
   assert(
@@ -133,9 +140,15 @@ function ready(repo, pr, approval) {
   );
 }
 
-export function merge([mode, number, sha, digest, issue], api) {
+export function merge(args, api) {
+  const [mode, number, sha, digest, issue] = args;
   assert(
-    /^\d+$/.test(number) && /^\d+$/.test(issue) && /^[a-f0-9]{40}$/.test(sha),
+    args.length === 5 &&
+      ['--routine', '--reviewed'].includes(mode) &&
+      /^[1-9]\d*$/.test(number) &&
+      /^[1-9]\d*$/.test(issue) &&
+      /^[a-f0-9]{40}$/.test(sha) &&
+      /^[a-f0-9]{64}$/.test(digest),
     'Expected MODE PR HEAD BODY_SHA256 ISSUE',
   );
   const path = `pulls/${number}`;
@@ -181,7 +194,7 @@ export function merge([mode, number, sha, digest, issue], api) {
     );
     assert(report.issue === issue && !report.warnings.length, 'Check PR template');
   }
-  const approval = mode === '--reviewed' && `Reviewed dependency #${issue} at ${sha}, description ${digest}`;
+  const approval = mode === '--reviewed' && `Approved dependency #${issue} at ${sha}, description ${digest}`;
   ready(api('graphql', '-f', `query=${query}`, '-F', `n=${number}`).data.repository, pr, approval);
   const vars = api('actions/variables?per_page=100');
   assert(

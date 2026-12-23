@@ -29,13 +29,13 @@ Only the release operator runs `gh variable delete DEPENDENCY_FREEZE` after publ
 
 The allowlist is empty. Desktop dev dependencies ship or package the app. Playwright Core is also pinned with the browser image in `.github/mac/prepare`. Biome setup is an Action. Review any future allowlist addition with its manifest and lockfile tests.
 
-After all gates pass, take the full head and description digest from the latest successful trusted PR evidence summary. Supply the agreed issue number, including for generated Dependabot descriptions. For `--reviewed`, the owner or agent acting for the owner records the independent verdict in a PR conversation comment. Include the following line with the placeholders replaced. The command checks the last 30 comments.
+After all gates pass, take the full head and description digest from the latest successful trusted PR evidence summary. Supply the agreed issue number, including for generated Dependabot descriptions. For `--reviewed`, the owner or agent acting for the owner records the independent verdict in a PR conversation comment. Only after a passing verdict, post a separate approval comment containing exactly the line below with the placeholders replaced. The latest owner comment among the last 30 must match. To withdraw approval post a new owner comment explaining the hold and leave it in place. Recheck all gates before approving again.
 
 ```text
-Reviewed dependency #ISSUE at HEAD, description DESCRIPTION_SHA256
+Approved dependency #ISSUE at HEAD, description DESCRIPTION_SHA256
 ```
 
-Invoking the command attests to these checks and the applicable review.
+Invoking the command attests to these checks and the applicable review. There is no dry run.
 
 ```sh
 node .github/merge-dependency.mjs --reviewed PR HEAD DESCRIPTION_SHA256 ISSUE

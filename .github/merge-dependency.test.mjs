@@ -24,16 +24,29 @@ test('a single patch can use the reviewed route, including a matching action loc
   assert.equal(route([wrapper]), '--reviewed');
   const lock = file(
     '.github/workflows/actions.lock',
-    "    - 'actions/checkout@v7.0.1'",
-    "    - 'actions/checkout@v7.0.2'",
+    "        - 'actions/checkout@v7.0.1'",
+    "        - 'actions/checkout@v7.0.2'",
   );
-  const pin = file(lock.filename, `    commit: 'sha1-${'a'.repeat(40)}'`, `    commit: 'sha1-${'b'.repeat(40)}'`);
-  lock.patch += `\n${pin.patch}`;
-  lock.additions = lock.deletions = 2;
+  const pin = file(
+    lock.filename,
+    `        commit: 'sha1-${'a'.repeat(40)}'`,
+    `        commit: 'sha1-${'b'.repeat(40)}'`,
+  );
+  lock.patch += `\n@@ -58,3 +58,3 @@
+-    'actions/checkout@v7.0.1':
+-        ref: 'v7.0.1'
+-        commit: 'sha1-${'a'.repeat(40)}'
++    'actions/checkout@v7.0.2':
++        ref: 'v7.0.2'
++        commit: 'sha1-${'b'.repeat(40)}'`;
+  lock.additions = lock.deletions = 4;
   assert.equal(route([action, lock]), '--reviewed');
   for (const files of [
     [wrapper, action, lock],
     [action],
+    [action, pin],
+    [action, { ...lock, patch: lock.patch.replace("ref: 'v7.0.2'", "ref: 'v8.0.0'") }],
+    [action, { ...lock, patch: lock.patch.replace('+        commit:', ' unrelated\n+        commit:') }],
     [lock],
     [action, { ...lock, patch: lock.patch.replaceAll('checkout', 'setup-node') }],
     [
@@ -116,7 +129,7 @@ function fixture() {
     autoMergeRequest: null,
     potentialMergeCommit: { oid: 'current' },
     comments: {
-      nodes: [{ author: { databaseId: 207302983 }, body: `Reviewed dependency #77 at ${sha}, description ${digest}` }],
+      nodes: [{ author: { databaseId: 207302983 }, body: `Approved dependency #77 at ${sha}, description ${digest}` }],
     },
     reviewThreads: { totalCount: 0, nodes: [] },
     commits: { nodes: [{ commit: { oid: sha, statusCheckRollup: rollup } }] },
@@ -163,6 +176,8 @@ test('no writes on stale, frozen, untrusted or review-first updates', () => {
     (f) => (f.p.reviewThreads.totalCount = 1),
     (f) => (f.p.comments.nodes[0].author.databaseId = 1),
     (f) => (f.p.comments.nodes[0].body = 'Reviewed old revision'),
+    (f) => (f.p.comments.nodes[0].body += '\nVerdict BLOCK'),
+    (f) => f.p.comments.nodes.push({ author: { databaseId: 207302983 }, body: 'Withdrawn' }),
     (f) => (f.pr.head.repo.id = 1),
     (f) => (f.pr.head.ref = 'fake'),
     (f) => (f.pr.user.type = 'User'),
@@ -204,4 +219,12 @@ test('hold if the last read finds a new base, changed evidence or a newly armed 
     );
     assert.deepEqual(f.writes, []);
   }
+});
+
+test('reject typos, extra arguments and unsupported dry runs before contacting GitHub', () => {
+  let calls = 0;
+  for (const input of [[...args, '--dry-run'], ['--unknown', ...args.slice(1)], args.slice(0, 4)]) {
+    assert.throws(() => merge(input, () => calls++), /Expected MODE/);
+  }
+  assert.equal(calls, 0);
 });
