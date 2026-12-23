@@ -930,6 +930,12 @@ button {
   font-weight: 600;
   backface-visibility: hidden;
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.nav-cube:where(.dragging) button {
+  cursor: grabbing;
 }
 .nav-cube button:is([data-side="top"], [data-side="bottom"]) {
   background: var(--sidebar);
