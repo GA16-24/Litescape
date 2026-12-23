@@ -60,6 +60,7 @@ const json = (body, status = 200) =>
   });
 
 const sameFile = (first, second) => first?.dev === second?.dev && first?.ino === second?.ino;
+const canSaveReplacements = (file) => /\.litematic$/i.test(file.path);
 const entry = (file) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
 
 function writeCopy(dest, previous, out) {
@@ -254,7 +255,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function saveReplaced(req, q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    if (!/\.litematic$/i.test(file.path))
+    if (!canSaveReplacements(file))
       return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
     const known = table() ?? (await openLook()).openBlocks();
     // A table from before block entity types were saved would drop every swapped block's items and text.
@@ -336,6 +337,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
         const view = viewOf(s, t, file.id, modified);
+        view.canSaveReplacements = canSaveReplacements(file);
         view.sections += `&revision=${s.revision}`;
         return json({ ...view, name: s.name || file.name, modified, revision: s.revision, palettes });
       }

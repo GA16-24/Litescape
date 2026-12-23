@@ -19,7 +19,7 @@ registerHooks({
 const { setupFarm } = await import('./farmwindow.js');
 const cottage = fs.readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
 
-async function fixture(context) {
+async function fixture(context, name = 'original.litematic') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-copy-'));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   context.mock.timers.enable({ apis: ['setTimeout'] });
@@ -32,7 +32,7 @@ async function fixture(context) {
   stub.userData = root;
   const dir = path.join(root, 'schematics');
   fs.mkdirSync(dir);
-  const source = path.join(dir, 'original.litematic');
+  const source = path.join(dir, name);
   fs.writeFileSync(source, cottage);
   fs.utimesSync(source, 1, 1);
   const dest = path.join(dir, 'copy.litematic');
@@ -65,6 +65,12 @@ async function fixture(context) {
   };
   return { source, dest, bare: path.join(dir, 'copy'), dir, save, api, id, modified };
 }
+
+test('Save a copy uses the file extension even when the display name ends in .schem', async (context) => {
+  const { api, id } = await fixture(context, 'cottage.schem.litematic');
+  const view = await (await api(`view?id=${id}`)).json();
+  assert.equal(view.canSaveReplacements, true);
+});
 
 test('Farm Test checks the displayed version against disk even while the file list is cached', async (context) => {
   const { source, api, id, modified } = await fixture(context);
