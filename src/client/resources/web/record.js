@@ -5,7 +5,7 @@
 export const FPS = 30;
 export const WIDTH = 1280;
 export const HEIGHT = 720;
-// The longest take is under 19 s, so 3.5 Mbit/s keeps it under Discord's 10 MB upload limit.
+// Target under 10 MB for the longest planned take (under 19 s).
 export const BITRATE = 3_500_000;
 // The encoder can overshoot its bitrate; this far past it the take stops instead of filling the tab's memory.
 export const MAX_BYTES = 16 * 1024 * 1024;
@@ -104,7 +104,7 @@ export function recordCanvas(canvas, type) {
       const done = new Promise((r) => {
         rec.onstop = r;
       });
-      // Running on lets the encoder finish the last frames; the duration written below ends the video on time
+      // Let the encoder finish the last frames.
       rec.resume();
       await new Promise((r) => setTimeout(r, 250));
       rec.stop();
@@ -114,7 +114,7 @@ export function recordCanvas(canvas, type) {
       if (error) throw error;
       const blob = new Blob(chunks, { type: rec.mimeType || type });
       if (!blob.type.startsWith('video/webm')) return blob;
-      return new Blob([withDuration(new Uint8Array(await blob.arrayBuffer()), (frames * 1000) / FPS)], {
+      return new Blob([withDuration(new Uint8Array(await blob.arrayBuffer()))], {
         type: blob.type,
       });
     },
@@ -131,19 +131,70 @@ const find = (buf, id, from, to) => {
   return -1;
 };
 /** An EBML size or number at `at`: [value, length in bytes], or null. */
-function vint(buf, at) {
+function vint(buf, at, id = false) {
   const len = Math.clz32(buf[at]) - 23;
-  if (len < 1 || len > 8) return null;
-  let v = buf[at] & (0xff >> len);
+  if (len < 1 || len > (id ? 4 : 8) || at + len > buf.length) return null;
+  let v = id ? buf[at] : buf[at] & (0xff >> len);
   for (let i = 1; i < len; i++) v = v * 256 + buf[at + i];
   return [v, len];
 }
 
+// MediaRecorder can drop frames or timestamp them late. Read the single video track's block headers,
+// skipping encoded data. Both Clusters and the enclosing Segment can have unknown sizes.
+function lastTimestamp(buf, at) {
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.length);
+  let cluster = null,
+    clusterEnd = 0,
+    groupEnd = 0,
+    last = -1;
+  while (at < buf.length) {
+    const start = at;
+    const [id, width] = vint(buf, at, true) || [];
+    if (!id) return null;
+    at += width;
+    const size = vint(buf, at);
+    if (!size) return null;
+    const [n, len] = size;
+    at += len;
+    const unknown = n === 2 ** (7 * len) - 1;
+    if (unknown ? id !== 0x1f43b675 : at + n > buf.length) return null;
+    if (id === 0x1f43b675) {
+      if (groupEnd > start || (clusterEnd && clusterEnd !== Infinity && start !== clusterEnd)) return null;
+      clusterEnd = unknown ? Infinity : at + n;
+      cluster = null;
+      continue;
+    }
+    if ((id === 0x1654ae6b && !clusterEnd) || id === 0xec) {
+      at += n; // Tracks or Void padding
+      continue;
+    }
+    const inGroup = start < groupEnd;
+    if (at + n > clusterEnd || (inGroup && at + n > groupEnd)) return null;
+    if (id === 0xa0) {
+      if (inGroup) return null;
+      groupEnd = at + n; // BlockGroup wraps a Block and optional side data
+      continue;
+    }
+    if (id === 0xe7) {
+      if (cluster !== null || !n || n > 6) return null;
+      cluster = 0;
+      for (let i = 0; i < n; i++) cluster = cluster * 256 + buf[at + i];
+    } else if (id === 0xa1 || id === 0xa3) {
+      // Block or SimpleBlock: track 1, signed offset from the cluster, flags, one frame (no lacing).
+      if ((id === 0xa1) !== inGroup) return null;
+      if (cluster === null || n < 5 || buf[at] !== 0x81 || buf[at + 3] & 6) return null;
+      last = Math.max(last, cluster + view.getInt16(at + 1));
+    } else if (id !== 0x75a1 && id !== 0xfb) return null; // only BlockAdditions and ReferenceBlock
+    at += n;
+  }
+  return last < 0 ? null : last;
+}
+
 /**
- * Chrome and Firefox write WebM without a duration, so players can't show its length or seek in it. This adds the
- * duration to the file's Info element. A file of any other shape comes back unchanged.
+ * Add a seekable duration to live WebM. The last video frame has no end timestamp, so give it one frame
+ * interval at the target FPS. Leave files we can't measure alone.
  */
-export function withDuration(buf, ms) {
+export function withDuration(buf) {
   // Growing Info only works when the Segment around it says "size unknown", as live recorders write it
   const seg = find(buf, [0x18, 0x53, 0x80, 0x67], 0, Math.min(buf.length, 128));
   const segSize = seg < 0 ? null : vint(buf, seg + 4);
@@ -159,17 +210,20 @@ export function withDuration(buf, ms) {
   let scale = 1e6; // TimecodeScale: nanoseconds per tick
   const tc = find(buf, [0x2a, 0xd7, 0xb1], body, body + n);
   if (tc >= 0) {
-    const [l] = vint(buf, tc + 3) || [0];
+    const [l, width] = vint(buf, tc + 3) || [0];
+    if (width !== 1 || l > 6 || tc + 4 + l > body + n) return buf;
     scale = 0;
     for (let i = 0; i < l; i++) scale = scale * 256 + buf[tc + 4 + i];
   }
   if (!scale) return buf;
+  const last = lastTimestamp(buf, body + n);
+  if (last === null) return buf;
   const head = new Uint8Array(len);
   for (let i = len - 1, v = n + 11; i >= 0; i--, v = Math.floor(v / 256)) head[i] = v & 0xff;
   head[0] |= 0x80 >> (len - 1);
   const dur = new Uint8Array(11);
   dur.set([0x44, 0x89, 0x88]);
-  new DataView(dur.buffer).setFloat64(3, (ms * 1e6) / scale);
+  new DataView(dur.buffer).setFloat64(3, last + 1e9 / (FPS * scale));
   const out = new Uint8Array(buf.length + 11);
   out.set(buf.subarray(0, at + 4));
   out.set(head, at + 4);

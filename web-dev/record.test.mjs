@@ -56,7 +56,7 @@ test('the timelapse goes from stage 0 to the finished build, then holds', () => 
   assert.equal(timelapse(5000)[0][1], 4, 'a huge build shows every few stages, quickly');
 });
 
-test('no take runs longer than 19 seconds', () => {
+test('the planned frames fit in 19 seconds at the target FPS', () => {
   let longest = 0;
   for (let n = 0; n <= 20000; n++)
     longest = Math.max(
@@ -88,7 +88,7 @@ const CHROME = Uint8Array.from(
   Buffer.from(
     '1a45dfa39f4286810142f7810142f2810442f381084282847765626d42878104428581021853806701ffffffffffffff' +
       '1549a966992ad7b1830f42404d80864368726f6d655741864368726f6d65' +
-      '1654ae6b',
+      '1654ae6b80',
     'hex',
   ),
 );
@@ -108,16 +108,42 @@ function info(buf) {
   return { out, end: at + 5 + size };
 }
 
-test('a WebM file gets its duration, and nothing else moves', () => {
-  const fixed = withDuration(CHROME, 12000);
+const webm = (hex) => Uint8Array.from([...CHROME, ...Buffer.from(hex, 'hex')]);
+const duration = (buf) => {
+  const value = info(buf).out['4489'];
+  return new DataView(value.buffer, value.byteOffset).getFloat64(0);
+};
+
+test('WebM duration includes late frames across clusters, without changing the recorded data', () => {
+  // First a SimpleBlock at zero, then a Chrome BlockGroup at 30,000 + 1,596 ms.
+  const source = webm('1f43b675ffe78100a3858100008000' + '1f43b67501ffffffffffffffe7827530a087a18581063c0000');
+  const fixed = withDuration(source);
   const { out, end } = info(fixed);
-  assert.equal(new DataView(out['4489'].buffer, out['4489'].byteOffset).getFloat64(0), 12000);
+  assert.equal(duration(fixed), 31596 + 1000 / FPS);
   assert.equal(Buffer.from(out['4d80']).toString(), 'Chrome', 'the other fields survive');
-  assert.deepEqual(fixed.subarray(end), CHROME.subarray(info(CHROME).end), 'Tracks follows Info as before');
-  assert.equal(withDuration(fixed, 5000), fixed, 'a file that has a duration keeps it');
-  const sized = CHROME.slice();
-  sized.set([0x01, 0, 0, 0, 0, 0, 0x10, 0], 0x28); // a Segment that states its size would be cut short by 11 bytes
-  assert.equal(withDuration(sized, 1000), sized, 'a Segment of known size is left alone');
-  const junk = Uint8Array.from([1, 2, 3]);
-  assert.equal(withDuration(junk, 1000), junk, "a file it can't read comes back as it was");
+  assert.deepEqual(fixed.subarray(end), source.subarray(info(source).end), 'Tracks and the recording are intact');
+  assert.equal(withDuration(fixed), fixed, 'a file that has a duration keeps it');
+});
+
+test('WebM uses signed block offsets, the latest timestamp and the file’s tick scale', () => {
+  // A sized cluster with two frames at ticks 100 and 99. The second offset is -1.
+  const source = webm('1f43b67591e78164a3858100008000a38581ffff0000');
+  source.set([0x07, 0xa1, 0x20], 57); // 500,000 ns per tick
+  assert.equal(duration(withDuration(source)), 100 + 2000 / FPS);
+});
+
+test('WebM duration is left alone when the recording cannot be measured', () => {
+  const sized = webm('1f43b675ffe78100a3858100008000');
+  sized.set([0x01, 0, 0, 0, 0, 0, 0x10, 0], 0x28);
+  for (const source of [
+    sized,
+    CHROME,
+    Uint8Array.from([1, 2, 3]),
+    webm('1f43b675ffa3858100008000'), // no cluster timestamp
+    webm('1f43b675ffe78100a3858100008000a38581'), // truncated after a valid frame
+    webm('1f43b675ffe78100a086a1858100008000'), // block overflows its group
+    webm('1f43b67589e78100a3858100008000'), // block overflows its cluster
+    webm('1f43b675ffe78100a3858100008200'), // laced frames
+  ])
+    assert.equal(withDuration(source), source);
 });
