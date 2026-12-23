@@ -39,7 +39,10 @@ test('the poster and full-screen link open the same Chinese demo without changin
   for (const theme of ['dark', 'light']) {
     const asset = `assets/viewer-zh-cn-${theme}.webp`;
     assert.ok(zh.includes(asset));
-    assert.equal(readFileSync(new URL(`../website/public/${asset}`, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+    const poster = readFileSync(new URL(`../website/public/${asset}`, import.meta.url));
+    const english = readFileSync(new URL(`../website/public/assets/viewer-${theme}.webp`, import.meta.url));
+    assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(!poster.equals(english), `${asset} duplicates the English poster`);
   }
   globalThis.location = demo;
   globalThis.document = { documentElement: { dataset: {} } };

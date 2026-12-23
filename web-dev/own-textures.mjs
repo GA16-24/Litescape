@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import zh from '../src/client/resources/web/locales/zh-CN.js';
 import { cottage as checkCottage } from './cottage.mjs';
 import { png, zip } from './zip.mjs';
 
@@ -25,7 +26,8 @@ const JAR = {
 
 let received = 0; // requests that carried data, as the server saw them
 const server = createServer((req, res) => {
-  const { pathname } = new URL(req.url, 'http://x');
+  const path = new URL(req.url, 'http://x').pathname;
+  const pathname = path.startsWith('/demo/') ? path.slice('/demo'.length) : path;
   let body = 0;
   req.on('data', (d) => {
     body += d.length;
@@ -37,7 +39,8 @@ const server = createServer((req, res) => {
     if (pathname === '/api/state')
       return json({ app: true, look: 'open', inWorld: false, servers: [], files: [{ id: 'a', name: 'Cottage' }] });
     if (pathname === '/api/view') return json({ ...view, type: 'file', id: 'a' });
-    if (pathname.startsWith('/tex/') && pathname.endsWith('.png')) return send('image/png', GREY);
+    if (path.startsWith('/demo/tex/') || (pathname.startsWith('/tex/') && pathname.endsWith('.png')))
+      return send('image/png', GREY);
     try {
       if (pathname === '/files.html')
         return send(
@@ -55,6 +58,41 @@ const server = createServer((req, res) => {
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+
+async function checkChineseDemo(browser, expect) {
+  const p = await browser.newPage({
+    locale: 'en-US',
+    viewport: { width: 1280, height: 900 },
+    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: 'litweb.lang', value: 'de' }] }] },
+  });
+  const site = join(import.meta.dirname, '../website');
+  const fixtures = new Map([
+    ['/demo/api/state', 'state'],
+    ['/demo/api/view', 'view-shared'],
+    ['/demo/api/status', 'status-shared'],
+  ]);
+  await p.route('**/*', (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin !== ORIGIN) return route.abort();
+    const fixture = fixtures.get(pathname);
+    if (fixture) return route.fulfill({ path: join(site, 'fixtures', `${fixture}.json`) });
+    if (pathname.startsWith('/demo/')) return route.continue();
+    const file = pathname === '/zh-cn/' ? 'zh-cn/index.html' : pathname;
+    return route.fulfill({ path: join(site, 'public', file) });
+  });
+  p.setDefaultTimeout(20000);
+  await p.goto(`${ORIGIN}/zh-cn/`);
+  await p.locator('#stage').scrollIntoViewIfNeeded();
+  await p.locator('#stage.ready .grab').click();
+  const bookmark = p.frameLocator('#stage iframe').locator('#act-views');
+  await bookmark.waitFor();
+  const label = await bookmark.getAttribute('aria-label');
+  expect(label === zh['Saved views'], `Chinese demo bookmark says "${label}"`);
+  const language = await bookmark.evaluate(() => new URLSearchParams(location.search).get('lang'));
+  expect(language === 'zh-CN', 'reloading the demo would lose its language');
+  expect((await p.evaluate(() => localStorage.getItem('litweb.lang'))) === 'de', 'demo changed the saved language');
+  await p.close();
+}
 
 // Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkHeldDraft(browser, expect) {
@@ -177,6 +215,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
+    if (name === 'chromium') await checkChineseDemo(browser, expect);
     await checkSurroundings(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
