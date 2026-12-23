@@ -194,6 +194,39 @@ for (const locked of [false, true]) {
   });
 }
 
+test('refresh defers updates when a linked profile cannot be resolved, then updates only independent folders', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const profile = path.join(root, 'profiles', 'Pack');
+  const storage = path.join(root, 'Storage');
+  const other = path.join(root, 'Other');
+  const bundled = path.join(root, 'bundled');
+  for (const dir of [storage, other]) {
+    jar(path.join(dir, 'mods', 'old.jar'), { id: 'litweb', version: '0.1.0' });
+    jar(path.join(dir, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  }
+  const old = path.join(storage, 'mods', 'old.jar');
+  const before = fs.readFileSync(old);
+  jar(path.join(bundled, 'new.jar'), { id: 'litweb', version: '0.6.0', depends: { minecraft: '26.3' } });
+  fs.mkdirSync(path.dirname(profile));
+  fs.symlinkSync(storage, profile, 'junction');
+  const db = new DatabaseSync(path.join(root, 'app.db'));
+  db.exec(`CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT);
+    INSERT INTO profiles VALUES ('Pack','Display','26.3','fabric')`);
+  db.close();
+  const refresh = () =>
+    installerInstances({ modrinth: [root] }, [storage, other], bundledMods(bundled)).map((i) => i.installed);
+  const resolve = fs.realpathSync.native;
+  const denied = ctx.mock.method(fs.realpathSync, 'native', (file) => {
+    if (file === path.join(profile, 'mods')) throw Object.assign(new Error('Access denied'), { code: 'EACCES' });
+    return resolve(file);
+  });
+  assert.deepEqual(refresh(), ['0.1.0', '0.1.0']);
+  denied.mock.restore();
+  assert.deepEqual(refresh(), ['0.6.0', '0.1.0']);
+  assert.deepEqual(fs.readFileSync(old), before);
+});
+
 test('a cold lock protects a saved logical profiles path before alias deduplication and launcher inference', (ctx) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
   ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));

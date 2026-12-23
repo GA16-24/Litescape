@@ -386,7 +386,12 @@ function modrinth(root, recovered, protection) {
     const dir = path.join(library, leaf);
     const modsDir = path.join(dir, 'mods');
     // Protect aliases of linked profiles too, but only offer real children of the library as install targets.
-    protection?.destinations.add(physicalPath(modsDir));
+    try {
+      protection?.destinations.add(fs.realpathSync.native(modsDir));
+    } catch (e) {
+      // Missing mods folders are normal. An inaccessible alias can hide a shared destination.
+      if (e.code !== 'ENOENT') protection.incomplete = true;
+    }
     if (!entry.isDirectory()) continue;
     const row = profiles.get(leaf);
     try {
@@ -538,8 +543,9 @@ export function installerInstances(roots, folders, mods) {
   if (protection.incomplete) return instances;
   for (const i of instances) {
     if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
-    if (i.launcher === MODRINTH || protection.destinations.has(physicalPath(path.join(i.dir, 'mods')))) continue;
+    if (i.launcher === MODRINTH) continue;
     try {
+      if (protection.destinations.has(fs.realpathSync.native(path.join(i.dir, 'mods')))) continue;
       install(i.dir, i.mod);
       i.installed = i.mod.version;
     } catch (e) {
