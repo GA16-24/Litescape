@@ -135,30 +135,50 @@ async function check(name, browserType, executablePath) {
         const samples = await p.evaluate(async () => {
           const stage = document.getElementById('stage');
           const app = document.getElementById('app');
+          const sidebar = document.getElementById('sidebar');
           const canvas = document.getElementById('gl');
           const gl = canvas.getContext('webgl2');
           const pixel = new Uint8Array(4);
           const widths = [];
+          const zoomEdges = [];
+          let zooming = false;
           let previous = canvas.width;
           // Sample after the viewer's resize observer, before paint. Only a reset buffer is transparent.
           const observer = new ResizeObserver(() => {
+            if (zooming) {
+              zoomEdges.push(sidebar.getBoundingClientRect().left);
+              return;
+            }
             if (canvas.width === previous) return;
             previous = canvas.width;
             gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
             widths.push({ width: canvas.width, alpha: pixel[3] });
           });
           observer.observe(stage);
-          for (let i = 0; i < 2; i++) {
-            document.getElementById('toggle-sidebar').click();
+          const settle = async () => {
             await Promise.all(app.getAnimations().map((a) => a.finished));
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          };
+          for (let i = 0; i < 2; i++) {
+            document.getElementById('toggle-sidebar').click();
+            await settle();
           }
+          // The Mac app reserves twice as much room for the window controls at 50% zoom.
+          zooming = true;
+          app.style.setProperty('--mac-inset', '168px');
+          await settle();
+          app.style.removeProperty('--mac-inset');
+          await settle();
           observer.disconnect();
-          return widths;
+          return { widths, zoomEdges };
         });
         assert.ok(
-          samples.length >= 2 && samples.every(({ alpha }) => alpha === 255),
+          samples.widths.length >= 2 && samples.widths.every(({ alpha }) => alpha === 255),
           `Sidebar frames: ${JSON.stringify(samples)}`,
+        );
+        assert.ok(
+          samples.zoomEdges.length >= 2 && samples.zoomEdges.every((x) => Math.abs(x) < 1),
+          `Sidebar left edge during zoom: ${samples.zoomEdges}`,
         );
         await assert.rejects(cottage(p, '#gl { opacity: 0 !important }'), /Missing cottage detail/);
         await assert.rejects(

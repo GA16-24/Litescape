@@ -190,7 +190,9 @@ button {
   .sidebar {
     width: var(--sidebar-width);
     justify-self: end;
-    transition: visibility var(--slide);
+    transition:
+      width var(--slide),
+      visibility var(--slide);
   }
 }
 .app.no-inspector .inspector,
