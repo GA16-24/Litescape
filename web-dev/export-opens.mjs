@@ -420,7 +420,20 @@ async function check(name, browserType, executablePath) {
         await p.waitForSelector(front);
         await p.click('[data-mode=single]');
         await slide('1');
+        // At 50% zoom the Mac title bar keeps its physical height.
+        const header = await p.addStyleTag({
+          content: ':root { --mac-bar: 104px } .topbar { height: var(--mac-bar) }',
+        });
         await p.click('#act-views');
+        await p.waitForSelector('#view-name:focus');
+        await p.click('#act-views');
+        if (await p.isVisible('#view-menu')) problems.push('the bookmark leaves Saved views open');
+        await header.evaluate((el) => el.remove());
+        await p.keyboard.press('Enter');
+        await p.waitForSelector('#view-name:focus');
+        await p.keyboard.press('Escape');
+        if (!(await p.isVisible('#act-views:focus'))) problems.push('Escape loses focus on the bookmark');
+        await p.keyboard.press('Space');
         await p.fill('#view-name', 'Floor plan');
         await p.click('#view-save');
         await p.click('#view-list [aria-label=Rename]');

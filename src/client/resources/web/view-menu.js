@@ -13,6 +13,8 @@ export function viewMenu({ icons, current, keyFor, capture, recall, share, toast
   const close = () => menu.hidePopover?.();
   const failure = () => toast(t("Couldn't save views on this device"), '', { error: true });
 
+  // WebKit doesn't focus clicked buttons, so the popover would have nowhere to return focus on Escape.
+  button.addEventListener('click', () => button.focus());
   menu.addEventListener('keydown', (event) => event.stopPropagation());
   field.oninput = () => field.setCustomValidity('');
   menu.addEventListener('beforetoggle', () => {
