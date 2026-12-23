@@ -407,12 +407,15 @@ function resize() {
   measure.toggle('below-cube', r.height < 460 && r.width - inset >= 440);
   renderer.getSize(renderSize);
   const ratio = pixelRatio();
-  if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
-    renderer.setDrawingBufferSize(r.width, r.height, ratio);
   const span = composing() ? previewShot(r) : 1;
   frameCamera(r.width, r.height, inset, span);
   pickQueued = true;
   needsRender = true;
+  if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio) {
+    // ResizeObserver runs after animation frames. Resizing clears WebGL, so draw again before this paint.
+    renderer.setDrawingBufferSize(r.width, r.height, ratio);
+    if (!shaderOn()) drawScene();
+  }
   lodSoon(); // a block's pixels change with the canvas
 }
 /** Centres the view in the part of the stage left of the card, so the build doesn't hide behind it. */
@@ -475,7 +478,10 @@ function frame(now) {
     renderIris(now);
     return;
   }
-  if (!needsRender) return;
+  if (needsRender) drawScene();
+}
+
+function drawScene() {
   needsRender = false;
   renderer.render(scene, camera);
   placeFarmTags();
@@ -6673,6 +6679,7 @@ function toggle(which, force) {
   const closes = !show && !app.classList.contains(`no-${which}`);
   if (show && narrow.matches) toggle(which === 'sidebar' ? 'inspector' : 'sidebar', false); // they'd cover each other
   app.classList.toggle(`no-${which}`, !show);
+  if (which === 'sidebar') $('sidebar').inert = !show; // still visible while sliding out
   btn.setAttribute('aria-pressed', String(show));
   if (!narrow.matches) keepLayout(`litweb.${which}`, show ? '1' : '0');
   else {
@@ -6689,6 +6696,7 @@ function restorePanels() {
       hide ||= sessionStorage.getItem(`litweb.${panel}`) === '0';
     } catch {}
     $('app').classList.toggle(`no-${panel}`, hide);
+    if (panel === 'sidebar') $('sidebar').inert = !!take || hide;
     $(`toggle-${panel}`).setAttribute('aria-pressed', String(!hide));
   }
   document.querySelector('.main').inert = false;
