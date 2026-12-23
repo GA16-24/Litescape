@@ -330,6 +330,14 @@ async function check(name, browserType, executablePath) {
     await openFile(p);
     await p.locator('#overlay').waitFor({ state: 'hidden' });
     const { x, y } = await checkCottage(p);
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 12', 'Layer opened above the cottage roof');
+    await p.locator('#layer-slider').press('End');
+    await p.click('[data-mode=all]');
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 13', 'Layer discarded a deliberately empty slice');
+    await p.click('[data-mode=all]');
+    await checkCottage(p);
     await p.click('[data-move-notes]');
     await p.waitForSelector('#pins .pin-text');
     expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');
