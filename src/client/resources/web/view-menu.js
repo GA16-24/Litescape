@@ -118,7 +118,7 @@ export function viewMenu({ icons, current, keyFor, capture, recall, share, toast
         all: t('All'),
         single: `${t('Layer')} ${height}`,
         below: `${t('Up to')} ${height}`,
-        order: view.step === view.stages ? t('Every block is placed') : `${t('Stage')} ${view.step + 1}`,
+        order: view.step === view.stages ? t('End of build preview') : `${t('Stage')} ${view.step + 1}`,
       }[view.layerMode];
       label.lastElementChild.textContent = `${t(view.blueprint ? 'Blueprint' : 'Perspective')} · ${layer}`;
       go.append(label);

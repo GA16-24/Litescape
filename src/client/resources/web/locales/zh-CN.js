@@ -217,6 +217,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': '每次合成向上取整。剩余：{items}',
   'Edit note {n}': '编辑备注 {n}',
   End: '末地',
+  'End of build preview': '建造预览结束',
   'End platform': '末地平台',
   'Entity item': '实体物品',
   'Entity item, not checked': '实体物品，未检查',

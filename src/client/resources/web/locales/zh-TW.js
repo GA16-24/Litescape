@@ -217,6 +217,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': '每次合成無條件進位。剩餘：{items}',
   'Edit note {n}': '編輯備註 {n}',
   End: '終界',
+  'End of build preview': '建造預覽結束',
   'End platform': '終界平台',
   'Entity item': '實體物品',
   'Entity item, not checked': '實體物品，未檢查',

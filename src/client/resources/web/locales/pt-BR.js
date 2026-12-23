@@ -225,6 +225,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'Cada fabricação é arredondada para cima. Sobra: {items}',
   'Edit note {n}': 'Editar nota {n}',
   End: 'End',
+  'End of build preview': 'Fim da prévia da construção',
   'End platform': 'Plataforma do End',
   'Entity item': 'Item de entidade',
   'Entity item, not checked': 'Item de entidade, não verificado',

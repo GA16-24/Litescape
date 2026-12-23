@@ -41,6 +41,15 @@ export function clearProgress(state) {
   state.walk = null;
 }
 
+// A counts-only poll can be newer than the blocks shown in the problem walk. Both must agree.
+export function placementComplete({ connected, statusSig, statusErr, swapOld, preview, counts, data }) {
+  if (!connected || !statusSig || statusErr || swapOld || preview || !counts) return false;
+  if (!data.allPlaced || !data.nonAir || data.notLoaded) return false;
+  return (
+    counts[1] + (counts[7] || 0) === data.nonAir && counts.every((n, i) => i === 0 || i === 1 || i === 7 || n === 0)
+  );
+}
+
 // The last world stays on screen when the viewer loses contact with Minecraft.
 export function serverStatus({ connected, stateAt }, t, lang, address) {
   if (connected) return address ? `${t('Connected')} · ${address}` : t('Connected');

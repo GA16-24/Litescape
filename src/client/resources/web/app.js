@@ -2,7 +2,15 @@ import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './asse
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
 import { updateNear } from './clipping.js';
-import { apiJson, ConnectionError, clearProgress, progressText, retryView, serverStatus } from './connection.js';
+import {
+  apiJson,
+  ConnectionError,
+  clearProgress,
+  placementComplete,
+  progressText,
+  retryView,
+  serverStatus,
+} from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
@@ -2099,12 +2107,14 @@ function countMaterials() {
   d.actBad = 0;
   d.notLoaded = 0;
   d.nonAir = 0;
+  d.allPlaced = true;
   eachBlock(d.sec, (i, p, _slot, col, row, layer) => {
     const e = d.palette[p];
     // the Surroundings panel reports chunks it couldn't read
     if (e === null) d.notLoaded += p < (d.terrainFrom ?? Infinity);
     if (!e || e.air || e.t) return;
     d.nonAir++;
+    if (!built(st?.[i])) d.allPlaced = false;
     const m = d.mats[e.mid];
     if (st && (st[i] === 5 || !STATUS[st[i]])) m.unverified = true;
     m.cells++;
@@ -3151,6 +3161,7 @@ function renderTop() {
     }
     const asked = d.type === 'shared' && isLive() && findShared(d.id);
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
+    if (S.layerMode === 'order' && S.step === data.build?.values.length) renderOrderEnd();
     if (S.counts && S.connected && isLive() && !S.statusErr)
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
     if (d.type === 'shared' && !isLive())
@@ -5162,6 +5173,13 @@ const STAGE_KIND = [
   [t('Lava'), t('Lava')],
 ];
 
+function renderOrderEnd() {
+  const card = $('order-card');
+  const complete = isLive() && S.data.scope === S.sig && placementComplete(S);
+  const title = t(complete ? 'Every block is placed' : 'End of build preview');
+  if (card.textContent !== title) card.innerHTML = `<div class="hc-title">${complete ? ICON.check : ''}${title}</div>`;
+}
+
 /** Order mode's card: what the next stage holds, where, and what to watch out for. A box frames its blocks. */
 function renderStep() {
   const card = $('order-card');
@@ -5176,10 +5194,7 @@ function renderStep() {
     card.innerHTML = `<div class="hc-sub">${t('Working out the build order…')}</div>`;
     return;
   }
-  if (done) {
-    card.innerHTML = `<div class="hc-title">${ICON.check}${t('Every block is placed')}</div>`;
-    return;
-  }
+  if (done) return renderOrderEnd();
   const { order, flags, starts, values } = build;
   const [sx, sy, sz] = d.size;
   const lo = [sx, sy, sz],
