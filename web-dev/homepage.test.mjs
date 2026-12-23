@@ -18,11 +18,42 @@ test('each homepage links to the other language without scripts and has matching
 
 test('the Chinese homepage tracks the same releases, supported versions, assets and viewer routes', () => {
   const destinations = (html) => html.match(/(?:href|src|srcset)="(?:https:|\/(?:demo|view|assets)\/)[^"]+"/g);
-  assert.deepEqual(destinations(zh), destinations(en));
+  const localized = en
+    .replaceAll('/demo/#', '/demo/?lang=zh-CN#')
+    .replaceAll('/assets/viewer-', '/assets/viewer-zh-cn-');
+  assert.deepEqual(destinations(zh), destinations(localized));
   const versions = (html) =>
     html
       .match(/<p class="sub">.*?<\/p>|<tbody>.*?<\/tbody>/gs)
       .join('')
       .match(/\d+(?:\.\d+)+/g);
   assert.deepEqual(versions(zh), versions(en));
+});
+
+test('the poster and full-screen link open the same Chinese demo without changing viewer preferences', async () => {
+  const links = [...zh.matchAll(/href="(\/demo\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(links.length, 2);
+  assert.equal(links[0], links[1]);
+  const demo = new URL(links[0], 'https://example.org');
+  assert.equal(demo.search, '?lang=zh-CN');
+  for (const theme of ['dark', 'light']) {
+    const asset = `assets/viewer-zh-cn-${theme}.webp`;
+    assert.ok(zh.includes(asset));
+    assert.equal(readFileSync(new URL(`../website/public/${asset}`, import.meta.url)).toString('ascii', 8, 12), 'WEBP');
+  }
+  globalThis.location = demo;
+  globalThis.document = { documentElement: { dataset: {} } };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => 'de' } });
+  try {
+    const { lang, pickLanguage } = await import('../src/client/resources/web/i18n.js');
+    assert.equal(lang, 'zh-CN');
+    for (const path of ['/demo/', '/demo/?lang=constructor', '/view/?lang=zh-CN', '/?lang=zh-CN']) {
+      globalThis.location = new URL(path, demo);
+      assert.equal(pickLanguage(), 'de', path);
+    }
+  } finally {
+    delete globalThis.location;
+    delete globalThis.document;
+    delete globalThis.localStorage;
+  }
 });
