@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'Alle nach vorne bringen',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     'Welche Minecraft-Version dieser Ordner nutzt, ist nicht erkennbar. Installiere zuerst Fabric API darin.',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'Die Mod-Dateien lassen sich nicht überprüfen. Prüfe den Ordner „mods“ auf Verknüpfungen oder verwalte diese Instanz im Launcher.',
   'Check for Updates…': 'Nach Updates suchen…',
   'Choose a Minecraft instance folder': 'Wähle einen Minecraft-Instanzordner',
   'Clear weather': 'Klares Wetter',
@@ -71,8 +73,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} ist die neueste Version.',
   'Litescape {version} installed': 'Litescape {version} installiert',
   'Litescape {version} is out': 'Litescape {version} ist da',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Litescape {version} ist da. Du hast {current}. Ein Update der App aktualisiert auch die Mod in deinen Instanzen.',
+  'Litescape {version} is out. You have {current}.': 'Litescape {version} ist da. Du hast {current}.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     one: 'Litescape {version} funktioniert mit {ready} von {n} gefundener Instanz.',
     other: 'Litescape {version} funktioniert mit {ready} von {n} gefundenen Instanzen.',
@@ -167,8 +168,7 @@ export default {
   'Waiting for Minecraft': 'Warte auf Minecraft',
   Window: 'Fenster',
   'Working… Downloads can take a minute.': 'Läuft… Downloads können eine Minute dauern.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    'Du hast {current}. Ein Update der App aktualisiert auch die Mod in deinen Minecraft-Instanzen.',
+  'You have {current}.': 'Du hast {current}.',
   "You're up to date": 'Du bist auf dem neuesten Stand',
   Zoom: 'Zoomen',
   'Zoom In': 'Vergrößern',

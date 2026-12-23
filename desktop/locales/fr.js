@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'Tout ramener au premier plan',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     "Impossible de savoir quelle version de Minecraft ce dossier utilise. Installez d'abord Fabric API dedans.",
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'Impossible de vérifier les fichiers des mods. Vérifiez les liens dans le dossier mods ou gérez cette instance dans le lanceur.',
   'Check for Updates…': 'Rechercher des mises à jour…',
   'Choose a Minecraft instance folder': "Choisissez un dossier d'instance Minecraft",
   'Clear weather': 'Temps clair',
@@ -72,8 +74,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} est la version la plus récente.',
   'Litescape {version} installed': 'Litescape {version} installé',
   'Litescape {version} is out': 'Litescape {version} est disponible',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    "Litescape {version} est disponible. Vous avez la {current}. Mettre à jour l'app met aussi à jour le mod dans vos instances.",
+  'Litescape {version} is out. You have {current}.': 'Litescape {version} est disponible. Vous avez la {current}.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     one: 'Litescape {version} fonctionne avec {ready} sur {n} instance trouvée.',
     other: 'Litescape {version} fonctionne avec {ready} des {n} instances trouvées.',
@@ -169,8 +170,7 @@ export default {
   'Waiting for Minecraft': 'En attente de Minecraft',
   Window: 'Fenêtre',
   'Working… Downloads can take a minute.': 'En cours… Les téléchargements peuvent prendre une minute.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    "Vous avez la {current}. Mettre à jour l'app met aussi à jour le mod dans vos instances Minecraft.",
+  'You have {current}.': 'Vous avez la {current}.',
   "You're up to date": 'Vous êtes à jour',
   Zoom: 'Agrandir',
   'Zoom In': 'Zoom avant',

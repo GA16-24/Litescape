@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'Traer todo al frente',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     'No se sabe qué versión de Minecraft usa esta carpeta. Instala primero Fabric API en ella.',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'No se pueden verificar los archivos de los mods. Revisa los enlaces de la carpeta mods o gestiona esta instancia desde el lanzador.',
   'Check for Updates…': 'Buscar actualizaciones…',
   'Choose a Minecraft instance folder': 'Elige una carpeta de instancia de Minecraft',
   'Clear weather': 'Clima despejado',
@@ -72,8 +74,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} es la versión más reciente.',
   'Litescape {version} installed': 'Litescape {version} instalado',
   'Litescape {version} is out': 'Ya está disponible Litescape {version}',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Ya está disponible Litescape {version}. Tienes la {current}. Actualizar la app también actualiza el mod en tus instancias.',
+  'Litescape {version} is out. You have {current}.': 'Ya está disponible Litescape {version}. Tienes la {current}.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     one: 'Litescape {version} funciona con {ready} de {n} instancia encontrada.',
     other: 'Litescape {version} funciona con {ready} de las {n} instancias encontradas.',
@@ -169,8 +170,7 @@ export default {
   'Waiting for Minecraft': 'Esperando a Minecraft',
   Window: 'Ventana',
   'Working… Downloads can take a minute.': 'Trabajando… Las descargas pueden tardar un minuto.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    'Tienes la {current}. Actualizar la app también actualiza el mod en tus instancias de Minecraft.',
+  'You have {current}.': 'Tienes la {current}.',
   "You're up to date": 'Estás al día',
   Zoom: 'Zoom',
   'Zoom In': 'Acercar',

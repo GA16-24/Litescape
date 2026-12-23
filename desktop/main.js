@@ -22,13 +22,12 @@ import {
   bundledMods,
   createInstance,
   defaultRoots,
-  install,
-  installDeps,
+  installerInstances,
+  installInstance,
   mcBase,
   mcBases,
   modFor,
   scan,
-  shouldUpdate,
   uninstall,
 } from './instances.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
@@ -239,17 +238,7 @@ function setupInstaller() {
   const version = mods[0]?.version.split('+')[0];
   let known = new Map();
   const list = () => {
-    const instances = scan(defaultRoots(), folders(), mods);
-    // Keeps installed copies current and on the right Minecraft line, so updating the app updates the mod.
-    for (const i of instances) {
-      if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
-      try {
-        install(i.dir, i.mod);
-        i.installed = i.mod.version;
-      } catch (e) {
-        console.warn(`Couldn't update the mod in ${i.dir}:`, e.message); // usually the game has the jar open
-      }
-    }
+    const instances = installerInstances(defaultRoots(), folders(), mods);
     // Profiles can share a folder. Reversed so the first row wins, and scan sorts the installable ones first.
     known = new Map(instances.toReversed().map((i) => [i.dir, i]));
     return { mod: version && { version }, instances };
@@ -259,23 +248,15 @@ function setupInstaller() {
     if (!known.has(dir)) throw new Error('Unknown instance folder');
     return known.get(dir);
   };
-  // Dependencies first: Litescape alone stops the game from starting if Fabric API is missing.
-  const installAll = async (dir, mc) => {
-    const mod = modFor(mods, mc);
-    if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
-    await installDeps(dir, mc);
-    install(dir, mod);
-  };
   handle('instances', list);
   handle('install', async (dir) => {
-    const i = checked(dir);
-    if (i.blocker) throw new Error(i.blocker);
-    await installAll(i.dir, i.mc);
+    await installInstance(checked(dir));
     return list();
   });
   handle('create-instance', async () => {
     if (!newest) throw new Error(t('This build has no mod jar'));
-    await installAll(await createInstance(defaultRoots().vanilla[0], newest), newest);
+    const dir = await createInstance(defaultRoots().vanilla[0], newest);
+    await installInstance({ dir, mc: newest, mod: modFor(mods, newest) });
     return list();
   });
   handle('uninstall', (dir) => {

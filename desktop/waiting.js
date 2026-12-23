@@ -76,7 +76,9 @@ async function act(action, arg) {
     // Windows locks a loaded jar, so a file error usually means the game is still running.
     error.textContent = /^E[A-Z]+:/.test(message)
       ? t('{error}. If Minecraft is running in that instance, close it and try again.', { error: message })
-      : t('{error}.', { error: message });
+      : /[.。]$/.test(message)
+        ? message
+        : t('{error}.', { error: message });
     error.scrollIntoView({ block: 'nearest' }); // it's below the list
   } finally {
     busy = false;
@@ -94,10 +96,7 @@ async function showUpdate() {
   const u = await window.litescape.update();
   if (!u) return;
   const box = document.getElementById('update');
-  box.querySelector('p').textContent = t(
-    'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.',
-    u,
-  );
+  box.querySelector('p').textContent = t('Litescape {version} is out. You have {current}.', u);
   box.hidden = false;
 }
 

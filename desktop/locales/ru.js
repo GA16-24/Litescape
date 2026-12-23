@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'Все окна — на передний план',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     'Не удаётся понять, какая версия Minecraft в этой папке. Сначала установите в неё Fabric API.',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'Не удаётся проверить файлы модов. Проверьте ссылки в папке mods или управляйте этой сборкой через лаунчер.',
   'Check for Updates…': 'Проверить обновления…',
   'Choose a Minecraft instance folder': 'Выберите папку сборки Minecraft',
   'Clear weather': 'Ясная погода',
@@ -71,8 +73,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} — последняя версия.',
   'Litescape {version} installed': 'Litescape {version} установлен',
   'Litescape {version} is out': 'Вышел Litescape {version}',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Вышел Litescape {version}. У вас версия {current}. Обновление приложения обновит и мод в ваших сборках.',
+  'Litescape {version} is out. You have {current}.': 'Вышел Litescape {version}. У вас версия {current}.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     few: 'Litescape {version} работает с {ready} из {n} найденных сборок.',
     many: 'Litescape {version} работает с {ready} из {n} найденных сборок.',
@@ -172,8 +173,7 @@ export default {
   'Waiting for Minecraft': 'Ожидание Minecraft',
   Window: 'Окно',
   'Working… Downloads can take a minute.': 'Идёт работа… Загрузка может занять минуту.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    'У вас версия {current}. Обновление приложения обновит и мод в ваших сборках Minecraft.',
+  'You have {current}.': 'У вас версия {current}.',
   "You're up to date": 'У вас последняя версия',
   Zoom: 'Масштаб',
   'Zoom In': 'Увеличить',

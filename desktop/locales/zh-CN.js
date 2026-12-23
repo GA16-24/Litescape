@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': '前置全部窗口',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     '无法判断此文件夹运行的 Minecraft 版本。请先在其中安装 Fabric API。',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    '无法验证模组文件。请检查 mods 文件夹中的链接，或在启动器中管理此实例。',
   'Check for Updates…': '检查更新…',
   'Choose a Minecraft instance folder': '选择 Minecraft 实例文件夹',
   'Clear weather': '晴天',
@@ -70,8 +72,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} 是最新版本。',
   'Litescape {version} installed': '已安装 Litescape {version}',
   'Litescape {version} is out': 'Litescape {version} 已发布',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Litescape {version} 已发布。你当前的版本是 {current}。更新应用也会更新各个实例中的模组。',
+  'Litescape {version} is out. You have {current}.': 'Litescape {version} 已发布。你当前的版本是 {current}。',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     other: '在找到的 {n} 个实例中，有 {ready} 个可以使用 Litescape {version}。',
   },
@@ -160,8 +161,7 @@ export default {
   'Waiting for Minecraft': '正在等待 Minecraft',
   Window: '窗口',
   'Working… Downloads can take a minute.': '处理中… 下载可能需要一分钟。',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    '你当前的版本是 {current}。更新应用也会更新各个 Minecraft 实例中的模组。',
+  'You have {current}.': '你当前的版本是 {current}。',
   "You're up to date": '已是最新版本',
   Zoom: '缩放',
   'Zoom In': '放大',
