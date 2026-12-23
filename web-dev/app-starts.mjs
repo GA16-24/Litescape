@@ -122,6 +122,52 @@ try {
   await reopened.locator('#set-lang').selectOption('de', { force: true });
   await reopened.locator('html[lang="de"] #jump-mats').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
+  await farm.locator('#farm-pick-afk').click();
+
+  // Simulate a ready server and capture requests without accepting the EULA or starting Minecraft.
+  await farm.evaluate(() => {
+    const request = window.fetch;
+    window.runs = [];
+    window.fetch = (url, options) => {
+      if (!String(url).startsWith('api/farm')) return request(url, options);
+      if (options?.method === 'POST') window.runs.push(url);
+      return Promise.resolve(Response.json({ eula: true }));
+    };
+  });
+  const replaceLevers = async () => {
+    await farm.locator('#farm-pick-flip').waitFor();
+    await farm.locator('[data-swap="minecraft:lever"]').evaluate((button) => button.click());
+    await farm.locator('#palette-input').fill('Dirt');
+    await farm.locator('#palette-list').getByText('minecraft:dirt', { exact: true }).click();
+    await farm.locator('#farm [data-swap-save]').waitFor();
+    assert.equal(await farm.locator('#farm-pick-flip').count(), 0);
+    assert.ok(await farm.locator('#farm-run').isDisabled());
+  };
+  await farm.locator('#farm-run:enabled').waitFor();
+  await replaceLevers();
+  await farm.locator('#farm-run').evaluate((button) => {
+    button.disabled = false;
+    button.click();
+  });
+  assert.deepEqual(await farm.evaluate(() => window.runs), []);
+  await farm.locator('#farm [data-swap-reset]').click();
+  await farm.locator('#farm-run:enabled').waitFor();
+  await replaceLevers();
+  await app.evaluate(
+    ({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+    },
+    join(home, 'edited.litematic'),
+  );
+  await farm.locator('#farm [data-swap-save]').click();
+  await farm.locator('#farm-run:enabled').click();
+  assert.equal(await farm.locator('#farm-pick-flip').count(), 0);
+  const [run] = await farm.evaluate(() => window.runs);
+  const query = new URL(run, farm.url()).searchParams;
+  const state = await farm.evaluate(() => fetch('/api/state').then((r) => r.json()));
+  const copy = state.files.find((file) => file.name === 'edited');
+  assert.equal(query.get('id'), copy.id);
+  assert.equal(query.get('modified'), String(copy.modified));
   assert.equal(existsSync(join(home, 'server')), false);
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);

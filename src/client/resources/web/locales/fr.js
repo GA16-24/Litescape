@@ -240,6 +240,8 @@ export default {
   'Extra {n} {item} in slot {slot}': '{n} {item} en trop dans l’emplacement {slot}',
   Faded: 'Estompés',
   'Farm test': 'Test de ferme',
+  'Farm tests use the saved file. Your block replacements are only in this preview.':
+    'Les tests de ferme utilisent le fichier enregistré. Les blocs ne sont remplacés que dans cet aperçu.',
   'Files open on this device and are never uploaded.':
     "Les fichiers s'ouvrent sur cet appareil et ne sont jamais envoyés.",
   'Filter {n} files': { one: 'Filtrer {n} fichier', other: 'Filtrer {n} fichiers' },
@@ -614,6 +616,7 @@ export default {
   'Replace…': 'Remplacer…',
   'Replacing blocks…': 'Remplacement des blocs…',
   'Reset all': 'Tout réinitialiser',
+  'Reset replacements': 'Annuler les remplacements',
   'Reset to {value}': 'Réinitialiser à {value}',
   'Reset {name}': 'Réinitialiser {name}',
   'Reset {n}': 'Réinitialiser ({n})',
@@ -630,6 +633,7 @@ export default {
     'Teste cette ferme sur un serveur de test en arrière-plan et compte ce que ses coffres et entonnoirs récoltent. Les créatures et wagonnets du schéma sont laissés de côté.',
   'Same properties': 'Mêmes propriétés',
   'Save PNG': 'Enregistrer le PNG',
+  'Save a copy…': 'Enregistrer une copie…',
   'Save as a new file…': 'Enregistrer comme nouveau fichier…',
   'Save as a new schematic': 'Enregistrer comme nouvelle schematic',
   'Save file': 'Enregistrer le fichier',

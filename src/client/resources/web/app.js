@@ -1005,15 +1005,18 @@ async function show(desc, data, token, changedView, local = false) {
     const original = data.palette;
     const changed = await withSwaps(data, swaps);
     if (S.loadingKey !== token) return;
-    if (desc.type === 'shared') {
-      data.swapList = swaps;
-      data.lost = losesData(data, original);
-    }
+    if (desc.type === 'shared' || FARM_TEST) data.swapList = swaps;
+    if (desc.type === 'shared') data.lost = losesData(data, original);
     const count = counts(data.sec, original.length);
     changed.forEach((idx, k) => {
       swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
     });
-    data.swapped = data.palette.reduce((a, e, i) => a + (e !== original[i] ? count[i] : 0), 0);
+    data.swapped = data.palette.reduce((a, e, i) => {
+      if (e === original[i]) return a;
+      // A chain of replacements can return to the saved block and all its properties.
+      if (FARM_TEST && e.n === original[i].n && e.p === original[i].p) return a;
+      return a + count[i];
+    }, 0);
   }
   setLoadingText(t('Loading textures…'));
   await OWN.ready;
@@ -1742,6 +1745,8 @@ function suggestionsHtml(s) {
       .join('')}</section>`;
 }
 
+const canSaveReplacements = (name) => name && !/\.(schem|nbt)$/i.test(name);
+
 /** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
 function swapsHtml() {
   if (!S.data) return '';
@@ -1797,7 +1802,7 @@ function swapsHtml() {
     ? button(t('Save as a new schematic'))
     : !name
       ? ''
-      : /\.(schem|nbt)$/i.test(name)
+      : !canSaveReplacements(name)
         ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
         : button(t('Save as a new file…'));
   return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${preview ? t('Suggested by {name}', { name: esc(preview.name) }) : t('Replaced in this view')}</h3>${preview ? `<button type="button" class="link" data-cancel-swap="${esc(preview.id)}">${t('Cancel')}</button>` : `<button type="button" class="link" data-swap-reset>${t('Reset all')}</button>`}</div>
@@ -3873,6 +3878,18 @@ function farmTime(ticks) {
 }
 const ms = (n) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
 
+function canRunFarm() {
+  const d = S.desc;
+  return (
+    d?.type === 'file' &&
+    S.farmFor === keyOf(d) &&
+    !S.pendingSwaps &&
+    currentSwapView(S, viewScope(d), S.swaps.get(keyOf(d))) &&
+    !S.data.swapped &&
+    (S.farm.eula || S.farmAgree)
+  );
+}
+
 /**
  * The farm test, in the Litescape app: the AFK spot and the levers and buttons, chosen in the view, then a run on the
  * app's test server, and what the build's containers gained and what the farm costs a server per tick.
@@ -3994,10 +4011,18 @@ function farmHtml(d, data) {
       .join('')}</select></div>`;
   if (!f.eula && !S.farm.eula)
     h += `<label class="sh-field"><span>${t('I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>')}</span><input type="checkbox" id="farm-agree" ${S.farmAgree ? 'checked' : ''}></label>`;
+  if (!live && data.swapped) {
+    const save = canSaveReplacements(S.api.files.find((file) => file.id === d.id)?.name);
+    h += `<p class="updated" id="farm-unsaved">${t('Farm tests use the saved file. Your block replacements are only in this preview.')}</p>
+      <div class="btn-row" style="flex-wrap:wrap">
+        ${save ? `<button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${t('Save a copy…')}</button>` : ''}
+        <button type="button" class="btn sm" data-swap-reset>${t('Reset replacements')}</button>
+      </div>`;
+  }
   h += `<div class="btn-row" style="margin:4px 0 8px">${
     live
       ? `<button class="btn" id="farm-stop">${ICON.stop}${t('Stop test')}</button>`
-      : `<button class="btn primary" id="farm-run" ${!S.farm.eula && !S.farmAgree ? 'disabled' : ''}>${ICON.retry}${t('Run test')}</button>`
+      : `<button class="btn primary" id="farm-run" ${canRunFarm() ? '' : 'disabled'} ${data.swapped ? 'aria-describedby="farm-unsaved"' : ''}>${ICON.retry}${t('Run test')}</button>`
   }</div>`;
 
   const note = (text, danger) =>
@@ -4811,9 +4836,11 @@ async function pollFarm() {
 }
 
 async function farmRun() {
+  if (!canRunFarm()) return;
   const d = S.desc;
   const q = new URLSearchParams({
     id: d.id,
+    modified: S.data.modified,
     ticks: S.farmTicks,
     dim: S.farmDim,
     biome: S.farmBiome,

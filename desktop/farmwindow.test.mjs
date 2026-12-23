@@ -43,7 +43,7 @@ async function fixture(context) {
       },
     },
   });
-  setupFarm({ mod: { mc: '26.3' }, server: new EventEmitter(), instanceDirs: () => [root] });
+  setupFarm({ mod: { mc: '26.3' }, server: new EventEmitter(), serverDir: () => root, instanceDirs: () => [root] });
   const api = (route, options) => handle(new Request(`litescape-app://viewer/api/${route}`, options));
   const { files } = await (await api('state')).json();
   const [{ id, modified }] = files;
@@ -61,8 +61,18 @@ async function fixture(context) {
     assert.deepEqual(fs.readFileSync(source), cottage);
     return { status: response.status, result: await response.json(), prompts };
   };
-  return { source, dest, bare: path.join(dir, 'copy'), dir, save };
+  return { source, dest, bare: path.join(dir, 'copy'), dir, save, api, id, modified };
 }
+
+test('Farm Test checks the displayed version against disk even while the file list is cached', async (context) => {
+  const { source, api, id, modified } = await fixture(context);
+  const run = () => api(`farm?id=${id}&modified=${modified}&ticks=12000`, { method: 'POST' });
+  assert.deepEqual(await (await run()).json(), { error: 'Agree to the Minecraft EULA first' });
+  fs.utimesSync(source, 1, 1);
+  const stale = await run();
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), { error: 'This file changed since you opened it' });
+});
 
 test('Save as refuses the original and its other names', async (context) => {
   const { source, dest, bare, save } = await fixture(context);

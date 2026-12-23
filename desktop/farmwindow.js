@@ -218,11 +218,14 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const s = await readOnce(file.path).s;
+    const read = readOnce(file.path);
+    const s = await read.s;
+    if (String(read.modified) !== q.get('modified') || fs.statSync(file.path).mtimeMs !== read.modified)
+      return json({ error: 'This file changed since you opened it' }, 409);
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
-    run = { id: file.id, name: s.name || file.name, modified: file.modified, state: 'server' };
+    run = { id: file.id, name: s.name || file.name, modified: read.modified, state: 'server' };
     awake();
     const mine = run;
     (async () => {

@@ -241,6 +241,8 @@ export default {
   'Extra {n} {item} in slot {slot}': 'Sobram {n} {item} no espaço {slot}',
   Faded: 'Esmaecidos',
   'Farm test': 'Teste de farm',
+  'Farm tests use the saved file. Your block replacements are only in this preview.':
+    'Os testes de farm usam o arquivo salvo. As substituições de blocos só aparecem nesta prévia.',
   'Files open on this device and are never uploaded.':
     'Os arquivos são abertos neste dispositivo e nunca são enviados.',
   'Filter {n} files': { one: 'Filtrar {n} arquivo', other: 'Filtrar {n} arquivos' },
@@ -611,6 +613,7 @@ export default {
   'Replace…': 'Substituir…',
   'Replacing blocks…': 'Substituindo blocos…',
   'Reset all': 'Redefinir tudo',
+  'Reset replacements': 'Desfazer substituições',
   'Reset to {value}': 'Redefinir para {value}',
   'Reset {name}': 'Redefinir {name}',
   'Reset {n}': 'Redefinir ({n})',
@@ -627,6 +630,7 @@ export default {
     'Roda esta farm em um servidor de teste em segundo plano e conta o que os baús e funis dela coletam. Mobs e carrinhos do esquema ficam de fora.',
   'Same properties': 'Mesmas propriedades',
   'Save PNG': 'Salvar PNG',
+  'Save a copy…': 'Salvar uma cópia…',
   'Save as a new file…': 'Salvar como novo arquivo…',
   'Save as a new schematic': 'Salvar como nova schematic',
   'Save file': 'Salvar arquivo',
