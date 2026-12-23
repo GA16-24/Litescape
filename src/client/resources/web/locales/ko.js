@@ -286,7 +286,6 @@ export default {
   'In the Nether': '네더에서',
   'In the Overworld': '오버월드에서',
   'In the file': '파일에 들어가는 것',
-  'Include surroundings': '주변 포함',
   'Install Litescape on the server to see what other players are building.':
     '다른 플레이어가 무엇을 짓는지 보려면 서버에 Litescape를 설치하세요.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -344,6 +343,8 @@ export default {
   'Loading textures…': '텍스처 불러오는 중…',
   'Loading…': '불러오는 중…',
   'Local notes and ticks may be lost on reload.': '새로고침하면 로컬 메모와 체크 표시가 사라질 수 있습니다.',
+  'Local preview is available in singleplayer only.': '로컬 미리보기는 싱글플레이에서만 사용할 수 있습니다.',
+  'Local preview only. Nothing is shared.': '로컬 미리보기만 표시하며 공유하지 않습니다.',
   'Lock slot {slot}': '{slot}번 칸 잠그기',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>로 만듦',
@@ -372,6 +373,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     '대부분의 채팅 앱과 메일 서버는 이렇게 큰 파일을 받지 않습니다.',
   Mouse: '마우스',
+  'Move closer and select the radius again.': '가까이 이동한 후 반경을 다시 선택하세요.',
   'Move older notes and ticks to this build': '이전 메모와 체크 표시를 이 건축물로 이동',
   'Namespaces alone can’t tell you which mods or versions you need.':
     '네임스페이스만으로는 필요한 모드나 버전을 알 수 없습니다.',
@@ -546,6 +548,8 @@ export default {
     '파일 선택을 누르세요. 파일 이름 칸에 아래를 붙여넣고 Enter를 누르세요:',
   'Press Esc to show everything': 'Esc를 누르면 전부 표시돼요',
   Preview: '미리 보기',
+  'Preview surroundings': '주변 미리보기',
+  'Preview unavailable': '미리보기 불가',
   'Previous change': '이전 변경',
   'Previous problem': '이전 문제',
   'Problem {n} of {total}': '문제 {n} / {total}',
@@ -745,6 +749,7 @@ export default {
   Surroundings: '주변',
   'Surroundings captured': '주변을 담았어요',
   'Surroundings removed': '주변을 제거했어요',
+  'Surroundings to share': '공유할 주변 범위',
   'Surroundings, captured {when}': '주변(담은 시점: {when})',
   'Survival build order, one stage at a time': '서바이벌 건축 순서: 한 단계씩',
   'Switch theme: dark': '테마 전환: 어둡게',

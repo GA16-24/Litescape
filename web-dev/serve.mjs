@@ -35,7 +35,7 @@ const types = {
 const json = async (f) => JSON.parse(await readFile(join(fx, f), 'utf8'));
 
 // app: the desktop app, with the schematic files in the folder given as a third argument; it saves swapped ones beside them
-let mode = 'full'; // full | offline | noworld | menu | empty | older | phone | app (toggle with /dev?mode=...)
+let mode = 'full'; // full | offline | noworld | menu | empty | preview | older | phone | app (toggle with /dev?mode=...)
 let olderVersion; // /dev?mode=older&version=0.3.3: the version that older server says it runs; older servers don't say
 const started = Date.now();
 const openLook = process.env.OPEN_LOOK;
@@ -450,6 +450,7 @@ createServer(async (req, res) => {
         if (mode === 'noworld') return send(200, { inWorld: false, version: state.version, servers: [] });
         if (mode === 'menu')
           return send(200, { inWorld: false, version: state.version, servers: withContributors(state).servers });
+        if (mode === 'preview') return send(200, await json('state-2.json'));
         if (mode === 'empty') return send(200, { ...state, selection: undefined, placements: [], shared: [] });
         if (mode === 'older') {
           // A dedicated server on an older Litescape, with the same fixture state; only the footer notice changes.
@@ -482,6 +483,8 @@ createServer(async (req, res) => {
           return send(404, { error: 'not-saved' });
         if (url.searchParams.get('id') === NETHER_HUB) return send(200, await json('view-nether.json'));
         if (url.searchParams.get('id') === SORTER && sorter) return send(200, sorter);
+        if (url.searchParams.get('type') === 'placement' && url.searchParams.get('margin') === '16')
+          return send(200, await json('view-preview.json').catch(() => json('view-placement.json')));
         const view = await json(`view-${url.searchParams.get('type')}.json`);
         if (earlier && url.searchParams.get('id') === state.shared[0]?.id) view.changed = true;
         return send(200, view);

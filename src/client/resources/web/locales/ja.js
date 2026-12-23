@@ -290,7 +290,6 @@ export default {
   'In the Nether': 'ネザーでは',
   'In the Overworld': 'オーバーワールドでは',
   'In the file': 'ファイルの中身',
-  'Include surroundings': '周辺を含める',
   'Install Litescape on the server to see what other players are building.':
     'サーバーに Litescape を導入すると、他のプレイヤーが建築しているものを見られます。',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -348,6 +347,8 @@ export default {
   'Loading textures…': 'テクスチャを読み込み中…',
   'Loading…': '読み込み中…',
   'Local notes and ticks may be lost on reload.': '再読み込みすると、ローカルのメモとチェックが消えることがあります。',
+  'Local preview is available in singleplayer only.': 'ローカルプレビューはシングルプレイ専用です。',
+  'Local preview only. Nothing is shared.': 'ローカルでのプレビューのみで、共有されません。',
   'Lock slot {slot}': 'スロット {slot} をロック',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
@@ -376,6 +377,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'ほとんどのチャットアプリやメールサーバーは、これほど大きなファイルを受け付けません。',
   Mouse: 'マウス',
+  'Move closer and select the radius again.': '近づいてから半径を選び直してください。',
   'Move older notes and ticks to this build': '以前のメモとチェックをこの建築に移す',
   'Namespaces alone can’t tell you which mods or versions you need.':
     '名前空間だけでは、必要な MOD やバージョンは特定できません。',
@@ -551,6 +553,8 @@ export default {
     '「ファイルを選ぶ」を押し、これを「ファイル名」欄に貼り付けてEnterを押します:',
   'Press Esc to show everything': 'Esc ですべて表示',
   Preview: 'プレビュー',
+  'Preview surroundings': '周辺のプレビュー',
+  'Preview unavailable': 'プレビューできません',
   'Previous change': '前の変更',
   'Previous problem': '前の問題',
   'Problem {n} of {total}': '問題 {n} / {total}',
@@ -752,6 +756,7 @@ export default {
   Surroundings: '周辺',
   'Surroundings captured': '周辺を取り込みました',
   'Surroundings removed': '周辺を削除しました',
+  'Surroundings to share': '共有する周辺の範囲',
   'Surroundings, captured {when}': '周辺（{when}に取り込み）',
   'Survival build order, one stage at a time': 'サバイバルの建築順：1段階ずつ',
   'Switch theme: dark': 'テーマを切り替え：ダーク',

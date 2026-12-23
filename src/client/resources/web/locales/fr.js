@@ -290,7 +290,6 @@ export default {
   'In the Nether': 'Dans le Nether',
   'In the Overworld': 'À la Surface',
   'In the file': 'Dans le fichier',
-  'Include surroundings': 'Inclure les alentours',
   'Install Litescape on the server to see what other players are building.':
     'Installez Litescape sur le serveur pour voir ce que construisent les autres joueurs.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -353,6 +352,8 @@ export default {
   'Loading…': 'Chargement…',
   'Local notes and ticks may be lost on reload.':
     'Les notes et cases cochées locales risquent d’être perdues au rechargement.',
+  'Local preview is available in singleplayer only.': 'L’aperçu local est disponible uniquement en solo.',
+  'Local preview only. Nothing is shared.': 'Aperçu local. Rien n’est partagé.',
   'Lock slot {slot}': 'Verrouiller l’emplacement {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
@@ -381,6 +382,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'La plupart des messageries et des serveurs mail refusent un fichier aussi gros.',
   Mouse: 'Souris',
+  'Move closer and select the radius again.': 'Approchez-vous et sélectionnez à nouveau le rayon.',
   'Move older notes and ticks to this build': 'Déplacer les anciennes notes et coches vers cette construction',
   'Namespaces alone can’t tell you which mods or versions you need.':
     'Les espaces de noms seuls ne précisent pas les mods ni les versions nécessaires.',
@@ -558,6 +560,8 @@ export default {
     'Cliquez sur Choisir un fichier. Collez ceci dans le champ Nom du fichier et appuyez sur Entrée :',
   'Press Esc to show everything': 'Appuyez sur Échap pour tout afficher',
   Preview: 'Aperçu',
+  'Preview surroundings': 'Aperçu des alentours',
+  'Preview unavailable': 'Aperçu indisponible',
   'Previous change': 'Modification précédente',
   'Previous problem': 'Problème précédent',
   'Problem {n} of {total}': 'Problème {n} sur {total}',
@@ -761,6 +765,7 @@ export default {
   Surroundings: 'Alentours',
   'Surroundings captured': 'Alentours capturés',
   'Surroundings removed': 'Alentours retirés',
+  'Surroundings to share': 'Alentours à partager',
   'Surroundings, captured {when}': 'Alentours capturés {when}',
   'Survival build order, one stage at a time': 'Ordre de construction en survie, une étape à la fois',
   'Switch theme: dark': 'Changer de thème : sombre',

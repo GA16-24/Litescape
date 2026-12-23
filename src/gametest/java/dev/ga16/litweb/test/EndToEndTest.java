@@ -333,6 +333,17 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(state.getAsJsonObject("terrain").get("capture").getAsBoolean(), "the host may capture surroundings: " + state.get("terrain"));
 				// The server says its version in the config reply, so the page can tell a player when the server's Litescape is older.
 				check(!state.getAsJsonObject("terrain").get("version").getAsString().isEmpty() && !state.has("olderServer"), "same Litescape on both sides: " + state.get("terrain"));
+				String localView = "/api/view?type=placement&id=" + placement;
+				JsonObject preview = json(save("view-preview.json", call(ctx, "GET", localView + "&margin=16")));
+				check(preview.get("previewRadius").getAsInt() == 16 && preview.get("inner").toString().equals("[16,1,16,20,14,19]"),
+					"local surroundings respect the world floor: " + preview.get("inner"));
+				check(preview.get("loaded").getAsInt() > 0 && preview.get("loaded").getAsInt() <= preview.get("chunks").getAsInt(),
+					"preview reports client chunk coverage");
+				check(preview.get("terrainFrom").getAsInt() == vp.getAsJsonArray("palette").size(), "preview keeps the placement palette first");
+				check(!json(call(ctx, "GET", localView)).has("inner"), "clearing the preview restores the bare placement");
+				check(!call(ctx, "GET", "/api/state").contains("\"sharedId\""), "preview did not share the placement");
+				checkGround(preview);
+				collectTextures(preview);
 				// Share with 8 blocks of surroundings: the view is the schematic set into the terrain around it.
 				String shared = json(call(ctx, "POST", "/api/share?id=" + placement + "&margin=8")).get("id").getAsString();
 				String st3 = "";
@@ -347,6 +358,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(shareSubs.equals("{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}"), "the share took the placement's substitute: " + shareSubs);
 				save("state-3.json", st3);
 				JsonObject sv = json(save("view-shared.json", call(ctx, "GET", "/api/view?type=shared&id=" + shared)));
+				checkGround(sv);
 				collectTextures(sv);
 				check(sv.get("biomes").equals(vp.get("biomes")), "a shared view in this world names the build's biomes: " + sv.get("biomes"));
 				// The copy sits at 31 -63 1 and is 20×14×19; 8 blocks below it is under the world floor (-64).
@@ -1486,6 +1498,16 @@ public class EndToEndTest implements FabricClientGameTest {
 
 	private static boolean spawn(JsonObject view, String block, String flag) {
 		return block(view, block).get(flag).getAsBoolean();
+	}
+
+	private static void checkGround(JsonObject view) {
+		JsonArray inner = view.getAsJsonArray("inner");
+		int width = view.getAsJsonArray("size").get(0).getAsInt();
+		int below = inner.get(2).getAsInt() * width + inner.get(0).getAsInt();
+		byte[] blocks = java.util.Base64.getDecoder().decode(view.get("blocks").getAsString());
+		int id = (blocks[2 * below] & 255) | ((blocks[2 * below + 1] & 255) << 8);
+		check(id >= view.get("terrainFrom").getAsInt() && view.getAsJsonArray("palette").get(id).getAsJsonObject()
+			.get("n").getAsString().equals("minecraft:bedrock"), "terrain includes the world floor below the cottage");
 	}
 
 	static JsonObject block(JsonObject view, String name) {

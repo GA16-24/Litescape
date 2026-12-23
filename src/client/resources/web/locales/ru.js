@@ -300,7 +300,6 @@ export default {
   'In the Nether': 'В Незере',
   'In the Overworld': 'В Верхнем мире',
   'In the file': 'В файле',
-  'Include surroundings': 'Захватить окрестности',
   'Install Litescape on the server to see what other players are building.':
     'Установите Litescape на сервер, чтобы видеть, что строят другие игроки.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -363,6 +362,8 @@ export default {
   'Loading…': 'Загрузка…',
   'Local notes and ticks may be lost on reload.':
     'При перезагрузке страницы локальные заметки и отметки могут пропасть.',
+  'Local preview is available in singleplayer only.': 'Локальный просмотр доступен только в одиночной игре.',
+  'Local preview only. Nothing is shared.': 'Локальный просмотр без публикации.',
   'Lock slot {slot}': 'Заблокировать слот {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Сделано в <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
@@ -391,6 +392,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'Большинство мессенджеров и почтовых серверов не примут такой большой файл.',
   Mouse: 'Мышь',
+  'Move closer and select the radius again.': 'Подойдите ближе и снова выберите радиус.',
   'Move older notes and ticks to this build': 'Перенести прежние заметки и отметки в эту постройку',
   'Namespaces alone can’t tell you which mods or versions you need.':
     'По одним лишь пространствам имён нельзя определить, какие моды и версии нужны.',
@@ -567,6 +569,8 @@ export default {
     'Нажмите «Выбрать файл». Вставьте это в поле «Имя файла» и нажмите Enter:',
   'Press Esc to show everything': 'Нажмите Esc, чтобы показать всё',
   Preview: 'Просмотр',
+  'Preview surroundings': 'Просмотр окрестностей',
+  'Preview unavailable': 'Просмотр недоступен',
   'Previous change': 'Предыдущее изменение',
   'Previous problem': 'Предыдущая ошибка',
   'Problem {n} of {total}': 'Ошибка {n} из {total}',
@@ -772,6 +776,7 @@ export default {
   Surroundings: 'Окрестности',
   'Surroundings captured': 'Окрестности захвачены',
   'Surroundings removed': 'Окрестности убраны',
+  'Surroundings to share': 'Окрестности для публикации',
   'Surroundings, captured {when}': 'Окрестности, захвачено: {when}',
   'Survival build order, one stage at a time': 'Порядок постройки в выживании, по этапам',
   'Switch theme: dark': 'Сменить тему: тёмная',
