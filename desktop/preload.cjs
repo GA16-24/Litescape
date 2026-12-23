@@ -1,9 +1,4 @@
-const { contextBridge, ipcRenderer, webFrame } = require('electron');
-
-// For MAC_CHROME in main.js. Zooming changes the viewport's size in CSS pixels, so it fires resize.
-const zoom = () => document.documentElement.style.setProperty('--zoom', webFrame.getZoomFactor());
-addEventListener('DOMContentLoaded', zoom);
-addEventListener('resize', zoom);
+const { contextBridge, ipcRenderer } = require('electron');
 
 // main.js only answers these from the bundled pages (waiting, settings, server), apart from setTheme, setLang,
 // openWindow and focus, which the viewer sends.
