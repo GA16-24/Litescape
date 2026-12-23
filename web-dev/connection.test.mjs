@@ -4,6 +4,7 @@ import {
   apiJson,
   ConnectionError,
   clearProgress,
+  placementComplete,
   progressText,
   retryView,
   serverStatus,
@@ -37,6 +38,31 @@ test('the progress timestamp waits for actual counts, even after the world recon
   assert.equal(progressText(view, t, 21000), 'Retrying… · Updated 9s ago');
   Object.assign(view, { statusAt: 22000, statusErr: null });
   assert.equal(progressText(view, t, 22000), 'Updated just now');
+});
+
+test('the end of Order only confirms live, fully checked placements, including accepted substitutes', () => {
+  const data = { nonAir: 3, allPlaced: true };
+  const view = { connected: true, statusSig: 'AQEH', counts: [0, 2, 0, 0, 0, 0, 0, 1, 0], data };
+  assert.equal(placementComplete(view), true);
+  for (const change of [
+    { connected: false },
+    { counts: null },
+    { counts: [0, 3, 1] },
+    { statusSig: '' },
+    { statusErr: 'Retrying…' },
+    { preview: {} },
+    { swapOld: true },
+    { data: { ...data, notLoaded: 1 } },
+    { data: { ...data, allPlaced: false } },
+    { data: { nonAir: 0, allPlaced: true }, counts: [0, 0] },
+  ])
+    assert.equal(placementComplete({ ...view, ...change }), false);
+  for (const code of [2, 3, 4, 5, 6, 8]) {
+    const counts = [...view.counts];
+    counts[1]--;
+    counts[code]++;
+    assert.equal(placementComplete({ ...view, counts }), false);
+  }
 });
 
 test('a first view request can retry even if every state poll succeeded', async () => {

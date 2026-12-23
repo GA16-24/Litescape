@@ -530,10 +530,10 @@ async function check(name, browserType, executablePath) {
           problems.push('the saved view lost its projection or layer after a reload');
         await p.click('#act-views');
         await p.click('#view-list [aria-label="Remove Top floor"]');
-        if (!(await p.textContent('#view-list')).includes('Every block is placed'))
-          problems.push('the finished view shows a nonexistent stage');
+        if (!(await p.textContent('#view-list')).includes('End of build preview'))
+          problems.push('the saved Order view should describe the preview');
         await p.click('#view-list [aria-label="Finished"]');
-        await p.getByText('Every block is placed', { exact: true }).waitFor();
+        await p.getByText('End of build preview', { exact: true }).waitFor();
         await p.click('#act-views');
         await p.click('#view-list [aria-label="Remove Finished"]');
         if (await p.isVisible('#view-list button')) problems.push('the removed view remains in the list');

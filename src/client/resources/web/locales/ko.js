@@ -222,6 +222,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': '제작할 때마다 올림합니다. 남는 것: {items}',
   'Edit note {n}': '메모 {n} 편집',
   End: '엔드',
+  'End of build preview': '건축 미리보기 끝',
   'End platform': '엔드 플랫폼',
   'Entity item': '엔티티 아이템',
   'Entity item, not checked': '엔티티 아이템, 확인 안 함',

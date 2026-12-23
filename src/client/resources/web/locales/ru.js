@@ -225,6 +225,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'Каждый крафт округляется вверх. Остаток: {items}',
   'Edit note {n}': 'Изменить заметку {n}',
   End: 'Край',
+  'End of build preview': 'Конец предпросмотра постройки',
   'End platform': 'Платформа Края',
   'Entity item': 'Предмет для сущности',
   'Entity item, not checked': 'Предмет для сущности, не проверяется',

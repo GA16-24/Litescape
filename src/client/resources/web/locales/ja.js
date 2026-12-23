@@ -224,6 +224,7 @@ export default {
   'Each craft is rounded up. Left over: {items}': 'クラフトごとに切り上げています。余り: {items}',
   'Edit note {n}': 'メモ {n} を編集',
   End: 'エンド',
+  'End of build preview': '建築プレビューの最後',
   'End platform': 'エンドの足場',
   'Entity item': 'エンティティ用アイテム',
   'Entity item, not checked': 'エンティティ用アイテム（未確認）',
