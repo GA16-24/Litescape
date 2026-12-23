@@ -5,7 +5,8 @@ import { merge, route } from './merge-dependency.mjs';
 
 const sha = 'a'.repeat(40);
 const base = 'b'.repeat(40);
-const body = 'Bumps the Gradle wrapper.';
+const body = `Bumps the Gradle wrapper.
+[![Dependabot compatibility score](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=gradle-wrapper&package-manager=gradle&previous-version=9.9.3&new-version=9.9.4)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)`;
 const digest = createHash('sha256').update(body).digest('hex');
 const args = ['--reviewed', '42', sha, digest, '77'];
 const distribution = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip';
@@ -118,7 +119,13 @@ function fixture() {
   const nodes = [
     check('PR evidence', 'pr-size', 'pull_request_target', `PR 42 head ${sha}`),
     check('Web lint, format and tests', 'ci', 'pull_request', 'PR 42 merge current'),
-    ...Array.from({ length: 7 }, (_, i) => check(String(i))),
+    check('Secret scan (full history)', 'ci', 'pull_request', 'PR 42 merge current'),
+    check('Build, lint (-Werror) and client game test', 'ci', 'pull_request', 'PR 42 merge current'),
+    check('Workflow lint, lockfile and security audit', 'ci', 'pull_request', 'PR 42 merge current'),
+    check('Dependency review', 'dependencies', 'pull_request', 'Dependencies'),
+    check('Analyze (java-kotlin)', 'codeql', 'pull_request', 'CodeQL'),
+    check('Analyze (javascript-typescript)', 'codeql', 'pull_request', 'CodeQL'),
+    check('Analyze (actions)', 'codeql', 'pull_request', 'CodeQL'),
   ];
   const rollup = { state: 'SUCCESS', contexts: { totalCount: 9, nodes } };
   const p = {
@@ -129,7 +136,14 @@ function fixture() {
     autoMergeRequest: null,
     potentialMergeCommit: { oid: 'current' },
     comments: {
-      nodes: [{ author: { databaseId: 207302983 }, body: `Approved dependency #77 at ${sha}, description ${digest}` }],
+      nodes: [
+        {
+          author: { databaseId: 207302983 },
+          lastEditedAt: null,
+          isMinimized: false,
+          body: `Approved dependency #77 at ${sha}, description ${digest}`,
+        },
+      ],
     },
     reviewThreads: { totalCount: 0, nodes: [] },
     commits: { nodes: [{ commit: { oid: sha, statusCheckRollup: rollup } }] },
@@ -175,6 +189,8 @@ test('no writes on stale, frozen, untrusted or review-first updates', () => {
     (f) => (f.p.reviewDecision = 'CHANGES_REQUESTED'),
     (f) => (f.p.reviewThreads.totalCount = 1),
     (f) => (f.p.comments.nodes[0].author.databaseId = 1),
+    (f) => (f.p.comments.nodes[0].lastEditedAt = '2026-12-22T00:00:00Z'),
+    (f) => (f.p.comments.nodes[0].isMinimized = true),
     (f) => (f.p.comments.nodes[0].body = 'Reviewed old revision'),
     (f) => (f.p.comments.nodes[0].body += '\nVerdict BLOCK'),
     (f) => f.p.comments.nodes.push({ author: { databaseId: 207302983 }, body: 'Withdrawn' }),
@@ -196,6 +212,13 @@ test('no writes on stale, frozen, untrusted or review-first updates', () => {
     (f) => (f.pr.changed_files = 2),
     (f) => (f.rollup.state = 'PENDING'),
     (f) => (f.nodes[0].checkSuite.app.databaseId = 1),
+    (f) => (f.nodes[5].checkSuite.app.databaseId = 1),
+    (f) => (f.nodes[6].checkSuite.workflowRun.file.path = '.github/workflows/ci.yml'),
+    (f) => (f.nodes[7].checkSuite.workflowRun.event = 'push'),
+    (f) => (f.nodes[8].name = f.nodes[7].name),
+    (f) => (f.nodes[2].checkSuite.workflowRun.displayTitle = 'PR 42 merge stale'),
+    (f) => (f.nodes[3].checkSuite.workflowRun.displayTitle = 'PR 42 merge stale'),
+    (f) => (f.nodes[4].checkSuite.workflowRun.displayTitle = 'PR 42 merge stale'),
     (f) => (f.nodes[1].conclusion = 'SKIPPED'),
     (f) => (f.nodes[0].checkSuite.workflowRun.displayTitle = 'old'),
     (f) => (f.p.potentialMergeCommit.oid = 'new'),
@@ -227,4 +250,22 @@ test('reject typos, extra arguments and unsupported dry runs before contacting G
     assert.throws(() => merge(input, () => calls++), /Expected MODE/);
   }
   assert.equal(calls, 0);
+});
+
+test('a compatibility badge cannot hide an advisory or another closing reference', () => {
+  for (const extra of ['Security update', 'GHSA-1234', 'Fixes #88', 'Resolves GA16-24/Litescape#88']) {
+    const f = fixture();
+    f.pr.body += `\n${extra}`;
+    const updated = createHash('sha256').update(f.pr.body).digest('hex');
+    f.p.comments.nodes[0].body = f.p.comments.nodes[0].body.replace(digest, updated);
+    assert.throws(
+      () =>
+        merge(
+          args.map((value) => (value === digest ? updated : value)),
+          f.api,
+        ),
+      /Security review|Check PR template/,
+    );
+    assert.deepEqual(f.writes, []);
+  }
 });

@@ -85,7 +85,7 @@ const query = `query($n:Int!) {
     pullRequest(number:$n) {
       headRefOid baseRefOid mergeStateStatus reviewDecision autoMergeRequest { enabledAt }
       potentialMergeCommit { oid }
-      comments(last:30) { nodes { author { ... on User { databaseId } } body } }
+      comments(last:30) { nodes { author { ... on User { databaseId } } body lastEditedAt isMinimized } }
       reviewThreads(first:100) { totalCount nodes { isResolved } }
       commits(last:1) { nodes { commit { oid statusCheckRollup { state contexts(first:100) {
         totalCount nodes { ... on CheckRun { name conclusion isRequired(pullRequestNumber:$n)
@@ -108,7 +108,10 @@ function ready(repo, pr, approval) {
   assert([null, 'APPROVED'].includes(p.reviewDecision), 'Review pending');
   if (approval) {
     const latest = p.comments.nodes.findLast((c) => c.author?.databaseId === 207302983);
-    assert(latest?.body === approval, 'Missing current owner approval of independent review');
+    assert(
+      latest?.body === approval && latest.lastEditedAt === null && latest.isMinimized === false,
+      'Missing current owner approval of independent review',
+    );
   }
   const threads = p.reviewThreads;
   assert(
@@ -119,25 +122,30 @@ function ready(repo, pr, approval) {
   assert(oid === pr.head.sha && rollup.state === 'SUCCESS', 'Checks incomplete');
   const { nodes, totalCount } = rollup.contexts;
   assert(nodes.length === totalCount, 'Incomplete checks');
-  const required = nodes.filter((c) => c.isRequired);
-  assert(
-    required.length >= 9 && required.every((c) => c.conclusion === 'SUCCESS'),
-    'Required checks missing or skipped',
-  );
-  function run(name, path, event) {
-    const matches = required.filter((c) => c.name === name);
-    assert(matches.length === 1 && matches[0].checkSuite.app.databaseId === 15368, 'Ambiguous check');
-    const workflow = matches[0].checkSuite.workflowRun;
+  assert.equal(nodes.filter((c) => c.isRequired).length, 9, 'Required checks changed');
+  function run(name, path, event = 'pull_request') {
+    const matches = nodes.filter((c) => c.name === name);
+    assert.equal(matches.length, 1, `Missing or ambiguous check: ${name}`);
+    const [check] = matches;
+    assert(
+      check.isRequired && check.conclusion === 'SUCCESS' && check.checkSuite.app.databaseId === 15368,
+      `Check ${name}`,
+    );
+    const workflow = check.checkSuite.workflowRun;
     assert(workflow.file.path === `.github/workflows/${path}.yml` && workflow.event === event, 'Unexpected workflow');
     return workflow.displayTitle;
   }
   const title = run('PR evidence', 'pr-size', 'pull_request_target');
   assert.equal(title.replace(/^Evidence for /, ''), `PR ${pr.number} head ${oid}`, 'Stale evidence');
-  assert.equal(
-    run('Web lint, format and tests', 'ci', 'pull_request'),
-    `PR ${pr.number} merge ${p.potentialMergeCommit.oid}`,
-    'Stale CI',
-  );
+  run('Dependency review', 'dependencies');
+  for (const language of ['java-kotlin', 'javascript-typescript', 'actions']) run(`Analyze (${language})`, 'codeql');
+  for (const name of [
+    'Build, lint (-Werror) and client game test',
+    'Web lint, format and tests',
+    'Secret scan (full history)',
+    'Workflow lint, lockfile and security audit',
+  ])
+    assert.equal(run(name, 'ci'), `PR ${pr.number} merge ${p.potentialMergeCommit.oid}`, 'Stale CI');
 }
 
 export function merge(args, api) {
@@ -174,9 +182,11 @@ export function merge(args, api) {
     sizes.length === 1 && /^size:(XS|S|M)$/.test(sizes[0].name) && pr.additions + pr.deletions < 100,
     'Check size and council',
   );
+  const compatibility =
+    'https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores';
   assert(
     !/security|vulnerab|CVE-|GHSA-/i.test(
-      [pr.title, pr.body, head.commit.message, ...pr.labels.map((l) => l.name)].join(' '),
+      [pr.title, pr.body.replaceAll(compatibility, ''), head.commit.message, ...pr.labels.map((l) => l.name)].join(' '),
     ),
     'Security review',
   );
@@ -187,7 +197,14 @@ export function merge(args, api) {
   assert.equal(createHash('sha256').update(pr.body).digest('hex'), digest, 'Description changed');
   const linked = api(`issues/${issue}`);
   assert(linked.number === Number(issue) && !linked.pull_request && linked.state === 'open', 'Need an open issue');
-  if (mode === '--routine' || /^ {0,3}(?:## Verification|Motion, timing or camera:|Recording:)/im.test(pr.body)) {
+  const closing =
+    /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/)\d+/i;
+  assert(!closing.test(pr.title), 'Closing reference in title');
+  if (
+    mode === '--routine' ||
+    closing.test(pr.body) ||
+    /^ {0,3}(?:## Verification|Motion, timing or camera:|Recording:)/im.test(pr.body)
+  ) {
     const report = evidence(
       pr.body,
       files.map((f) => f.filename),
