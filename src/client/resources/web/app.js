@@ -1973,6 +1973,7 @@ async function pollStatus(now) {
   }
   const key = keyOf(d);
   const preview = S.preview;
+  let delay = 2000;
   try {
     const swaps = activeSwaps().map(({ from, to }) => [from, to]);
     const r = await api(
@@ -2013,13 +2014,16 @@ async function pollStatus(now) {
     }
   } catch (err) {
     if (request !== S.statusRequest || S.data !== data) return;
-    if (err.message !== 'rate-limited') {
-      S.statusErr = err instanceof ConnectionError ? t('Retrying…') : checkError(err);
+    const limited = err.message === 'rate-limited';
+    if (!limited || (how === 'full' && !S.counts)) {
+      // Two windows polling every 2 s can collide on every check. Retry after LitWeb's per-player cooldown.
+      if (limited) delay = 750;
+      S.statusErr = limited || err instanceof ConnectionError ? t('Retrying…') : checkError(err);
       renderTop();
       if (!pressing()) renderInspector();
     }
   }
-  statusTimer = setTimeout(pollStatus, 2000);
+  statusTimer = setTimeout(pollStatus, delay);
 }
 
 /** Why the server didn't check the world, for build progress and portals, which share a setting there. */
