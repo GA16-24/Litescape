@@ -15,7 +15,6 @@ import {
   get,
   install,
   installDeps,
-  installerInstances,
   installInstance,
   mcMatches,
   scan,
@@ -101,7 +100,7 @@ test('Modrinth uses the applied content set in the active library and refreshes 
     INSERT INTO instance_content_sets VALUES ('1','a','1.21.11','fabric'), ('other','a','1.20.1','forge'),
       ('2','b','26.3','fabric'), ('3','c','26.3','fabric'), ('4','d','26.3','fabric')`);
   db.prepare('INSERT INTO settings VALUES (?)').run(custom);
-  const refresh = () => installerInstances({ modrinth: [root] }, [first, alias], bundledMods(bundled));
+  const refresh = () => scan({ modrinth: [root] }, [first, alias], bundledMods(bundled));
   db.exec('BEGIN EXCLUSIVE');
   const saved = refresh().filter((i) => i.launcher === 'Folder');
   assert.deepEqual(
@@ -167,15 +166,14 @@ for (const locked of [false, true]) {
         ...(locked && { pack: { name: 'Pack', gameDir: profile, lastVersionId } }),
       },
     });
-    const refresh = () =>
-      installerInstances({ vanilla: [root], modrinth: [root] }, locked ? [] : [shared], bundledMods(bundled));
+    const refresh = () => scan({ vanilla: [root], modrinth: [root] }, locked ? [] : [shared], bundledMods(bundled));
     if (locked) {
       assert.ok(refresh().every((i) => i.installed === '0.1.0'));
       db.exec('ROLLBACK');
     }
     const rows = refresh();
-    assert.equal(rows.find((i) => i.dir === other).installed, '0.6.0');
-    assert.ok(fs.existsSync(path.join(other, 'mods', 'new.jar')));
+    assert.equal(rows.find((i) => i.dir === other).installed, '0.1.0');
+    assert.ok(!fs.existsSync(path.join(other, 'mods', 'new.jar')));
     assert.deepEqual(fs.readFileSync(previous), before);
     assert.deepEqual(
       rows.filter((i) => i.dir !== other).map((i) => i.installed),
@@ -185,7 +183,7 @@ for (const locked of [false, true]) {
     fs.renameSync(profile, storage);
     fs.symlinkSync(storage, profile, 'junction');
     for (const saved of [[profile], [storage], [profile, storage]]) {
-      const linked = installerInstances({ modrinth: [root] }, saved, bundledMods(bundled));
+      const linked = scan({ modrinth: [root] }, saved, bundledMods(bundled));
       assert.deepEqual(
         linked.map((i) => [i.launcher, i.installed]),
         [['Folder', '0.1.0']],
@@ -195,7 +193,7 @@ for (const locked of [false, true]) {
   });
 }
 
-test('refresh defers updates when a linked profile cannot be resolved, then updates only independent folders', (ctx) => {
+test('refresh leaves linked and independent folders unchanged before and after permission recovery', (ctx) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
   ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const profile = path.join(root, 'profiles', 'Pack');
@@ -215,8 +213,7 @@ test('refresh defers updates when a linked profile cannot be resolved, then upda
   db.exec(`CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT);
     INSERT INTO profiles VALUES ('Pack','Display','26.3','fabric')`);
   db.close();
-  const refresh = () =>
-    installerInstances({ modrinth: [root] }, [storage, other], bundledMods(bundled)).map((i) => i.installed);
+  const refresh = () => scan({ modrinth: [root] }, [storage, other], bundledMods(bundled)).map((i) => i.installed);
   const resolve = fs.realpathSync.native;
   const denied = ctx.mock.method(fs.realpathSync, 'native', (file) => {
     if (file === path.join(profile, 'mods')) throw Object.assign(new Error('Access denied'), { code: 'EACCES' });
@@ -224,7 +221,7 @@ test('refresh defers updates when a linked profile cannot be resolved, then upda
   });
   assert.deepEqual(refresh(), ['0.1.0', '0.1.0']);
   denied.mock.restore();
-  assert.deepEqual(refresh(), ['0.6.0', '0.1.0']);
+  assert.deepEqual(refresh(), ['0.1.0', '0.1.0']);
   assert.deepEqual(fs.readFileSync(old), before);
 });
 
@@ -249,12 +246,12 @@ test('a cold lock protects a saved logical profiles path before alias deduplicat
   );
   db.prepare('INSERT INTO settings VALUES (?)').run(custom);
   db.exec('BEGIN EXCLUSIVE');
-  const refresh = (saved = [folder, profile]) => installerInstances({ modrinth: [root] }, saved, bundledMods(bundled));
+  const refresh = (saved = [folder, profile]) => scan({ modrinth: [root] }, saved, bundledMods(bundled));
   assert.equal(refresh([folder])[0].installed, '0.1.0');
   write(path.join(root, 'launcher_profiles.json'), {
     profiles: { pack: { name: 'Pack', gameDir: folder, lastVersionId: 'fabric-loader-0.20.1-26.3' } },
   });
-  const [viaLauncher] = installerInstances({ vanilla: [root], modrinth: [root] }, [], bundledMods(bundled));
+  const [viaLauncher] = scan({ vanilla: [root], modrinth: [root] }, [], bundledMods(bundled));
   assert.equal(viaLauncher.installed, '0.1.0');
   assert.deepEqual(
     refresh().map((i) => i.installed),
@@ -292,7 +289,7 @@ test('stale and locked Modrinth recovery protects linked mods through explicit i
   ctx.after(() => db.close());
   db.exec(`CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT);
     INSERT INTO profiles VALUES ('Removed','Gone','1.21.11','fabric')`);
-  const refresh = () => installerInstances({ modrinth: [root] }, [dir], bundledMods(bundled))[0];
+  const refresh = () => scan({ modrinth: [root] }, [dir], bundledMods(bundled))[0];
   const ready = refresh();
   assert.equal(ready.blocker, null);
   fs.symlinkSync(external, link);
@@ -761,4 +758,50 @@ test('creates a Minecraft Launcher instance and downloads the dependencies it la
   assert.equal(inStore.lastVersionId, 'fabric-loader-0.20.1-26.3');
   assert.equal(fs.existsSync(path.join(mc, 'launcher_profiles.json')), false);
   fs.rmSync(tmp, { recursive: true });
+});
+
+test('portable and running games need confirmed metadata and stale or linked files block installation', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-portable-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'Pack');
+  const game = path.join(dir, 'options.txt');
+  const mods = path.join(dir, 'mods');
+  const api = path.join(mods, 'api.jar');
+  const bundle = path.join(root, 'bundled');
+  jar(path.join(bundle, 'new.jar'), { id: 'litweb', version: '0.6.0', depends: { minecraft: '26.3' } });
+  jar(api, { id: 'fabric-api', version: '1+26.3' });
+  const refresh = (roots) => scan(roots, [], bundledMods(bundle));
+  assert.deepEqual(refresh({ running: [dir] }), []);
+  write(game, 'version:4325');
+  const [running] = refresh({ running: [dir] });
+  assert.equal(running.launcher, 'Running game');
+  assert.equal(running.mc, '26.3');
+  assert.match(running.blocker, /verify Fabric/);
+  await assert.rejects(installInstance(running), /verify Fabric/);
+  const roots = { library: [root], running: [dir] };
+  const config = path.join(dir, 'instance.json');
+  const pack = { id: '26.3', launcher: { name: 'Pack', loaderVersion: { type: 'Fabric' } } };
+  write(config, pack);
+  const rows = refresh(roots);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].blocker, null);
+  write(config, { ...pack, id: '1.21.11' });
+  const [changed] = refresh(roots);
+  assert.notEqual(changed.key, rows[0].key);
+  assert.match(changed.blocker, /verify Fabric/);
+  write(config, pack);
+  const resolve = fs.realpathSync.native;
+  const denied = ctx.mock.method(fs.realpathSync, 'native', (file) => {
+    if (file === mods) throw Object.assign(new Error('denied'), { code: 'EACCES' });
+    return resolve(file);
+  });
+  assert.equal(refresh(roots)[0].unsafe, true);
+  await assert.rejects(installInstance(rows[0]), /verify the mod files/);
+  denied.mock.restore();
+  const storage = path.join(root, 'storage');
+  fs.renameSync(mods, storage);
+  fs.symlinkSync(storage, mods, 'junction');
+  await assert.rejects(installInstance(rows[0]), /verify the mod files/);
+  assert.throws(() => uninstall(dir), /verify the mod files/);
+  assert.deepEqual(fs.readdirSync(storage), ['api.jar']);
 });

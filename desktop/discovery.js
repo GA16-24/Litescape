@@ -17,22 +17,29 @@ export function readJson(file) {
   }
 }
 
-export function subdirs(dir, limit = 512) {
+export function entries(dir, limit) {
+  const handle = fs.opendirSync(dir);
   const result = [];
-  let handle;
   try {
-    handle = fs.opendirSync(dir);
-    for (let left = limit; left > 0; left--) {
+    while (result.length < limit) {
       const entry = handle.readSync();
       if (!entry) break;
-      if (entry.isDirectory()) result.push(path.join(dir, entry.name));
+      result.push(entry);
     }
-  } catch {
-    // An unavailable library shouldn't hide the next one.
+    return result;
   } finally {
-    handle?.closeSync();
+    handle.closeSync();
   }
-  return result;
+}
+
+export function subdirs(dir, limit = 512) {
+  try {
+    return entries(dir, limit)
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(dir, d.name));
+  } catch {
+    return [];
+  }
 }
 
 export function physicalPath(dir) {
@@ -191,7 +198,7 @@ function manifest(data) {
   const versions = new Set(
     [data.inheritsFrom, patches.find((p) => p?.id === 'game')?.version, data.clientVersion].filter(Boolean),
   );
-  const mc = versions.size > 1 ? null : ([...versions][0] ?? data.id);
+  const mc = versions.size === 1 ? [...versions][0] : null;
   return { mc, loader };
 }
 
@@ -242,8 +249,8 @@ function versionProfile(dir, source) {
   const shared = pcl
     ? indie === 'false' || (!indie && /^VersionArgumentIndie:2\s*$/m.test(pcl))
     : !hmcl && legacy?.gameDirType === 0 && legacy.usesGlobal !== true;
-  if (shared && !gameFiles(dir)) return profile(root, launcher, name, version.mc, version.loader);
   if (pcl && (hmcl || legacy)) return profile(dir, launcher, name, version.mc, version.loader, false);
+  if (shared && !gameFiles(dir)) return profile(root, launcher, name, version.mc, version.loader);
   if (!isolated && !gameFiles(dir)) return null;
   return profile(dir, launcher, name, version.mc, version.loader, isolated);
 }
@@ -264,7 +271,7 @@ export function searchLibrary(root, source, readPack, limit = 384) {
       continue;
     }
     const version = path.basename(path.dirname(dir)) === 'versions' && versionProfile(dir, source);
-    if (version) results.push(version);
+    if (version && (version.dir === dir || depth >= 2)) results.push(version);
     else if (gameFiles(dir)) results.push(portable(dir, source));
     if (version || depth === 4 || queue.length >= limit) continue;
     for (const child of subdirs(dir, limit)) {
@@ -330,11 +337,13 @@ export function distinctProfiles(profiles, fallback) {
   const rows = [];
   function add(i, weak) {
     if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
-    const game = physicalPath(i.dir);
+    const game = fs.existsSync(i.dir)
+      ? physicalPath(i.dir)
+      : path.join(physicalPath(path.dirname(i.dir)), path.basename(i.dir));
     if (weak && games.has(game)) return;
     const leaf = path.basename(i.dir);
     const profile = /^\.?minecraft$/.test(leaf) ? path.join(physicalPath(path.dirname(i.dir)), leaf) : game;
-    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric]);
+    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric, i.loader]);
     if (seen.has(key)) return;
     seen.add(key);
     games.add(game);

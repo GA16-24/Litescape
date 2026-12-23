@@ -36,7 +36,7 @@ function row(i, duplicate) {
       info.append(
         note(t('Missing {mods}. Install downloads them from Modrinth.', { mods: missing, n: i.missing.length }), true),
       );
-    if (i.mod && (i.installed !== i.mod.version || missing)) {
+    if (i.mod && (!i.installed || i.update || (i.installed === i.mod.version && missing))) {
       const label = !i.installed
         ? t('Install')
         : i.installed !== i.mod.version
@@ -45,7 +45,8 @@ function row(i, duplicate) {
       actions.push(el('button', { type: 'button', onclick: () => act('install', i.key) }, label));
     }
   }
-  if (i.installed) actions.push(el('button', { type: 'button', onclick: () => act('uninstall', i.key) }, t('Remove')));
+  if (i.installed && !i.unsafe)
+    actions.push(el('button', { type: 'button', onclick: () => act('uninstall', i.key) }, t('Remove')));
   return el('li', {}, info, ...actions);
 }
 
