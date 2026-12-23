@@ -175,8 +175,22 @@ async function checkShaderShot(browser, expect) {
   await p.route('**/api/shaders', (route) =>
     route.fulfill({ json: { packs: [{ id: pack }], settings: { pack, enabled: true, scale: 0.5 } } }),
   );
+  // Multiply the cyan background by a sampler-only buffer's default white, then swap red and blue.
+  const final = {
+    vs: `#version 300 es
+in vec4 iris_Vertex;
+void main() { gl_Position = vec4(iris_Vertex.xy * 2.0 - 1.0, 0.0, 1.0); }`,
+    fs: `#version 300 es
+precision highp float;
+uniform sampler2D colortex0, colortex1;
+out vec4 color;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  color = texelFetch(colortex0, p, 0).bgra * texelFetch(colortex1, p, 0);
+}`,
+  };
   await p.route('**/api/shaders/load', (route) =>
-    route.fulfill({ json: { programs: {}, options: [], buffers: { clearColor: { colortex0: '0,1,1,1' } } } }),
+    route.fulfill({ json: { programs: { final }, options: [], buffers: { clearColor: { colortex0: '0,1,1,1' } } } }),
   );
   await p.goto(ORIGIN);
   await p.waitForSelector('#gl-iris[width]:not([hidden])');
@@ -195,7 +209,7 @@ async function checkShaderShot(browser, expect) {
     g.drawImage(img, 0, 0);
     return g.getImageData(0, 0, 1, 1).data.join();
   }, png.toString('base64'));
-  expect(corner === '0,255,255,255', `shader screenshot lost its background: ${corner}`);
+  expect(corner === '255,255,0,255', `shader screenshot lost its background: ${corner}`);
   expect((await viewport()) === original, 'save changed the shader viewport');
   await p.close();
 }
