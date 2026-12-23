@@ -3,10 +3,14 @@ import { choose, LANGS, MC_LOCALE, translator } from './translate.js';
 
 export { LANGS, MC_LOCALE };
 
-export function demoLanguage() {
-  if (globalThis.location?.pathname !== '/demo/') return null;
+function linkedLanguage(path) {
+  if (globalThis.location?.pathname !== path) return null;
   const code = new URLSearchParams(location.search).get('lang');
   return Object.hasOwn(LANGS, code) ? code : null;
+}
+
+export function demoLanguage() {
+  return linkedLanguage('/demo/');
 }
 
 export function pickLanguage() {
@@ -17,7 +21,11 @@ export function pickLanguage() {
     saved = localStorage.getItem('litweb.lang');
   } catch {}
   // data-lang is the desktop app's language, which farmwindow.js sets.
-  return choose(saved, [document.documentElement.dataset.lang, ...(navigator.languages || [navigator.language])]);
+  return choose(saved, [
+    document.documentElement.dataset.lang,
+    linkedLanguage('/view/'),
+    ...(navigator.languages || [navigator.language]),
+  ]);
 }
 
 export const lang = pickLanguage();
