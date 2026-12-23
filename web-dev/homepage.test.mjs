@@ -20,6 +20,7 @@ test('the Chinese homepage tracks the same releases, supported versions, assets 
   const destinations = (html) => html.match(/(?:href|src|srcset)="(?:https:|\/(?:demo|view|assets)\/)[^"]+"/g);
   const localized = en
     .replaceAll('/demo/#', '/demo/?lang=zh-CN#')
+    .replaceAll('/view/', '/view/?lang=zh-CN')
     .replaceAll('/assets/viewer-', '/assets/viewer-zh-cn-');
   assert.deepEqual(destinations(zh), destinations(localized));
   const versions = (html) =>
@@ -30,7 +31,7 @@ test('the Chinese homepage tracks the same releases, supported versions, assets 
   assert.deepEqual(versions(zh), versions(en));
 });
 
-test('the poster and full-screen link open the same Chinese demo without changing viewer preferences', async () => {
+test('Chinese demo links force Chinese while file links respect viewer preferences', async (t) => {
   const links = [...zh.matchAll(/href="(\/demo\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(links.length, 2);
   assert.equal(links[0], links[1]);
@@ -46,13 +47,28 @@ test('the poster and full-screen link open the same Chinese demo without changin
   }
   globalThis.location = demo;
   globalThis.document = { documentElement: { dataset: {} } };
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => 'de' } });
+  t.mock.getter(navigator, 'languages', () => ['en-US']);
+  let saved = 'de';
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => saved } });
   try {
     const { lang, pickLanguage } = await import('../src/client/resources/web/i18n.js');
     assert.equal(lang, 'zh-CN');
     for (const path of ['/demo/', '/demo/?lang=constructor', '/view/?lang=zh-CN', '/?lang=zh-CN']) {
       globalThis.location = new URL(path, demo);
       assert.equal(pickLanguage(), 'de', path);
+    }
+
+    const files = [...zh.matchAll(/href="(\/view\/[^"]*)"/g)].map((m) => m[1]);
+    assert.equal(files.length, 2);
+    assert.equal(files[0], files[1]);
+    globalThis.location = new URL(files[0], demo);
+    saved = 'en';
+    assert.equal(pickLanguage(), 'en');
+    saved = null;
+    assert.equal(pickLanguage(), 'zh-CN');
+    for (const path of ['/view/', '/view/?lang=constructor', '/?lang=zh-CN']) {
+      globalThis.location = new URL(path, demo);
+      assert.equal(pickLanguage(), 'en', path);
     }
   } finally {
     delete globalThis.location;
