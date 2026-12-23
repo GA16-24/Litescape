@@ -371,13 +371,24 @@ function modrinthIndex(root, protection) {
 
 function modrinth(root, recovered, protection) {
   const { base, profiles } = modrinthIndex(root, protection);
-  // Only real children of the active library can become install targets, never paths supplied by the database.
+  const library = path.join(base, 'profiles');
   const out = [];
-  for (const dir of subdirs(path.join(base, 'profiles'))) {
-    const leaf = path.basename(dir);
-    const row = profiles.get(leaf);
+  let entries;
+  try {
+    entries = fs.readdirSync(library, { withFileTypes: true });
+  } catch (e) {
+    if (protection && e.code !== 'ENOENT') protection.incomplete = true;
+    return out;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    const leaf = entry.name;
+    const dir = path.join(library, leaf);
     const modsDir = path.join(dir, 'mods');
+    // Protect aliases of linked profiles too, but only offer real children of the library as install targets.
     protection?.destinations.add(physicalPath(modsDir));
+    if (!entry.isDirectory()) continue;
+    const row = profiles.get(leaf);
     try {
       const mods = fs.lstatSync(modsDir, { throwIfNoEntry: false });
       if (mods && !mods.isDirectory()) continue;
@@ -463,6 +474,7 @@ export function scan(roots, folders, mods, protection) {
       try {
         found.push(...readers[kind](root));
       } catch (e) {
+        if (protection && kind === 'modrinth') protection.incomplete = true;
         console.warn(`Skipping ${kind} instances in ${root}:`, e.message);
       }
     }
@@ -522,15 +534,8 @@ export function installerInstances(roots, folders, mods) {
   // Different launchers can share a mods directory even when the game folders themselves are distinct.
   const protection = { destinations: new Set(), incomplete: false };
   const instances = scan(roots, folders, mods, protection);
-  if (protection.incomplete) {
-    // Check saved paths too. A profiles symlink can disappear from both the resolved path and the deduplicated rows.
-    const inProfiles = (dir) => path.basename(path.dirname(dir)).toLowerCase() === 'profiles';
-    for (const dir of [...folders, ...instances.map((i) => i.dir)]) {
-      const target = physicalPath(path.join(dir, 'mods'));
-      if (inProfiles(dir) || inProfiles(physicalPath(dir)) || inProfiles(path.dirname(target)))
-        protection.destinations.add(target);
-    }
-  }
+  // A custom library may be linked anywhere. Until the index is readable, even another launcher's path can alias it.
+  if (protection.incomplete) return instances;
   for (const i of instances) {
     if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
     if (i.launcher === MODRINTH || protection.destinations.has(physicalPath(path.join(i.dir, 'mods')))) continue;

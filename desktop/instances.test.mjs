@@ -166,11 +166,13 @@ for (const locked of [false, true]) {
         ...(locked && { pack: { name: 'Pack', gameDir: profile, lastVersionId } }),
       },
     });
-    const rows = installerInstances(
-      { vanilla: [root], modrinth: [root] },
-      locked ? [] : [shared],
-      bundledMods(bundled),
-    );
+    const refresh = () =>
+      installerInstances({ vanilla: [root], modrinth: [root] }, locked ? [] : [shared], bundledMods(bundled));
+    if (locked) {
+      assert.ok(refresh().every((i) => i.installed === '0.1.0'));
+      db.exec('ROLLBACK');
+    }
+    const rows = refresh();
     assert.equal(rows.find((i) => i.dir === other).installed, '0.6.0');
     assert.ok(fs.existsSync(path.join(other, 'mods', 'new.jar')));
     assert.deepEqual(fs.readFileSync(previous), before);
@@ -178,6 +180,15 @@ for (const locked of [false, true]) {
       rows.filter((i) => i.dir !== other).map((i) => i.installed),
       locked ? ['0.1.0'] : ['0.1.0', '0.1.0'],
     );
+    const storage = path.join(root, 'Storage');
+    fs.renameSync(profile, storage);
+    fs.symlinkSync(storage, profile, 'junction');
+    const linked = installerInstances({ modrinth: [root] }, [storage], bundledMods(bundled));
+    assert.deepEqual(
+      linked.map((i) => [i.launcher, i.installed]),
+      [['Folder', '0.1.0']],
+    );
+    assert.deepEqual(fs.readFileSync(path.join(storage, 'mods', 'old.jar')), before);
   });
 }
 
@@ -202,12 +213,14 @@ test('a cold lock protects a saved logical profiles path before alias deduplicat
   );
   db.prepare('INSERT INTO settings VALUES (?)').run(custom);
   db.exec('BEGIN EXCLUSIVE');
-  const refresh = () => installerInstances({ modrinth: [root] }, [folder, profile], bundledMods(bundled));
+  const refresh = (saved = [folder, profile]) => installerInstances({ modrinth: [root] }, saved, bundledMods(bundled));
+  assert.equal(refresh([folder])[0].installed, '0.1.0');
   assert.deepEqual(
     refresh().map((i) => i.installed),
     ['0.1.0'],
   );
   write(path.join(folder, 'minecraftinstance.json'), { gameVersion: '26.3', baseModLoader: { name: 'fabric' } });
+  assert.equal(refresh([folder])[0].installed, '0.1.0');
   assert.deepEqual(
     refresh().map((i) => i.installed),
     ['0.1.0'],
