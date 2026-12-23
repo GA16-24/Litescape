@@ -23,11 +23,11 @@ import {
   defaultRoots,
   install,
   installDeps,
+  installerInstances,
   mcBase,
   mcBases,
   modFor,
   scan,
-  shouldUpdate,
   uninstall,
 } from './instances.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
@@ -254,17 +254,7 @@ function setupInstaller() {
   const version = mods[0]?.version.split('+')[0];
   let known = new Map();
   const list = () => {
-    const instances = scan(defaultRoots(), folders(), mods);
-    // Keeps installed copies current and on the right Minecraft line, so updating the app updates the mod.
-    for (const i of instances) {
-      if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
-      try {
-        install(i.dir, i.mod);
-        i.installed = i.mod.version;
-      } catch (e) {
-        console.warn(`Couldn't update the mod in ${i.dir}:`, e.message); // usually the game has the jar open
-      }
-    }
+    const instances = installerInstances(defaultRoots(), folders(), mods);
     // Profiles can share a folder. Reversed so the first row wins, and scan sorts the installable ones first.
     known = new Map(instances.toReversed().map((i) => [i.dir, i]));
     return { mod: version && { version }, instances };

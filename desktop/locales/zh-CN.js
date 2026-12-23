@@ -70,8 +70,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} 是最新版本。',
   'Litescape {version} installed': '已安装 Litescape {version}',
   'Litescape {version} is out': 'Litescape {version} 已发布',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Litescape {version} 已发布。你当前的版本是 {current}。更新应用也会更新各个实例中的模组。',
+  'Litescape {version} is out. You have {current}.': 'Litescape {version} 已发布。你当前的版本是 {current}。',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     other: '在找到的 {n} 个实例中，有 {ready} 个可以使用 Litescape {version}。',
   },
@@ -160,8 +159,7 @@ export default {
   'Waiting for Minecraft': '正在等待 Minecraft',
   Window: '窗口',
   'Working… Downloads can take a minute.': '处理中… 下载可能需要一分钟。',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    '你当前的版本是 {current}。更新应用也会更新各个 Minecraft 实例中的模组。',
+  'You have {current}.': '你当前的版本是 {current}。',
   "You're up to date": '已是最新版本',
   Zoom: '缩放',
   'Zoom In': '放大',

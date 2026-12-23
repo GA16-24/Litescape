@@ -70,8 +70,8 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} が最新バージョンです。',
   'Litescape {version} installed': 'Litescape {version} 導入済み',
   'Litescape {version} is out': 'Litescape {version} が公開されました',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Litescape {version} が公開されました。現在のバージョンは {current} です。アプリを更新すると、各インスタンスの MOD も更新されます。',
+  'Litescape {version} is out. You have {current}.':
+    'Litescape {version} が公開されました。現在のバージョンは {current} です。',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     other: '見つかった {n} 個のインスタンスのうち、{ready} 個で Litescape {version} が使えます。',
   },
@@ -165,8 +165,7 @@ export default {
   'Waiting for Minecraft': 'Minecraft を待っています',
   Window: 'ウインドウ',
   'Working… Downloads can take a minute.': '処理中… ダウンロードには 1 分ほどかかることがあります。',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    '現在のバージョンは {current} です。アプリを更新すると、Minecraft の各インスタンスの MOD も更新されます。',
+  'You have {current}.': '現在のバージョンは {current} です。',
   "You're up to date": '最新の状態です',
   Zoom: '拡大/縮小',
   'Zoom In': '拡大',

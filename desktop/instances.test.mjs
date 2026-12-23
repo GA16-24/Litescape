@@ -11,9 +11,11 @@ import zlib from 'node:zlib';
 import {
   bundledMods,
   createInstance,
+  defaultRoots,
   get,
   install,
   installDeps,
+  installerInstances,
   mcMatches,
   scan,
   shouldUpdate,
@@ -69,6 +71,120 @@ test('shouldUpdate never downgrades and replaces a jar for another Minecraft lin
   assert.ok(!shouldUpdate('0.3.0+26.3', '0.3.0+26.3'));
   assert.ok(!shouldUpdate('0.4.0+26.3', '0.3.0+26.3'));
   assert.ok(!shouldUpdate(null, '0.3.0+26.3'));
+});
+
+test('Modrinth uses the applied content set in the active library and refreshes without updating jars', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const custom = path.join(root, 'Custom library');
+  const first = path.join(custom, 'profiles', 'Pack');
+  const second = path.join(custom, 'profiles', 'Pack (1)');
+  const alias = path.join(root, 'saved alias');
+  const old = path.join(first, 'mods', 'previous.jar');
+  jar(old, { id: 'litweb', version: '0.1.0+1.21.11' });
+  const before = fs.readFileSync(old);
+  fs.symlinkSync(first, alias, 'junction');
+  jar(path.join(first, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+1.21.11' });
+  jar(path.join(root, 'profiles', 'Stale', 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  const bundled = path.join(root, 'bundled');
+  for (const mc of ['1.21.11', '26.3']) {
+    jar(path.join(bundled, `new-${mc}.jar`), { id: 'litweb', version: `0.6.0+${mc}`, depends: { minecraft: mc } });
+  }
+  const db = new DatabaseSync(path.join(root, 'app.db'));
+  ctx.after(() => db.close());
+  db.exec(`CREATE TABLE settings (custom_dir TEXT);
+    CREATE TABLE instances (id TEXT, path TEXT, name TEXT, applied_content_set_id TEXT);
+    CREATE TABLE instance_content_sets (id TEXT, instance_id TEXT, game_version TEXT, loader TEXT);
+    INSERT INTO instances VALUES ('a', 'Pack', 'Display', '1'), ('b', 'Pack (1)', 'Display', '2'),
+      ('c', 'Deleted', 'Deleted', '3'), ('d', '../outside', 'Unsafe', '4');
+    INSERT INTO instance_content_sets VALUES ('1','a','1.21.11','fabric'), ('other','a','1.20.1','forge'),
+      ('2','b','26.3','fabric'), ('3','c','26.3','fabric'), ('4','d','26.3','fabric')`);
+  db.prepare('INSERT INTO settings VALUES (?)').run(custom);
+  const refresh = () => installerInstances({ modrinth: [root] }, [first, alias], bundledMods(bundled));
+  db.exec('BEGIN EXCLUSIVE');
+  const saved = refresh().filter((i) => i.launcher === 'Folder');
+  assert.deepEqual(
+    saved.map((i) => i.installed),
+    ['0.1.0+1.21.11'],
+  );
+  db.exec('ROLLBACK');
+  const [initial] = refresh();
+  assert.equal(initial.installed, '0.1.0+1.21.11');
+  assert.equal(initial.mod.version, '0.6.0+1.21.11');
+  assert.equal(initial.blocker, null);
+  fs.mkdirSync(second);
+  assert.deepEqual(
+    refresh().map((i) => [i.name, i.launcher, i.mc, i.dir]),
+    [
+      ['Display', 'Modrinth App', '1.21.11', first],
+      ['Display', 'Modrinth App', '26.3', second],
+    ],
+  );
+  db.exec('BEGIN EXCLUSIVE');
+  assert.deepEqual(
+    refresh().map((i) => [i.launcher, i.dir, i.installed]),
+    [['Modrinth App', first, initial.installed]],
+  );
+  db.exec('ROLLBACK');
+  assert.deepEqual(fs.readFileSync(old), before);
+  assert.deepEqual(fs.readdirSync(path.dirname(old)).sort(), ['api.jar', 'previous.jar']);
+  install(initial.dir, initial.mod);
+  assert.equal(refresh()[0].installed, initial.mod.version);
+  assert.ok(!fs.existsSync(old));
+});
+
+test('Modrinth recovers only direct Fabric profiles with a missing, broken, locked or stale index', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const library = path.join(root, 'profiles');
+  const pack = path.join(library, 'Pack');
+  const bare = path.join(library, 'Bare');
+  const api = { id: 'fabric-api', version: '1+26.3' };
+  jar(path.join(pack, 'mods', 'api.jar'), api);
+  jar(path.join(library, 'Nested', 'Another', 'mods', 'api.jar'), api);
+  write(path.join(bare, 'mods', 'bad.jar'), 'invalid');
+  fs.symlinkSync(pack, path.join(library, 'Alias'), 'junction');
+  const linked = path.join(library, 'Linked');
+  fs.mkdirSync(linked);
+  fs.symlinkSync(path.join(pack, 'mods'), path.join(linked, 'mods'), 'junction');
+  const file = path.join(root, 'app.db');
+  const check = () =>
+    assert.deepEqual(
+      scan({ modrinth: [root] }, [pack, bare], []).map((i) => [i.launcher, i.mc]),
+      [
+        ['Folder', null],
+        ['Modrinth App', '26.3'],
+      ],
+    );
+  check();
+  assert.ok(!fs.existsSync(file));
+  write(file, 'broken');
+  check();
+  fs.rmSync(file);
+  const db = new DatabaseSync(file);
+  ctx.after(() => db.close());
+  db.exec(`CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT);
+    INSERT INTO profiles VALUES ('Deleted','Gone','1.21.11','fabric')`);
+  check();
+  db.exec('BEGIN EXCLUSIVE');
+  check();
+  db.exec("ROLLBACK; INSERT INTO profiles VALUES ('Pack','Official name','1.21.11','forge')");
+  const [indexed] = scan({ modrinth: [root] }, [pack], []);
+  assert.deepEqual([indexed.name, indexed.mc, indexed.blocker], ['Official name', '1.21.11', 'Not a Fabric instance']);
+});
+
+test('Modrinth roots follow the platform data directory, Flatpak and the Theseus settings override', () => {
+  const home = os.tmpdir();
+  const data = path.join(home, 'data');
+  assert.deepEqual(defaultRoots(home, 'darwin', {}).modrinth, [
+    path.join(home, 'Library', 'Application Support', 'ModrinthApp'),
+  ]);
+  assert.deepEqual(defaultRoots(home, 'win32', { APPDATA: data }).modrinth, [path.join(data, 'ModrinthApp')]);
+  assert.deepEqual(defaultRoots(home, 'linux', { XDG_DATA_HOME: data }).modrinth, [
+    path.join(data, 'ModrinthApp'),
+    path.join(home, '.var', 'app', 'com.modrinth.ModrinthApp', 'data', 'ModrinthApp'),
+  ]);
+  assert.deepEqual(defaultRoots(home, 'linux', { THESEUS_CONFIG_DIR: data }).modrinth, [data]);
 });
 
 test('Prism scans Qt-escaped libraries once without merging same-named profiles', (ctx) => {
@@ -189,6 +305,7 @@ test('finds instances in each launcher and installs only where the mod can load'
   const mr = path.join(tmp, 'modrinth');
   const custom = path.join(tmp, 'modrinth-data');
   fs.mkdirSync(mr);
+  fs.mkdirSync(path.join(custom, 'profiles', 'fo'), { recursive: true });
   const db = new DatabaseSync(path.join(mr, 'app.db'));
   db.exec(
     'CREATE TABLE settings (custom_dir TEXT); CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT)',

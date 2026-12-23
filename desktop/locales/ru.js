@@ -71,8 +71,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current} — последняя версия.',
   'Litescape {version} installed': 'Litescape {version} установлен',
   'Litescape {version} is out': 'Вышел Litescape {version}',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Вышел Litescape {version}. У вас версия {current}. Обновление приложения обновит и мод в ваших сборках.',
+  'Litescape {version} is out. You have {current}.': 'Вышел Litescape {version}. У вас версия {current}.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     few: 'Litescape {version} работает с {ready} из {n} найденных сборок.',
     many: 'Litescape {version} работает с {ready} из {n} найденных сборок.',
@@ -172,8 +171,7 @@ export default {
   'Waiting for Minecraft': 'Ожидание Minecraft',
   Window: 'Окно',
   'Working… Downloads can take a minute.': 'Идёт работа… Загрузка может занять минуту.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    'У вас версия {current}. Обновление приложения обновит и мод в ваших сборках Minecraft.',
+  'You have {current}.': 'У вас версия {current}.',
   "You're up to date": 'У вас последняя версия',
   Zoom: 'Масштаб',
   'Zoom In': 'Увеличить',

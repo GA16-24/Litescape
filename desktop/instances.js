@@ -116,7 +116,11 @@ export function jars(dir) {
   } catch {}
   return names.map((n) => {
     const info = modInfo(path.join(modsDir, n));
-    return { file: path.join(modsDir, n), ids: [info?.id, ...(info?.provides ?? [])], version: info?.version };
+    return {
+      file: path.join(modsDir, n),
+      ids: [info?.id, ...(Array.isArray(info?.provides) ? info.provides : [])],
+      version: typeof info?.version === 'string' ? info.version : undefined,
+    };
   });
 }
 
@@ -322,25 +326,69 @@ function curseforge(root) {
   return subdirs(root).map(curseforgeInstance).filter(Boolean);
 }
 
-function modrinth(root) {
+const MODRINTH = 'Modrinth App';
+const customLibraries = new Map();
+
+function modrinthIndex(root) {
+  let base = root;
+  const profiles = new Map();
   const file = path.join(root, 'app.db');
-  if (!fs.existsSync(file)) return [];
-  const db = new DatabaseSync(file, { readOnly: true });
-  try {
-    const base = db.prepare('SELECT custom_dir FROM settings').get()?.custom_dir || root;
-    return db
-      .prepare('SELECT path, name, game_version, mod_loader FROM profiles')
-      .all()
-      .map((p) => ({
-        launcher: 'Modrinth App',
-        name: p.name,
-        dir: path.join(base, 'profiles', p.path),
-        mc: p.game_version,
-        fabric: p.mod_loader === 'fabric',
-      }));
-  } finally {
-    db.close();
+  if (fs.existsSync(file)) {
+    let db;
+    try {
+      db = new DatabaseSync(file, { readOnly: true });
+      const table = (name) => db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
+      if (table('settings')) {
+        const custom = db.prepare('SELECT custom_dir FROM settings').get()?.custom_dir;
+        if (typeof custom === 'string' && path.isAbsolute(custom)) base = custom;
+      }
+      if (base === root) customLibraries.delete(root);
+      else customLibraries.set(root, base);
+      // Modrinth moved the game and loader versions to the instance's applied content set.
+      const sql = table('instances')
+        ? `SELECT i.path, i.name, c.game_version, c.loader AS mod_loader
+           FROM instances i JOIN instance_content_sets c
+           ON c.instance_id = i.id AND c.id = i.applied_content_set_id`
+        : 'SELECT path, name, game_version, mod_loader FROM profiles';
+      for (const row of db.prepare(sql).all()) profiles.set(row.path, row);
+    } catch (e) {
+      // SQLITE_BUSY or SQLITE_LOCKED on refocus must not switch a custom library back to the default.
+      if (e.errcode === 5 || e.errcode === 6) base = customLibraries.get(root) ?? root;
+    } finally {
+      db?.close();
+    }
+  } else customLibraries.delete(root);
+  return { base, profiles };
+}
+
+function modrinth(root, recovered) {
+  const { base, profiles } = modrinthIndex(root);
+  // Only real children of the active library can become install targets, never paths supplied by the database.
+  const out = [];
+  for (const dir of subdirs(path.join(base, 'profiles'))) {
+    const leaf = path.basename(dir);
+    const row = profiles.get(leaf);
+    try {
+      const mods = fs.lstatSync(path.join(dir, 'mods'), { throwIfNoEntry: false });
+      if (mods && !mods.isDirectory()) continue;
+      if (!row && !mods) continue;
+    } catch {
+      continue;
+    }
+    if (!row) {
+      const all = jars(dir);
+      if (!all.some((j) => j.ids.includes('fabric-api'))) continue;
+      recovered.set(dir, all);
+    }
+    out.push({
+      launcher: MODRINTH,
+      name: typeof row?.name === 'string' && row.name.trim() ? row.name : leaf,
+      dir,
+      mc: typeof row?.game_version === 'string' ? row.game_version : null,
+      fabric: row ? row.mod_loader === 'fabric' : null,
+    });
   }
+  return out;
 }
 
 /** A folder the user picked: a Prism or CurseForge instance, or else a plain game folder. */
@@ -374,7 +422,15 @@ export function defaultRoots(home = os.homedir(), platform = process.platform, e
       data('PrismLauncher'),
       path.join(home, '.var', 'app', 'org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher'),
     ],
-    modrinth: [data('ModrinthApp')],
+    modrinth:
+      env.THESEUS_CONFIG_DIR && path.isAbsolute(env.THESEUS_CONFIG_DIR)
+        ? [env.THESEUS_CONFIG_DIR]
+        : [
+            data('ModrinthApp'),
+            ...(platform === 'linux'
+              ? [path.join(home, '.var', 'app', 'com.modrinth.ModrinthApp', 'data', 'ModrinthApp')]
+              : []),
+          ],
     curseforge: [path.join(home, platform === 'darwin' ? 'Documents' : '', 'curseforge', 'minecraft', 'Instances')],
   };
 }
@@ -382,7 +438,13 @@ export function defaultRoots(home = os.homedir(), platform = process.platform, e
 /** Every instance found, each with what blocks the install (if anything) and the mod version it has. */
 export function scan(roots, folders, mods) {
   const libraries = new Set();
-  const readers = { vanilla, prism: (root) => prism(root, libraries), modrinth, curseforge };
+  const recovered = new Map();
+  const readers = {
+    vanilla,
+    prism: (root) => prism(root, libraries),
+    modrinth: (root) => modrinth(root, recovered),
+    curseforge,
+  };
   const bases = mcBases(mods);
   const span = bases.length > 1 ? t('{from} to {to}', { from: bases[0], to: bases.at(-1) }) : bases[0];
   const found = [];
@@ -395,12 +457,25 @@ export function scan(roots, folders, mods) {
       }
     }
   }
-  found.push(...folders.map(folderInstance));
+  const managed = new Map();
+  for (const i of found) {
+    if (i.launcher !== MODRINTH) continue;
+    const target = physicalPath(i.dir);
+    if (!managed.has(target) || i.fabric !== null) managed.set(target, i);
+  }
+  const saved = new Set();
+  for (const dir of folders) {
+    const target = physicalPath(dir);
+    if (!managed.has(target) && !saved.has(target)) found.push(folderInstance(dir));
+    saved.add(target);
+  }
 
   const seen = new Set();
   return found
     .filter((instance) => {
       const { dir, name } = instance;
+      const profileOwner = managed.size && managed.get(physicalPath(dir));
+      if (profileOwner) return instance === profileOwner;
       const leaf = path.basename(dir);
       const profile =
         leaf === 'minecraft' || leaf === '.minecraft' ? path.join(physicalPath(path.dirname(dir)), leaf) : dir;
@@ -408,7 +483,7 @@ export function scan(roots, folders, mods) {
       return !seen.has(key) && seen.add(key);
     })
     .map((i) => {
-      const all = jars(i.dir);
+      const all = recovered.get(i.dir) ?? jars(i.dir);
       const has = (id) => all.some((j) => j.ids.includes(id));
       // A folder added by hand may not say its version, but Fabric API's ends in +<Minecraft version>.
       const mc = i.mc ?? all.find((j) => j.ids.includes('fabric-api'))?.version?.split('+')[1] ?? null;
@@ -431,6 +506,23 @@ export function scan(roots, folders, mods) {
       };
     })
     .sort((a, b) => (a.blocker ? 1 : 0) - (b.blocker ? 1 : 0) || a.name.localeCompare(b.name));
+}
+
+export function installerInstances(roots, folders, mods) {
+  const instances = scan(roots, folders, mods);
+  for (const i of instances) {
+    if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
+    // When the database is locked, a custom Modrinth library may only be reachable through a saved folder.
+    if (i.launcher === MODRINTH) continue;
+    if (i.fabric === null && path.basename(path.dirname(physicalPath(i.dir))) === 'profiles') continue;
+    try {
+      install(i.dir, i.mod);
+      i.installed = i.mod.version;
+    } catch (e) {
+      console.warn(`Couldn't update the mod in ${i.dir}:`, e.message); // usually the game has the jar open
+    }
+  }
+  return instances;
 }
 
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */

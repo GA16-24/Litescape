@@ -70,8 +70,7 @@ export default {
   'Litescape {current} is the newest version.': 'Litescape {current}이(가) 최신 버전입니다.',
   'Litescape {version} installed': 'Litescape {version} 설치됨',
   'Litescape {version} is out': 'Litescape {version} 출시',
-  'Litescape {version} is out. You have {current}. Updating the app also updates the mod in your instances.':
-    'Litescape {version} 출시. 현재 버전은 {current}입니다. 앱을 업데이트하면 인스턴스의 모드도 함께 업데이트됩니다.',
+  'Litescape {version} is out. You have {current}.': 'Litescape {version} 출시. 현재 버전은 {current}입니다.',
   'Litescape {version} works with {ready} of the {n} instances found.': {
     other: 'Litescape {version}: 찾은 인스턴스 {n}개 중 {ready}개에서 작동합니다.',
   },
@@ -163,8 +162,7 @@ export default {
   'Waiting for Minecraft': 'Minecraft 기다리는 중',
   Window: '창',
   'Working… Downloads can take a minute.': '작업 중… 내려받는 데 1분쯤 걸릴 수 있습니다.',
-  'You have {current}. Updating the app also updates the mod in your Minecraft instances.':
-    '현재 버전은 {current}입니다. 앱을 업데이트하면 Minecraft 인스턴스의 모드도 함께 업데이트됩니다.',
+  'You have {current}.': '현재 버전은 {current}입니다.',
   "You're up to date": '최신 버전입니다',
   Zoom: '확대/축소',
   'Zoom In': '확대',

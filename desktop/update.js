@@ -74,7 +74,7 @@ export function report(current, latest, error) {
     return {
       type: 'info',
       message: t('Litescape {version} is out', { version }),
-      detail: t('You have {current}. Updating the app also updates the mod in your Minecraft instances.', { current }),
+      detail: t('You have {current}.', { current }),
       buttons: [t('Download'), t('Later')],
       defaultId: 0,
       cancelId: 1,
