@@ -168,6 +168,37 @@ async function checkSurroundings(browser, expect) {
   await p.close();
 }
 
+// A pack with no sky pass relies on the clear colour even on the first frame at a new size.
+async function checkShaderShot(browser, expect) {
+  const p = await browser.newPage();
+  const pack = 'terrain.zip';
+  await p.route('**/api/shaders', (route) =>
+    route.fulfill({ json: { packs: [{ id: pack }], settings: { pack, enabled: true, scale: 0.5 } } }),
+  );
+  await p.route('**/api/shaders/load', (route) =>
+    route.fulfill({ json: { programs: {}, options: [], buffers: { clearColor: { colortex0: '0,1,1,1' } } } }),
+  );
+  await p.goto(ORIGIN);
+  await p.waitForSelector('#gl-iris[width]:not([hidden])');
+  const viewport = () => p.locator('#gl-iris').evaluate((c) => [c.width, c.height, c.hidden].join());
+  const original = await viewport();
+  await p.click('#act-shot');
+  const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#shot-save')]);
+  const png = readFileSync(await shot.path());
+  expect(png.readUInt32BE(16) === 1920 && png.readUInt32BE(20) === 1080, 'shader export used the live scale');
+  const corner = await p.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const g = document.createElement('canvas').getContext('2d');
+    g.drawImage(img, 0, 0);
+    return g.getImageData(0, 0, 1, 1).data.join();
+  }, png.toString('base64'));
+  expect(corner === '0,255,255,255', `shader screenshot lost its background: ${corner}`);
+  expect((await viewport()) === original, 'save changed the shader viewport');
+  await p.close();
+}
+
 async function check(name, browserType, executablePath) {
   const browser = await browserType.launch({
     executablePath,
@@ -178,6 +209,7 @@ async function check(name, browserType, executablePath) {
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
     await checkSurroundings(browser, expect);
+    if (name === 'chromium') await checkShaderShot(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();

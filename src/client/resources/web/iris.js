@@ -692,6 +692,13 @@ export class Iris {
     const sf = (n) => FORMAT(gl, this.formats[`shadowcolor${n}`] || 'RGBA8');
     this.shadowColor0 = this.texture2D(S, S, sf(0), 0, 0);
     this.shadowColor1 = this.texture2D(S, S, sf(1), 0, 0);
+    // Allocate geometry outputs before the first clear, including a screenshot's only frame at this size.
+    for (const p of [this.terrain, this.skyProg, this.groups[1]?.count && this.water]) {
+      if (!p) continue;
+      p.drawBuffers.forEach((n, i) => {
+        if (p.outputs.has(i)) this.target(n);
+      });
+    }
   }
 
   /** colortexN, created on first use with the pack's format and size. */
