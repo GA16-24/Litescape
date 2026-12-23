@@ -450,6 +450,31 @@ async function check(name, browserType, executablePath) {
     await openFile(p);
     await p.locator('#overlay').waitFor({ state: 'hidden' });
     const { x, y } = await checkCottage(p);
+    await p.click('#act-views');
+    await p.fill('#view-name', 'Untouched');
+    await p.click('#view-save');
+    await p.waitForSelector('#view-list [aria-label=Untouched]');
+    await p.keyboard.press('Escape');
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 12', 'Layer opened above the cottage roof');
+    await p.locator('#layer-slider').press('ArrowUp');
+    expect(
+      (await p.textContent('#layer-value')) === 'y 13',
+      'the slider could not reach the empty slice above the roof',
+    );
+    await p.click('[data-mode=all]');
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 13', 'Layer discarded a deliberately empty slice');
+    await p.click('[data-mode=order]');
+    await p.keyboard.press('PageDown');
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 13', 'Order changed a hidden layer height');
+    await p.click('#act-views');
+    await p.click('#view-list [aria-label=Untouched]');
+    await p.click('[data-mode=single]');
+    expect((await p.textContent('#layer-value')) === 'y 12', 'restoring All treated the default height as chosen');
+    await p.click('[data-mode=all]');
+    await checkCottage(p);
     await p.click('[data-move-notes]');
     await p.waitForSelector('#pins .pin-text');
     expect((await p.textContent('#pins .pin-text')) === 'Local note', 'the file viewer lost a moved note');

@@ -25,6 +25,7 @@ const build = {
 const state = {
   layerMode: 'below',
   layerY: 3,
+  layerChosen: true,
   step: 1,
   filter: 'remaining',
   ghosts: false,
@@ -122,6 +123,7 @@ test('malformed records do not poison other views or reach the camera', () => {
     { halfHeight: 1e20 },
     { layerMode: 'toString' },
     { layerY: 6 },
+    { layerChosen: 'false' },
     { step: -1 },
     { iso: 1 },
     { ghosts: 'true' },
@@ -157,6 +159,12 @@ test('only a public accepted live share gets an unnamed, revision-bound fragment
   assert.doesNotMatch(decodeURIComponent(link), /Sorter|private|secret|notes|name/);
   const payload = link.split('/view1/')[1];
   assert.deepEqual(linkedView(payload, share, build), view);
+  const untouched = snapshot(camera, pivot, 1, { ...state, layerMode: 'all', layerY: 5, layerChosen: false });
+  const initial = viewpointLink(share, url, untouched, build).split('/view1/')[1];
+  assert.equal(linkedView(initial, share, build).layerChosen, false);
+  const legacy = { ...untouched };
+  delete legacy.layerChosen;
+  assert.equal(validView(legacy, build), true);
   assert.equal(linkedView(payload, { ...share, updated: 43 }, build), null);
   assert.equal(linkedView(payload, { ...share, captured: 101 }, build), null);
   const captured = { ...share, captured: 100 };

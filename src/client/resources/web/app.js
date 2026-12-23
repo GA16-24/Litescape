@@ -186,6 +186,7 @@ const S = {
   vis: null,
   layerMode: 'all',
   layerY: 0,
+  layerChosen: false,
   step: 0, // Order mode: the stage to place next
   jump: false, // Order mode opened: go to the first missing block once the order is known
   filter: 'all',
@@ -1056,6 +1057,7 @@ async function show(desc, data, token, changedView, local = false) {
     if (S.layerMode === 'order' || S.layerY < 0 || S.layerY >= data.size[1]) {
       S.layerMode = 'all';
       S.layerY = data.size[1] - 1;
+      S.layerChosen = false;
     }
     S.pendingFit = false;
     S.filter = 'all';
@@ -1122,7 +1124,10 @@ function prepare(data, atlas, refit, local) {
     S.statusSig = '';
     if (S.status && S.status.length !== cells(data)) S.status = null;
   }
-  if (S.layerY > data.size[1] - 1 || refit) S.layerY = data.size[1] - 1;
+  if (S.layerY > data.size[1] - 1 || refit) {
+    S.layerY = data.size[1] - 1;
+    S.layerChosen = false;
+  }
 
   // Recorded entity looks draw from the atlas, so they go with it until remesh() places them again.
   root.remove(entityMeshes);
@@ -5288,10 +5293,13 @@ function restoreView(view, shared = false) {
     return;
   }
   const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
+  // Older All and Order views stored the box top even when the layer slider was untouched.
+  const layerChosen =
+    view.layerChosen ?? (layerMode === 'single' || layerMode === 'below' || layerY !== S.data.size[1] - 1);
   S.pendingFit = S.jump = S.data.walkStage = false;
   S.focus = S.walk = null;
   syncWalkBox();
-  Object.assign(S, { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso });
+  Object.assign(S, { layerMode, layerY, layerChosen, step, filter, ghosts, terrain, spawn, iso });
   camera = restoreCamera(view, controls, persp, ortho);
   orthoH = view.halfHeight;
   resize();
@@ -5311,8 +5319,17 @@ function setLayer(mode, y) {
     if (steps()) S.step = firstToDo();
     else S.jump = true;
   }
+  if (mode === 'single' && y == null && !S.layerChosen) {
+    y = topY(S.data.sec, (p) => {
+      const block = S.data.palette[p];
+      return block && !block.air && !block.t && (S.iso < 0 || block.mid === S.iso);
+    });
+  }
   if (mode) S.layerMode = mode;
-  if (y != null) S.layerY = Math.max(0, Math.min(top, y));
+  if (y != null) {
+    S.layerY = Math.max(0, Math.min(top, y));
+    S.layerChosen = true;
+  }
   renderLayers();
   remesh();
 }
@@ -8326,6 +8343,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!S.data) return;
+  if ((k === 'PageUp' || k === 'PageDown') && (S.layerMode === 'all' || S.layerMode === 'order')) return;
   const top = S.data.size[1] - 1;
   const act = {
     f: fit,

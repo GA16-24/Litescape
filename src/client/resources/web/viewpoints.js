@@ -35,9 +35,20 @@ export async function viewpointKey(scope, { size, origin, inner, palette, sec, e
 }
 
 function visibility(state, stages = state.stages) {
-  const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = state;
+  const { layerMode, layerY, layerChosen, step, filter, ghosts, terrain, spawn, iso } = state;
   const order = layerMode === 'order';
-  return { layerMode, layerY, step: order ? step : 0, stages: order ? stages : 0, filter, ghosts, terrain, spawn, iso };
+  return {
+    layerMode,
+    layerY,
+    layerChosen,
+    step: order ? step : 0,
+    stages: order ? stages : 0,
+    filter,
+    ghosts,
+    terrain,
+    spawn,
+    iso,
+  };
 }
 
 export function snapshot(camera, target, halfHeight, state) {
@@ -90,6 +101,7 @@ export function validView(view, data) {
     ['all', 'below', 'single', 'order'].includes(view.layerMode) &&
     Number.isInteger(view.layerY) &&
     inRange(view.layerY, 0, data.size[1] - 1) &&
+    (view.layerChosen === undefined || typeof view.layerChosen === 'boolean') &&
     Number.isInteger(view.step) &&
     Number.isInteger(view.stages) &&
     inRange(view.step, 0, view.stages) &&
