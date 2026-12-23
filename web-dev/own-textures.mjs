@@ -172,9 +172,46 @@ async function checkHeldDraft(browser, expect) {
   await ctx.close();
 }
 
+const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
+
+async function checkSharedSwap(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const state = fixture('state');
+  const view = fixture('view-shared');
+  const status = fixture('status-shared');
+  const oak = 'minecraft:oak_planks';
+  const spruce = 'minecraft:spruce_planks';
+  const block = { ...view.palette.find((e) => e.n === oak), n: spruce };
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+  await p.route('**/api/blocks', (r) => r.fulfill({ json: { blocks: [[spruce, '', '']] } }));
+  await p.route('**/api/block?*', (r) => r.fulfill({ json: { states: [block], tex: view.tex } }));
+  let swaps = 0;
+  await p.route('**/api/status?*', (r) => {
+    const pairs = new URL(r.request().url()).searchParams.get('swaps');
+    if (!pairs) return r.fulfill({ json: status });
+    expect(pairs === JSON.stringify([[oak, spruce]]), 'shared check lost the replacement');
+    if (++swaps === 1) return r.fulfill({ status: 500, json: { error: 'rate-limited' } });
+    return r.fulfill({ json: { ...status, swapped: true } });
+  });
+  await p.clock.install({ time: new Date(0) });
+  await p.goto(`${ORIGIN}/#/shared/${state.shared[0].id}`);
+  await p.waitForSelector('#updated-at');
+  await p.locator(`[data-swap="${oak}"]`).dispatchEvent('click');
+  await p.waitForSelector('#palette-list .pal-item');
+  await p.clock.pauseAt(new Date(60000));
+  await p.keyboard.press('Enter');
+  await p.getByText('Retrying…', { exact: true }).waitFor();
+  await p.clock.fastForward(749);
+  expect(swaps === 1, 'retried while the server still limits shared checks');
+  await p.clock.fastForward(1);
+  await p.waitForSelector('#updated-at');
+  expect(swaps === 2, 'expected one retry for the changed palette');
+  await p.close();
+}
+
 async function checkSurroundings(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
-  const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
   const state = fixture('state');
   const [placement] = state.placements;
   delete placement.sharedId;
@@ -306,6 +343,7 @@ async function check(name, browserType, executablePath) {
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
     if (name === 'chromium') await checkChineseDemo(browser, expect);
+    if (name === 'chromium') await checkSharedSwap(browser, expect);
     await checkSurroundings(browser, expect);
     if (name === 'chromium') await checkShaderShot(browser, expect);
     await checkHeldDraft(browser, expect);
