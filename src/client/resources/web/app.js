@@ -5319,7 +5319,8 @@ const CUBE = [
   ['right', [1, 0, 0], [0, 0, -1], [0, -1, 0], t('Compass: E'), t('From the east')],
   ['left', [-1, 0, 0], [0, 0, 1], [0, -1, 0], t('Compass: W'), t('From the west')],
 ];
-$('nav-cube').firstElementChild.innerHTML = CUBE.map(([side, n, r, d, label, tip]) => {
+const cube = $('nav-cube');
+cube.firstElementChild.innerHTML = CUBE.map(([side, n, r, d, label, tip]) => {
   const css = (v, k = 1) => [v[0] * k, -v[1] * k, v[2] * k]; // CSS's y points down
   const m = [...css(r), 0, ...css(d), 0, ...css(n), 0, ...css(n, 26), 1];
   // The cells round the label are the face's edges and corners, which look from between this side and the next.
@@ -5331,7 +5332,37 @@ $('nav-cube').firstElementChild.innerHTML = CUBE.map(([side, n, r, d, label, tip
   const name = tip ? `${label} · ${t(SIDES[side])}` : label; // the letter, then Blueprint's name for that side
   return `<button type="button" data-side="${side}" aria-label="${esc(name)}"${tip ? ` data-tip="${esc(tip)}"` : ''} style="transform: matrix3d(${m})">${cells.join('')}<span>${esc(label)}</span></button>`;
 }).join('');
-$('nav-cube').addEventListener('click', (e) => {
+let cubePress = null;
+let cubeDragged = false;
+cube.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0 || cubePress) return;
+  // Capture on the original cell so a tap still clicks that edge or corner.
+  e.target.setPointerCapture(e.pointerId);
+  cubePress = e;
+  cubeDragged = false;
+});
+cube.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== cubePress?.pointerId) return;
+  if (!cubeDragged) {
+    if (Math.hypot(e.clientX - cubePress.clientX, e.clientY - cubePress.clientY) < 5) return;
+    cubeDragged = true;
+    cube.classList.add('dragging');
+    controls.dispatchEvent({ type: 'start' });
+    controls._handleMouseDownRotate(cubePress);
+  }
+  controls._handleMouseMoveRotate(e);
+});
+function endCubeDrag(e) {
+  if (e.pointerId !== cubePress?.pointerId) return;
+  cubePress = null;
+  cube.classList.remove('dragging');
+  if (cubeDragged) controls.dispatchEvent({ type: 'end' });
+}
+cube.addEventListener('pointerup', endCubeDrag);
+cube.addEventListener('pointercancel', endCubeDrag);
+cube.addEventListener('lostpointercapture', endCubeDrag);
+cube.addEventListener('click', (e) => {
+  if (cubeDragged && e.detail) return;
   const side = e.target.closest('[data-side]')?.dataset.side;
   const dir = e.target.closest('[data-dir]')?.dataset.dir;
   if (dir) lookFrom(dir.split(',').map(Number));
@@ -5343,7 +5374,7 @@ function syncCube() {
   const e = new THREE.Matrix4().makeRotationFromQuaternion(camera.quaternion).transpose().elements;
   const flip = [1, -1, 1, 1]; // CSS's y points down
   const m = `matrix3d(${e.map((v, i) => +(v * flip[i % 4] * flip[i >> 2]).toFixed(4))})`;
-  if (m !== cubeWas) $('nav-cube').firstElementChild.style.transform = cubeWas = m;
+  if (m !== cubeWas) cube.firstElementChild.style.transform = cubeWas = m;
 }
 
 $('layer-mode').addEventListener('click', (e) => {
