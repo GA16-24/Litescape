@@ -7,6 +7,7 @@ export default {
   'Add folder…': '添加文件夹…',
   'Add instance folder…': '添加实例文件夹…',
   'Add missing mods': '添加缺少的模组',
+  'Add {mods} manually from Modrinth.': '请从 Modrinth 手动添加 {mods}。',
   'Agree to the Minecraft EULA first': '请先同意 Minecraft EULA',
   'App version': '应用版本',
   'Bring All to Front': '前置全部窗口',
@@ -90,7 +91,9 @@ export default {
   Minimize: '最小化',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     '没找到游戏？可在本次使用期间搜索实例库，或直接添加游戏文件夹。层级较深的文件夹可能会被跳过。',
-  'Missing {mods}. Install downloads them from Modrinth.': { other: '缺少 {mods}。点击“安装”会从 Modrinth 下载。' },
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    other: '缺少 {mods}。点击“{action}”会从 Modrinth 下载。',
+  },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth 上还没有适用于 Minecraft {mc} 的 {mod}',
   'New Window': '新建窗口',
   'No Minecraft instances found.': '未找到 Minecraft 实例。',

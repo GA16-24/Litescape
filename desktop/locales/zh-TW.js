@@ -7,6 +7,7 @@ export default {
   'Add folder…': '加入資料夾…',
   'Add instance folder…': '加入實例資料夾…',
   'Add missing mods': '加入缺少的模組',
+  'Add {mods} manually from Modrinth.': '請從 Modrinth 手動加入 {mods}。',
   'Agree to the Minecraft EULA first': '請先同意 Minecraft EULA',
   'App version': '應用程式版本',
   'Bring All to Front': '將全部移至最前',
@@ -90,7 +91,9 @@ export default {
   Minimize: '最小化',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     '找不到遊戲？可在本次使用期間搜尋實例庫，或直接新增遊戲資料夾。層級較深的資料夾可能會被略過。',
-  'Missing {mods}. Install downloads them from Modrinth.': { other: '缺少 {mods}。點擊「安裝」會從 Modrinth 下載。' },
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    other: '缺少 {mods}。點擊「{action}」會從 Modrinth 下載。',
+  },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth 上還沒有適用於 Minecraft {mc} 的 {mod}',
   'New Window': '新增視窗',
   'No Minecraft instances found.': '找不到 Minecraft 實例。',

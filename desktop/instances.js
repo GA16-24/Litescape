@@ -566,9 +566,11 @@ export function scan(roots, folders, mods, includeOwners = false) {
     .sort((a, b) => (a.blocker ? 1 : 0) - (b.blocker ? 1 : 0) || a.name.localeCompare(b.name));
 }
 
-export async function installInstance({ key, dir, mc, mod, blocker, recovered }, lookup) {
+export async function installInstance({ key, dir, mc, mod, installed, blocker, recovered }, lookup) {
   if (blocker) throw new Error(blocker);
   if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
+  if (installed && installed !== mod.version && !shouldUpdate(installed, mod.version))
+    throw new Error(t('The instance changed. Check the list and try again.'));
   const check = () => {
     const problem = modsBlocker(dir, recovered);
     if (problem) throw new Error(problem);

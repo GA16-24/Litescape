@@ -7,6 +7,7 @@ export default {
   'Add folder…': '폴더 추가…',
   'Add instance folder…': '인스턴스 폴더 추가…',
   'Add missing mods': '없는 모드 추가',
+  'Add {mods} manually from Modrinth.': 'Modrinth에서 {mods} 모드를 직접 추가하세요.',
   'Agree to the Minecraft EULA first': '먼저 Minecraft EULA에 동의하세요',
   'App version': '앱 버전',
   'Bring All to Front': '모두 앞으로 가져오기',
@@ -90,8 +91,8 @@ export default {
   Minimize: '최소화',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     '게임이 없나요? 이번 세션에서 라이브러리를 검색하거나 폴더를 직접 추가하세요. 깊이 중첩된 폴더는 건너뛸 수 있습니다.',
-  'Missing {mods}. Install downloads them from Modrinth.': {
-    other: '없는 모드: {mods}. ‘설치’를 누르면 Modrinth에서 내려받습니다.',
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    other: '없는 모드: {mods}. ‘{action}’를 누르면 Modrinth에서 내려받습니다.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth에 아직 Minecraft {mc}용 {mod}이(가) 없습니다',
   'New Window': '새 창',
