@@ -42,7 +42,7 @@ function readZip(file, { name, verify = false, maxOutputLength }) {
     const offset = tail.readUInt32LE(eocd + 16);
     const length = tail.readUInt32LE(eocd + 12);
     const end = size - tail.length + eocd;
-    if (offset + length > end) return null;
+    if (offset + length > end || (maxOutputLength && length > limit)) return null;
     if (verify && (offset + length !== end || eocd + 22 + tail.readUInt16LE(eocd + 20) !== tail.length)) return null;
     const cd = read(length, offset);
     if (verify && (tail.readUInt32LE(eocd + 4) !== 0 || tail.readUInt16LE(eocd + 10) > 4096)) return null;
@@ -79,8 +79,9 @@ function readZip(file, { name, verify = false, maxOutputLength }) {
         const unpacked = cd.readUInt32LE(p + 24);
         total += unpacked;
         compressed += packed;
-        if (verify && (unpacked > maxOutputLength || total > limit || compressed > size)) return null;
-        if (verify && method === 0 && packed !== unpacked) return null;
+        if (maxOutputLength && (packed > limit || unpacked > maxOutputLength)) return null;
+        if (maxOutputLength && method === 0 && packed !== unpacked) return null;
+        if (verify && (total > limit || compressed > size)) return null;
         if (start + packed > offset || (method !== 0 && method !== 8)) return null;
         const data = read(packed, start);
         const entry = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength });
@@ -101,18 +102,21 @@ function readZip(file, { name, verify = false, maxOutputLength }) {
 /** The jar's fabric.mod.json, or null when it isn't a readable Fabric mod. */
 export function modInfo(jar) {
   try {
-    return JSON.parse(readZipEntry(jar, 'fabric.mod.json'));
+    return JSON.parse(readZip(jar, { name: 'fabric.mod.json', maxOutputLength: 1024 * 1024 }));
   } catch {
     return null;
   }
 }
 
 /** Every jar in the instance's mods folder with the mod ids it provides. */
-export function jars(dir) {
+export function jars(dir, { regularOnly = false } = {}) {
   const modsDir = path.join(dir, 'mods');
   let names = [];
   try {
-    names = fs.readdirSync(modsDir).filter((n) => n.endsWith('.jar'));
+    names = fs
+      .readdirSync(modsDir, { withFileTypes: true })
+      .filter((entry) => entry.name.endsWith('.jar') && (!regularOnly || entry.isFile()))
+      .map((entry) => entry.name);
   } catch {}
   return names.map((n) => {
     const info = modInfo(path.join(modsDir, n));
@@ -382,7 +386,7 @@ function modrinth(root, recovered, protection) {
       continue;
     }
     if (!row) {
-      const all = jars(dir);
+      const all = jars(dir, { regularOnly: true });
       if (!all.some((j) => j.ids.includes('fabric-api'))) continue;
       recovered.set(dir, all);
     }
@@ -518,13 +522,18 @@ export function installerInstances(roots, folders, mods) {
   // Different launchers can share a mods directory even when the game folders themselves are distinct.
   const protection = { destinations: new Set(), incomplete: false };
   const instances = scan(roots, folders, mods, protection);
+  if (protection.incomplete) {
+    // Check saved paths too. A profiles symlink can disappear from both the resolved path and the deduplicated rows.
+    const inProfiles = (dir) => path.basename(path.dirname(dir)).toLowerCase() === 'profiles';
+    for (const dir of [...folders, ...instances.map((i) => i.dir)]) {
+      const target = physicalPath(path.join(dir, 'mods'));
+      if (inProfiles(dir) || inProfiles(physicalPath(dir)) || inProfiles(path.dirname(target)))
+        protection.destinations.add(target);
+    }
+  }
   for (const i of instances) {
     if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
-    const target = physicalPath(path.join(i.dir, 'mods'));
-    if (i.launcher === MODRINTH || protection.destinations.has(target)) continue;
-    // With no readable index another launcher may still point into a custom profiles/<pack>/mods.
-    const library = path.resolve(target, '../..');
-    if (protection.incomplete && path.basename(library).toLowerCase() === 'profiles') continue;
+    if (i.launcher === MODRINTH || protection.destinations.has(physicalPath(path.join(i.dir, 'mods')))) continue;
     try {
       install(i.dir, i.mod);
       i.installed = i.mod.version;
