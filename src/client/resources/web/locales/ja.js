@@ -583,6 +583,8 @@ export default {
   'Record video': '動画を録画',
   'Record video: build timelapse': '動画を録画：建築タイムラプス',
   'Record video: turntable': '動画を録画：ターンテーブル',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    '録画デモ · サーバーとプレイヤーはシミュレーションです。共有データの変更は保存されません。',
   'Recording build timelapse': '建築タイムラプスを録画中',
   'Recording progress': '録画の進行状況',
   'Recording turntable': 'ターンテーブルを録画中',
@@ -728,6 +730,7 @@ export default {
   'Side buttons': 'サイドボタン',
   Sidebar: 'サイドバー',
   'Similar blocks': '似たブロック',
+  Simulated: 'シミュレーション',
   Singleplayer: 'シングルプレイ',
   Size: 'サイズ',
   Smelting: '精錬',

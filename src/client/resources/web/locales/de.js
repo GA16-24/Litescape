@@ -589,6 +589,8 @@ export default {
   'Record video': 'Video aufnehmen',
   'Record video: build timelapse': 'Video aufnehmen: Bau-Zeitraffer',
   'Record video: turntable': 'Video aufnehmen: Drehteller',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    'Aufgezeichnete Demo · Server und Spieler sind simuliert. Änderungen an Freigaben sind vorübergehend.',
   'Recording build timelapse': 'Bau-Zeitraffer wird aufgenommen',
   'Recording progress': 'Aufnahmefortschritt',
   'Recording turntable': 'Drehteller wird aufgenommen',
@@ -735,6 +737,7 @@ export default {
   'Side buttons': 'Seitentasten',
   Sidebar: 'Seitenleiste',
   'Similar blocks': 'Ähnliche Blöcke',
+  Simulated: 'Simuliert',
   Singleplayer: 'Einzelspieler',
   Size: 'Größe',
   Smelting: 'Schmelzen',

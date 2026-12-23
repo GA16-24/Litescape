@@ -578,6 +578,8 @@ export default {
   'Record video': '동영상 녹화',
   'Record video: build timelapse': '동영상 녹화: 건축 타임랩스',
   'Record video: turntable': '동영상 녹화: 턴테이블',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    '녹화된 데모 · 서버와 플레이어는 시뮬레이션입니다. 공유 데이터 변경 사항은 저장되지 않습니다.',
   'Recording build timelapse': '건축 타임랩스 녹화 중',
   'Recording progress': '녹화 진행률',
   'Recording turntable': '턴테이블 녹화 중',
@@ -721,6 +723,7 @@ export default {
   'Side buttons': '측면 버튼',
   Sidebar: '사이드바',
   'Similar blocks': '비슷한 블록',
+  Simulated: '시뮬레이션',
   Singleplayer: '싱글플레이',
   Size: '크기',
   Smelting: '제련',

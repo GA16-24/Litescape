@@ -91,6 +91,25 @@ async function checkChineseDemo(browser, expect) {
   const language = await bookmark.evaluate(() => new URLSearchParams(location.search).get('lang'));
   expect(language === 'zh-CN', 'reloading the demo would lose its language');
   expect((await p.evaluate(() => localStorage.getItem('litweb.lang'))) === 'de', 'demo changed the saved language');
+  expect(!(await p.frameLocator('#stage iframe').locator('.demo-notice').count()), 'duplicate notice in the embed');
+  await p.goto(await p.locator('.frame-bar a').evaluate((a) => a.href));
+  await p.locator('#chips .live').waitFor();
+  expect((await p.textContent('#chips .live')) === zh.Simulated, 'demo progress says Live');
+  expect((await p.textContent('#server-btn .row-sub')) === zh.Simulated, 'demo server says Connected');
+  expect((await p.getAttribute('#conn', 'title')) === zh.Simulated, 'demo tooltip claims a Minecraft connection');
+  await p.setViewportSize({ width: 320, height: 568 });
+  const notice = p.locator('.demo-notice');
+  expect((await notice.textContent()).includes('修改不会保存'), 'missing Chinese warning about temporary edits');
+  await p.click('#toggle-sidebar');
+  await p.locator('#server-btn').waitFor();
+  expect(
+    await notice.evaluate((el) => document.elementFromPoint(16, 8) === el && el.scrollWidth <= innerWidth),
+    'the compact sidebar covers the notice or its text overflows',
+  );
+  expect((await p.evaluate(() => localStorage.getItem('litweb.lang'))) === 'de', 'full screen changed the language');
+  await p.goto(`${ORIGIN}/demo/`);
+  await notice.waitFor();
+  expect((await notice.textContent()).includes('Aufgezeichnete Demo'), 'direct demo ignores the saved language');
   await p.close();
 }
 

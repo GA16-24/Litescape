@@ -600,6 +600,8 @@ export default {
   'Record video': 'Записать видео',
   'Record video: build timelapse': 'Записать видео: таймлапс постройки',
   'Record video: turntable': 'Записать видео: облёт',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    'Запись демо · Сервер и игроки имитируются. Изменения в общих постройках не сохраняются.',
   'Recording build timelapse': 'Запись таймлапса постройки',
   'Recording progress': 'Ход записи',
   'Recording turntable': 'Запись облёта',
@@ -749,6 +751,7 @@ export default {
   'Side buttons': 'Боковые кнопки',
   Sidebar: 'Боковая панель',
   'Similar blocks': 'Похожие блоки',
+  Simulated: 'Имитация',
   Singleplayer: 'Одиночная игра',
   Size: 'Размер',
   Smelting: 'Переплавка',
