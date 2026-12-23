@@ -2161,8 +2161,9 @@ function matIcon(m) {
 
 /** A paired phone or tablet (Phone.java): it can look, and the server refuses everything that changes things. */
 let readOnly = false;
-/** No game is behind the page, so it shows Litescape's own textures and block shapes. */
-const openLook = () => S.api?.look === 'open';
+// A host's texture label stays out of the file. Its saved textures can still be replaced locally.
+const savedLook = EXPORT?.state.look === 'embedded';
+const openLook = () => S.api?.look === 'open' || savedLook;
 /** Where the page's textures come from, when its host names that with <meta name="litescape-textures">: then they aren't the open look's. */
 const textures = document.querySelector('meta[name="litescape-textures"]');
 const namedLook = textures?.content.trim() ?? '';
@@ -6403,7 +6404,12 @@ async function pickOwn(file) {
   toast(
     t('Showing the textures in {name}', { name }),
     !demoTextures && n < ids.length
-      ? t("It has {n} of this build's {total} textures. The rest are Litescape's own.", { n, total: ids.length })
+      ? t(
+          savedLook
+            ? "It has {n} of this build's {total} textures."
+            : "It has {n} of this build's {total} textures. The rest are Litescape's own.",
+          { n, total: ids.length },
+        )
       : '',
   );
   if (!(await kept)) {
@@ -6431,7 +6437,11 @@ const shownLook = new Map(); // element id -> the HTML last put in it
 /** What says which look is showing: the note on the view, the row in Settings and the dialog. */
 function renderLook() {
   const own = OWN.on && t('Textures from {name}', { name: esc(OWN.name) });
-  const look = namedLook ? t('Textures from {name}', { name: esc(namedLook) }) : t("Litescape's own look");
+  const look = savedLook
+    ? t('Textures saved with the build')
+    : namedLook
+      ? t('Textures from {name}', { name: esc(namedLook) })
+      : t("Litescape's own look");
   const put = (id, html) => {
     if (shownLook.get(id) === html) return;
     const focused = $(id).contains(document.activeElement) && document.activeElement.id;
@@ -6447,11 +6457,12 @@ function renderLook() {
       : `<span>${own || look}</span><button type="button" class="link" data-look>${own ? t('Change') : t('Use my Minecraft textures')}</button>`,
   );
   put('set-look-now', own || look);
-  put('look-title', infoOnly() ? look : t('Use my Minecraft textures'));
+  put('look-title', infoOnly() ? (savedLook ? t('Textures') : look) : t('Use my Minecraft textures'));
   put('look-body', lookHtml());
 }
 
 function lookHtml() {
+  if (infoOnly() && savedLook) return `<p>${t('Textures saved with the build')}</p>`;
   if (infoOnly() && namedLook)
     return `<p>${t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.")}</p>`;
   if (infoOnly())
@@ -6459,9 +6470,11 @@ function lookHtml() {
   const error = OWN.error ? `<p class="look-error" role="alert">${esc(OWN.error)}</p>` : '';
   const promise = t('The file stays on this device. Nothing is uploaded.');
   if (OWN.pack) {
-    const fallback = demoTextures
-      ? t('Missing textures use the site default.')
-      : t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.");
+    const fallback = savedLook
+      ? t('Missing textures use the ones saved with the build.')
+      : demoTextures
+        ? t('Missing textures use the site default.')
+        : t("Textures it doesn't have, and the shapes of blocks, are Litescape's own.");
     return `<div class="set-card"><div class="set-row"><div class="set-text"><span id="look-on-l">${t('Textures from {name}', { name: esc(OWN.name) })}</span><p>${fallback}</p></div><button type="button" class="switch" role="switch" id="look-on" aria-checked="${OWN.on}" aria-labelledby="look-on-l"></button></div></div>
       <p class="set-note">${promise}</p>${error}
       <div class="btn-row look-btns"><button type="button" class="btn" id="look-pick">${t('Choose another file…')}</button><button type="button" class="btn" id="look-forget">${t('Forget this file')}</button></div>`;
@@ -6564,7 +6577,7 @@ async function buildExport() {
       coords: EXP.coords,
       swaps: EXP.swaps.map(({ from, to }) => [from, to]),
       version: S.api.version,
-      look: OWN.on ? 'file' : S.api.look,
+      look: OWN.on ? 'file' : namedLook && openLook() ? 'embedded' : S.api.look,
     });
     if (seq === EXP.seq) EXP.page = page;
   } catch (err) {
@@ -6622,7 +6635,7 @@ function renderExport() {
     `<p>${t('One file that opens in any browser, with no Minecraft, Litescape or internet. Send it however you like.')}</p>
     <h3>${t('In the file')}</h3>
     <ul class="export-list">
-      <li>${ICON.check}<span>${t('The blocks of {name}, its materials and what its containers hold', { name: `<b>${esc(name)}</b>` })}</span></li>
+      <li>${ICON.check}<span>${t(p?.hasContents ? 'The blocks of {name}, its materials and what its containers hold' : 'The blocks and materials of {name}', { name: `<b>${esc(name)}</b>` })}</span></li>
       ${
         EXP.swaps.length
           ? `<li>${ICON.check}<span>${t('With the blocks replaced in this view: {list}', { list: esc(new Intl.ListFormat(lang).format(EXP.swaps.map(({ from, to }) => t('{from} → {to}', { from: nameOf(from), to: nameOf(to) })))) })}</span></li>`

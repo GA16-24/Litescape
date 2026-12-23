@@ -305,6 +305,7 @@ export default {
   'In the file': 'В файле',
   'Install Litescape on the server to see what other players are building.':
     'Установите Litescape на сервер, чтобы видеть, что строят другие игроки.',
+  "It has {n} of this build's {total} textures.": 'В файле есть {n} из {total} текстур этой постройки.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
     'В файле есть текстуры этой постройки: {n} из {total}. Остальные — собственные текстуры Litescape.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
@@ -381,6 +382,8 @@ export default {
   'Merge with your other shares?': 'Объединить с другими вашими публикациями?',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing textures use the ones saved with the build.':
+    'Вместо недостающих текстур используются сохранённые вместе с постройкой.',
   'Missing textures use the site default.': 'Для недостающих текстур используются стандартные текстуры сайта.',
   'Missing {n} {item}': 'Не хватает: {item} ×{n}',
   'Missing {n} {item} in slot {slot}': 'Не хватает в слоте {slot}: {item} ×{n}',
@@ -792,6 +795,7 @@ export default {
   'Textures from {name}': 'Текстуры из {name}',
   "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
     'Недостающие текстуры и формы блоков — собственные, от Litescape.',
+  'Textures saved with the build': 'Текстуры, сохранённые вместе с постройкой',
   'That is more than a whole tick, so any server running it lags.':
     'Это больше целого тика, так что любой сервер с ней будет лагать.',
   'That placement no longer exists': 'Этого размещения больше нет',
@@ -802,6 +806,7 @@ export default {
   'The Litescape viewer, to show it in 3D': 'Просмотрщик Litescape, чтобы показать её в 3D',
   'The area appears here in 3D and updates while you adjust it.':
     'Область появится здесь в 3D и будет обновляться, пока вы её меняете.',
+  'The blocks and materials of {name}': 'Блоки и материалы {name}',
   'The blocks of {name}, its materials and what its containers hold':
     'Блоки {name}, материалы и содержимое контейнеров',
   'The browser blocked clipboard access': 'Браузер запретил доступ к буферу обмена',

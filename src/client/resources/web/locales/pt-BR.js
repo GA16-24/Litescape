@@ -296,6 +296,7 @@ export default {
   'In the file': 'No arquivo',
   'Install Litescape on the server to see what other players are building.':
     'Instale o Litescape no servidor para ver o que os outros jogadores estão construindo.',
+  "It has {n} of this build's {total} textures.": 'Ele contém {n} das {total} texturas desta construção.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
     'Ele tem {n} das {total} texturas desta construção. As demais são do Litescape.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
@@ -370,6 +371,8 @@ export default {
   'Merge with your other shares?': 'Juntar com seus outros compartilhamentos?',
   Midnight: 'Meia-noite',
   'Minecraft is not reachable. Retrying.': 'Não foi possível conectar ao Minecraft. Tentando de novo.',
+  'Missing textures use the ones saved with the build.':
+    'As texturas que faltam são substituídas pelas que foram salvas com a construção.',
   'Missing textures use the site default.': 'As texturas ausentes usam o padrão do site.',
   'Missing {n} {item}': 'Faltam {n} {item}',
   'Missing {n} {item} in slot {slot}': 'Faltam {n} {item} no espaço {slot}',
@@ -777,6 +780,7 @@ export default {
   'Textures from {name}': 'Texturas de {name}',
   "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
     'As texturas que faltam nele e as formas dos blocos são do Litescape.',
+  'Textures saved with the build': 'Texturas salvas com a construção',
   'That is more than a whole tick, so any server running it lags.':
     'Isso é mais que um tick inteiro, então qualquer servidor que a rode vai ter lag.',
   'That placement no longer exists': 'Esse posicionamento não existe mais',
@@ -787,6 +791,7 @@ export default {
   'The Litescape viewer, to show it in 3D': 'O visualizador do Litescape, para mostrá-la em 3D',
   'The area appears here in 3D and updates while you adjust it.':
     'A área aparece aqui em 3D e se atualiza enquanto você a ajusta.',
+  'The blocks and materials of {name}': 'Os blocos e materiais de {name}',
   'The blocks of {name}, its materials and what its containers hold':
     'Os blocos de {name}, seus materiais e o que os contêineres guardam',
   'The browser blocked clipboard access': 'O navegador bloqueou o acesso à área de transferência',

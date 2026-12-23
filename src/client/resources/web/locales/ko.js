@@ -291,6 +291,7 @@ export default {
   'In the file': '파일에 들어가는 것',
   'Install Litescape on the server to see what other players are building.':
     '다른 플레이어가 무엇을 짓는지 보려면 서버에 Litescape를 설치하세요.',
+  "It has {n} of this build's {total} textures.": '이 건축물의 텍스처 {total}개 중 {n}개가 들어 있어요.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
     '이 건축물의 텍스처 {total}개 중 {n}개가 들어 있습니다. 나머지는 Litescape 자체 텍스처입니다.',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
@@ -362,6 +363,7 @@ export default {
   'Merge with your other shares?': '다른 공유와 합칠까요?',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing textures use the ones saved with the build.': '빠진 텍스처는 건축물과 함께 저장된 텍스처로 대체해요.',
   'Missing textures use the site default.': '없는 텍스처는 사이트 기본 텍스처로 대체됩니다.',
   'Missing {n} {item}': '{item} {n}개 부족',
   'Missing {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 부족',
@@ -765,6 +767,7 @@ export default {
   'Textures from {name}': '{name}의 텍스처',
   "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
     '파일에 없는 텍스처와 블록 모양은 Litescape 자체의 것입니다.',
+  'Textures saved with the build': '건축물과 함께 저장된 텍스처',
   'That is more than a whole tick, so any server running it lags.':
     '한 틱 전체보다 길어서, 이걸 돌리는 서버는 모두 렉이 걸립니다.',
   'That placement no longer exists': '그 배치는 더 이상 없어요',
@@ -775,6 +778,7 @@ export default {
   'The Litescape viewer, to show it in 3D': '3D로 보여 주는 Litescape 뷰어',
   'The area appears here in 3D and updates while you adjust it.':
     '영역이 여기에 3D로 표시되고, 조정하는 동안 계속 업데이트돼요.',
+  'The blocks and materials of {name}': '{name}의 블록과 재료',
   'The blocks of {name}, its materials and what its containers hold': '{name}의 블록, 재료, 보관함에 든 것',
   'The browser blocked clipboard access': '브라우저가 클립보드 접근을 막았어요',
   'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':

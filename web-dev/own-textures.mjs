@@ -388,6 +388,22 @@ async function check(name, browserType, executablePath) {
       (await note()) === 'Textures from Minecraft 26.3Use my Minecraft textures',
       `a page that names its textures says ${await note()}`,
     );
+    await p.click('#act-export');
+    await p.waitForSelector('#export-save:enabled');
+    const list = await p.textContent('.export-list');
+    expect(list.includes('The blocks and materials of Cottage') && !list.includes('containers'), list);
+    const [namedPage] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
+    const file = join(tmpdir(), `litescape-export-${process.pid}.html`);
+    await namedPage.saveAs(file);
+    const offline = await browser.newPage({ locale: 'en-US' });
+    await offline.route(/^https?:/, (route) => route.abort()); // WebKit's offline mode also blocks file://
+    await offline.goto(pathToFileURL(file).href);
+    await offline.waitForSelector('#look-note:not([hidden])');
+    const label = 'Textures saved with the build';
+    expect((await offline.textContent('#look-note')).includes(label), 'wrong texture credit on the saved view');
+    expect((await offline.textContent('#set-look-now')) === label, 'wrong texture credit in Settings');
+    await offline.close();
+    rmSync(file);
     await p.goto(`${ORIGIN}/`);
     await loaded();
     expect((await note()).startsWith("Litescape's own look"), `the open look says ${await note()}`);
@@ -421,7 +437,6 @@ async function check(name, browserType, executablePath) {
     );
     const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
     const other = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
-    const file = join(tmpdir(), `litescape-export-${process.pid}.html`);
     await saved.saveAs(file);
     await other.goto(pathToFileURL(file).href);
     await other.waitForFunction(() => document.getElementById('overlay')?.hidden);

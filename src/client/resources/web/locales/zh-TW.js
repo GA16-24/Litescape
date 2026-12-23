@@ -286,6 +286,7 @@ export default {
   'In the file': '檔案內容',
   'Install Litescape on the server to see what other players are building.':
     '在伺服器上安裝 Litescape，就能看到其他玩家正在建造什麼。',
+  "It has {n} of this build's {total} textures.": '其中包含此建築的 {total} 個材質中的 {n} 個。',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
     '其中包含此建築 {total} 個材質中的 {n} 個，其餘使用 Litescape 自帶的。',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
@@ -356,6 +357,7 @@ export default {
   'Merge with your other shares?': '要與你的其他分享合併嗎？',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '無法連線至 Minecraft，正在重試。',
+  'Missing textures use the ones saved with the build.': '缺少的材質會使用隨建築儲存的材質。',
   'Missing textures use the site default.': '缺少的材質會使用網站的預設材質。',
   'Missing {n} {item}': '缺少 {n} 個{item}',
   'Missing {n} {item} in slot {slot}': '第 {slot} 格缺少 {n} 個{item}',
@@ -747,6 +749,7 @@ export default {
   'Textures from {name}': '來自 {name} 的材質',
   "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
     '檔案中沒有的材質以及方塊形狀使用 Litescape 自帶的。',
+  'Textures saved with the build': '隨建築儲存的材質',
   'That is more than a whole tick, so any server running it lags.': '這已超過一整刻，執行它的伺服器都會卡頓。',
   'That placement no longer exists': '此放置已不存在',
   'That schematic file is gone': '那個投影檔案已不存在',
@@ -754,6 +757,7 @@ export default {
   'The Litescape app for computers has room for bigger builds.': '電腦版 Litescape 應用程式能開啟更大的建築。',
   'The Litescape viewer, to show it in 3D': 'Litescape 檢視器，用來以 3D 顯示',
   'The area appears here in 3D and updates while you adjust it.': '該區域會以 3D 顯示在這裡，並隨你的調整即時更新。',
+  'The blocks and materials of {name}': '{name} 的方塊和材料',
   'The blocks of {name}, its materials and what its containers hold': '{name} 的方塊、材料和容器中的物品',
   'The browser blocked clipboard access': '瀏覽器封鎖了剪貼簿存取',
   'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':
