@@ -33,6 +33,7 @@
   --farm-blocked: var(--danger);
   --danger: #fb414a;
   --scene: #000;
+  --shot-mask: rgba(128, 128, 128, 0.65);
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(245, 245, 245, 0.1);
   --radius: 8px;
   --font: -apple-system, BlinkMacSystemFont, system-ui, "Inter Variable", "Inter", "Segoe UI", Roboto, sans-serif;
@@ -1796,30 +1797,6 @@ a.ready.portal:focus-visible {
   padding: 0 8px;
   border-radius: 8px;
   font-size: 13px;
-}
-#shot-dialog .set-row {
-  padding-inline: 0;
-}
-#shot-dialog .btn-row {
-  flex-wrap: wrap;
-  align-items: center;
-}
-#shot-pixels {
-  margin-right: auto;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 440px) {
-  #shot-pixels {
-    flex-basis: 100%;
-  }
-  #shot-dialog .set-row {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  #shot-dialog .set-text {
-    min-width: min-content;
-  }
 }
 .set-keys {
   display: flex;
@@ -3704,4 +3681,84 @@ details.more:not([open]) > summary {
   height: 8px;
   margin-right: 6px;
   border-radius: 2px;
+}
+
+.topbar:has(#shot-controls:not([hidden])) {
+  height: auto;
+  min-height: var(--mac-bar, 52px);
+}
+#shot-controls:not([hidden]) ~ :is(.crumbs, .chips, .spacer),
+#shot-controls:not([hidden]) ~ .actions > :not(#toggle-inspector),
+.stage:has(#shot-mask:not([hidden])) > :not(canvas, #shot-mask, #overlay) {
+  display: none;
+}
+#shot-controls {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 8px 0;
+}
+#shot-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#shot-controls select {
+  height: 32px;
+  font-size: 13px;
+}
+#shot-pixels {
+  margin-right: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.stage:has(#shot-mask:not([hidden])) #gl {
+  clip-path: inset(0 var(--inset) 0 0);
+}
+#shot-mask {
+  position: absolute;
+  inset: 0 var(--inset) 0 0;
+  pointer-events: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+#shot-frame {
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.6),
+    0 0 0 100vmax var(--shot-mask);
+  outline: 1px solid white;
+  outline-offset: -1px;
+}
+@media (max-width: 1120px) {
+  #shot-controls label span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (max-width: 900px) {
+  #shot-controls:not([hidden]) ~ .actions,
+  .app:has(#shot-mask:not([hidden])) .inspector {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .topbar:has(#shot-controls:not([hidden])) #toggle-sidebar {
+    display: none;
+  }
+  #shot-controls {
+    justify-content: center;
+    gap: 6px;
+  }
 }

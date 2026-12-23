@@ -409,17 +409,19 @@ function resize() {
   const ratio = pixelRatio();
   if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
     renderer.setDrawingBufferSize(r.width, r.height, ratio);
-  frameCamera(r.width, r.height, inset);
-  if ($('shot-dialog').open) showShotSize();
+  const span = composing() ? previewShot(r) : 1;
+  frameCamera(r.width, r.height, inset, span);
   pickQueued = true;
   needsRender = true;
   lodSoon(); // a block's pixels change with the canvas
 }
 /** Centres the view in the part of the stage left of the card, so the build doesn't hide behind it. */
-function frameCamera(w, h, cut) {
+function frameCamera(w, h, cut, span = 1) {
+  persp.fov = THREE.MathUtils.radToDeg(2 * Math.atan(TAN * span));
+  const half = orthoH * span;
   // Blueprint's frustum is the canvas's width so OrbitControls pans it at pointer speed. The shift for the card is a
   // view offset, which three scales with zoom, so the orbit centre stays mid-view however far it zooms.
-  Object.assign(ortho, { left: (-orthoH * w) / h, right: (orthoH * w) / h, top: orthoH, bottom: -orthoH });
+  Object.assign(ortho, { left: (-half * w) / h, right: (half * w) / h, top: half, bottom: -half });
   ortho.setViewOffset(w, h, cut / 2, 0, w, h);
   if (cut) persp.setViewOffset(w + cut, h, cut, 0, w, h);
   else {
@@ -1316,9 +1318,8 @@ function frameBlocks() {
   }
   const center = new THREE.Vector3((lo[0] + hi[0] + 1) / 2, (lo[1] + hi[1] + 1) / 2, (lo[2] + hi[2] + 1) / 2);
   const radius = Math.max(2.5, Math.hypot(hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1) / 2);
-  const vfov = THREE.MathUtils.degToRad(persp.fov);
   const aspect = (canvas.clientWidth - inset) / canvas.clientHeight;
-  const fov = Math.min(vfov, 2 * Math.atan(Math.tan(vfov / 2) * aspect)); // portrait screens are width-bound
+  const fov = 2 * Math.atan(TAN * Math.min(1, aspect)); // portrait screens are width-bound
   const dist = (radius / Math.sin(fov / 2)) * 0.95;
   const dir =
     camera === ortho
@@ -3165,6 +3166,7 @@ function renderTop() {
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
   const has = !!data;
+  if (!has && composing()) closeShot();
   for (const id of ['act-refresh', 'act-fit', 'act-measure', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
     $(id).disabled = !has;
   $('act-shaders').setAttribute('aria-pressed', String(!!SH.settings.enabled));
@@ -6013,61 +6015,80 @@ function copyMaterials() {
   );
 }
 
-function shotAspect() {
-  return (canvas.clientWidth - inset) / canvas.clientHeight;
+function composing() {
+  return !$('shot-controls').hidden;
 }
 
-function shotSize() {
+function shotFrame({ width, height } = $('stage').getBoundingClientRect()) {
   const edge = Number($('shot-size').value);
-  const aspect = { wide: 16 / 9, tall: 9 / 16, square: 1, current: shotAspect() }[$('shot-ratio').value];
-  return aspect >= 1 ? [edge, Math.round(edge / aspect)] : [Math.round(edge * aspect), edge];
+  const current = (width - inset) / height;
+  const aspect = { wide: 16 / 9, tall: 9 / 16, square: 1, current }[$('shot-ratio').value];
+  const w = Math.max(1, Math.round(edge * Math.min(1, aspect)));
+  const h = Math.max(1, Math.round(edge / Math.max(1, aspect)));
+  // Keep the same span on the shorter axis, even when switching to portrait.
+  return { w, h, span: Math.min(1, current) / Math.min(1, w / h) };
 }
 
-function showShotSize() {
-  $('shot-pixels').value = shotSize().join(' × ');
+function previewShot(view) {
+  const { w, h, span } = shotFrame(view);
+  const scale = Math.min((view.width - inset) / w, view.height / h);
+  $('shot-pixels').value = `${w} × ${h}`;
+  Object.assign($('shot-frame').style, {
+    width: `${w * scale}px`,
+    height: `${h * scale}px`,
+  });
+  // The live canvas extends beyond the frame. Expand its projection by the same factor.
+  return (span * view.height) / (h * scale);
 }
 
 function screenshot() {
-  if (!S.data) return;
-  showShotSize();
-  $('shot-dialog').showModal();
+  if (!S.data || composing()) return;
+  hideHover();
+  $('shot-controls').hidden = $('shot-mask').hidden = false;
+  resize();
+  $('shot-size').focus();
 }
 
-$('shot-dialog').addEventListener('change', showShotSize);
+function closeShot() {
+  if (!composing()) return;
+  $('shot-controls').hidden = $('shot-mask').hidden = true;
+  resize();
+  $('act-shot').focus();
+}
+
+$('shot-controls').addEventListener('change', resize);
+$('shot-cancel').addEventListener('click', closeShot);
 
 // toBlob snapshots synchronously, so the live view can be restored before encoding finishes.
 async function shotBlob(size) {
   const shaded = shaderOn();
   const output = shaded ? $('gl-iris') : canvas;
   const gl = shaded ? iris.gl : renderer.getContext();
-  const zoom = camera.zoom;
   try {
     if (size) {
       // Only report GL errors raised by this capture, not a previous frame.
       while (!gl.isContextLost() && gl.getError() !== gl.NO_ERROR) {}
       if (gl.isContextLost()) throw new Error('Lost WebGL context');
-      const [w, h] = size;
-      // Keep the same span on the shorter axis, as in frameBlocks, even when switching to portrait.
-      camera.zoom *= Math.min(1, w / h) / Math.min(1, shotAspect());
-      frameCamera(w, h, 0);
+      const { w, h, span } = size;
+      frameCamera(w, h, 0, span);
       if (!shaded) renderer.setDrawingBufferSize(w, h, 1);
     } else if (!shaded) frameCamera(canvas.clientWidth, canvas.clientHeight, 0);
-    if (shaded) renderIris(performance.now(), size);
+    if (shaded) renderIris(performance.now(), size && [size.w, size.h]);
     else renderer.render(scene, camera);
-    if (size && (gl.drawingBufferWidth !== size[0] || gl.drawingBufferHeight !== size[1] || gl.getError()))
+    if (size && (gl.drawingBufferWidth !== size.w || gl.drawingBufferHeight !== size.h || gl.getError()))
       throw new Error('Screenshot render failed');
     return new Promise((ok, fail) => output.toBlob((b) => (b ? ok(b) : fail(new Error('empty canvas')))));
   } finally {
-    camera.zoom = zoom;
     resize();
     if (shaded && size) renderIris(performance.now());
   }
 }
 
-$('shot-dialog').addEventListener('submit', async (event) => {
-  if (event.submitter !== $('shot-save') || !S.data) return;
+$('shot-save').addEventListener('click', async () => {
+  if (!S.data) return closeShot();
   const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
-  const size = shotSize();
+  const size = shotFrame();
+  closeShot();
   try {
     const blob = await shotBlob(size);
     const a = document.createElement('a');
@@ -6077,7 +6098,7 @@ $('shot-dialog').addEventListener('submit', async (event) => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast(t('Screenshot saved'), file);
   } catch {
-    const hint = Math.max(...size) > 1920 ? t('Try a lower resolution.') : t('Try again');
+    const hint = Math.max(size.w, size.h) > 1920 ? t('Try a lower resolution.') : t('Try again');
     toast(t("Couldn't save screenshot"), hint, { error: true });
   }
 });
@@ -6092,7 +6113,7 @@ function copyScreenshot() {
   const fail = (why) => toast(t("Couldn't copy"), why, { error: true });
   if (!canCopyImage) return fail(t("This browser can't copy images"));
   // Safari copies an image only when write() runs inside the key or click handler, so it gets a promise for the blob.
-  const blob = shotBlob();
+  const blob = shotBlob(composing() ? shotFrame() : undefined);
   try {
     navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
       () => toast(t('Screenshot copied')),
@@ -6121,6 +6142,7 @@ $('act-record').hidden = !VIDEO || !HTMLElement.prototype.showPopover; // the pa
 /** Records a turntable (one turn around the build) or a timelapse of Order mode's stages, then downloads it. */
 async function record(kind) {
   if (!S.data || take || !VIDEO) return;
+  closeShot();
   turn = null;
   const { data, desc } = S,
     shaded = shaderOn();
@@ -6714,7 +6736,7 @@ canvas.addEventListener('pointerup', (e) => {
     lastMouse = e;
     pickQueued = true;
   }
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
+  if (composing() || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
   if (narrow.matches && e.isPrimary && !S.pinPick && !S.pickMode && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
   const hit = voxelAt(e);
@@ -6770,7 +6792,7 @@ function voxelAtNdc(x, y) {
 }
 
 function pick() {
-  if (lastMouse.buttons || !S.data || !S.vis) {
+  if (composing() || lastMouse.buttons || !S.data || !S.vis) {
     hideHover();
     return;
   }
@@ -8202,6 +8224,8 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (composing() && k === 'Escape') return closeShot();
+  if (composing() && k === 's' && e.shiftKey && !mod && !e.altKey) return copyScreenshot();
   // Keys a control uses itself aren't shortcuts too: typing, picking in a dropdown, moving through a list
   if (e.key !== 'Escape' && (e.defaultPrevented || e.target.closest?.('input, textarea, select'))) return;
   if (mod || e.altKey) return;

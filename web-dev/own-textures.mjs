@@ -168,6 +168,31 @@ async function checkSurroundings(browser, expect) {
   await p.close();
 }
 
+// Locate the fixture's pink planks as a fraction of the frame, independent of pixel density.
+function pinkPlanks(page, png) {
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const pixels = g.getImageData(0, 0, c.width, c.height).data;
+    let x = 0,
+      y = 0,
+      n = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] <= 90 || pixels[i + 1] >= 60 || pixels[i + 2] <= 60) continue;
+      x += (i / 4) % c.width;
+      y += Math.floor(i / 4 / c.width);
+      n++;
+    }
+    return { fraction: n / (c.width * c.height), center: [x / n / c.width, y / n / c.height] };
+  }, png.toString('base64'));
+}
+
 // A pack with no sky pass relies on the clear colour even on the first frame at a new size.
 async function checkShaderShot(browser, expect) {
   const p = await browser.newPage();
@@ -243,25 +268,7 @@ async function check(name, browserType, executablePath) {
       await p.waitForTimeout(500);
     };
     const note = () => p.textContent('#look-note');
-    // How much of the view is the file's pink
-    const pink = async (page = p) =>
-      page.evaluate(
-        async (shot) => {
-          const img = new Image();
-          img.src = `data:image/png;base64,${shot}`;
-          await img.decode();
-          const c = document.createElement('canvas');
-          c.width = img.width;
-          c.height = img.height;
-          const g = c.getContext('2d');
-          g.drawImage(img, 0, 0);
-          const px = g.getImageData(0, 0, c.width, c.height).data;
-          let n = 0;
-          for (let i = 0; i < px.length; i += 4) n += px[i] > 90 && px[i + 1] < 60 && px[i + 2] > 60;
-          return n / (px.length / 4);
-        },
-        (await page.locator('#gl').screenshot()).toString('base64'),
-      );
+    const pink = async (page = p) => (await pinkPlanks(page, await page.locator('#gl').screenshot())).fraction;
 
     const cottage = Array.from(
       readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url)),
@@ -387,21 +394,54 @@ async function check(name, browserType, executablePath) {
     const viewport = () => p.locator('#gl').evaluate((c) => [c.width, c.height].join('x'));
     const original = await viewport();
     await p.click('#act-shot');
+    const frame = p.locator('#shot-frame');
+    const controls = p.locator('#shot-controls');
+    const wide = await frame.boundingBox();
+    expect(Math.abs(wide.width / wide.height - 16 / 9) < 0.01, 'wrong landscape preview');
+    expect((await p.locator('#layers').isHidden()) && !(await p.locator('dialog[open]').count()), 'obstructed preview');
     await p.selectOption('#shot-size', '2560');
     expect((await p.textContent('#shot-pixels')) === '2560 × 1440', '2K does not show QHD dimensions');
     await p.keyboard.press('Escape');
-    // WebKit can hide the dialog before its select releases keyboard focus.
+    // WebKit can hide the controls before their select releases keyboard focus.
     await p.waitForFunction(() => {
-      const dialog = document.getElementById('shot-dialog');
-      return !dialog.open && !dialog.contains(document.activeElement);
+      const bar = document.getElementById('shot-controls');
+      return bar.hidden && !bar.contains(document.activeElement);
     });
-    expect((await viewport()) === original, 'cancel changed the viewport');
+    expect((await viewport()) === original && (await frame.isHidden()), 'Escape left the preview active');
     await p.keyboard.press('s');
     await p.selectOption('#shot-ratio', 'tall');
+    const tall = await frame.boundingBox();
+    expect(Math.abs(tall.width / tall.height - 9 / 16) < 0.01, 'wrong portrait preview');
+    const preview = await pinkPlanks(p, await frame.screenshot());
     const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#shot-save')]);
     const image = readFileSync(await shot.path());
     expect(image.readUInt32BE(16) === 1440 && image.readUInt32BE(20) === 2560, 'wrong portrait PNG dimensions');
-    expect((await viewport()) === original, 'save changed the viewport');
+    const savedPosition = await pinkPlanks(p, image);
+    expect(
+      preview.center.every((v, i) => Math.abs(v - savedPosition.center[i]) < 0.02),
+      'PNG shifted the framed planks',
+    );
+    expect((await viewport()) === original && (await frame.isHidden()), 'save left the preview active');
+    await p.click('#act-shot');
+    await p.selectOption('#shot-ratio', 'square');
+    await p.setViewportSize({ width: 360, height: 720 });
+    await p.waitForFunction(() => document.getElementById('shot-frame').clientWidth === 360);
+    const square = await frame.boundingBox();
+    const bar = await controls.boundingBox();
+    expect(square.height === square.width && bar.y + bar.height <= square.y, 'narrow controls cover the square');
+    await p.selectOption('#shot-ratio', 'current');
+    await p.waitForFunction(() => {
+      const view = document.getElementById('stage');
+      const crop = document.getElementById('shot-frame');
+      return Math.abs(view.clientHeight - crop.clientHeight) <= 1 && Math.abs(view.clientWidth - crop.clientWidth) <= 1;
+    });
+    await p.click('#shot-cancel');
+    expect((await frame.isHidden()) && (await controls.isHidden()), 'Cancel left the preview active');
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.waitForFunction((size) => {
+      const c = document.getElementById('gl');
+      return [c.width, c.height].join('x') === size;
+    }, original);
     await p.click('#act-shot');
     await p.selectOption('#shot-size', '1920');
     await p.locator('#gl').evaluate((c) => {
@@ -412,7 +452,7 @@ async function check(name, browserType, executablePath) {
     });
     await p.click('#shot-save');
     await p.locator('.toast').filter({ hasText: "Couldn't save screenshot" }).getByText('Try again').waitFor();
-    expect((await viewport()) === original, 'failed encoding changed the viewport');
+    expect((await viewport()) === original && (await frame.isHidden()), 'failed encoding left the preview active');
 
     const unkept = await p.evaluate(() => !localStorage.getItem('litweb.textures'));
     await p.reload();
