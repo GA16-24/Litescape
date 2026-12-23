@@ -7,6 +7,7 @@ export default {
   'Add folder…': 'Добавить папку…',
   'Add instance folder…': 'Добавить папку сборки…',
   'Add missing mods': 'Добавить недостающие моды',
+  'Add {mods} manually from Modrinth.': 'Добавьте {mods} вручную с Modrinth.',
   'Agree to the Minecraft EULA first': 'Сначала примите EULA Minecraft',
   'App version': 'Версия приложения',
   'Bring All to Front': 'Все окна — на передний план',
@@ -95,11 +96,11 @@ export default {
   Minimize: 'Свернуть',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     'Игра не найдена? Выберите библиотеку на время сеанса или добавьте папку напрямую. Глубоко вложенные папки могут быть пропущены.',
-  'Missing {mods}. Install downloads them from Modrinth.': {
-    few: 'Не хватает: {mods}. «Установить» скачает их с Modrinth.',
-    many: 'Не хватает: {mods}. «Установить» скачает их с Modrinth.',
-    one: 'Не хватает: {mods}. «Установить» скачает его с Modrinth.',
-    other: 'Не хватает: {mods}. «Установить» скачает их с Modrinth.',
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    few: 'Не хватает: {mods}. «{action}» скачает их с Modrinth.',
+    many: 'Не хватает: {mods}. «{action}» скачает их с Modrinth.',
+    one: 'Не хватает: {mods}. «{action}» скачает его с Modrinth.',
+    other: 'Не хватает: {mods}. «{action}» скачает их с Modrinth.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'На Modrinth пока нет {mod} для Minecraft {mc}',
   'New Window': 'Новое окно',

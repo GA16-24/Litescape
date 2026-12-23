@@ -7,9 +7,9 @@ export { choose };
 
 /** English text that changes with a count. */
 const EN = {
-  'Missing {mods}. Install downloads them from Modrinth.': {
-    one: 'Missing {mods}. Install downloads it from Modrinth.',
-    other: 'Missing {mods}. Install downloads them from Modrinth.',
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    one: 'Missing {mods}. “{action}” downloads it from Modrinth.',
+    other: 'Missing {mods}. “{action}” downloads them from Modrinth.',
   },
   'Litescape {version} works with {ready} of the {n} instances found.': {
     one: 'Litescape {version} works with {ready} of the {n} instance found.',

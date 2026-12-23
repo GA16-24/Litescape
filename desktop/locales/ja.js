@@ -7,6 +7,7 @@ export default {
   'Add folder…': 'フォルダーを追加…',
   'Add instance folder…': 'インスタンスフォルダーを追加…',
   'Add missing mods': '足りない MOD を追加',
+  'Add {mods} manually from Modrinth.': 'Modrinth から {mods} を手動で追加してください。',
   'Agree to the Minecraft EULA first': '先に Minecraft EULA に同意してください',
   'App version': 'アプリのバージョン',
   'Bring All to Front': 'すべてを手前に移動',
@@ -92,8 +93,8 @@ export default {
   Minimize: '最小化',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     'ゲームが見つからない場合は、このセッションでライブラリを検索するか、フォルダーを直接追加してください。深い階層のフォルダーはスキップされることがあります。',
-  'Missing {mods}. Install downloads them from Modrinth.': {
-    other: '{mods} がありません。「インストール」で Modrinth からダウンロードします。',
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    other: '{mods} がありません。「{action}」で Modrinth からダウンロードします。',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth にはまだ Minecraft {mc} 用の {mod} がありません',
   'New Window': '新規ウインドウ',

@@ -73,6 +73,71 @@ test('shouldUpdate never downgrades and replaces a jar for another Minecraft lin
   assert.ok(!shouldUpdate(null, '0.3.0+26.3'));
 });
 
+test('an install request for a newer instance cannot download dependencies or downgrade it', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-newer-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'Newer');
+  const current = path.join(dir, 'mods', 'newer.jar');
+  const bundle = path.join(root, 'bundled');
+  write(path.join(dir, 'minecraftinstance.json'), { gameVersion: '26.3', baseModLoader: { name: 'fabric' } });
+  jar(current, { id: 'litweb', version: '0.7.0+26.3' });
+  const before = fs.readFileSync(current);
+  jar(path.join(bundle, 'lit.jar'), { id: 'litweb', version: '0.6.0+26.3', depends: { minecraft: '26.3' } });
+  const lookup = () => scan({ curseforge: [root] }, [], bundledMods(bundle))[0];
+  const request = ctx.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected download'));
+  const row = lookup();
+  assert.equal(row.blocker, null);
+  assert.equal(row.update, false);
+  assert.deepEqual(row.missing, ['fabric-api', 'malilib', 'litematica']);
+  await assert.rejects(installInstance(row, lookup), /instance changed/);
+  assert.equal(request.mock.callCount(), 0);
+  assert.deepEqual(fs.readFileSync(current), before);
+
+  const other = path.join(dir, 'mods', 'other.jar');
+  for (const [first, second] of [
+    [current, other],
+    [other, current],
+  ]) {
+    jar(first, { id: 'litweb', version: row.mod.version });
+    jar(second, { id: 'litweb', version: row.installed });
+    const duplicate = lookup();
+    assert.equal(duplicate.installed, '0.7.0+26.3');
+    assert.equal(duplicate.update, false);
+    await assert.rejects(installInstance(duplicate, lookup), /instance changed/);
+    assert.throws(() => install(dir, row.mod), /instance changed/);
+    assert.deepEqual(fs.readFileSync(second), before);
+    assert.ok(fs.existsSync(first));
+  }
+  assert.equal(request.mock.callCount(), 0);
+});
+
+test('a newer copy appearing during dependency repair invalidates the request', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-repair-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'Current');
+  const mods = path.join(dir, 'mods');
+  const bundle = path.join(root, 'bundled');
+  write(path.join(dir, 'minecraftinstance.json'), { gameVersion: '26.3', baseModLoader: { name: 'fabric' } });
+  const mod = { id: 'litweb', version: '0.6.0+26.3', depends: { minecraft: '26.3' } };
+  jar(path.join(bundle, 'lit.jar'), mod);
+  jar(path.join(mods, 'current.jar'), mod);
+  const lookup = () => scan({ curseforge: [root] }, [], bundledMods(bundle))[0];
+  const row = lookup();
+  const file = {
+    filename: 'api.jar',
+    url: 'https://cdn.modrinth.com/api.jar',
+    hashes: { sha512: crypto.createHash('sha512').update('download').digest('hex') },
+  };
+  ctx.mock.method(globalThis, 'fetch', async (url) => {
+    if (url !== file.url) return Response.json([{ files: [file] }]);
+    jar(path.join(mods, 'newer.jar'), { id: 'litweb', version: '0.7.0+26.3' });
+    return new Response('download');
+  });
+  await assert.rejects(installInstance(row, lookup), /instance changed/);
+  assert.notEqual(lookup().key, row.key);
+  assert.deepEqual(fs.readdirSync(mods).sort(), ['current.jar', 'newer.jar']);
+});
+
 test('Modrinth uses the applied content set in the active library and refreshes without updating jars', (ctx) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
   ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));

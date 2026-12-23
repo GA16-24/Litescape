@@ -7,6 +7,7 @@ export default {
   'Add folder…': 'Añadir carpeta…',
   'Add instance folder…': 'Añadir carpeta de instancia…',
   'Add missing mods': 'Añadir los mods que faltan',
+  'Add {mods} manually from Modrinth.': 'Añade {mods} manualmente desde Modrinth.',
   'Agree to the Minecraft EULA first': 'Acepta primero el EULA de Minecraft',
   'App version': 'Versión de la app',
   'Bring All to Front': 'Traer todo al frente',
@@ -94,9 +95,9 @@ export default {
   Minimize: 'Minimizar',
   'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
     '¿Falta un juego? Busca en una biblioteca durante esta sesión o añade la carpeta directamente. Se pueden omitir las carpetas muy anidadas.',
-  'Missing {mods}. Install downloads them from Modrinth.': {
-    one: 'Falta {mods}. Instalar lo descarga de Modrinth.',
-    other: 'Faltan {mods}. Instalar los descarga de Modrinth.',
+  'Missing {mods}. “{action}” downloads them from Modrinth.': {
+    one: 'Falta {mods}. «{action}» lo descarga de Modrinth.',
+    other: 'Faltan {mods}. «{action}» los descarga de Modrinth.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth aún no tiene {mod} para Minecraft {mc}',
   'New Window': 'Nueva ventana',

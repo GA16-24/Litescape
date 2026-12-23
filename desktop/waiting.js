@@ -37,17 +37,19 @@ function row(i, duplicate) {
     info.append(note(i.blocker, true));
   } else {
     const missing = new Intl.ListFormat(lang).format(i.missing.map((d) => NAMES[d]));
-    if (missing)
-      info.append(
-        note(t('Missing {mods}. Install downloads them from Modrinth.', { mods: missing, n: i.missing.length }), true),
-      );
     if (i.mod && (!i.installed || i.update || (i.installed === i.mod.version && missing))) {
       const label = !i.installed
         ? t('Install')
         : i.installed !== i.mod.version
           ? t('Install {version}', { version: i.mod.version })
           : t('Add missing mods');
+      if (missing) {
+        const vars = { mods: missing, action: label, n: i.missing.length };
+        info.append(note(t('Missing {mods}. “{action}” downloads them from Modrinth.', vars), true));
+      }
       actions.push(el('button', { type: 'button', onclick: () => change('install') }, label));
+    } else if (missing) {
+      info.append(note(t('Add {mods} manually from Modrinth.', { mods: missing }), true));
     }
   }
   if (i.installed && !i.unsafe && !(i.shared && i.blocker))
