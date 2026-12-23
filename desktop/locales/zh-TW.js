@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': '將全部移至最前',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     '無法判斷此資料夾執行的 Minecraft 版本。請先在其中安裝 Fabric API。',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    '無法驗證模組檔案。請檢查 mods 資料夾中的連結，或在啟動器中管理此實例。',
   'Check for Updates…': '檢查更新…',
   'Choose a Minecraft instance folder': '選擇 Minecraft 實例資料夾',
   'Clear weather': '晴天',

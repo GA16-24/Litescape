@@ -21,9 +21,8 @@ import {
   bundledMods,
   createInstance,
   defaultRoots,
-  install,
-  installDeps,
   installerInstances,
+  installInstance,
   mcBase,
   mcBases,
   modFor,
@@ -264,23 +263,15 @@ function setupInstaller() {
     if (!known.has(dir)) throw new Error('Unknown instance folder');
     return known.get(dir);
   };
-  // Dependencies first: Litescape alone stops the game from starting if Fabric API is missing.
-  const installAll = async (dir, mc) => {
-    const mod = modFor(mods, mc);
-    if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
-    await installDeps(dir, mc);
-    install(dir, mod);
-  };
   handle('instances', list);
   handle('install', async (dir) => {
-    const i = checked(dir);
-    if (i.blocker) throw new Error(i.blocker);
-    await installAll(i.dir, i.mc);
+    await installInstance(checked(dir));
     return list();
   });
   handle('create-instance', async () => {
     if (!newest) throw new Error(t('This build has no mod jar'));
-    await installAll(await createInstance(defaultRoots().vanilla[0], newest), newest);
+    const dir = await createInstance(defaultRoots().vanilla[0], newest);
+    await installInstance({ dir, mc: newest, mod: modFor(mods, newest) });
     return list();
   });
   handle('uninstall', (dir) => {

@@ -408,6 +408,7 @@ function modrinth(root, recovered, protection) {
     }
     out.push({
       launcher: MODRINTH,
+      recovered: !row,
       name: typeof row?.name === 'string' && row.name.trim() ? row.name : leaf,
       dir,
       mc: typeof row?.game_version === 'string' ? row.game_version : null,
@@ -415,6 +416,22 @@ function modrinth(root, recovered, protection) {
     });
   }
   return out;
+}
+
+function linkedModsMessage() {
+  return t("Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.");
+}
+
+function recoveryBlocker(dir) {
+  try {
+    const mods = path.join(dir, 'mods');
+    if (!fs.lstatSync(dir).isDirectory() || !fs.lstatSync(mods).isDirectory()) return linkedModsMessage();
+    const files = fs.readdirSync(mods, { withFileTypes: true });
+    if (files.some((entry) => /\.jar(?:\.part)?$/i.test(entry.name) && !entry.isFile())) return linkedModsMessage();
+    return null;
+  } catch {
+    return linkedModsMessage();
+  }
 }
 
 /** A folder the user picked: a Prism or CurseForge instance, or else a plain game folder. */
@@ -527,7 +544,7 @@ export function scan(roots, folders, mods, protection) {
         ...i,
         mc,
         mod,
-        blocker,
+        blocker: i.recovered ? (recoveryBlocker(i.dir) ?? blocker) : blocker,
         installed: all.find((j) => j.ids.includes(MOD_ID))?.version ?? null,
         missing: DEPS.filter((d) => !has(d)),
       };
@@ -555,15 +572,33 @@ export function installerInstances(roots, folders, mods) {
   return instances;
 }
 
+export async function installInstance({ dir, mc, mod, blocker, recovered }) {
+  if (blocker) throw new Error(blocker);
+  if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
+  const check = () => {
+    const problem = recovered && recoveryBlocker(dir);
+    if (problem) throw new Error(problem);
+  };
+  // The player can change the folder after discovery or while dependencies download.
+  check();
+  await installDeps(dir, mc, DEPS, undefined, check);
+  check();
+  install(dir, mod);
+}
+
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
-export function install(dir, mod, removeOld) {
+export function install(dir, mod, removeOld = fs.rmSync) {
   const modsDir = path.join(dir, 'mods');
   fs.mkdirSync(modsDir, { recursive: true });
   const target = path.join(modsDir, path.basename(mod.file));
   const part = `${target}.part`; // not a .jar, so a half-copied file is never loaded
+  const old = jars(dir).filter((j) => j.ids.includes(MOD_ID));
+  for (const file of [target, part, ...old.map((j) => j.file)]) {
+    if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(linkedModsMessage());
+  }
   fs.copyFileSync(mod.file, part);
   try {
-    uninstall(dir, removeOld);
+    for (const j of old) removeOld(j.file);
     fs.renameSync(part, target);
   } catch (e) {
     fs.rmSync(part, { force: true });
@@ -615,7 +650,7 @@ export async function get(url, type = 'json', { signal, deadline = Date.now() + 
 }
 
 /** Downloads the newest Fabric build of each dependency the instance lacks from Modrinth, checking its hash. */
-export async function installDeps(dir, mc, deps = DEPS, signal) {
+export async function installDeps(dir, mc, deps = DEPS, signal, check) {
   signal?.throwIfAborted();
   const budget = { signal, deadline: Date.now() + DOWNLOAD_MS };
   const modsDir = path.join(dir, 'mods');
@@ -634,6 +669,7 @@ export async function installDeps(dir, mc, deps = DEPS, signal) {
     }
     // The name comes from the network: keep it a plain file name inside mods/.
     const target = path.join(modsDir, `${file.filename.replace(/\.jar$/, '').replace(/[^\w.+-]/g, '_')}.jar`);
+    check?.();
     fs.writeFileSync(`${target}.part`, data);
     fs.renameSync(`${target}.part`, target);
   }

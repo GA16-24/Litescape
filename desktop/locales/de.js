@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'Alle nach vorne bringen',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     'Welche Minecraft-Version dieser Ordner nutzt, ist nicht erkennbar. Installiere zuerst Fabric API darin.',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'Die Mod-Dateien lassen sich nicht überprüfen. Prüfe den Ordner „mods“ auf Verknüpfungen oder verwalte diese Instanz im Launcher.',
   'Check for Updates…': 'Nach Updates suchen…',
   'Choose a Minecraft instance folder': 'Wähle einen Minecraft-Instanzordner',
   'Clear weather': 'Klares Wetter',

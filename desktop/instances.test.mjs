@@ -16,6 +16,7 @@ import {
   install,
   installDeps,
   installerInstances,
+  installInstance,
   mcMatches,
   scan,
   shouldUpdate,
@@ -271,6 +272,70 @@ test('a cold lock protects a saved logical profiles path before alias deduplicat
     [['Modrinth App', '0.1.0']],
   );
   assert.ok(fs.existsSync(previous));
+});
+
+test('stale and locked Modrinth recovery protects linked mods through explicit install and retries', {
+  skip: process.platform === 'win32',
+}, async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-mr-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'profiles', 'Workshop');
+  const mods = path.join(dir, 'mods');
+  const external = path.join(root, 'shared.jar');
+  const link = path.join(mods, 'current.jar');
+  const bundled = path.join(root, 'bundled');
+  jar(external, { id: 'litweb', version: '0.7.0+26.3' });
+  const before = fs.readFileSync(external);
+  jar(path.join(bundled, 'new.jar'), { id: 'litweb', version: '0.6.0+26.3', depends: { minecraft: '26.3' } });
+  jar(path.join(mods, 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  const db = new DatabaseSync(path.join(root, 'app.db'));
+  ctx.after(() => db.close());
+  db.exec(`CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT);
+    INSERT INTO profiles VALUES ('Removed','Gone','1.21.11','fabric')`);
+  const refresh = () => installerInstances({ modrinth: [root] }, [dir], bundledMods(bundled))[0];
+  const ready = refresh();
+  assert.equal(ready.blocker, null);
+  fs.symlinkSync(external, link);
+  const request = ctx.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected download');
+  });
+  const warning = /Check for links in the mods folder/;
+  await assert.rejects(installInstance(ready), warning);
+  for (const locked of [false, true]) {
+    if (locked) db.exec('BEGIN EXCLUSIVE');
+    const blocked = refresh();
+    assert.equal(blocked.launcher, 'Modrinth App');
+    assert.match(blocked.blocker, warning);
+    await assert.rejects(installInstance(blocked), warning);
+    assert.throws(() => install(dir, blocked.mod), warning);
+    assert.equal(fs.readlinkSync(link), external);
+    assert.deepEqual(fs.readFileSync(external), before);
+    assert.deepEqual(fs.readdirSync(mods).sort(), ['api.jar', 'current.jar']);
+    if (locked) db.exec('ROLLBACK');
+  }
+  assert.equal(request.mock.callCount(), 0);
+  fs.unlinkSync(link);
+  fs.symlinkSync(path.join(root, 'missing.jar'), link);
+  assert.match(refresh().blocker, warning);
+  fs.unlinkSync(link);
+  const file = {
+    filename: 'malilib.jar',
+    url: 'https://cdn.modrinth.com/malilib.jar',
+    hashes: { sha512: crypto.createHash('sha512').update('download').digest('hex') },
+  };
+  request.mock.mockImplementation(async (url) => {
+    if (url !== file.url) return Response.json([{ files: [file] }]);
+    fs.symlinkSync(external, link);
+    return new Response('download');
+  });
+  await assert.rejects(installInstance(refresh()), warning);
+  assert.equal(fs.readlinkSync(link), external);
+  assert.deepEqual(fs.readdirSync(mods).sort(), ['api.jar', 'current.jar']);
+  fs.unlinkSync(link);
+  for (const id of ['malilib', 'litematica']) jar(path.join(mods, `${id}.jar`), { id, version: '1' });
+  await installInstance(refresh());
+  assert.equal(refresh().installed, '0.6.0+26.3');
+  assert.deepEqual(fs.readFileSync(external), before);
 });
 
 test('Modrinth recovery ignores linked jars and oversized metadata but accepts a large jar', (ctx) => {

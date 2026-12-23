@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': 'すべてを手前に移動',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     'このフォルダーで動く Minecraft のバージョンがわかりません。先に Fabric API を導入してください。',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    'MOD ファイルを確認できません。mods フォルダー内のリンクを確認するか、ランチャーでこのインスタンスを管理してください。',
   'Check for Updates…': 'アップデートを確認…',
   'Choose a Minecraft instance folder': 'Minecraft のインスタンスフォルダーを選択',
   'Clear weather': '晴れにする',

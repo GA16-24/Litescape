@@ -12,6 +12,8 @@ export default {
   'Bring All to Front': '모두 앞으로 가져오기',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
     '이 폴더의 Minecraft 버전을 알 수 없습니다. 먼저 Fabric API를 설치하세요.',
+  "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
+    '모드 파일을 확인할 수 없습니다. mods 폴더에 링크가 있는지 확인하거나 런처에서 이 인스턴스를 관리하세요.',
   'Check for Updates…': '업데이트 확인…',
   'Choose a Minecraft instance folder': 'Minecraft 인스턴스 폴더 선택',
   'Clear weather': '맑은 날씨',
