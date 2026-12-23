@@ -146,6 +146,8 @@ export default {
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     '伺服器需要 Java {java}。請啟動一次 Minecraft {mc}，讓啟動器下載它，或安裝 Java {java}',
   'The test server stopped. Its log is in the Test Server window': '測試伺服器已停止。記錄在測試伺服器視窗中',
+  'These profiles share a mods folder. Changes affect all of them.':
+    '這些設定檔共用同一個模組資料夾。變更會影響所有這些設定檔。',
   'This build has more blocks than this device can show': '此建築的方塊數超過了此裝置能顯示的上限',
   'This build has no mod jar': '此版本沒有模組 jar',
   'This build has no mod jar for Minecraft {mc}': '此版本沒有適用於 Minecraft {mc} 的模組 jar',

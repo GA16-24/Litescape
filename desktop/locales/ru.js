@@ -157,6 +157,8 @@ export default {
     'Серверу нужна Java {java}. Запустите Minecraft {mc} один раз, чтобы лаунчер её скачал, или установите Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'Тестовый сервер остановился. Его лог — в окне «Тестовый сервер»',
+  'These profiles share a mods folder. Changes affect all of them.':
+    'Эти профили используют общую папку модов. Изменения затронут их все.',
   'This build has more blocks than this device can show':
     'В этой постройке больше блоков, чем может показать это устройство',
   'This build has no mod jar': 'В этой версии приложения нет jar-файла мода',

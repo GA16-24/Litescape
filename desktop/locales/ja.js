@@ -152,6 +152,8 @@ export default {
     'サーバーには Java {java} が必要です。Minecraft {mc} を一度起動してランチャーにダウンロードさせるか、Java {java} をインストールしてください',
   'The test server stopped. Its log is in the Test Server window':
     'テストサーバーが停止しました。ログはテストサーバーのウインドウで確認できます',
+  'These profiles share a mods folder. Changes affect all of them.':
+    'これらのプロファイルは mods フォルダーを共有しています。変更はすべてのプロファイルに反映されます。',
   'This build has more blocks than this device can show':
     'この建築には、この端末で表示できるより多くのブロックがあります',
   'This build has no mod jar': 'このビルドには MOD の jar がありません',

@@ -149,6 +149,8 @@ export default {
     '서버에는 Java {java}가 필요합니다. 런처가 내려받도록 Minecraft {mc}을(를) 한 번 실행하거나 Java {java}를 설치하세요',
   'The test server stopped. Its log is in the Test Server window':
     '테스트 서버가 멈췄습니다. 로그는 테스트 서버 창에 있습니다',
+  'These profiles share a mods folder. Changes affect all of them.':
+    '이 프로필들은 같은 모드 폴더를 사용합니다. 변경 사항은 모두에 적용됩니다.',
   'This build has more blocks than this device can show': '이 건축물은 이 기기가 표시할 수 있는 것보다 블록이 많습니다',
   'This build has no mod jar': '이 빌드에는 모드 jar가 없습니다',
   'This build has no mod jar for Minecraft {mc}': '이 빌드에는 Minecraft {mc}용 모드 jar가 없습니다',

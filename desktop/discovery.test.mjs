@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { gdLibrary, hmclLibraries, searchLibrary } from './discovery.js';
+import { gdLibrary, hmclLibraries, readText, searchLibrary } from './discovery.js';
 import { localHints } from './running.js';
 
 function fixture(ctx) {
@@ -143,14 +143,16 @@ test('concurrent requests share a scan, stay responsive and see changes on refoc
   ctx.after(() => clearInterval(timer));
   const first = refresh(request);
   assert.equal(first, refresh(request));
+  const fresh = refresh(request, true);
+  assert.notEqual(first, fresh);
   assert.equal((await first).length, 100);
   assert.ok(ticks > 0);
   const reload = performance.now();
+  assert.equal((await fresh).length, 100);
+  const refreshed = performance.now();
   fs.rmSync(path.join(root, 'instances/Pack-0/mmc-pack.json'));
   assert.equal((await refresh(request)).length, 99);
-  ctx.diagnostic(
-    `100 profiles: cold ${Math.round(reload - start)}ms, refresh ${Math.round(performance.now() - reload)}ms`,
-  );
+  ctx.diagnostic(`100 profiles: cold ${Math.round(reload - start)}ms, refresh ${Math.round(refreshed - reload)}ms`);
 });
 
 test('platform paths include HMCL, MultiMC, PolyMC, ATLauncher and GDLauncher library overrides', async (ctx) => {
@@ -238,5 +240,29 @@ test('MultiMC and PolyMC read their own Qt settings, preserve distinct packs and
       [launcher, 'Build', '26.3', 'Fabric', path.join(pack, '.minecraft')],
     );
     assert.deepEqual(prism(dir, libraries, launcher, file), []);
+  }
+});
+
+test('metadata reads stay on one bounded handle and discard changed files and links', (ctx) => {
+  const root = fixture(ctx);
+  const file = path.join(root, 'pack.json');
+  write(root, 'pack.json', 'first');
+  const original = fs.readSync;
+  const read = ctx.mock.method(fs, 'readSync', (fd, data) => {
+    assert.equal(typeof fd, 'number');
+    assert.equal(data.length, 5);
+    fs.renameSync(file, path.join(root, 'old.json'));
+    write(root, 'pack.json', 'other');
+    return original(fd, data);
+  });
+  assert.equal(readText(file), null);
+  assert.equal(read.mock.callCount(), 1);
+  read.mock.restore();
+  assert.equal(readText(file), 'other');
+  fs.truncateSync(file, 2 * 1024 * 1024 + 1);
+  assert.equal(readText(file), null);
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(path.join(root, 'old.json'), path.join(root, 'link'));
+    assert.equal(readText(path.join(root, 'link')), null);
   }
 });

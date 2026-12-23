@@ -21,6 +21,7 @@ import {
   prismInstance,
   readJson,
   subdirs,
+  versionProfile,
 } from './discovery.js';
 import { t } from './i18n.js';
 
@@ -222,7 +223,7 @@ const PROFILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.j
 function vanilla(root) {
   const out = [];
   for (const f of PROFILES) {
-    for (const p of Object.values(readJson(path.join(root, f))?.profiles ?? {})) {
+    for (const [profileId, p] of Object.entries(readJson(path.join(root, f))?.profiles ?? {})) {
       const id = p?.lastVersionId;
       if (typeof id !== 'string') continue;
       const fabric = /^fabric-loader-[^-]+-(.+)$/.exec(id);
@@ -230,6 +231,8 @@ function vanilla(root) {
       const name = p.name || (p.type === 'latest-release' ? 'Latest release' : id);
       out.push({
         launcher: 'Minecraft Launcher',
+        profileId,
+        versionId: id,
         name,
         dir: p.gameDir || root,
         mc: fabric ? fabric[1] : id,
@@ -353,21 +356,31 @@ function modsBlocker(dir, recovered) {
   }
 }
 
-/** A folder the user picked: a Prism or CurseForge instance, or else a plain game folder. */
 export function folderInstance(dir) {
-  return (
-    prismInstance(dir, t('Folder')) ??
-    prismInstance(path.dirname(dir), t('Folder')) ??
-    launcherInstance(dir) ??
-    curseforgeInstance(dir) ?? {
-      manual: true,
-      launcher: t('Folder'),
-      name: path.basename(dir),
-      dir,
-      mc: null,
-      fabric: null,
-    }
-  );
+  const target = physicalPath(dir);
+  const parent = path.dirname(target);
+  const leaf = path.basename(target);
+  const version = versionProfile(target, t('Folder'));
+  if (version) return version.dir === target ? version : { ...version, dir: target, fabric: null };
+  const pack = prismInstance(target, t('Folder')) ?? launcherInstance(target) ?? curseforgeInstance(target);
+  if (pack) return pack;
+  if (/^\.?minecraft$/.test(leaf)) {
+    const prism = prismInstance(parent, t('Folder'));
+    if (prism && prism.dir === target) return prism;
+  }
+  if (leaf === 'instance') {
+    const gd = launcherInstance(parent);
+    if (gd?.dir === target) return gd;
+  }
+  // A broken or incomplete launcher record is not permission to fall back to a leftover Fabric API.
+  const manual =
+    path.basename(parent) !== 'versions' &&
+    leaf !== 'instance' &&
+    !(/^\.?minecraft$/.test(leaf) && fs.existsSync(path.join(parent, 'mmc-pack.json'))) &&
+    !['instance.json', 'minecraftinstance.json', 'mmc-pack.json', 'versions', ...PROFILES].some((name) =>
+      fs.existsSync(path.join(target, name)),
+    );
+  return { manual, launcher: t('Folder'), name: path.basename(dir), dir: target, mc: null, fabric: null };
 }
 
 /** Where each launcher keeps its data on this OS. */
@@ -447,10 +460,19 @@ export function scan(roots, folders, mods) {
     return !owner || owner === i;
   });
   const manual = folders.filter((dir) => typeof dir === 'string' && path.isAbsolute(dir)).map(folderInstance);
-  return distinctProfiles(profiles, [...manual, ...fallback])
+  const inspected = new Map();
+  return distinctProfiles(profiles, [
+    ...manual.filter((i) => !i.manual),
+    ...fallback,
+    ...manual.filter((i) => i.manual),
+  ])
     .map((i) => {
-      const unsafe = modsBlocker(i.dir, i.recovered);
-      const all = recovered.get(i.dir) ?? jars(i.dir, { regularOnly: true });
+      if (!inspected.has(i.game)) {
+        const unsafe = modsBlocker(i.dir, i.recovered);
+        const all = recovered.get(i.dir) ?? (unsafe ? [] : jars(i.dir, { regularOnly: true }));
+        inspected.set(i.game, { unsafe, all });
+      }
+      const { all, unsafe } = inspected.get(i.game);
       const has = (id) => all.some((j) => j.ids.includes(id));
       const apis = all.filter((j) => j.ids.includes('fabric-api'));
       const api = apis.length === 1 ? /\+(\d+\.\d+(?:\.\d+)?)$/.exec(apis[0].version)?.[1] : null;
@@ -474,7 +496,7 @@ export function scan(roots, folders, mods) {
         mod,
         blocker: unsafe ?? blocker,
         unsafe: !!unsafe,
-        key: JSON.stringify([i.key, mc, installed]),
+        key: JSON.stringify([i.key, mc, installed, i.versionId, !!i.shared, i.launcher, !!(unsafe || blocker)]),
         installed,
         update: mod && shouldUpdate(installed, mod.version),
         missing: DEPS.filter((d) => !has(d)),
@@ -483,7 +505,7 @@ export function scan(roots, folders, mods) {
     .sort((a, b) => (a.blocker ? 1 : 0) - (b.blocker ? 1 : 0) || a.name.localeCompare(b.name));
 }
 
-export async function installInstance({ dir, mc, mod, blocker, recovered }) {
+export async function installInstance({ key, dir, mc, mod, blocker, recovered }, lookup) {
   if (blocker) throw new Error(blocker);
   if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
   const check = () => {
@@ -492,22 +514,31 @@ export async function installInstance({ dir, mc, mod, blocker, recovered }) {
   };
   // The player can change the folder after discovery or while dependencies download.
   check();
-  await installDeps(dir, mc, DEPS, undefined, check);
-  check();
+  const revalidate = async () => {
+    check();
+    const current = await lookup(key);
+    if (!current || current.key !== key || current.blocker || current.dir !== dir)
+      throw new Error(t('The instance changed. Check the list and try again.'));
+    check();
+  };
+  await installDeps(dir, mc, DEPS, undefined, revalidate);
+  await revalidate();
   install(dir, mod);
 }
 
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
 export function install(dir, mod, removeOld = fs.rmSync) {
+  const problem = modsBlocker(dir);
+  if (problem) throw new Error(problem);
   const modsDir = path.join(dir, 'mods');
   fs.mkdirSync(modsDir, { recursive: true });
   const target = path.join(modsDir, path.basename(mod.file));
-  const part = `${target}.part`; // not a .jar, so a half-copied file is never loaded
+  const part = path.join(modsDir, `${crypto.randomUUID()}.${path.basename(target)}.part`);
   const old = jars(dir).filter((j) => j.ids.includes(MOD_ID));
   for (const file of [target, part, ...old.map((j) => j.file)]) {
     if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(linkedModsMessage());
   }
-  fs.copyFileSync(mod.file, part);
+  fs.copyFileSync(mod.file, part, fs.constants.COPYFILE_EXCL);
   try {
     for (const j of old) removeOld(j.file);
     fs.renameSync(part, target);
@@ -582,9 +613,14 @@ export async function installDeps(dir, mc, deps = DEPS, signal, check) {
     }
     // The name comes from the network: keep it a plain file name inside mods/.
     const target = path.join(modsDir, `${file.filename.replace(/\.jar$/, '').replace(/[^\w.+-]/g, '_')}.jar`);
-    check?.();
-    fs.writeFileSync(`${target}.part`, data);
-    fs.renameSync(`${target}.part`, target);
+    await check?.();
+    const part = path.join(modsDir, `${crypto.randomUUID()}.${path.basename(target)}.part`);
+    fs.writeFileSync(part, data, { flag: 'wx' });
+    try {
+      fs.renameSync(part, target);
+    } finally {
+      fs.rmSync(part, { force: true });
+    }
   }
 }
 

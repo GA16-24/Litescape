@@ -236,40 +236,55 @@ function setupInstaller() {
   // Every jar carries the same mod version, followed by +<Minecraft line>.
   const version = mods[0]?.version.split('+')[0];
   const library = new Set();
-  const discover = () =>
-    refresh({
-      roots: { ...defaultRoots(), library: [...library] },
-      folders: folders(),
-      mods,
-      language: lang,
-      running: !!process.versions.electron,
-    });
+  const discover = (fresh = false) =>
+    refresh(
+      {
+        roots: { ...defaultRoots(), library: [...library] },
+        folders: folders(),
+        mods,
+        language: lang,
+        running: !!process.versions.electron,
+      },
+      fresh,
+    );
   let known = new Set();
   const list = async () => {
     const instances = await discover();
     known = new Set(instances.map((i) => i.key));
     return { mod: version && { version }, instances };
   };
-  // Recheck the selected profile, including its physical path and version, immediately before a write.
+  const changed = () => new Error(t('The instance changed. Check the list and try again.'));
   const checked = async (key) => {
-    const row = known.has(key) && (await discover()).find((i) => i.key === key);
-    if (!row) throw new Error(t('The instance changed. Check the list and try again.'));
+    const row = (await discover(true)).find((i) => i.key === key);
+    if (!row) throw changed();
+    if (row.unsafe) throw new Error(row.blocker);
     return row;
   };
+  // Multiple windows can select the same destination. Re-scan after earlier writes finish.
+  let writes = Promise.resolve();
+  const action = (channel, change) =>
+    handle(channel, (key) => {
+      const result = writes.then(async () => {
+        if (channel !== 'create-instance' && !known.has(key)) throw changed();
+        await change(key);
+        return list();
+      });
+      writes = result.catch(() => {});
+      return result;
+    });
   handle('instances', list);
-  handle('install', async (key) => {
-    await installInstance(await checked(key));
-    return list();
+  action('install', async (key) => installInstance(await checked(key), checked));
+  action('uninstall', async (key) => {
+    const row = await checked(key);
+    if (!row.installed || (row.shared && row.blocker)) throw changed();
+    uninstall(row.dir);
   });
-  handle('create-instance', async () => {
+  action('create-instance', async () => {
     if (!newest) throw new Error(t('This build has no mod jar'));
     const dir = await createInstance(defaultRoots().vanilla[0], newest);
-    await installInstance({ dir, mc: newest, mod: modFor(mods, newest) });
-    return list();
-  });
-  handle('uninstall', async (key) => {
-    uninstall((await checked(key)).dir);
-    return list();
+    const row = (await discover(true)).find((i) => i.dir === dir && i.profileId === 'litescape' && i.mc === newest);
+    if (!row) throw changed();
+    await installInstance(row, checked);
   });
   handle('search-library', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? win, {

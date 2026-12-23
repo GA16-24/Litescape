@@ -146,6 +146,8 @@ export default {
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     '服务器需要 Java {java}。请启动一次 Minecraft {mc}，让启动器下载它，或安装 Java {java}',
   'The test server stopped. Its log is in the Test Server window': '测试服务器已停止。日志在测试服务器窗口中',
+  'These profiles share a mods folder. Changes affect all of them.':
+    '这些配置共用同一个模组文件夹。更改将影响所有这些配置。',
   'This build has more blocks than this device can show': '此建筑的方块数超过了此设备能显示的上限',
   'This build has no mod jar': '此版本没有模组 jar',
   'This build has no mod jar for Minecraft {mc}': '此版本没有适用于 Minecraft {mc} 的模组 jar',

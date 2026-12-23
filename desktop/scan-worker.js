@@ -18,9 +18,10 @@ if (!isMainThread) {
 // Reuse the worker so a locked Modrinth index can fall back to its last known library.
 let worker;
 let pending;
-export function refresh(request) {
+export function refresh(request, fresh = false) {
   const key = JSON.stringify(request);
-  if (pending) return pending.key === key ? pending.result : pending.result.then(() => refresh(request));
+  if (pending)
+    return !fresh && pending.key === key ? pending.result : pending.result.then(() => refresh(request, fresh));
   worker ??= new Worker(new URL('./scan-worker.js', import.meta.url));
   const result = new Promise((resolve, reject) => {
     const timeout = setTimeout(failed, 15000);

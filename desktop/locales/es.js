@@ -155,6 +155,8 @@ export default {
     'El servidor necesita Java {java}. Inicia Minecraft {mc} una vez para que tu launcher lo descargue, o instala Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'El servidor de prueba se detuvo. Su registro está en la ventana Servidor de prueba',
+  'These profiles share a mods folder. Changes affect all of them.':
+    'Estos perfiles comparten la carpeta de mods. Los cambios afectan a todos ellos.',
   'This build has more blocks than this device can show':
     'Esta construcción tiene más bloques de los que este dispositivo puede mostrar',
   'This build has no mod jar': 'Esta versión no incluye el jar del mod',

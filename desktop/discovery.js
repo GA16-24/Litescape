@@ -2,11 +2,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export function readText(file) {
+  let fd;
   try {
-    const stat = fs.lstatSync(file);
-    if (stat.isFile() && stat.size <= 2 * 1024 * 1024) return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-  } catch {}
-  return null;
+    const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+    fd = fs.openSync(file, O_RDONLY | (O_NOFOLLOW ?? 0) | (O_NONBLOCK ?? 0));
+    const stat = fs.fstatSync(fd, { bigint: true });
+    if (!stat.isFile() || stat.size > 2n * 1024n * 1024n) return null;
+    const data = Buffer.alloc(Number(stat.size));
+    if (fs.readSync(fd, data) !== data.length) return null;
+    // Windows lacks O_NOFOLLOW. Also discard a launcher's replacement or partial rewrite during the read.
+    const current = fs.lstatSync(file, { bigint: true });
+    if (
+      !current.isFile() ||
+      current.dev !== stat.dev ||
+      current.ino !== stat.ino ||
+      current.size !== stat.size ||
+      current.mtimeNs !== stat.mtimeNs
+    )
+      return null;
+    return data.toString('utf8').replace(/^\uFEFF/, '');
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 export function readJson(file) {
@@ -79,6 +98,7 @@ export function prismInstance(dir, launcher = 'Prism Launcher') {
   const pack = readJson(path.join(dir, 'mmc-pack.json'));
   if (!pack || (pack.components != null && !Array.isArray(pack.components))) return null;
   const component = (uid) => pack.components?.find((entry) => entry?.uid === uid);
+  const minecraft = pack.components?.filter((entry) => entry?.uid === 'net.minecraft');
   const name = /^name=(.*)$/m.exec(readText(path.join(dir, 'instance.cfg')) ?? '')?.[1]?.trim() || path.basename(dir);
   const gameDir = ['minecraft', '.minecraft'].map((n) => path.join(dir, n)).find((d) => fs.existsSync(d));
   const loader = component('net.neoforged')
@@ -90,7 +110,13 @@ export function prismInstance(dir, launcher = 'Prism Launcher') {
         : component('net.fabricmc.fabric-loader')
           ? 'Fabric'
           : null;
-  return profile(gameDir ?? path.join(dir, '.minecraft'), launcher, name, component('net.minecraft')?.version, loader);
+  return profile(
+    gameDir ?? path.join(dir, '.minecraft'),
+    launcher,
+    name,
+    minecraft?.length === 1 ? minecraft[0].version : null,
+    loader,
+  );
 }
 
 function qtString(value) {
@@ -226,7 +252,8 @@ function portable(dir, source) {
   );
 }
 
-function versionProfile(dir, source) {
+export function versionProfile(dir, source) {
+  if (path.basename(path.dirname(dir)) !== 'versions') return null;
   const name = path.basename(dir);
   const data = readJson(path.join(dir, `${name}.json`));
   const version = manifest(data);
@@ -234,7 +261,8 @@ function versionProfile(dir, source) {
   const pcl = readText(path.join(dir, 'PCL', 'Setup.ini'));
   const hmcl = readJson(path.join(dir, '.hmcl', 'config', 'instance-game-settings.json'));
   const legacy = readJson(path.join(dir, 'hmclversion.cfg'));
-  const launcher = pcl ? 'PCL2' : hmcl || legacy ? 'HMCL' : source;
+  const modpack = readText(path.join(dir, 'modpack.cfg')) !== null;
+  const launcher = pcl ? 'PCL2' : hmcl || legacy || modpack ? 'HMCL' : source;
   const indie = /^VersionArgumentIndieV2:(True|False)\s*$/im.exec(pcl)?.[1].toLowerCase();
   const isolated = pcl
     ? indie
@@ -249,8 +277,9 @@ function versionProfile(dir, source) {
   const shared = pcl
     ? indie === 'false' || (!indie && /^VersionArgumentIndie:2\s*$/m.test(pcl))
     : !hmcl && legacy?.gameDirType === 0 && legacy.usesGlobal !== true;
-  if (pcl && (hmcl || legacy)) return profile(dir, launcher, name, version.mc, version.loader, false);
-  if (shared && !gameFiles(dir)) return profile(root, launcher, name, version.mc, version.loader);
+  if (pcl && (hmcl || legacy || modpack)) return profile(dir, launcher, name, version.mc, version.loader, false);
+  if (modpack) return profile(dir, launcher, name, version.mc, version.loader);
+  if (shared && !gameFiles(dir)) return { ...profile(root, launcher, name, version.mc, version.loader), shared: true };
   if (!isolated && !gameFiles(dir)) return null;
   return profile(dir, launcher, name, version.mc, version.loader, isolated);
 }
@@ -270,7 +299,7 @@ export function searchLibrary(root, source, readPack, limit = 384) {
       results.push(pack);
       continue;
     }
-    const version = path.basename(path.dirname(dir)) === 'versions' && versionProfile(dir, source);
+    const version = versionProfile(dir, source);
     if (version && (version.dir === dir || depth >= 2)) results.push(version);
     else if (gameFiles(dir)) results.push(portable(dir, source));
     if (version || depth === 4 || queue.length >= limit) continue;
@@ -333,7 +362,7 @@ export function extraProfiles(roots, readPack, source, running) {
 // Profile identity is separate from the game directory. Two profiles can share one mods folder.
 export function distinctProfiles(profiles, fallback) {
   const seen = new Set();
-  const games = new Set();
+  const games = new Map();
   const rows = [];
   function add(i, weak) {
     if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
@@ -343,11 +372,17 @@ export function distinctProfiles(profiles, fallback) {
     if (weak && games.has(game)) return;
     const leaf = path.basename(i.dir);
     const profile = /^\.?minecraft$/.test(leaf) ? path.join(physicalPath(path.dirname(i.dir)), leaf) : game;
-    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric, i.loader]);
+    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric, i.loader, i.profileId]);
     if (seen.has(key)) return;
     seen.add(key);
-    games.add(game);
-    rows.push({ ...i, key });
+    const row = { ...i, key, game };
+    const previous = games.get(game);
+    if (previous) {
+      previous.shared = true;
+      row.shared = true;
+    }
+    games.set(game, row);
+    rows.push(row);
   }
   for (const i of profiles) add(i, false);
   for (const i of fallback) add(i, true);

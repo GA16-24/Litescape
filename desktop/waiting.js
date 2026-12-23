@@ -25,7 +25,12 @@ function row(i, duplicate) {
     .filter(Boolean)
     .join(' · ');
   const info = el('div', {}, el('div', { className: 'name' }, i.name), el('div', { className: 'meta' }, meta));
-  if (duplicate) info.append(note(i.dir));
+  if (duplicate) info.append(note([i.dir, i.versionId].filter(Boolean).join(' · ')));
+  const shared = t('These profiles share a mods folder. Changes affect all of them.');
+  if (i.shared) info.append(note(shared, true));
+  const change = (action) => {
+    if (!i.shared || window.confirm(shared)) act(action, i.key);
+  };
   if (i.installed) info.append(note(t('Litescape {version} installed', { version: i.installed })));
   const actions = [];
   if (i.blocker) {
@@ -42,11 +47,11 @@ function row(i, duplicate) {
         : i.installed !== i.mod.version
           ? t('Install {version}', { version: i.mod.version })
           : t('Add missing mods');
-      actions.push(el('button', { type: 'button', onclick: () => act('install', i.key) }, label));
+      actions.push(el('button', { type: 'button', onclick: () => change('install') }, label));
     }
   }
-  if (i.installed && !i.unsafe)
-    actions.push(el('button', { type: 'button', onclick: () => act('uninstall', i.key) }, t('Remove')));
+  if (i.installed && !i.unsafe && !(i.shared && i.blocker))
+    actions.push(el('button', { type: 'button', onclick: () => change('uninstall') }, t('Remove')));
   return el('li', {}, info, ...actions);
 }
 
@@ -86,9 +91,17 @@ async function act(action, arg) {
   else if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
   try {
     render(await window.litescape[action](arg));
+    if (error.textContent === t('The instance changed. Check the list and try again.')) error.textContent = '';
   } catch (e) {
     summary.textContent = before;
     const message = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    if (message === t('The instance changed. Check the list and try again.')) {
+      try {
+        render(await window.litescape.instances());
+      } catch {
+        list.replaceChildren();
+      }
+    }
     // Windows locks a loaded jar, so a file error usually means the game is still running.
     error.textContent = /^E[A-Z]+:/.test(message)
       ? t('{error}. If Minecraft is running in that instance, close it and try again.', { error: message })

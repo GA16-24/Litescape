@@ -177,8 +177,9 @@ for (const locked of [false, true]) {
     assert.deepEqual(fs.readFileSync(previous), before);
     assert.deepEqual(
       rows.filter((i) => i.dir !== other).map((i) => i.installed),
-      locked ? ['0.1.0'] : ['0.1.0', '0.1.0'],
+      locked ? ['0.1.0'] : ['0.1.0', null],
     );
+    if (!locked) assert.ok(rows.find((i) => i.name === 'Shared').unsafe);
     const storage = path.join(root, 'Storage');
     fs.renameSync(profile, storage);
     fs.symlinkSync(storage, profile, 'junction');
@@ -325,12 +326,12 @@ test('stale and locked Modrinth recovery protects linked mods through explicit i
     fs.symlinkSync(external, link);
     return new Response('download');
   });
-  await assert.rejects(installInstance(refresh()), warning);
+  await assert.rejects(installInstance(refresh(), refresh), warning);
   assert.equal(fs.readlinkSync(link), external);
   assert.deepEqual(fs.readdirSync(mods).sort(), ['api.jar', 'current.jar']);
   fs.unlinkSync(link);
   for (const id of ['malilib', 'litematica']) jar(path.join(mods, `${id}.jar`), { id, version: '1' });
-  await installInstance(refresh());
+  await installInstance(refresh(), refresh);
   assert.equal(refresh().installed, '0.6.0+26.3');
   assert.deepEqual(fs.readFileSync(external), before);
 });
@@ -804,4 +805,99 @@ test('portable and running games need confirmed metadata and stale or linked fil
   await assert.rejects(installInstance(rows[0]), /verify the mod files/);
   assert.throws(() => uninstall(dir), /verify the mod files/);
   assert.deepEqual(fs.readdirSync(storage), ['api.jar']);
+});
+
+test('directly selecting an isolated game respects its launcher even with stale Fabric API', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-manual-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const pcl = path.join(root, 'versions', 'Forge');
+  const gd = path.join(root, 'Pack', 'instance');
+  const pack = path.join(root, 'versions', 'Builder');
+  const mods = [{ mc: '26.3', version: '1' }];
+  for (const dir of [gd, pcl]) jar(path.join(dir, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  write(path.join(gd, '..', 'instance.json'), {
+    name: 'Pack',
+    game_configuration: { version: { release: '1.21.11', modloaders: [{ type: 'forge' }] } },
+  });
+  write(path.join(pcl, 'Forge.json'), {
+    id: 'Forge',
+    inheritsFrom: '1.21.11',
+    libraries: [{ name: 'net.minecraftforge:forge:1' }],
+  });
+  write(path.join(pcl, 'PCL', 'Setup.ini'), 'VersionArgumentIndieV2:True');
+  for (const i of scan({}, [pcl, gd], mods)) {
+    assert.equal(i.loader, 'Forge');
+    assert.equal(i.blocker, 'Not a Fabric instance');
+  }
+  write(path.join(pack, 'Builder.json'), {
+    id: 'Builder',
+    inheritsFrom: '26.3',
+    libraries: [{ name: 'net.fabricmc:fabric-loader:1' }],
+  });
+  write(path.join(pack, 'hmclversion.cfg'), { gameDirType: 0, usesGlobal: false });
+  write(path.join(pack, 'modpack.cfg'), {});
+  const [builder] = scan({ library: [root] }, [], mods).filter((i) => i.name === 'Builder');
+  assert.equal(builder.dir, pack);
+  assert.equal(builder.blocker, null);
+  write(path.join(pack, 'PCL', 'Setup.ini'), 'VersionArgumentIndieV2:True');
+  jar(path.join(pack, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  assert.match(scan({}, [pack], mods)[0].blocker, /verify Fabric/);
+});
+
+test('shared official profiles have distinct actions, a warning and one jar inspection per scan', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-shared-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  write(path.join(root, 'launcher_profiles.json'), {
+    profiles: {
+      a: { name: 'Team', lastVersionId: 'fabric-loader-0.18.4-26.3' },
+      b: { name: 'Team', lastVersionId: 'fabric-loader-0.19.1-26.3' },
+    },
+  });
+  const file = path.join(root, 'mods', 'old.jar');
+  jar(file, { id: 'litweb', version: '0.1' });
+  const opened = ctx.mock.method(fs, 'openSync');
+  const rows = scan({ vanilla: [root] }, [], []);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((i) => i.shared));
+  assert.notEqual(rows[0].key, rows[1].key);
+  assert.equal(opened.mock.calls.filter((c) => c.arguments[0] === file).length, 1);
+  write(path.join(root, 'mmc-pack.json'), {
+    components: [
+      { uid: 'net.minecraft', version: '26.3' },
+      { uid: 'net.minecraft', version: '1.21.11' },
+      { uid: 'net.fabricmc.fabric-loader' },
+    ],
+  });
+  assert.match(scan({}, [root], [{ mc: '26.3', version: '1' }])[0].blocker, /verify Fabric/);
+});
+
+test('a loader change during download stops the first write, and existing temporary links stay untouched', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-check-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'Pack');
+  const file = path.join(root, 'libs', 'lit.jar');
+  jar(file, { id: 'litweb', version: '1', depends: { minecraft: '26.3' } });
+  const save = (type) =>
+    write(path.join(dir, 'instance.json'), { id: '26.3', launcher: { name: 'Pack', loaderVersion: { type } } });
+  save('Fabric');
+  const lookup = () => scan({ library: [dir] }, [], bundledMods(path.dirname(file)))[0];
+  const download = {
+    filename: 'api.jar',
+    url: 'https://cdn.modrinth.com/api.jar',
+    hashes: { sha512: crypto.createHash('sha512').update('download').digest('hex') },
+  };
+  ctx.mock.method(globalThis, 'fetch', async (url) => {
+    if (url !== download.url) return Response.json([{ files: [download] }]);
+    save('Forge');
+    return new Response('download');
+  });
+  const row = lookup();
+  await assert.rejects(installInstance(row, lookup), /instance changed/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'mods')), []);
+  const outside = path.join(root, 'untouched');
+  write(outside, 'original');
+  for (const name of ['api.jar.part', 'lit.jar.part']) fs.linkSync(outside, path.join(dir, 'mods', name));
+  await installDeps(dir, '26.3', ['fabric-api']);
+  install(dir, row.mod);
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'original');
 });
