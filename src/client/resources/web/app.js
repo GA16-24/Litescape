@@ -8264,6 +8264,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (k === '?') {
+    e.preventDefault();
     openPalette('');
     return;
   }

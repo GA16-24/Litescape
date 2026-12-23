@@ -429,6 +429,12 @@ async function check(name, browserType, executablePath) {
         if (await p.isVisible('#palette')) problems.push('Escape on a search result leaves the palette open');
         else if (!(await p.evaluate(() => document.activeElement.id === 'open-palette')))
           problems.push("closing the palette doesn't give the focus back to what opened it");
+        await p.keyboard.press('Shift+Slash');
+        if (!(await p.isVisible('#palette-input:focus:placeholder-shown')) || !(await p.isVisible('#pal-0')))
+          problems.push('? should open the palette with an empty, focused search and results');
+        await p.keyboard.press('Shift+Slash');
+        if ((await p.inputValue('#palette-input')) !== '?') problems.push("can't type ? in the open palette");
+        await p.keyboard.press('Escape');
         const densityProblem = await p.evaluate(async () => {
           const canvas = document.getElementById('gl');
           const { width, height } = canvas.getBoundingClientRect();
