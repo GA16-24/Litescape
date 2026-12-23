@@ -337,7 +337,11 @@ async function check(name, browserType, executablePath) {
     await p.keyboard.press('Escape');
     await p.click('[data-mode=single]');
     expect((await p.textContent('#layer-value')) === 'y 12', 'Layer opened above the cottage roof');
-    await p.locator('#layer-slider').press('End');
+    await p.locator('#layer-slider').press('ArrowUp');
+    expect(
+      (await p.textContent('#layer-value')) === 'y 13',
+      'the slider could not reach the empty slice above the roof',
+    );
     await p.click('[data-mode=all]');
     await p.click('[data-mode=single]');
     expect((await p.textContent('#layer-value')) === 'y 13', 'Layer discarded a deliberately empty slice');
