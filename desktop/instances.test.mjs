@@ -183,11 +183,13 @@ for (const locked of [false, true]) {
     const storage = path.join(root, 'Storage');
     fs.renameSync(profile, storage);
     fs.symlinkSync(storage, profile, 'junction');
-    const linked = installerInstances({ modrinth: [root] }, [storage], bundledMods(bundled));
-    assert.deepEqual(
-      linked.map((i) => [i.launcher, i.installed]),
-      [['Folder', '0.1.0']],
-    );
+    for (const saved of [[profile], [storage], [profile, storage]]) {
+      const linked = installerInstances({ modrinth: [root] }, saved, bundledMods(bundled));
+      assert.deepEqual(
+        linked.map((i) => [i.launcher, i.installed]),
+        [['Folder', '0.1.0']],
+      );
+    }
     assert.deepEqual(fs.readFileSync(path.join(storage, 'mods', 'old.jar')), before);
   });
 }
@@ -215,6 +217,11 @@ test('a cold lock protects a saved logical profiles path before alias deduplicat
   db.exec('BEGIN EXCLUSIVE');
   const refresh = (saved = [folder, profile]) => installerInstances({ modrinth: [root] }, saved, bundledMods(bundled));
   assert.equal(refresh([folder])[0].installed, '0.1.0');
+  write(path.join(root, 'launcher_profiles.json'), {
+    profiles: { pack: { name: 'Pack', gameDir: folder, lastVersionId: 'fabric-loader-0.20.1-26.3' } },
+  });
+  const [viaLauncher] = installerInstances({ vanilla: [root], modrinth: [root] }, [], bundledMods(bundled));
+  assert.equal(viaLauncher.installed, '0.1.0');
   assert.deepEqual(
     refresh().map((i) => i.installed),
     ['0.1.0'],
