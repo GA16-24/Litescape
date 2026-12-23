@@ -3662,8 +3662,7 @@ details.more:not([open]) > summary {
 .exported [data-no-export] {
   display: none;
 }
-.foot-line a,
-#export-ask a {
+.foot-line a {
   color: var(--accent);
 }
 .group-toggle[aria-expanded="true"] .i {

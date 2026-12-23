@@ -414,6 +414,7 @@ async function check(name, browserType, executablePath) {
     // A page exported and a picture taken now hold the file's textures, and stay here too.
     await p.click('#act-export');
     await p.waitForSelector('#export-save:not([disabled])');
+    expect(!(await p.locator('#export-dialog a[href*="/links"]').count()), 'the export dialog links to the survey');
     expect(
       /from the resource pack you're viewing with/.test(await p.textContent('#export-body')),
       "the export doesn't say it holds game textures",
