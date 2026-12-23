@@ -7,7 +7,7 @@ import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
-import { fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
+import { demoLanguage, fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
 import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
@@ -2957,8 +2957,12 @@ function resetView(key) {
   history.replaceState(null, '', pageUrl());
 }
 /** The page's address without a view. The query names this window's server, so a reload or a new window keeps it. */
-const pageUrl = () =>
-  location.pathname + (FILES ? location.search : `?${new URLSearchParams({ server: S.server || '' })}`);
+function pageUrl(language = demoLanguage()) {
+  if (FILES) return location.pathname + location.search;
+  const query = new URLSearchParams({ server: S.server || '' });
+  if (language) query.set('lang', language);
+  return `${location.pathname}?${query}`;
+}
 function pickServer(key) {
   closeServerMenu();
   if (key === viewServer()) return;
@@ -7662,7 +7666,8 @@ const langNames = (() => {
 })();
 function setLang(code) {
   try {
-    localStorage.setItem('litweb.lang', code);
+    if (demoLanguage()) history.replaceState(null, '', pageUrl(code) + location.hash);
+    else localStorage.setItem('litweb.lang', code);
   } catch {}
   applyLanguage();
 }

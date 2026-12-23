@@ -3,7 +3,15 @@ import { choose, LANGS, MC_LOCALE, translator } from './translate.js';
 
 export { LANGS, MC_LOCALE };
 
+export function demoLanguage() {
+  if (globalThis.location?.pathname !== '/demo/') return null;
+  const code = new URLSearchParams(location.search).get('lang');
+  return Object.hasOwn(LANGS, code) ? code : null;
+}
+
 export function pickLanguage() {
+  const demo = demoLanguage();
+  if (demo) return demo;
   let saved = null;
   try {
     saved = localStorage.getItem('litweb.lang');
