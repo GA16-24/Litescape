@@ -3231,10 +3231,11 @@ function renderInspector() {
         [true, t('Ghosts')],
         [false, t('Hidden')],
       ]
-        .map(
-          ([mode, label]) =>
-            `<button type="button" role="radio" aria-checked="${S.ghosts === mode}" data-missing="${mode}">${label}</button>`,
-        )
+        .map(([mode, label]) => {
+          const selected = S.ghosts === mode;
+          const tip = mode === true ? ` data-tip="${t('Missing-block ghosts')}" data-key="G"` : '';
+          return `<button type="button" role="radio" aria-checked="${selected}" tabindex="${selected ? 0 : -1}" data-missing="${mode}"${tip}>${label}</button>`;
+        })
         .join('')}</div>
       <div class="updated" id="updated-at">${esc(progressText(S, t))}</div>
     </section>`;
@@ -5545,10 +5546,7 @@ $('inspector').addEventListener('click', (e) => {
   if (t.closest('#json-mats')) return downloadMaterials();
   if (t.closest('#copy-block-report')) return copyBlockReport();
   const missing = t.closest('[data-missing]')?.dataset.missing;
-  if (missing) {
-    S.ghosts = missing === 'plan' ? 'plan' : missing === 'true';
-    return visibilityChanged();
-  }
+  if (missing) return setMissing(missing === 'plan' ? 'plan' : missing === 'true');
   if (t.closest('#spawn-marks')) return toggleSpawn();
   const wh = t.closest('[data-where]');
   if (wh) return setWhere(wh.dataset.where, wh.getAttribute('aria-checked') !== 'true');
@@ -5702,6 +5700,14 @@ $('inspector').addEventListener('focusout', (e) => {
   }
 });
 $('inspector').addEventListener('keydown', (e) => {
+  if (e.target.matches('[data-missing]') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (delta) {
+      e.preventDefault();
+      const choices = [...e.target.parentElement.children];
+      choices[(choices.indexOf(e.target) + delta + choices.length) % choices.length].click();
+    }
+  }
   if (e.target.id === 'pin-text' && e.key === 'Enter' && !e.isComposing) savePinDraft();
   if (S.pinDraft && e.key === 'Escape' && e.target.closest('#pins')) {
     e.stopPropagation();
@@ -5761,9 +5767,16 @@ function visibilityChanged() {
   remesh();
 }
 
-function toggleGhosts() {
-  S.ghosts = S.ghosts !== true;
+function setMissing(mode) {
+  S.ghosts = mode;
   visibilityChanged();
+  if (document.activeElement.matches('[data-missing]')) {
+    $('inspector').querySelector('[data-missing][aria-checked="true"]')?.focus();
+  }
+}
+
+function toggleGhosts() {
+  setMissing(S.ghosts !== true);
 }
 
 function setFilter(f) {
