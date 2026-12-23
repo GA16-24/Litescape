@@ -62,7 +62,7 @@ jobs:
     strategy:
       matrix:
         # windows-11-arm builds the arm64 installer natively, so each Windows arch gets its own .exe.
-        os: [macos-15, windows-2025, windows-11-arm, ubuntu-24.04]
+        os: [macos-26, windows-2025, windows-11-arm, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
