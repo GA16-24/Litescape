@@ -6039,9 +6039,13 @@ $('shot-dialog').addEventListener('change', showShotSize);
 async function shotBlob(size) {
   const shaded = shaderOn();
   const output = shaded ? $('gl-iris') : canvas;
+  const gl = shaded ? iris.gl : renderer.getContext();
   const zoom = camera.zoom;
   try {
     if (size) {
+      // Only report GL errors raised by this capture, not a previous frame.
+      while (!gl.isContextLost() && gl.getError() !== gl.NO_ERROR) {}
+      if (gl.isContextLost()) throw new Error('Lost WebGL context');
       const [w, h] = size;
       // Keep the same span on the shorter axis, as in frameBlocks, even when switching to portrait.
       camera.zoom *= Math.min(1, w / h) / Math.min(1, shotAspect());
@@ -6050,7 +6054,6 @@ async function shotBlob(size) {
     } else if (!shaded) frameCamera(canvas.clientWidth, canvas.clientHeight, 0);
     if (shaded) renderIris(performance.now(), size);
     else renderer.render(scene, camera);
-    const gl = shaded ? iris.gl : renderer.getContext();
     if (size && (gl.drawingBufferWidth !== size[0] || gl.drawingBufferHeight !== size[1] || gl.getError()))
       throw new Error('Screenshot render failed');
     return new Promise((ok, fail) => output.toBlob((b) => (b ? ok(b) : fail(new Error('empty canvas')))));
@@ -6064,8 +6067,9 @@ async function shotBlob(size) {
 $('shot-dialog').addEventListener('submit', async (event) => {
   if (event.submitter !== $('shot-save') || !S.data) return;
   const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
+  const size = shotSize();
   try {
-    const blob = await shotBlob(shotSize());
+    const blob = await shotBlob(size);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = file;
@@ -6073,7 +6077,8 @@ $('shot-dialog').addEventListener('submit', async (event) => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast(t('Screenshot saved'), file);
   } catch {
-    toast(t("Couldn't save screenshot"), t('Try a lower resolution.'), { error: true });
+    const hint = Math.max(...size) > 1920 ? t('Try a lower resolution.') : t('Try again');
+    toast(t("Couldn't save screenshot"), hint, { error: true });
   }
 });
 

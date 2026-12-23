@@ -183,6 +183,7 @@ async function checkShaderShot(browser, expect) {
   const viewport = () => p.locator('#gl-iris').evaluate((c) => [c.width, c.height, c.hidden].join());
   const original = await viewport();
   await p.click('#act-shot');
+  await p.locator('#gl-iris').evaluate((c) => c.getContext('webgl2').enable(0)); // stale INVALID_ENUM
   const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#shot-save')]);
   const png = readFileSync(await shot.path());
   expect(png.readUInt32BE(16) === 1920 && png.readUInt32BE(20) === 1080, 'shader export used the live scale');
@@ -375,6 +376,7 @@ async function check(name, browserType, executablePath) {
     await p.selectOption('#shot-size', '2560');
     expect((await p.textContent('#shot-pixels')) === '2560 × 1440', '2K does not show QHD dimensions');
     await p.keyboard.press('Escape');
+    await p.locator('#shot-dialog').waitFor({ state: 'hidden' });
     expect((await viewport()) === original, 'cancel changed the viewport');
     await p.keyboard.press('s');
     await p.selectOption('#shot-ratio', 'tall');
@@ -383,6 +385,7 @@ async function check(name, browserType, executablePath) {
     expect(image.readUInt32BE(16) === 1440 && image.readUInt32BE(20) === 2560, 'wrong portrait PNG dimensions');
     expect((await viewport()) === original, 'save changed the viewport');
     await p.click('#act-shot');
+    await p.selectOption('#shot-size', '1920');
     await p.locator('#gl').evaluate((c) => {
       c.toBlob = (done) => {
         delete c.toBlob;
@@ -390,7 +393,7 @@ async function check(name, browserType, executablePath) {
       };
     });
     await p.click('#shot-save');
-    await p.getByText("Couldn't save screenshot").waitFor();
+    await p.locator('.toast').filter({ hasText: "Couldn't save screenshot" }).getByText('Try again').waitFor();
     expect((await viewport()) === original, 'failed encoding changed the viewport');
 
     const unkept = await p.evaluate(() => !localStorage.getItem('litweb.textures'));
