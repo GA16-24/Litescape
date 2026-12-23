@@ -291,7 +291,7 @@ export function versionProfile(dir, source) {
     : !hmcl && legacy?.gameDirType === 0 && legacy.usesGlobal !== true;
   if (pcl && (hmcl || legacy || modpack)) return profile(dir, launcher, name, version.mc, version.loader, false);
   if (modpack) return profile(dir, launcher, name, version.mc, version.loader);
-  if (shared && !gameFiles(dir)) return { ...profile(root, launcher, name, version.mc, version.loader), shared: true };
+  if (shared) return { ...profile(root, launcher, name, version.mc, version.loader), shared: true };
   if (!isolated && !gameFiles(dir)) return null;
   return profile(dir, launcher, name, version.mc, version.loader, isolated);
 }
@@ -301,7 +301,7 @@ const skip =
 
 // Breadth first. Never follow a discovered symlink or walk into worlds and mod contents.
 export function searchLibrary(root, source, readPack, limit = 384) {
-  const queue = [[root, 0]];
+  const queue = [[path.resolve(root), 0]];
   const results = [];
   for (const [dir, depth] of queue) {
     if (!directory(dir)) continue;
@@ -312,8 +312,9 @@ export function searchLibrary(root, source, readPack, limit = 384) {
       continue;
     }
     const version = versionProfile(dir, source);
-    if (version && (version.dir === dir || depth >= 2)) results.push(version);
-    else if (gameFiles(dir)) results.push(portable(dir, source));
+    if (version) {
+      if (version.dir === dir || depth >= 2) results.push(version);
+    } else if (gameFiles(dir)) results.push(portable(dir, source));
     if (version || depth === 4 || queue.length >= limit) continue;
     for (const child of subdirs(dir, limit)) {
       const name = path.basename(child);
@@ -384,6 +385,7 @@ export function distinctProfiles(profiles, fallback, otherOwners = []) {
   const rows = [];
   function add(i, weak) {
     if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
+    i = { ...i, dir: path.resolve(i.dir) };
     const game = fs.existsSync(i.dir)
       ? physicalPath(i.dir)
       : path.join(physicalPath(path.dirname(i.dir)), path.basename(i.dir));

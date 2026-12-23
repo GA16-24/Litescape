@@ -1170,3 +1170,104 @@ test('saved GDLauncher games stay blocked when replaced with links and truncated
   fs.mkdirSync(path.join(cache, 'minecraft-1.21.11-0.19.0'));
   assert.ok(scan({}, [real], mods)[0].blocker);
 });
+
+test('logical game paths with trailing separators cannot bypass Forge metadata or link checks', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-logical-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const launcher = path.join(root, 'Launcher');
+  const pack = path.join(root, 'Pack');
+  const game = path.join(pack, 'instance');
+  const link = path.join(root, 'alias');
+  write(path.join(pack, 'instance.json'), {
+    name: 'Forge',
+    game_configuration: { version: { release: '26.3', modloaders: [{ type: 'forge' }] } },
+  });
+  jar(path.join(game, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  fs.symlinkSync(game, link, 'junction');
+  const mods = [{ mc: '26.3', version: '2' }];
+  for (const dir of [game, link]) {
+    const gameDir = dir + path.sep;
+    write(path.join(launcher, 'launcher_profiles.json'), {
+      profiles: { a: { name: 'Team', gameDir, lastVersionId: 'fabric-loader-0.20.1-26.3' } },
+    });
+    for (const [row] of [scan({ vanilla: [launcher] }, [], mods), scan({}, [gameDir], mods)]) {
+      assert.equal(row.dir, dir);
+      assert.equal(row.unsafe, dir === link);
+      assert.ok(row.blocker);
+      await assert.rejects(installInstance(row), /Fabric|verify the mod files/);
+    }
+  }
+  assert.throws(() => uninstall(link + path.sep), /verify the mod files/);
+  assert.deepEqual(fs.readdirSync(path.join(game, 'mods')), ['api.jar']);
+});
+
+test('custom official profiles defeat jar-only inference in a remembered game', async (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-custom-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const gameDir = path.join(root, 'Remembered');
+  const mods = [{ mc: '26.3', version: '2' }];
+  jar(path.join(gameDir, 'mods', 'api.jar'), { id: 'fabric-api', version: '1+26.3' });
+  const scanAll = () => scan({ vanilla: [root] }, [gameDir], mods);
+  const [initial] = scanAll();
+  assert.equal(initial.blocker, null);
+  for (const lastVersionId of ['Forge', 'quilt-loader-0.26.1-26.3', 'unknown']) {
+    write(path.join(root, 'launcher_profiles.json'), {
+      profiles: { custom: { name: 'Pack', gameDir, lastVersionId } },
+    });
+    const [row] = scanAll();
+    assert.notEqual(initial.key, row.key);
+    assert.ok(row.shared);
+    assert.ok(row.blocker);
+    await assert.rejects(installInstance(row), /verify Fabric/);
+  }
+});
+
+test('PCL2 shared settings override inactive version files for both discovery and direct selection', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-pcl-shared-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'versions', 'Game');
+  write(path.join(dir, 'PCL', 'Setup.ini'), 'VersionArgumentIndieV2:False');
+  write(path.join(dir, 'Game.json'), {
+    id: 'Game',
+    inheritsFrom: '26.3',
+    libraries: [{ name: 'net.fabricmc:fabric-loader:1' }],
+  });
+  write(path.join(dir, 'options.txt'), 'version:4325');
+  const inactive = path.join(dir, 'mods', 'old.jar');
+  jar(inactive, { id: 'litweb', version: '0.1' });
+  jar(path.join(root, 'mods', 'current.jar'), { id: 'litweb', version: '1' });
+  const before = fs.readFileSync(inactive);
+  const mods = [{ mc: '26.3', version: '1' }];
+  for (const results of [
+    scan({ library: [root] }, [], mods),
+    scan({}, [dir], mods),
+    scan({ library: [root] }, [dir], mods),
+  ]) {
+    assert.equal(results.length, 1);
+    assert.equal(results[0].dir, root);
+    assert.equal(results[0].installed, '1');
+    assert.ok(results[0].shared);
+  }
+  assert.deepEqual(scan({ running: [dir] }, [], mods), []);
+  assert.deepEqual(fs.readFileSync(inactive), before);
+});
+
+test('an uppercase unrelated jar blocks installation and survives removal even when it provides the mod ID', (ctx) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-occupied-'));
+  ctx.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, 'Pack');
+  const bundle = path.join(root, 'bundle');
+  write(path.join(dir, 'instance.json'), { id: '26.3', launcher: { name: 'Pack', loaderVersion: { type: 'Fabric' } } });
+  jar(path.join(bundle, 'litescape-26.3.jar'), { id: 'litweb', version: '2', depends: { minecraft: '26.3' } });
+  const [mod] = bundledMods(bundle);
+  const target = path.join(dir, 'mods', 'LITESCAPE-26.3.JAR');
+  jar(target, { id: 'unrelated', version: '1', provides: ['litweb'] });
+  const before = fs.readFileSync(target);
+  const [row] = scan({ library: [root] }, [], [mod]);
+  assert.ok(row.blocker);
+  assert.equal(row.installed, null);
+  assert.throws(() => install(dir, mod), /verify the mod files/);
+  uninstall(dir);
+  assert.deepEqual(fs.readFileSync(target), before);
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), [path.basename(target)]);
+});

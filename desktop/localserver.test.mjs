@@ -61,6 +61,7 @@ function launcherJar(files, stored) {
 }
 
 const launcher = launcherJar(entries);
+const litescape = zip({ 'fabric.mod.json': Buffer.from('{"id":"litweb","version":"1"}') });
 const api = zip({ 'fabric.mod.json': Buffer.from('{"id":"fabric-api"}') });
 
 function brokenArchives() {
@@ -170,7 +171,7 @@ function fixture(t) {
   const dir = path.join(tmp, 'server');
   fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
   const mod = { file: path.join(tmp, 'mod.jar'), mc: '~26.3' };
-  fs.writeFileSync(mod.file, 'mod');
+  fs.writeFileSync(mod.file, litescape);
   return { dir, mod, jar: path.join(dir, 'fabric-server-26.3.jar') };
 }
 
@@ -280,9 +281,10 @@ test('a failed Minecraft upgrade keeps the previous launcher and Fabric API toge
   const oldMod = path.join(dir, 'mods', 'litescape-old.jar');
   const bundled = zip({ 'fabric.mod.json': Buffer.from('{"id":"litweb","version":"old"}') });
   fs.writeFileSync(oldMod, bundled);
-  const modPromotion = t.mock.method(fs, 'renameSync', (from, to) => {
+  const copy = fs.copyFileSync;
+  const modPromotion = t.mock.method(fs, 'copyFileSync', (from, to, flags) => {
     if (from.endsWith('mod.jar.part')) throw new Error('mod locked');
-    rename(from, to);
+    copy(from, to, flags);
   });
   await assert.rejects(setupServer(dir, mod), /mod locked/);
   await assert.rejects(setupServer(dir, { ...mod, mc: '~26.2' }), /mod locked/);
@@ -366,7 +368,7 @@ test('odd server output and a command sent as it goes down leave the app running
 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-server-'));
   t.after(() => fs.rmSync(tmp, { recursive: true }));
-  fs.writeFileSync(path.join(tmp, 'mod.jar'), 'mod');
+  fs.writeFileSync(path.join(tmp, 'mod.jar'), litescape);
   mockDownloads(t);
   const server = new LocalServer(() => {});
   await server.start(path.join(tmp, 'server'), { file: path.join(tmp, 'mod.jar'), mc: '~26.3' }, fakeJava(tmp, 25));
@@ -388,7 +390,7 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-server-'));
   const dir = path.join(tmp, 'server');
   const modJar = path.join(tmp, 'litescape-0.3.0.jar');
-  fs.writeFileSync(modJar, 'mod');
+  fs.writeFileSync(modJar, litescape);
   const mod = { file: modJar, version: '0.3.0', mc: '~26.3' };
   const calls = mockDownloads(t);
   // An old version's launcher goes when Minecraft changes

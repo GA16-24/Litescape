@@ -132,7 +132,7 @@ export function jars(dir, { regularOnly = false } = {}) {
   let names = [];
   try {
     names = (regularOnly ? entries(modsDir, 4096) : fs.readdirSync(modsDir, { withFileTypes: true }))
-      .filter((entry) => entry.name.endsWith('.jar') && (!regularOnly || entry.isFile()))
+      .filter((entry) => /\.jar$/i.test(entry.name) && (!regularOnly || entry.isFile()))
       .map((entry) => entry.name);
   } catch {}
   return names.map((n) => {
@@ -229,8 +229,9 @@ function vanilla(root, otherOwners) {
     for (const [profileId, p] of Object.entries(readJson(path.join(root, f))?.profiles ?? {})) {
       const id = p?.lastVersionId;
       if (!p || typeof p !== 'object') continue;
-      const dir = p.gameDir || root;
-      if (typeof dir !== 'string' || !path.isAbsolute(dir)) continue;
+      const gameDir = p.gameDir || root;
+      if (typeof gameDir !== 'string' || !path.isAbsolute(gameDir)) continue;
+      const dir = path.resolve(gameDir);
       const fabric = typeof id === 'string' && /^fabric-loader-[^-]+-(.+)$/.exec(id);
       if (!fabric && (typeof id !== 'string' || !/^\d/.test(id))) {
         otherOwners.push({ dir, profileId });
@@ -369,6 +370,7 @@ function linkedModsMessage() {
 
 function modsBlocker(dir, recovered) {
   try {
+    dir = path.resolve(dir);
     const mods = path.join(dir, 'mods');
     const game = fs.lstatSync(dir, { throwIfNoEntry: false });
     if (!game) return recovered ? linkedModsMessage() : null;
@@ -400,6 +402,7 @@ function gameRecords(dir) {
 }
 
 export function folderInstance(dir) {
+  dir = path.resolve(dir);
   // Preserve the selected path for link checks. A real-path alias is only useful for deduplication.
   try {
     if (fs.lstatSync(dir).isSymbolicLink())
@@ -409,6 +412,8 @@ export function folderInstance(dir) {
   }
   const parent = path.dirname(dir);
   const leaf = path.basename(dir);
+  const version = versionProfile(dir, t('Folder'));
+  if (version) return version;
   const pack = gameRecords(dir)[0] ?? prismInstance(dir, t('Folder')) ?? launcherInstance(dir);
   if (pack) return pack;
   // A broken or incomplete launcher record is not permission to fall back to a leftover Fabric API.
@@ -531,15 +536,10 @@ export function scan(roots, folders, mods, includeOwners = false) {
       const mc = i.mc ?? api ?? null;
       const mod = modFor(mods, mc);
       const verified =
-        ((i.fabric === true && i.mc) || ((i.recovered || i.manual) && api && api === mc)) &&
+        ((i.fabric === true && i.mc) || ((i.recovered || i.manual) && !i.shared && api && api === mc)) &&
         records.every((record) => record.fabric && record.mc === mc);
-      const installed = all.find((j) => j.ids.includes(MOD_ID))?.version ?? null;
-      const occupied =
-        mod?.file &&
-        all.some(
-          (j) =>
-            path.basename(j.file).toLowerCase() === path.basename(mod.file).toLowerCase() && !j.ids.includes(MOD_ID),
-        );
+      const installed = all.find((j) => j.ids[0] === MOD_ID)?.version ?? null;
+      const occupied = mod?.file && occupiedTarget(all, mod.file);
       let blocker = null;
       if (i.fabric === false) blocker = t('Not a Fabric instance');
       else if (occupied) blocker = linkedModsMessage();
@@ -593,6 +593,11 @@ export async function installInstance({ key, dir, mc, mod, blocker, recovered },
   install(dir, mod);
 }
 
+function occupiedTarget(all, target) {
+  const name = path.basename(target).toLowerCase();
+  return all.some((j) => path.basename(j.file).toLowerCase() === name && j.ids[0] !== MOD_ID);
+}
+
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
 export function install(dir, mod, removeOld = fs.rmSync) {
   const problem = modsBlocker(dir);
@@ -601,24 +606,26 @@ export function install(dir, mod, removeOld = fs.rmSync) {
   fs.mkdirSync(modsDir, { recursive: true });
   const target = path.join(modsDir, path.basename(mod.file));
   const part = path.join(modsDir, `${crypto.randomUUID()}.${path.basename(target)}.part`);
-  const old = jars(dir).filter((j) => j.ids.includes(MOD_ID));
+  const all = jars(dir, { regularOnly: true });
+  const old = all.filter((j) => j.ids[0] === MOD_ID);
+  if (occupiedTarget(all, target)) throw new Error(linkedModsMessage());
   for (const file of [target, part, ...old.map((j) => j.file)]) {
     if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(linkedModsMessage());
   }
   fs.copyFileSync(mod.file, part, fs.constants.COPYFILE_EXCL);
   try {
     for (const j of old) removeOld(j.file);
-    fs.renameSync(part, target);
-  } catch (e) {
+    // Never replace an unrelated target that was missed by the inventory or appeared after the scan.
+    fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
+  } finally {
     fs.rmSync(part, { force: true });
-    throw e;
   }
 }
 
 export function uninstall(dir, remove = fs.rmSync) {
   const problem = modsBlocker(dir);
   if (problem) throw new Error(problem);
-  for (const j of jars(dir)) if (j.ids.includes(MOD_ID)) remove(j.file);
+  for (const j of jars(dir)) if (j.ids[0] === MOD_ID) remove(j.file);
 }
 
 const DOWNLOAD_MS = 60000;
