@@ -237,10 +237,17 @@ public class EndToEndTest implements FabricClientGameTest {
 				// From the server world, as Litematica does in singleplayer: the client never gets chest and hopper contents.
 				LitematicaSchematic schem = sp.getServer().computeOnServer(server -> LitematicaSchematic.createFromWorld(server.overworld(), area,
 					new LitematicaSchematic.SchematicSaveInfo(false, false), "test", msg -> {}));
-				ctx.runOnClient(unused -> {
-					SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(31, -63, 1), "Cottage copy", true, true);
+				SchematicPlacement cottage = ctx.computeOnClient(unused -> {
+					SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(16384, -63, 1), "Cottage copy", true, true);
 					DataManager.getSchematicPlacementManager().addSchematicPlacement(p, false);
+					return p;
 				});
+				JsonObject far = json(call(ctx, "GET", "/api/view?type=placement&id=" + cottage.getHashId() + "&margin=8"));
+				check(far.get("loaded").getAsInt() == 0 && far.get("chunks").getAsInt() > 0, "a distant preview reports no loaded chunks");
+				byte[] farBlocks = java.util.Base64.getDecoder().decode(far.get("blocks").getAsString());
+				int corner = (farBlocks[0] & 255) | ((farBlocks[1] & 255) << 8);
+				check(far.getAsJsonArray("palette").get(corner).isJsonNull(), "an unloaded corner stays unknown instead of air");
+				ctx.runOnClient(unused -> cottage.setOrigin(new BlockPos(31, -63, 1), msg -> {}));
 				// Build the bottom of the copy, with one wrong block, one wrong state, a hopper pointing the wrong way and a repeater on the wrong delay.
 				sp.getServer().runCommand("clone 1 -63 1 20 -58 19 31 -63 1");
 				sp.getServer().runCommand("setblock 36 -60 6 stone");
@@ -1683,6 +1690,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=placement&id=x&margin=16", host, "http://" + host, cookie).code == 403,
+			"a paired device cannot request a local terrain preview");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");

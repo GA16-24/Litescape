@@ -143,12 +143,17 @@ async function checkSurroundings(browser, expect) {
   );
   await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
   await p.click('[data-mode=single]');
+  await p.locator('#layer-slider').evaluate((slider) => {
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await p.click('[data-filter=problems]');
   await p.locator('[data-mat]').first().click();
   await p.click('[data-radius="8"]');
   await p.waitForSelector('[data-radius="8"][aria-checked=true]');
   await p.waitForFunction(() => document.getElementById('overlay').hidden);
-  expect(await p.isVisible('[data-mode=all][aria-checked=true]'), 'preview showed a slice of empty sky');
+  expect(await p.isVisible('[data-mode=single][aria-checked=true]'), 'preview left single layer mode');
+  expect((await p.textContent('#layer-value')) === 'y -62', 'preview changed the selected world layer');
   expect(await p.isVisible('[data-filter=all][aria-checked=true]'), 'progress filter hid the preview');
   expect(!(await p.isVisible('[data-mat][aria-pressed=true]')), 'isolated material hid the preview');
   expect(await p.isVisible('[data-margin="16"][aria-checked=true]'), 'preview changed the share radius');
@@ -158,6 +163,7 @@ async function checkSurroundings(browser, expect) {
   await p.click('[data-radius="0"]');
   await p.waitForSelector('[data-radius="0"][aria-checked=true]');
   expect(await p.isVisible('[data-margin="32"][aria-checked=true]'), 'clearing preview changed the share radius');
+  expect((await p.textContent('#layer-value')) === 'y -62', 'clearing preview changed the selected world layer');
   expect(!writes.length, `preview wrote to the game: ${writes}`);
   await p.close();
 }

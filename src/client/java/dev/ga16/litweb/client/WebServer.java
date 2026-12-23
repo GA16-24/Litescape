@@ -163,7 +163,11 @@ final class WebServer {
 						}
 						json(ex, 200, Phone.json());
 					}
-					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", ""), phone || !q.containsKey("margin") ? null : margin(q)));
+					case "/api/view" -> {
+						if (phone && q.containsKey("margin")) throw new HttpError(403, "Local preview only");
+						json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", ""),
+							q.containsKey("margin") ? margin(q) : null));
+					}
 					case "/api/changes" -> json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
@@ -940,7 +944,7 @@ final class WebServer {
 		int chunks = 0, loaded = 0;
 		for (int x = box[0] >> 4; x <= box[3] >> 4; x++)
 			for (int z = box[2] >> 4; z <= box[5] >> 4; z++, chunks++)
-				if (level.hasChunk(x, z)) loaded++;
+				if (level.getChunkSource().getChunkNow(x, z) != null) loaded++;
 		out.addProperty("previewRadius", margin);
 		out.addProperty("chunks", chunks);
 		out.addProperty("loaded", loaded);
@@ -954,7 +958,11 @@ final class WebServer {
 		if (volume > CLIENT_READ_MAX) throw new IllegalArgumentException("Selection is too large to read here (" + volume + " > " + CLIENT_READ_MAX + " blocks)");
 		ClientLevel level = mc.level;
 		Volume v = Volume.ofBoxes(boxes);
-		v.fill(boxes, pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null);
+		// ClientLevel.hasChunk always returns true on some versions, even for placeholder air.
+		v.fill(boxes, pos -> {
+			var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+			return chunk == null ? null : chunk.getBlockState(pos);
+		});
 		return v;
 	}
 

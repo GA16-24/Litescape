@@ -1030,14 +1030,23 @@ async function show(desc, data, token, changedView, local = false) {
   setLoadingText(t('Building mesh…'));
   data.loadToken = token;
   if (local) {
-    // A slice through the expanded sky, a progress filter or an isolated material can hide all the terrain.
-    S.layerMode = S.filter = 'all';
+    // The camera and layer use coordinates relative to the volume, whose corner moves with the radius.
+    const shift = new THREE.Vector3(...S.data.origin).sub(new THREE.Vector3(...data.origin));
+    camera.position.add(shift);
+    controls.target.add(shift);
+    S.layerY += shift.y;
+    if (S.layerMode === 'order' || S.layerY < 0 || S.layerY >= data.size[1]) {
+      S.layerMode = 'all';
+      S.layerY = data.size[1] - 1;
+    }
+    S.pendingFit = false;
+    S.filter = 'all';
     S.iso = -1;
     S.jump = false;
     S.walk = null;
     syncWalkBox();
   }
-  prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size), local);
+  prepare(data, atlas, !local && (changedView || !S.data || String(S.data.size) !== String(data.size)), local);
   if (local) {
     // A poll still in flight for the previous volume will discard its reply.
     clearTimeout(statusTimer);
