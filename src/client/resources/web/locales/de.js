@@ -258,6 +258,7 @@ export default {
   'From the west': 'Von Westen',
   Front: 'Vorne',
   'Full color': 'Volle Farbe',
+  'Full plan': 'Bauplan',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     'Öfen füllen sich über die Trichter darüber und dahinter. Wähle die Truhe oder den Trichter, der diese versorgt.',
   Gathered: 'Gesammelt',
@@ -365,6 +366,7 @@ export default {
   'Merge with your other shares?': 'Mit deinen anderen Freigaben zusammenführen?',
   Midnight: 'Mitternacht',
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
+  'Missing blocks': 'Fehlende Blöcke',
   'Missing textures use the site default.': 'Für fehlende Texturen wird der Standard der Website verwendet.',
   'Missing {n} {item}': '{n} {item} fehlen',
   'Missing {n} {item} in slot {slot}': '{n} {item} fehlen in Slot {slot}',
@@ -712,7 +714,6 @@ export default {
   'Show all blocks': 'Alle Blöcke anzeigen',
   'Show blocks': 'Blöcke anzeigen',
   'Show it in your list again': 'Wieder in deiner Liste anzeigen',
-  'Show missing blocks as ghosts': 'Fehlende Blöcke durchscheinend anzeigen',
   'Show missing-block ghosts': 'Geisterblöcke anzeigen',
   'Show others where I am in this build': 'Anderen zeigen, wo ich in diesem Bau bin',
   'Show problems only': 'Nur Probleme anzeigen',

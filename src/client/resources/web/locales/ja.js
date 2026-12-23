@@ -258,6 +258,7 @@ export default {
   'From the west': '西から',
   Front: '前',
   'Full color': 'フルカラー',
+  'Full plan': '完成図',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     'かまどは上と後ろのホッパーから補充されます。それらに供給しているチェストかホッパーを選んでください。',
   Gathered: '集めた',
@@ -362,6 +363,7 @@ export default {
   'Merge with your other shares?': 'ほかの共有と統合しますか？',
   Midnight: '真夜中',
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
+  'Missing blocks': '未設置のブロック',
   'Missing textures use the site default.': '不足しているテクスチャにはサイトの既定のものを使用します。',
   'Missing {n} {item}': '{item} が {n} 個足りない',
   'Missing {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個足りない',
@@ -706,7 +708,6 @@ export default {
   'Show all blocks': 'すべてのブロックを表示',
   'Show blocks': '表示するブロック',
   'Show it in your list again': 'リストに再表示',
-  'Show missing blocks as ghosts': '未設置のブロックをゴーストで表示',
   'Show missing-block ghosts': '未設置ブロックのゴーストを表示',
   'Show others where I am in this build': 'この建築の中にいる自分の位置をほかの人に表示',
   'Show problems only': '問題のみ表示',

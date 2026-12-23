@@ -258,6 +258,7 @@ export default {
   'From the west': "Depuis l'ouest",
   Front: 'Avant',
   'Full color': 'En couleur',
+  'Full plan': 'Plan complet',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     'Les fourneaux se remplissent par les entonnoirs au-dessus et derrière eux. Choisis le coffre ou l’entonnoir qui les alimente.',
   Gathered: 'Récolté',
@@ -367,6 +368,7 @@ export default {
   'Merge with your other shares?': 'Fusionner avec vos autres partages ?',
   Midnight: 'Minuit',
   'Minecraft is not reachable. Retrying.': 'Minecraft est injoignable. Nouvelle tentative.',
+  'Missing blocks': 'Blocs manquants',
   'Missing textures use the site default.': 'Les textures manquantes sont remplacées par celles du site.',
   'Missing {n} {item}': '{n} {item} manquants',
   'Missing {n} {item} in slot {slot}': '{n} {item} manquants dans l’emplacement {slot}',
@@ -715,7 +717,6 @@ export default {
   'Show all blocks': 'Afficher tous les blocs',
   'Show blocks': 'Afficher les blocs',
   'Show it in your list again': 'L’afficher de nouveau dans votre liste',
-  'Show missing blocks as ghosts': 'Afficher les blocs manquants en fantômes',
   'Show missing-block ghosts': 'Afficher les fantômes des blocs manquants',
   'Show others where I am in this build': 'Montrer aux autres où je suis dans cette construction',
   'Show problems only': 'Afficher seulement les problèmes',

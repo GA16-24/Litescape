@@ -97,7 +97,7 @@ export function validView(view, data) {
       ? view.stages <= data.nonAir && (!data.build || view.stages === data.build.values.length)
       : view.stages === 0) &&
     ['all', 'remaining', 'problems'].includes(view.filter) &&
-    typeof view.ghosts === 'boolean' &&
+    (typeof view.ghosts === 'boolean' || view.ghosts === 'plan') &&
     ['on', 'off', 'faded'].includes(view.terrain) &&
     typeof view.spawn === 'boolean' &&
     Number.isInteger(view.iso) &&

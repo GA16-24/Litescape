@@ -175,3 +175,11 @@ test('only a public accepted live share gets an unnamed, revision-bound fragment
     assert.equal(viewpointLink({ ...share, ...change }, url, view, build), null);
   assert.equal(viewpointLink(share, new URL('http://192.168.1.2:8723/'), view, build), null);
 });
+
+test('saved views retain both legacy ghost choices and Full plan', () => {
+  for (const ghosts of [true, false, 'plan']) {
+    const saved = snapshot(camera, pivot, 1, { ...state, ghosts });
+    const entries = [{ name: 'Roof', view: saved }];
+    assert.deepEqual(savedViews(JSON.stringify(entries), build), entries);
+  }
+});

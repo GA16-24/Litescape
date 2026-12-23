@@ -229,7 +229,7 @@ function visOf(o) {
             // Order mode: earlier steps are built, the next block is a ghost, the rest isn't there yet.
             const r = V.rank[k] === 0xffff ? -1 : V.rank[k];
             if (r < 0 ? o.step < o.steps : r > o.step) continue;
-            vis[k] = r === o.step || (st?.[i] === 2 && o.ghosts) ? 2 : 1;
+            vis[k] = r === o.step || (st?.[i] === 2 && o.ghosts === true) ? 2 : 1;
             continue;
           }
           if (o.iso >= 0 && e.mid !== o.iso) continue;
@@ -238,7 +238,7 @@ function visOf(o) {
             const s2 = st[i];
             if (o.filter === 'remaining' && (s2 === 1 || s2 === 7)) continue;
             if (o.filter === 'problems' && s2 !== 3 && s2 !== 4 && s2 !== 6 && s2 !== 8) continue;
-            if (s2 === 2) g = o.ghosts ? 2 : 0;
+            if (s2 === 2 && o.ghosts !== 'plan') g = o.ghosts ? 2 : 0;
             if (g === 0) continue;
           }
           vis[k] = g;

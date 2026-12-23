@@ -180,7 +180,7 @@ const S = {
   step: 0, // Order mode: the stage to place next
   jump: false, // Order mode opened: go to the first missing block once the order is known
   filter: 'all',
-  ghosts: true,
+  ghosts: true, // Saved views use true for ghosts, false for hidden and "plan" for normal materials.
   spawn: false, // mark blocks mobs can spawn on
   spawnCount: 0, // of them, how many the last mesh found in the whole view
   iso: -1,
@@ -3225,7 +3225,17 @@ function renderInspector() {
         )
         .join('')}</div>
       ${S.status ? walkHtml() : ''}
-      <div class="sh-field"><span>${t('Show missing blocks as ghosts')}</span><button type="button" class="switch" role="switch" id="ghosts" aria-checked="${S.ghosts}" aria-label="${t('Show missing blocks as ghosts')}" data-tip="${t('Ghosts')}" data-key="G"></button></div>
+      <div class="sh-field"><span id="missing-label">${t('Missing blocks')}</span></div>
+      <div class="seg filter-seg" role="radiogroup" aria-labelledby="missing-label">${[
+        ['plan', t('Full plan')],
+        [true, t('Ghosts')],
+        [false, t('Hidden')],
+      ]
+        .map(
+          ([mode, label]) =>
+            `<button type="button" role="radio" aria-checked="${S.ghosts === mode}" data-missing="${mode}">${label}</button>`,
+        )
+        .join('')}</div>
       <div class="updated" id="updated-at">${esc(progressText(S, t))}</div>
     </section>`;
     h += substitutesHtml();
@@ -5534,7 +5544,11 @@ $('inspector').addEventListener('click', (e) => {
   if (t.closest('#copy-mats')) return copyMaterials();
   if (t.closest('#json-mats')) return downloadMaterials();
   if (t.closest('#copy-block-report')) return copyBlockReport();
-  if (t.closest('#ghosts')) return toggleGhosts();
+  const missing = t.closest('[data-missing]')?.dataset.missing;
+  if (missing) {
+    S.ghosts = missing === 'plan' ? 'plan' : missing === 'true';
+    return visibilityChanged();
+  }
   if (t.closest('#spawn-marks')) return toggleSpawn();
   const wh = t.closest('[data-where]');
   if (wh) return setWhere(wh.dataset.where, wh.getAttribute('aria-checked') !== 'true');
@@ -5748,7 +5762,7 @@ function visibilityChanged() {
 }
 
 function toggleGhosts() {
-  S.ghosts = !S.ghosts;
+  S.ghosts = S.ghosts !== true;
   visibilityChanged();
 }
 
@@ -6847,7 +6861,7 @@ function renderIris(now, size) {
     worldTime: SH.settings.time,
     rain: SH.settings.rain,
     dt,
-    ghosts: (!!S.status && S.ghosts) || S.layerMode === 'order',
+    ghosts: (!!S.status && S.ghosts === true) || S.layerMode === 'order',
     hover: S.hover,
     width: W,
     height: H,
@@ -7532,7 +7546,7 @@ const COMMANDS = () => {
         run: () => walk(-1),
       },
     st && {
-      title: t(S.ghosts ? 'Hide missing-block ghosts' : 'Show missing-block ghosts'),
+      title: t(S.ghosts === true ? 'Hide missing-block ghosts' : 'Show missing-block ghosts'),
       key: 'G',
       icon: ICON.eye,
       run: toggleGhosts,

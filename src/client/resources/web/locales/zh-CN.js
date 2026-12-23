@@ -249,6 +249,7 @@ export default {
   'From the west': '从西面',
   Front: '前',
   'Full color': '全彩',
+  'Full plan': '完整蓝图',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     '熔炉由上方和后方的漏斗供料。请选择给这些漏斗供料的箱子或漏斗。',
   Gathered: '已收集',
@@ -352,6 +353,7 @@ export default {
   'Merge with your other shares?': '要与你的其他共享合并吗？',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '无法连接到 Minecraft，正在重试。',
+  'Missing blocks': '缺少的方块',
   'Missing textures use the site default.': '缺失的纹理会使用网站的默认纹理。',
   'Missing {n} {item}': '缺少 {n} 个{item}',
   'Missing {n} {item} in slot {slot}': '第 {slot} 格缺少 {n} 个{item}',
@@ -681,7 +683,6 @@ export default {
   'Show all blocks': '显示所有方块',
   'Show blocks': '显示方块',
   'Show it in your list again': '在列表中重新显示',
-  'Show missing blocks as ghosts': '以虚影显示缺少的方块',
   'Show missing-block ghosts': '显示缺少方块的虚影',
   'Show others where I am in this build': '向他人显示我在这个建筑中的位置',
   'Show problems only': '仅显示问题',

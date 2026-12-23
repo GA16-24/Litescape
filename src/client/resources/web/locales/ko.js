@@ -254,6 +254,7 @@ export default {
   'From the west': '서쪽에서',
   Front: '앞',
   'Full color': '원래 색',
+  'Full plan': '전체 도면',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     '화로는 위와 뒤의 호퍼로 채워집니다. 그 호퍼에 공급하는 상자나 호퍼를 고르세요.',
   Gathered: '모았음',
@@ -358,6 +359,7 @@ export default {
   'Merge with your other shares?': '다른 공유와 합칠까요?',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing blocks': '빠진 블록',
   'Missing textures use the site default.': '없는 텍스처는 사이트 기본 텍스처로 대체됩니다.',
   'Missing {n} {item}': '{item} {n}개 부족',
   'Missing {n} {item} in slot {slot}': '{slot}번 칸에 {item} {n}개 부족',
@@ -699,7 +701,6 @@ export default {
   'Show all blocks': '모든 블록 표시',
   'Show blocks': '블록 표시',
   'Show it in your list again': '목록에 다시 표시',
-  'Show missing blocks as ghosts': '없는 블록을 반투명하게 표시',
   'Show missing-block ghosts': '없는 블록 고스트 표시',
   'Show others where I am in this build': '이 건축물에서 내 위치를 다른 사람에게 보여 주기',
   'Show problems only': '문제만 표시',

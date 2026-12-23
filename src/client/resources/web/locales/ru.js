@@ -268,6 +268,7 @@ export default {
   'From the west': 'С запада',
   Front: 'Спереди',
   'Full color': 'В цвете',
+  'Full plan': 'Весь план',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     'Печи заполняются из воронок сверху и сзади. Выберите сундук или воронку, которые их питают.',
   Gathered: 'Собрано',
@@ -377,6 +378,7 @@ export default {
   'Merge with your other shares?': 'Объединить с другими вашими публикациями?',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing blocks': 'Недостающие блоки',
   'Missing textures use the site default.': 'Для недостающих текстур используются стандартные текстуры сайта.',
   'Missing {n} {item}': 'Не хватает: {item} ×{n}',
   'Missing {n} {item} in slot {slot}': 'Не хватает в слоте {slot}: {item} ×{n}',
@@ -726,7 +728,6 @@ export default {
   'Show all blocks': 'Показать все блоки',
   'Show blocks': 'Показ блоков',
   'Show it in your list again': 'Снова показывать в вашем списке',
-  'Show missing blocks as ghosts': 'Показывать недостающие блоки полупрозрачными',
   'Show missing-block ghosts': 'Показать призраки недостающих блоков',
   'Show others where I am in this build': 'Показывать другим, где я в этой постройке',
   'Show problems only': 'Показать только ошибки',

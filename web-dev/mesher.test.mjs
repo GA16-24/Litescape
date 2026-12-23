@@ -194,3 +194,37 @@ test('coarse cells stop where the layer cut and an odd-sized box end, not a bloc
   // 10×10 cells on top, 11 cells up each side: 6 of them 1 block thick, one block wide on the far sides.
   assert.equal(facesOf(chunks), 2 * 11 * 11 + 4 * 11 * 6);
 });
+
+test('Full plan uses normal solid and translucent faces without changing live status', async () => {
+  const w = mesher();
+  const glass = { ...PAL[1], n: 'glass', opaque: false, mid: 1, q: PAL[1].q.map((v, i) => (i % 25 === 3 ? 2 : v)) };
+  const blocks = fromDense([3, 1, 1], Uint16Array.of(1, 0, 2));
+  w.send({
+    type: 'load',
+    sx: 3,
+    sy: 1,
+    sz: 1,
+    gen: 1,
+    blocks,
+    pal: [...PAL, glass],
+    rects: Float32Array.of(0, 0, 1, 1),
+  });
+  const status = Uint8Array.of(2, 0, 2);
+  let seq = 0;
+  const faces = async (options) => {
+    const { chunks, failed } = await mesh(w, ++seq, { status, ghosts: 'plan', ...options });
+    assert.equal(failed, false);
+    return chunks[0].groups.map((g) => g.idx.length / 6);
+  };
+  assert.deepEqual(await faces({ ghosts: true }), [0, 0, 12]);
+  assert.deepEqual(await faces({}), [6, 6, 0]);
+  assert.deepEqual(await faces({ ghosts: false }), [0, 0, 0]);
+  assert.deepEqual(status, Uint8Array.of(2, 0, 2));
+  status[0] = 1;
+  assert.deepEqual(await faces({ statusVer: 1 }), [6, 6, 0]);
+  assert.deepEqual(await faces({ filter: 'remaining' }), [0, 6, 0]);
+  assert.deepEqual(await faces({ filter: 'problems' }), [0, 0, 0]);
+  assert.deepEqual(await faces({ iso: 0 }), [6, 0, 0]);
+  w.send({ type: 'order', rank: Uint16Array.of(0, 0, 1) });
+  assert.deepEqual(await faces({ step: 1, steps: 2 }), [6, 0, 6]);
+});

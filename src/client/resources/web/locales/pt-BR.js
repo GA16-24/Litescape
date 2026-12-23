@@ -259,6 +259,7 @@ export default {
   'From the west': 'Do oeste',
   Front: 'Frente',
   'Full color': 'Em cores',
+  'Full plan': 'Plano completo',
   'Furnaces fill from the hoppers above and behind them. Pick the chest or hopper that feeds those.':
     'Fornalhas se enchem pelos funis acima e atrás delas. Escolha o baú ou funil que abastece esses funis.',
   Gathered: 'Coletado',
@@ -366,6 +367,7 @@ export default {
   'Merge with your other shares?': 'Juntar com seus outros compartilhamentos?',
   Midnight: 'Meia-noite',
   'Minecraft is not reachable. Retrying.': 'Não foi possível conectar ao Minecraft. Tentando de novo.',
+  'Missing blocks': 'Blocos ausentes',
   'Missing textures use the site default.': 'As texturas ausentes usam o padrão do site.',
   'Missing {n} {item}': 'Faltam {n} {item}',
   'Missing {n} {item} in slot {slot}': 'Faltam {n} {item} no espaço {slot}',
@@ -711,7 +713,6 @@ export default {
   'Show all blocks': 'Mostrar todos os blocos',
   'Show blocks': 'Mostrar blocos',
   'Show it in your list again': 'Mostrar de novo na sua lista',
-  'Show missing blocks as ghosts': 'Mostrar blocos que faltam como fantasmas',
   'Show missing-block ghosts': 'Mostrar fantasmas dos blocos que faltam',
   'Show others where I am in this build': 'Mostrar aos outros onde estou nesta construção',
   'Show problems only': 'Mostrar só problemas',
