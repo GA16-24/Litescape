@@ -220,6 +220,10 @@ export function shouldUpdate(installed, bundled) {
   return installed !== bundled && compare(installed.split('+')[0], bundled.split('+')[0]) <= 0;
 }
 
+function preventsInstall(version, mod) {
+  return version && version !== mod.version && !shouldUpdate(version, mod.version);
+}
+
 // The second is the Microsoft Store launcher's.
 const PROFILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
 
@@ -538,7 +542,9 @@ export function scan(roots, folders, mods, includeOwners = false) {
       const verified =
         ((i.fabric === true && i.mc) || ((i.recovered || i.manual) && !i.shared && api && api === mc)) &&
         records.every((record) => record.fabric && record.mc === mc);
-      const installed = all.find((j) => j.ids[0] === MOD_ID)?.version ?? null;
+      const copies = all.filter((j) => j.ids[0] === MOD_ID);
+      const protectedCopy = mod && copies.find((j) => preventsInstall(j.version, mod));
+      const installed = (protectedCopy ?? copies[0])?.version ?? null;
       const occupied = mod?.file && occupiedTarget(all, mod.file);
       let blocker = null;
       if (i.fabric === false) blocker = t('Not a Fabric instance');
@@ -569,8 +575,7 @@ export function scan(roots, folders, mods, includeOwners = false) {
 export async function installInstance({ key, dir, mc, mod, installed, blocker, recovered }, lookup) {
   if (blocker) throw new Error(blocker);
   if (!mod) throw new Error(t('This build has no mod jar for Minecraft {mc}', { mc }));
-  if (installed && installed !== mod.version && !shouldUpdate(installed, mod.version))
-    throw new Error(t('The instance changed. Check the list and try again.'));
+  if (preventsInstall(installed, mod)) throw new Error(t('The instance changed. Check the list and try again.'));
   const check = () => {
     const problem = modsBlocker(dir, recovered);
     if (problem) throw new Error(problem);
@@ -601,7 +606,7 @@ function occupiedTarget(all, target) {
 }
 
 /** Puts the bundled jar in the instance and removes any other copy of the mod, so Fabric never sees two. */
-export function install(dir, mod, removeOld = fs.rmSync) {
+export function install(dir, mod, backup) {
   const problem = modsBlocker(dir);
   if (problem) throw new Error(problem);
   const modsDir = path.join(dir, 'mods');
@@ -611,11 +616,15 @@ export function install(dir, mod, removeOld = fs.rmSync) {
   const all = jars(dir, { regularOnly: true });
   const old = all.filter((j) => j.ids[0] === MOD_ID);
   if (occupiedTarget(all, target)) throw new Error(linkedModsMessage());
+  // The private test server backs up its jars. A player instance would delete them permanently.
+  if (!backup && old.some((j) => preventsInstall(j.version, mod)))
+    throw new Error(t('The instance changed. Check the list and try again.'));
   for (const file of [target, part, ...old.map((j) => j.file)]) {
     if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(linkedModsMessage());
   }
   fs.copyFileSync(mod.file, part, fs.constants.COPYFILE_EXCL);
   try {
+    const removeOld = backup ?? fs.rmSync;
     for (const j of old) removeOld(j.file);
     // Never replace an unrelated target that was missed by the inventory or appeared after the scan.
     fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
