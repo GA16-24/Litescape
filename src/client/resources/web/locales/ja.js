@@ -295,6 +295,7 @@ export default {
   'In the file': 'ファイルの中身',
   'Install Litescape on the server to see what other players are building.':
     'サーバーに Litescape を導入すると、他のプレイヤーが建築しているものを見られます。',
+  "It has {n} of this build's {total} textures.": 'この建築のテクスチャ {total} 個のうち {n} 個が含まれています。',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
     'この建築の{total}個のテクスチャのうち{n}個があります。残りはLitescape独自のものです。',
   "It moved and changed size, so its blocks can't be lined up. Only the materials are compared.":
@@ -366,6 +367,7 @@ export default {
   'Merge with your other shares?': 'ほかの共有と統合しますか？',
   Midnight: '真夜中',
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
+  'Missing textures use the ones saved with the build.': '足りないテクスチャには建築と一緒に保存されたものを使います。',
   'Missing textures use the site default.': '不足しているテクスチャにはサイトの既定のものを使用します。',
   'Missing {n} {item}': '{item} が {n} 個足りない',
   'Missing {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個足りない',
@@ -772,6 +774,7 @@ export default {
   'Textures from {name}': '{name}のテクスチャ',
   "Textures it doesn't have, and the shapes of blocks, are Litescape's own.":
     '含まれていないテクスチャとブロックの形は、Litescape独自のものです。',
+  'Textures saved with the build': '建築と一緒に保存されたテクスチャ',
   'That is more than a whole tick, so any server running it lags.':
     '1ティック分を超えているため、これを動かすサーバーは必ずラグります。',
   'That placement no longer exists': 'その配置はもう存在しません',
@@ -782,6 +785,7 @@ export default {
   'The Litescape viewer, to show it in 3D': '3Dで表示するLitescapeビューアー',
   'The area appears here in 3D and updates while you adjust it.':
     '範囲がここに 3D で表示され、調整に合わせて更新されます。',
+  'The blocks and materials of {name}': '{name}のブロックと資材',
   'The blocks of {name}, its materials and what its containers hold': '{name}のブロック、資材、コンテナの中身',
   'The browser blocked clipboard access': 'ブラウザーがクリップボードへのアクセスをブロックしました',
   'The build you have open is fully placed. In the background, Litescape checks its progress about every 30 seconds.':

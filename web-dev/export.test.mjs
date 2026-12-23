@@ -110,6 +110,19 @@ async function exportOf(opts = {}) {
   return { page, data: await new Response(gz).json() };
 }
 
+test('the disclosure counts only inventories with items inside the exported build', async () => {
+  for (const contents of [
+    undefined,
+    {},
+    { '100037,-60,-199993': [] },
+    { [view.origin]: [[0, 1, '', 'minecraft:item/apple']] },
+  ]) {
+    const { page, data } = await exportOf({ view: { ...view, contents } });
+    assert.equal(page.hasContents, false);
+    assert.equal(Object.values(data.view.contents || {}).flat().length, 0);
+  }
+});
+
 test('an export has no world coordinates, player names or server details by default', async () => {
   const { page, data } = await exportOf();
   const { files, ...rest } = data;
@@ -123,6 +136,7 @@ test('an export has no world coordinates, player names or server details by defa
   }
   // Positions count from 0, 0, 0 at the build's corner; no X or Z of the world is left anywhere.
   assert.deepEqual(data.view.origin, [0, 0, 0]);
+  assert.equal(page.hasContents, true);
   assert.deepEqual(Object.keys(data.view.contents).sort(), ['6,3,6', '7,3,12']);
   assert.ok(
     !/100\d\d\d|199\d\d\d|200\d\d\d/.test(text),

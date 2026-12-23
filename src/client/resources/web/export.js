@@ -297,7 +297,7 @@ async function fileNames(parts, readNames) {
 
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
- * has none; readNames(code) the game's names in a language, { id: name }, or null. Returns { html, bytes, file, textures, named }.
+ * has none; readNames(code) the game's names in a language, { id: name }, or null. Returns { html, bytes, file, textures, hasContents, named }.
  */
 export async function buildPage({
   read,
@@ -368,6 +368,7 @@ export async function buildPage({
     bytes: new TextEncoder().encode(page).length,
     file: fileName(name),
     textures: Object.keys(tex).length,
+    hasContents: Object.values(v.contents || {}).some((items) => items.length),
     named: Object.values(payload.names).some((names) => Object.keys(names).length),
   };
 }
