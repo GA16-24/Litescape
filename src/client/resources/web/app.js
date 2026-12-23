@@ -7053,6 +7053,34 @@ async function loadShaderIndex() {
   renderShaderBits();
 }
 
+let refreshingPacks = false;
+let packListError;
+async function refreshShaderPacks() {
+  const previous = SH.list;
+  if (!previous || refreshingPacks || noShaders()) return;
+  refreshingPacks = true;
+  packListError?.remove();
+  try {
+    const list = await api('api/shaders');
+    if (SH.list !== previous) return; // an install already supplied a newer list
+    SH.list = list;
+    if (SH.tab === 'shaders') renderInspector();
+  } catch (err) {
+    if (SH.list === previous && SH.tab === 'shaders')
+      packListError = toast(t("Couldn't load {name}", { name: t('Your packs') }), err.message, {
+        error: true,
+        action: t('Retry'),
+        run: refreshShaderPacks,
+      });
+  } finally {
+    refreshingPacks = false;
+  }
+}
+
+addEventListener('focus', () => {
+  if (S.data && SH.tab === 'shaders' && !$('app').classList.contains('no-inspector')) refreshShaderPacks();
+});
+
 async function loadFeatured() {
   if (SH.featured) return;
   SH.featured = { loading: true, list: SH.list?.featured || [] };
@@ -7189,7 +7217,10 @@ function openShaderTab() {
 function setTab(t) {
   SH.tab = t;
   keepLayout('litweb.tab', t);
-  if (t === 'shaders') loadFeatured();
+  if (t === 'shaders') {
+    refreshShaderPacks();
+    loadFeatured();
+  }
   renderInspector();
 }
 

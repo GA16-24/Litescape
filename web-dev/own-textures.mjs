@@ -231,6 +231,60 @@ function pinkPlanks(page, png) {
   }, png.toString('base64'));
 }
 
+async function checkShaderPacks(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const state = JSON.parse(readFileSync(new URL('../website/fixtures/state.json', import.meta.url)));
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  const packs = [];
+  let fail = false;
+  let requests = 0;
+  let featured = 0;
+  let loads = 0;
+  await p.route('**/api/shaders', (r) => {
+    requests++;
+    if (fail) return r.fulfill({ status: 503, json: {} });
+    return r.fulfill({ json: { packs, settings: { enabled: false, rain: 0 } } });
+  });
+  await p.route('**/api/shaders/featured', (r) => {
+    featured++;
+    return r.fulfill({ json: { featured: [], offline: true } });
+  });
+  await p.route('**/api/shaders/settings', (r) => r.fulfill({ json: {} }));
+  await p.route('**/api/shaders/load', (r) => {
+    loads++;
+    return r.fulfill({ json: { programs: {}, options: [] } });
+  });
+  await p.goto(`${ORIGIN}/#/selection`);
+  await p.click('#tab-shaders');
+  await p.getByText('No packs yet.', { exact: false }).waitFor();
+  packs.push({ id: 'local.zip', name: 'Local' });
+  await p.click('#tab-details');
+  await p.click('#tab-shaders');
+  await p.click('[data-pack="local.zip"]');
+  await p.waitForSelector('#gl-iris:not([hidden])');
+  await p.click('[data-rain="1"]');
+  packs.push({ id: 'second.zip', name: 'Second' });
+  fail = true;
+  const before = requests;
+  await p.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  const retry = p.locator('.toast.error .t-action');
+  await retry.waitFor();
+  const selected = p.locator('[data-pack="local.zip"][aria-checked=true]');
+  expect(await selected.isVisible(), 'a failed refresh lost the selected pack');
+  fail = false;
+  await retry.click();
+  await p.waitForSelector('[data-pack="second.zip"]');
+  expect(requests === before + 2, 'expected one scan on focus and one on Retry');
+  expect(await selected.isVisible(), 'refresh lost the selected pack');
+  expect(await p.isVisible('[data-rain="1"][aria-checked=true]'), 'refresh restored saved weather');
+  expect(await p.isVisible('#gl-iris'), 'refresh disabled the active shader');
+  expect(loads === 1 && featured === 1, 'refresh recompiled a pack or fetched featured packs again');
+  await p.close();
+}
+
 // A pack with no sky pass relies on the clear colour even on the first frame at a new size.
 async function checkShaderShot(browser, expect) {
   const p = await browser.newPage();
@@ -288,7 +342,10 @@ async function check(name, browserType, executablePath) {
   try {
     if (name === 'chromium') await checkChineseDemo(browser, expect);
     await checkSurroundings(browser, expect);
-    if (name === 'chromium') await checkShaderShot(browser, expect);
+    if (name === 'chromium') {
+      await checkShaderPacks(browser, expect);
+      await checkShaderShot(browser, expect);
+    }
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();
