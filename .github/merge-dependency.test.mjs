@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import { merge, route } from './merge-dependency.mjs';
+
+const sha = 'a'.repeat(40);
+const base = 'b'.repeat(40);
+const body = 'Bumps the Gradle wrapper.';
+const digest = createHash('sha256').update(body).digest('hex');
+const args = ['--reviewed', '42', sha, digest, '77'];
+const distribution = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip';
+
+function file(filename, line, replacement) {
+  return { filename, status: 'modified', additions: 1, deletions: 1, patch: `@@ -1 +1 @@\n-${line}\n+${replacement}` };
+}
+const wrapper = file('gradle/wrapper/gradle-wrapper.properties', distribution, distribution.replace('9.9.3', '9.9.4'));
+const action = file(
+  '.github/workflows/ci.yml',
+  '      - uses: actions/checkout@v7.0.1',
+  '      - uses: actions/checkout@v7.0.2',
+);
+
+test('a single patch can use the reviewed route, including a matching action lock', () => {
+  assert.equal(route([wrapper]), '--reviewed');
+  const lock = file(
+    '.github/workflows/actions.lock',
+    "    - 'actions/checkout@v7.0.1'",
+    "    - 'actions/checkout@v7.0.2'",
+  );
+  const pin = file(lock.filename, `    commit: 'sha1-${'a'.repeat(40)}'`, `    commit: 'sha1-${'b'.repeat(40)}'`);
+  lock.patch += `\n${pin.patch}`;
+  lock.additions = lock.deletions = 2;
+  assert.equal(route([action, lock]), '--reviewed');
+  for (const files of [
+    [wrapper, action, lock],
+    [action],
+    [lock],
+    [action, { ...lock, patch: lock.patch.replaceAll('checkout', 'setup-node') }],
+    [
+      { ...action, patch: action.patch.replace('7.0.2', '7.1.0') },
+      { ...lock, patch: lock.patch.replace('7.0.2', '7.1.0') },
+    ],
+    [{ ...wrapper, patch: wrapper.patch.replace('9.9.4', '10.0.0') }],
+    [{ ...action, status: 'renamed' }],
+    [{ ...action, additions: 2 }],
+    [{ ...action, patch: action.patch.replace('7.0.2', '7.0.2 # extra') }],
+    [{ ...wrapper, filename: 'build.gradle' }],
+  ])
+    assert.throws(() => route(files));
+});
+
+test('only explicitly listed stand-alone tools qualify and the real allowlist is empty', () => {
+  const allowed = new Map([
+    ['fmt', 'format'],
+    ['lint', 'lint'],
+    ['unit', 'test'],
+  ]);
+  const bump = (name, to) => [file('web-dev/package.json', `    "${name}": "1.0.0"`, `    "${name}": "${to}"`)];
+  for (const name of allowed.keys()) {
+    assert.equal(route(bump(name, '1.0.1'), allowed), '--routine');
+    assert.throws(() => route(bump(name, '2.0.0'), allowed));
+    assert.throws(() => route(bump(name, '1.0.1')));
+  }
+  for (const name of ['fmt', 'lint']) assert.equal(route(bump(name, '1.1.0'), allowed), '--routine');
+  assert.throws(() => route(bump('unit', '1.1.0'), allowed));
+  for (const name of ['electron', 'electron-builder', 'playwright-core', 'three', 'unknown'])
+    assert.throws(() => route(bump(name, '1.0.1'), allowed));
+});
+
+function check(name, path, event, displayTitle) {
+  return {
+    name,
+    isRequired: true,
+    conclusion: 'SUCCESS',
+    checkSuite: {
+      app: { databaseId: 15368 },
+      workflowRun: { file: { path: `.github/workflows/${path}.yml` }, event, displayTitle },
+    },
+  };
+}
+
+function fixture() {
+  const pr = {
+    number: 42,
+    state: 'open',
+    draft: false,
+    auto_merge: null,
+    base: { sha: base, ref: 'main' },
+    head: { sha, ref: 'dependabot/gradle/wrapper', repo: { id: 1470984325 } },
+    user: { id: 49699333, type: 'Bot' },
+    commits: 1,
+    changed_files: 1,
+    additions: 1,
+    deletions: 1,
+    labels: [{ name: 'size:XS' }],
+    body,
+  };
+  const head = {
+    sha,
+    author: pr.user,
+    committer: { id: 19864447 },
+    commit: { verification: { verified: true } },
+    parents: [{ sha: base }],
+  };
+  const nodes = [
+    check('PR evidence', 'pr-size', 'pull_request_target', `PR 42 head ${sha}`),
+    check('Web lint, format and tests', 'ci', 'pull_request', 'PR 42 merge current'),
+    ...Array.from({ length: 7 }, (_, i) => check(String(i))),
+  ];
+  const rollup = { state: 'SUCCESS', contexts: { totalCount: 9, nodes } };
+  const p = {
+    headRefOid: sha,
+    baseRefOid: base,
+    mergeStateStatus: 'CLEAN',
+    reviewDecision: null,
+    autoMergeRequest: null,
+    potentialMergeCommit: { oid: 'current' },
+    comments: {
+      nodes: [{ author: { databaseId: 207302983 }, body: `Reviewed dependency #77 at ${sha}, description ${digest}` }],
+    },
+    reviewThreads: { totalCount: 0, nodes: [] },
+    commits: { nodes: [{ commit: { oid: sha, statusCheckRollup: rollup } }] },
+  };
+  const repository = {
+    viewerPermission: 'ADMIN',
+    defaultBranchRef: { name: 'main', target: { oid: base } },
+    pullRequest: p,
+  };
+  const data = {
+    'pulls/42': pr,
+    'pulls/42/commits': [head],
+    'pulls/42/files?per_page=100': [wrapper],
+    'issues/77': { state: 'open', number: 77 },
+    'actions/variables?per_page=100': { total_count: 0, variables: [] },
+    graphql: { data: { repository } },
+  };
+  const writes = [];
+  function api(path, ...params) {
+    if (path === 'pulls/42/merge') {
+      writes.push(params);
+      return { merged: true, sha: 'merged' };
+    }
+    return structuredClone(data[path]);
+  }
+  return { data, pr, head, p, repository, rollup, nodes, api, writes };
+}
+
+test('squash immediately with the reviewed head and agreed issue', () => {
+  const { api, writes } = fixture();
+  assert.equal(merge(args, api), 'merged');
+  assert.deepEqual(writes, [
+    ['-X', 'PUT', '-f', 'merge_method=squash', '-f', `sha=${sha}`, '-f', 'commit_message=Fixes #77'],
+  ]);
+});
+
+test('no writes on stale, frozen, untrusted or review-first updates', () => {
+  for (const reject of [
+    (f) => (f.data['actions/variables?per_page=100'] = { total_count: 1, variables: [{ name: 'DEPENDENCY_FREEZE' }] }),
+    (f) => (f.p.autoMergeRequest = {}),
+    (f) => (f.p.mergeStateStatus = 'BEHIND'),
+    (f) => (f.repository.viewerPermission = 'WRITE'),
+    (f) => (f.p.reviewDecision = 'CHANGES_REQUESTED'),
+    (f) => (f.p.reviewThreads.totalCount = 1),
+    (f) => (f.p.comments.nodes[0].author.databaseId = 1),
+    (f) => (f.p.comments.nodes[0].body = 'Reviewed old revision'),
+    (f) => (f.pr.head.repo.id = 1),
+    (f) => (f.pr.head.ref = 'fake'),
+    (f) => (f.pr.user.type = 'User'),
+    (f) => (f.head.author = { id: 1 }),
+    (f) => (f.head.commit.verification.verified = false),
+    (f) => (f.head.parents[0].sha = 'old'),
+    (f) => (f.pr.commits = 2),
+    (f) => (f.p.headRefOid = 'new'),
+    (f) => (f.repository.defaultBranchRef.target.oid = 'new'),
+    (f) => (f.pr.labels = []),
+    (f) => (f.pr.labels[0].name = 'size:L'),
+    (f) => (f.pr.additions = 100),
+    (f) => f.pr.labels.push({ name: 'security' }),
+    (f) => (f.data['issues/77'].state = 'closed'),
+    (f) => (f.pr.body = 'edited'),
+    (f) => (f.pr.changed_files = 2),
+    (f) => (f.rollup.state = 'PENDING'),
+    (f) => (f.nodes[0].checkSuite.app.databaseId = 1),
+    (f) => (f.nodes[1].conclusion = 'SKIPPED'),
+    (f) => (f.nodes[0].checkSuite.workflowRun.displayTitle = 'old'),
+    (f) => (f.p.potentialMergeCommit.oid = 'new'),
+  ]) {
+    const f = fixture();
+    reject(f);
+    assert.throws(() => merge(args, f.api), String(reject));
+    assert.deepEqual(f.writes, []);
+  }
+});
+
+test('hold if the last read finds a new base, changed evidence or a newly armed request', () => {
+  for (const change of [{ base: { sha: 'moved', ref: 'main' } }, { body: 'edited' }, { auto_merge: {} }]) {
+    const f = fixture();
+    let reads = 0;
+    assert.throws(() =>
+      merge(args, (path, ...params) => {
+        const response = f.api(path, ...params);
+        return path === 'pulls/42' && ++reads === 2 ? { ...response, ...change } : response;
+      }),
+    );
+    assert.deepEqual(f.writes, []);
+  }
+});

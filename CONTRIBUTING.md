@@ -66,6 +66,8 @@ Review the latest **PR size** workflow summary before merging. Confirm the PR nu
 
 CI must be green. Run the same checks locally before you push (see [Local checks](#local-checks)). Rebase on `main` when your PR conflicts. A PR that stays red or conflicting for 14 days with no reply gets closed.
 
+Dependency PRs must also pass CI against current main. Follow [dependency merges](docs/dependency-merges.md) for the release freeze, review requirements and one-shot squash command. Release operators set the freeze and remove outstanding dependency auto-merge requests before release preparation.
+
 ### Title and commits
 
 Use a [Conventional Commits](https://www.conventionalcommits.org/) title in plain language. PRs are squash-merged, so the title becomes the commit message.
