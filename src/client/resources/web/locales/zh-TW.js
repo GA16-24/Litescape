@@ -281,7 +281,6 @@ export default {
   'In the Nether': '地獄座標',
   'In the Overworld': '主世界座標',
   'In the file': '檔案內容',
-  'Include surroundings': '包含周圍環境',
   'Install Litescape on the server to see what other players are building.':
     '在伺服器上安裝 Litescape，就能看到其他玩家正在建造什麼。',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -339,6 +338,8 @@ export default {
   'Loading textures…': '正在載入材質…',
   'Loading…': '載入中…',
   'Local notes and ticks may be lost on reload.': '重新載入頁面可能會遺失本機筆記和勾選狀態。',
+  'Local preview is available in singleplayer only.': '本機預覽僅適用於單人遊戲。',
+  'Local preview only. Nothing is shared.': '僅在本機預覽，不會分享。',
   'Lock slot {slot}': '鎖定第 {slot} 格',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '以 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 製作',
@@ -365,6 +366,7 @@ export default {
   Morning: '早上',
   "Most chat apps and mail servers won't take a file this big.": '大多數聊天應用程式和郵件伺服器不接受這麼大的檔案。',
   Mouse: '滑鼠',
+  'Move closer and select the radius again.': '靠近後重新選擇半徑。',
   'Move older notes and ticks to this build': '將先前的筆記和勾選標記移至此建築',
   'Namespaces alone can’t tell you which mods or versions you need.': '單憑命名空間無法確定需要哪些模組或版本。',
   Navigate: '移動',
@@ -532,6 +534,8 @@ export default {
     '點「選擇檔案」，把下面的路徑貼到「檔案名稱」欄並按 Enter：',
   'Press Esc to show everything': '按 Esc 顯示全部',
   Preview: '預覽',
+  'Preview surroundings': '預覽周圍環境',
+  'Preview unavailable': '無法預覽',
   'Previous change': '上一處變更',
   'Previous problem': '上一個問題',
   'Problem {n} of {total}': '問題 {n} / {total}',
@@ -727,6 +731,7 @@ export default {
   Surroundings: '周圍環境',
   'Surroundings captured': '已擷取周圍環境',
   'Surroundings removed': '已移除周圍環境',
+  'Surroundings to share': '要分享的周圍範圍',
   'Surroundings, captured {when}': '周圍環境，{when}擷取',
   'Survival build order, one stage at a time': '生存模式建造順序，一次一個階段',
   'Switch theme: dark': '切換主題：深色',

@@ -281,7 +281,6 @@ export default {
   'In the Nether': '下界坐标',
   'In the Overworld': '主世界坐标',
   'In the file': '文件中包含',
-  'Include surroundings': '包含周边环境',
   'Install Litescape on the server to see what other players are building.':
     '在服务器上安装 Litescape，即可查看其他玩家正在建造什么。',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -339,6 +338,8 @@ export default {
   'Loading textures…': '正在加载纹理…',
   'Loading…': '正在加载…',
   'Local notes and ticks may be lost on reload.': '重新加载页面可能会丢失本地笔记和勾选状态。',
+  'Local preview is available in singleplayer only.': '仅单人游戏支持本地预览。',
+  'Local preview only. Nothing is shared.': '仅在本地预览，不会分享。',
   'Lock slot {slot}': '锁定第 {slot} 格',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '由 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 制作',
@@ -365,6 +366,7 @@ export default {
   Morning: '上午',
   "Most chat apps and mail servers won't take a file this big.": '大多数聊天应用和邮件服务器不接收这么大的文件。',
   Mouse: '鼠标',
+  'Move closer and select the radius again.': '靠近后重新选择半径。',
   'Move older notes and ticks to this build': '将以前的笔记和勾选标记移到此建筑',
   'Namespaces alone can’t tell you which mods or versions you need.': '仅凭命名空间无法确定所需的模组或版本。',
   Navigate: '移动',
@@ -531,6 +533,8 @@ export default {
     '点“选择文件”，把下面的路径粘贴到“文件名”框中并按回车：',
   'Press Esc to show everything': '按 Esc 显示全部',
   Preview: '预览',
+  'Preview surroundings': '预览周边环境',
+  'Preview unavailable': '无法预览',
   'Previous change': '上一处改动',
   'Previous problem': '上一个问题',
   'Problem {n} of {total}': '问题 {n} / {total}',
@@ -726,6 +730,7 @@ export default {
   Surroundings: '周边环境',
   'Surroundings captured': '已捕获周边环境',
   'Surroundings removed': '已移除周边环境',
+  'Surroundings to share': '要分享的周边范围',
   'Surroundings, captured {when}': '周边环境，{when}捕获',
   'Survival build order, one stage at a time': '生存模式建造顺序，一次一个阶段',
   'Switch theme: dark': '切换主题：深色',

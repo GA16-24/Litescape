@@ -237,10 +237,17 @@ public class EndToEndTest implements FabricClientGameTest {
 				// From the server world, as Litematica does in singleplayer: the client never gets chest and hopper contents.
 				LitematicaSchematic schem = sp.getServer().computeOnServer(server -> LitematicaSchematic.createFromWorld(server.overworld(), area,
 					new LitematicaSchematic.SchematicSaveInfo(false, false), "test", msg -> {}));
-				ctx.runOnClient(unused -> {
-					SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(31, -63, 1), "Cottage copy", true, true);
+				SchematicPlacement cottage = ctx.computeOnClient(unused -> {
+					SchematicPlacement p = SchematicPlacement.createFor(schem, new BlockPos(16384, -63, 1), "Cottage copy", true, true);
 					DataManager.getSchematicPlacementManager().addSchematicPlacement(p, false);
+					return p;
 				});
+				JsonObject far = json(call(ctx, "GET", "/api/view?type=placement&id=" + cottage.getHashId() + "&margin=8"));
+				check(far.get("loaded").getAsInt() == 0 && far.get("chunks").getAsInt() > 0, "a distant preview reports no loaded chunks");
+				byte[] farBlocks = java.util.Base64.getDecoder().decode(far.get("blocks").getAsString());
+				int corner = (farBlocks[0] & 255) | ((farBlocks[1] & 255) << 8);
+				check(far.getAsJsonArray("palette").get(corner).isJsonNull(), "an unloaded corner stays unknown instead of air");
+				ctx.runOnClient(unused -> cottage.setOrigin(new BlockPos(31, -63, 1), msg -> {}));
 				// Build the bottom of the copy, with one wrong block, one wrong state, a hopper pointing the wrong way and a repeater on the wrong delay.
 				sp.getServer().runCommand("clone 1 -63 1 20 -58 19 31 -63 1");
 				sp.getServer().runCommand("setblock 36 -60 6 stone");
@@ -333,6 +340,19 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(state.getAsJsonObject("terrain").get("capture").getAsBoolean(), "the host may capture surroundings: " + state.get("terrain"));
 				// The server says its version in the config reply, so the page can tell a player when the server's Litescape is older.
 				check(!state.getAsJsonObject("terrain").get("version").getAsString().isEmpty() && !state.has("olderServer"), "same Litescape on both sides: " + state.get("terrain"));
+				String localView = "/api/view?type=placement&id=" + placement;
+				JsonObject preview = json(save("view-preview.json", call(ctx, "GET", localView + "&margin=16")));
+				check(preview.get("previewRadius").getAsInt() == 16 && preview.get("inner").toString().equals("[16,1,16,20,14,19]"),
+					"local surroundings respect the world floor: " + preview.get("inner"));
+				check(preview.get("loaded").getAsInt() > 0 && preview.get("loaded").getAsInt() <= preview.get("chunks").getAsInt(),
+					"preview reports client chunk coverage");
+				check(preview.get("terrainFrom").getAsInt() == vp.getAsJsonArray("palette").size(), "preview keeps the placement palette first");
+				JsonObject clearedPreview = json(call(ctx, "GET", localView + "&margin=0"));
+				check(!clearedPreview.has("inner") && clearedPreview.get("blocks").equals(vp.get("blocks")), "clearing the preview restores the bare placement");
+				check(!preview.has("recipes") && !clearedPreview.has("recipes"), "local radius changes leave recipe lookup to the original view");
+				check(!call(ctx, "GET", "/api/state").contains("\"sharedId\""), "preview did not share the placement");
+				checkGround(preview);
+				collectTextures(preview);
 				// Share with 8 blocks of surroundings: the view is the schematic set into the terrain around it.
 				String shared = json(call(ctx, "POST", "/api/share?id=" + placement + "&margin=8")).get("id").getAsString();
 				String st3 = "";
@@ -347,6 +367,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(shareSubs.equals("{\"minecraft:oak_planks\":[\"minecraft:birch_planks\"]}"), "the share took the placement's substitute: " + shareSubs);
 				save("state-3.json", st3);
 				JsonObject sv = json(save("view-shared.json", call(ctx, "GET", "/api/view?type=shared&id=" + shared)));
+				checkGround(sv);
 				collectTextures(sv);
 				check(sv.get("biomes").equals(vp.get("biomes")), "a shared view in this world names the build's biomes: " + sv.get("biomes"));
 				// The copy sits at 31 -63 1 and is 20×14×19; 8 blocks below it is under the world floor (-64).
@@ -1488,6 +1509,16 @@ public class EndToEndTest implements FabricClientGameTest {
 		return block(view, block).get(flag).getAsBoolean();
 	}
 
+	private static void checkGround(JsonObject view) {
+		JsonArray inner = view.getAsJsonArray("inner");
+		int width = view.getAsJsonArray("size").get(0).getAsInt();
+		int below = inner.get(2).getAsInt() * width + inner.get(0).getAsInt();
+		byte[] blocks = java.util.Base64.getDecoder().decode(view.get("blocks").getAsString());
+		int id = (blocks[2 * below] & 255) | ((blocks[2 * below + 1] & 255) << 8);
+		check(id >= view.get("terrainFrom").getAsInt() && view.getAsJsonArray("palette").get(id).getAsJsonObject()
+			.get("n").getAsString().equals("minecraft:bedrock"), "terrain includes the world floor below the cottage");
+	}
+
 	static JsonObject block(JsonObject view, String name) {
 		for (JsonElement e : view.getAsJsonArray("palette"))
 			if (e.isJsonObject() && e.getAsJsonObject().get("n").getAsString().equals(name)) return e.getAsJsonObject();
@@ -1659,6 +1690,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=placement&id=x&margin=16", host, "http://" + host, cookie).code == 403,
+			"a paired device cannot request a local terrain preview");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");

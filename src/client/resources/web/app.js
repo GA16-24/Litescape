@@ -754,7 +754,7 @@ function meshOpts() {
     ghosts: S.ghosts,
     iso: order ? -1 : S.iso,
     spawn: S.spawn && lightFits(),
-    terrain: S.terrain,
+    terrain: S.data?.previewRadius ? 'faded' : S.terrain,
     status: S.status,
     statusVer: S.statusVer,
     iris: shaderWanted(),
@@ -909,7 +909,7 @@ const loadNames = () => {
 };
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
-async function open(desc, { force = false, replace = false } = {}) {
+async function open(desc, { force = false, replace = false, radius = null } = {}) {
   if (!desc) return;
   if (!force) FILES?.cancelAutoOpen();
   const { at, viewpoint, ...view } = desc;
@@ -956,15 +956,21 @@ async function open(desc, { force = false, replace = false } = {}) {
   }
   showOverlay(loadingHtml(desc), big);
   try {
-    const [data] = await Promise.all([api(viewUrl(desc)), loadNames()]);
+    const local = radius !== null;
+    const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
+    const [data] = await Promise.all([api(url), loadNames()]);
     if (S.loadingKey !== token) return;
+    if (local) {
+      if (radius && !data.previewRadius) data.previewUnavailable = true;
+      data.recipes = S.raw.data.recipes;
+    }
     data.sec = await sectionsOf(data);
     if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     delete data.sections;
     data.scope = scope;
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
-    await show(desc, data, token, changedView);
+    await show(desc, data, token, changedView, local);
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
@@ -989,7 +995,7 @@ async function withSwaps(data, swaps) {
 }
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
-async function show(desc, data, token, changedView) {
+async function show(desc, data, token, changedView, local = false) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {
@@ -1023,11 +1029,32 @@ async function show(desc, data, token, changedView) {
   if (S.loadingKey !== token) return;
   setLoadingText(t('Building mesh…'));
   data.loadToken = token;
-  prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
-  if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
+  if (local) {
+    // The camera and layer use coordinates relative to the volume, whose corner moves with the radius.
+    const shift = new THREE.Vector3(...S.data.origin).sub(new THREE.Vector3(...data.origin));
+    camera.position.add(shift);
+    controls.target.add(shift);
+    S.layerY += shift.y;
+    if (S.layerMode === 'order' || S.layerY < 0 || S.layerY >= data.size[1]) {
+      S.layerMode = 'all';
+      S.layerY = data.size[1] - 1;
+    }
+    S.pendingFit = false;
+    S.filter = 'all';
+    S.iso = -1;
+    S.jump = false;
+    S.walk = null;
+    syncWalkBox();
+  }
+  prepare(data, atlas, !local && (changedView || !S.data || String(S.data.size) !== String(data.size)), local);
+  if (local) {
+    // A poll still in flight for the previous volume will discard its reply.
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(pollStatus, 2000);
+  } else if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
 }
 
-function prepare(data, atlas, refit) {
+function prepare(data, atlas, refit, local) {
   views.close();
   const mids = new Map(),
     tmids = new Map();
@@ -1070,9 +1097,13 @@ function prepare(data, atlas, refit) {
   // A rate-limited poll can leave progress for the other palette on screen after preview or Cancel.
   if (S.data?.swapList !== data.swapList) clearProgress(S);
   S.data = data;
-  // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
-  S.statusSig = '';
-  if (S.status && S.status.length !== cells(data)) S.status = null;
+  if (local && S.statusSig) {
+    S.status = withSurroundings(b64(S.statusSig));
+    S.statusVer = (S.statusVer || 0) + 1;
+  } else {
+    S.statusSig = '';
+    if (S.status && S.status.length !== cells(data)) S.status = null;
+  }
   if (S.layerY > data.size[1] - 1 || refit) S.layerY = data.size[1] - 1;
 
   // Recorded entity looks draw from the atlas, so they go with it until remesh() places them again.
@@ -3289,6 +3320,9 @@ function renderInspector() {
   h += blockReportHtml(data.blockReport);
   if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);
+    if (a.singleplayer) h += previewHtml(pl, data);
+    else if (a.terrain?.capture && !pl.sharedId)
+      h += `<p class="updated">${t('Local preview is available in singleplayer only.')}</p>`;
     if (a.serverMod && pl.origin) h += positionHtml(pl);
     h += pl.sharedId
       ? `<div class="btn-row" style="margin:0 0 12px"><button class="btn" data-share-now="${esc(pl.id)}" ${busy ? 'disabled' : ''}>${ICON.share}${t('Update copy')}</button><button class="btn" data-unshare="${esc(pl.sharedId)}" data-key-of="${esc(pl.id)}">${ICON.stop}${t('Stop sharing')}</button></div>
@@ -3636,20 +3670,20 @@ function captureBlocks(lo, size, m) {
   return (size[0] + 2 * m) * Math.max(0, h) * (size[2] + 2 * m);
 }
 
-/** None / 8 / 16 / 32 blocks, up to the server's limit; sizes over the read cap can't be picked. */
-function marginSeg(id, cur, lo, size) {
-  return `<div class="seg filter-seg" role="radiogroup" aria-label="${t('Surroundings')}">${MARGINS.filter(
-    (m) => m <= S.api.terrain.maxMargin,
+/** Only a server capture is bound by the server’s maximum radius. */
+function marginSeg(id, cur, lo, size, local = false) {
+  return `<div class="seg filter-seg" role="radiogroup" aria-label="${t(local ? 'Preview surroundings' : 'Surroundings')}">${MARGINS.filter(
+    (m) => local || m <= S.api.terrain.maxMargin,
   )
     .map((m) => {
-      const n = captureBlocks(lo, size, m);
+      const n = m && captureBlocks(lo, size, m);
       const tip =
         n > READ_MAX
           ? t('Too large: {n} blocks, the limit is {max}', { n, max: READ_MAX })
           : m
             ? t('{m} blocks around it, {n} blocks in all', { m, n })
             : t('Only the schematic');
-      return `<button type="button" role="radio" aria-checked="${cur === m}" aria-disabled="${n > READ_MAX}" data-margin="${m}" data-for="${esc(id)}" data-tip="${tip}">${m || t('None')}</button>`;
+      return `<button type="button" role="radio" aria-checked="${cur === m}" aria-disabled="${n > READ_MAX}" ${local ? 'data-radius' : 'data-margin'}="${m}" data-for="${esc(id)}" data-tip="${tip}">${m || t('None')}</button>`;
     })
     .join('')}</div>`;
 }
@@ -3662,10 +3696,22 @@ function pickedMargin(pl) {
   return [16, 8, 0].find((m) => m <= S.api.terrain.maxMargin && captureBlocks(lo, size, m) <= READ_MAX) ?? 0;
 }
 
+function previewHtml(pl, data) {
+  const [offset, size] = pinBox(data);
+  const lo = data.origin.map((v, k) => v + offset[k]);
+  const info = data.previewUnavailable
+    ? t('Preview unavailable')
+    : data.previewRadius
+      ? `${t('Loaded chunks')} · ${data.loaded}/${data.chunks}${data.loaded < data.chunks ? ` · ${t('Move closer and select the radius again.')}` : ''}`
+      : t('Local preview only. Nothing is shared.');
+  return `<div class="updated" style="margin:0 0 4px">${t('Preview surroundings')}</div>${marginSeg(pl.id, data.previewRadius ?? 0, lo, size, true)}
+    <p class="updated" role="status" style="margin:0 0 12px">${info}</p>`;
+}
+
 function shareMarginHtml(pl) {
   const lo = [0, 1, 2].map((k) => Math.min(...pl.boxes.map((b) => Math.min(b[k], b[k + 3]))));
   const m = pickedMargin(pl);
-  return `<div class="updated" style="margin:0 0 4px">${t('Include surroundings')}</div>${marginSeg(pl.id, m, lo, boxSize(pl.boxes))}
+  return `<div class="updated" style="margin:0 0 4px">${t('Surroundings to share')}</div>${marginSeg(pl.id, m, lo, boxSize(pl.boxes))}
     <p class="updated" style="margin:0 0 12px">${m ? t('Also captures the land and builds up to {m} blocks around it, from the chunks the server has loaded.', { m }) : t('Shares only the schematic.')}</p>`;
 }
 
@@ -3714,6 +3760,7 @@ function surroundingsHtml(sh) {
 
 /** The switch for spawnable-block marks, how many there are, and how far the view reaches. */
 function spawnHtml(sh) {
+  const margin = S.data?.previewRadius || (S.desc.type === 'shared' && sh?.margin);
   const label = t('Mark blocks mobs can spawn on');
   let h = `<section class="panel" id="spawning"><div class="panel-head"><h3>${t('Mob spawning')}</h3>${S.spawn && lightFits() ? `<span class="row-meta num">${fmt.format(S.spawnCount)}</span>` : ''}</div>
     <div class="sh-field"><span>${label}</span><button type="button" class="switch" role="switch" id="spawn-marks" aria-checked="${S.spawn && lightFits()}" aria-label="${label}" ${lightFits() ? '' : 'disabled'}></button></div>`;
@@ -3721,7 +3768,7 @@ function spawnHtml(sh) {
     h += `<p class="updated" style="margin:0 0 8px">${t('Mob spawning marks work on builds of up to {n} blocks with the air.', { n: fmt.format(LIGHT_MAX) })}</p>`;
   else if (S.spawn) {
     h += `<p class="updated" style="margin:0 0 8px">${spawnText(S.data?.spawnRule)}</p>`;
-    h += `<p class="updated" style="margin:0 0 8px">${sh?.margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: sh.margin }) : NO_GAME ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
+    h += `<p class="updated" style="margin:0 0 8px">${margin ? t('Checks the {m} blocks of surroundings captured around it. A farm needs everything within 128 blocks of where you stand spawnproofed.', { m: margin }) : NO_GAME || S.api.singleplayer ? t('Checks only the blocks in this view.') : t('Checks only the blocks in this view. Share it with surroundings to check the land around it.')}</p>`;
     if (shaderOn())
       h += `<p class="updated" style="margin:0 0 8px">${t("The marks don't show while a shader pack is on.")}</p>`;
   }
@@ -5526,6 +5573,8 @@ $('inspector').addEventListener('click', (e) => {
   if (sn) return sharePlacement(sn.dataset.shareNow);
   const ans = t.closest('[data-answer]');
   if (ans) return answer(ans.dataset.answer, ans.dataset.accept === 'true');
+  const radius = t.closest('[data-radius]');
+  if (radius) return open(S.desc, { force: true, radius: +radius.dataset.radius });
   const mg = t.closest('[data-margin]');
   if (mg) {
     S.margin.set(mg.dataset.for, +mg.dataset.margin);
@@ -6714,7 +6763,7 @@ function pick() {
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
     ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
-    ${e.t ? `<div class="hc-sub">${t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
+    ${e.t ? `<div class="hc-sub">${d.previewRadius ? t('Preview surroundings') : t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
     ${itemsHtml(want)}
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}

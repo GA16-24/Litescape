@@ -163,7 +163,11 @@ final class WebServer {
 						}
 						json(ex, 200, Phone.json());
 					}
-					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", "")));
+					case "/api/view" -> {
+						if (phone && q.containsKey("margin")) throw new HttpError(403, "Local preview only");
+						json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", ""),
+							q.containsKey("margin") ? margin(q) : null));
+					}
 					case "/api/changes" -> json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
@@ -480,7 +484,8 @@ final class WebServer {
 		return UUID.nameUUIDFromBytes((owner + ":" + key).getBytes(StandardCharsets.UTF_8)).toString();
 	}
 
-	private static JsonObject view(String type, String id, String serverKey) throws Exception {
+	private static JsonObject view(String type, String id, String serverKey, @Nullable Integer margin) throws Exception {
+		JsonObject out = new JsonObject();
 		Volume v;
 		Cached withTerrain = null;
 		JsonObject extras = null;
@@ -515,11 +520,14 @@ final class WebServer {
 				source = "placement";
 				Object[] r = onClient(() -> {
 					Schematics.Placement p = Schematics.placement(id);
-					return p == null ? null : new Object[] {p.name(), placementVolume(p), Schematics.LITEMATICA ? Lit.extras(id, mc.level.registryAccess()) : null};
+					if (p == null) return null;
+					Volume build = placementVolume(p);
+					return new Object[] {p.name(), margin == null || margin == 0 ? new Cached("", build) : preview(build, margin, out), Schematics.LITEMATICA ? Lit.extras(id, mc.level.registryAccess()) : null};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				name = (String) r[0];
-				v = (Volume) r[1];
+				withTerrain = (Cached) r[1];
+				v = withTerrain.volume();
 				extras = (JsonObject) r[2];
 			}
 			case "shared" -> {
@@ -547,7 +555,6 @@ final class WebServer {
 			}
 			default -> throw new HttpError(400, "Unknown view type");
 		}
-		JsonObject out = new JsonObject();
 		out.addProperty("type", type);
 		out.addProperty("id", id);
 		out.addProperty("name", name);
@@ -570,7 +577,7 @@ final class WebServer {
 		for (var s : v.palette.subList(0, out.has("terrainFrom") ? out.get("terrainFrom").getAsInt() : v.palette.size()))
 			if (s != null) items.add(BuiltInRegistries.ITEM.getKey(s.getBlock().asItem()).toString());
 		if (out.has("icons")) items.addAll(out.getAsJsonObject("icons").keySet()); // the item ids its entities name
-		var recipes = askRecipes(items);
+		var recipes = type.equals("placement") && margin != null ? null : askRecipes(items);
 		onClient(() -> {
 			BlockPos center = new BlockPos(fv.x0 + fv.sx / 2, fv.y0 + fv.sy / 2, fv.z0 + fv.sz / 2);
 			String sd = fspawnDim != null || mc.level == null ? fspawnDim : mc.level.dimension().identifier().toString();
@@ -582,8 +589,10 @@ final class WebServer {
 				out.add("biomes", biomes(mc.level, fv.x0 + in[0], fv.y0 + in[1], fv.z0 + in[2], in[3], in[4], in[5]));
 			return null;
 		});
-		JsonObject r = readRecipes(recipes);
-		if (r != null) out.add("recipes", r);
+		if (recipes != null) {
+			JsonObject r = readRecipes(recipes);
+			if (r != null) out.add("recipes", r);
+		}
 		return out;
 	}
 
@@ -911,6 +920,37 @@ final class WebServer {
 		return out;
 	}
 
+	private static Cached around(Cached build, Volume t) {
+		Volume v = build.volume();
+		Volume all = Volume.around(v, t);
+		return all == null ? build : new Cached(build.key(), all, v.palette.size(),
+			new int[] {v.x0 - t.x0, v.y0 - t.y0, v.z0 - t.z0, v.sx, v.sy, v.sz}, build.extras());
+	}
+
+	private static Cached preview(Volume v, int margin, JsonObject out) {
+		ClientLevel level = mc.level;
+		if (!mc.hasSingleplayerServer() || level == null || margin < 1 || margin > 64)
+			throw new IllegalArgumentException("Local surroundings require singleplayer and a radius of 1 to 64 blocks");
+		//? if >=1.21.2 {
+		int minY = level.getMinY(), maxY = level.getMaxY();
+		//?} else
+		//int minY = level.getMinBuildHeight(), maxY = level.getMaxBuildHeight() - 1;
+		Cached bare = new Cached("", v);
+		if (v.y0 < minY || v.y0 + v.sy - 1 > maxY) return bare;
+		int[] box = {v.x0 - margin, Math.max(minY, v.y0 - margin), v.z0 - margin,
+			v.x0 + v.sx - 1 + margin, Math.min(maxY, v.y0 + v.sy - 1 + margin), v.z0 + v.sz - 1 + margin};
+		Cached result = around(bare, clientRead(List.of(box)));
+		if (result.inner() == null) return bare;
+		int chunks = 0, loaded = 0;
+		for (int x = box[0] >> 4; x <= box[3] >> 4; x++)
+			for (int z = box[2] >> 4; z <= box[5] >> 4; z++, chunks++)
+				if (level.getChunkSource().getChunkNow(x, z) != null) loaded++;
+		out.addProperty("previewRadius", margin);
+		out.addProperty("chunks", chunks);
+		out.addProperty("loaded", loaded);
+		return result;
+	}
+
 	/** Client thread. Unloaded chunks become unknown (null) voxels. */
 	private static Volume clientRead(List<int[]> boxes) {
 		int[] u = Volume.union(boxes);
@@ -918,7 +958,11 @@ final class WebServer {
 		if (volume > CLIENT_READ_MAX) throw new IllegalArgumentException("Selection is too large to read here (" + volume + " > " + CLIENT_READ_MAX + " blocks)");
 		ClientLevel level = mc.level;
 		Volume v = Volume.ofBoxes(boxes);
-		v.fill(boxes, pos -> level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4) ? level.getBlockState(pos) : null);
+		// ClientLevel.hasChunk always returns true on some versions, even for placeholder air.
+		v.fill(boxes, pos -> {
+			var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+			return chunk == null ? null : chunk.getBlockState(pos);
+		});
 		return v;
 	}
 
@@ -1007,8 +1051,7 @@ final class WebServer {
 			c = new Cached(key, v, -1, null, extras);
 			if (terrain != null) {
 				Volume t = Volume.decode(terrain);
-				Volume all = Volume.around(v, t);
-				if (all != null) c = new Cached(key, all, v.palette.size(), new int[] {v.x0 - t.x0, v.y0 - t.y0, v.z0 - t.z0, v.sx, v.sy, v.sz}, extras);
+				c = around(c, t);
 			}
 			// shortcut: saved copies for other servers keep only the schematic; cache the terrain too if people miss it offline.
 			if (server != null) Servers.saveBlob(server.key(), id, blob, v, dim); // before the cache, so a second window sees the earlier copy

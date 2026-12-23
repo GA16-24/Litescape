@@ -291,7 +291,6 @@ export default {
   'In the Nether': 'No Nether',
   'In the Overworld': 'Na Superfície',
   'In the file': 'No arquivo',
-  'Include surroundings': 'Incluir arredores',
   'Install Litescape on the server to see what other players are building.':
     'Instale o Litescape no servidor para ver o que os outros jogadores estão construindo.',
   "It has {n} of this build's {total} textures. The rest are Litescape's own.":
@@ -352,6 +351,8 @@ export default {
   'Loading textures…': 'Carregando texturas…',
   'Loading…': 'Carregando…',
   'Local notes and ticks may be lost on reload.': 'Ao recarregar, você pode perder as notas e marcações locais.',
+  'Local preview is available in singleplayer only.': 'A prévia local só está disponível no modo um jogador.',
+  'Local preview only. Nothing is shared.': 'Prévia local. Nada é compartilhado.',
   'Lock slot {slot}': 'Bloquear o espaço {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Feito com <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
@@ -380,6 +381,7 @@ export default {
   "Most chat apps and mail servers won't take a file this big.":
     'A maioria dos apps de chat e servidores de e-mail não aceita um arquivo tão grande.',
   Mouse: 'Mouse',
+  'Move closer and select the radius again.': 'Aproxime-se e selecione o raio novamente.',
   'Move older notes and ticks to this build': 'Mover notas e marcações anteriores para esta construção',
   'Namespaces alone can’t tell you which mods or versions you need.':
     'Só os espaços de nomes não indicam quais mods ou versões você precisa usar.',
@@ -556,6 +558,8 @@ export default {
     'Clique em Escolher arquivo. Cole isto na caixa Nome e pressione Enter:',
   'Press Esc to show everything': 'Pressione Esc para mostrar tudo',
   Preview: 'Prévia',
+  'Preview surroundings': 'Prévia dos arredores',
+  'Preview unavailable': 'Prévia indisponível',
   'Previous change': 'Alteração anterior',
   'Previous problem': 'Problema anterior',
   'Problem {n} of {total}': 'Problema {n} de {total}',
@@ -757,6 +761,7 @@ export default {
   Surroundings: 'Arredores',
   'Surroundings captured': 'Arredores capturados',
   'Surroundings removed': 'Arredores removidos',
+  'Surroundings to share': 'Arredores a compartilhar',
   'Surroundings, captured {when}': 'Arredores capturados {when}',
   'Survival build order, one stage at a time': 'Ordem de construção no sobrevivência, uma etapa por vez',
   'Switch theme: dark': 'Mudar tema: escuro',
