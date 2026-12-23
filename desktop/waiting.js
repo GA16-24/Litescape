@@ -20,33 +20,48 @@ function note(text, warn) {
   return el('p', { className: warn ? 'note warn' : 'note' }, text);
 }
 
-function row(i) {
-  const meta = [i.launcher, i.mc && `Minecraft ${i.mc}`].filter(Boolean).join(' · ');
+function row(i, duplicate) {
+  const meta = [i.launcher, i.mc && `Minecraft ${i.mc}`, i.loader, !i.blocker && i.mod && t('Compatible')]
+    .filter(Boolean)
+    .join(' · ');
   const info = el('div', {}, el('div', { className: 'name' }, i.name), el('div', { className: 'meta' }, meta));
+  if (duplicate) info.append(note([i.dir, i.versionId].filter(Boolean).join(' · ')));
+  const shared = t('These profiles share a mods folder. Changes affect all of them.');
+  if (i.shared) info.append(note(shared, true));
+  const change = (action) => {
+    if (!i.shared || window.confirm(shared)) act(action, i.key);
+  };
+  if (i.installed) info.append(note(t('Litescape {version} installed', { version: i.installed })));
   const actions = [];
   if (i.blocker) {
     info.append(note(i.blocker, true));
   } else {
-    if (i.installed) info.append(note(t('Litescape {version} installed', { version: i.installed })));
     const missing = new Intl.ListFormat(lang).format(i.missing.map((d) => NAMES[d]));
     if (missing)
       info.append(
         note(t('Missing {mods}. Install downloads them from Modrinth.', { mods: missing, n: i.missing.length }), true),
       );
-    if (i.mod && (i.installed !== i.mod.version || missing)) {
+    if (i.mod && (!i.installed || i.update || (i.installed === i.mod.version && missing))) {
       const label = !i.installed
         ? t('Install')
         : i.installed !== i.mod.version
           ? t('Install {version}', { version: i.mod.version })
           : t('Add missing mods');
-      actions.push(el('button', { type: 'button', onclick: () => act('install', i.dir) }, label));
+      actions.push(el('button', { type: 'button', onclick: () => change('install') }, label));
     }
   }
-  if (i.installed) actions.push(el('button', { type: 'button', onclick: () => act('uninstall', i.dir) }, t('Remove')));
+  if (i.installed && !i.unsafe && !(i.shared && i.blocker))
+    actions.push(el('button', { type: 'button', onclick: () => change('uninstall') }, t('Remove')));
   return el('li', {}, info, ...actions);
 }
 
-function render({ mod, instances }) {
+let last = [];
+function render({ mod, instances, searched }) {
+  const notice = document.getElementById('searched');
+  const previous = new Set(last.map((i) => i.key));
+  if (instances.some((i) => !previous.has(i.key))) notice.textContent = '';
+  else if (searched) notice.textContent = t('No new instances found in this library.');
+  last = instances;
   const ready = instances.filter((i) => !i.blocker).length;
   summary.textContent = !mod
     ? t('This build of the app has no mod to install.')
@@ -57,22 +72,36 @@ function render({ mod, instances }) {
           ready,
           n: instances.length,
         });
-  list.replaceChildren(...instances.map((i) => row(i)));
+  const names = new Map();
+  for (const i of instances) names.set(i.name, (names.get(i.name) ?? 0) + 1);
+  list.replaceChildren(...instances.map((i) => row(i, names.get(i.name) > 1)));
 }
 
 let busy = false;
 async function act(action, arg) {
   if (busy) return; // the window got the focus back during an install
   busy = true;
-  if (action !== 'instances') error.textContent = '';
+  if (action !== 'instances') {
+    error.textContent = '';
+    document.getElementById('searched').textContent = '';
+  }
   for (const b of document.querySelectorAll('#installer button')) b.disabled = true;
   const before = summary.textContent;
-  if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
+  if (action === 'searchLibrary' || action === 'addFolder') summary.textContent = t('Looking for Minecraft instances…');
+  else if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
   try {
     render(await window.litescape[action](arg));
+    if (error.textContent === t('The instance changed. Check the list and try again.')) error.textContent = '';
   } catch (e) {
     summary.textContent = before;
     const message = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    if (message === t('The instance changed. Check the list and try again.')) {
+      try {
+        render(await window.litescape.instances());
+      } catch {
+        list.replaceChildren();
+      }
+    }
     // Windows locks a loaded jar, so a file error usually means the game is still running.
     error.textContent = /^E[A-Z]+:/.test(message)
       ? t('{error}. If Minecraft is running in that instance, close it and try again.', { error: message })
@@ -88,6 +117,7 @@ async function act(action, arg) {
 
 document.getElementById('open').onclick = () => window.litescape.openSchematic();
 document.getElementById('create').onclick = () => act('createInstance');
+document.getElementById('search').onclick = () => act('searchLibrary');
 document.getElementById('add').onclick = () => act('addFolder');
 document.getElementById('server').onclick = () => window.litescape.openServer();
 document.getElementById('farm').onclick = () => window.litescape.openFarm();

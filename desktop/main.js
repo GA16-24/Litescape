@@ -15,6 +15,7 @@ import {
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { readJson } from './discovery.js';
 import { argFiles } from './farm.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
@@ -22,18 +23,17 @@ import {
   bundledMods,
   createInstance,
   defaultRoots,
-  installerInstances,
   installInstance,
   mcBase,
   mcBases,
   modFor,
-  scan,
   uninstall,
 } from './instances.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
 import { viewMenu } from './menu.js';
 import { reloadOnCrash } from './recover.js';
 import { readList, writeList } from './savefile.js';
+import { refresh } from './scan-worker.js';
 import { check, DAY, DOWNLOAD, firstNotice, newer, report } from './update.js';
 import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
 
@@ -157,13 +157,10 @@ const MOD_DIR = app.isPackaged
   : path.join(import.meta.dirname, '../build/libs');
 const FOLDERS = () => path.join(app.getPath('userData'), 'folders.json');
 
-// A file that can't be read or moved aside lists no folders, and saveFolders() won't write over it.
+// Automatic scans leave malformed lists alone. Only an explicit edit may move a bad file aside.
 function folders() {
-  try {
-    return readList(FOLDERS());
-  } catch {
-    return [];
-  }
+  const saved = readJson(FOLDERS());
+  return Array.isArray(saved) ? saved.filter((dir) => typeof dir === 'string') : [];
 }
 /** change: the saved list to the new one. Rereads the file, so it throws rather than save over one it can't read. */
 function saveFolders(change) {
@@ -236,32 +233,65 @@ function setupInstaller() {
   const newest = mcBases(mods).at(-1);
   // Every jar carries the same mod version, followed by +<Minecraft line>.
   const version = mods[0]?.version.split('+')[0];
-  let known = new Map();
-  const list = () => {
-    const instances = installerInstances(defaultRoots(), folders(), mods);
-    // Profiles can share a folder. Reversed so the first row wins, and scan sorts the installable ones first.
-    known = new Map(instances.toReversed().map((i) => [i.dir, i]));
+  const library = new Set();
+  const discover = (fresh = false, includeOwners = false) =>
+    refresh(
+      {
+        roots: { ...defaultRoots(), library: [...library] },
+        folders: folders(),
+        includeOwners,
+        mods,
+        language: lang,
+        running: !!process.versions.electron,
+      },
+      fresh,
+    );
+  let known = new Set();
+  const list = async () => {
+    const instances = await discover();
+    known = new Set(instances.map((i) => i.key));
     return { mod: version && { version }, instances };
   };
-  // Only folders from the last scan, so the page can't write mods anywhere else.
-  const checked = (dir) => {
-    if (!known.has(dir)) throw new Error('Unknown instance folder');
-    return known.get(dir);
+  const changed = () => new Error(t('The instance changed. Check the list and try again.'));
+  const checked = async (key) => {
+    const row = (await discover(true)).find((i) => i.key === key);
+    if (!row) throw changed();
+    if (row.unsafe) throw new Error(row.blocker);
+    return row;
   };
+  // Multiple windows can select the same destination. Re-scan after earlier writes finish.
+  let writes = Promise.resolve();
+  const action = (channel, change) =>
+    handle(channel, (key) => {
+      const result = writes.then(async () => {
+        if (channel !== 'create-instance' && !known.has(key)) throw changed();
+        await change(key);
+        return list();
+      });
+      writes = result.catch(() => {});
+      return result;
+    });
   handle('instances', list);
-  handle('install', async (dir) => {
-    await installInstance(checked(dir));
-    return list();
+  action('install', async (key) => installInstance(await checked(key), checked));
+  action('uninstall', async (key) => {
+    const row = await checked(key);
+    if (!row.installed || (row.shared && row.blocker)) throw changed();
+    uninstall(row.dir);
   });
-  handle('create-instance', async () => {
+  action('create-instance', async () => {
     if (!newest) throw new Error(t('This build has no mod jar'));
-    const dir = await createInstance(defaultRoots().vanilla[0], newest);
-    await installInstance({ dir, mc: newest, mod: modFor(mods, newest) });
-    return list();
+    const dir = await createInstance(defaultRoots().vanilla[0], newest, discover);
+    const row = (await discover(true)).find((i) => i.dir === dir && i.profileId === 'litescape' && i.mc === newest);
+    if (!row) throw changed();
+    await installInstance(row, checked);
   });
-  handle('uninstall', (dir) => {
-    uninstall(checked(dir).dir);
-    return list();
+  handle('search-library', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? win, {
+      title: t('Search library…'),
+      properties: ['openDirectory'],
+    });
+    if (!canceled) library.add(filePaths[0]);
+    return { ...(await list()), searched: !canceled };
   });
   handle('add-folder', async () => {
     // Attach to the window that asked: the waiting page or the settings window.
@@ -279,7 +309,7 @@ function setupInstaller() {
     saveFolders((list) => list.filter((f) => f !== dir));
     return folders();
   });
-  setupServer(modFor(mods, newest), mods); // the test server runs the newest Minecraft the app has a jar for
+  setupServer(modFor(mods, newest), discover); // the test server runs the newest Minecraft the app has a jar for
 }
 
 const SERVER_DIR = () => path.join(app.getPath('userData'), 'server');
@@ -290,7 +320,7 @@ const server = new LocalServer(
 
 let openFarm = () => {};
 let openSchematic = () => {};
-function setupServer(mod, mods) {
+function setupServer(mod, discover) {
   const startServer = async () => {
     if (!mod) throw new Error(t('This build has no mod jar'));
     if (!eulaAccepted(SERVER_DIR())) throw new Error(t('Agree to the Minecraft EULA first'));
@@ -313,13 +343,14 @@ function setupServer(mod, mods) {
   const instanceDirs = () => {
     if (Date.now() - dirs.at > 30000) {
       dirs.at = Date.now();
-      try {
-        dirs.list = scan(defaultRoots(), folders(), mods).map((i) => i.dir);
-      } catch (e) {
-        // The installer reports discovery errors. Files opened directly need no instance.
-        console.warn("Couldn't list instance schematics:", e.message);
-        dirs.list = [];
-      }
+      discover()
+        .then((rows) => {
+          dirs.list = [...new Set(rows.map((i) => i.dir))];
+        })
+        .catch(() => {
+          // Files opened directly need no instance.
+          dirs.list = [];
+        });
     }
     return dirs.list;
   };

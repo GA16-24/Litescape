@@ -24,8 +24,11 @@ export default {
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Закройте Minecraft Launcher перед созданием сборки. Litescape установит Fabric и необходимые моды.',
   'Command, like op Steve': 'Команда, например op Steve',
+  Compatible: 'Совместимо',
   Copy: 'Копировать',
   'Copy Link': 'Копировать ссылку',
+  'Could not verify Fabric and the Minecraft version. Check your launcher.':
+    'Не удалось проверить Fabric и версию Minecraft. Проверьте настройки лаунчера.',
   "Couldn't check for updates": 'Не удалось проверить обновления',
   "Couldn't open some of the files": 'Не удалось открыть некоторые файлы',
   "Couldn't open {name}": 'Не удалось открыть {name}',
@@ -45,6 +48,7 @@ export default {
   Folder: 'Папка',
   'Force Reload': 'Принудительно перезагрузить',
   'Freeze ticks': 'Заморозить тики',
+  'Game folder': 'Папка игры',
   'GitHub sent an odd release tag: {tag}': 'GitHub прислал странный тег релиза: {tag}',
   Help: 'Справка',
   'Hide Others': 'Скрыть остальные',
@@ -86,8 +90,11 @@ export default {
   Memory: 'Память',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher не найден. Установите его, откройте один раз и попробуйте снова',
+  'Minecraft instance search failed': 'Ошибка поиска сборок Minecraft',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape работает с {span}.',
   Minimize: 'Свернуть',
+  'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
+    'Игра не найдена? Выберите библиотеку на время сеанса или добавьте папку напрямую. Глубоко вложенные папки могут быть пропущены.',
   'Missing {mods}. Install downloads them from Modrinth.': {
     few: 'Не хватает: {mods}. «Установить» скачает их с Modrinth.',
     many: 'Не хватает: {mods}. «Установить» скачает их с Modrinth.',
@@ -98,6 +105,7 @@ export default {
   'New Window': 'Новое окно',
   'No Minecraft instances found.': 'Сборки Minecraft не найдены.',
   'No folders added yet.': 'Папки пока не добавлены.',
+  'No new instances found in this library.': 'В этой библиотеке нет новых сборок.',
   'Not a Fabric instance': 'Не сборка Fabric',
   OK: 'ОК',
   'Open a schematic': 'Открыть схему',
@@ -112,8 +120,10 @@ export default {
   'Remove {folder}': 'Убрать {folder}',
   'Report a Bug…': 'Сообщить об ошибке…',
   'Running at localhost': 'Работает на localhost',
+  'Running game': 'Запущенная игра',
   'Save with replaced blocks': 'Сохранить с заменёнными блоками',
   Schematics: 'Схемы',
+  'Search library…': 'Поиск в библиотеке…',
   'Select All': 'Выбрать все',
   Send: 'Отправить',
   'Server command': 'Команда сервера',
@@ -142,10 +152,13 @@ export default {
   'Test a farm': 'Протестировать ферму',
   'Test server': 'Тестовый сервер',
   'Text Replacement': 'Замена текста',
+  'The instance changed. Check the list and try again.': 'Сборка изменилась. Проверьте список и повторите попытку.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     'Серверу нужна Java {java}. Запустите Minecraft {mc} один раз, чтобы лаунчер её скачал, или установите Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'Тестовый сервер остановился. Его лог — в окне «Тестовый сервер»',
+  'These profiles share a mods folder. Changes affect all of them.':
+    'Эти профили используют общую папку модов. Изменения затронут их все.',
   'This build has more blocks than this device can show':
     'В этой постройке больше блоков, чем может показать это устройство',
   'This build has no mod jar': 'В этой версии приложения нет jar-файла мода',

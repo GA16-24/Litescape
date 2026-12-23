@@ -169,6 +169,42 @@ test('every window shows the waiting page while the game is gone, and its own vi
   assert.equal(third.webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
 });
 
+test('a library search is local to the app session and stale installer actions are rejected', async (ctx) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-session-'));
+  ctx.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  ctx.mock.method(os, 'homedir', () => home);
+  const pack = path.join(home, 'Library1', 'Pack');
+  fs.mkdirSync(pack, { recursive: true });
+  const file = path.join(pack, 'instance.json');
+  const save = (type) =>
+    fs.writeFileSync(file, JSON.stringify({ id: '26.3', launcher: { name: 'Example', loaderVersion: { type } } }));
+  save('Fabric');
+  const page = fromPage(viewers()[0], 'file:///app/waiting.html');
+  const handlers = stub.handlers;
+  const picker = ctx.mock.method(dialog, 'showOpenDialog', async () => ({
+    canceled: false,
+    filePaths: [path.dirname(pack)],
+  }));
+  assert.throws(() => handlers['search-library'](fromPage(viewers()[0], VIEWER)), /Not allowed/);
+  assert.equal(picker.mock.callCount(), 0);
+  const saved = path.join(stub.userData, 'folders.json');
+  fs.writeFileSync(saved, '{');
+  await handlers.instances(page);
+  assert.equal(fs.readFileSync(saved, 'utf8'), '{');
+  fs.rmSync(saved);
+  const folders = handlers.folders(page);
+  const list = await handlers['search-library'](page);
+  const row = list.instances.find((i) => i.name === 'Example');
+  assert.equal(row.loader, 'Fabric');
+  assert.equal(list.searched, true);
+  assert.deepEqual(handlers.folders(page), folders);
+  assert.ok((await handlers.instances(page)).instances.some((i) => i.key === row.key));
+  save('Forge');
+  await assert.rejects(handlers.install(page, row.key), /instance changed/);
+  await assert.rejects(handlers.uninstall(page, pack), /instance changed/);
+  assert.deepEqual(fs.readdirSync(pack), ['instance.json']);
+});
+
 test('Open a schematic on the waiting page only opens the viewer after a file is chosen', async (context) => {
   context.mock.method(os, 'homedir', () => stub.userData);
   const [main] = viewers();

@@ -28,7 +28,7 @@
   li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   li > div { flex: 1 1 220px; min-width: 0; }
   .name { font-weight: 500; overflow-wrap: anywhere; }
-  .meta, .note { font-size: 13px; color: var(--muted); }
+  .meta, .note { overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
   .note.warn { color: var(--warn); }
   button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent;
     color: var(--fg); cursor: pointer; }
@@ -73,8 +73,13 @@
       <p id="summary">Looking for Minecraft instances…</p>
       <ul id="list"></ul>
       <div class="row">
-        <button id="create" type="button">Create Litescape instance</button>
+        <button id="search" type="button">Search library…</button>
         <button id="add" type="button">Add instance folder…</button>
+      </div>
+      <p class="note" id="searched" role="status"></p>
+      <p class="note">Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.</p>
+      <div class="row" style="margin-top: 16px">
+        <button id="create" type="button">Create Litescape instance</button>
       </div>
       <p class="note">Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.</p>
       <p id="error" role="alert"></p>

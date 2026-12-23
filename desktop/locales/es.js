@@ -25,8 +25,11 @@ export default {
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Cierra el Minecraft Launcher antes de crear una instancia. Litescape instala Fabric y los mods necesarios.',
   'Command, like op Steve': 'Comando, como op Steve',
+  Compatible: 'Compatible',
   Copy: 'Copiar',
   'Copy Link': 'Copiar enlace',
+  'Could not verify Fabric and the Minecraft version. Check your launcher.':
+    'No se pudieron verificar Fabric y la versión de Minecraft. Revisa el lanzador.',
   "Couldn't check for updates": 'No se pudo buscar actualizaciones',
   "Couldn't open some of the files": 'No se pudieron abrir algunos de los archivos',
   "Couldn't open {name}": 'No se pudo abrir {name}',
@@ -46,6 +49,7 @@ export default {
   Folder: 'Carpeta',
   'Force Reload': 'Forzar recarga',
   'Freeze ticks': 'Congelar ticks',
+  'Game folder': 'Carpeta del juego',
   'GitHub sent an odd release tag: {tag}': 'GitHub envió una etiqueta de versión extraña: {tag}',
   Help: 'Ayuda',
   'Hide Others': 'Ocultar otros',
@@ -85,8 +89,11 @@ export default {
   Memory: 'Memoria',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'No se encontró el Minecraft Launcher. Instálalo, ábrelo una vez y vuelve a intentarlo',
+  'Minecraft instance search failed': 'Error al buscar instancias de Minecraft',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape necesita {span}.',
   Minimize: 'Minimizar',
+  'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
+    '¿Falta un juego? Busca en una biblioteca durante esta sesión o añade la carpeta directamente. Se pueden omitir las carpetas muy anidadas.',
   'Missing {mods}. Install downloads them from Modrinth.': {
     one: 'Falta {mods}. Instalar lo descarga de Modrinth.',
     other: 'Faltan {mods}. Instalar los descarga de Modrinth.',
@@ -95,6 +102,7 @@ export default {
   'New Window': 'Nueva ventana',
   'No Minecraft instances found.': 'No se encontraron instancias de Minecraft.',
   'No folders added yet.': 'Todavía no hay carpetas.',
+  'No new instances found in this library.': 'No se encontraron instancias nuevas en esta biblioteca.',
   'Not a Fabric instance': 'No es una instancia de Fabric',
   OK: 'Aceptar',
   'Open a schematic': 'Abrir un esquema',
@@ -109,8 +117,10 @@ export default {
   'Remove {folder}': 'Quitar {folder}',
   'Report a Bug…': 'Informar de un error…',
   'Running at localhost': 'En marcha en localhost',
+  'Running game': 'Juego en ejecución',
   'Save with replaced blocks': 'Guardar con bloques reemplazados',
   Schematics: 'Esquemas',
+  'Search library…': 'Buscar en una biblioteca…',
   'Select All': 'Seleccionar todo',
   Send: 'Enviar',
   'Server command': 'Comando del servidor',
@@ -139,10 +149,14 @@ export default {
   'Test a farm': 'Probar una granja',
   'Test server': 'Servidor de prueba',
   'Text Replacement': 'Sustitución de texto',
+  'The instance changed. Check the list and try again.':
+    'La instancia ha cambiado. Revisa la lista y vuelve a intentarlo.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     'El servidor necesita Java {java}. Inicia Minecraft {mc} una vez para que tu launcher lo descargue, o instala Java {java}',
   'The test server stopped. Its log is in the Test Server window':
     'El servidor de prueba se detuvo. Su registro está en la ventana Servidor de prueba',
+  'These profiles share a mods folder. Changes affect all of them.':
+    'Estos perfiles comparten la carpeta de mods. Los cambios afectan a todos ellos.',
   'This build has more blocks than this device can show':
     'Esta construcción tiene más bloques de los que este dispositivo puede mostrar',
   'This build has no mod jar': 'Esta versión no incluye el jar del mod',

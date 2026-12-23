@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('litescape', {
   install: (dir) => ipcRenderer.invoke('install', dir),
   uninstall: (dir) => ipcRenderer.invoke('uninstall', dir),
   createInstance: () => ipcRenderer.invoke('create-instance'),
+  searchLibrary: () => ipcRenderer.invoke('search-library'),
   addFolder: () => ipcRenderer.invoke('add-folder'),
   folders: () => ipcRenderer.invoke('folders'),
   version: () => ipcRenderer.invoke('version'),
