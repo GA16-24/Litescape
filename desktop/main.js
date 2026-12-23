@@ -15,6 +15,7 @@ import {
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { readJson } from './discovery.js';
 import { argFiles } from './farm.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
@@ -156,13 +157,10 @@ const MOD_DIR = app.isPackaged
   : path.join(import.meta.dirname, '../build/libs');
 const FOLDERS = () => path.join(app.getPath('userData'), 'folders.json');
 
-// A file that can't be read or moved aside lists no folders, and saveFolders() won't write over it.
+// Automatic scans leave malformed lists alone. Only an explicit edit may move a bad file aside.
 function folders() {
-  try {
-    return readList(FOLDERS());
-  } catch {
-    return [];
-  }
+  const saved = readJson(FOLDERS());
+  return Array.isArray(saved) ? saved.filter((dir) => typeof dir === 'string') : [];
 }
 /** change: the saved list to the new one. Rereads the file, so it throws rather than save over one it can't read. */
 function saveFolders(change) {
@@ -281,7 +279,7 @@ function setupInstaller() {
   });
   action('create-instance', async () => {
     if (!newest) throw new Error(t('This build has no mod jar'));
-    const dir = await createInstance(defaultRoots().vanilla[0], newest);
+    const dir = await createInstance(defaultRoots().vanilla[0], newest, discover);
     const row = (await discover(true)).find((i) => i.dir === dir && i.profileId === 'litescape' && i.mc === newest);
     if (!row) throw changed();
     await installInstance(row, checked);

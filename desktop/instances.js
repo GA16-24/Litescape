@@ -7,10 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import timers from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import zlib from 'node:zlib';
 import {
   additionalRoots,
+  cachedVersions,
   distinctProfiles,
   entries,
   extraProfiles,
@@ -266,36 +268,52 @@ function curseforge(root) {
 const MODRINTH = 'Modrinth App';
 const customLibraries = new Map();
 
+// Opening a closed WAL database even read-only can create -wal and -shm files.
+// Only use immutable mode for a checkpointed database. Live logs need SQLite's normal locking.
+function indexLocation(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    const header = Buffer.alloc(20);
+    if (!fs.fstatSync(fd).isFile() || fs.readSync(fd, header) !== header.length) return null;
+    if (header[18] !== 2) return file;
+    const wal = fs.lstatSync(`${file}-wal`, { throwIfNoEntry: false });
+    if (!wal) return `${pathToFileURL(file).href}?immutable=1`;
+    const shm = fs.lstatSync(`${file}-shm`, { throwIfNoEntry: false });
+    return wal.isFile() && shm?.isFile() ? file : null;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function modrinthIndex(root) {
   let base = root;
   const profiles = new Map();
   const file = path.join(root, 'app.db');
-  if (fs.existsSync(file)) {
-    let db;
-    try {
-      db = new DatabaseSync(file, { readOnly: true });
-      const table = (name) => db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
-      if (table('settings')) {
-        const custom = db.prepare('SELECT custom_dir FROM settings').get()?.custom_dir;
-        if (typeof custom === 'string' && path.isAbsolute(custom)) base = custom;
-      }
-      if (base === root) customLibraries.delete(root);
-      else customLibraries.set(root, base);
-      // Modrinth moved the game and loader versions to the instance's applied content set.
-      const sql = table('instances')
-        ? `SELECT i.path, i.name, c.game_version, c.loader AS mod_loader
+  let db;
+  try {
+    const location = indexLocation(file);
+    if (!location) return { base: customLibraries.get(root) ?? root, profiles };
+    db = new DatabaseSync(location, { readOnly: true });
+    const table = (name) => db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name);
+    if (table('settings')) {
+      const custom = db.prepare('SELECT custom_dir FROM settings').get()?.custom_dir;
+      if (typeof custom === 'string' && path.isAbsolute(custom)) base = custom;
+    }
+    if (base === root) customLibraries.delete(root);
+    else customLibraries.set(root, base);
+    // Modrinth moved the game and loader versions to the instance's applied content set.
+    const sql = table('instances')
+      ? `SELECT i.path, i.name, c.game_version, c.loader AS mod_loader
            FROM instances i JOIN instance_content_sets c
            ON c.instance_id = i.id AND c.id = i.applied_content_set_id`
-        : 'SELECT path, name, game_version, mod_loader FROM profiles';
-      for (const row of db.prepare(`${sql} LIMIT 4096`).iterate()) profiles.set(row.path, row);
-    } catch (e) {
-      // SQLITE_BUSY or SQLITE_LOCKED on refocus must not switch a custom library back to the default.
-      if (e.errcode === 5 || e.errcode === 6) base = customLibraries.get(root) ?? root;
-    } finally {
-      db?.close();
-    }
-  } else {
-    customLibraries.delete(root);
+      : 'SELECT path, name, game_version, mod_loader FROM profiles';
+    for (const row of db.prepare(`${sql} LIMIT 4096`).iterate()) profiles.set(row.path, row);
+  } catch (e) {
+    // SQLITE_BUSY or SQLITE_LOCKED on refocus must not switch a custom library back to the default.
+    if (e.code === 'ENOENT') customLibraries.delete(root);
+    else if (e.errcode === 5 || e.errcode === 6) base = customLibraries.get(root) ?? root;
+  } finally {
+    db?.close();
   }
   return { base, profiles };
 }
@@ -310,8 +328,7 @@ function modrinth(root, recovered) {
     const row = profiles.get(leaf);
     try {
       const mods = fs.lstatSync(modsDir, { throwIfNoEntry: false });
-      if (mods && !mods.isDirectory()) continue;
-      if (!row && !mods) continue;
+      if (!row && !mods?.isDirectory()) continue;
     } catch {
       continue;
     }
@@ -356,22 +373,25 @@ function modsBlocker(dir, recovered) {
   }
 }
 
+// A migrated game can have records from two launchers. Check the enclosing pack as well as the game itself.
+function gameRecords(dir) {
+  const leaf = path.basename(dir);
+  const parent = path.dirname(dir);
+  return [
+    leaf === 'instance' && launcherInstance(parent),
+    /^\.?minecraft$/.test(leaf) && prismInstance(parent, t('Folder')),
+    versionProfile(dir, t('Folder')),
+    launcherInstance(dir),
+    curseforgeInstance(dir),
+  ].filter((record) => record?.dir === dir);
+}
+
 export function folderInstance(dir) {
   const target = physicalPath(dir);
   const parent = path.dirname(target);
   const leaf = path.basename(target);
-  const version = versionProfile(target, t('Folder'));
-  if (version) return version.dir === target ? version : { ...version, dir: target, fabric: null };
-  const pack = prismInstance(target, t('Folder')) ?? launcherInstance(target) ?? curseforgeInstance(target);
+  const pack = gameRecords(target)[0] ?? prismInstance(target, t('Folder')) ?? launcherInstance(target);
   if (pack) return pack;
-  if (/^\.?minecraft$/.test(leaf)) {
-    const prism = prismInstance(parent, t('Folder'));
-    if (prism && prism.dir === target) return prism;
-  }
-  if (leaf === 'instance') {
-    const gd = launcherInstance(parent);
-    if (gd?.dir === target) return gd;
-  }
   // A broken or incomplete launcher record is not permission to fall back to a leftover Fabric API.
   const manual =
     path.basename(parent) !== 'versions' &&
@@ -380,7 +400,15 @@ export function folderInstance(dir) {
     !['instance.json', 'minecraftinstance.json', 'mmc-pack.json', 'versions', ...PROFILES].some((name) =>
       fs.existsSync(path.join(target, name)),
     );
-  return { manual, launcher: t('Folder'), name: path.basename(dir), dir: target, mc: null, fabric: null };
+  const versions = manual ? cachedVersions(target) : new Set();
+  return {
+    manual: manual && versions.size <= 1,
+    launcher: t('Folder'),
+    name: path.basename(dir),
+    dir: target,
+    mc: versions.size === 1 ? [...versions][0] : null,
+    fabric: null,
+  };
 }
 
 /** Where each launcher keeps its data on this OS. */
@@ -455,33 +483,43 @@ export function scan(roots, folders, mods) {
     const target = physicalPath(i.dir);
     if (!managed.has(target) || i.fabric !== null) managed.set(target, i);
   }
-  const profiles = found.filter((i) => {
-    const owner = managed.get(physicalPath(i.dir));
-    return !owner || owner === i;
-  });
+  // An indexed Modrinth profile supersedes its recovery record, never another launcher's profile.
+  const profiles = found.filter((i) => i.launcher !== MODRINTH || managed.get(physicalPath(i.dir)) === i);
   const manual = folders.filter((dir) => typeof dir === 'string' && path.isAbsolute(dir)).map(folderInstance);
   const inspected = new Map();
-  return distinctProfiles(profiles, [
-    ...manual.filter((i) => !i.manual),
-    ...fallback,
-    ...manual.filter((i) => i.manual),
-  ])
+  const contents = new Map();
+  return distinctProfiles(profiles, [...manual, ...fallback])
     .map((i) => {
-      if (!inspected.has(i.game)) {
+      if (!inspected.has(i.dir)) {
         const unsafe = modsBlocker(i.dir, i.recovered);
-        const all = recovered.get(i.dir) ?? (unsafe ? [] : jars(i.dir, { regularOnly: true }));
-        inspected.set(i.game, { unsafe, all });
+        const game = physicalPath(i.dir);
+        if (!unsafe && !contents.has(game))
+          contents.set(game, recovered.get(i.dir) ?? jars(i.dir, { regularOnly: true }));
+        inspected.set(i.dir, {
+          unsafe,
+          all: unsafe ? [] : contents.get(game),
+          records: unsafe ? [] : gameRecords(i.dir),
+        });
       }
-      const { all, unsafe } = inspected.get(i.game);
+      const { all, unsafe, records } = inspected.get(i.dir);
       const has = (id) => all.some((j) => j.ids.includes(id));
       const apis = all.filter((j) => j.ids.includes('fabric-api'));
       const api = apis.length === 1 ? /\+(\d+\.\d+(?:\.\d+)?)$/.exec(apis[0].version)?.[1] : null;
       const mc = i.mc ?? api ?? null;
       const mod = modFor(mods, mc);
-      const verified = (i.fabric === true && i.mc) || ((i.recovered || i.manual) && api && api === mc);
+      const verified =
+        ((i.fabric === true && i.mc) || ((i.recovered || i.manual) && api && api === mc)) &&
+        records.every((record) => record.fabric && record.mc === mc);
       const installed = all.find((j) => j.ids.includes(MOD_ID))?.version ?? null;
+      const occupied =
+        mod?.file &&
+        all.some(
+          (j) =>
+            path.basename(j.file).toLowerCase() === path.basename(mod.file).toLowerCase() && !j.ids.includes(MOD_ID),
+        );
       let blocker = null;
       if (i.fabric === false) blocker = t('Not a Fabric instance');
+      else if (occupied) blocker = linkedModsMessage();
       else if (mods.length) {
         if (!mc && i.manual)
           blocker = t("Can't tell which Minecraft version this folder runs. Install Fabric API in it first.");
@@ -496,7 +534,7 @@ export function scan(roots, folders, mods) {
         mod,
         blocker: unsafe ?? blocker,
         unsafe: !!unsafe,
-        key: JSON.stringify([i.key, mc, installed, i.versionId, !!i.shared, i.launcher, !!(unsafe || blocker)]),
+        key: JSON.stringify([i.key, mc, installed, !!i.shared, i.launcher, !!(unsafe || blocker)]),
         installed,
         update: mod && shouldUpdate(installed, mod.version),
         missing: DEPS.filter((d) => !has(d)),
@@ -514,10 +552,16 @@ export async function installInstance({ key, dir, mc, mod, blocker, recovered },
   };
   // The player can change the folder after discovery or while dependencies download.
   check();
-  const revalidate = async () => {
+  const revalidate = async (dependency) => {
     check();
     const current = await lookup(key);
-    if (!current || current.key !== key || current.blocker || current.dir !== dir)
+    if (
+      !current ||
+      current.key !== key ||
+      current.blocker ||
+      current.dir !== dir ||
+      (dependency && !current.missing.includes(dependency))
+    )
       throw new Error(t('The instance changed. Check the list and try again.'));
     check();
   };
@@ -613,11 +657,14 @@ export async function installDeps(dir, mc, deps = DEPS, signal, check) {
     }
     // The name comes from the network: keep it a plain file name inside mods/.
     const target = path.join(modsDir, `${file.filename.replace(/\.jar$/, '').replace(/[^\w.+-]/g, '_')}.jar`);
-    await check?.();
+    await check?.(slug);
+    if (jars(dir, { regularOnly: true }).some((jar) => jar.ids.includes(slug)))
+      throw new Error(t('The instance changed. Check the list and try again.'));
     const part = path.join(modsDir, `${crypto.randomUUID()}.${path.basename(target)}.part`);
     fs.writeFileSync(part, data, { flag: 'wx' });
     try {
-      fs.renameSync(part, target);
+      // A launcher may have written a different file to this exact name during the download.
+      fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
     } finally {
       fs.rmSync(part, { force: true });
     }
@@ -625,7 +672,7 @@ export async function installDeps(dir, mc, deps = DEPS, signal, check) {
 }
 
 /** Adds a "Litescape" Fabric profile with its own game folder to the Minecraft Launcher, like Fabric's installer. */
-export async function createInstance(root, mc) {
+export async function createInstance(root, mc, discover) {
   const files = PROFILES.map((f) => path.join(root, f)).filter((f) => readJson(f));
   if (!files.length) throw new Error(t('Minecraft Launcher not found. Install it and open it once, then try again'));
   const meta = `https://meta.fabricmc.net/v2/versions/loader/${mc}`;
@@ -637,12 +684,27 @@ export async function createInstance(root, mc) {
   // The folder name comes from versions we checked, never from the response, so it can't point outside versions/.
   const id = `fabric-loader-${loader}-${mc}`;
   if (profile.id !== id) throw new Error(`Fabric meta sent profile ${profile.id}, expected ${id}`);
-  const versionDir = path.join(root, 'versions', id);
+  const gameDir = path.join(root, 'litescape');
+  const instances = discover ? await discover(true) : vanilla(root);
+  const destination = physicalPath(path.join(gameDir, 'mods'));
+  if (instances.some((i) => i.profileId !== 'litescape' && physicalPath(path.join(i.dir, 'mods')) === destination))
+    throw new Error(t('These profiles share a mods folder. Changes affect all of them.'));
+  const problem = modsBlocker(gameDir);
+  if (problem) throw new Error(problem);
+  const versions = path.join(root, 'versions');
+  const versionDir = path.join(versions, id);
+  for (const dir of [versions, versionDir]) {
+    const entry = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (entry && !entry.isDirectory()) throw new Error(linkedModsMessage());
+  }
+  for (const file of [...files, path.join(versionDir, `${id}.json`), path.join(versionDir, `${id}.jar`)]) {
+    const entry = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (entry && (!entry.isFile() || entry.nlink !== 1)) throw new Error(linkedModsMessage());
+  }
   fs.mkdirSync(versionDir, { recursive: true });
   fs.writeFileSync(path.join(versionDir, `${id}.json`), JSON.stringify(profile, null, 2));
   fs.writeFileSync(path.join(versionDir, `${id}.jar`), ''); // Fabric's installer leaves the same empty jar
 
-  const gameDir = path.join(root, 'litescape');
   const now = new Date().toISOString();
   for (const file of files) {
     const json = readJson(file);

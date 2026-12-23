@@ -222,7 +222,9 @@ function manifest(data) {
           ? 'Fabric'
           : null;
   const versions = new Set(
-    [data.inheritsFrom, patches.find((p) => p?.id === 'game')?.version, data.clientVersion].filter(Boolean),
+    [data.inheritsFrom, ...patches.filter((p) => p?.id === 'game').map((p) => p.version), data.clientVersion].filter(
+      Boolean,
+    ),
   );
   const mc = versions.size === 1 ? [...versions][0] : null;
   return { mc, loader };
@@ -234,14 +236,19 @@ function gameFiles(dir) {
   return ['mods', 'saves', 'resourcepacks', '.fabric'].some((name) => directory(path.join(dir, name)));
 }
 
-function portable(dir, source) {
-  const leaf = path.basename(dir);
-  const name = /^\.?minecraft$/.test(leaf) ? path.basename(path.dirname(dir)) : leaf;
+export function cachedVersions(dir) {
   const versions = new Set();
   for (const cache of subdirs(path.join(dir, '.fabric', 'remappedJars'), 16)) {
     const mc = /^minecraft-(\d+\.\d+(?:\.\d+)?)-\d/.exec(path.basename(cache))?.[1];
     if (mc) versions.add(mc);
   }
+  return versions;
+}
+
+function portable(dir, source) {
+  const leaf = path.basename(dir);
+  const name = /^\.?minecraft$/.test(leaf) ? path.basename(path.dirname(dir)) : leaf;
+  const versions = cachedVersions(dir);
   return profile(
     dir,
     source,
@@ -293,7 +300,7 @@ export function searchLibrary(root, source, readPack, limit = 384) {
   const results = [];
   for (const [dir, depth] of queue) {
     if (!directory(dir)) continue;
-    const pack = readPack(dir) ?? launcherInstance(dir);
+    const pack = launcherInstance(dir) ?? readPack(dir);
     if (pack) {
       if (pack.dir !== dir && !directory(pack.dir)) continue;
       results.push(pack);
@@ -362,7 +369,8 @@ export function extraProfiles(roots, readPack, source, running) {
 // Profile identity is separate from the game directory. Two profiles can share one mods folder.
 export function distinctProfiles(profiles, fallback) {
   const seen = new Set();
-  const games = new Map();
+  const games = new Set();
+  const destinations = new Map();
   const rows = [];
   function add(i, weak) {
     if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
@@ -372,16 +380,19 @@ export function distinctProfiles(profiles, fallback) {
     if (weak && games.has(game)) return;
     const leaf = path.basename(i.dir);
     const profile = /^\.?minecraft$/.test(leaf) ? path.join(physicalPath(path.dirname(i.dir)), leaf) : game;
-    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric, i.loader, i.profileId]);
+    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric, i.loader, i.profileId, i.versionId]);
     if (seen.has(key)) return;
     seen.add(key);
-    const row = { ...i, key, game };
-    const previous = games.get(game);
+    const row = { ...i, key };
+    games.add(game);
+    // A linked mods folder blocks that profile, but its writable sibling also needs a warning.
+    const destination = physicalPath(path.join(game, 'mods'));
+    const previous = destinations.get(destination);
     if (previous) {
       previous.shared = true;
       row.shared = true;
     }
-    games.set(game, row);
+    destinations.set(destination, row);
     rows.push(row);
   }
   for (const i of profiles) add(i, false);

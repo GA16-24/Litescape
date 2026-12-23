@@ -187,6 +187,11 @@ test('a library search is local to the app session and stale installer actions a
   }));
   assert.throws(() => handlers['search-library'](fromPage(viewers()[0], VIEWER)), /Not allowed/);
   assert.equal(picker.mock.callCount(), 0);
+  const saved = path.join(stub.userData, 'folders.json');
+  fs.writeFileSync(saved, '{');
+  await handlers.instances(page);
+  assert.equal(fs.readFileSync(saved, 'utf8'), '{');
+  fs.rmSync(saved);
   const folders = handlers.folders(page);
   const list = await handlers['search-library'](page);
   const row = list.instances.find((i) => i.name === 'Example');
