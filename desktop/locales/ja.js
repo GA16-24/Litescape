@@ -24,8 +24,11 @@ export default {
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'インスタンスを作成する前に Minecraft Launcher を閉じてください。Litescape が Fabric と必要な MOD をインストールします。',
   'Command, like op Steve': 'コマンド（例：op Steve）',
+  Compatible: '対応',
   Copy: 'コピー',
   'Copy Link': 'リンクをコピー',
+  'Could not verify Fabric and the Minecraft version. Check your launcher.':
+    'Fabric と Minecraft のバージョンを確認できません。ランチャーを確認してください。',
   "Couldn't check for updates": 'アップデートを確認できませんでした',
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   "Couldn't open {name}": '{name} を開けませんでした',
@@ -45,6 +48,7 @@ export default {
   Folder: 'フォルダー',
   'Force Reload': '強制再読み込み',
   'Freeze ticks': 'ティックを止める',
+  'Game folder': 'ゲームフォルダー',
   'GitHub sent an odd release tag: {tag}': 'GitHub から想定外のリリースタグが返されました：{tag}',
   Help: 'ヘルプ',
   'Hide Others': 'ほかを非表示',
@@ -83,8 +87,11 @@ export default {
   Memory: 'メモリ',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher が見つかりません。インストールして一度起動してから、もう一度お試しください',
+  'Minecraft instance search failed': 'Minecraft インスタンスの検索に失敗しました',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}。Litescape には {span} が必要です。',
   Minimize: '最小化',
+  'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
+    'ゲームが見つからない場合は、このセッションでライブラリを検索するか、フォルダーを直接追加してください。深い階層のフォルダーはスキップされることがあります。',
   'Missing {mods}. Install downloads them from Modrinth.': {
     other: '{mods} がありません。「インストール」で Modrinth からダウンロードします。',
   },
@@ -92,6 +99,7 @@ export default {
   'New Window': '新規ウインドウ',
   'No Minecraft instances found.': 'Minecraft のインスタンスが見つかりません。',
   'No folders added yet.': 'まだフォルダーが追加されていません。',
+  'No new instances found in this library.': 'このライブラリに新しいインスタンスはありません。',
   'Not a Fabric instance': 'Fabric のインスタンスではありません',
   OK: 'OK',
   'Open a schematic': '設計図を開く',
@@ -106,8 +114,10 @@ export default {
   'Remove {folder}': '{folder} を削除',
   'Report a Bug…': '不具合を報告…',
   'Running at localhost': 'localhost で実行中',
+  'Running game': '起動中のゲーム',
   'Save with replaced blocks': '置き換えたブロックで保存',
   Schematics: '設計図',
+  'Search library…': 'ライブラリを検索…',
   'Select All': 'すべてを選択',
   Send: '送信',
   'Server command': 'サーバーコマンド',
@@ -136,6 +146,8 @@ export default {
   'Test a farm': '装置をテスト',
   'Test server': 'テストサーバー',
   'Text Replacement': 'テキストの置換',
+  'The instance changed. Check the list and try again.':
+    'インスタンスが変更されました。一覧を確認して再試行してください。',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     'サーバーには Java {java} が必要です。Minecraft {mc} を一度起動してランチャーにダウンロードさせるか、Java {java} をインストールしてください',
   'The test server stopped. Its log is in the Test Server window':

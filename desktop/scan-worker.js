@@ -1,5 +1,5 @@
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
-import { use } from './i18n.js';
+import { t, use } from './i18n.js';
 import { scan } from './instances.js';
 import { localHints } from './running.js';
 
@@ -40,7 +40,7 @@ export function refresh(request) {
       done();
       worker.terminate();
       worker = null;
-      reject(new Error('Minecraft instance search failed'));
+      reject(new Error(t('Minecraft instance search failed')));
     }
     worker.ref();
     worker.once('message', doneScanning);

@@ -24,8 +24,11 @@ export default {
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Schließe den Minecraft Launcher, bevor du eine Instanz erstellst. Litescape installiert Fabric und die benötigten Mods.',
   'Command, like op Steve': 'Befehl, z. B. op Steve',
+  Compatible: 'Kompatibel',
   Copy: 'Kopieren',
   'Copy Link': 'Link kopieren',
+  'Could not verify Fabric and the Minecraft version. Check your launcher.':
+    'Fabric und Minecraft-Version konnten nicht bestätigt werden. Prüfe deinen Launcher.',
   "Couldn't check for updates": 'Suche nach Updates fehlgeschlagen',
   "Couldn't open some of the files": 'Einige der Dateien konnten nicht geöffnet werden',
   "Couldn't open {name}": '{name} konnte nicht geöffnet werden',
@@ -45,6 +48,7 @@ export default {
   Folder: 'Ordner',
   'Force Reload': 'Neu laden erzwingen',
   'Freeze ticks': 'Ticks einfrieren',
+  'Game folder': 'Spielordner',
   'GitHub sent an odd release tag: {tag}': 'GitHub hat einen seltsamen Release-Tag geschickt: {tag}',
   Help: 'Hilfe',
   'Hide Others': 'Andere ausblenden',
@@ -84,8 +88,11 @@ export default {
   Memory: 'Arbeitsspeicher',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher nicht gefunden. Installiere ihn, öffne ihn einmal und versuch es dann erneut',
+  'Minecraft instance search failed': 'Suche nach Minecraft-Instanzen fehlgeschlagen',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape braucht {span}.',
   Minimize: 'Minimieren',
+  'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
+    'Ein Spiel fehlt? Durchsuche für diese Sitzung eine Bibliothek oder füge den Ordner direkt hinzu. Tief verschachtelte Ordner werden eventuell übersprungen.',
   'Missing {mods}. Install downloads them from Modrinth.': {
     one: 'Es fehlt {mods}. Beim Installieren wird sie von Modrinth heruntergeladen.',
     other: 'Es fehlen {mods}. Beim Installieren werden sie von Modrinth heruntergeladen.',
@@ -94,6 +101,7 @@ export default {
   'New Window': 'Neues Fenster',
   'No Minecraft instances found.': 'Keine Minecraft-Instanzen gefunden.',
   'No folders added yet.': 'Noch keine Ordner hinzugefügt.',
+  'No new instances found in this library.': 'In dieser Bibliothek wurden keine neuen Instanzen gefunden.',
   'Not a Fabric instance': 'Keine Fabric-Instanz',
   OK: 'OK',
   'Open a schematic': 'Schematic öffnen',
@@ -108,8 +116,10 @@ export default {
   'Remove {folder}': '{folder} entfernen',
   'Report a Bug…': 'Fehler melden…',
   'Running at localhost': 'Läuft auf localhost',
+  'Running game': 'Laufendes Spiel',
   'Save with replaced blocks': 'Mit ersetzten Blöcken speichern',
   Schematics: 'Schematics',
+  'Search library…': 'Bibliothek durchsuchen…',
   'Select All': 'Alles auswählen',
   Send: 'Senden',
   'Server command': 'Serverbefehl',
@@ -138,6 +148,8 @@ export default {
   'Test a farm': 'Farm testen',
   'Test server': 'Testserver',
   'Text Replacement': 'Textersetzung',
+  'The instance changed. Check the list and try again.':
+    'Die Instanz hat sich geändert. Prüfe die Liste und versuche es erneut.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     'Der Server braucht Java {java}. Starte Minecraft {mc} einmal, damit dein Launcher es herunterlädt, oder installiere Java {java}',
   'The test server stopped. Its log is in the Test Server window':

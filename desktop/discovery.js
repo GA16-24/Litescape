@@ -35,6 +35,14 @@ export function subdirs(dir, limit = 512) {
   return result;
 }
 
+export function physicalPath(dir) {
+  try {
+    return fs.realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+}
+
 function directory(dir) {
   try {
     return fs.lstatSync(dir).isDirectory();
@@ -85,6 +93,16 @@ export function hmclLibraries(home) {
       else if (file === 'game-directories.json') roots.push(path.resolve(home, '..', item.path));
     }
   }
+  for (const name of ['hmcl.json', '.hmcl.json']) {
+    const file = path.resolve(home, '..', name);
+    const configs = readJson(file)?.configurations;
+    if (configs && typeof configs === 'object') {
+      for (const config of Object.values(configs).slice(0, 32)) {
+        const value = config?.gameDir ?? config?.path;
+        if (typeof value === 'string' && value.trim()) roots.push(path.resolve(home, '..', value));
+      }
+    }
+  }
   return roots;
 }
 
@@ -102,22 +120,25 @@ export function gdLibrary(home, override) {
 }
 
 function manifest(data) {
-  if (!data || typeof data.id !== 'string' || !Array.isArray(data.libraries)) return null;
+  if (typeof data?.id !== 'string') return null;
+  const libraries = Array.isArray(data.libraries) ? data.libraries : [];
   const patches = Array.isArray(data.patches) ? data.patches : [];
-  const names = [...data.libraries, ...patches]
-    .map((item) => item?.name ?? item?.id)
-    .filter((n) => typeof n === 'string');
+  if (!libraries.length && !patches.length) return null;
+  const names = [...libraries, ...patches].map((item) => item?.name ?? item?.id).filter((n) => typeof n === 'string');
   const has = (pattern) => names.some((name) => pattern.test(name));
-  const loader = has(/^net\.neoforged:/)
+  const loader = has(/^net\.neoforged:|^neoforge$/)
     ? 'NeoForge'
-    : has(/^net\.minecraftforge:/)
+    : has(/^net\.minecraftforge:|^forge$/)
       ? 'Forge'
       : has(/^org\.quiltmc:quilt-loader:|^quilt$/)
         ? 'Quilt'
         : has(/^net\.fabricmc:fabric-loader:|^fabric$/)
           ? 'Fabric'
           : null;
-  const mc = data.inheritsFrom ?? patches.find((p) => p?.id === 'game')?.version ?? data.clientVersion ?? data.id;
+  const versions = new Set(
+    [data.inheritsFrom, patches.find((p) => p?.id === 'game')?.version, data.clientVersion].filter(Boolean),
+  );
+  const mc = versions.size > 1 ? null : ([...versions][0] ?? data.id);
   return { mc, loader };
 }
 
@@ -168,7 +189,8 @@ function versionProfile(dir, source) {
   const shared = pcl
     ? indie === 'false' || (!indie && /^VersionArgumentIndie:2\s*$/m.test(pcl))
     : !hmcl && legacy?.gameDirType === 0 && legacy.usesGlobal !== true;
-  if (shared) return profile(root, launcher, name, version.mc, version.loader);
+  if (shared && !gameFiles(dir)) return profile(root, launcher, name, version.mc, version.loader);
+  if (pcl && (hmcl || legacy)) return profile(dir, launcher, name, version.mc, version.loader, false);
   if (!isolated && !gameFiles(dir)) return null;
   return profile(dir, launcher, name, version.mc, version.loader, isolated);
 }
@@ -184,6 +206,7 @@ export function searchLibrary(root, source, readPack, limit = 384) {
     if (!directory(dir)) continue;
     const pack = readPack(dir) ?? launcherInstance(dir);
     if (pack) {
+      if (pack.dir !== dir && !directory(pack.dir)) continue;
       results.push(pack);
       continue;
     }
@@ -198,5 +221,51 @@ export function searchLibrary(root, source, readPack, limit = 384) {
       if (queue.length === limit) break;
     }
   }
+  return results;
+}
+
+export function additionalRoots(home, platform, env, data) {
+  const flatpak = (app, folder) => path.join(home, '.var', 'app', app, 'data', folder);
+  const linux = platform === 'linux';
+  return {
+    multimc: [data('MultiMC'), path.join(home, 'MultiMC'), ...(linux ? [data('multimc')] : [])],
+    polymc: [data('PolyMC'), ...(linux ? [flatpak('org.polymc.PolyMC', 'PolyMC')] : [])],
+    atlauncher: [
+      data('ATLauncher'),
+      ...(linux ? [data('atlauncher'), flatpak('com.atlauncher.ATLauncher', 'ATLauncher')] : []),
+    ],
+    gdlauncher: [data('gdlauncher_carbon')],
+    gdRuntime: env.GDL_RUNTIME_PATH && path.isAbsolute(env.GDL_RUNTIME_PATH) ? [env.GDL_RUNTIME_PATH] : [],
+    hmcl: [
+      data(platform === 'win32' ? '.hmcl' : 'hmcl'),
+      path.join(home, '.hmcl'),
+      ...[env.HMCL_USER_HOME, env.HMCL_LOCAL_HOME].filter((p) => p && path.isAbsolute(p)),
+    ],
+    portable: [path.join(home, '.minecraft'), path.join(home, 'Minecraft'), path.join(home, 'Games', 'Minecraft')],
+  };
+}
+
+export function extraProfiles(roots, readPack, source, running) {
+  const results = [];
+  const searched = new Set();
+  function add(root, label, limit) {
+    if (!directory(root)) return;
+    const key = physicalPath(root);
+    if (searched.has(key)) return;
+    searched.add(key);
+    results.push(...searchLibrary(root, label, readPack, limit));
+  }
+  for (const base of roots.atlauncher ?? []) {
+    for (const folder of ['instances', 'Instances']) add(path.join(base, folder), 'ATLauncher');
+  }
+  for (const home of roots.gdlauncher ?? []) add(gdLibrary(home, roots.gdRuntime?.[0]), 'GDLauncher');
+  for (const home of roots.hmcl ?? []) {
+    for (const root of hmclLibraries(home)) add(root, 'HMCL');
+  }
+  for (const root of roots.pcl ?? []) add(root, 'PCL2');
+  for (const root of roots.library ?? []) add(root, source, 1024);
+  for (const root of roots.vanilla ?? []) add(root, source);
+  for (const root of roots.portable ?? []) add(root, source);
+  for (const root of roots.running ?? []) add(root, running, 1);
   return results;
 }

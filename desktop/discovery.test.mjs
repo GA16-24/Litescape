@@ -152,3 +152,46 @@ test('concurrent requests share a scan, stay responsive and see changes on refoc
     `100 profiles: cold ${Math.round(reload - start)}ms, refresh ${Math.round(performance.now() - reload)}ms`,
   );
 });
+
+test('platform paths include HMCL, MultiMC, PolyMC, ATLauncher and GDLauncher library overrides', async (ctx) => {
+  const { additionalRoots, extraProfiles } = await import('./discovery.js');
+  const home = fixture(ctx);
+  const custom = path.join(home, '移动');
+  const data = (name) => path.join(home, 'data', name);
+  for (const platform of ['linux', 'darwin', 'win32']) {
+    const roots = additionalRoots(home, platform, { HMCL_USER_HOME: custom, GDL_RUNTIME_PATH: custom }, data);
+    assert.ok(roots.hmcl.includes(custom));
+    assert.ok(roots.hmcl.includes(data(platform === 'win32' ? '.hmcl' : 'hmcl')));
+    assert.equal(roots.multimc[0], data('MultiMC'));
+    assert.equal(roots.polymc[0], data('PolyMC'));
+    assert.equal(roots.gdRuntime[0], custom);
+    assert.equal(roots.atlauncher[0], data('ATLauncher'));
+  }
+  const roots = additionalRoots(home, 'linux', {}, data);
+  game(path.join(home, 'running'));
+  roots.running = [path.join(home, 'running')];
+  const at = path.join(data('ATLauncher'), 'instances', 'AT');
+  write(at, 'instance.json', { id: '26.3', launcher: { name: 'AT' } });
+  const found = extraProfiles(roots, () => null, 'Game folder', 'Running game');
+  assert.deepEqual(
+    found.map((i) => i.launcher),
+    ['ATLauncher', 'Running game'],
+  );
+});
+
+test('legacy HMCL configurations and patched manifests keep only discovery fields', (ctx) => {
+  const home = fixture(ctx);
+  write(home, 'hmcl.json', { configurations: { Pack: { gameDir: '.minecraft' } }, accounts: ['excluded'] });
+  const [root] = hmclLibraries(path.join(home, '.hmcl'));
+  assert.equal(root, path.join(home, '.minecraft'));
+  const dir = path.join(root, 'versions', 'Build');
+  write(dir, 'hmclversion.cfg', { gameDirType: 1 });
+  const data = { id: 'Build', patches: [{ id: 'game', version: '1.21.11' }, { id: 'fabric' }] };
+  write(dir, 'Build.json', data);
+  const [pack] = search(root);
+  assert.equal(pack.mc, '1.21.11');
+  assert.equal(pack.loader, 'Fabric');
+  assert.doesNotMatch(JSON.stringify(pack), /excluded/);
+  write(dir, 'Build.json', { ...data, inheritsFrom: '26.3' });
+  assert.equal(search(root)[0].mc, null);
+});

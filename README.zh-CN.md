@@ -66,7 +66,11 @@ brew install --cask GA16-24/tap/litescape   # macOS 和 Linux
 
 Windows 用户去 [Releases 页面](https://github.com/GA16-24/homebrew-tap/releases)下 `.exe` 运行（ARM 电脑选 `win-arm64`）。不用 Homebrew 的 Linux 用户也能在那儿下 `.AppImage`、`.deb` 或 `.rpm`。
 
-这个应用能读取官方 Minecraft 启动器、Prism、Modrinth App 和 CurseForge。在实例旁边点“安装”，然后从那个实例进游戏就行。点“安装”会自动把缺的 Fabric API、MaLiLib 和 Litematica 补齐。它支持 Fabric 的 Minecraft 1.21.1 到 26.3，会装对应游戏版本的 jar 包。“创建 Litescape 实例”会直接在启动器里建好带全套东西的配置，不过点之前记得先把官方启动器关了，不然它可能会把配置覆盖掉。
+打开应用或切回窗口时，Litescape 会检查官方 Minecraft 启动器、Prism（包括额外的实例库）、MultiMC、PolyMC、Modrinth App、CurseForge、ATLauncher、GDLauncher Carbon、HMCL 和 PCL2。它也能通过本机 Java 工作目录或原生库路径识别部分正在运行的游戏，不读取进程启动参数。刷新列表不会修改模组。
+
+没找到游戏？点“搜索实例库…”可在本次使用期间搜索所选文件夹，最多查找四层。也可以点“添加实例文件夹…”记住单个游戏目录。层级过深、已移动或被锁定的目录可能不会显示。安装前请核对游戏版本和加载器，仅凭缓存的版本无法确认兼容性。
+
+在兼容的实例旁边点“安装”即可安装或更新 Litescape，然后从那个实例进游戏就行。点“安装”会自动把缺的 Fabric API、MaLiLib 和 Litematica 补齐。它支持 Fabric 的 Minecraft 1.21.1 到 26.3，会装对应游戏版本的 jar 包。“创建 Litescape 实例”会直接在启动器里建好带全套东西的配置，不过点之前记得先把官方启动器关了，不然它可能会把配置覆盖掉。
 
 应用也能直接打开投影文件：支持 Litematica 的 `.litematic`、WorldEdit 的 `.schem`，还有结构方块、数据包和机械动力（Create）存的结构 `.nbt` 文件。点击**打开投影**或按 <kbd>⌘O</kbd> / <kbd>Ctrl+O</kbd> 就能查看建筑的 3D 模型和材料清单，无需启动 Minecraft 或安装模组。也可以双击文件、在“打开方式”里选 Litescape，或者把一个或多个文件拖到 Litescape 的等待界面、查看器或程序坞图标上。应用绝对不会移动或改动你打开的文件。在 `.litematic` 里替换材料后，点“此视图中的替换”面板里的“另存为新文件…”，结果会写进你命名的新文件，箱子、告示牌等方块实体也会跟着方块一起换；Litescape 不会覆盖你打开的那个文件。`.schem` 和 `.nbt` 文件可以在查看器里替换，但不能保存。应用里不检查文件中容器的内容，所以会改变方块实体种类的替换（箱子、陷阱箱和木桶之间互换除外）都会被拒绝。
 

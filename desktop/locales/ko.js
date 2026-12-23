@@ -24,8 +24,11 @@ export default {
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     '인스턴스를 만들기 전에 Minecraft Launcher를 닫으세요. Litescape가 Fabric과 필요한 모드를 설치합니다.',
   'Command, like op Steve': '명령어 (예: op Steve)',
+  Compatible: '호환됨',
   Copy: '복사',
   'Copy Link': '링크 복사',
+  'Could not verify Fabric and the Minecraft version. Check your launcher.':
+    'Fabric과 Minecraft 버전을 확인할 수 없습니다. 런처를 확인하세요.',
   "Couldn't check for updates": '업데이트를 확인할 수 없습니다',
   "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
@@ -45,6 +48,7 @@ export default {
   Folder: '폴더',
   'Force Reload': '강력 새로 고침',
   'Freeze ticks': '틱 정지',
+  'Game folder': '게임 폴더',
   'GitHub sent an odd release tag: {tag}': 'GitHub에서 알 수 없는 릴리스 태그를 보냈습니다: {tag}',
   Help: '도움말',
   'Hide Others': '기타 가리기',
@@ -81,8 +85,11 @@ export default {
   Memory: '메모리',
   'Minecraft Launcher not found. Install it and open it once, then try again':
     'Minecraft Launcher를 찾을 수 없습니다. 설치하고 한 번 실행한 뒤 다시 시도하세요',
+  'Minecraft instance search failed': 'Minecraft 인스턴스 검색 실패',
   'Minecraft {mc}. Litescape needs {span}.': 'Minecraft {mc}. Litescape에는 {span} 버전이 필요합니다.',
   Minimize: '최소화',
+  'Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.':
+    '게임이 없나요? 이번 세션에서 라이브러리를 검색하거나 폴더를 직접 추가하세요. 깊이 중첩된 폴더는 건너뛸 수 있습니다.',
   'Missing {mods}. Install downloads them from Modrinth.': {
     other: '없는 모드: {mods}. ‘설치’를 누르면 Modrinth에서 내려받습니다.',
   },
@@ -90,6 +97,7 @@ export default {
   'New Window': '새 창',
   'No Minecraft instances found.': 'Minecraft 인스턴스를 찾을 수 없습니다.',
   'No folders added yet.': '아직 추가한 폴더가 없습니다.',
+  'No new instances found in this library.': '이 라이브러리에서 새 인스턴스를 찾지 못했습니다.',
   'Not a Fabric instance': 'Fabric 인스턴스가 아님',
   OK: '확인',
   'Open a schematic': '설계도 열기',
@@ -104,8 +112,10 @@ export default {
   'Remove {folder}': '{folder} 제거',
   'Report a Bug…': '버그 신고…',
   'Running at localhost': 'localhost에서 실행 중',
+  'Running game': '실행 중인 게임',
   'Save with replaced blocks': '바꾼 블록으로 저장',
   Schematics: '설계도',
+  'Search library…': '라이브러리 검색…',
   'Select All': '모두 선택',
   Send: '보내기',
   'Server command': '서버 명령어',
@@ -134,6 +144,7 @@ export default {
   'Test a farm': '농장 테스트하기',
   'Test server': '테스트 서버',
   'Text Replacement': '텍스트 대치',
+  'The instance changed. Check the list and try again.': '인스턴스가 변경되었습니다. 목록을 확인하고 다시 시도하세요.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
     '서버에는 Java {java}가 필요합니다. 런처가 내려받도록 Minecraft {mc}을(를) 한 번 실행하거나 Java {java}를 설치하세요',
   'The test server stopped. Its log is in the Test Server window':
