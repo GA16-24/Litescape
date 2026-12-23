@@ -51,7 +51,8 @@ export function placementComplete({ connected, statusSig, statusErr, swapOld, pr
 }
 
 // The last world stays on screen when the viewer loses contact with Minecraft.
-export function serverStatus({ connected, stateAt }, t, lang, address) {
+export function serverStatus({ connected, stateAt, demo }, t, lang, address) {
+  if (connected && demo) return t('Simulated');
   if (connected) return address ? `${t('Connected')} · ${address}` : t('Connected');
   if (!stateAt) return t('Connecting…');
   return t('Last sync {time}', { time: new Date(stateAt).toLocaleTimeString(lang) });

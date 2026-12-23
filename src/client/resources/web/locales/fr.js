@@ -593,6 +593,8 @@ export default {
   'Record video': 'Enregistrer une vidéo',
   'Record video: build timelapse': 'Enregistrer une vidéo : timelapse de construction',
   'Record video: turntable': 'Enregistrer une vidéo : tour complet',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    'Démo enregistrée · Le serveur et les joueurs sont simulés. Les modifications partagées sont temporaires.',
   'Recording build timelapse': 'Enregistrement du timelapse de construction',
   'Recording progress': 'Progression de l’enregistrement',
   'Recording turntable': 'Enregistrement du tour complet',
@@ -739,6 +741,7 @@ export default {
   'Side buttons': 'Boutons latéraux',
   Sidebar: 'Barre latérale',
   'Similar blocks': 'Blocs semblables',
+  Simulated: 'Simulation',
   Singleplayer: 'Solo',
   Size: 'Taille',
   Smelting: 'Cuisson',

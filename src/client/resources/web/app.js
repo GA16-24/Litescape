@@ -169,6 +169,7 @@ const ICON = {
 };
 
 const S = {
+  demo: !NO_GAME && location.pathname === '/demo/',
   api: null, // last /api/state
   connected: null,
   stateAt: 0,
@@ -2447,6 +2448,7 @@ function loadingHtml(desc) {
   return `<div class="loading"><div class="spinner"></div><div class="loading-text">${what}</div></div>`;
 }
 function showOffline() {
+  if (S.demo) return showOverlay(`<div class="empty"><h2>${t('Offline')}</h2><p>${t('Retrying…')}</p></div>`);
   showOverlay(`<div class="empty">
     <div class="empty-icon">${ICON.plug}</div>
     <h2>${t("Can't reach Minecraft")}</h2>
@@ -2535,9 +2537,13 @@ function renderConn() {
   const el = $('conn');
   el.classList.toggle('ok', S.connected === true);
   el.classList.toggle('bad', S.connected === false);
-  el.querySelector('.conn-text').textContent = t(
-    S.connected === false ? 'Offline' : S.connected ? 'Live' : 'Connecting…',
-  );
+  const status =
+    S.connected === false ? t('Offline') : S.connected ? t(S.demo ? 'Simulated' : 'Live') : t('Connecting…');
+  el.querySelector('.conn-text').textContent = status;
+  if (S.demo) {
+    el.title = status;
+    return;
+  }
   el.title = S.api?.app
     ? ''
     : S.connected
@@ -3163,7 +3169,7 @@ function renderTop() {
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
     if (S.layerMode === 'order' && S.step === data.build?.values.length) renderOrderEnd();
     if (S.counts && S.connected && isLive() && !S.statusErr)
-      chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t('Live')}</span>`;
+      chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t(S.demo ? 'Simulated' : 'Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
     const unknown = data.blockReport.unknownCount;
@@ -8426,6 +8432,16 @@ window.litescape?.setTheme?.(document.documentElement.dataset.theme || '');
 window.litescape?.setLang?.(lang); // the desktop app's menus and pages follow it; older apps lack setLang
 if (window.litescape && NOTIFY && Notification.permission === 'default') Notification.requestPermission(); // the app grants it without asking
 translateDom();
+if (S.demo && window === window.top) {
+  const notice = document.createElement('div');
+  notice.className = 'demo-notice';
+  notice.setAttribute('role', 'note');
+  notice.textContent = t('Recorded demo · The server and players are simulated. Shared edits aren’t saved.');
+  document.body.prepend(notice);
+  new ResizeObserver(() => {
+    $('view-menu').style.setProperty('--mac-bar', `${$('stage').getBoundingClientRect().top}px`);
+  }).observe(notice);
+}
 document.querySelectorAll('[data-mod]').forEach((k) => {
   k.textContent = `${MOD} ${k.textContent}`;
 });

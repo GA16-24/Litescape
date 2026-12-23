@@ -564,6 +564,8 @@ export default {
   'Record video': '錄製影片',
   'Record video: build timelapse': '錄製影片：建造縮時',
   'Record video: turntable': '錄製影片：環繞',
+  'Recorded demo · The server and players are simulated. Shared edits aren’t saved.':
+    '錄製示範 · 模擬伺服器和玩家。共用內容的變更不會儲存。',
   'Recording build timelapse': '正在錄製建造縮時',
   'Recording progress': '錄製進度',
   'Recording turntable': '正在錄製環繞影片',
@@ -705,6 +707,7 @@ export default {
   'Side buttons': '側鍵',
   Sidebar: '側邊欄',
   'Similar blocks': '相似方塊',
+  Simulated: '模擬',
   Singleplayer: '單人遊戲',
   Size: '尺寸',
   Smelting: '冶煉',

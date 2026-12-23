@@ -180,6 +180,24 @@ button {
   height: 100dvh; /* a phone browser's toolbar covers the end of 100vh */
   transition: grid-template-columns var(--slide);
 }
+body:has(> .demo-notice) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.demo-notice {
+  padding: 6px 12px;
+  text-align: center;
+  text-wrap: balance;
+  font-weight: 500;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.demo-notice + .app {
+  flex: 1;
+  min-height: 0;
+  contain: layout; /* keep the fixed phone panels below the notice */
+}
 .app.no-sidebar {
   grid-template-columns: 0 minmax(0, 1fr);
 }
