@@ -172,17 +172,28 @@ button {
 }
 
 .app {
+  --sidebar-width: calc(180px + var(--mac-inset, 84px));
+  --slide: 0.18s ease;
   position: relative;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   height: 100dvh; /* a phone browser's toolbar covers the end of 100vh */
-  transition: grid-template-columns 0.18s ease;
+  transition: grid-template-columns var(--slide);
 }
 .app.no-sidebar {
   grid-template-columns: 0 minmax(0, 1fr);
 }
 .app.no-sidebar .sidebar {
   visibility: hidden;
+}
+@media (width > 900px) {
+  .sidebar {
+    width: var(--sidebar-width);
+    justify-self: end;
+    transition:
+      width var(--slide),
+      visibility var(--slide);
+  }
 }
 .app.no-inspector .inspector,
 .app.idle .inspector {
