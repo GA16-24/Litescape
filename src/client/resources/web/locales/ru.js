@@ -242,6 +242,8 @@ export default {
   'Extra {n} {item} in slot {slot}': 'Лишнее в слоте {slot}: {item} ×{n}',
   Faded: 'Бледно',
   'Farm test': 'Тест фермы',
+  'Farm tests use the saved file. Your block replacements are only in this preview.':
+    'Для теста фермы используется сохранённый файл. Блоки заменены только в этом окне предпросмотра.',
   'Files open on this device and are never uploaded.': 'Файлы открываются на этом устройстве и никуда не загружаются.',
   'Filter {n} files': {
     few: 'Поиск среди {n} файлов',
@@ -626,6 +628,7 @@ export default {
   'Replace…': 'Заменить…',
   'Replacing blocks…': 'Замена блоков…',
   'Reset all': 'Сбросить всё',
+  'Reset replacements': 'Сбросить замены',
   'Reset to {value}': 'Сбросить на {value}',
   'Reset {name}': 'Сбросить {name}',
   'Reset {n}': 'Сбросить ({n})',
@@ -642,6 +645,7 @@ export default {
     'Запускает эту ферму на тестовом сервере в фоне и считает, что собирают её сундуки и воронки. Мобы и вагонетки из схемы не учитываются.',
   'Same properties': 'Те же свойства',
   'Save PNG': 'Сохранить PNG',
+  'Save a copy…': 'Сохранить копию…',
   'Save as a new file…': 'Сохранить как новый файл…',
   'Save as a new schematic': 'Сохранить как новую схематику',
   'Save file': 'Сохранить файл',

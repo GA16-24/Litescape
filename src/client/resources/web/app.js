@@ -244,7 +244,6 @@ const S = {
   farmBiome: 'minecraft:plains',
   farmDim: 'minecraft:overworld',
   farmAgree: false,
-  farmError: '', // why the last Run didn't start
   preset: 'top', // the side Blueprint looked from last
   here: [], // players the server says are in the shared view now, with where they stand
   hereSig: '', // who the Here now panel last listed
@@ -1026,15 +1025,18 @@ async function show(desc, data, token, changedView, local = false) {
     const original = data.palette;
     const changed = await withSwaps(data, swaps);
     if (S.loadingKey !== token) return;
-    if (desc.type === 'shared') {
-      data.swapList = swaps;
-      data.lost = losesData(data, original);
-    }
+    if (desc.type === 'shared' || FARM_TEST) data.swapList = swaps;
+    if (desc.type === 'shared') data.lost = losesData(data, original);
     const count = counts(data.sec, original.length);
     changed.forEach((idx, k) => {
       swaps[k].n = idx.reduce((a, i) => a + count[i], 0);
     });
-    data.swapped = data.palette.reduce((a, e, i) => a + (e !== original[i] ? count[i] : 0), 0);
+    data.swapped = data.palette.reduce((a, e, i) => {
+      if (e === original[i]) return a;
+      // A chain of replacements can return to the saved block and all its properties.
+      if (FARM_TEST && e.n === original[i].n && e.p === original[i].p) return a;
+      return a + count[i];
+    }, 0);
   }
   setLoadingText(t('Loading textures…'));
   await OWN.ready;
@@ -1767,6 +1769,21 @@ function suggestionsHtml(s) {
       .join('')}</section>`;
 }
 
+function currentFarmView() {
+  const d = S.desc;
+  return (
+    d?.type === 'file' &&
+    !S.pendingSwaps &&
+    currentSwapView(S, viewScope(d), S.swaps.get(keyOf(d))) &&
+    // A reload replaces the raw palette before the preview. Only the same read shares its sections.
+    S.raw?.data.sec === S.data.sec
+  );
+}
+
+const canSaveSwaps = () => !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+const saveSwapsButton = (label) =>
+  `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
+
 /** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
 function swapsHtml() {
   if (!S.data) return '';
@@ -1794,7 +1811,7 @@ function swapsHtml() {
   const pl = S.desc.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const placed = S.api?.litematica && pl?.origin;
   const button = (label) =>
-    `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>${
+    `<div class="btn-row">${saveSwapsButton(label)}</div>${
       pl?.sharedId && !readOnly
         ? `<div class="btn-row"><button type="button" class="btn sm" data-share-swaps="${esc(pl.id)}" ${S.busy.has(pl.id) || !validAt(pl) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
         : ''
@@ -1822,9 +1839,9 @@ function swapsHtml() {
     ? button(t('Save as a new schematic'))
     : !name
       ? ''
-      : /\.(schem|nbt)$/i.test(name)
-        ? `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`
-        : button(t('Save as a new file…'));
+      : (S.data.canSaveReplacements ?? !/\.(schem|nbt)$/i.test(name))
+        ? button(t('Save as a new file…'))
+        : `<p class="updated">${t('Only .litematic files can be saved with replaced blocks')}</p>`;
   return `<section class="panel swaps" id="swaps"><div class="panel-head"><h3>${preview ? t('Suggested by {name}', { name: esc(preview.name) }) : t('Replaced in this view')}</h3>${preview ? `<button type="button" class="link" data-cancel-swap="${esc(preview.id)}">${t('Cancel')}</button>` : `<button type="button" class="link" data-swap-reset>${t('Reset all')}</button>`}</div>
     <p class="updated">${t('{n} blocks changed. Only this window shows it: nothing in the game, on the server or in the file has changed.', { n: fmt.format(S.data.swapped || 0) })}</p>
     ${list
@@ -1884,6 +1901,7 @@ async function updateSwaps(op, suggestionId, accept) {
  * a placement in Litematica's schematics folder.
  */
 async function saveSwapped() {
+  if (!canSaveSwaps()) return;
   const d = S.desc,
     raw = S.raw.data,
     now = S.data.palette,
@@ -1905,7 +1923,7 @@ async function saveSwapped() {
     }
     const r = await api(`api/file/save?id=${encodeURIComponent(d.id)}&modified=${encodeURIComponent(raw.modified)}`, {
       method: 'POST',
-      body: JSON.stringify({ states }),
+      body: JSON.stringify({ states, revision: raw.revision }),
     });
     if (r.id) {
       toast(t('Saved as a new file'), t('The file you opened is unchanged.'));
@@ -3911,6 +3929,10 @@ function farmTime(ticks) {
 }
 const ms = (n) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
 
+function canRunFarm() {
+  return currentFarmView() && S.farmFor === keyOf(S.desc) && !S.data.swapped && (S.farm.eula || S.farmAgree);
+}
+
 /**
  * The farm test, in the Litescape app: the AFK spot and the levers and buttons, chosen in the view, then a run on the
  * app's test server, and what the build's containers gained and what the farm costs a server per tick.
@@ -3925,7 +3947,6 @@ function farmHtml(d, data) {
     S.farmAfkBlocked = null;
     S.farmHot = null;
     S.farmRefused = '';
-    S.farmError = '';
   }
   const f = S.farm.id === d.id && S.farm.modified === data.modified ? S.farm : {};
   const live = farmLive(f);
@@ -4032,15 +4053,22 @@ function farmHtml(d, data) {
       .join('')}</select></div>`;
   if (!f.eula && !S.farm.eula)
     h += `<label class="sh-field"><span>${t('I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>')}</span><input type="checkbox" id="farm-agree" ${S.farmAgree ? 'checked' : ''}></label>`;
+  if (!live && data.swapped) {
+    h += `<p class="updated" id="farm-unsaved">${t('Farm tests use the saved file. Your block replacements are only in this preview.')}</p>
+      <div class="btn-row" style="flex-wrap:wrap">
+        ${data.canSaveReplacements ? saveSwapsButton(t('Save a copy…')) : ''}
+        <button type="button" class="btn sm" data-swap-reset>${t('Reset replacements')}</button>
+      </div>`;
+  }
   h += `<div class="btn-row" style="margin:4px 0 8px">${
     live
       ? `<button class="btn" id="farm-stop">${ICON.stop}${t('Stop test')}</button>`
-      : `<button class="btn primary" id="farm-run" ${!S.farm.eula && !S.farmAgree ? 'disabled' : ''}>${ICON.retry}${t('Run test')}</button>`
+      : `<button class="btn primary" id="farm-run" ${canRunFarm() ? '' : 'disabled'} ${data.swapped ? 'aria-describedby="farm-unsaved"' : ''}>${ICON.retry}${t('Run test')}</button>`
   }</div>`;
 
   const note = (text, danger) =>
     `<p class="updated" style="margin:0 0 8px${danger ? ';color:var(--danger)' : ''}">${text}</p>`;
-  const error = S.farmError || (f.state === 'error' && f.error);
+  const error = data.farmError || (f.state === 'error' && f.error);
   if (error) h += note(esc(t('The farm test stopped: {error}', { error: t(error) })), true);
   if (f.state === 'server' || f.state === 'sent') h += note(t('Starting the test server…'));
   if (f.state === 'clearing' || f.state === 'baseline' || f.state === 'loading') h += note(t('Getting ready…'));
@@ -4849,37 +4877,41 @@ async function pollFarm() {
 }
 
 async function farmRun() {
-  const d = S.desc;
+  if (!canRunFarm()) return;
+  const data = S.data;
   const q = new URLSearchParams({
-    id: d.id,
+    id: S.desc.id,
+    modified: data.modified,
+    revision: data.revision,
     ticks: S.farmTicks,
     dim: S.farmDim,
     biome: S.farmBiome,
-    flip: farmPicked(S.data, farmTriggers, S.farmFlip)
+    flip: farmPicked(data, farmTriggers, S.farmFlip)
       .map(([at]) => at)
       .join(';'),
-    feed: farmPicked(S.data, farmContainers, S.farmFeed)
+    feed: farmPicked(data, farmContainers, S.farmFeed)
       .map(([at]) => `${at},${S.farmFeed.get(at)}`)
       .join(';'),
   });
   if (S.farmAfk) q.set('afk', S.farmAfk);
   if (S.farmAgree) q.set('agree', '1');
-  S.farmError = '';
+  data.farmError = '';
   setPickMode(null);
   try {
     S.farm = await api(`api/farm?${q}`, { method: 'POST' });
   } catch (err) {
-    S.farmError = err.message;
+    data.farmError = err.message;
   }
   renderInspector();
   pollFarm();
 }
 
 async function farmStop() {
+  const data = S.data;
   try {
     S.farm = await api('api/farm/stop', { method: 'POST' });
   } catch (err) {
-    S.farmError = err.message;
+    data.farmError = err.message;
   }
   renderInspector();
 }

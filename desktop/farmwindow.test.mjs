@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -18,7 +19,7 @@ registerHooks({
 const { setupFarm } = await import('./farmwindow.js');
 const cottage = fs.readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
 
-async function fixture(context) {
+async function fixture(context, name = 'original.litematic') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-copy-'));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   context.mock.timers.enable({ apis: ['setTimeout'] });
@@ -31,8 +32,9 @@ async function fixture(context) {
   stub.userData = root;
   const dir = path.join(root, 'schematics');
   fs.mkdirSync(dir);
-  const source = path.join(dir, 'original.litematic');
+  const source = path.join(dir, name);
   fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
   const dest = path.join(dir, 'copy.litematic');
   let handle;
   session.fromPartition = () => ({
@@ -43,12 +45,12 @@ async function fixture(context) {
       },
     },
   });
-  setupFarm({ mod: { mc: '26.3' }, server: new EventEmitter(), instanceDirs: () => [root] });
+  setupFarm({ mod: { mc: '26.3' }, server: new EventEmitter(), serverDir: () => root, instanceDirs: () => [root] });
   const api = (route, options) => handle(new Request(`litescape-app://viewer/api/${route}`, options));
   const { files } = await (await api('state')).json();
   const [{ id, modified }] = files;
   const oak = readSchematic(source).palette.findIndex((block) => stateKey(block) === 'minecraft:oak_planks');
-  const body = JSON.stringify({ states: [[oak, 'minecraft:spruce_planks', '']] });
+  const body = JSON.stringify({ states: [[oak, 'minecraft:spruce_planks', '']], revision: hash('sha256', cottage) });
   const save = async (...choices) => {
     const prompts = [];
     dialog.showSaveDialog = async (_window, options) => {
@@ -61,8 +63,40 @@ async function fixture(context) {
     assert.deepEqual(fs.readFileSync(source), cottage);
     return { status: response.status, result: await response.json(), prompts };
   };
-  return { source, dest, bare: path.join(dir, 'copy'), dir, save };
+  return { source, dest, bare: path.join(dir, 'copy'), dir, save, api, id, modified };
 }
+
+test('Save a copy uses the file extension even when the display name ends in .schem', async (context) => {
+  const { api, id } = await fixture(context, 'cottage.schem.litematic');
+  const view = await (await api(`view?id=${id}`)).json();
+  assert.equal(view.canSaveReplacements, true);
+});
+
+test('Farm Test checks the displayed version against disk even while the file list is cached', async (context) => {
+  const { source, api, id, modified } = await fixture(context);
+  const run = () =>
+    api(`farm?id=${id}&modified=${modified}&revision=${hash('sha256', cottage)}&ticks=12000`, { method: 'POST' });
+  assert.deepEqual(await (await run()).json(), { error: 'Agree to the Minecraft EULA first' });
+  fs.utimesSync(source, 2, 2);
+  const stale = await run();
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), { error: 'This file changed since you opened it' });
+});
+
+test('Farm Test refuses a different schematic even when its timestamp is preserved', async (context) => {
+  const { source, dest, api, id, save } = await fixture(context);
+  const view = await (await api(`view?id=${id}`)).json();
+  assert.equal(view.revision, hash('sha256', cottage));
+  assert.equal((await api(view.sections.slice(4))).status, 200);
+  assert.equal((await save(dest)).status, 200);
+  fs.copyFileSync(dest, source);
+  fs.utimesSync(source, 1, 1);
+  const run = await api(`farm?id=${id}&modified=${view.modified}&revision=${view.revision}&ticks=12000`, {
+    method: 'POST',
+  });
+  assert.equal(run.status, 409);
+  assert.deepEqual(await run.json(), { error: 'This file changed since you opened it' });
+});
 
 test('Save as refuses the original and its other names', async (context) => {
   const { source, dest, bare, save } = await fixture(context);

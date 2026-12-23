@@ -241,6 +241,8 @@ export default {
   'Extra {n} {item} in slot {slot}': 'スロット {slot} の {item} が {n} 個多い',
   Faded: '薄く表示',
   'Farm test': '装置テスト',
+  'Farm tests use the saved file. Your block replacements are only in this preview.':
+    '装置テストでは保存済みのファイルを使います。ブロックの置き換えはこのプレビューにのみ反映されています。',
   'Files open on this device and are never uploaded.':
     'ファイルはこの端末で開かれ、アップロードされることはありません。',
   'Filter {n} files': '{n}個のファイルを絞り込み',
@@ -609,6 +611,7 @@ export default {
   'Replace…': '置き換え…',
   'Replacing blocks…': 'ブロックを置き換えています…',
   'Reset all': 'すべて元に戻す',
+  'Reset replacements': '置き換えをリセット',
   'Reset to {value}': '{value} にリセット',
   'Reset {name}': '{name} をリセット',
   'Reset {n}': '{n}件をリセット',
@@ -625,6 +628,7 @@ export default {
     'テストサーバーでこの装置をバックグラウンド実行し、チェストやホッパーに集まった量を数えます。設計図内のモブとトロッコは除きます。',
   'Same properties': '同じプロパティ',
   'Save PNG': 'PNG を保存',
+  'Save a copy…': 'コピーを保存…',
   'Save as a new file…': '新しいファイルとして保存…',
   'Save as a new schematic': '新しい設計図として保存',
   'Save file': 'ファイルを保存',

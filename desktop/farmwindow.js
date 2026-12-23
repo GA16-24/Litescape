@@ -60,6 +60,7 @@ const json = (body, status = 200) =>
   });
 
 const sameFile = (first, second) => first?.dev === second?.dev && first?.ino === second?.ino;
+const canSaveReplacements = (file) => /\.litematic$/i.test(file.path);
 const entry = (file) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
 
 function writeCopy(dest, previous, out) {
@@ -197,7 +198,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return held;
   }
 
-  /** readSchematic(p) in readfile.js's process, so what reading takes leaves with it. */
+  /** Read in readfile.js's process, so what reading takes leaves with it. */
   const readApart = (p) => apart(p).then((m) => m.s);
   function apart(data) {
     return new Promise((resolve, reject) => {
@@ -218,11 +219,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function startFarm(q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    const s = await readOnce(file.path).s;
+    const s = await readApart(file.path);
+    if (String(s.modified) !== q.get('modified') || s.revision !== q.get('revision'))
+      return json({ error: 'This file changed since you opened it' }, 409);
     const job = jobOf(s, file.id, q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
-    run = { id: file.id, name: s.name || file.name, modified: file.modified, state: 'server' };
+    run = { id: file.id, name: s.name || file.name, modified: s.modified, state: 'server' };
     awake();
     const mine = run;
     (async () => {
@@ -252,18 +255,19 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   async function saveReplaced(req, q) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
-    if (!/\.litematic$/i.test(file.path))
+    if (!canSaveReplacements(file))
       return json({ error: 'Only .litematic files can be saved with replaced blocks' }, 400);
     const known = table() ?? (await openLook()).openBlocks();
     // A table from before block entity types were saved would drop every swapped block's items and text.
     if (!Object.values(known.states).some((e) => e.be))
       return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
-    const list = (await req.json().catch(() => null))?.states;
+    const { states: list, revision } = (await req.json().catch(() => null)) ?? {};
     // Read again, the listing is cached and the page's palette indices only fit the version it opened. In a process of
     // its own, so a big build's blocks aren't still in this one while the copy opens in the next.
     const { out, changed } = await apart({
       file: file.path,
       modified: q.get('modified'),
+      revision,
       table: { states: known.states },
       list,
     });
@@ -327,21 +331,23 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const read = readOnce(file.path);
-        const s = await read.s;
-        const { modified } = read;
+        const s = await readOnce(file.path).s;
+        const { modified } = s;
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
         const palettes = s.palettes > 1 ? s.palettes : undefined;
-        return json({ ...viewOf(s, t, file.id, modified), name: s.name || file.name, modified, palettes });
+        const view = viewOf(s, t, file.id, modified);
+        view.canSaveReplacements = canSaveReplacements(file);
+        view.sections += `&revision=${s.revision}`;
+        return json({ ...view, name: s.name || file.name, modified, revision: s.revision, palettes });
       }
       case '/api/view/sections': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const read = readOnce(file.path);
-        if (String(read.modified) !== q.get('modified'))
+        const s = await readOnce(file.path).s;
+        if (String(s.modified) !== q.get('modified') || s.revision !== q.get('revision'))
           return json({ error: 'This file changed since you opened it' }, 409);
-        const body = sectionsBody(await read.s);
+        const body = sectionsBody(s);
         held = null;
         return new Response(body, {
           headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
