@@ -604,13 +604,18 @@ function setHidden(id, on) {
   renderNav();
 }
 async function answer(id, accept) {
+  const share = findShared(id);
+  const wasPending = share && isPending(share);
   S.answering.set(id, accept ? 'accepted' : 'denied');
   renderNav();
   renderInspector();
   try {
     await api(`api/answer?id=${encodeURIComponent(id)}&accept=${accept}`, { method: 'POST' });
     if (!accept)
-      toast(t('Hidden from your list'), findShared(id)?.name, { action: t('Undo'), run: () => answer(id, true) });
+      toast(t('Hidden from your list'), share?.name, {
+        action: wasPending ? t('Accept') : t('Undo'),
+        run: () => answer(id, true),
+      });
   } catch (err) {
     S.answering.delete(id);
     toast(t("Couldn't answer the share request"), err.message, { error: true });
