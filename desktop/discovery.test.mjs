@@ -196,8 +196,10 @@ test('legacy HMCL configurations and patched manifests keep only discovery field
   assert.doesNotMatch(JSON.stringify(pack), /excluded/);
   write(dir, 'Build.json', { ...data, inheritsFrom: '26.3' });
   assert.equal(search(root)[0].mc, null);
-  write(dir, 'Build.json', { ...data, patches: [...data.patches, { id: 'game', version: '26.3' }] });
-  assert.equal(search(root)[0].mc, null);
+  for (const version of ['26.3', '1.21.11', undefined]) {
+    write(dir, 'Build.json', { ...data, patches: [...data.patches, { id: 'game', version }] });
+    assert.equal(search(root)[0].mc, null);
+  }
 });
 
 test('profile keys keep versions separate but collapse real aliases, running and saved folders', async (ctx) => {

@@ -234,11 +234,12 @@ function setupInstaller() {
   // Every jar carries the same mod version, followed by +<Minecraft line>.
   const version = mods[0]?.version.split('+')[0];
   const library = new Set();
-  const discover = (fresh = false) =>
+  const discover = (fresh = false, includeOwners = false) =>
     refresh(
       {
         roots: { ...defaultRoots(), library: [...library] },
         folders: folders(),
+        includeOwners,
         mods,
         language: lang,
         running: !!process.versions.electron,

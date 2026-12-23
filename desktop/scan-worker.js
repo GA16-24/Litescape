@@ -4,14 +4,14 @@ import { scan } from './instances.js';
 import { localHints } from './running.js';
 
 if (!isMainThread) {
-  parentPort.on('message', async ({ roots, folders, mods, language, running }) => {
+  parentPort.on('message', async ({ roots, folders, mods, language, running, includeOwners }) => {
     await use(language);
     if (running) {
       const { games, pcl } = localHints();
       roots.running = games;
       roots.pcl = pcl;
     }
-    parentPort.postMessage(scan(roots, folders, mods));
+    parentPort.postMessage(scan(roots, folders, mods, includeOwners));
   });
 }
 

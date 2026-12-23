@@ -18,6 +18,7 @@ import {
   extraProfiles,
   launcherInstance,
   loaderName,
+  modsDestination,
   physicalPath,
   prism,
   prismInstance,
@@ -222,21 +223,26 @@ export function shouldUpdate(installed, bundled) {
 // The second is the Microsoft Store launcher's.
 const PROFILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
 
-function vanilla(root) {
+function vanilla(root, otherOwners) {
   const out = [];
   for (const f of PROFILES) {
     for (const [profileId, p] of Object.entries(readJson(path.join(root, f))?.profiles ?? {})) {
       const id = p?.lastVersionId;
-      if (typeof id !== 'string') continue;
-      const fabric = /^fabric-loader-[^-]+-(.+)$/.exec(id);
-      if (!fabric && !/^\d/.test(id)) continue; // "latest-release" and friends are never Fabric
+      if (!p || typeof p !== 'object') continue;
+      const dir = p.gameDir || root;
+      if (typeof dir !== 'string' || !path.isAbsolute(dir)) continue;
+      const fabric = typeof id === 'string' && /^fabric-loader-[^-]+-(.+)$/.exec(id);
+      if (!fabric && (typeof id !== 'string' || !/^\d/.test(id))) {
+        otherOwners.push({ dir, profileId });
+        continue;
+      }
       const name = p.name || (p.type === 'latest-release' ? 'Latest release' : id);
       out.push({
         launcher: 'Minecraft Launcher',
         profileId,
         versionId: id,
         name,
-        dir: p.gameDir || root,
+        dir,
         mc: fabric ? fabric[1] : id,
         fabric: !!fabric,
         loader: fabric ? 'Fabric' : /^\d+\.\d+(?:\.\d+)?$/.test(id) ? 'Vanilla' : null,
@@ -318,12 +324,19 @@ function modrinthIndex(root) {
   return { base, profiles };
 }
 
-function modrinth(root, recovered) {
+function modrinth(root, recovered, otherOwners) {
   const { base, profiles } = modrinthIndex(root);
   const library = path.join(base, 'profiles');
   const out = [];
-  for (const dir of subdirs(library, 4096)) {
-    const leaf = path.basename(dir);
+  for (const entry of entries(library, 4096)) {
+    const leaf = entry.name;
+    const dir = path.join(library, leaf);
+    if (entry.isSymbolicLink()) {
+      // Count linked games for sharing without inspecting their jars or authorizing actions.
+      otherOwners.push({ dir });
+      continue;
+    }
+    if (!entry.isDirectory()) continue;
     const modsDir = path.join(dir, 'mods');
     const row = profiles.get(leaf);
     try {
@@ -387,10 +400,16 @@ function gameRecords(dir) {
 }
 
 export function folderInstance(dir) {
-  const target = physicalPath(dir);
-  const parent = path.dirname(target);
-  const leaf = path.basename(target);
-  const pack = gameRecords(target)[0] ?? prismInstance(target, t('Folder')) ?? launcherInstance(target);
+  // Preserve the selected path for link checks. A real-path alias is only useful for deduplication.
+  try {
+    if (fs.lstatSync(dir).isSymbolicLink())
+      return { dir, launcher: t('Folder'), name: path.basename(dir), linked: true };
+  } catch {
+    return { dir, launcher: t('Folder'), name: path.basename(dir), fabric: null };
+  }
+  const parent = path.dirname(dir);
+  const leaf = path.basename(dir);
+  const pack = gameRecords(dir)[0] ?? prismInstance(dir, t('Folder')) ?? launcherInstance(dir);
   if (pack) return pack;
   // A broken or incomplete launcher record is not permission to fall back to a leftover Fabric API.
   const manual =
@@ -398,15 +417,15 @@ export function folderInstance(dir) {
     leaf !== 'instance' &&
     !(/^\.?minecraft$/.test(leaf) && fs.existsSync(path.join(parent, 'mmc-pack.json'))) &&
     !['instance.json', 'minecraftinstance.json', 'mmc-pack.json', 'versions', ...PROFILES].some((name) =>
-      fs.existsSync(path.join(target, name)),
+      fs.existsSync(path.join(dir, name)),
     );
-  const versions = manual ? cachedVersions(target) : new Set();
+  const versions = manual ? cachedVersions(dir) : new Set();
   return {
-    manual: manual && versions.size <= 1,
+    manual: manual && !!versions && versions.size <= 1,
     launcher: t('Folder'),
     name: path.basename(dir),
-    dir: target,
-    mc: versions.size === 1 ? [...versions][0] : null,
+    dir,
+    mc: versions?.size === 1 ? [...versions][0] : null,
     fabric: null,
   };
 }
@@ -448,15 +467,16 @@ export function defaultRoots(home = os.homedir(), platform = process.platform, e
 }
 
 /** Every instance found, each with what blocks the install (if anything) and the mod version it has. */
-export function scan(roots, folders, mods) {
+export function scan(roots, folders, mods, includeOwners = false) {
+  const otherOwners = [];
   const libraries = new Set();
   const recovered = new Map();
   const readers = {
-    vanilla,
+    vanilla: (root) => vanilla(root, otherOwners),
     prism: (root) => prism(root, libraries),
     multimc: (root) => prism(root, libraries, 'MultiMC', 'multimc.cfg'),
     polymc: (root) => prism(root, libraries, 'PolyMC', 'polymc.cfg'),
-    modrinth: (root) => modrinth(root, recovered),
+    modrinth: (root) => modrinth(root, recovered, otherOwners),
     curseforge,
   };
   const bases = mcBases(mods);
@@ -486,9 +506,12 @@ export function scan(roots, folders, mods) {
   // An indexed Modrinth profile supersedes its recovery record, never another launcher's profile.
   const profiles = found.filter((i) => i.launcher !== MODRINTH || managed.get(physicalPath(i.dir)) === i);
   const manual = folders.filter((dir) => typeof dir === 'string' && path.isAbsolute(dir)).map(folderInstance);
+  manual.sort((a, b) => Number(!!a.linked) - Number(!!b.linked));
+  const rows = distinctProfiles(profiles, [...manual, ...fallback], otherOwners);
+  if (includeOwners) return [...rows, ...otherOwners];
   const inspected = new Map();
   const contents = new Map();
-  return distinctProfiles(profiles, [...manual, ...fallback])
+  return rows
     .map((i) => {
       if (!inspected.has(i.dir)) {
         const unsafe = modsBlocker(i.dir, i.recovered);
@@ -685,9 +708,10 @@ export async function createInstance(root, mc, discover) {
   const id = `fabric-loader-${loader}-${mc}`;
   if (profile.id !== id) throw new Error(`Fabric meta sent profile ${profile.id}, expected ${id}`);
   const gameDir = path.join(root, 'litescape');
-  const instances = discover ? await discover(true) : vanilla(root);
-  const destination = physicalPath(path.join(gameDir, 'mods'));
-  if (instances.some((i) => i.profileId !== 'litescape' && physicalPath(path.join(i.dir, 'mods')) === destination))
+  const otherOwners = [];
+  const instances = discover ? await discover(true, true) : [...vanilla(root, otherOwners), ...otherOwners];
+  const destination = modsDestination(gameDir);
+  if (instances.some((i) => (i.profileId !== 'litescape' || i.shared) && modsDestination(i.dir) === destination))
     throw new Error(t('These profiles share a mods folder. Changes affect all of them.'));
   const problem = modsBlocker(gameDir);
   if (problem) throw new Error(problem);

@@ -221,12 +221,10 @@ function manifest(data) {
         : has(/^net\.fabricmc:fabric-loader:|^fabric$/)
           ? 'Fabric'
           : null;
-  const versions = new Set(
-    [data.inheritsFrom, ...patches.filter((p) => p?.id === 'game').map((p) => p.version), data.clientVersion].filter(
-      Boolean,
-    ),
-  );
-  const mc = versions.size === 1 ? [...versions][0] : null;
+  const games = patches.filter((p) => p?.id === 'game');
+  const versions = new Set([data.inheritsFrom, games[0]?.version, data.clientVersion].filter(Boolean));
+  const valid = games.length === 0 || (games.length === 1 && games[0].version);
+  const mc = valid && versions.size === 1 ? [...versions][0] : null;
   return { mc, loader };
 }
 
@@ -238,9 +236,16 @@ function gameFiles(dir) {
 
 export function cachedVersions(dir) {
   const versions = new Set();
-  for (const cache of subdirs(path.join(dir, '.fabric', 'remappedJars'), 16)) {
-    const mc = /^minecraft-(\d+\.\d+(?:\.\d+)?)-\d/.exec(path.basename(cache))?.[1];
-    if (mc) versions.add(mc);
+  try {
+    const caches = entries(path.join(dir, '.fabric', 'remappedJars'), 17);
+    if (caches.length > 16) return null;
+    for (const cache of caches) {
+      if (!cache.isDirectory()) continue;
+      const mc = /^minecraft-(\d+\.\d+(?:\.\d+)?)-\d/.exec(cache.name)?.[1];
+      if (mc) versions.add(mc);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') return null;
   }
   return versions;
 }
@@ -253,8 +258,8 @@ function portable(dir, source) {
     dir,
     source,
     name,
-    versions.size === 1 ? [...versions][0] : null,
-    versions.size ? 'Fabric' : null,
+    versions?.size === 1 ? [...versions][0] : null,
+    versions?.size ? 'Fabric' : null,
     false,
   );
 }
@@ -367,10 +372,15 @@ export function extraProfiles(roots, readPack, source, running) {
 }
 
 // Profile identity is separate from the game directory. Two profiles can share one mods folder.
-export function distinctProfiles(profiles, fallback) {
+export function modsDestination(dir) {
+  return physicalPath(path.join(physicalPath(dir), 'mods'));
+}
+
+export function distinctProfiles(profiles, fallback, otherOwners = []) {
   const seen = new Set();
   const games = new Set();
   const destinations = new Map();
+  const reserved = new Set(otherOwners.map((owner) => modsDestination(owner.dir)));
   const rows = [];
   function add(i, weak) {
     if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
@@ -387,6 +397,7 @@ export function distinctProfiles(profiles, fallback) {
     games.add(game);
     // A linked mods folder blocks that profile, but its writable sibling also needs a warning.
     const destination = physicalPath(path.join(game, 'mods'));
+    if (reserved.has(destination)) row.shared = true;
     const previous = destinations.get(destination);
     if (previous) {
       previous.shared = true;
