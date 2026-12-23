@@ -14,6 +14,7 @@ import {
   session,
   utilityProcess,
 } from 'electron';
+import { appWindow } from './chrome.js';
 import {
   blockOf,
   blocksDir,
@@ -419,7 +420,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       if (hash) existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
       return existing.focus();
     }
-    const win = new BrowserWindow({
+    const win = appWindow({
       width: 1280,
       height: 820,
       title: farm ? t('Farm Test') : 'Litescape',

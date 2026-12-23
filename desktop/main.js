@@ -14,6 +14,7 @@ import {
 } from 'electron';
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
+import { appWindow } from './chrome.js';
 import { argFiles } from './farm.js';
 import { setupFarm } from './farmwindow.js';
 import { choose, lang, t, use } from './i18n.js';
@@ -61,22 +62,6 @@ async function findViewer() {
   }
   return null;
 }
-
-// macOS: the traffic lights sit in the viewer's top row, so that row drags the window. Selectors beat style.css on
-// specificity, since Electron puts this sheet first. Zooming out doesn't scale the traffic lights, so the row and inset
-// never drop below their 100% size (--zoom from preload.cjs). The sidebar grows by what the inset gains (style.css's
-// 264px and 288px minus 84px), so the brand still fits.
-const MAC_CHROME = `
-  :root { --mac-inset: max(84px, 84px / var(--zoom, 1)); --mac-bar: max(52px, 52px / var(--zoom, 1)); }
-  .app .brand, .app .topbar { -webkit-app-region: drag; height: var(--mac-bar); box-sizing: border-box; }
-  .sidebar .brand { padding: 0 14px 0 var(--mac-inset); }
-  .app.no-sidebar .topbar { padding-left: var(--mac-inset); }
-  .app:not(.no-sidebar) { grid-template-columns: calc(180px + var(--mac-inset)) minmax(0, 1fr); }
-  .sidebar .server-menu { max-height: min(420px, calc(100vh - var(--mac-bar) - 58px)); }
-  @media (width > 900px) { .app .inspector { top: calc(var(--mac-bar) + 12px); max-height: calc(100% - var(--mac-bar) - 24px); } }
-  @media (max-width: 900px) { .app .sidebar { width: calc(204px + var(--mac-inset)); } }
-  button, input, select, a, dialog, [role=button], [tabindex] { -webkit-app-region: no-drag; }
-`;
 
 function openOutside(url) {
   if (/^https?:/.test(url)) shell.openExternal(url);
@@ -389,7 +374,7 @@ function openServer() {
     if (serverWin.isMinimized()) serverWin.restore();
     return serverWin.focus();
   }
-  serverWin = new BrowserWindow({
+  serverWin = appWindow({
     width: 760,
     height: 640,
     title: t('Test Server'),
@@ -410,7 +395,7 @@ function openSettings() {
   // A child of the viewer window it was opened from, so closing another viewer window doesn't take it along.
   const focused = BrowserWindow.getFocusedWindow();
   const parent = viewers.has(focused) ? focused : win;
-  settingsWin = new BrowserWindow({
+  settingsWin = appWindow({
     ...(parent && { parent }),
     width: 600,
     height: 460,
@@ -664,21 +649,19 @@ function openViewer(at = null, from = null) {
   // size, placed by the OS. Another window opens a little below and right of the one it came from.
   const saved = win ? null : savedBounds();
   const near = from && !from.isDestroyed() && from.getNormalBounds();
-  const w = new BrowserWindow({
+  const w = appWindow({
     width: 1440,
     height: 900,
     ...(fits(saved, screen.getAllDisplays()) && { x: saved.x, y: saved.y, width: saved.width, height: saved.height }),
     ...(near && { x: near.x + 28, y: near.y + 28, width: near.width, height: near.height }),
     title: windowTitle('Litescape', n),
     backgroundColor: '#171a21',
-    ...(process.platform === 'darwin' && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 } }),
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs') },
   });
   viewers.set(w, { n, last: at });
   win ??= w;
   if (saved?.maximized === true) w.maximize();
   keepBounds(w);
-  if (process.platform === 'darwin') w.webContents.on('dom-ready', () => w.webContents.insertCSS(MAC_CHROME));
   w.on('page-title-updated', (e, title) => {
     e.preventDefault();
     w.setTitle(windowTitle(title, n));

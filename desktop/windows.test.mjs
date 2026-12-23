@@ -56,16 +56,43 @@ registerHooks({
 await import('./main.js');
 
 const viewers = () =>
-  BrowserWindow.getAllWindows().filter((w) => w.opts.titleBarStyle || w.opts.title?.startsWith('Litescape'));
+  BrowserWindow.getAllWindows().filter(
+    (w) => w.opts.title?.startsWith('Litescape') && !w.opts.webPreferences?.partition,
+  );
 const item = (label) => stub.menu.template.flatMap((m) => m.submenu).find((i) => i.label === label);
 const fromPage = (w, url = w.webContents.getURL()) => ({ sender: w.webContents, senderFrame: { url } });
+
+function checkChrome(win) {
+  const mac = process.platform === 'darwin';
+  assert.equal(win.opts.titleBarStyle, mac ? 'hiddenInset' : undefined);
+  assert.deepEqual(win.opts.trafficLightPosition, mac ? { x: 18, y: 20 } : undefined);
+  const sheets = [];
+  win.webContents.executeJavaScript = async () => {};
+  win.webContents.insertCSS = (css) => sheets.push(css);
+  win.webContents.emit('dom-ready');
+  win.webContents.emit('dom-ready');
+  assert.equal(sheets.length, mac ? 2 : 0);
+  for (const css of sheets) {
+    assert.match(css, /-webkit-app-region: drag/);
+    assert.match(css, /-webkit-app-region: no-drag/);
+  }
+}
 
 test('the app opens one viewer window, on the waiting page until the game serves the viewer', async () => {
   await until(() => viewers().length === 1);
   const [main] = viewers();
+  checkChrome(main);
   assert.equal(main.webContents.getURL(), 'file:///app/waiting.html');
   serving = true;
   await until(() => main.webContents.getURL() === VIEWER);
+});
+
+test('Settings keeps its title and shares the viewer window controls', () => {
+  item('Settings…').click();
+  const settings = BrowserWindow.getAllWindows().at(-1);
+  assert.equal(settings.getTitle(), 'Settings');
+  checkChrome(settings);
+  settings.close();
 });
 
 test('a game too slow to answer keeps its viewer open', async () => {
@@ -172,6 +199,10 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
 
   await stub.handlers['open-farm'](home);
   const farm = BrowserWindow.getAllWindows().at(-1);
+  for (const win of [viewer, farm]) {
+    checkChrome(win);
+    assert.deepEqual(win.opts.webPreferences, { partition: 'persist:farm-test' });
+  }
   assert.equal(farm.getTitle(), 'Farm Test');
   assert.equal(farm.webContents.getURL(), 'litescape-app://viewer/farm.html');
   farm.focus();
@@ -209,6 +240,7 @@ test('Open a schematic on the waiting page only opens the viewer after a file is
 test('Test Server… brings back its minimized window', () => {
   item('Test Server…').click();
   const server = BrowserWindow.getAllWindows().find((w) => w.opts.title === 'Test Server');
+  checkChrome(server);
   let restored = 0;
   server.isMinimized = () => true;
   server.restore = () => restored++;

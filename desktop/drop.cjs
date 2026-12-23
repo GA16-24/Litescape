@@ -1,6 +1,11 @@
 // Every page in the app: files dropped on the window open in the file viewer (openFiles in farmwindow.js) instead
 // of the window navigating to them. Only trusted drops of files on disk count, so a page's script can't fake one.
-const { ipcRenderer, webUtils } = require('electron');
+const { ipcRenderer, webFrame, webUtils } = require('electron');
+
+// For MAC_CHROME in chrome.js. Zooming changes the viewport's size in CSS pixels, so it fires resize.
+const zoom = () => document.documentElement.style.setProperty('--zoom', webFrame.getZoomFactor());
+addEventListener('DOMContentLoaded', zoom);
+addEventListener('resize', zoom);
 
 const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => {
