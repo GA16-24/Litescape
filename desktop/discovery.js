@@ -1,0 +1,202 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function readText(file) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (stat.isFile() && stat.size <= 2 * 1024 * 1024) return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  } catch {}
+  return null;
+}
+
+export function readJson(file) {
+  try {
+    return JSON.parse(readText(file));
+  } catch {
+    return null;
+  }
+}
+
+export function subdirs(dir, limit = 512) {
+  const result = [];
+  let handle;
+  try {
+    handle = fs.opendirSync(dir);
+    for (let left = limit; left > 0; left--) {
+      const entry = handle.readSync();
+      if (!entry) break;
+      if (entry.isDirectory()) result.push(path.join(dir, entry.name));
+    }
+  } catch {
+    // An unavailable library shouldn't hide the next one.
+  } finally {
+    handle?.closeSync();
+  }
+  return result;
+}
+
+function directory(dir) {
+  try {
+    return fs.lstatSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function loaderName(type) {
+  const types = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt', vanilla: 'Vanilla' };
+  const key = typeof type === 'string' ? type.toLowerCase() : '';
+  return Object.hasOwn(types, key) ? types[key] : null;
+}
+
+function profile(dir, launcher, name, mc, loader, confirmed = true) {
+  return {
+    dir,
+    launcher,
+    name: typeof name === 'string' && name.trim() ? name : path.basename(dir),
+    mc: typeof mc === 'string' && /^\d+\.\d+(?:\.\d+)?$/.test(mc) ? mc : null,
+    loader,
+    fabric: loader && loader !== 'Fabric' ? false : confirmed && loader ? true : null,
+  };
+}
+
+export function launcherInstance(dir) {
+  const info = readJson(path.join(dir, 'instance.json'));
+  if (typeof info?.launcher?.name === 'string' && typeof info.id === 'string') {
+    const loader = info.launcher.loaderVersion;
+    return profile(dir, 'ATLauncher', info.launcher.name, info.id, loader ? loaderName(loader.type) : 'Vanilla');
+  }
+  const version = info?.game_configuration?.version;
+  const game = path.join(dir, 'instance');
+  if (!version || typeof info.name !== 'string' || !directory(game)) return null;
+  const loaders = version.modloaders;
+  const type = Array.isArray(loaders) && loaders.length === 1 ? loaderName(loaders[0]?.type) : null;
+  return profile(game, 'GDLauncher', info.name, version.release, loaders?.length === 0 ? 'Vanilla' : type);
+}
+
+export function hmclLibraries(home) {
+  const roots = [];
+  for (const file of ['game-directories.json', 'user-game-directories.json']) {
+    const dirs = readJson(path.join(home, 'config', file))?.directories;
+    if (!Array.isArray(dirs)) continue;
+    for (const item of dirs.slice(0, 32)) {
+      if (typeof item?.path !== 'string' || !item.path.trim()) continue;
+      if (path.isAbsolute(item.path)) roots.push(item.path);
+      else if (file === 'game-directories.json') roots.push(path.resolve(home, '..', item.path));
+    }
+  }
+  return roots;
+}
+
+export function pclLibraries(value) {
+  return value
+    .split('|')
+    .slice(0, 32)
+    .map((entry) => entry.split('>')[1])
+    .filter((p) => p && path.win32.isAbsolute(p));
+}
+
+export function gdLibrary(home, override) {
+  const value = override || readText(path.join(home, 'runtime_path_override'))?.trim();
+  return path.join(value && path.isAbsolute(value) ? value : path.join(home, 'data'), 'instances');
+}
+
+function manifest(data) {
+  if (!data || typeof data.id !== 'string' || !Array.isArray(data.libraries)) return null;
+  const patches = Array.isArray(data.patches) ? data.patches : [];
+  const names = [...data.libraries, ...patches]
+    .map((item) => item?.name ?? item?.id)
+    .filter((n) => typeof n === 'string');
+  const has = (pattern) => names.some((name) => pattern.test(name));
+  const loader = has(/^net\.neoforged:/)
+    ? 'NeoForge'
+    : has(/^net\.minecraftforge:/)
+      ? 'Forge'
+      : has(/^org\.quiltmc:quilt-loader:|^quilt$/)
+        ? 'Quilt'
+        : has(/^net\.fabricmc:fabric-loader:|^fabric$/)
+          ? 'Fabric'
+          : null;
+  const mc = data.inheritsFrom ?? patches.find((p) => p?.id === 'game')?.version ?? data.clientVersion ?? data.id;
+  return { mc, loader };
+}
+
+function gameFiles(dir) {
+  const options = readText(path.join(dir, 'options.txt'));
+  if (!options || !/^(?:version:\d+|key_key\.\w+:|renderDistance:\d+)/m.test(options)) return false;
+  return ['mods', 'saves', 'resourcepacks', '.fabric'].some((name) => directory(path.join(dir, name)));
+}
+
+function portable(dir, source) {
+  const leaf = path.basename(dir);
+  const name = /^\.?minecraft$/.test(leaf) ? path.basename(path.dirname(dir)) : leaf;
+  const versions = new Set();
+  for (const cache of subdirs(path.join(dir, '.fabric', 'remappedJars'), 16)) {
+    const mc = /^minecraft-(\d+\.\d+(?:\.\d+)?)-\d/.exec(path.basename(cache))?.[1];
+    if (mc) versions.add(mc);
+  }
+  return profile(
+    dir,
+    source,
+    name,
+    versions.size === 1 ? [...versions][0] : null,
+    versions.size ? 'Fabric' : null,
+    false,
+  );
+}
+
+function versionProfile(dir, source) {
+  const name = path.basename(dir);
+  const data = readJson(path.join(dir, `${name}.json`));
+  const version = manifest(data);
+  if (!version || data.id !== name) return null;
+  const pcl = readText(path.join(dir, 'PCL', 'Setup.ini'));
+  const hmcl = readJson(path.join(dir, '.hmcl', 'config', 'instance-game-settings.json'));
+  const legacy = readJson(path.join(dir, 'hmclversion.cfg'));
+  const launcher = pcl ? 'PCL2' : hmcl || legacy ? 'HMCL' : source;
+  const indie = /^VersionArgumentIndieV2:(True|False)\s*$/im.exec(pcl)?.[1].toLowerCase();
+  const isolated = pcl
+    ? indie
+      ? indie === 'true'
+      : /^VersionArgumentIndie:1\s*$/m.test(pcl)
+    : hmcl
+      ? Array.isArray(hmcl.overrideProperties) &&
+        hmcl.overrideProperties.includes('runningDirectory') &&
+        !hmcl.runningDirectory
+      : legacy?.gameDirType === 1 && legacy.usesGlobal !== true;
+  const root = path.dirname(path.dirname(dir));
+  const shared = pcl
+    ? indie === 'false' || (!indie && /^VersionArgumentIndie:2\s*$/m.test(pcl))
+    : !hmcl && legacy?.gameDirType === 0 && legacy.usesGlobal !== true;
+  if (shared) return profile(root, launcher, name, version.mc, version.loader);
+  if (!isolated && !gameFiles(dir)) return null;
+  return profile(dir, launcher, name, version.mc, version.loader, isolated);
+}
+
+const skip =
+  /^(assets|backups|cache|config|libraries|logs|mods|natives|node_modules|resourcepacks|runtime|saves|screenshots|shaderpacks)$/i;
+
+// Breadth first. Never follow a discovered symlink or walk into worlds and mod contents.
+export function searchLibrary(root, source, readPack, limit = 384) {
+  const queue = [[root, 0]];
+  const results = [];
+  for (const [dir, depth] of queue) {
+    if (!directory(dir)) continue;
+    const pack = readPack(dir) ?? launcherInstance(dir);
+    if (pack) {
+      results.push(pack);
+      continue;
+    }
+    const version = path.basename(path.dirname(dir)) === 'versions' && versionProfile(dir, source);
+    if (version) results.push(version);
+    else if (gameFiles(dir)) results.push(portable(dir, source));
+    if (version || depth === 4 || queue.length >= limit) continue;
+    for (const child of subdirs(dir, limit)) {
+      const name = path.basename(child);
+      if (skip.test(name) || (name.startsWith('.') && name !== '.minecraft')) continue;
+      queue.push([child, depth + 1]);
+      if (queue.length === limit) break;
+    }
+  }
+  return results;
+}
