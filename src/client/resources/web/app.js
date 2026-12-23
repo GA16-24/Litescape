@@ -1747,6 +1747,21 @@ function suggestionsHtml(s) {
 
 const canSaveReplacements = (name) => name && !/\.(schem|nbt)$/i.test(name);
 
+function currentFarmView() {
+  const d = S.desc;
+  return (
+    d?.type === 'file' &&
+    !S.pendingSwaps &&
+    currentSwapView(S, viewScope(d), S.swaps.get(keyOf(d))) &&
+    // A reload replaces the raw palette before the preview. Only the same read shares its sections.
+    S.raw?.data.sec === S.data.sec
+  );
+}
+
+const canSaveSwaps = () => !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+const saveSwapsButton = (label) =>
+  `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
+
 /** The open view's swaps, each with an undo button, and what they mean for build progress. Nothing while there are none. */
 function swapsHtml() {
   if (!S.data) return '';
@@ -1774,7 +1789,7 @@ function swapsHtml() {
   const pl = S.desc.type === 'placement' && S.api?.placements?.find((p) => p.id === S.desc.id);
   const placed = S.api?.litematica && pl?.origin;
   const button = (label) =>
-    `<div class="btn-row"><button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${label}</button></div>${
+    `<div class="btn-row">${saveSwapsButton(label)}</div>${
       pl?.sharedId && !readOnly
         ? `<div class="btn-row"><button type="button" class="btn sm" data-share-swaps="${esc(pl.id)}" ${S.busy.has(pl.id) || !validAt(pl) ? 'disabled' : ''}>${ICON.share}${t('Update copy with these blocks')}</button></div>`
         : ''
@@ -1864,6 +1879,7 @@ async function updateSwaps(op, suggestionId, accept) {
  * a placement in Litematica's schematics folder.
  */
 async function saveSwapped() {
+  if (!canSaveSwaps()) return;
   const d = S.desc,
     raw = S.raw.data,
     now = S.data.palette,
@@ -1885,7 +1901,7 @@ async function saveSwapped() {
     }
     const r = await api(`api/file/save?id=${encodeURIComponent(d.id)}&modified=${encodeURIComponent(raw.modified)}`, {
       method: 'POST',
-      body: JSON.stringify({ states }),
+      body: JSON.stringify({ states, revision: raw.revision }),
     });
     if (r.id) {
       toast(t('Saved as a new file'), t('The file you opened is unchanged.'));
@@ -3879,15 +3895,7 @@ function farmTime(ticks) {
 const ms = (n) => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
 
 function canRunFarm() {
-  const d = S.desc;
-  return (
-    d?.type === 'file' &&
-    S.farmFor === keyOf(d) &&
-    !S.pendingSwaps &&
-    currentSwapView(S, viewScope(d), S.swaps.get(keyOf(d))) &&
-    !S.data.swapped &&
-    (S.farm.eula || S.farmAgree)
-  );
+  return currentFarmView() && S.farmFor === keyOf(S.desc) && !S.data.swapped && (S.farm.eula || S.farmAgree);
 }
 
 /**
@@ -4015,7 +4023,7 @@ function farmHtml(d, data) {
     const save = canSaveReplacements(S.api.files.find((file) => file.id === d.id)?.name);
     h += `<p class="updated" id="farm-unsaved">${t('Farm tests use the saved file. Your block replacements are only in this preview.')}</p>
       <div class="btn-row" style="flex-wrap:wrap">
-        ${save ? `<button type="button" class="btn sm" data-swap-save ${S.busy.has('swap-save') ? 'disabled' : ''}>${ICON.download}${t('Save a copy…')}</button>` : ''}
+        ${save ? saveSwapsButton(t('Save a copy…')) : ''}
         <button type="button" class="btn sm" data-swap-reset>${t('Reset replacements')}</button>
       </div>`;
   }
@@ -4841,6 +4849,7 @@ async function farmRun() {
   const q = new URLSearchParams({
     id: d.id,
     modified: S.data.modified,
+    revision: S.data.revision,
     ticks: S.farmTicks,
     dim: S.farmDim,
     biome: S.farmBiome,

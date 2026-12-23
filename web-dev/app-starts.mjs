@@ -3,7 +3,8 @@
 //   ./gradlew assemble && npm ci --prefix web-dev && (cd desktop && npm ci && npm run dist) && node web-dev/app-starts.mjs
 // On headless Linux, prefix the last command with xvfb-run -a -s "-screen 0 1280x1024x24" for the desktop layout.
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { hash } from 'node:crypto';
+import { copyFileSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
@@ -150,6 +151,25 @@ try {
     button.click();
   });
   assert.deepEqual(await farm.evaluate(() => window.runs), []);
+  // Both save buttons can still be on screen while a reload prepares a different palette.
+  const saves = await farm.evaluate(() => {
+    const request = window.fetch;
+    const attempts = [];
+    window.fetch = (url, options) => {
+      if (!String(url).startsWith('api/file/save')) return request(url, options);
+      attempts.push(url);
+      return Promise.resolve(Response.json({}));
+    };
+    document.querySelector('#act-refresh').click();
+    for (const button of document.querySelectorAll('[data-swap-save]')) {
+      button.disabled = false;
+      button.click();
+    }
+    window.fetch = request;
+    return attempts;
+  });
+  assert.deepEqual(saves, []);
+  await farm.locator('#overlay').waitFor({ state: 'hidden' });
   await farm.locator('#farm [data-swap-reset]').click();
   await farm.locator('#farm-run:enabled').waitFor();
   await replaceLevers();
@@ -168,6 +188,7 @@ try {
   const copy = state.files.find((file) => file.name === 'edited');
   assert.equal(query.get('id'), copy.id);
   assert.equal(query.get('modified'), String(copy.modified));
+  assert.equal(query.get('revision'), hash('sha256', readFileSync(join(home, 'edited.litematic'))));
   assert.equal(existsSync(join(home, 'server')), false);
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);

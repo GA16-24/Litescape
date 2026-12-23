@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -33,6 +34,7 @@ async function fixture(context) {
   fs.mkdirSync(dir);
   const source = path.join(dir, 'original.litematic');
   fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
   const dest = path.join(dir, 'copy.litematic');
   let handle;
   session.fromPartition = () => ({
@@ -48,7 +50,7 @@ async function fixture(context) {
   const { files } = await (await api('state')).json();
   const [{ id, modified }] = files;
   const oak = readSchematic(source).palette.findIndex((block) => stateKey(block) === 'minecraft:oak_planks');
-  const body = JSON.stringify({ states: [[oak, 'minecraft:spruce_planks', '']] });
+  const body = JSON.stringify({ states: [[oak, 'minecraft:spruce_planks', '']], revision: hash('sha256', cottage) });
   const save = async (...choices) => {
     const prompts = [];
     dialog.showSaveDialog = async (_window, options) => {
@@ -66,12 +68,28 @@ async function fixture(context) {
 
 test('Farm Test checks the displayed version against disk even while the file list is cached', async (context) => {
   const { source, api, id, modified } = await fixture(context);
-  const run = () => api(`farm?id=${id}&modified=${modified}&ticks=12000`, { method: 'POST' });
+  const run = () =>
+    api(`farm?id=${id}&modified=${modified}&revision=${hash('sha256', cottage)}&ticks=12000`, { method: 'POST' });
   assert.deepEqual(await (await run()).json(), { error: 'Agree to the Minecraft EULA first' });
-  fs.utimesSync(source, 1, 1);
+  fs.utimesSync(source, 2, 2);
   const stale = await run();
   assert.equal(stale.status, 409);
   assert.deepEqual(await stale.json(), { error: 'This file changed since you opened it' });
+});
+
+test('Farm Test refuses a different schematic even when its timestamp is preserved', async (context) => {
+  const { source, dest, api, id, save } = await fixture(context);
+  const view = await (await api(`view?id=${id}`)).json();
+  assert.equal(view.revision, hash('sha256', cottage));
+  assert.equal((await api(view.sections.slice(4))).status, 200);
+  assert.equal((await save(dest)).status, 200);
+  fs.copyFileSync(dest, source);
+  fs.utimesSync(source, 1, 1);
+  const run = await api(`farm?id=${id}&modified=${view.modified}&revision=${view.revision}&ticks=12000`, {
+    method: 'POST',
+  });
+  assert.equal(run.status, 409);
+  assert.deepEqual(await run.json(), { error: 'This file changed since you opened it' });
 });
 
 test('Save as refuses the original and its other names', async (context) => {
