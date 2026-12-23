@@ -329,7 +329,7 @@ function curseforge(root) {
 const MODRINTH = 'Modrinth App';
 const customLibraries = new Map();
 
-function modrinthIndex(root) {
+function modrinthIndex(root, protection) {
   let base = root;
   const profiles = new Map();
   const file = path.join(root, 'app.db');
@@ -352,24 +352,30 @@ function modrinthIndex(root) {
         : 'SELECT path, name, game_version, mod_loader FROM profiles';
       for (const row of db.prepare(sql).all()) profiles.set(row.path, row);
     } catch (e) {
+      if (protection) protection.incomplete = true;
       // SQLITE_BUSY or SQLITE_LOCKED on refocus must not switch a custom library back to the default.
       if (e.errcode === 5 || e.errcode === 6) base = customLibraries.get(root) ?? root;
     } finally {
       db?.close();
     }
-  } else customLibraries.delete(root);
+  } else {
+    if (protection && fs.existsSync(root)) protection.incomplete = true;
+    customLibraries.delete(root);
+  }
   return { base, profiles };
 }
 
-function modrinth(root, recovered) {
-  const { base, profiles } = modrinthIndex(root);
+function modrinth(root, recovered, protection) {
+  const { base, profiles } = modrinthIndex(root, protection);
   // Only real children of the active library can become install targets, never paths supplied by the database.
   const out = [];
   for (const dir of subdirs(path.join(base, 'profiles'))) {
     const leaf = path.basename(dir);
     const row = profiles.get(leaf);
+    const modsDir = path.join(dir, 'mods');
+    protection?.destinations.add(physicalPath(modsDir));
     try {
-      const mods = fs.lstatSync(path.join(dir, 'mods'), { throwIfNoEntry: false });
+      const mods = fs.lstatSync(modsDir, { throwIfNoEntry: false });
       if (mods && !mods.isDirectory()) continue;
       if (!row && !mods) continue;
     } catch {
@@ -436,13 +442,13 @@ export function defaultRoots(home = os.homedir(), platform = process.platform, e
 }
 
 /** Every instance found, each with what blocks the install (if anything) and the mod version it has. */
-export function scan(roots, folders, mods) {
+export function scan(roots, folders, mods, protection) {
   const libraries = new Set();
   const recovered = new Map();
   const readers = {
     vanilla,
     prism: (root) => prism(root, libraries),
-    modrinth: (root) => modrinth(root, recovered),
+    modrinth: (root) => modrinth(root, recovered, protection),
     curseforge,
   };
   const bases = mcBases(mods);
@@ -509,12 +515,16 @@ export function scan(roots, folders, mods) {
 }
 
 export function installerInstances(roots, folders, mods) {
-  const instances = scan(roots, folders, mods);
+  // Different launchers can share a mods directory even when the game folders themselves are distinct.
+  const protection = { destinations: new Set(), incomplete: false };
+  const instances = scan(roots, folders, mods, protection);
   for (const i of instances) {
     if (i.blocker || !i.mod || !shouldUpdate(i.installed, i.mod.version)) continue;
-    // When the database is locked, a custom Modrinth library may only be reachable through a saved folder.
-    if (i.launcher === MODRINTH) continue;
-    if (i.fabric === null && path.basename(path.dirname(physicalPath(i.dir))) === 'profiles') continue;
+    const target = physicalPath(path.join(i.dir, 'mods'));
+    if (i.launcher === MODRINTH || protection.destinations.has(target)) continue;
+    // With no readable index another launcher may still point into a custom profiles/<pack>/mods.
+    const library = path.resolve(target, '../..');
+    if (protection.incomplete && path.basename(library).toLowerCase() === 'profiles') continue;
     try {
       install(i.dir, i.mod);
       i.installed = i.mod.version;
