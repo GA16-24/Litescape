@@ -692,6 +692,28 @@ export class Iris {
     const sf = (n) => FORMAT(gl, this.formats[`shadowcolor${n}`] || 'RGBA8');
     this.shadowColor0 = this.texture2D(S, S, sf(0), 0, 0);
     this.shadowColor1 = this.texture2D(S, S, sf(1), 0, 0);
+    // A screenshot gets one frame. Even a buffer only sampled by the final pass needs its first clear.
+    const geometry = [this.terrain, this.skyProg, this.groups[1]?.count && this.water];
+    const passes = [
+      ...geometry,
+      ...this.begin,
+      ...this.prepare,
+      ...this.deferred,
+      ...this.composite,
+      this.final,
+      this.shadowProg,
+    ];
+    for (const p of passes) {
+      if (!p) continue;
+      if (p !== this.final && p !== this.shadowProg)
+        p.drawBuffers.forEach((n, i) => {
+          if (p.outputs.has(i)) this.target(n);
+        });
+      for (const s of p.samplers) {
+        const m = /^colortex(\d+)$/.exec(ALIAS[s.name] || s.name);
+        if (s.type === gl.SAMPLER_2D && m && +m[1] < 16) this.target(+m[1]);
+      }
+    }
   }
 
   /** colortexN, created on first use with the pack's format and size. */
