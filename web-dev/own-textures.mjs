@@ -376,7 +376,11 @@ async function check(name, browserType, executablePath) {
     await p.selectOption('#shot-size', '2560');
     expect((await p.textContent('#shot-pixels')) === '2560 × 1440', '2K does not show QHD dimensions');
     await p.keyboard.press('Escape');
-    await p.locator('#shot-dialog').waitFor({ state: 'hidden' });
+    // WebKit can hide the dialog before its select releases keyboard focus.
+    await p.waitForFunction(() => {
+      const dialog = document.getElementById('shot-dialog');
+      return !dialog.open && !dialog.contains(document.activeElement);
+    });
     expect((await viewport()) === original, 'cancel changed the viewport');
     await p.keyboard.press('s');
     await p.selectOption('#shot-ratio', 'tall');
