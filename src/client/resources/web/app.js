@@ -5268,10 +5268,13 @@ function restoreView(view, shared = false) {
     return;
   }
   const { layerMode, layerY, step, filter, ghosts, terrain, spawn, iso } = view;
+  // Older All and Order views stored the box top even when the layer slider was untouched.
+  const layerChosen =
+    view.layerChosen ?? (layerMode === 'single' || layerMode === 'below' || layerY !== S.data.size[1] - 1);
   S.pendingFit = S.jump = S.data.walkStage = false;
   S.focus = S.walk = null;
   syncWalkBox();
-  Object.assign(S, { layerMode, layerY, layerChosen: true, step, filter, ghosts, terrain, spawn, iso });
+  Object.assign(S, { layerMode, layerY, layerChosen, step, filter, ghosts, terrain, spawn, iso });
   camera = restoreCamera(view, controls, persp, ortho);
   orthoH = view.halfHeight;
   resize();
@@ -8282,6 +8285,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!S.data) return;
+  if ((k === 'PageUp' || k === 'PageDown') && (S.layerMode === 'all' || S.layerMode === 'order')) return;
   const top = S.data.size[1] - 1;
   const act = {
     f: fit,
