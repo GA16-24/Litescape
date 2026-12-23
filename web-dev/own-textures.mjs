@@ -337,8 +337,29 @@ async function check(name, browserType, executablePath) {
     await other.close();
     rmSync(file);
     if (await p.isVisible('#export-save')) await p.keyboard.press('Escape');
-    const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#act-shot')]);
-    await shot.cancel();
+    const viewport = () => p.locator('#gl').evaluate((c) => [c.width, c.height].join('x'));
+    const original = await viewport();
+    await p.click('#act-shot');
+    await p.selectOption('#shot-size', '2560');
+    expect((await p.textContent('#shot-pixels')) === '2560 × 1440', '2K does not show QHD dimensions');
+    await p.keyboard.press('Escape');
+    expect((await viewport()) === original, 'cancel changed the viewport');
+    await p.keyboard.press('s');
+    await p.selectOption('#shot-ratio', 'tall');
+    const [shot] = await Promise.all([p.waitForEvent('download'), p.click('#shot-save')]);
+    const image = readFileSync(await shot.path());
+    expect(image.readUInt32BE(16) === 1440 && image.readUInt32BE(20) === 2560, 'wrong portrait PNG dimensions');
+    expect((await viewport()) === original, 'save changed the viewport');
+    await p.click('#act-shot');
+    await p.locator('#gl').evaluate((c) => {
+      c.toBlob = (done) => {
+        delete c.toBlob;
+        done(null);
+      };
+    });
+    await p.click('#shot-save');
+    await p.getByText("Couldn't save screenshot").waitFor();
+    expect((await viewport()) === original, 'failed encoding changed the viewport');
 
     const unkept = await p.evaluate(() => !localStorage.getItem('litweb.textures'));
     await p.reload();

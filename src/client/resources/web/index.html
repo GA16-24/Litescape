@@ -333,6 +333,34 @@
   </dialog>
   <input type="file" id="look-file" accept=".jar,.zip" hidden>
 
+  <dialog class="confirm" id="shot-dialog" aria-labelledby="shot-title">
+    <form method="dialog">
+      <h2 id="shot-title">Save screenshot</h2>
+      <label class="set-row">
+        <span class="set-text">Resolution</span>
+        <select class="opt-select" id="shot-size">
+          <option value="1920">1080p</option>
+          <option value="2560">2K QHD</option>
+          <option value="3840">4K UHD</option>
+        </select>
+      </label>
+      <label class="set-row">
+        <span class="set-text">Aspect ratio</span>
+        <select class="opt-select" id="shot-ratio">
+          <option value="current">Current view</option>
+          <option value="wide" selected>16:9</option>
+          <option value="tall">9:16</option>
+          <option value="square">1:1</option>
+        </select>
+      </label>
+      <div class="btn-row">
+        <output id="shot-pixels" for="shot-size shot-ratio"></output>
+        <button type="submit" class="btn" value="cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="shot-save" value="save">Save PNG</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="confirm export" id="export-dialog" aria-labelledby="export-title">
     <form method="dialog">
       <h2 id="export-title">Export as web page</h2>

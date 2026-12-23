@@ -410,6 +410,7 @@ function resize() {
   if (renderSize.x !== r.width || renderSize.y !== r.height || renderer.getPixelRatio() !== ratio)
     renderer.setDrawingBufferSize(r.width, r.height, ratio);
   frameCamera(r.width, r.height, inset);
+  if ($('shot-dialog').open) showShotSize();
   pickQueued = true;
   needsRender = true;
   lodSoon(); // a block's pixels change with the canvas
@@ -6012,33 +6013,69 @@ function copyMaterials() {
   );
 }
 
-// Renders one frame and reads it back as a PNG. The canvas is copied before resize() redraws it.
-function shotBlob() {
-  const shaded = shaderOn();
-  if (shaded) renderIris(performance.now());
-  else {
-    frameCamera(canvas.clientWidth, canvas.clientHeight, 0); // the saved image is centred on the whole canvas
-    renderer.render(scene, camera);
-  }
-  const blob = new Promise((ok, fail) =>
-    (shaded ? $('gl-iris') : canvas).toBlob((b) => (b ? ok(b) : fail(new Error('empty canvas')))),
-  );
-  resize();
-  return blob;
+function shotAspect() {
+  return (canvas.clientWidth - inset) / canvas.clientHeight;
+}
+
+function shotSize() {
+  const edge = Number($('shot-size').value);
+  const aspect = { wide: 16 / 9, tall: 9 / 16, square: 1, current: shotAspect() }[$('shot-ratio').value];
+  return aspect >= 1 ? [edge, Math.round(edge / aspect)] : [Math.round(edge * aspect), edge];
+}
+
+function showShotSize() {
+  $('shot-pixels').value = shotSize().join(' × ');
 }
 
 function screenshot() {
   if (!S.data) return;
-  shotBlob().then((blob) => {
+  showShotSize();
+  $('shot-dialog').showModal();
+}
+
+$('shot-dialog').addEventListener('change', showShotSize);
+
+// toBlob snapshots synchronously, so the live view can be restored before encoding finishes.
+async function shotBlob(size) {
+  const shaded = shaderOn();
+  const output = shaded ? $('gl-iris') : canvas;
+  const zoom = camera.zoom;
+  try {
+    if (size) {
+      const [w, h] = size;
+      // Keep the same span on the shorter axis, as in frameBlocks, even when switching to portrait.
+      camera.zoom *= Math.min(1, w / h) / Math.min(1, shotAspect());
+      frameCamera(w, h, 0);
+      if (!shaded) renderer.setDrawingBufferSize(w, h, 1);
+    } else if (!shaded) frameCamera(canvas.clientWidth, canvas.clientHeight, 0);
+    if (shaded) renderIris(performance.now(), size);
+    else renderer.render(scene, camera);
+    const gl = shaded ? iris.gl : renderer.getContext();
+    if (size && (gl.drawingBufferWidth !== size[0] || gl.drawingBufferHeight !== size[1] || gl.getError()))
+      throw new Error('Screenshot render failed');
+    return new Promise((ok, fail) => output.toBlob((b) => (b ? ok(b) : fail(new Error('empty canvas')))));
+  } finally {
+    camera.zoom = zoom;
+    resize();
+    if (shaded && size) renderIris(performance.now());
+  }
+}
+
+$('shot-dialog').addEventListener('submit', async (event) => {
+  if (event.submitter !== $('shot-save') || !S.data) return;
+  const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
+  try {
+    const blob = await shotBlob(shotSize());
     const a = document.createElement('a');
-    const file = fileName(S.data.name || findShared(S.desc.id)?.name, '.png');
     a.href = URL.createObjectURL(blob);
     a.download = file;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast(t('Screenshot saved'), file);
-  });
-}
+  } catch {
+    toast(t("Couldn't save screenshot"), t('Try a lower resolution.'), { error: true });
+  }
+});
 
 // Browsers without an image clipboard don't offer the copy, and Shift+S says why.
 const canCopyImage =
@@ -6902,7 +6939,7 @@ function shaderOn() {
 }
 const packName = (id) => SH.list?.packs.find((p) => p.id === id)?.name || String(id || '').replace(/\.zip$/i, '');
 
-/** Draws the shader view at the stage's size, or at `size` ([w, h]) for a video. */
+/** Draws the shader view at the stage's size, or at `size` ([w, h]) for a video or screenshot. */
 function renderIris(now, size) {
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
@@ -6922,7 +6959,7 @@ function renderIris(now, size) {
   const [sx, sy, sz] = S.data.size;
   iris.render({
     view: camera.matrixWorldInverse.elements,
-    fov: THREE.MathUtils.degToRad(camera.fov),
+    fov: THREE.MathUtils.degToRad(camera.getEffectiveFOV()),
     aspect: W / H,
     cam: camera.position.toArray(),
     target: controls.target.toArray(),

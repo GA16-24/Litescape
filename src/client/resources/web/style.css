@@ -1797,6 +1797,30 @@ a.ready.portal:focus-visible {
   border-radius: 8px;
   font-size: 13px;
 }
+#shot-dialog .set-row {
+  padding-inline: 0;
+}
+#shot-dialog .btn-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+#shot-pixels {
+  margin-right: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 440px) {
+  #shot-pixels {
+    flex-basis: 100%;
+  }
+  #shot-dialog .set-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #shot-dialog .set-text {
+    min-width: min-content;
+  }
+}
 .set-keys {
   display: flex;
   gap: 4px;
