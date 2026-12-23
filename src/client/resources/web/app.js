@@ -909,7 +909,7 @@ const loadNames = () => {
 };
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
-async function open(desc, { force = false, replace = false, radius = 0 } = {}) {
+async function open(desc, { force = false, replace = false, radius = null } = {}) {
   if (!desc) return;
   if (!force) FILES?.cancelAutoOpen();
   const { at, viewpoint, ...view } = desc;
@@ -956,17 +956,21 @@ async function open(desc, { force = false, replace = false, radius = 0 } = {}) {
   }
   showOverlay(loadingHtml(desc), big);
   try {
-    const url = viewUrl(desc) + (radius ? `&margin=${radius}` : '');
+    const local = radius !== null;
+    const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
     const [data] = await Promise.all([api(url), loadNames()]);
     if (S.loadingKey !== token) return;
-    if (radius && !data.previewRadius) data.previewUnavailable = true;
+    if (local) {
+      if (radius && !data.previewRadius) data.previewUnavailable = true;
+      data.recipes = S.raw.data.recipes;
+    }
     data.sec = await sectionsOf(data);
     if (S.loadingKey !== token) return;
     delete data.blocks; // the sections hold them; a box of air would cost as much as its blocks
     delete data.sections;
     data.scope = scope;
     S.raw = { key, data: { ...data } }; // as downloaded, for swaps to start from again
-    await show(desc, data, token, changedView);
+    await show(desc, data, token, changedView, local);
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
@@ -991,7 +995,7 @@ async function withSwaps(data, swaps) {
 }
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
-async function show(desc, data, token, changedView) {
+async function show(desc, data, token, changedView, local = false) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {
@@ -1025,11 +1029,23 @@ async function show(desc, data, token, changedView) {
   if (S.loadingKey !== token) return;
   setLoadingText(t('Building mesh…'));
   data.loadToken = token;
-  prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size));
-  if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
+  if (local) {
+    // A slice through the expanded sky, a progress filter or an isolated material can hide all the terrain.
+    S.layerMode = S.filter = 'all';
+    S.iso = -1;
+    S.jump = false;
+    S.walk = null;
+    syncWalkBox();
+  }
+  prepare(data, atlas, changedView || !S.data || String(S.data.size) !== String(data.size), local);
+  if (local) {
+    // A poll still in flight for the previous volume will discard its reply.
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(pollStatus, 2000);
+  } else if (desc.type !== 'selection' && desc.type !== 'file') pollStatus(true);
 }
 
-function prepare(data, atlas, refit) {
+function prepare(data, atlas, refit, local) {
   views.close();
   const mids = new Map(),
     tmids = new Map();
@@ -1072,9 +1088,13 @@ function prepare(data, atlas, refit) {
   // A rate-limited poll can leave progress for the other palette on screen after preview or Cancel.
   if (S.data?.swapList !== data.swapList) clearProgress(S);
   S.data = data;
-  // Status is laid out per view; after a reload with other surroundings, the next poll must lay it out again.
-  S.statusSig = '';
-  if (S.status && S.status.length !== cells(data)) S.status = null;
+  if (local && S.statusSig) {
+    S.status = withSurroundings(b64(S.statusSig));
+    S.statusVer = (S.statusVer || 0) + 1;
+  } else {
+    S.statusSig = '';
+    if (S.status && S.status.length !== cells(data)) S.status = null;
+  }
   if (S.layerY > data.size[1] - 1 || refit) S.layerY = data.size[1] - 1;
 
   // Recorded entity looks draw from the atlas, so they go with it until remesh() places them again.

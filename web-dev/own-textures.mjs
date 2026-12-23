@@ -115,6 +115,53 @@ async function checkHeldDraft(browser, expect) {
   await ctx.close();
 }
 
+async function checkSurroundings(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
+  const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
+  const state = fixture('state');
+  const [placement] = state.placements;
+  delete placement.sharedId;
+  state.shared = [];
+  const bare = fixture('view-placement');
+  const preview = {
+    ...fixture('view-shared'),
+    type: 'placement',
+    id: placement.id,
+    previewRadius: 8,
+    loaded: 8,
+    chunks: 9,
+  };
+  const status = fixture('status-placement');
+  const writes = [];
+  p.on('request', (r) => {
+    if (r.method() !== 'GET') writes.push(r.url());
+  });
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  await p.route('**/api/status?*', (r) => r.fulfill({ json: status }));
+  await p.route('**/api/view?*', (r) =>
+    r.fulfill({ json: new URL(r.request().url()).searchParams.get('margin') === '8' ? preview : bare }),
+  );
+  await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
+  await p.click('[data-mode=single]');
+  await p.click('[data-filter=problems]');
+  await p.locator('[data-mat]').first().click();
+  await p.click('[data-radius="8"]');
+  await p.waitForSelector('[data-radius="8"][aria-checked=true]');
+  await p.waitForFunction(() => document.getElementById('overlay').hidden);
+  expect(await p.isVisible('[data-mode=all][aria-checked=true]'), 'preview showed a slice of empty sky');
+  expect(await p.isVisible('[data-filter=all][aria-checked=true]'), 'progress filter hid the preview');
+  expect(!(await p.isVisible('[data-mat][aria-pressed=true]')), 'isolated material hid the preview');
+  expect(await p.isVisible('[data-margin="16"][aria-checked=true]'), 'preview changed the share radius');
+  expect(await p.getByText('Loaded chunks · 8/9').isVisible(), 'missing preview coverage');
+  await p.click('[data-margin="32"]');
+  expect(await p.isVisible('[data-radius="8"][aria-checked=true]'), 'share radius changed the preview');
+  await p.click('[data-radius="0"]');
+  await p.waitForSelector('[data-radius="0"][aria-checked=true]');
+  expect(await p.isVisible('[data-margin="32"][aria-checked=true]'), 'clearing preview changed the share radius');
+  expect(!writes.length, `preview wrote to the game: ${writes}`);
+  await p.close();
+}
+
 async function check(name, browserType, executablePath) {
   const browser = await browserType.launch({
     executablePath,
@@ -124,6 +171,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
+    await checkSurroundings(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();

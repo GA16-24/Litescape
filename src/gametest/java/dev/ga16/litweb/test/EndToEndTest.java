@@ -340,7 +340,9 @@ public class EndToEndTest implements FabricClientGameTest {
 				check(preview.get("loaded").getAsInt() > 0 && preview.get("loaded").getAsInt() <= preview.get("chunks").getAsInt(),
 					"preview reports client chunk coverage");
 				check(preview.get("terrainFrom").getAsInt() == vp.getAsJsonArray("palette").size(), "preview keeps the placement palette first");
-				check(!json(call(ctx, "GET", localView)).has("inner"), "clearing the preview restores the bare placement");
+				JsonObject cleared = json(call(ctx, "GET", localView + "&margin=0"));
+				check(!cleared.has("inner") && cleared.get("blocks").equals(vp.get("blocks")), "clearing the preview restores the bare placement");
+				check(!preview.has("recipes") && !cleared.has("recipes"), "local radius changes leave recipe lookup to the original view");
 				check(!call(ctx, "GET", "/api/state").contains("\"sharedId\""), "preview did not share the placement");
 				checkGround(preview);
 				collectTextures(preview);

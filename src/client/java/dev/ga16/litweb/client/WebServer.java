@@ -163,7 +163,7 @@ final class WebServer {
 						}
 						json(ex, 200, Phone.json());
 					}
-					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", ""), phone ? 0 : margin(q)));
+					case "/api/view" -> json(ex, 200, view(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.getOrDefault("server", ""), phone || !q.containsKey("margin") ? null : margin(q)));
 					case "/api/changes" -> json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", "")));
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
@@ -480,7 +480,7 @@ final class WebServer {
 		return UUID.nameUUIDFromBytes((owner + ":" + key).getBytes(StandardCharsets.UTF_8)).toString();
 	}
 
-	private static JsonObject view(String type, String id, String serverKey, int margin) throws Exception {
+	private static JsonObject view(String type, String id, String serverKey, @Nullable Integer margin) throws Exception {
 		JsonObject out = new JsonObject();
 		Volume v;
 		Cached withTerrain = null;
@@ -518,7 +518,7 @@ final class WebServer {
 					Schematics.Placement p = Schematics.placement(id);
 					if (p == null) return null;
 					Volume build = placementVolume(p);
-					return new Object[] {p.name(), margin == 0 ? new Cached("", build) : preview(build, margin, out), Schematics.LITEMATICA ? Lit.extras(id, mc.level.registryAccess()) : null};
+					return new Object[] {p.name(), margin == null || margin == 0 ? new Cached("", build) : preview(build, margin, out), Schematics.LITEMATICA ? Lit.extras(id, mc.level.registryAccess()) : null};
 				});
 				if (r == null) throw new HttpError(404, "That placement no longer exists");
 				name = (String) r[0];
@@ -573,7 +573,7 @@ final class WebServer {
 		for (var s : v.palette.subList(0, out.has("terrainFrom") ? out.get("terrainFrom").getAsInt() : v.palette.size()))
 			if (s != null) items.add(BuiltInRegistries.ITEM.getKey(s.getBlock().asItem()).toString());
 		if (out.has("icons")) items.addAll(out.getAsJsonObject("icons").keySet()); // the item ids its entities name
-		var recipes = askRecipes(items);
+		var recipes = type.equals("placement") && margin != null ? null : askRecipes(items);
 		onClient(() -> {
 			BlockPos center = new BlockPos(fv.x0 + fv.sx / 2, fv.y0 + fv.sy / 2, fv.z0 + fv.sz / 2);
 			String sd = fspawnDim != null || mc.level == null ? fspawnDim : mc.level.dimension().identifier().toString();
@@ -585,8 +585,10 @@ final class WebServer {
 				out.add("biomes", biomes(mc.level, fv.x0 + in[0], fv.y0 + in[1], fv.z0 + in[2], in[3], in[4], in[5]));
 			return null;
 		});
-		JsonObject r = readRecipes(recipes);
-		if (r != null) out.add("recipes", r);
+		if (recipes != null) {
+			JsonObject r = readRecipes(recipes);
+			if (r != null) out.add("recipes", r);
+		}
 		return out;
 	}
 
