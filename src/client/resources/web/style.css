@@ -172,7 +172,7 @@ button {
 }
 
 .app {
-  --sidebar-width: 264px;
+  --sidebar-width: calc(180px + var(--mac-inset, 84px));
   --slide: 0.18s ease;
   position: relative;
   display: grid;
