@@ -195,3 +195,48 @@ test('legacy HMCL configurations and patched manifests keep only discovery field
   write(dir, 'Build.json', { ...data, inheritsFrom: '26.3' });
   assert.equal(search(root)[0].mc, null);
 });
+
+test('profile keys keep versions separate but collapse real aliases, running and saved folders', async (ctx) => {
+  const { distinctProfiles } = await import('./discovery.js');
+  const root = fixture(ctx);
+  const dir = path.join(root, 'Pack');
+  const alias = path.join(root, 'Alias');
+  game(dir);
+  fs.symlinkSync(dir, alias, 'junction');
+  const first = { dir, name: 'Shared', mc: '26.3', fabric: true };
+  const second = { ...first, mc: '1.21.11' };
+  const rows = distinctProfiles(
+    [first, { ...first, dir: alias }, second],
+    [
+      { dir, name: 'Running game' },
+      { dir: alias, name: 'Folder' },
+    ],
+  );
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0].key, rows[1].key);
+  const changed = distinctProfiles([{ ...first, fabric: false }], []);
+  assert.notEqual(rows[0].key, changed[0].key);
+});
+
+test('MultiMC and PolyMC read their own Qt settings, preserve distinct packs and skip repeated libraries', async (ctx) => {
+  const { prism } = await import('./discovery.js');
+  const root = fixture(ctx);
+  const libraries = new Set();
+  for (const launcher of ['MultiMC', 'PolyMC']) {
+    const file = `${launcher.toLowerCase()}.cfg`;
+    const dir = path.join(root, launcher);
+    const library = path.join(root, 'Moved Packs', launcher);
+    write(dir, file, `InstanceDir="${library.replaceAll('\\', '/')}"\n`);
+    const pack = path.join(library, 'Build');
+    write(pack, 'mmc-pack.json', {
+      components: [{ uid: 'net.minecraft', version: '26.3' }, { uid: 'net.fabricmc.fabric-loader' }],
+    });
+    fs.mkdirSync(path.join(pack, '.minecraft'));
+    const [found] = prism(dir, libraries, launcher, file);
+    assert.deepEqual(
+      [found.launcher, found.name, found.mc, found.loader, found.dir],
+      [launcher, 'Build', '26.3', 'Fabric', path.join(pack, '.minecraft')],
+    );
+    assert.deepEqual(prism(dir, libraries, launcher, file), []);
+  }
+});

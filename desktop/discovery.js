@@ -68,6 +68,59 @@ function profile(dir, launcher, name, mc, loader, confirmed = true) {
   };
 }
 
+export function prismInstance(dir, launcher = 'Prism Launcher') {
+  const pack = readJson(path.join(dir, 'mmc-pack.json'));
+  if (!pack || (pack.components != null && !Array.isArray(pack.components))) return null;
+  const component = (uid) => pack.components?.find((entry) => entry?.uid === uid);
+  const name = /^name=(.*)$/m.exec(readText(path.join(dir, 'instance.cfg')) ?? '')?.[1]?.trim() || path.basename(dir);
+  const gameDir = ['minecraft', '.minecraft'].map((n) => path.join(dir, n)).find((d) => fs.existsSync(d));
+  const loader = component('net.neoforged')
+    ? 'NeoForge'
+    : component('net.minecraftforge')
+      ? 'Forge'
+      : component('org.quiltmc.quilt-loader')
+        ? 'Quilt'
+        : component('net.fabricmc.fabric-loader')
+          ? 'Fabric'
+          : null;
+  return profile(gameDir ?? path.join(dir, '.minecraft'), launcher, name, component('net.minecraft')?.version, loader);
+}
+
+function qtString(value) {
+  return value
+    .replace(/^"(.*)"$/, '$1')
+    .replace(/^@@/, '@')
+    .replace(/\\(["\\])/g, '$1');
+}
+
+function additionalPrismDirs(cfg) {
+  const value = /^AdditionalInstanceDirs=(.*)$/m.exec(cfg)?.[1].trim();
+  if (!value) return [];
+  try {
+    const dirs = JSON.parse(/^\[\s*\\"/.test(value) || value.startsWith('"') ? qtString(value) : value);
+    return Array.isArray(dirs) ? dirs.filter((dir) => typeof dir === 'string' && dir.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function prism(root, libraries, launcher = 'Prism Launcher', file = 'prismlauncher.cfg') {
+  const cfg = readText(path.join(root, file)) ?? '';
+  const primary = qtString(/^InstanceDir=(.*)$/m.exec(cfg)?.[1].trim() ?? '') || 'instances';
+  const instances = [];
+  for (const dir of [primary, ...additionalPrismDirs(cfg).slice(0, 64)]) {
+    const library = path.resolve(root, dir);
+    const key = physicalPath(library);
+    if (libraries.has(key)) continue;
+    libraries.add(key);
+    for (const folder of subdirs(library)) {
+      const instance = prismInstance(folder, launcher);
+      if (instance) instances.push(instance);
+    }
+  }
+  return instances;
+}
+
 export function launcherInstance(dir) {
   const info = readJson(path.join(dir, 'instance.json'));
   if (typeof info?.launcher?.name === 'string' && typeof info.id === 'string') {
@@ -268,4 +321,26 @@ export function extraProfiles(roots, readPack, source, running) {
   for (const root of roots.portable ?? []) add(root, source);
   for (const root of roots.running ?? []) add(root, running, 1);
   return results;
+}
+
+// Profile identity is separate from the game directory. Two profiles can share one mods folder.
+export function distinctProfiles(profiles, fallback) {
+  const seen = new Set();
+  const games = new Set();
+  const rows = [];
+  function add(i, weak) {
+    if (typeof i.dir !== 'string' || !path.isAbsolute(i.dir) || typeof i.name !== 'string') return;
+    const game = physicalPath(i.dir);
+    if (weak && games.has(game)) return;
+    const leaf = path.basename(i.dir);
+    const profile = /^\.?minecraft$/.test(leaf) ? path.join(physicalPath(path.dirname(i.dir)), leaf) : game;
+    const key = JSON.stringify([profile, game, i.name, i.mc, i.fabric]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    games.add(game);
+    rows.push({ ...i, key });
+  }
+  for (const i of profiles) add(i, false);
+  for (const i of fallback) add(i, true);
+  return rows;
 }
