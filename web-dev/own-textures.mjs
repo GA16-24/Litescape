@@ -278,6 +278,12 @@ async function checkShaderPacks(browser, expect) {
   await retry.click();
   await p.waitForSelector('[data-pack="second.zip"]');
   expect(requests === before + 2, 'expected one scan on focus and one on Retry');
+  await p.click('#toggle-inspector');
+  packs.push({ id: 'third.zip', name: 'Third' });
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.click('#toggle-inspector');
+  await p.waitForSelector('[data-pack="third.zip"]');
+  expect(requests === before + 3, 'expected one scan when reopening the inspector');
   expect(await selected.isVisible(), 'refresh lost the selected pack');
   expect(await p.isVisible('[data-rain="1"][aria-checked=true]'), 'refresh restored saved weather');
   expect(await p.isVisible('#gl-iris'), 'refresh disabled the active shader');

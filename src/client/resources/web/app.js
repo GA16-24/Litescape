@@ -6687,6 +6687,7 @@ function toggle(which, force) {
   if (show && narrow.matches) toggle(which === 'sidebar' ? 'inspector' : 'sidebar', false); // they'd cover each other
   app.classList.toggle(`no-${which}`, !show);
   if (which === 'sidebar') $('sidebar').inert = !show; // still visible while sliding out
+  if (which === 'inspector' && show && S.data && SH.tab === 'shaders') refreshShaderPacks();
   btn.setAttribute('aria-pressed', String(show));
   if (!narrow.matches) keepLayout(`litweb.${which}`, show ? '1' : '0');
   else {
