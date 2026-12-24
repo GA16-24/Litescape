@@ -6,7 +6,7 @@ import { fixture } from './fixtures.mjs';
 import { measure, report, schedule } from './report.mjs';
 
 const mode = process.argv[2] ?? 'smoke';
-assert(['full', 'smoke', 'cap'].includes(mode), 'Use smoke or full');
+assert(['full', 'smoke', 'hostile'].includes(mode), 'Use smoke or full');
 const output = 'build/farm-results';
 mkdirSync(output, { recursive: true });
 rmSync(join(output, 'summary.md'), { force: true });
@@ -66,7 +66,7 @@ const environment = {
 };
 const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify({ environment, results }, null, 2));
 save();
-for (const [scenario, seed] of mode === 'cap' ? [['cap', 665]] : schedule(full)) {
+for (const [scenario, seed] of mode === 'hostile' ? [['hostile', Number(process.argv[3])]] : schedule(full)) {
   const input = fixture(scenario, seed);
   const result = { scenario, seed, farm: run(input, true) };
   results.push(result);
@@ -74,8 +74,8 @@ for (const [scenario, seed] of mode === 'cap' ? [['cap', 665]] : schedule(full))
   result.normal = run(input, false);
   save();
 }
-if (mode === 'cap') {
-  assert.equal(measure(results[0]).status, 'Global cap reached');
+if (mode === 'hostile') {
+  assert.equal(measure(results[0]).status, 'Spawning observed');
   process.exit(0);
 }
 const { markdown, failed } = report(results, full);
