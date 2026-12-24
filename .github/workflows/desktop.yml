@@ -7,6 +7,7 @@ run-name: ${{ github.event_name == 'pull_request' && format('Desktop PR {0} merg
 # the publish job takes it out of draft once its files are on it, so releases/latest never points at an empty release.
 # PRs that touch the app only run the builds. Keep them out of required checks: the path filter means most PRs never run them.
 on:
+  workflow_dispatch: {} # Rehearse on main without publication.
   push:
     tags: ["desktop-v*"]
   pull_request:
@@ -23,16 +24,20 @@ on:
       - src/gametest/resources/litescape/cottage.litematic
       - .github/workflows/desktop.yml
       - .github/desktop.py
+      - .github/desktop-import/**
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'workflow_dispatch' && 'rehearsal' || 'release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   mod:
     name: Mod jar
+    outputs:
+      artifact: ${{ steps.jars.outputs.artifact-id }}
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -51,7 +56,8 @@ jobs:
           cache-disabled: true
       # One jar per Minecraft release line, collected in build/libs.
       - run: .github/retry-downloads.sh ./gradlew assemble
-      - uses: actions/upload-artifact@v7.0.2
+      - id: jars
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: mod-jar
           path: build/libs/*.jar
@@ -64,8 +70,7 @@ jobs:
     strategy:
       matrix:
         # windows-11-arm builds the arm64 installer natively, so each Windows arch gets its own .exe.
-        # Tags always build all four binaries here. Only PRs route macOS separately.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-2025","windows-11-arm","ubuntu-24.04"]' || '["macos-26","windows-2025","windows-11-arm","ubuntu-24.04"]') }}
+        os: [windows-2025, windows-11-arm, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -107,7 +112,7 @@ jobs:
             node ../web-dev/app-starts.mjs
           fi
       # Release builds are ~550 MB per run, too much to keep for every PR push.
-      - if: startsWith(github.ref, 'refs/tags/')
+      - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: desktop-${{ matrix.os }}
@@ -153,12 +158,71 @@ jobs:
             echo 'Running hosted macOS packaging.'
           fi
 
-  hosted-mac:
-    name: PR build (macos-26)
-    needs: [mod, desktop-result]
+  mac-import:
+    name: Check for a reviewed release DMG
+    needs: mod
     if: >-
-      !cancelled() && github.event_name == 'pull_request' && needs.mod.result == 'success' &&
-      (github.run_attempt != '1' || needs.desktop-result.result != 'success' || needs.desktop-result.outputs.verified != 'true')
+      github.event_name != 'pull_request' && github.run_attempt == '1' &&
+      github.repository_id == '1470984325' && github.actor_id == '207302983'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      actions: read # re-read this run's mod and staging artifacts
+      contents: read
+      statuses: read # bind the result to the owner and this run
+    outputs:
+      digest: ${{ steps.receive.outputs.digest }}
+      receipt: ${{ steps.receive.outputs.receipt }}
+      uploaded: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/desktop-import/
+            /desktop/package.json
+      - id: reserve
+        uses: actions/github-script@v9.0.0
+        with:
+          script: await exec.exec('python3', ['-I', '.github/desktop-import/release.py'])
+        env:
+          PHASE: prepare
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.reserve.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mac-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          retention-days: 1
+          if-no-files-found: error
+      - id: receive
+        if: steps.reserve.outputs.ready == 'true'
+        uses: actions/github-script@v9.0.0
+        with:
+          script: await exec.exec('python3', ['-I', '.github/desktop-import/release.py'])
+        env:
+          PHASE: receive
+          GH_TOKEN: ${{ github.token }}
+      - id: upload
+        if: steps.receive.outputs.digest != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: reviewed-mac
+          path: ${{ runner.temp }}/*.dmg
+          retention-days: 7
+          if-no-files-found: error
+
+  hosted-mac:
+    name: Hosted macOS
+    needs: [mod, desktop-result, mac-import]
+    if: >-
+      !cancelled() && needs.mod.result == 'success' &&
+      (github.run_attempt != '1' ||
+       (github.event_name == 'pull_request' &&
+        (needs.desktop-result.result != 'success' || needs.desktop-result.outputs.verified != 'true')) ||
+       (github.event_name != 'pull_request' &&
+        (needs.mac-import.result != 'success' || !needs.mac-import.outputs.digest || !needs.mac-import.outputs.receipt || !needs.mac-import.outputs.uploaded)))
     strategy:
       matrix:
         os: [macos-26]
@@ -171,30 +235,106 @@ jobs:
         working-directory: desktop
     steps: *package
 
+  release-check:
+    name: Verify the selected Mac installer
+    needs: [mod, build, mac-import, hosted-mac]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && needs.mod.result == 'success' &&
+      needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # bind the selected installer and mod to immutable artifact IDs
+      statuses: read # reject expired or conflicting owner evidence
+    outputs:
+      name: ${{ steps.select.outputs.name }}
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - id: select
+        env:
+          HOSTED: ${{ needs.hosted-mac.result }}
+          IMPORT: ${{ needs.mac-import.result }}
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+        run: |
+          if [ "$HOSTED" = success ]; then
+            echo "name=desktop-macos-26" >> "$GITHUB_OUTPUT"
+          elif [ "$HOSTED" = skipped ] && [ "$IMPORT" = success ] && [ -n "$REVIEWED_ID" ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "name=reviewed-mac" >> "$GITHUB_OUTPUT"
+          else
+            echo "No current Mac build. Re-run all jobs to build on hosted macOS."
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
+        with: &verifier
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/desktop-import/
+            /desktop/package.json
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ steps.select.outputs.name }}
+          path: mac
+      - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: select
+          SOURCE: ${{ steps.select.outputs.name }}
+          MOD_ID: ${{ needs.mod.outputs.artifact }}
+          EXPECTED: ${{ needs.mac-import.outputs.digest }}
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+          RECEIPT: ${{ needs.mac-import.outputs.receipt }}
+        run: python3 -I .github/desktop-import/release.py
+
   publish:
     name: Publish release and cask
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [mod, mac-import, release-check]
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v') &&
+      needs.release-check.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: homebrew-tap
     permissions:
       contents: write # upload the apps and mod jar to this repo's release
+      actions: read # bind the selected installer and mod to immutable artifact IDs
+      statuses: read # reject expired or conflicting owner evidence
     steps:
+      - uses: actions/checkout@v7.0.1
+        with: *verifier
       - uses: actions/download-artifact@v8.0.2
         with:
+          name: desktop-windows-2025
           path: dist
-          pattern: desktop-*
-          merge-multiple: true
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: mod-jar
+          name: desktop-windows-11-arm
+          path: dist
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: desktop-ubuntu-24.04
+          path: dist
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.release-check.outputs.name }}
+          path: dist
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ needs.mod.outputs.artifact }}
+          merge-multiple: true
           path: mod
-      - name: Attach the apps and mod jar to the Litescape release
+      - name: Check live provenance and attach the apps and mod jar
         env:
           GH_TOKEN: ${{ github.token }}
+          PHASE: publish
+          SOURCE: ${{ needs.release-check.outputs.name }}
+          MOD_ID: ${{ needs.mod.outputs.artifact }}
+          EXPECTED: ${{ needs.release-check.outputs.digest }}
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+          RECEIPT: ${{ needs.mac-import.outputs.receipt }}
         run: |
           set -euo pipefail
+          python3 -I .github/desktop-import/release.py
           version="${GITHUB_REF_NAME#desktop-v}"
           gh release upload "v$version" dist/* "mod/litescape-$version+"*.jar --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "v$version" --draft=false --repo "$GITHUB_REPOSITORY"

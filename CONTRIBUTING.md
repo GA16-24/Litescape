@@ -137,7 +137,7 @@ The rerun verifies the owner, active request and result before reporting the fou
 A push or reopen requires a new local request. To withdraw one, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
 Revocation keeps the author label. Reapplying a label cannot restore an old result.
 
-The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging keep their platform builds. For macOS only, the owner can [request an isolated check of a reviewed merge](.github/desktop.md) during the first mod build. Missing or uncertain results run hosted. Desktop tags always build on GitHub. Main and merge queues always run hosted CI.
+The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging keep their platform builds. For macOS only, the owner can [request an isolated check of a reviewed merge](.github/desktop.md) during the first mod build. Missing or uncertain results run hosted. Reviewed desktop tags can use a separate [same-run DMG import](.github/desktop.md#reviewed-tags) after a nonpublishing rehearsal. All other builds stay hosted. Main and merge queues always run hosted CI.
 
 ## Project conventions
 
