@@ -2138,7 +2138,7 @@ function claimHtml(board, m) {
   const action =
     collector && !collector.token
       ? ''
-      : `<button type="button" class="link" data-claim="${esc(m.tick)}" data-generation="${esc(board.generation)}" data-expected="${esc(collector?.token ?? '')}" aria-label="${t(collector ? 'Release {material}' : 'Claim {material}', { material: esc(m.name) })}" ${claims.busy() ? 'disabled' : ''}>${t(collector ? 'Release' : 'Claim')}</button>`;
+      : `<button type="button" class="link" id="claim-${esc(m.tick)}" data-claim="${esc(m.tick)}" data-generation="${esc(board.generation)}" data-expected="${esc(collector?.token ?? '')}" aria-label="${t(collector ? 'Release {material}' : 'Claim {material}', { material: esc(m.name) })}" ${claims.busy() ? 'disabled' : ''}>${t(collector ? 'Release' : 'Claim')}</button>`;
   return `<div class="mat-claim"><span>${name}</span>${action}</div>`;
 }
 

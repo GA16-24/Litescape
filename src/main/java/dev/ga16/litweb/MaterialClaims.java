@@ -44,6 +44,13 @@ final class MaterialClaims {
 		//return entry != null && entry.getLevel() >= 2;
 	}
 
+	boolean needsPlacement(JsonObject request) {
+		if (placementRows != null || !request.has("row") || !generation.equals(request.get("generation").getAsString())
+			|| !request.get("expected").getAsString().isEmpty()) return false;
+		String row = request.get("row").getAsString();
+		return row.length() <= 200 && (row.startsWith("container|") || row.startsWith("entity|"));
+	}
+
 	JsonObject request(ServerPlayer player, JsonObject request, Material material) throws IOException {
 		String uuid = player.getStringUUID();
 		boolean conflict = false;

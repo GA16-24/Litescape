@@ -36,11 +36,16 @@ export async function claimDemo(players, id, dir) {
     await stone(left).getByRole('button', { name: 'Release Stone' }).click();
     await stone(right).locator('[data-claim]').waitFor();
     await delay(1200);
-    await stone(right).locator('[data-claim]').click();
+    await stone(right).locator('[data-claim]').press('Space');
     await stone(left).getByText(`${players[1].name} is collecting this`).waitFor();
+    const action = stone(right).locator('[data-claim]');
+    await stone(right).getByRole('button', { name: 'Release Stone' }).waitFor();
+    assert(await action.evaluate((button) => button.matches(':focus')), 'Claim keeps keyboard focus');
     await delay(1800);
-    await stone(right).getByRole('button', { name: 'Release Stone' }).click();
+    await right.keyboard.press('Enter');
     await stone(left).locator('[data-claim]').waitFor();
+    await stone(right).getByRole('button', { name: 'Claim Stone' }).waitFor();
+    assert(await action.evaluate((button) => button.matches(':focus')), 'Release keeps keyboard focus');
     await delay(1000);
     await Promise.all(views.map((page) => page.close()));
     for (const [i, page] of views.entries()) {

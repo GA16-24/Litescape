@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.DeflaterOutputStream;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -144,6 +145,8 @@ public final class LitWeb implements ModInitializer {
 	private final Set<String> creditedDirty = new HashSet<>();
 
 	private final Map<String, Shared> shared = new LinkedHashMap<>();
+	private record ClaimScan(MaterialClaims board, List<Runnable> waiting) {}
+	private @org.jspecify.annotations.Nullable ClaimScan claimScan;
 	private final LivePublisher live = new LivePublisher(shared);
 	/** Decoded shares, least recently used first; cache() keeps them within LOADED_MAX blocks. */
 	private final LinkedHashMap<String, Volume> loaded = new LinkedHashMap<>(16, 0.75f, true);
@@ -208,6 +211,7 @@ public final class LitWeb implements ModInitializer {
 
 	private void load(MinecraftServer server) {
 		this.server = server;
+		claimScan = null;
 		index = null;
 		shared.clear();
 		loaded.clear();
@@ -397,14 +401,20 @@ public final class LitWeb implements ModInitializer {
 			case "claims" -> {
 				if (req.arg().length() > 1024) throw new IOException("Invalid material");
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
-				Shared s = require(player, a.get("id").getAsString());
-				if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+				Shared s = claimShare(player, a);
 				afford(player);
 				spend(player, a.has("row") ? 65536 : 4096);
-				s.claims.reconcile(server, s, false);
-				byte[] out = s.claims.request(player, a, row -> material(s, player, row)).toString().getBytes(StandardCharsets.UTF_8);
-				spend(player, out.length);
-				send(player, req.req(), "", out);
+				if (s.placement && s.claims.needsPlacement(a)) {
+					int id = req.req();
+					indexPlacement(server, player, s, () -> {
+						if (server.getPlayerList().getPlayer(player.getUUID()) != player) return;
+						try {
+							replyClaim(server, player, id, a, claimShare(player, a));
+						} catch (IOException | RuntimeException e) {
+							send(player, id, e.getMessage() == null ? "Invalid material" : e.getMessage(), new byte[0]);
+						}
+					});
+				} else replyClaim(server, player, req.req(), a, s);
 			}
 			case "access" -> {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
@@ -1123,6 +1133,46 @@ public final class LitWeb implements ModInitializer {
 		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
 	}
 
+	private Shared claimShare(ServerPlayer player, JsonObject a) throws IOException {
+		Shared s = require(player, a.get("id").getAsString());
+		if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+		return s;
+	}
+
+	private void replyClaim(MinecraftServer server, ServerPlayer player, int id, JsonObject a, Shared s) throws IOException {
+		s.claims.reconcile(server, s, false);
+		byte[] out = s.claims.request(player, a, row -> material(s, player, row)).toString().getBytes(StandardCharsets.UTF_8);
+		spend(player, out.length);
+		send(player, id, "", out);
+	}
+
+	/** Inflate at most one placement at a time off-thread. The server rechecks access and revision for every waiter. */
+	private void indexPlacement(MinecraftServer server, ServerPlayer payer, Shared s, Runnable reply) throws IOException {
+		if (claimScan != null) {
+			if (claimScan.board != s.claims || claimScan.waiting.size() >= MAX_PLAYERS) throw new IOException(BUSY);
+			claimScan.waiting.add(reply);
+			return;
+		}
+		ClaimScan scan = new ClaimScan(s.claims, new ArrayList<>());
+		claimScan = scan;
+		scan.waiting.add(reply);
+		Path file = dir.resolve(s.id + ".litematic");
+		NbtAccounter budget = NbtAccounter.create(256L << 20);
+		CompletableFuture.supplyAsync(() -> {
+			try {
+				return SharedPlacement.materialRows(file, budget);
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		}).whenCompleteAsync((rows, error) -> {
+			if (claimScan != scan) return;
+			claimScan = null;
+			spend(payer, budget.getUsage());
+			if (error == null) scan.board.placementRows = rows;
+			scan.waiting.forEach(Runnable::run);
+		}, server);
+	}
+
 	private boolean material(Shared s, ServerPlayer player, String row) throws IOException {
 		int separator = row.indexOf('|');
 		if (separator < 0) return false;
@@ -1138,18 +1188,8 @@ public final class LitWeb implements ModInitializer {
 				}
 				yield s.claims.blockRows.contains(id);
 			}
-			case "container", "entity" -> {
-				if (!s.placement || BuiltInRegistries.ITEM.getOptional(key).isEmpty()) yield false;
-				if (s.claims.placementRows == null) {
-					NbtAccounter budget = NbtAccounter.create(256L << 20);
-					try {
-						s.claims.placementRows = SharedPlacement.materialRows(dir.resolve(s.id + ".litematic"), budget);
-					} finally {
-						spend(player, budget.getUsage());
-					}
-				}
-				yield s.claims.placementRows.contains(row);
-			}
+			case "container", "entity" -> s.claims.placementRows != null && s.claims.placementRows.contains(row)
+				&& BuiltInRegistries.ITEM.getOptional(key).isPresent();
 			default -> false;
 		};
 	}
