@@ -427,6 +427,13 @@ async function check(name, browserType, executablePath) {
       await p.waitForTimeout(500);
     };
     const note = () => p.textContent('#look-note');
+    // WebKit reports a fetch started during unload as an access-control error.
+    // Leave just after a real state poll finishes, before the next one is due.
+    const finishPoll = async () => {
+      const response = await p.waitForResponse(`${ORIGIN}/api/state`);
+      if (!response.ok()) throw new Error(`GET /api/state returned ${response.status()}`);
+      expect((await response.json()).look === 'open', 'state poll lost the open look');
+    };
     const pink = async (page = p) => (await pinkPlanks(page, await page.locator('#gl').screenshot())).fraction;
 
     const cottage = Array.from(
@@ -549,6 +556,7 @@ async function check(name, browserType, executablePath) {
     expect((await offline.textContent('#set-look-now')) === label, 'wrong texture credit in Settings');
     await offline.close();
     rmSync(file);
+    await finishPoll();
     await p.goto(`${ORIGIN}/`);
     await loaded();
     expect((await note()).startsWith("Litescape's own look"), `the open look says ${await note()}`);
@@ -655,6 +663,7 @@ async function check(name, browserType, executablePath) {
     expect((await viewport()) === original && (await frame.isHidden()), 'failed encoding left the preview active');
 
     const unkept = await p.evaluate(() => !localStorage.getItem('litweb.textures'));
+    await finishPoll();
     await p.reload();
     await loaded();
     if (unkept) {
@@ -675,6 +684,7 @@ async function check(name, browserType, executablePath) {
     await p.click('#look-forget');
     await p.waitForSelector('.look-drop');
     if (name !== 'webkit') expect((await focused()) === 'look-pick', `after forgetting: focus on "${await focused()}"`); // a click doesn't focus a button there
+    await finishPoll();
     await p.reload();
     await loaded();
     expect((await note()).startsWith("Litescape's own look"), `after forgetting the file: ${await note()}`);
@@ -691,6 +701,7 @@ async function check(name, browserType, executablePath) {
       document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
     }, buffer);
     await p.waitForSelector('.toast:has-text("dropped.zip")');
+    await finishPoll();
     await ctx.close();
 
     const phone = await browser.newContext({
