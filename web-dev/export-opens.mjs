@@ -133,6 +133,7 @@ async function checkBlockReport(browser, dir) {
 
 async function checkTranslatedViews(p) {
   const name = 'Überblick <b>A</b> & $& {name}';
+  assert.equal(await p.getAttribute('html', 'lang'), 'de');
   const bookmark = p.locator('#act-views');
   assert.equal(await bookmark.getAttribute('aria-label'), de['Saved views']);
   assert.equal(await bookmark.getAttribute('data-tip'), de['Saved views']);

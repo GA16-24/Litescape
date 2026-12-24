@@ -19,7 +19,7 @@ export const LANGS = {
 type Language = keyof typeof LANGS;
 type Forms = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 type Dictionary = Readonly<Record<string, string | Forms | undefined>>;
-type Variables = Readonly<Record<string, string | number>>;
+type Variables = Readonly<Record<string, string | number | undefined>>;
 type PluralRule = { select(n?: string | number): Intl.LDMLPluralRule };
 
 /** Minecraft's codes for them, for its names of things and shader packs' lang files. */
@@ -77,7 +77,7 @@ export function translator(lang: Language, dict: Dictionary, en: Dictionary) {
     }
     if (typeof s === 'object') s = s[rule.select(vars.n)] ?? s.other;
     return s.replace(/\{(\w+)\}/g, (m, k: string) =>
-      k in vars ? (typeof vars[k] === 'number' ? fmt.format(vars[k]) : vars[k]) : m,
+      k in vars ? (typeof vars[k] === 'number' ? fmt.format(vars[k]) : (vars[k] as string)) : m,
     );
   }
 
