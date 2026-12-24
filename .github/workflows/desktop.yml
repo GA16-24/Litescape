@@ -1,4 +1,5 @@
 name: Desktop release
+run-name: ${{ github.event_name == 'pull_request' && format('Desktop PR {0} merge {1}', github.event.number, github.sha) || github.ref_name }}
 
 # Push a tag like desktop-v0.1.0 (matching desktop/package.json) to build the Electron app with the mod jar inside,
 # attach it and the mod jar to this repo's vX.Y.Z release, publish it on the public GA16-24/homebrew-tap repo and
@@ -21,6 +22,7 @@ on:
       - web-dev/cottage.mjs
       - src/gametest/resources/litescape/cottage.litematic
       - .github/workflows/desktop.yml
+      - .github/desktop.py
 
 permissions: {}
 
@@ -62,7 +64,8 @@ jobs:
     strategy:
       matrix:
         # windows-11-arm builds the arm64 installer natively, so each Windows arch gets its own .exe.
-        os: [macos-26, windows-2025, windows-11-arm, ubuntu-24.04]
+        # Tags always build all four binaries here. Only PRs route macOS separately.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-2025","windows-11-arm","ubuntu-24.04"]' || '["macos-26","windows-2025","windows-11-arm","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -70,7 +73,7 @@ jobs:
     defaults:
       run:
         working-directory: desktop
-    steps:
+    steps: &package
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -116,6 +119,57 @@ jobs:
             desktop/dist/*.rpm
           if-no-files-found: error
           retention-days: 7
+
+  desktop-result:
+    name: Verify reviewed macOS result
+    needs: mod
+    if: >-
+      github.event_name == 'pull_request' && github.run_attempt == '1' && github.actor_id == '207302983' &&
+      github.event.pull_request.user.id == 207302983 && github.event.pull_request.head.repo.id == 1470984325 &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read # verify the desktop run and its mod artifact
+      contents: read
+      pull-requests: read # confirm the live owner PR and merge
+      statuses: read # confirm the owner request and result
+    outputs:
+      verified: ${{ steps.lookup.outputs.verified }}
+    steps:
+      # No checkout, caches or PR code in the verifier. Unavailable evidence keeps the hosted build.
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/desktop.py?ref=$BASE_SHA" > "$RUNNER_TEMP/desktop.py" &&
+            timeout 600 python3 -I "$RUNNER_TEMP/desktop.py"; then
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Running hosted macOS packaging.'
+          fi
+
+  hosted-mac:
+    name: PR build (macos-26)
+    needs: [mod, desktop-result]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.mod.result == 'success' &&
+      (github.run_attempt != '1' || needs.desktop-result.result != 'success' || needs.desktop-result.outputs.verified != 'true')
+    strategy:
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: desktop
+    steps: *package
 
   publish:
     name: Publish release and cask
