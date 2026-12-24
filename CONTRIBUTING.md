@@ -96,8 +96,9 @@ You need JDK 25 and Node 24. Gradle downloads JDK 21 for the 1.21.x tests if you
 # One Minecraft version per run; CI runs every test.<version> line in versions/*/gradle.properties.
 ./gradlew productionTest -Ptest_minecraft=26.3 --init-script .github/ci.init.gradle --warning-mode=fail
 
-# Web app: lint, format, import order (warnings fail), then unit tests
+# Web app: lint, format, import order (warnings fail), strict types and shipped JS, then unit tests
 npx @biomejs/biome@2.6.6 ci --error-on-warnings .
+web-dev/typescript/check.sh
 node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' 'open-look/*.test.mjs' '.github/*.test.mjs'
 
 # Comments in .js, .mjs, .java and .css: four lines at most, no section dividers, no commented-out code
@@ -131,7 +132,7 @@ Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA
 The command leaves CI hosted if the merge or workflow definitions changed. Otherwise it marks the request with `vouch:local`,
 cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
 Only after the private checks pass does the command publish a result for the exact PR, head, merge, request and CI rerun.
-The rerun verifies the owner, active request and result before reporting the four required checks. No label can start a Mac run.
+The rerun verifies the owner, active request and result before reporting the four required checks. Strict TypeScript and the generated JavaScript comparison run on GitHub for both routes. No label can start a Mac run.
 
 A push or reopen requires a new local request. To withdraw one, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
 Revocation keeps the author label. Reapplying a label cannot restore an old result.
@@ -143,7 +144,9 @@ The three CodeQL analyses and Dependency review remain required on GitHub. They 
 - The mod is one jar for client and server, built once per Litematica release line from the folders in `versions/`. `src/` is written for the newest Minecraft version. Code that differs on older versions goes in [Stonecutter](https://stonecutter.kikugie.dev/) comments (`//? if <1.21.5 {`), and `./gradlew build` compiles every version. A new Minecraft version gets a `versions/<line>/gradle.properties` with a `test.<version>` line for each version it covers, an entry in `settings.gradle`, and a rerun of `node .github/minecraft-advisories.mjs`, which lists the advisories in that Minecraft's own libraries for Dependency review. Its new blocks need textures in the [open look](open-look/README.md#adding-a-minecraft-version).
 - Default to no comment. Write one only for something the code can't show and a reader would break without: a security check, a race, a Minecraft, OS or browser quirk, or an invariant another file relies on. Keep it to one line where you can and four at most, counting the `/**` and `*/` lines. Don't describe the fix you just made or record history; git has that.
 - Code in `src/main` runs on both sides, so it can't touch client classes. Client-only code goes in `src/client`.
-- The web app is plain ES modules with no build step. Don't add a bundler, framework or npm dependency. `vendor/` holds third-party code and is excluded from Biome. Don't edit it.
+- The web app is plain ES modules with no build step. Don't add a bundler, framework or npm dependency to the app. `vendor/` holds third-party code and is excluded from Biome. Don't edit it.
+- For the viewer's reload guard, edit `web-dev/typescript/reload.ts` and run `web-dev/typescript/check.sh --write`. Commit the generated `src/client/resources/web/reload.js` alongside its source. The script uses pinned TypeScript and Biome via `npx` for development and CI only. Without `--write` it checks types and compares the generated JS with the shipped file.
+- Keep the viewer's relative `.js` paths. Offline export follows single-quoted static imports and literal `newWorker('…')` calls and strips line-leading `export ` from workers.
 - New Gradle dependencies need a reason in the PR. Dependency review fails on any known vulnerability.
 - Server reads must only touch chunks that are already loaded. Never load or generate terrain on behalf of a request. The only exception for saved data is [#516](https://github.com/GA16-24/Litescape/issues/516). An autonomous, explicitly authorized live observation may also read already saved FULL chunks within the approved placement, without tickets, ticking or generation.
 - `README.md` is also the [Modrinth page](https://modrinth.com/mod/litescape). Every merge that changes it or `src/main/resources/assets/litweb/icon.png` pushes both there (`.github/workflows/modrinth.yml`), so write the README for players and link to repo files with relative paths.

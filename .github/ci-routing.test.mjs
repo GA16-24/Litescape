@@ -284,6 +284,7 @@ test('author labels cannot authorize a run or revive a revoked local request', (
 test('the required checks reject missing, failed or cancelled work on either route', () => {
   function passes(macAttempt, scope, patch = {}, attempt = '2') {
     const jobs = { changes: { result: 'success', outputs: { scope, mac_attempt: macAttempt } } };
+    jobs.typescript = { result: 'success' };
     for (const name of ['minecraft', 'stonecutter', 'web', 'secrets', 'workflows']) {
       const skip = macAttempt !== '' || (scope !== 'full' && ['minecraft', 'stonecutter'].includes(name));
       jobs[name] = { result: skip ? 'skipped' : 'success' };
@@ -308,6 +309,12 @@ test('the required checks reject missing, failed or cancelled work on either rou
   const browser = { web: { result: 'success', outputs: { browser_route: 'mac', browser_attempt: '1' } } };
   assert.ok(passes('', 'full', browser, '1'));
   assert.ok(passes('', 'app', browser, '1'));
+  for (const result of ['failure', 'cancelled', 'skipped', undefined]) {
+    const patch = { typescript: result && { result } };
+    assert.ok(!passes('', 'app', patch));
+    assert.ok(!passes('', 'full', { ...browser, ...patch }, '1'));
+    assert.ok(!passes('2', '', patch));
+  }
   assert.ok(!passes('', 'docs', browser, '1'));
   assert.ok(!passes('', 'full', browser), 'a partial rerun cannot inherit a browser receipt');
   for (const scope of ['docs', 'app']) {
