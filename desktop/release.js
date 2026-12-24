@@ -8,8 +8,10 @@ const TAP = 'GA16-24/homebrew-tap';
 const API = 'https://api.github.com/repos/';
 const CDN = 'https://release-assets.githubusercontent.com';
 
+const stable = /^(0|[1-9]\d{0,7})(\.(0|[1-9]\d{0,7})){2}$/;
+
 export function filename(version, kind, arch) {
-  if (!/^(0|[1-9]\d{0,7})(\.(0|[1-9]\d{0,7})){2}$/.test(version) || !['x64', 'arm64'].includes(arch)) return null;
+  if (!stable.test(version) || !['x64', 'arm64'].includes(arch)) return null;
   const arm = arch === 'arm64';
   const suffix = {
     dmg: 'mac-universal.dmg',
@@ -142,4 +144,26 @@ export async function verify(file, release, signal, progress) {
     progress(size / release.size);
   }
   if (size !== release.size || `sha256:${hash.digest('hex')}` !== release.digest) throw new Error('Checksum mismatch');
+}
+
+// Release prose is untrusted. Show a short plain-text excerpt, never HTML, remote images or clickable destinations.
+export async function releaseNotes(version, read = metadata) {
+  if (!stable.test(version)) return '';
+  const release = await read(`${API}${MAIN}/releases/tags/v${version}`, AbortSignal.timeout(8000));
+  if (
+    release.tag_name !== `v${version}` ||
+    release.draft !== false ||
+    release.prerelease !== false ||
+    typeof release.body !== 'string'
+  )
+    return '';
+  return release.body
+    .slice(0, 4096)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]*>|https?:\/\/\S+|[\p{Cf}\p{Cc}]/gu, ' ')
+    .replace(/[*#`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 360);
 }

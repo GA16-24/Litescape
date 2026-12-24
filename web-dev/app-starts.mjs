@@ -25,6 +25,8 @@ const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
 // CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox, and has no GPU: WebGL is software there.
 const linux = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
+// Keep the startup check offline until the manual check below supplies the packaged version.
+writeFileSync(join(home, 'update.json'), JSON.stringify({ checked: Date.now(), latest: '0.0.0' }));
 let app;
 try {
   app = await _electron.launch({
@@ -198,10 +200,16 @@ try {
     launcher.evaluate(() => window.litescape.update('install')),
     /Not allowed/,
   );
-  await launcher.evaluate(() => window.litescape.update('download'));
-  const updates = await windowAt('update.html');
-  await updates.getByText("You're up to date").waitFor({ timeout: 10000 });
-  await updates.getByRole('button', { name: 'Close' }).click();
+  const toolbar = launcher.locator('#upgrade');
+  await toolbar.focus();
+  await launcher.evaluate(() => window.litescape.update('check'));
+  await launcher.getByRole('tooltip').getByText("You're up to date").waitFor({ timeout: 10000 });
+  await toolbar.press('Escape');
+  await launcher.locator('#update-tip').waitFor({ state: 'hidden' });
+  assert.equal(
+    app.windows().some((w) => w.url().endsWith('/update.html')),
+    false,
+  );
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {

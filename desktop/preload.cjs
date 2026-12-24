@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('litescape', {
   serverFolder: () => ipcRenderer.invoke('server-folder'),
   onServer: (fn) => ipcRenderer.on('server', (_e, msg) => fn(msg)),
   update: (action) => ipcRenderer.invoke('update', action),
-  onUpdate: (fn) => ipcRenderer.on('update-state', (_e, state) => fn(state)),
+  onUpdate: (fn) => ipcRenderer.on('update-state', (_, state, focus) => fn(state, focus)),
   setTheme: (theme) => ipcRenderer.send('theme', theme),
   setLang: (lang) => ipcRenderer.send('lang', lang),
   openWindow: (hash) => ipcRenderer.invoke('open-window', hash),

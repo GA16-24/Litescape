@@ -119,6 +119,7 @@ export default {
   Quit: '退出',
   'Quit {app}': '退出 {app}',
   Redo: '重做',
+  'Release notes · {notes}': '更新说明 · {notes}',
   Reload: '重新加载',
   Remove: '移除',
   'Remove {folder}': '移除 {folder}',

@@ -74,7 +74,7 @@ brew install --cask GA16-24/tap/litescape   # macOS and Linux
 
 On Windows, run the `.exe` from the [releases page](https://github.com/GA16-24/homebrew-tap/releases) (`win-arm64` on ARM). Linux without Homebrew: grab the `.AppImage`, `.deb` or `.rpm` there.
 
-Choose **Update Litescape** on the launcher or **Check for Updates…** in the app menu. You can cancel the download or choose **Later** and return to the verified update before quitting. Save your work, close viewer and farm windows and stop the test server before installing. Updating the app leaves installed mods alone.
+Hover over the update button at the top right of the launcher or focus it with Tab to see the available version and release notes. You can also choose **Check for Updates…** in the app menu. Click the download arrow once to start. The ring tracks progress and the × cancels. After verification, click the same button to review installation or choose **Later** and return before quitting. Save your work, close viewer and farm windows and stop the test server before installing. Updating the app leaves installed mods alone.
 
 - **Mac**, including Homebrew: run the app from a writable Applications folder. macOS may ask for approval in Privacy & Security. If it declines, the current app stays in place. If the update won’t start after handoff, you can recover **Litescape (previous).app** from Trash. If macOS couldn’t move it there, look in the hidden `.litescape-*` folder beside the app.
 - **Windows, Debian and RPM:** finish in the system installer and reopen Litescape.

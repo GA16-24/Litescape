@@ -86,21 +86,59 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   await assert.rejects(send(homeFrame, 'install'), /Not allowed/);
   await assert.rejects(send({ ...homeFrame, senderFrame: { ...homeFrame.senderFrame } }, 'download'), /Not allowed/);
   await assert.rejects(send(frame(new BrowserWindow({}), 'waiting.html'), 'download'), /Not allowed/);
-  await send(homeFrame, 'download');
-  const first = BrowserWindow.all.at(-1);
-  const source = frame(first, 'update.html');
-  await send(homeFrame, 'download');
-  assert.equal(first, BrowserWindow.all.at(-1));
+  const windowsBefore = BrowserWindow.all.length;
+  await assert.rejects(send(homeFrame, 'review'), /Not allowed/);
   const until = async (from, phase) => {
     for (let i = 0; i < 2000; i++, await setImmediate()) if ((await send(from)).phase === phase) return;
     assert.fail(`Expected ${phase}, saw ${(await send(from)).phase}`);
   };
-  await until(source, 'ready');
+  await until(homeFrame, 'available');
+  const oldImage = process.env.APPIMAGE;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    process.env.APPIMAGE = '/tmp/Caskroom/litescape/0.0.0/Litescape.AppImage';
+    await send(homeFrame, 'check');
+    await until(homeFrame, 'brew');
+    const managed = await send(homeFrame);
+    assert.equal((await send(homeFrame, 'check')).phase, 'checking');
+    await send(homeFrame, 'cancel');
+    await until(homeFrame, 'brew');
+    assert.deepEqual(await send(homeFrame), managed);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    if (oldImage === undefined) delete process.env.APPIMAGE;
+    else process.env.APPIMAGE = oldImage;
+  }
+  await send(homeFrame, 'check');
+  await until(homeFrame, 'available');
+  assert.equal(downloads, 0);
+  await send(homeFrame, 'download');
+  await send(homeFrame, 'download');
+  await until(homeFrame, 'ready');
+  assert.equal(downloads, 1);
+  assert.equal(BrowserWindow.all.length, windowsBefore);
+  assert.deepEqual(opened, []);
+  await assert.rejects(send(homeFrame, 'install'), /Not allowed/);
+  await send(homeFrame, 'review');
+  const first = BrowserWindow.all.at(-1);
+  const source = frame(first, 'update.html');
+  assert.equal((await send(source)).phase, 'ready');
+  await assert.rejects(send(source, 'download'), /Not allowed/);
   first.close();
-  stub.menu.template
-    .flatMap((menu) => menu.submenu)
-    .find((item) => item.label === 'Check for Updates…')
-    .click();
+  const menu = stub.menu.template.flatMap((menu) => menu.submenu).find((item) => item.label === 'Check for Updates…');
+  menu.click();
+  assert.equal(stub.focused, launcher);
+  assert.equal((await send(homeFrame)).phase, 'ready');
+  launcher.webContents.url = 'http://127.0.0.1:8723/';
+  menu.click();
+  const fallback = BrowserWindow.all.at(-1);
+  assert.equal(fallback.webContents.url, 'file:///app/waiting.html');
+  assert.equal(launcher.webContents.url, 'http://127.0.0.1:8723/');
+  const fallbackFrame = frame(fallback, 'waiting.html');
+  assert.equal((await send(fallbackFrame)).phase, 'ready');
+  await send(fallbackFrame, 'review');
+  fallback.close();
+  launcher.webContents.url = homeFrame.senderFrame.url;
   const second = frame(BrowserWindow.all.at(-1), 'update.html');
   await assert.rejects(send(source, 'install'), /Not allowed/);
   const filePath = path.join(home, 'cottage.litematic');
@@ -126,10 +164,16 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   await until(second, 'verificationFailed');
   assert.deepEqual(opened, []);
   assert.equal(fs.existsSync(path.join(home, file)), false);
-  await send(second, 'download');
-  await until(second, 'ready');
-  await send(second, 'install');
-  await until(second, 'installing');
+  assert.equal(second.sender.owner.isDestroyed(), false);
+  await send(homeFrame, 'download');
+  await until(homeFrame, 'ready');
+  assert.equal(second.sender.owner.isDestroyed(), true);
+  assert.equal(downloads, 2);
+  await assert.rejects(send(second, 'install'), /Not allowed/);
+  await send(homeFrame, 'review');
+  const final = frame(BrowserWindow.all.at(-1), 'update.html');
+  await send(final, 'install');
+  await until(final, 'installing');
   assert.deepEqual(opened, [name]);
   assert.equal(downloads, 2);
   const windows = BrowserWindow.all.length;

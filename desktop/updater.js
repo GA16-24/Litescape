@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron';
+import { appWindow } from './chrome.js';
 import { t } from './i18n.js';
 import { distribution, install, PREVIOUS } from './install-update.js';
-import { download, filename, published, verify } from './release.js';
+import { download, filename, published, releaseNotes, verify } from './release.js';
 import { check, DAY, firstNotice, newer } from './update.js';
+import { confirmedPackage } from './update-status.js';
 
 const page = (name) => pathToFileURL(path.join(import.meta.dirname, name)).href;
 
@@ -16,31 +18,27 @@ export function setupUpdates(viewers, changing) {
     changing() || BrowserWindow.getAllWindows().some((w) => w !== win && !safePages.has(w.webContents.getURL()));
   const cache = path.join(app.getPath('userData'), 'update.json');
   const current = app.getVersion();
-  let found, notice, win, job, staged;
-  let state = { phase: 'checking', current };
+  let notice, win, job, staged, launcher, notes;
+  const waiting = page('waiting.html');
+  const launchers = () =>
+    [...viewers.keys(), launcher].filter((w) => w && !w.isDestroyed() && w.webContents.getURL() === waiting);
+  let state = { phase: 'idle', current };
 
   function show(phase, props = {}) {
     state = { phase, current, ...props };
+    for (const w of launchers()) w.webContents.send('update-state', state);
     if (win && !win.isDestroyed()) win.webContents.send('update-state', state);
   }
 
-  function discover(manual, signal) {
-    const result = check(cache, manual, Date.now(), signal).then((latest) => newer(current, latest));
-    const previous = found;
-    found = result.catch(() => previous ?? null);
-    return result;
+  function auto() {
+    if (!job && !staged && !win) start('auto');
   }
 
-  function auto() {
-    if (job || staged) return;
-    discover(false)
-      .then((version) => {
-        if (!version || !Notification.isSupported() || !firstNotice(cache, version)) return;
-        notice = new Notification({ title: t('Litescape {version} is out', { version }), body: t('Update Litescape') });
-        notice.on('click', () => open(false));
-        notice.show();
-      })
-      .catch(() => {});
+  function notify(version) {
+    if (!Notification.isSupported() || !firstNotice(cache, version)) return;
+    notice = new Notification({ title: t('Litescape {version} is out', { version }), body: t('Update Litescape') });
+    notice.on('click', open);
+    notice.show();
   }
 
   function discard() {
@@ -57,19 +55,23 @@ export function setupUpdates(viewers, changing) {
     const controller = new AbortController();
     job = controller;
     const { signal } = controller;
-    let { version } = state;
+    const previous = state;
+    let { version } = previous;
     let problem = 'checkFailed';
     try {
-      if (action === 'check' || action === 'download') {
-        show('checking');
-        version = await discover(true, signal);
+      if (action !== 'install') {
+        const requested = version;
+        show('checking', { version });
+        version = newer(current, await check(cache, action !== 'auto', Date.now(), signal));
         signal.throwIfAborted();
         if (!version) return show('current');
+        if (action === 'auto') notify(version);
         problem = 'unsupported';
         const source = app.isPackaged && (await distribution(process.platform, process.execPath, process.env));
+        signal.throwIfAborted();
         if (source?.kind === 'brew') return show('brew', { version });
         if (!source || !filename(version, source.kind, process.arch)) return show('unsupported', { version });
-        if (action === 'check') return show('available', { version });
+        if (action !== 'download' || version !== requested) return show('available', { version });
         problem = 'verificationFailed';
         const release = await published(current, version, source.kind, process.arch, signal);
         signal.throwIfAborted();
@@ -108,8 +110,9 @@ export function setupUpdates(viewers, changing) {
         discard();
       } catch {}
       if (signal.aborted) {
-        if (!version && win && !win.isDestroyed()) win.close();
+        if (state.phase === 'checking') show(previous.phase, { version: previous.version });
         else show('available', { version });
+        win?.close();
       } else show(problem, { version });
     } finally {
       job = null;
@@ -125,7 +128,34 @@ export function setupUpdates(viewers, changing) {
     }
   }
 
-  function open(download) {
+  // When a game owns every viewer, show the ordinary launcher without navigating away from any active work.
+  function open() {
+    if (win) return confirmInstall();
+    let [w] = launchers();
+    if (!w && !launcher) {
+      launcher = appWindow({
+        title: 'Litescape',
+        width: 760,
+        height: 800,
+        autoHideMenuBar: true,
+        webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs') },
+      });
+      launcher.on('closed', () => {
+        launcher = null;
+      });
+      launcher.webContents.on('will-navigate', (e) => e.preventDefault());
+      launcher.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      launcher.loadFile('waiting.html');
+    }
+    w ??= launcher;
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+    if (!job && !staged) start('check');
+    if (w.webContents.getURL() === waiting) w.webContents.send('update-state', state, true);
+  }
+
+  function confirmInstall() {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
       win.focus();
@@ -150,7 +180,6 @@ export function setupUpdates(viewers, changing) {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.loadFile('update.html');
-    if (!staged && !job) start(download ? 'download' : 'check');
   }
 
   function allowed(e, window, name) {
@@ -159,23 +188,35 @@ export function setupUpdates(viewers, changing) {
       !window.isDestroyed() &&
       e.sender === window.webContents &&
       e.senderFrame === e.sender.mainFrame &&
-      e.senderFrame?.url === page(name)
+      e.senderFrame?.url === page(name) &&
+      e.sender.getURL() === page(name)
     );
   }
   ipcMain.handle('update', async (e, action) => {
     const from = BrowserWindow.fromWebContents(e.sender);
-    if (viewers.has(from) && allowed(e, from, 'waiting.html')) {
-      if (action === 'download') return open(true);
-      if (action === undefined) {
-        const version = await found;
-        return version && { version, current };
-      }
+    const home = (viewers.has(from) || from === launcher) && allowed(e, from, 'waiting.html');
+    const dialog = allowed(e, win, 'update.html');
+    if (!home && !dialog) throw new Error('Not allowed from this page');
+    if (action === undefined) {
+      if (from === launcher) e.sender.send('update-state', state, true);
+      return state;
     }
-    if (!allowed(e, win, 'update.html')) throw new Error('Not allowed from this page');
     if (action === 'cancel' && state.phase !== 'installing') job?.abort();
-    if (action === 'install' && ['ready', 'busy', 'approval'].includes(state.phase)) start('install');
-    if (action === 'download' && !staged) start('download');
-    if (action === 'check' && !staged) start('check');
+    else if (action === 'install' && dialog && confirmedPackage(state.phase)) start('install');
+    else if (action === 'review' && home && confirmedPackage(state.phase)) confirmInstall();
+    else if (action === 'notes' && home) {
+      const { version } = state;
+      if (!version) return '';
+      if (notes?.version !== version) notes = { version, text: releaseNotes(version).catch(() => '') };
+      return notes.text;
+    } else if (home && (action === 'download' || action === 'check')) {
+      if (win && state.phase.endsWith('Failed')) {
+        // Close the old confirmation before starting a new transfer. Its close handler cancels active work.
+        win.once('closed', () => start(action));
+        win.close();
+      } else if (win) confirmInstall();
+      else if (!staged) start(action);
+    } else throw new Error('Not allowed from this page');
     return state;
   });
 
@@ -188,7 +229,7 @@ export function setupUpdates(viewers, changing) {
   auto();
   setInterval(auto, DAY);
   return {
-    open: () => open(false),
+    open,
     blocked: () => {
       if (job && state.phase === 'preparing') job.abort();
       return !!job && ['installing', 'preparing'].includes(state.phase);
