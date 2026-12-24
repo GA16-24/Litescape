@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 test('an unchecked source cannot borrow the name of a checked module', (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), 'strict modules '));
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'strict modules ')));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const dir = join(cwd, 'web-dev', 'typescript');
   mkdirSync(dir, { recursive: true });
