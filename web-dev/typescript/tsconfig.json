@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmitOnError": true,
+    "outDir": "../../build/typescript",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "verbatimModuleSyntax": true,
+    "types": [],
+    "newLine": "lf"
+  },
+  "files": ["reload.ts"]
+}
