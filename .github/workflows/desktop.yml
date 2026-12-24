@@ -44,7 +44,7 @@ jobs:
           distribution: temurin
           java-version: 25
       # No Gradle cache: this jar ships in release builds, so a poisoned cache must not reach it.
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-disabled: true
       # One jar per Minecraft release line, collected in build/libs.
