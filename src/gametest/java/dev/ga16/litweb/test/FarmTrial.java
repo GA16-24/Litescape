@@ -42,7 +42,7 @@ final class FarmTrial {
 	private final JsonObject observations = new JsonObject();
 	private JsonObject plan;
 	private String id;
-	private int elapsed, ticks, startTick, atCap, presenceTicks;
+	private int warmup, elapsed, ticks, startTick, atCap, presenceTicks;
 	private long start, idle, active, startTime;
 
 	void register() {
@@ -61,6 +61,7 @@ final class FarmTrial {
 			if (players.isEmpty() && presenceTicks == 0) return;
 			if (players.size() != 1 || !players.getFirst().blockPosition().equals(position(plan.get("afk"))))
 				throw new AssertionError("AFK player missing or moved");
+			if (presenceTicks == 0) observations.addProperty("readyAtJoin", chunksReady(server.overworld()));
 			presenceTicks++;
 		});
 		ServerTickEvents.END_SERVER_TICK.register(this::sample);
@@ -70,17 +71,31 @@ final class FarmTrial {
 		server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), line);
 	}
 
-	private void chunks(ServerLevel level, boolean load) {
+	private void forceChunks(ServerLevel level) {
 		var size = plan.getAsJsonArray("size");
-		for (int x = 0; x * 16 < size.get(0).getAsInt(); x++) for (int z = 0; z * 16 < size.get(2).getAsInt(); z++) {
-			if (load) level.setChunkForced(x, z, true);
-			else if (!level.areEntitiesActuallyLoadedAndTicking(new ChunkPos(x, z))) throw new AssertionError("Unloaded farm");
-		}
+		for (int x = 0; x * 16 < size.get(0).getAsInt(); x++) for (int z = 0; z * 16 < size.get(2).getAsInt(); z++)
+			level.setChunkForced(x, z, true);
+	}
+
+	private boolean chunksReady(ServerLevel level) {
+		var size = plan.getAsJsonArray("size");
+		for (int x = 0; x * 16 < size.get(0).getAsInt(); x++) for (int z = 0; z * 16 < size.get(2).getAsInt(); z++)
+			if (!level.areEntitiesActuallyLoadedAndTicking(new ChunkPos(x, z))) return false;
+		return true;
 	}
 
 	private void sample(MinecraftServer server) {
 		long cost = System.nanoTime() - start;
 		ServerLevel level = server.overworld();
+		// Farm adds the stand-in before its loading check. Start both AFK trials on ticking chunks, before either idle sample.
+		if (elapsed == 0 && plan.has("afk")) {
+			if (warmup++ == 0) forceChunks(level);
+			if (!chunksReady(level)) {
+				if (warmup >= 200) throw new AssertionError("AFK chunks did not start ticking");
+				return;
+			}
+			observations.addProperty("warmupTicks", warmup - 1);
+		}
 		if (++elapsed == 1) {
 			if (!level.isFlat() || level.getSeed() != plan.get("seed").getAsLong() || level.getDifficulty() != Difficulty.EASY
 				|| server.getPlayerList().getSimulationDistance() != 10 || server.getPlayerList().getViewDistance() != 10)
@@ -88,7 +103,7 @@ final class FarmTrial {
 			command(server, id.equals("iron") ? "time set night" : "time set day");
 			if (simulate) command(server, "litweb-farm run");
 			else {
-				chunks(level, true);
+				if (!plan.has("afk")) forceChunks(level);
 				if (id.equals("portal")) prepareReceiver(server);
 			}
 			return;
@@ -108,7 +123,7 @@ final class FarmTrial {
 		if (elapsed <= 201) {
 			idle += cost;
 			if (elapsed == 201) {
-				chunks(level, false);
+				if (!chunksReady(level)) throw new AssertionError("Unloaded farm");
 				for (var line : plan.getAsJsonArray("commands")) command(server, line.getAsString());
 				if (plan.has("afk")) player(server, position(plan.get("afk")));
 				if (id.equals("portal")) observations.addProperty("cold", !receiverTicking(server));

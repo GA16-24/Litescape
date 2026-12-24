@@ -125,6 +125,43 @@ test('one or six extra setup ticks prevent a matched comparison', () => {
   }
 });
 
+test('seed 667 reached ticking chunks at the end of each cold setup window', () => {
+  const [serial, ...probes] = read('readiness');
+  const cold = probes.filter((row) => row.phase === 'original');
+  assert.equal(cold.length, 6);
+  for (const { farm } of cold) {
+    const { readyAtJoin, firstReadyEnd, presenceTicks } = farm.observations;
+    assert.equal(readyAtJoin, false);
+    assert.equal(presenceTicks - farm.ticks, firstReadyEnd);
+  }
+  const full = baseline.map((row) => (row.scenario === 'hostile' && row.seed === 667 ? serial : row));
+  const { failed, markdown } = report(full, true);
+  assert(failed);
+  assert.match(markdown, /hostile \| 667 \| Unmatched AFK window \| 6 \/ 1 \| — \| —/);
+  assert.match(markdown, /3 of 4 drop trials matched/);
+  assert.match(markdown, /-120.0 items\/h, sample SD 368.6, 95% margin ±915.8/);
+});
+
+test('player-free warmup never offsets extra exposure or missing readiness', () => {
+  const ready = read('readiness').filter((row) => row.phase === 'ready');
+  assert.equal(ready.length, 2);
+  for (const row of ready) {
+    const pair = { scenario: 'hostile', seed: 667, ...row };
+    assert.equal(measure(pair).status, 'Spawning observed');
+    for (const side of [pair.farm.observations, pair.normal.observations]) {
+      side.readyAtJoin = false;
+      assert.equal(measure(pair).status, 'Unmatched AFK readiness');
+      assert.equal(measure(pair).rates, null);
+      delete side.readyAtJoin;
+      assert.equal(measure(pair).matched, false);
+      side.readyAtJoin = true;
+      side.presenceTicks++;
+      assert.equal(measure(pair).status, 'Unmatched AFK window');
+      side.presenceTicks--;
+    }
+  }
+});
+
 test('the same mean gap can fall inside or outside the observed spread', () => {
   const narrow = variation([2, 2, 2]);
   const wide = variation([0, 2, 4]);

@@ -28,6 +28,16 @@ The simulation places its stand-in before waiting for chunk readiness. The refer
 
 An [earlier repeat](https://github.com/GA16-24/Litescape/actions/runs/51560822806) showed player ages of 2,406 and 2,400 on seed 667. That observer sampled at tick end after the simulator removed its stand-in. Even equal reported ages could hide extra exposure. The [old readings](../journeys/farm/repeat.jsonl) are a regression case for rejecting unverified comparisons. No rates or tolerances use those measurements.
 
+### Why an AFK comparison can fail
+
+The [0.6.2 serial check](https://github.com/GA16-24/Litescape/actions/runs/51569209650) recorded six setup ticks against one on hostile seed 667. Both collection windows lasted 2,400 ticks. Its 58 and 31 drops stay excluded. The original reference forced the eight build chunks before idle. [Farm Test](../src/main/java/dev/ga16/litweb/Farm.java) requests them after idle, adds the stand-in after pasting and waits for every chunk to tick entities before taking the initial inventory. When loading takes longer, the player can affect spawning before collection starts.
+
+A [fixed-seed probe](https://github.com/GA16-24/Litescape/actions/runs/51574558917) repeated the original simulator setup six times. The player arrived before all eight chunks were ticking every time. They first ticked together on player ticks 11, 2, 7, 9, 12 and 8. Each number exactly matched that trial's setup duration. Two additional pairs started with ticking chunks. Both recorded 2,401 player ticks per side. The [raw records](../journeys/farm/readiness.jsonl) contain the earlier serial pair followed by all eight probe trials on seed 667.
+
+For the comparison, both AFK servers now request the same chunks and wait for ticking entities **before** starting their idle samples. No player is present during this wait. The probe records that wait as `warmupTicks` and checks `readyAtJoin` at the first tick with a player. If readiness fails or either player has an extra tick, inspect both observations in `results.json`. Never subtract warmup from player presence or pool the unmatched output.
+
+This measures a farm in already ticking chunks. It does not predict how often a fresh desktop test will see extra player time. Moving the actual stand-in until after the loading check would change which ticks allow spawns and needs a separate product decision.
+
 ### What to do with these results
 
 - Run repeatable machinery for long enough to see several cycles. Compare two durations before extrapolating an initial stock of items.
@@ -54,7 +64,7 @@ The first command is the quick check. The second includes it. Look in `build/far
 - Both use a fresh flat air Overworld, plains, easy difficulty, view and simulation distance 10, the same seed within each pair, the same build chunks forced and the same tick window. The clock starts in daytime except for the iron trial at night. Chunk loading and setup take variable time before activation. Only the hostile tests have a player. The reference has a ticking creative server player with an inert connection. Farm Test uses its own stand-in at the same block. Neither test uses a logged-in account, a real save or competing players. The Nether still generates normally.
 - Both servers listen on loopback with a temporary game directory. The command uses the project's existing production server test. The trial hook only runs on the opted-in Minecraft 26.3 game-test build. The test classes are absent from the shipped jar.
 - Multiply the item count by 72,000 and divide by elapsed game ticks. The app counts changes across non-fed containers and filters fed item types. A mismatch with physical deliveries deserves investigation, especially if items are still in transit. Compare both item IDs and counts for deterministic output.
-- Raw incremental MSPT is mean active tick time minus mean idle tick time over a 200-tick idle sample. The simulator sprints both periods and measures idle before forcing the farm chunks. The reference includes chunk loading during normal idle. Startup, JIT, runner load, sprint pacing and observation overhead differ. Keep the two signed readings separate. A negative estimate is noise, and the app rounds and clamps its cost at zero. Neither reading predicts headroom on another computer.
+- Raw incremental MSPT is mean active tick time minus mean idle tick time over a 200-tick idle sample. The simulator sprints both periods. Current AFK comparisons start both idle samples with the build chunks ticking. For other fixtures and the original baseline, the simulator measures idle before forcing those chunks while the normal server includes chunk loading in idle. Startup, JIT, runner load, sprint pacing and observation overhead differ. Keep the two signed readings separate. A negative estimate is noise, and the app rounds and clamps its cost at zero. Neither reading predicts headroom on another computer.
 
 ## Interpreting failures
 
