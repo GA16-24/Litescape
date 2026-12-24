@@ -3,13 +3,17 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Notification, shell } from 'electron';
 import { t } from './i18n.js';
-import { distribution, install } from './install-update.js';
+import { distribution, install, PREVIOUS } from './install-update.js';
 import { download, filename, published, verify } from './release.js';
 import { check, DAY, firstNotice, newer } from './update.js';
 
 const page = (name) => pathToFileURL(path.join(import.meta.dirname, name)).href;
 
-export function setupUpdates(viewers, busy) {
+export function setupUpdates(viewers, changing) {
+  // Connected viewers may have unsaved notes or swaps. Wait for the player to close them.
+  const safePages = new Set(['waiting.html', 'settings.html', 'server.html'].map(page));
+  const busy = () =>
+    changing() || BrowserWindow.getAllWindows().some((w) => w !== win && !safePages.has(w.webContents.getURL()));
   const cache = path.join(app.getPath('userData'), 'update.json');
   const current = app.getVersion();
   let found, notice, win, job, staged;
@@ -44,7 +48,7 @@ export function setupUpdates(viewers, busy) {
     const dir = path.dirname(staged.file);
     staged = null;
     // Never remove the previous bundle after a failed rollback, or recurse into a mounted volume.
-    if (!fs.existsSync(path.join(dir, 'Previous.app')) && !fs.existsSync(path.join(dir, 'volume')))
+    if (!fs.existsSync(path.join(dir, PREVIOUS)) && !fs.existsSync(path.join(dir, 'volume')))
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2 });
   }
 
@@ -85,13 +89,13 @@ export function setupUpdates(viewers, busy) {
       if (action !== 'install') return show('ready', props);
       const commit = () => {
         signal.throwIfAborted();
-        if (busy(win)) {
+        if (busy()) {
           problem = 'busy';
           throw new Error('Busy');
         }
         show('installing', props);
       };
-      if (busy(win)) return show('busy', props);
+      if (busy()) return show('busy', props);
       problem = kind === 'dmg' ? 'macFailed' : 'installFailed';
       show('preparing', props);
       if ((await install(staged, signal, app, shell, commit)) === 'approval') return show('approval', props);
@@ -138,7 +142,7 @@ export function setupUpdates(viewers, busy) {
     });
     win.on('close', (e) => {
       if (job && ['installing', 'preparing'].includes(state.phase)) e.preventDefault();
-      else job?.abort();
+      if (state.phase !== 'installing') job?.abort();
     });
     win.on('closed', () => {
       win = null;
@@ -185,7 +189,10 @@ export function setupUpdates(viewers, busy) {
   setInterval(auto, DAY);
   return {
     open: () => open(false),
-    blocked: () => !!job && ['installing', 'preparing'].includes(state.phase),
+    blocked: () => {
+      if (job && state.phase === 'preparing') job.abort();
+      return !!job && ['installing', 'preparing'].includes(state.phase);
+    },
     installing: () => !!job && state.phase === 'installing',
   };
 }

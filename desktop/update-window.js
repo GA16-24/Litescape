@@ -12,8 +12,8 @@ const title = document.querySelector('h1');
 function render(state) {
   const { phase, version, current, percent, restart } = state;
   const transfer = percent !== undefined;
-  const busy = transfer || phase === 'checking';
-  const installing = phase === 'installing' || phase === 'preparing';
+  const busy = transfer || phase === 'checking' || phase === 'preparing';
+  const installing = phase === 'installing';
   const ready = phase === 'ready' || phase === 'busy' || phase === 'approval';
   const retry = ['downloadFailed', 'verificationFailed', 'installFailed', 'macFailed', 'checkFailed'].includes(phase);
   const headings = {
@@ -26,7 +26,7 @@ function render(state) {
     downloadFailed: t('Download failed. Check your connection and free space.'),
     verificationFailed: t('Could not verify this update. Nothing was installed.'),
     ready: t('Update verified'),
-    busy: t('Close schematic and farm windows, stop the test server and wait for mod changes to finish.'),
+    busy: t('Close viewer and farm windows, stop the test server and wait for mod changes to finish.'),
     preparing: t('Preparing installation…'),
     installing: t('Installing…'),
     approval: t('macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.'),

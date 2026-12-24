@@ -15,7 +15,7 @@ export default {
     'Não dá para saber qual versão do Minecraft esta pasta usa. Instale o Fabric API nela primeiro.',
   "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
     'Não foi possível verificar os arquivos dos mods. Confira os links na pasta mods ou gerencie esta instância no inicializador.',
-  Cancel: 'Atualizar o Litescape',
+  Cancel: 'Cancelar',
   'Check for Updates…': 'Procurar Atualizações…',
   'Checking for updates…': 'Buscando atualizações…',
   'Choose a Minecraft instance folder': 'Escolha uma pasta de instância do Minecraft',
@@ -23,15 +23,18 @@ export default {
   'Click to see what it made in the Farm Test window.': 'Clique para ver o que ela produziu na janela Teste de farm.',
   Close: 'Fechar',
   'Close Window': 'Fechar Janela',
-  'Close schematic and farm windows, stop the test server and wait for mod changes to finish.': 'Baixando…',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Feche o Minecraft Launcher antes de criar uma instância. O Litescape instala o Fabric e os mods necessários.',
+  'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
+    'Feche as janelas do visualizador e de fazendas, pare o servidor de teste e espere as alterações dos mods terminarem.',
   'Command, like op Steve': 'Comando, como op Steve',
   Compatible: 'Compatível',
   Copy: 'Copiar',
   'Copy Link': 'Copiar Link',
-  'Could not install. Check folder permissions and macOS Privacy & Security.': 'Verificando…',
-  'Could not start the installer. Check your permissions.': 'Falha no download. Confira sua conexão e o espaço livre.',
+  'Could not install. Check folder permissions and macOS Privacy & Security.':
+    'Falha na instalação. Confira as permissões da pasta e Privacidade e Segurança no macOS.',
+  'Could not start the installer. Check your permissions.':
+    'Não foi possível iniciar o instalador. Confira suas permissões.',
   'Could not verify Fabric and the Minecraft version. Check your launcher.':
     'Não foi possível verificar o Fabric e a versão do Minecraft. Confira o inicializador.',
   'Could not verify this update. Nothing was installed.':
@@ -45,10 +48,9 @@ export default {
   Day: 'Dia',
   Delete: 'Apagar',
   Download: 'Baixar',
-  'Download failed. Check your connection and free space.': 'Atualização verificada',
+  'Download failed. Check your connection and free space.': 'Falha no download. Confira sua conexão e o espaço livre.',
   'Downloading the server…': 'Baixando o servidor…',
-  'Downloading…':
-    'Feche as janelas de esquemas e fazendas, pare o servidor de teste e espere as alterações dos mods terminarem.',
+  'Downloading…': 'Baixando…',
   Edit: 'Editar',
   Exit: 'Sair',
   "Fabric doesn't support Minecraft {mc} yet": 'O Fabric ainda não suporta o Minecraft {mc}',
@@ -66,7 +68,7 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'Eu concordo com o <a href="https://aka.ms/MinecraftEULA" target="_blank">EULA do Minecraft</a>',
   Install: 'Instalar',
-  'Install and restart': 'Preparando a instalação…',
+  'Install and restart': 'Instalar e reiniciar',
   'Install the mod': 'Instalar o mod',
   'Install {version}': 'Instalar {version}',
   'Installing…': 'Instalando…',
@@ -118,11 +120,10 @@ export default {
   'Not a Fabric instance': 'Não é uma instância Fabric',
   'Open a schematic': 'Abrir um esquemático',
   'Open folder': 'Abrir pasta',
-  'Open installer':
-    'O macOS não abriu a atualização. Confira Privacidade e Segurança e tente novamente. O app não foi alterado.',
+  'Open installer': 'Abrir instalador',
   Paste: 'Colar',
   'Paste and Match Style': 'Colar e Igualar Estilo',
-  'Preparing installation…': 'Falha na instalação. Confira as permissões da pasta e Privacidade e Segurança no macOS.',
+  'Preparing installation…': 'Preparando a instalação…',
   Quit: 'Sair',
   'Quit {app}': 'Encerrar {app}',
   Redo: 'Refazer',
@@ -133,9 +134,10 @@ export default {
   'Running at localhost': 'Rodando em localhost',
   'Running game': 'Jogo em execução',
   'Save with replaced blocks': 'Salvar com blocos substituídos',
-  'Save your work. Litescape will close and reopen.': 'Não foi possível iniciar o instalador. Confira suas permissões.',
+  'Save your work. Litescape will close and reopen.':
+    'Salve seu trabalho. O Litescape será fechado e aberto novamente.',
   'Save your work. Litescape will close. Finish in the system installer and reopen the app.':
-    'Use o gerenciador de pacotes ou instale o Litescape em uma pasta com permissão de gravação.',
+    'Salve seu trabalho. O Litescape será fechado. Conclua a instalação no instalador do sistema e reabra o app.',
   Schematics: 'Esquemáticos',
   'Search library…': 'Pesquisar biblioteca…',
   'Select All': 'Selecionar Tudo',
@@ -194,11 +196,11 @@ export default {
   'Try again': 'Tentar de novo',
   Undo: 'Desfazer',
   Unfreeze: 'Descongelar',
-  'Update Litescape': 'Salve seu trabalho. O Litescape será fechado e aberto novamente.',
-  'Update verified':
-    'Salve seu trabalho. O Litescape será fechado. Conclua a instalação no instalador do sistema e reabra o app.',
-  'Use your package manager or a writable installation of Litescape.': 'Instalar e reiniciar',
-  'Verifying…': 'Abrir instalador',
+  'Update Litescape': 'Atualizar o Litescape',
+  'Update verified': 'Atualização verificada',
+  'Use your package manager or a writable installation of Litescape.':
+    'Use o gerenciador de pacotes ou instale o Litescape em uma pasta com permissão de gravação.',
+  'Verifying…': 'Verificando…',
   View: 'Visualizar',
   'View a build in 3D and check its materials without Minecraft.':
     'Veja uma construção em 3D e confira os materiais sem abrir o Minecraft.',
@@ -209,7 +211,8 @@ export default {
   Zoom: 'Zoom',
   'Zoom In': 'Ampliar',
   'Zoom Out': 'Reduzir',
-  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.': 'Cancelar',
+  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.':
+    'O macOS não abriu a atualização. Confira Privacidade e Segurança e tente novamente. O app não foi alterado.',
   '{error}.': '{error}.',
   '{error}. If Minecraft is running in that instance, close it and try again.':
     '{error}. Se o Minecraft estiver aberto nessa instância, feche-o e tente de novo.',

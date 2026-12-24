@@ -23,10 +23,10 @@ export default {
   'Click to see what it made in the Farm Test window.': '点击即可在农场测试窗口中查看产出。',
   Close: '关闭',
   'Close Window': '关闭窗口',
-  'Close schematic and farm windows, stop the test server and wait for mod changes to finish.':
-    '请关闭投影和农场窗口，停止测试服务器，并等待模组操作完成。',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     '创建实例前请先关闭 Minecraft 启动器。Litescape 会安装 Fabric 和所需的模组。',
+  'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
+    '请关闭查看器和农场窗口，停止测试服务器，并等待模组操作完成。',
   'Command, like op Steve': '命令，如 op Steve',
   Compatible: '兼容',
   Copy: '复制',

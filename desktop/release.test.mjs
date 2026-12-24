@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { test } from 'node:test';
-import { distribution, install, replaceBundle } from './install-update.js';
+import { distribution, install, replaceBundle, replaceImage } from './install-update.js';
 import { allowedRedirect, download, filename, published, verify } from './release.js';
 
 function home(ctx) {
@@ -195,4 +195,34 @@ test('a missing replacement or denied launch restores the running bundle', async
   );
   assert.equal(fs.readFileSync(build(target), 'utf8'), current);
   await replaceBundle(target, next, async (app) => assert.equal(fs.readFileSync(build(app), 'utf8'), version));
+});
+
+test('AppImage restores on scheduling errors and retains a runnable backup across exit', (ctx) => {
+  const dir = home(ctx);
+  const target = path.join(dir, 'Litescape.AppImage');
+  const file = path.join(dir, 'new.AppImage');
+  fs.writeFileSync(target, current, { mode: 0o700 });
+  fs.writeFileSync(file, version, { mode: 0o700 });
+  assert.throws(
+    () =>
+      replaceImage(target, file, current, {
+        relaunch() {
+          throw new Error('failed');
+        },
+      }),
+    /failed/,
+  );
+  assert.equal(fs.readFileSync(target, 'utf8'), current);
+  assert.deepEqual(fs.readdirSync(dir), ['Litescape.AppImage']);
+  fs.writeFileSync(file, version, { mode: 0o700 });
+  let options;
+  const backup = replaceImage(target, file, current, {
+    relaunch: (o) => {
+      options = o;
+    },
+  });
+  assert.deepEqual(options, { execPath: target, args: [] });
+  assert.equal(fs.readFileSync(target, 'utf8'), version);
+  assert.equal(fs.readFileSync(backup, 'utf8'), current);
+  fs.accessSync(backup, fs.constants.X_OK);
 });

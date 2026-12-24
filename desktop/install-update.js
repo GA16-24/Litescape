@@ -4,7 +4,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { asset, filename, metadata, verify } from './release.js';
 
-const run = promisify(execFile);
+export const PREVIOUS = 'Litescape (previous).app';
+const executeFile = promisify(execFile);
+const run = (file, args, options) => executeFile(file, args, { timeout: 60000, killSignal: 'SIGKILL', ...options });
 
 export async function distribution(platform, exe, env, execute = run) {
   if (platform === 'win32') return path.win32.basename(exe) === 'Litescape.exe' ? { kind: 'exe' } : null;
@@ -70,24 +72,24 @@ async function quarantine(file) {
   ]);
 }
 
-async function unpack(file, next, version) {
+async function unpack(file, next, version, signal) {
   await quarantine(file);
   const mount = path.join(path.dirname(file), 'volume');
-  await run('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount, file]);
   try {
+    await run('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mount, file]);
     const source = path.join(mount, 'Litescape.app');
+    signal.throwIfAborted();
     await checkBundle(source, version);
-    await run('/usr/bin/ditto', [source, next]);
+    await run('/usr/bin/ditto', [source, next], { signal, timeout: 120000 });
   } finally {
-    await run('/usr/bin/hdiutil', ['detach', mount]);
+    if (fs.existsSync(mount)) await run('/usr/bin/hdiutil', ['detach', mount]);
   }
   await checkBundle(next, version);
-
   await quarantine(next);
 }
 
 export async function replaceBundle(target, next, launch) {
-  const previous = path.join(path.dirname(next), 'Previous.app');
+  const previous = path.join(path.dirname(next), PREVIOUS);
   fs.renameSync(target, previous);
   try {
     fs.renameSync(next, target);
@@ -113,6 +115,28 @@ async function checkImage(target, current, signal) {
   await verify(target, asset(release, repo, current, filename(current, 'AppImage', process.arch)), signal, () => {});
 }
 
+// Electron only starts the replacement after exit. Keep a runnable fallback even if the new build never starts.
+export function replaceImage(target, file, current, app) {
+  const backup = path.join(
+    path.dirname(target),
+    `Litescape-${current}-backup-${path.basename(path.dirname(file)).slice(-6)}.AppImage`,
+  );
+  fs.linkSync(target, backup);
+  try {
+    fs.renameSync(file, target);
+  } catch (e) {
+    fs.unlinkSync(backup);
+    throw e;
+  }
+  try {
+    app.relaunch({ execPath: target, args: [] });
+  } catch (e) {
+    fs.renameSync(backup, target);
+    throw e;
+  }
+  return backup;
+}
+
 async function signature(next) {
   await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', next]);
   const { stderr } = await run('/usr/bin/codesign', ['-dvvv', next]);
@@ -127,18 +151,24 @@ export async function install(staged, signal, app, shell, commit) {
   if (kind === 'dmg') {
     const next = path.join(dir, 'Litescape.app');
     if (!staged.signature) {
-      await unpack(file, next, version);
+      await unpack(file, next, version, signal);
       staged.signature = await signature(next);
     } else if ((await signature(next)) !== staged.signature) throw new Error('Changed bundle');
     signal.throwIfAborted();
-    const result = await activateMac(target, next, current, staged.signature, app, commit);
+    const result = await activateMac(target, next, current, staged.signature, app, commit, signal);
     if (result) return result;
+    // Launch Services accepted the request, but the app might still fail during startup.
+    try {
+      fs.unlinkSync(file);
+      await shell.trashItem(path.join(dir, PREVIOUS));
+    } catch {
+      return;
+    }
   } else if (kind === 'AppImage') {
     await checkImage(target, current, signal);
     fs.chmodSync(file, 0o700);
     commit();
-    fs.renameSync(file, target);
-    app.relaunch({ execPath: target, args: [] });
+    replaceImage(target, file, current, app);
   } else {
     if (!['exe', 'rpm', 'deb'].includes(kind)) throw new Error('Unexpected package');
     if (kind === 'exe') fs.writeFileSync(`${file}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
@@ -151,11 +181,12 @@ export async function install(staged, signal, app, shell, commit) {
   } catch {}
 }
 
-async function activateMac(target, next, current, expected, app, commit) {
+async function activateMac(target, next, current, expected, app, commit, signal) {
   // Ask Launch Services before touching the installed copy. Keep the candidate in place for system approval.
   try {
-    await run('/usr/bin/open', ['-n', '-W', next, '--args', '--litescape-preflight'], { timeout: 120000 });
+    await run('/usr/bin/open', ['-n', '-W', next, '--args', '--litescape-preflight'], { timeout: 120000, signal });
   } catch {
+    signal.throwIfAborted();
     return 'approval';
   }
   if ((await signature(next)) !== expected) throw new Error('Changed bundle');

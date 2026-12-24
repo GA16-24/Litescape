@@ -360,8 +360,8 @@ function setupServer(mod, discover) {
     return dirs.list;
   };
   const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
-  openFarm = () => farm.openFarm();
-  openSchematic = () => farm.pickSchematic();
+  openFarm = () => !updater?.installing() && farm.openFarm();
+  openSchematic = () => !updater?.installing() && farm.pickSchematic();
   openFiles = farm.openFiles;
   if (pending.length) openFiles(pending);
   pending = [];
@@ -612,7 +612,7 @@ function follow(w) {
 
 /** Opens a viewer window on `at`, a viewer address, placed just off `from`. Null once VIEWERS are open. */
 function openViewer(at = null, from = null) {
-  if (viewers.size >= VIEWERS) return null;
+  if (updater?.installing() || viewers.size >= VIEWERS) return null;
   const n = freeNumber(new Set([...viewers.values()].map((v) => v.n)));
   // The main window opens at its saved bounds. Bounds on a monitor that's gone (or garbage) fall back to the default
   // size, placed by the OS. Another window opens a little below and right of the one it came from.
@@ -664,15 +664,7 @@ app.whenReady().then(async () => {
   await setupLang();
   openViewer();
   setupInstaller();
-  updater = setupUpdates(
-    viewers,
-    (updateWindow) =>
-      changes > 0 ||
-      server.state !== 'stopped' ||
-      BrowserWindow.getAllWindows().some(
-        (w) => w !== updateWindow && !viewers.has(w) && w !== settingsWin && w !== serverWin,
-      ),
-  );
+  updater = setupUpdates(viewers, () => changes > 0 || server.state !== 'stopped');
   // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
   // only open its own address with another hash, which a new window could load anyway. False at the cap.
   ipcMain.handle('open-window', (e, hash) => {
@@ -687,7 +679,7 @@ app.whenReady().then(async () => {
   // Follows the game if it restarts on another port.
   const tick = async () => {
     const url = current && (await alive(current, true)) ? current : await findViewer();
-    if (url !== current) {
+    if (!updater.installing() && url !== current) {
       current = url;
       for (const w of viewers.keys()) follow(w);
     }

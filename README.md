@@ -74,11 +74,11 @@ brew install --cask GA16-24/tap/litescape   # macOS and Linux
 
 On Windows, run the `.exe` from the [releases page](https://github.com/GA16-24/homebrew-tap/releases) (`win-arm64` on ARM). Linux without Homebrew: grab the `.AppImage`, `.deb` or `.rpm` there.
 
-Choose **Update Litescape** on the launcher or **Check for Updates…** in the app menu. You can cancel the download or choose **Later** and return to the verified update before quitting. Save your work and stop the test server before installing. Updating the app leaves installed mods alone.
+Choose **Update Litescape** on the launcher or **Check for Updates…** in the app menu. You can cancel the download or choose **Later** and return to the verified update before quitting. Save your work, close viewer and farm windows and stop the test server before installing. Updating the app leaves installed mods alone.
 
-- **Mac**, including Homebrew: run the app from a writable Applications folder. macOS may ask for approval in Privacy & Security. If it declines, the current app stays in place.
+- **Mac**, including Homebrew: run the app from a writable Applications folder. macOS may ask for approval in Privacy & Security. If it declines, the current app stays in place. If the update won’t start after handoff, you can recover **Litescape (previous).app** from Trash.
 - **Windows, Debian and RPM:** finish in the system installer and reopen Litescape.
-- **Linux AppImage:** a writable standalone copy can restart in place. For a Homebrew-managed copy, use `brew upgrade --cask GA16-24/tap/litescape`.
+- **Linux AppImage:** a writable standalone copy can restart in place. If the new app fails to start, open the backup AppImage left beside it. You can delete the backup after a successful restart. For a Homebrew-managed copy, use `brew upgrade --cask GA16-24/tap/litescape`.
 
 Older versions whose Download button opens a browser need one more regular install or package manager upgrade to get the updater.
 

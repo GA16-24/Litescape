@@ -20,6 +20,7 @@ const { setupUpdates } = await import('./updater.js');
 const frame = (win, page) => {
   const sender = win.webContents;
   sender.mainFrame = { url: new URL(page, import.meta.url).href };
+  sender.url = sender.mainFrame.url;
   return { sender, senderFrame: sender.mainFrame };
 };
 
@@ -97,6 +98,11 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   await until(second, 'busy');
   assert.equal(downloads, 1);
   busy = false;
+  launcher.webContents.url = 'http://127.0.0.1:8723/';
+  await send(second, 'install');
+  await until(second, 'busy');
+  assert.deepEqual(opened, []);
+  launcher.webContents.url = homeFrame.senderFrame.url;
   const [file] = fs.globSync(`.litescape-*/${name}`, { cwd: home });
   fs.writeFileSync(path.join(home, file), Buffer.alloc(payload.length));
   await send(second, 'install');

@@ -15,7 +15,7 @@ export default {
     'Не удаётся понять, какая версия Minecraft в этой папке. Сначала установите в неё Fabric API.',
   "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
     'Не удаётся проверить файлы модов. Проверьте ссылки в папке mods или управляйте этой сборкой через лаунчер.',
-  Cancel: 'Обновить Litescape',
+  Cancel: 'Отмена',
   'Check for Updates…': 'Проверить обновления…',
   'Checking for updates…': 'Проверка обновлений…',
   'Choose a Minecraft instance folder': 'Выберите папку сборки Minecraft',
@@ -23,15 +23,17 @@ export default {
   'Click to see what it made in the Farm Test window.': 'Нажмите, чтобы увидеть выход фермы в окне «Тест фермы».',
   Close: 'Закрыть',
   'Close Window': 'Закрыть окно',
-  'Close schematic and farm windows, stop the test server and wait for mod changes to finish.': 'Загрузка…',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Закройте Minecraft Launcher перед созданием сборки. Litescape установит Fabric и необходимые моды.',
+  'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
+    'Закройте окна просмотра и ферм, остановите тестовый сервер и дождитесь окончания изменений модов.',
   'Command, like op Steve': 'Команда, например op Steve',
   Compatible: 'Совместимо',
   Copy: 'Копировать',
   'Copy Link': 'Копировать ссылку',
-  'Could not install. Check folder permissions and macOS Privacy & Security.': 'Проверка…',
-  'Could not start the installer. Check your permissions.': 'Ошибка загрузки. Проверьте подключение и свободное место.',
+  'Could not install. Check folder permissions and macOS Privacy & Security.':
+    'Ошибка установки. Проверьте права на папку и раздел «Конфиденциальность и безопасность» в macOS.',
+  'Could not start the installer. Check your permissions.': 'Не удалось запустить установщик. Проверьте права доступа.',
   'Could not verify Fabric and the Minecraft version. Check your launcher.':
     'Не удалось проверить Fabric и версию Minecraft. Проверьте настройки лаунчера.',
   'Could not verify this update. Nothing was installed.': 'Не удалось проверить обновление. Ничего не установлено.',
@@ -44,9 +46,9 @@ export default {
   Day: 'День',
   Delete: 'Удалить',
   Download: 'Скачать',
-  'Download failed. Check your connection and free space.': 'Обновление проверено',
+  'Download failed. Check your connection and free space.': 'Ошибка загрузки. Проверьте подключение и свободное место.',
   'Downloading the server…': 'Загрузка сервера…',
-  'Downloading…': 'Закройте окна схем и ферм, остановите тестовый сервер и дождитесь окончания изменений модов.',
+  'Downloading…': 'Загрузка…',
   Edit: 'Правка',
   Exit: 'Выход',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric пока не поддерживает Minecraft {mc}',
@@ -64,7 +66,7 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'Я принимаю <a href="https://aka.ms/MinecraftEULA" target="_blank">EULA Minecraft</a>',
   Install: 'Установить',
-  'Install and restart': 'Подготовка к установке…',
+  'Install and restart': 'Установить и перезапустить',
   'Install the mod': 'Установить мод',
   'Install {version}': 'Установить {version}',
   'Installing…': 'Установка…',
@@ -118,12 +120,10 @@ export default {
   'Not a Fabric instance': 'Не сборка Fabric',
   'Open a schematic': 'Открыть схему',
   'Open folder': 'Открыть папку',
-  'Open installer':
-    'macOS не открыла обновление. Проверьте раздел «Конфиденциальность и безопасность» и повторите попытку. Приложение не изменено.',
+  'Open installer': 'Открыть установщик',
   Paste: 'Вставить',
   'Paste and Match Style': 'Вставить и согласовать стиль',
-  'Preparing installation…':
-    'Ошибка установки. Проверьте права на папку и раздел «Конфиденциальность и безопасность» в macOS.',
+  'Preparing installation…': 'Подготовка к установке…',
   Quit: 'Выйти',
   'Quit {app}': 'Завершить {app}',
   Redo: 'Повторить',
@@ -134,9 +134,9 @@ export default {
   'Running at localhost': 'Работает на localhost',
   'Running game': 'Запущенная игра',
   'Save with replaced blocks': 'Сохранить с заменёнными блоками',
-  'Save your work. Litescape will close and reopen.': 'Не удалось запустить установщик. Проверьте права доступа.',
+  'Save your work. Litescape will close and reopen.': 'Сохраните работу. Litescape закроется и запустится снова.',
   'Save your work. Litescape will close. Finish in the system installer and reopen the app.':
-    'Используйте менеджер пакетов или установите Litescape в папку с правом записи.',
+    'Сохраните работу. Litescape закроется. Завершите установку в системном установщике и снова откройте приложение.',
   Schematics: 'Схемы',
   'Search library…': 'Поиск в библиотеке…',
   'Select All': 'Выбрать все',
@@ -195,11 +195,11 @@ export default {
   'Try again': 'Попробовать снова',
   Undo: 'Отменить',
   Unfreeze: 'Разморозить',
-  'Update Litescape': 'Сохраните работу. Litescape закроется и запустится снова.',
-  'Update verified':
-    'Сохраните работу. Litescape закроется. Завершите установку в системном установщике и снова откройте приложение.',
-  'Use your package manager or a writable installation of Litescape.': 'Установить и перезапустить',
-  'Verifying…': 'Открыть установщик',
+  'Update Litescape': 'Обновить Litescape',
+  'Update verified': 'Обновление проверено',
+  'Use your package manager or a writable installation of Litescape.':
+    'Используйте менеджер пакетов или установите Litescape в папку с правом записи.',
+  'Verifying…': 'Проверка…',
   View: 'Вид',
   'View a build in 3D and check its materials without Minecraft.':
     'Смотрите постройку в 3D и проверяйте список материалов без запуска Minecraft.',
@@ -210,7 +210,8 @@ export default {
   Zoom: 'Масштаб',
   'Zoom In': 'Увеличить',
   'Zoom Out': 'Уменьшить',
-  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.': 'Отмена',
+  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.':
+    'macOS не открыла обновление. Проверьте раздел «Конфиденциальность и безопасность» и повторите попытку. Приложение не изменено.',
   '{error}.': '{error}.',
   '{error}. If Minecraft is running in that instance, close it and try again.':
     '{error}. Если в этой сборке запущен Minecraft, закройте его и попробуйте снова.',
