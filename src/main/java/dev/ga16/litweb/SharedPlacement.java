@@ -25,7 +25,7 @@ final class SharedPlacement {
 	private static final Pattern PLACED = Pattern.compile("minecraft:((glow_)?item_frame|painting|armor_stand|((chest|hopper|tnt|furnace|command_block)_)?minecart|end_crystal|[a-z_]+_(boat|raft))");
 
 	/** Only material IDs from enabled regions, never the names or other data in entity tags. */
-	static Set<String> entityItems(Path file, NbtAccounter budget) throws IOException {
+	static Set<String> materialRows(Path file, NbtAccounter budget) throws IOException {
 		CompoundTag root = NbtIo.readCompressed(file, budget);
 		if (!(root.get("Schematics") instanceof CompoundTag schematic) || !(schematic.get("Regions") instanceof CompoundTag regions)
 			|| !(root.get("SubRegions") instanceof CompoundTag placements)) throw invalid();
@@ -35,37 +35,45 @@ final class SharedPlacement {
 		//?} else
 		//for (String name : regions.getAllKeys()) {
 			if (!(placements.get(name) instanceof CompoundTag sub) || !enabled(sub)
-				|| !(regions.get(name) instanceof CompoundTag region) || !(region.get("Entities") instanceof ListTag entities)) continue;
+				|| !(regions.get(name) instanceof CompoundTag region)) continue;
+			// The viewer counts raw Items even in campfires, which aren't progress-checked containers.
+			if (region.get("TileEntities") instanceof ListTag tiles) for (var tile : tiles) {
+				if (tile instanceof CompoundTag block && block.get("Items") instanceof ListTag items)
+					for (var t : items) if (t instanceof CompoundTag item) addItem(ids, "container|", item);
+			}
+			if (!(region.get("Entities") instanceof ListTag entities)) continue;
 			for (var tag : entities) {
 				if (!(tag instanceof CompoundTag entity)) continue;
 				String id = string(entity, "id");
 				//? if <1.21.2 {
-				/*if (id.equals("minecraft:boat") || id.equals("minecraft:chest_boat")) {
+				/*// Litematica 1.21.1 reloads a chest boat as an oak boat.
+				if (id.equals("minecraft:chest_boat")) id = "minecraft:oak_boat";
+				if (id.equals("minecraft:boat")) {
 					String wood = string(entity, "Type");
-					id = "minecraft:" + (wood.isEmpty() ? "oak" : wood) + (id.endsWith("chest_boat") ? "_chest" : "") + (wood.equals("bamboo") ? "_raft" : "_boat");
+					id = "minecraft:" + (wood.isEmpty() ? "oak" : wood) + (wood.equals("bamboo") ? "_raft" : "_boat");
 				}
 				*///?}
 				if (id.length() > 200 || !PLACED.matcher(id).matches()) continue;
 				if (ids.size() >= 4096) return ids;
-				ids.add(id);
-				if (entity.get("Item") instanceof CompoundTag item) addItem(ids, item);
+				ids.add("entity|" + id);
+				if (entity.get("Item") instanceof CompoundTag item) addItem(ids, "entity|", item);
 				if (entity.get("equipment") instanceof CompoundTag gear) {
 					for (String slot : List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "body", "saddle"))
-						if (gear.get(slot) instanceof CompoundTag item) addItem(ids, item);
+						if (gear.get(slot) instanceof CompoundTag item) addItem(ids, "entity|", item);
 				}
 				for (String key : List.of("ArmorItems", "HandItems")) {
 					if (!(entity.get(key) instanceof ListTag items)) continue;
 					int slots = key.equals("ArmorItems") ? 4 : 2;
-					for (int i = 0; i < Math.min(items.size(), slots); i++) if (items.get(i) instanceof CompoundTag item) addItem(ids, item);
+					for (int i = 0; i < Math.min(items.size(), slots); i++) if (items.get(i) instanceof CompoundTag item) addItem(ids, "entity|", item);
 				}
 			}
 		}
 		return ids;
 	}
 
-	private static void addItem(Set<String> ids, CompoundTag item) {
+	private static void addItem(Set<String> ids, String category, CompoundTag item) {
 		String id = string(item, "id");
-		if (id.length() <= 200 && ids.size() < 4096) ids.add(id);
+		if (!id.isEmpty() && id.length() <= 200 && ids.size() < 4096) ids.add(category + id);
 	}
 
 	private static String string(CompoundTag tag, String key) {

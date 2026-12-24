@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
-// Both frames load the mod's own viewer and contact their respective Minecraft clients directly.
+// Record each viewer in its own top-level browser context, as on two players' computers.
 export async function claimDemo(players, id, dir) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
   try {
-    const viewport = { width: 1440, height: 640 };
-    const page = await browser.newPage({ viewport, locale: 'en-US', recordVideo: { dir, size: viewport } });
-    await page.route('**/claim-demo', (route) => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
-    await page.goto(`${players[0].origin}/claim-demo`);
-    await page.setContent(`<style>
-      body {margin:0;display:flex;background:#162334;color:white;font:600 19px/48px system-ui}
-      section {width:50%;text-align:center} iframe {width:100%;height:592px;display:block;border:none}
-      </style>${players.map((p) => `<section>${p.name}<iframe src="${p.origin}/#/shared/${id}"></iframe></section>`).join('')}`);
-    const [left, right] = players.map((_, i) => page.locator('iframe').nth(i).contentFrame());
+    const viewport = { width: 720, height: 592 };
+    const views = await Promise.all(
+      players.map(async (player) => {
+        const page = await browser.newPage({ viewport, locale: 'en-US', recordVideo: { dir, size: viewport } });
+        page.on('pageerror', (error) => console.error(player.name, error.message));
+        page.on('response', (r) => {
+          if (r.status() >= 400) console.error(player.name, new URL(r.url()).pathname, r.status());
+        });
+        await page.goto(`${player.origin}/#/shared/${id}`);
+        return page;
+      }),
+    );
+    const [left, right] = views;
     const stone = (frame) => frame.locator('.mat-row:has([data-tick="block|minecraft:stone"])');
-    for (const frame of [left, right]) {
+    for (const frame of views) {
       await frame.locator('#toggle-inspector').click();
       await stone(frame).getByRole('button', { name: 'Claim Stone', exact: true }).waitFor();
       await frame.locator('#jump-mats').click();
@@ -37,7 +42,11 @@ export async function claimDemo(players, id, dir) {
     await stone(right).getByRole('button', { name: 'Release Stone' }).click();
     await stone(left).locator('[data-claim]').waitFor();
     await delay(1000);
-    await page.close();
+    await Promise.all(views.map((page) => page.close()));
+    for (const [i, page] of views.entries()) {
+      await page.video().saveAs(join(dir, `${players[i].name}.webm`));
+      await page.video().delete();
+    }
   } finally {
     await browser.close();
   }

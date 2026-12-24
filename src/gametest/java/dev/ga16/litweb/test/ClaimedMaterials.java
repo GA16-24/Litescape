@@ -9,6 +9,28 @@ import static dev.ga16.litweb.test.SharedSwaps.shared;
 import com.google.gson.JsonObject;
 
 final class ClaimedMaterials {
+	static void verifyPalette(EndToEndTest.Views v, String id) {
+		var ctx = v.ctx();
+		String path = "/api/claims";
+		JsonObject state = json(call(ctx, "GET", "/api/state")), query = new JsonObject();
+		query.add("session", state.get("claimSession"));
+		query.addProperty("id", id);
+		for (var e : state.getAsJsonArray("shared")) {
+			var s = e.getAsJsonObject();
+			if (s.get("id").getAsString().equals(id)) query.add("updated", s.get("updated"));
+		}
+		JsonObject first = json(call(ctx, "POST", path, query.toString()));
+		query.add("generation", first.get("generation"));
+		query.addProperty("expected", "");
+		query.addProperty("row", "block|minecraft:dirt");
+		check(send(ctx, "POST", path, query.toString()).body().contains("Invalid material"), "unused palette entry refused");
+		query.addProperty("row", "block|minecraft:stone");
+		check(json(call(ctx, "POST", path, query.toString())).getAsJsonObject("rows").has("block|minecraft:stone"), "high index claim");
+		query.addProperty("id", v.sharedId());
+		query.add("updated", shared(v).get("updated"));
+		check(json(call(ctx, "POST", path, query.toString())).get("conflict").getAsBoolean(), "claim generation belongs to one share");
+	}
+
 	static void verify(EndToEndTest.Views v) {
 		var ctx = v.ctx();
 		String path = "/api/claims";
@@ -28,7 +50,11 @@ final class ClaimedMaterials {
 			take.addProperty("row", row);
 			check(send(ctx, "POST", path, take.toString()).statusCode() != 200, "invalid row refused: " + row);
 		}
-		for (String row : new String[] {"block|minecraft:oak_planks", "container|minecraft:bread", "entity|minecraft:item_frame"}) {
+		String boat = "entity|minecraft:spruce_chest_boat";
+		//? if <1.21.2
+		//boat = "entity|minecraft:oak_boat";
+		for (String row : new String[] {"block|minecraft:oak_planks", "container|minecraft:bread", "container|minecraft:beef",
+				"container|minecraft:cod", "entity|minecraft:item_frame", "entity|minecraft:diamond", boat}) {
 			take.addProperty("row", row);
 			JsonObject first = json(call(ctx, "POST", path, take.toString()));
 			JsonObject mine = first.getAsJsonObject("rows").getAsJsonObject(row);

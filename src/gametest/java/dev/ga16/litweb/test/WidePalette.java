@@ -41,6 +41,7 @@ final class WidePalette {
 			}
 		}
 		check(contributors != null, "a block placed on a high palette index counts");
+		ClaimedMaterials.verifyPalette(v, id);
 		check(upload(v, data, 1).equals(id), "surroundings capture around a high palette index");
 		check(json(call(ctx, "GET", "/api/view?type=shared&id=" + id)).has("terrainFrom"), "the view of it shows its surroundings");
 		call(ctx, "POST", "/api/unshare?id=" + id);

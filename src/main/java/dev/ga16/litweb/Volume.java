@@ -12,6 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +112,20 @@ public final class Volume {
 		}
 		if (boxes.isEmpty()) throw new IllegalArgumentException("Selection has no complete boxes");
 		return u;
+	}
+
+	/** A decoded palette can contain unused entries. Only count IDs present in the plan. */
+	Set<String> materialBlocks() {
+		Set<String> used = new HashSet<>();
+		boolean[] seen = new boolean[palette.size()];
+		for (short block : blocks) {
+			int index = block & 0xffff;
+			if (seen[index]) continue;
+			seen[index] = true;
+			BlockState state = palette.get(index);
+			if (state != null && !state.isAir()) used.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+		}
+		return used;
 	}
 
 	public short idOf(@Nullable BlockState state) {

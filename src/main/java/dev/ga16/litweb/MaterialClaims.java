@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Predicate;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Server thread, one board per live revision of a share. Disconnecting doesn't abandon a collection run. */
@@ -18,13 +18,30 @@ final class MaterialClaims {
 
 	private record Collector(String uuid, String name, String token) {}
 
-	@org.jspecify.annotations.Nullable Set<String> entityItems;
+	@org.jspecify.annotations.Nullable Set<String> placementRows;
+	@org.jspecify.annotations.Nullable Set<String> blockRows;
 	private final Map<String, Collector> rows = new HashMap<>();
 	private String generation = UUID.randomUUID().toString();
 
-	void accessChanged(Predicate<String> allowed) {
-		rows.values().removeIf(c -> !allowed.test(c.uuid));
-		generation = UUID.randomUUID().toString();
+	// An operator can gain or lose access without an edit to the share's player list.
+	void reconcile(MinecraftServer server, LitWeb.Shared share, boolean accessChanged) {
+		if (rows.values().removeIf(c -> !allowed(server, share, c)) || accessChanged) generation = UUID.randomUUID().toString();
+	}
+
+	private static boolean allowed(MinecraftServer server, LitWeb.Shared share, Collector c) {
+		if (LitWeb.listed(share, c.uuid)) return true;
+		UUID id = UUID.fromString(c.uuid);
+		var players = server.getPlayerList();
+		ServerPlayer online = players.getPlayer(id);
+		if (online != null) return LitWeb.canSee(online, share);
+		//? if >=1.21.9 {
+		var entry = players.getOps().get(new net.minecraft.server.players.NameAndId(id, c.name));
+		//?} else
+		//var entry = players.getOps().get(new com.mojang.authlib.GameProfile(id, c.name));
+		//? if >=1.21.11 {
+		return entry != null && entry.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+		//?} else
+		//return entry != null && entry.getLevel() >= 2;
 	}
 
 	JsonObject request(ServerPlayer player, JsonObject request, Material material) throws IOException {

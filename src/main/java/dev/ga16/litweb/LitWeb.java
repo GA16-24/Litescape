@@ -306,9 +306,13 @@ public final class LitWeb implements ModInitializer {
 		return s.owner.equals(player.getStringUUID()) || isOp(player);
 	}
 
+	static boolean listed(Shared s, String uuid) {
+		return s.access == null || s.access.equals("everyone") || s.owner.equals(uuid)
+			|| s.access.equals("players") && s.players.containsKey(uuid);
+	}
+
 	static boolean canSee(ServerPlayer player, Shared s) {
-		if (s.access == null || s.access.equals("everyone") || canManage(player, s)) return true;
-		return s.access.equals("players") && s.players.containsKey(player.getStringUUID());
+		return listed(s, player.getStringUUID()) || isOp(player);
 	}
 
 	private void handle(MinecraftServer server, ServerPlayer player, Req req) throws IOException {
@@ -397,6 +401,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
 				afford(player);
 				spend(player, a.has("row") ? 65536 : 4096);
+				s.claims.reconcile(server, s, false);
 				byte[] out = s.claims.request(player, a, row -> material(s, player, row)).toString().getBytes(StandardCharsets.UTF_8);
 				spend(player, out.length);
 				send(player, req.req(), "", out);
@@ -415,7 +420,7 @@ public final class LitWeb implements ModInitializer {
 				}
 				s.access = access;
 				s.players = players;
-				s.claims.accessChanged(u -> u.equals(s.owner) || access.equals("everyone") || access.equals("players") && players.containsKey(u));
+				s.claims.reconcile(server, s, true);
 				// Someone who loses access chooses again whether to show themselves if they get it back.
 				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
 				saveIndexAndBroadcast(server);
@@ -1125,21 +1130,25 @@ public final class LitWeb implements ModInitializer {
 		Identifier key = Identifier.tryParse(id);
 		if (key == null || !key.toString().equals(id) || id.equals("minecraft:air")) return false;
 		return switch (row.substring(0, separator)) {
-			case "block" -> volume(s, player, true).palette.stream().anyMatch(b -> b != null && !b.isAir()
-				&& BuiltInRegistries.BLOCK.getKey(b.getBlock()).equals(key));
-			case "container" -> wants(s).orElse(List.of()).stream().flatMap(w -> w.items().values().stream())
-				.anyMatch(item -> BuiltInRegistries.ITEM.getKey(item.getItem()).equals(key));
-			case "entity" -> {
+			case "block" -> {
+				if (s.claims.blockRows == null) {
+					Volume v = volume(s, player, true);
+					spend(player, v.blocks.length);
+					s.claims.blockRows = v.materialBlocks();
+				}
+				yield s.claims.blockRows.contains(id);
+			}
+			case "container", "entity" -> {
 				if (!s.placement || BuiltInRegistries.ITEM.getOptional(key).isEmpty()) yield false;
-				if (s.claims.entityItems == null) {
+				if (s.claims.placementRows == null) {
 					NbtAccounter budget = NbtAccounter.create(256L << 20);
 					try {
-						s.claims.entityItems = SharedPlacement.entityItems(dir.resolve(s.id + ".litematic"), budget);
+						s.claims.placementRows = SharedPlacement.materialRows(dir.resolve(s.id + ".litematic"), budget);
 					} finally {
 						spend(player, budget.getUsage());
 					}
 				}
-				yield s.claims.entityItems.contains(id);
+				yield s.claims.placementRows.contains(row);
 			}
 			default -> false;
 		};

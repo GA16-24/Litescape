@@ -550,6 +550,14 @@ level-seed=816742
   await denied(id);
   await api(owner, `view?type=shared&id=${id}`);
   await op(builder, true);
+  const operatorTake = { ...take, generation: (await claims(owner, id)).generation };
+  assert(!(await claims(builder, id, operatorTake)).conflict);
+  await api(owner, 'access', { id, access: 'private', players: {} });
+  assert.equal((await claims(owner, id)).rows[stone].name, builder.name);
+  await op(builder, false);
+  await claims(builder, id, operatorTake, /no longer shared/);
+  assert.deepEqual((await claims(owner, id)).rows, {});
+  await op(builder, true);
   const persistentApproval = await adminGrant(id, true);
   await playerCommand(owner, 'publish Bridge', 'continues after server restarts');
   await playerCommand(owner, `publish-persistent ${persistentApproval} River Span`, 'Publishing');
