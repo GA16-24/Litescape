@@ -359,9 +359,10 @@ function setupServer(mod, discover) {
     }
     return dirs.list;
   };
-  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
-  openFarm = () => !updater?.installing() && farm.openFarm();
-  openSchematic = () => !updater?.installing() && farm.pickSchematic();
+  const withWork = (fn) => (updater?.installing() ? undefined : changing(fn));
+  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside, withWork });
+  openFarm = () => farm.openFarm();
+  openSchematic = () => withWork(() => farm.pickSchematic());
   openFiles = farm.openFiles;
   if (pending.length) openFiles(pending);
   pending = [];
@@ -664,7 +665,7 @@ app.whenReady().then(async () => {
   await setupLang();
   openViewer();
   setupInstaller();
-  updater = setupUpdates(viewers, () => changes > 0 || server.state !== 'stopped');
+  updater = setupUpdates(viewers, () => changes > 0 || opening.length > 0 || server.state !== 'stopped');
   // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
   // only open its own address with another hash, which a new window could load anyway. False at the cap.
   ipcMain.handle('open-window', (e, hash) => {

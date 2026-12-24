@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { app, BrowserWindow, shell, stub } from './stub-electron.mjs';
+import { app, BrowserWindow, shell, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -16,7 +16,6 @@ registerHooks({
       ? { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true }
       : next(spec, ctx),
 });
-const { setupUpdates } = await import('./updater.js');
 const frame = (win, page) => {
   const sender = win.webContents;
   sender.mainFrame = { url: new URL(page, import.meta.url).href };
@@ -41,7 +40,8 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   const payload = Buffer.from('synthetic');
   const digest = `sha256:${hash('sha256', payload)}`;
   let downloads = 0;
-  globalThis.fetch = async () => Response.json({ tag_name: 'v1.0.0' });
+  globalThis.fetch = async (url) =>
+    String(url).startsWith('https://api.github.com/') ? Response.json({ tag_name: 'v1.0.0' }) : Response.error();
   stub.request = ({ url }) => {
     const req = new EventEmitter();
     req.setHeader = () => {};
@@ -64,18 +64,24 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
     };
     return req;
   };
-  let busy = true;
+  const handoff = Promise.withResolvers();
   const opened = [];
-  shell.openPath = async (file) => {
+  shell.openPath = (file) => {
     opened.push(path.basename(file));
-    return '';
+    return handoff.promise;
   };
-  const launcher = new BrowserWindow({});
+  const quit = ctx.mock.method(app, 'quit');
+  process.resourcesPath = home;
+  process.getSystemVersion = () => '1';
+  process.argv = [process.execPath];
+  ctx.mock.method(os, 'homedir', () => home);
+  const { setInterval: every, setTimeout: later } = globalThis;
+  globalThis.setInterval = (...args) => every(...args).unref();
+  globalThis.setTimeout = (...args) => later(...args).unref();
+  await import('./main.js');
+  await setImmediate();
+  const [launcher] = BrowserWindow.all;
   const homeFrame = frame(launcher, 'waiting.html');
-  const timer = globalThis.setInterval;
-  globalThis.setInterval = (...args) => timer(...args).unref();
-  const updater = setupUpdates(new Set([launcher]), () => busy);
-  globalThis.setInterval = timer;
   const send = stub.handlers.update;
   await assert.rejects(send(homeFrame, 'install'), /Not allowed/);
   await assert.rejects(send({ ...homeFrame, senderFrame: { ...homeFrame.senderFrame } }, 'download'), /Not allowed/);
@@ -91,13 +97,24 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   };
   await until(source, 'ready');
   first.close();
-  updater.open();
+  stub.menu.template
+    .flatMap((menu) => menu.submenu)
+    .find((item) => item.label === 'Check for Updates…')
+    .click();
   const second = frame(BrowserWindow.all.at(-1), 'update.html');
   await assert.rejects(send(source, 'install'), /Not allowed/);
+  const filePath = path.join(home, 'cottage.litematic');
+  fs.copyFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url), filePath);
+  const reader = Object.assign(new EventEmitter(), { kill() {}, postMessage() {} });
+  const reads = ctx.mock.method(utilityProcess, 'fork', () => reader);
+  const drop = () => stub.listeners['open-files'](homeFrame, [filePath]);
+  drop();
+  assert.equal(reads.mock.callCount(), 1);
   await send(second, 'install');
   await until(second, 'busy');
   assert.equal(downloads, 1);
-  busy = false;
+  reader.emit('message', { error: 'Read cancelled' });
+  await setImmediate();
   launcher.webContents.url = 'http://127.0.0.1:8723/';
   await send(second, 'install');
   await until(second, 'busy');
@@ -115,4 +132,17 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   await until(second, 'installing');
   assert.deepEqual(opened, [name]);
   assert.equal(downloads, 2);
+  const windows = BrowserWindow.all.length;
+  drop();
+  app.emit('second-instance', {}, [process.execPath, filePath], home);
+  app.emit('open-file', { preventDefault() {} }, filePath);
+  await new Promise((resolve) => later(resolve, 5));
+  assert.equal(quit.mock.callCount(), 0);
+  handoff.resolve('');
+  await setImmediate();
+  assert.equal(quit.mock.callCount(), 1);
+  drop();
+  assert.equal(reads.mock.callCount(), 1);
+  assert.equal(BrowserWindow.all.length, windows);
+  assert.equal(fs.existsSync(path.join(home, 'schematics.json')), false);
 });

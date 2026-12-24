@@ -141,7 +141,18 @@ test('requires package ownership, leaves Caskroom alone and rejects symlinked Ap
     kind: 'brew',
   });
   if (process.platform === 'win32') return;
-  const image = path.join(dir, 'Litescape.AppImage');
+  const prefix = path.join(dir, 'brew');
+  const appDir = path.join(dir, 'Applications');
+  fs.mkdirSync(appDir);
+  const moved = path.join(appDir, 'Litescape.AppImage');
+  fs.writeFileSync(moved, bytes);
+  const env = { APPIMAGE: fs.realpathSync(moved), APPDIR: dir, HOMEBREW_PREFIX: prefix };
+  assert.equal(await linux(env), null);
+  const cask = path.join(prefix, 'Caskroom', 'litescape', current);
+  fs.mkdirSync(cask, { recursive: true });
+  fs.symlinkSync(moved, path.join(cask, filename(current, 'AppImage', process.arch)));
+  assert.deepEqual(await linux(env), { kind: 'brew' });
+  const image = path.join(dir, filename(current, 'AppImage', process.arch));
   fs.writeFileSync(image, bytes);
   fs.symlinkSync(image, `${image}.AppImage`);
   assert.equal(await linux({ APPIMAGE: `${image}.AppImage`, APPDIR: dir }), null);

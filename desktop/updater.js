@@ -193,6 +193,6 @@ export function setupUpdates(viewers, changing) {
       if (job && state.phase === 'preparing') job.abort();
       return !!job && ['installing', 'preparing'].includes(state.phase);
     },
-    installing: () => !!job && state.phase === 'installing',
+    installing: () => state.phase === 'installing',
   };
 }

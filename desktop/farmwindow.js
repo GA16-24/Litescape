@@ -80,7 +80,7 @@ function writeCopy(dest, previous, out) {
  * mod: the bundled mod jar, from bundledMod(). server: the LocalServer. startServer(): starts it. instanceDirs(): the
  * game folders found, whose schematics/ folders are listed. openOutside(url): opens a link in the browser.
  */
-export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside }) {
+export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside, withWork = (fn) => fn() }) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
   const opened = () => {
@@ -415,7 +415,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
 
-  const openFarm = (id) => showWindow(true, id);
+  const openFarm = (id) => withWork(() => showWindow(true, id));
   const openViewer = (id) => showWindow(false, id);
 
   function showWindow(farm, id) {
@@ -479,7 +479,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
    * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
    * Files are never moved or written. Pass null when the page opens the file itself. Returns the shown id.
    */
-  async function openFiles(paths, show = openViewer) {
+  function openFiles(paths, show = openViewer) {
+    // The OS, file picker and drops share this gate. An in-flight read must finish before an update commits.
+    return withWork(() => readFiles(paths, show));
+  }
+
+  async function readFiles(paths, show) {
     const ok = [];
     const failed = [];
     for (const p of new Set(paths)) {

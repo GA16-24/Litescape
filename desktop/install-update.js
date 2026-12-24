@@ -2,11 +2,30 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { subdirs } from './discovery.js';
 import { asset, filename, metadata, verify } from './release.js';
 
 export const PREVIOUS = 'Litescape (previous).app';
 const executeFile = promisify(execFile);
 const run = (file, args, options) => executeFile(file, args, { timeout: 60000, killSignal: 'SIGKILL', ...options });
+
+// Current Homebrew moves the image to a configurable directory and links back from its versioned Caskroom.
+function managedImage(target, env) {
+  if (target.includes('/Caskroom/litescape/')) return true;
+  if (path.basename(target) !== 'Litescape.AppImage') return false;
+  const prefixes = [env.HOMEBREW_PREFIX, '/home/linuxbrew/.linuxbrew', env.HOME && path.join(env.HOME, '.linuxbrew')];
+  for (const prefix of prefixes) {
+    if (!prefix || !path.isAbsolute(prefix)) continue;
+    for (const dir of subdirs(path.join(prefix, 'Caskroom', 'litescape'))) {
+      const source = filename(path.basename(dir), 'AppImage', process.arch);
+      if (!source) continue;
+      const link = path.join(dir, source);
+      if (fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() && fs.realpathSync(link) === target)
+        return true;
+    }
+  }
+  return false;
+}
 
 export async function distribution(platform, exe, env, execute = run) {
   if (platform === 'win32') return path.win32.basename(exe) === 'Litescape.exe' ? { kind: 'exe' } : null;
@@ -24,7 +43,9 @@ export async function distribution(platform, exe, env, execute = run) {
   if (platform === 'linux') {
     const target = env.APPIMAGE;
     if (target) {
-      if (target.includes('/Caskroom/litescape/')) return { kind: 'brew' };
+      if (managedImage(target, env)) return { kind: 'brew' };
+      // A custom prefix may not be visible to a desktop launch. Reserve the cask's fixed target name.
+      if (path.basename(target) === 'Litescape.AppImage') return null;
       if (
         path.isAbsolute(target) &&
         target.endsWith('.AppImage') &&
