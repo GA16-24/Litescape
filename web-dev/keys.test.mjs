@@ -12,6 +12,7 @@ test('a Latin layout uses the typed letter', () => {
   assert.equal(key('k', 'KeyV'), 'k'); // Dvorak's K, which Cmd+K must follow
   assert.equal(key('q', 'KeyA'), 'q'); // AZERTY
   assert.equal(key('ı', 'KeyR'), 'ı'); // Turkish F: a Latin letter outside ASCII, so R stays on the key labelled R
+  assert.equal(key('İ', 'KeyI'), 'i\u0307'); // lowercasing can produce more than one code point
 });
 
 test('a non-Latin layout falls back to the physical letter key', () => {
@@ -28,6 +29,7 @@ test('a non-Latin layout falls back to the physical letter key', () => {
   assert.equal(key('،', 'KeyK'), 'k'); // Arabic 101 Shift+K: Arabic punctuation, so Ctrl+Shift+K opens search as on QWERTY
   assert.equal(key('\u0301', 'KeyS'), '\u0301'); // a generic combining mark isn't a layout's letter
   assert.equal(key('ж', 'Semicolon'), 'ж'); // Russian, but not a letter key on QWERTY
+  assert.equal(shortcutKey({ key: 'Л', code: 'KeyK', altKey: true }), 'л');
   // AltGr on Windows sets ctrlKey and altKey; its character must not turn into Ctrl+K
   assert.equal(shortcutKey({ key: 'क़', code: 'KeyK', ctrlKey: true, altKey: true }), 'क़');
 });
@@ -38,5 +40,11 @@ test('digits, ? and named keys stay as typed', () => {
   assert.equal(key('?', 'Digit7'), '?'); // Russian types ? with Shift+7
   assert.equal(key('Escape', 'Escape'), 'Escape');
   assert.equal(key('ArrowUp', 'ArrowUp'), 'ArrowUp');
-  assert.equal(key(undefined, undefined), undefined); // Chrome's autofill keydown
+});
+
+test('an incomplete keydown preserves missing and empty keys and works without a physical code', () => {
+  assert.equal(key(undefined, undefined), undefined);
+  assert.equal(shortcutKey({}), undefined); // Chrome's autofill keydown
+  assert.equal(key('', 'KeyK'), '');
+  assert.equal(shortcutKey({ key: 'Я' }), 'я');
 });
