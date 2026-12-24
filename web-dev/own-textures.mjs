@@ -59,6 +59,43 @@ const server = createServer((req, res) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
+async function checkDownloads(browser, expect) {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({
+      userAgent: mobile ? 'Mozilla/5.0 (Linux; Android 16) Mobile' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X)',
+      viewport: { width: mobile ? 320 : 1120, height: 760 },
+    });
+    page.setDefaultTimeout(5000);
+    await page.route('**/*', (route) => {
+      const { origin, pathname } = new URL(route.request().url());
+      if (origin !== ORIGIN) return route.abort();
+      const file = pathname.endsWith('/download') ? `${pathname}.html` : pathname;
+      return route.fulfill({ path: join(import.meta.dirname, '../website/public', file) });
+    });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    await page.goto(`${ORIGIN}${mobile ? '/zh-cn' : ''}/download`);
+    await page.waitForSelector('#installer');
+    expect((await page.isVisible('#mac')) === !mobile, 'incorrect Mac recommendation');
+    await page.press('[data-os="linux"]', 'Enter');
+    await page.selectOption('#package', { label: 'RPM · ARM64' });
+    expect((await page.isVisible('#app')) === !mobile, 'installer offered on a phone or missing on desktop');
+    expect((await page.getAttribute('#app', 'href')).endsWith('linux-aarch64.rpm'), 'wrong Linux package');
+    if (mobile) {
+      await page.click('#share');
+      const manual = await page.inputValue('#choice input');
+      expect(manual === (await page.getAttribute('#app', 'href')), 'copy fallback lost the package link');
+    }
+    await page.click('a[href="#jar"]');
+    await page.selectOption('#game', '1.21.8');
+    expect((await page.getAttribute('#mod', 'href')).endsWith('%2B1.21.6.jar'), 'wrong Fabric jar');
+    expect((await page.isVisible('#copy-jar')) === mobile, 'wrong jar action');
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'download page overflows');
+    await page.click('#language');
+    await page.waitForURL(`${ORIGIN}${mobile ? '' : '/zh-cn'}/download#jar`);
+    await page.close();
+  }
+}
+
 async function checkChineseDemo(browser, expect) {
   const p = await browser.newPage({
     locale: 'en-US',
@@ -402,7 +439,10 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const expect = (ok, problem) => ok || problems.push(problem);
   try {
-    if (name === 'chromium') await checkChineseDemo(browser, expect);
+    if (name === 'chromium') {
+      await checkChineseDemo(browser, expect);
+      await checkDownloads(browser, expect);
+    }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
     await checkSurroundings(browser, expect);
     if (name === 'chromium') {

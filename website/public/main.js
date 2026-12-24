@@ -1,12 +1,6 @@
-const ua = navigator.userAgent;
-const os =
-  /Mac/.test(ua) && !/iPhone|iPad/.test(ua) && navigator.maxTouchPoints < 2
-    ? 'mac'
-    : /Windows/.test(ua)
-      ? 'win'
-      : /Linux/.test(ua) && !/Android/.test(ua)
-        ? 'linux'
-        : null;
+import { device } from './platform.js';
+
+const os = device(navigator);
 const $ = (id) => document.getElementById(id);
 
 const chinese = document.documentElement.lang === 'zh-CN';
@@ -20,29 +14,6 @@ window.addEventListener('hashchange', matchSection);
 // Homebrew covers macOS and Linux. On a Mac it's also the way around the missing notarization.
 if (os === 'mac' || os === 'linux') $('brew').hidden = false;
 if (os === 'mac') $('mac-note').hidden = $('mac-step').hidden = false;
-
-// Point the download buttons at this OS's installer. Without JS or the API they link to the releases page.
-if (os) {
-  const platform = { mac: 'macOS', win: 'Windows', linux: 'Linux' }[os];
-  $('download-label').textContent = chinese ? `下载 ${platform} 版` : `Download for ${platform}`;
-  fetch('https://api.github.com/repos/GA16-24/homebrew-tap/releases/latest')
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then(async (rel) => {
-      // Client hints where the browser has them (Chromium); otherwise Linux user agents name the CPU ("Linux aarch64").
-      const arm =
-        (await navigator.userAgentData?.getHighEntropyValues?.(['architecture']))?.architecture === 'arm' ||
-        /aarch64|arm64/i.test(ua);
-      const want = {
-        mac: [/mac.*\.dmg$/],
-        win: arm ? [/win-arm64\.exe$/, /win-x64\.exe$/] : [/win-x64\.exe$/],
-        linux: arm ? [/linux-arm64\.AppImage$/] : [/linux-x86_64\.AppImage$/],
-      }[os];
-      const asset = want.map((re) => rel.assets.find((a) => re.test(a.name))).find(Boolean);
-      if (asset)
-        for (const a of document.querySelectorAll('#download, [data-download]')) a.href = asset.browser_download_url;
-    })
-    .catch(() => {});
-}
 
 // With a mouse, a wide screen and WebGL 2, swap the screenshot for the live viewer. Everyone else keeps
 // the screenshot, which links to the demo. The viewer only takes input after a click, so scrolling the
