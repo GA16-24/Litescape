@@ -158,6 +158,32 @@ async function checkChineseDemo(browser, expect) {
 }
 
 // Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
+async function checkFileLanguage(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  p.setDefaultTimeout(15000);
+  await p.goto(`${ORIGIN}/files.html`);
+  await p.click('#open-settings');
+  await p.selectOption('#set-lang', 'zh-CN');
+  await p.waitForSelector('html[lang="zh-CN"] [data-open-file]', { state: 'attached' });
+  expect((await p.evaluate(() => localStorage.getItem('litweb.lang'))) === 'zh-CN', 'language was not saved');
+  const hint = 'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.';
+  const refuseFile = async (message) => {
+    await p.evaluate(() => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['hello'], 'notes.txt'));
+      window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+    });
+    await p.getByText(message, { exact: true }).waitFor();
+  };
+  await refuseFile(zh[hint]);
+  await p.route('**/locales/zh-CN.js', (route) => route.abort());
+  await p.reload();
+  await p.waitForSelector('[data-open-file]', { state: 'attached' });
+  expect((await p.inputValue('#set-lang')) === 'zh-CN', 'a missing dictionary changed the selected language');
+  await refuseFile(hint);
+  await p.close();
+}
+
 async function checkHeldDraft(browser, expect) {
   const ctx = await browser.newContext({ locale: 'en-US' });
   const p = await ctx.newPage();
@@ -514,6 +540,7 @@ async function check(name, browserType, executablePath) {
       await checkShaderShot(browser, expect);
     }
     await checkNavigation(browser, expect);
+    await checkFileLanguage(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();

@@ -14,7 +14,7 @@ for config in tsconfig.json tsconfig.browser.json; do
 done
 cat "$temp"/*.list > "$temp/checked"
 
-outputs=(desktop/bounds.js src/client/resources/web/{atlas,block-report,clipping,hash,ime,keys,reload,translate,viewpoints}.js website/public/platform.js)
+outputs=(desktop/bounds.js src/client/resources/web/{atlas,block-report,clipping,hash,i18n,ime,keys,reload,translate,viewpoints}.js website/public/platform.js)
 # Erase types without reprinting template literals. Finish every module before updating any shipped file.
 node web-dev/typescript/strip.mjs "$temp" "${outputs[@]}"
 for output in "${outputs[@]}"; do
