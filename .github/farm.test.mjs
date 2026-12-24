@@ -75,6 +75,7 @@ test('missing inputs never count as matched zero yields', () => {
     const sample = example(id);
     assert.match(measure(sample).status, /Unsupported/);
     assert.equal(measure(sample).rates, null);
+    assert.equal(measure(sample).matched, false);
     sample.normal.observations = {};
     assert.equal(measure(sample).status, 'Inconclusive control');
   }
@@ -85,7 +86,15 @@ test('extra stand-in time in the repeat cannot be pooled with matched windows', 
   const results = [...baseline.filter((r) => r.scenario !== 'hostile'), ...repeat];
   const { markdown, failed } = report(results, true);
   assert(failed);
-  assert.match(markdown, /Inconclusive AFK window/);
+  assert.match(markdown, /Unmatched AFK window/);
+  assert.match(markdown, /2 of 3 drop trials matched/);
+  const last = repeat.find((pair) => pair.seed === 667);
+  assert.equal(measure(last).rates, null);
+  assert.equal(measure(last).matched, false);
+  assert.equal(last.farm.observations.playerTicks, 2406);
+  assert.equal(last.normal.observations.playerTicks, 2400);
+  assert.equal(last.farm.items.length, 5);
+  assert.doesNotMatch(markdown, /1320\.0|2040\.0/);
   assert.doesNotMatch(markdown, /95% margin/);
 });
 

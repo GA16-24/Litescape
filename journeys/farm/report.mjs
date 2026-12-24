@@ -64,7 +64,7 @@ export function measure({ scenario, seed, farm, normal }) {
       }
       assert(b.playerTicks > 0, 'Reference player did not tick');
       if (a.playerTicks !== job.ticks || b.playerTicks !== job.ticks) {
-        status = 'Inconclusive AFK window';
+        status = 'Unmatched AFK window';
       } else if (scenario === 'cap') {
         status =
           b.atCap === 0
@@ -93,7 +93,15 @@ export function measure({ scenario, seed, farm, normal }) {
     default:
       throw new Error('Unknown fixture');
   }
-  return { scenario, seed, status, costs, rates: ['cap', 'iron', 'portal'].includes(scenario) ? null : rates };
+  const matched = !['iron', 'portal'].includes(scenario) && status !== 'Unmatched AFK window';
+  return {
+    scenario,
+    seed,
+    status,
+    costs,
+    matched,
+    rates: matched && scenario !== 'cap' ? rates : null,
+  };
 }
 
 export function variation(deltas) {
@@ -121,8 +129,14 @@ export function report(results, full) {
     '| --- | ---: | --- | ---: | ---: | ---: | ---: |',
   ];
   let failed = false;
-  for (const { scenario, seed, status, rates, costs } of rows) {
-    if (status === 'Mismatch' || status.startsWith('Inconclusive') || status === 'Investigate cap') failed = true;
+  for (const { scenario, seed, status, rates, costs, matched } of rows) {
+    if (
+      (!matched && !status.startsWith('Unsupported')) ||
+      status === 'Mismatch' ||
+      status.startsWith('Inconclusive') ||
+      status === 'Investigate cap'
+    )
+      failed = true;
     lines.push(
       `| ${scenario} | ${seed} | ${status} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
     );
@@ -139,12 +153,14 @@ export function report(results, full) {
       `Between windows (\`${period}\` ticks), Farm Test gained ${farmGain} ingots (${fmt(perHour(farmGain, period))}/h) and normal gained ${gain} (${fmt(perHour(gain, period))}/h).`,
     );
     const hostile = rows.filter((r) => r.scenario === 'hostile');
-    if (hostile.some((row) => row.status !== 'Spawning observed')) {
+    const matched = hostile.filter((row) => row.matched && row.status === 'Spawning observed');
+    lines.push('', `Hostile yield is inconclusive. ${matched.length} of ${hostile.length} drop trials matched.`);
+    if (matched.length !== hostile.length) {
       lines.push('', 'Three matched AFK windows are required. Check player ticks and spawning before comparing rates.');
       return { rows, failed: true, markdown: lines.join('\n') };
     }
-    const { delta, sd, margin } = variation(hostile.map(({ rates: [a, b] }) => a - b));
-    const empty = [0, 1].some((i) => hostile.every((r) => r.rates[i] === 0));
+    const { delta, sd, margin } = variation(matched.map(({ rates: [a, b] }) => a - b));
+    const empty = [0, 1].some((i) => matched.every((r) => r.rates[i] === 0));
     const verdict = empty
       ? 'Inconclusive delivery'
       : Math.abs(delta) > margin
