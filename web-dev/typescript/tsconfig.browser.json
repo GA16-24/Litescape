@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2022", "DOM"] },
-  "files": ["hash.ts", "viewpoints.ts", "viewpoints.typecheck.ts"]
+  "files": ["hash.ts", "translate.ts", "translate.typecheck.ts", "viewpoints.ts", "viewpoints.typecheck.ts"]
 }
