@@ -74,6 +74,14 @@ brew install --cask GA16-24/tap/litescape   # macOS and Linux
 
 On Windows, run the `.exe` from the [releases page](https://github.com/GA16-24/homebrew-tap/releases) (`win-arm64` on ARM). Linux without Homebrew: grab the `.AppImage`, `.deb` or `.rpm` there.
 
+Choose **Update Litescape** on the launcher or **Check for Updates…** in the app menu. You can cancel the download or choose **Later** and return to the verified update before quitting. Save your work and stop the test server before installing. Updating the app leaves installed mods alone.
+
+- **Mac**, including Homebrew: run the app from a writable Applications folder. macOS may ask for approval in Privacy & Security. If it declines, the current app stays in place.
+- **Windows, Debian and RPM:** finish in the system installer and reopen Litescape.
+- **Linux AppImage:** a writable standalone copy can restart in place. For a Homebrew-managed copy, use `brew upgrade --cask GA16-24/tap/litescape`.
+
+Older versions whose Download button opens a browser need one more regular install or package manager upgrade to get the updater.
+
 On startup and when you return, Litescape checks the Minecraft Launcher, Prism (including additional libraries), MultiMC, PolyMC, Modrinth App, CurseForge, ATLauncher, GDLauncher Carbon, HMCL and PCL2. It can also recognize some running games from local Java working directories or native library paths. It never reads process arguments. Refreshing the list leaves your mods alone.
 
 Missing a game? Choose **Search library…** to check up to four levels of a folder for this session, or **Add instance folder…** to remember one game. Deep, relocated or locked folders can be missed. Check the version and loader before installing. A cached version alone cannot confirm compatibility.
@@ -176,7 +184,7 @@ The server switcher keeps copies of what you opened in `~/.litescape/<your playe
 
 An exported web page holds the build's blocks, its name, what its containers hold, the viewer's code, and the game's names for the blocks and items in it and the block textures the build uses, both as the resource pack you view it with has them. Those textures are Minecraft's or the pack's own PNG files, so send the file to friends, not to a public download page, and respect your resource pack's license. It has no world coordinates (positions count from the build's corner), no player names, UUIDs or skins, no contributors, no schematic author, no server name or address, and not the land captured around the build. Items in containers are named after their kind, since a custom name can be one a player typed, and sign text stays out for the same reason. Entities go in as their kind and the ids of the items they hold, never their names or UUIDs; the viewer, the phone view and shared schematics get the same. World coordinates and designer notes go in only if you switch them on in the export dialog, which lists what the file contains before you save it. Notes pinned to blocks go in as plain text while "Notes on blocks" is on there: it starts on for your own notes and off for a share someone else owns.
 
-The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. The desktop app asks GitHub for its newest release when it opens, at most once a day, so it can tell you an update is out. It never downloads the update itself. Notifications are made on your computer from what the page already has, and shown by your browser or operating system. The link-sharing survey on our website keeps weekly totals of page loads and first votes per load, grouped by the link you followed (export, door or other). It stores nothing about you or your build. A schematic file you open on our website is read in your browser and never uploaded. Nothing else leaves your computer.
+The Shaders tab asks Modrinth for icons and download counts, and downloads the pack you pick. The desktop app asks GitHub for its newest release when it opens, at most once a day, so it can tell you an update is out. When you request an update, it checks the release in both project repositories and downloads the matching package from GitHub. Notifications are made on your computer from what the page already has, and shown by your browser or operating system. The link-sharing survey on our website keeps weekly totals of page loads and first votes per load, grouped by the link you followed (export, door or other). It stores nothing about you or your build. A schematic file you open on our website is read in your browser and never uploaded. Nothing else leaves your computer.
 
 ## Limits
 

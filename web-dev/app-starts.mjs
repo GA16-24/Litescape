@@ -190,6 +190,18 @@ try {
   assert.equal(query.get('modified'), String(copy.modified));
   assert.equal(query.get('revision'), hash('sha256', readFileSync(join(home, 'edited.litematic'))));
   assert.equal(existsSync(join(home, 'server')), false);
+  // Exercise the packaged preload and page checks without fetching a release or running an installer.
+  await app.evaluate(({ app, net }) => {
+    net.fetch = async () => Response.json({ tag_name: `v${app.getVersion()}` });
+  });
+  await assert.rejects(
+    launcher.evaluate(() => window.litescape.update('install')),
+    /Not allowed/,
+  );
+  await launcher.evaluate(() => window.litescape.update('download'));
+  const updates = await windowAt('update.html');
+  await updates.getByText("You're up to date").waitFor({ timeout: 10000 });
+  await updates.getByRole('button', { name: 'Close' }).click();
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {

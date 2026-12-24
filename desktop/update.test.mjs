@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { check, DAY, firstNotice, newer, report } from './update.js';
+import { check, DAY, firstNotice, newer } from './update.js';
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-update-')), 'update.json');
 
@@ -86,20 +86,4 @@ test('firstNotice: each version notifies once', () => {
   assert.equal(firstNotice(file, '0.4.0'), true);
   assert.equal(firstNotice(file, '0.4.0'), false);
   assert.equal(firstNotice(file, '0.5.0'), true);
-});
-
-test('report: says what a manual check found', () => {
-  const update = report('0.3.2', '0.4.0');
-  assert.equal(update.message, 'Litescape 0.4.0 is out');
-  assert.match(update.detail, /You have 0\.3\.2/);
-  assert.deepEqual([update.buttons[0], update.download], ['Download', true]);
-
-  const current = report('0.3.2', '0.3.2');
-  assert.equal(current.message, "You're up to date");
-  assert.equal(current.download, undefined);
-
-  const failed = report('0.3.2', undefined, new Error('net::ERR_INTERNET_DISCONNECTED'));
-  assert.equal(failed.message, "Couldn't check for updates");
-  assert.match(failed.detail, /ERR_INTERNET_DISCONNECTED/);
-  assert.equal(failed.download, undefined);
 });

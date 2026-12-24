@@ -15,21 +15,27 @@ export default {
     'このフォルダーで動く Minecraft のバージョンがわかりません。先に Fabric API を導入してください。',
   "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
     'MOD ファイルを確認できません。mods フォルダー内のリンクを確認するか、ランチャーでこのインスタンスを管理してください。',
+  Cancel: 'Litescape を更新',
   'Check for Updates…': 'アップデートを確認…',
+  'Checking for updates…': '更新を確認中…',
   'Choose a Minecraft instance folder': 'Minecraft のインスタンスフォルダーを選択',
   'Clear weather': '晴れにする',
-  'Click to open the download page.': 'クリックするとダウンロードページを開きます。',
   'Click to see what it made in the Farm Test window.': 'クリックすると、装置テストのウインドウで成果を確認できます。',
   Close: '閉じる',
   'Close Window': 'ウインドウを閉じる',
+  'Close schematic and farm windows, stop the test server and wait for mod changes to finish.': 'ダウンロード中…',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'インスタンスを作成する前に Minecraft Launcher を閉じてください。Litescape が Fabric と必要な MOD をインストールします。',
   'Command, like op Steve': 'コマンド（例：op Steve）',
   Compatible: '対応',
   Copy: 'コピー',
   'Copy Link': 'リンクをコピー',
+  'Could not install. Check folder permissions and macOS Privacy & Security.': '検証中…',
+  'Could not start the installer. Check your permissions.':
+    'ダウンロードに失敗しました。接続と空き容量を確認してください。',
   'Could not verify Fabric and the Minecraft version. Check your launcher.':
     'Fabric と Minecraft のバージョンを確認できません。ランチャーを確認してください。',
+  'Could not verify this update. Nothing was installed.': '更新を検証できませんでした。何もインストールしていません。',
   "Couldn't check for updates": 'アップデートを確認できませんでした',
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   "Couldn't open {name}": '{name} を開けませんでした',
@@ -39,7 +45,10 @@ export default {
   Day: '昼にする',
   Delete: '削除',
   Download: 'ダウンロード',
+  'Download failed. Check your connection and free space.': '更新を検証しました',
   'Downloading the server…': 'サーバーをダウンロード中…',
+  'Downloading…':
+    '設計図とトラップのウィンドウを閉じ、テストサーバーを停止して、MOD の変更が終わるまでお待ちください。',
   Edit: '編集',
   Exit: '終了',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric はまだ Minecraft {mc} に対応していません',
@@ -57,8 +66,10 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     '<a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a> に同意します',
   Install: 'インストール',
+  'Install and restart': 'インストールを準備中…',
   'Install the mod': 'MOD を導入',
   'Install {version}': '{version} をインストール',
+  'Installing…': 'インストール中…',
   'Instance folders': 'インスタンスフォルダー',
   'Invalid Fabric server launcher. Check your connection and try again':
     'Fabric サーバーランチャーが無効です。接続を確認してもう一度お試しください',
@@ -74,7 +85,6 @@ export default {
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape は Litematica (.litematic)、WorldEdit (.schem)、ストラクチャー (.nbt) の設計図を開きます。',
   'Litescape reloaded it, but it kept stopping ({reason}).': '再読み込みしましたが、停止を繰り返しました（{reason}）。',
-  'Litescape {current} is the newest version.': 'Litescape {current} が最新バージョンです。',
   'Litescape {version} installed': 'Litescape {version} 導入済み',
   'Litescape {version} is out': 'Litescape {version} が公開されました',
   'Litescape {version} is out. You have {current}.':
@@ -102,11 +112,14 @@ export default {
   'No folders added yet.': 'まだフォルダーが追加されていません。',
   'No new instances found in this library.': 'このライブラリに新しいインスタンスはありません。',
   'Not a Fabric instance': 'Fabric のインスタンスではありません',
-  OK: 'OK',
   'Open a schematic': '設計図を開く',
   'Open folder': 'フォルダーを開く',
+  'Open installer':
+    'macOS が更新を開けませんでした。「プライバシーとセキュリティ」を確認して再試行してください。アプリは変更されていません。',
   Paste: '貼り付け',
   'Paste and Match Style': 'スタイルを合わせて貼り付け',
+  'Preparing installation…':
+    'インストールできませんでした。フォルダの権限と macOS の「プライバシーとセキュリティ」を確認してください。',
   Quit: '終了',
   'Quit {app}': '{app}を終了',
   Redo: 'やり直す',
@@ -117,6 +130,9 @@ export default {
   'Running at localhost': 'localhost で実行中',
   'Running game': '起動中のゲーム',
   'Save with replaced blocks': '置き換えたブロックで保存',
+  'Save your work. Litescape will close and reopen.': 'インストーラを起動できません。権限を確認してください。',
+  'Save your work. Litescape will close. Finish in the system installer and reopen the app.':
+    'パッケージマネージャーを使用するか、書き込み可能な場所に Litescape をインストールしてください。',
   Schematics: '設計図',
   'Search library…': 'ライブラリを検索…',
   'Select All': 'すべてを選択',
@@ -176,20 +192,23 @@ export default {
   'Try again': '再試行',
   Undo: '元に戻す',
   Unfreeze: '再開',
+  'Update Litescape': '作業を保存してください。Litescape が再起動します。',
+  'Update verified':
+    '作業を保存してください。Litescape が終了します。システムのインストーラでインストールを完了し、アプリを開き直してください。',
+  'Use your package manager or a writable installation of Litescape.': 'インストールして再起動',
+  'Verifying…': 'インストーラを開く',
   View: '表示',
   'View a build in 3D and check its materials without Minecraft.':
     'Minecraft を起動せずに建築を 3D で表示し、必要な資材を確認できます。',
   'Waiting for Minecraft': 'Minecraft を待っています',
   Window: 'ウインドウ',
   'Working… Downloads can take a minute.': '処理中… ダウンロードには 1 分ほどかかることがあります。',
-  'You have {current}.': '現在のバージョンは {current} です。',
   "You're up to date": '最新の状態です',
   Zoom: '拡大/縮小',
   'Zoom In': '拡大',
   'Zoom Out': '縮小',
+  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.': 'キャンセル',
   '{error}.': '{error}。',
-  '{error}. Check your internet connection, or try again later.':
-    '{error}。インターネット接続を確認するか、しばらくしてからもう一度お試しください。',
   '{error}. If Minecraft is running in that instance, close it and try again.':
     '{error}。そのインスタンスで Minecraft を起動している場合は、閉じてからもう一度お試しください。',
   '{from} to {to}': '{from}～{to}',

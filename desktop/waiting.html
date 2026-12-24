@@ -45,14 +45,13 @@
     border: 1px solid var(--accent); border-radius: 8px; }
   .update[hidden] { display: none; }
   .update p { flex: 1 1 220px; color: var(--fg); }
-  a.primary { padding: 4px 12px; border-radius: 6px; text-decoration: none; }
 </style>
 </head>
 <body>
 <main>
   <div id="update" class="update" role="status" hidden>
     <p></p>
-    <a class="primary" href="https://github.com/GA16-24/homebrew-tap/releases/latest">Download</a>
+    <button type="button" class="primary" id="upgrade">Update Litescape</button>
   </div>
   <header>
     <img class="logo" src="logo.svg" alt="">
