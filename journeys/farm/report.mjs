@@ -45,7 +45,11 @@ export function measure({ scenario, seed, farm, normal }) {
     case 'short':
     case 'long':
       assert.deepEqual(Object.keys(normal.items), ['minecraft:iron_ingot']);
-      assert(normal.items['minecraft:iron_ingot'] > 1, 'Reference did not cycle');
+      assert.equal(
+        normal.items['minecraft:iron_ingot'],
+        scenario === 'short' ? 5 : 10,
+        'Reference changed since the 26.3 baseline',
+      );
       status =
         isDeepStrictEqual(items, normal.items) && farm.smelting?.smelted === total(items)
           ? 'Repeated deliveries'
@@ -59,7 +63,9 @@ export function measure({ scenario, seed, farm, normal }) {
         assert(Number.isInteger(side.playerTicks), 'Missing player');
       }
       assert(b.playerTicks > 0, 'Reference player did not tick');
-      if (scenario === 'cap') {
+      if (a.playerTicks !== job.ticks || b.playerTicks !== job.ticks) {
+        status = 'Inconclusive AFK window';
+      } else if (scenario === 'cap') {
         status =
           b.atCap === 0
             ? 'Inconclusive control'
@@ -81,6 +87,7 @@ export function measure({ scenario, seed, farm, normal }) {
         b.villagers === 3 && b.sleeping === 3 && b.golems > 0 ? 'Unsupported (villagers)' : 'Inconclusive control';
       break;
     case 'portal':
+      assert(Number.isInteger(a.receiverTicking), 'Missing portal observation');
       status = b.cold && b.receiverTicking && b.itemAge > 0 ? 'Unsupported (receiver)' : 'Inconclusive control';
       break;
     default:
@@ -115,7 +122,7 @@ export function report(results, full) {
   ];
   let failed = false;
   for (const { scenario, seed, status, rates, costs } of rows) {
-    if (status === 'Mismatch' || status === 'Inconclusive control' || status === 'Investigate cap') failed = true;
+    if (status === 'Mismatch' || status.startsWith('Inconclusive') || status === 'Investigate cap') failed = true;
     lines.push(
       `| ${scenario} | ${seed} | ${status} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
     );
@@ -124,12 +131,18 @@ export function report(results, full) {
     const [short, long] = ['short', 'long'].map((id) => results.find((r) => r.scenario === id));
     const period = long.normal.ticks - short.normal.ticks;
     const gain = long.normal.items['minecraft:iron_ingot'] - short.normal.items['minecraft:iron_ingot'];
+    const delivered = (sample) => sample.farm.items.find(([id]) => id === 'minecraft:iron_ingot')?.[2] ?? 0;
+    const farmGain = delivered(long) - delivered(short);
     assert(gain > 1, 'Reference stopped after startup');
     lines.push(
       '',
-      `Reference after startup delivered ${gain} more ingots over ${period} ticks (${fmt(perHour(gain, period))}/h).`,
+      `Between windows (\`${period}\` ticks), Farm Test gained ${farmGain} ingots (${fmt(perHour(farmGain, period))}/h) and normal gained ${gain} (${fmt(perHour(gain, period))}/h).`,
     );
     const hostile = rows.filter((r) => r.scenario === 'hostile');
+    if (hostile.some((row) => row.status !== 'Spawning observed')) {
+      lines.push('', 'Three matched AFK windows are required. Check player ticks and spawning before comparing rates.');
+      return { rows, failed: true, markdown: lines.join('\n') };
+    }
     const { delta, sd, margin } = variation(hostile.map(({ rates: [a, b] }) => a - b));
     const empty = [0, 1].some((i) => hostile.every((r) => r.rates[i] === 0));
     const verdict = empty

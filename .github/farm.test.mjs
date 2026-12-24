@@ -1,43 +1,33 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fixture } from '../journeys/farm/fixtures.mjs';
 import { measure, report, schedule, variation } from '../journeys/farm/report.mjs';
 
-// Synthetic data exercises the classifier only.
+const read = (file) =>
+  readFileSync(new URL(`../journeys/farm/${file}.jsonl`, import.meta.url), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+const baseline = read('baseline');
+
 function example(scenario = 'redstone', seed = 665) {
-  const {
-    job: { ticks, afk },
-  } = fixture(scenario, seed);
-  const timing = { ticks, msTick: 1, msBase: 2 };
-  const sample = {
-    scenario,
-    seed,
-    farm: { ...timing, id: scenario, state: 'done', afk: Boolean(afk), target: ticks, items: [], observations: {} },
-    normal: { ...timing, items: {}, observations: {} },
-  };
-  const { farm, normal } = sample;
-  if (scenario === 'redstone') {
-    farm.items = [['minecraft:pumpkin', 'Pumpkin', 1]];
-    normal.items = { 'minecraft:pumpkin': 1 };
-  } else if (scenario === 'short' || scenario === 'long') {
-    const count = scenario === 'short' ? 2 : 6;
-    farm.items = [['minecraft:iron_ingot', 'Ingot', count]];
-    farm.smelting = { smelted: count };
-    normal.items = { 'minecraft:iron_ingot': count };
-  } else if (afk) {
-    const monsters = scenario === 'near' ? 0 : 3;
-    farm.observations = { cap: 4, monsters, atCap: scenario === 'cap' ? 1 : 0, playerTicks: 0 };
-    normal.observations = { ...farm.observations, playerTicks: ticks };
-    if (monsters) {
-      farm.items = [['minecraft:bone', 'Bone', 1]];
-      normal.items = { 'minecraft:bone': 1 };
-    }
-  } else if (scenario === 'iron') {
-    farm.observations = { villagers: 0, golems: 0 };
-    normal.observations = { villagers: 3, sleeping: 3, golems: 1 };
-  } else normal.observations = { cold: true, receiverTicking: 1, itemAge: 2 };
-  return sample;
+  return structuredClone(baseline.find((row) => row.scenario === scenario && row.seed === seed));
 }
+
+test('the hosted baseline separates repeated output and cap saturation from a noisy yield alert', () => {
+  const { markdown, failed } = report(baseline, true);
+  assert(failed);
+  assert.match(markdown, /gained 5 ingots \(360\.0\/h\)/);
+  assert.match(markdown, /Global cap reached/);
+  assert.match(markdown, /Investigate divergence/);
+  const cap = example('cap');
+  cap.normal.observations.atCap = 0;
+  assert.equal(measure(cap).status, 'Inconclusive control');
+  const furnace = example('long');
+  furnace.farm.smelting.smelted--;
+  assert.equal(measure(furnace).status, 'Mismatch');
+});
 
 test('the desktop job has the matched AFK position, two identical furnace builds and only one dimension', () => {
   assert.deepEqual(fixture('hostile').job.afk, [4, 99, 12]);
@@ -47,19 +37,24 @@ test('the desktop job has the matched AFK position, two identical furnace builds
   assert.equal(fixture('portal').job.dimension, 'minecraft:overworld');
   assert(!Object.hasOwn(fixture('iron').job, 'entities'));
 });
+
 test('one-shot rate uses game ticks and preserves signed idle deltas', () => {
   const sample = example();
   const { rates, status, costs } = measure(sample);
   assert.equal(status, 'Startup only');
   assert.deepEqual(rates, [360, 360]);
-  assert.deepEqual(costs, [-1, -1]);
+  assert(costs.every((x) => x < 0));
+  assert(!report([sample], false).failed);
   sample.farm.items = [];
   assert(report([sample], false).failed);
   sample.normal.items = {};
   assert.throws(() => measure(sample), /Reference harvest/);
 });
+
 test('missing seeds, controls and invalid windows cannot silently succeed', () => {
   const full = schedule(true).map(([id, seed]) => example(id, seed));
+  for (const pair of full)
+    if (pair.scenario === 'hostile') pair.farm.items = Object.entries(pair.normal.items).map(([id, n]) => [id, id, n]);
   assert(!report(full, true).failed);
   assert.throws(() => report(full.slice(1), true));
   const bad = structuredClone(full);
@@ -74,6 +69,7 @@ test('missing seeds, controls and invalid windows cannot silently succeed', () =
   near.farm.observations.monsters = 1;
   assert.equal(measure(near).status, 'Mismatch');
 });
+
 test('missing inputs never count as matched zero yields', () => {
   for (const id of ['iron', 'portal']) {
     const sample = example(id);
@@ -83,6 +79,16 @@ test('missing inputs never count as matched zero yields', () => {
     assert.equal(measure(sample).status, 'Inconclusive control');
   }
 });
+
+test('extra stand-in time in the repeat cannot be pooled with matched windows', () => {
+  const repeat = read('repeat');
+  const results = [...baseline.filter((r) => r.scenario !== 'hostile'), ...repeat];
+  const { markdown, failed } = report(results, true);
+  assert(failed);
+  assert.match(markdown, /Inconclusive AFK window/);
+  assert.doesNotMatch(markdown, /95% margin/);
+});
+
 test('the same mean gap can fall inside or outside the observed spread', () => {
   const narrow = variation([2, 2, 2]);
   const wide = variation([0, 2, 4]);
