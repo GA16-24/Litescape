@@ -42,7 +42,7 @@ final class FarmTrial {
 	private final JsonObject observations = new JsonObject();
 	private JsonObject plan;
 	private String id;
-	private int elapsed, ticks, startTick, atCap;
+	private int elapsed, ticks, startTick, atCap, presenceTicks;
 	private long start, idle, active, startTime;
 
 	void register() {
@@ -53,7 +53,16 @@ final class FarmTrial {
 		}
 		id = plan.get("id").getAsString();
 		ticks = plan.get("ticks").getAsInt();
-		ServerTickEvents.START_SERVER_TICK.register(server -> start = System.nanoTime());
+		ServerTickEvents.START_SERVER_TICK.register(server -> {
+			start = System.nanoTime();
+			if (!plan.has("afk")) return;
+			// Farm removes its player before our final end-tick callback.
+			var players = server.overworld().players();
+			if (players.isEmpty() && presenceTicks == 0) return;
+			if (players.size() != 1 || !players.getFirst().blockPosition().equals(position(plan.get("afk"))))
+				throw new AssertionError("AFK player missing or moved");
+			presenceTicks++;
+		});
 		ServerTickEvents.END_SERVER_TICK.register(this::sample);
 	}
 
@@ -111,6 +120,13 @@ final class FarmTrial {
 				startTick = server.getTickCount();
 				startTime = level.getGameTime();
 			}
+			return;
+		}
+		// Farm adds its player after paste and snapshots the initial inventory on the next loading tick at earliest.
+		if (plan.has("afk") && elapsed == 202) {
+			observe(server);
+			startTick = server.getTickCount();
+			startTime = level.getGameTime();
 			return;
 		}
 		active += cost;
@@ -179,6 +195,7 @@ final class FarmTrial {
 	private void observe(MinecraftServer server) {
 		ServerLevel level = server.overworld();
 		if (plan.has("afk")) {
+			if (presenceTicks == 0) return;
 			var spawn = level.getChunkSource().getLastSpawnState();
 			if (spawn == null) return;
 			int monsters = spawn.getMobCategoryCounts().getInt(MobCategory.MONSTER);
@@ -187,10 +204,6 @@ final class FarmTrial {
 			peak("cap", cap);
 			if (cap > 0 && monsters >= cap) atCap++;
 			observations.addProperty("atCap", atCap);
-			for (var p : level.players()) {
-				if (!p.blockPosition().equals(position(plan.get("afk")))) throw new AssertionError("AFK position changed");
-				peak("playerTicks", p.tickCount);
-			}
 		} else if (id.equals("iron")) {
 			int villagers = 0, sleeping = 0, golems = 0;
 			for (var entity : level.getAllEntities()) {
@@ -206,11 +219,17 @@ final class FarmTrial {
 		} else if (id.equals("portal")) {
 			peak("receiverTicking", receiverTicking(server) ? 1 : 0);
 			for (var entity : server.getLevel(Level.NETHER).getAllEntities())
-				if (entity instanceof ItemEntity item && item.getItem().is(Items.COBBLESTONE)) peak("itemAge", item.getAge());
+				if (entity instanceof ItemEntity item && item.getItem().is(Items.COBBLESTONE)) {
+					peak("itemAge", item.getAge());
+					var p = item.blockPosition();
+					if (p.getX() >= 1 && p.getX() <= 4 && p.getY() >= 64 && p.getY() <= 68
+						&& p.getZ() >= 1 && p.getZ() <= 3 && receiverTicking(server)) peak("receiverAge", item.getAge());
+				}
 		}
 	}
 
 	private void finish(MinecraftServer server, JsonObject data) {
+		if (plan.has("afk")) observations.addProperty("presenceTicks", presenceTicks);
 		data.add("observations", observations);
 		try {
 			Files.writeString(Path.of("result.json"), data.toString());
