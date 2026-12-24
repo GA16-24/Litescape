@@ -556,7 +556,10 @@ level-seed=816742
   assert.equal((await claims(owner, id)).rows[stone].name, builder.name);
   await op(builder, false);
   await claims(builder, id, operatorTake, /no longer shared/);
+  // A new invitation before the next authorized poll must not revive the former operator's claim.
+  await api(owner, 'access', { id, access: 'players', players: { [builder.uuid]: builder.name } });
   assert.deepEqual((await claims(owner, id)).rows, {});
+  await api(owner, 'access', { id, access: 'private', players: {} });
   await op(builder, true);
   const persistentApproval = await adminGrant(id, true);
   await playerCommand(owner, 'publish Bridge', 'continues after server restarts');

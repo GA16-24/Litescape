@@ -428,6 +428,8 @@ public final class LitWeb implements ModInitializer {
 					if (players.size() >= MAX_PLAYERS || !name.matches("[\\w.]{1,32}")) throw new IOException("Bad player list");
 					players.put(UUID.fromString(e.getKey()).toString(), name); // throws on a bad UUID
 				}
+				// A former operator may have lost access since the last poll, just before a new invitation.
+				s.claims.reconcile(server, s, false);
 				s.access = access;
 				s.players = players;
 				s.claims.reconcile(server, s, true);
