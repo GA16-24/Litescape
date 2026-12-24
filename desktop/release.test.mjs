@@ -130,6 +130,35 @@ test('streams exact length, verifies on disk and detects a changed file before i
   await assert.rejects(pending, { name: 'AbortError' });
 });
 
+test('cancellation waits for a pending file open and close before cleanup', async (ctx) => {
+  const file = path.join(home(ctx), 'cancel');
+  const controller = new AbortController();
+  const { createWriteStream } = fs;
+  let output;
+  ctx.mock.method(fs, 'createWriteStream', (target, options) => {
+    output = createWriteStream(target, {
+      ...options,
+      fs: { ...fs, open: (...args) => setImmediate(fs.open, ...args) },
+    });
+    return output;
+  });
+  const body = new PassThrough();
+  const pending = download(
+    file,
+    asset,
+    controller.signal,
+    () => controller.abort(),
+    () => body,
+  );
+  body.write(bytes);
+  await assert.rejects(pending, { name: 'AbortError' });
+  const closedAtCleanup = output.closed;
+  fs.rmSync(file, { force: true });
+  if (!closedAtCleanup) await new Promise((resolve) => output.once('close', resolve));
+  assert.equal(fs.existsSync(file), false);
+  assert.ok(closedAtCleanup);
+});
+
 test('requires package ownership, leaves Caskroom alone and rejects symlinked AppImages', async (ctx) => {
   const dir = home(ctx);
   const exe = path.join(dir, 'litescape');

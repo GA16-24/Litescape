@@ -115,6 +115,9 @@ export async function published(current, version, kind, arch, signal, read = met
 export async function download(file, release, signal, progress, fetch = request) {
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(15 * 60 * 1000)]);
   const body = await fetch(release.url, timeout, true);
+  const output = fs.createWriteStream(file, { flags: 'wx', mode: 0o600 });
+  // An aborted pipeline can reject while the file is still opening. Cleanup must wait for close.
+  const closed = new Promise((resolve) => output.once('close', resolve));
   let size = 0;
   await pipeline(
     body,
@@ -126,9 +129,9 @@ export async function download(file, release, signal, progress, fetch = request)
         progress(size / release.size);
       }
     },
-    fs.createWriteStream(file, { flags: 'wx', mode: 0o600 }),
+    output,
     { signal: timeout },
-  );
+  ).finally(() => closed);
   if (size !== release.size) throw new Error('Short download');
 }
 
