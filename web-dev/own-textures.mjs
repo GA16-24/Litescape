@@ -681,6 +681,17 @@ async function check(name, browserType, executablePath) {
     expect(/cat\.jpg isn't/.test(await p.textContent('.look-error')), "a picture isn't refused");
     await p.setInputFiles('#look-file', { ...JAR, name: 'fabric.jar', buffer: zip({ 'a.json': Buffer.from('{}') }) });
     await p.waitForFunction(() => /fabric\.jar has no/.test(document.querySelector('.look-error')?.textContent));
+    // The planks can still look pink if the viewer shrinks the pack back to the saved resolution.
+    await p.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (message?.type === 'load' && message.rects) {
+          Worker.prototype.postMessage = post;
+          window.atlasRects = [...message.rects];
+        }
+        return post.call(this, message, ...args);
+      };
+    });
     await p.setInputFiles('#look-file', JAR);
     await p.waitForSelector('.toast:has-text("Showing the textures in 26.3.jar")');
     await loaded();
@@ -688,6 +699,13 @@ async function check(name, browserType, executablePath) {
     const toast = await p.textContent('.toast:has-text("Showing")');
     expect(/It has 2 of this build's \d+ textures/.test(toast), `the toast says ${toast}`);
     expect((await pink()) > 0.01, "the file's texture doesn't show");
+    const rects = await p.evaluate(() => window.atlasRects ?? []);
+    const slotWidth = (id) => {
+      const i = view.tex.findIndex((t) => t.id === `minecraft:block/${id}`) * 4;
+      return rects[i + 2] - rects[i];
+    };
+    const oak = slotWidth('oak_planks');
+    expect(oak > 0 && oak === 2 * slotWidth('spruce_planks'), 'the 32px oak planks lost their double-width slot');
 
     // A page exported and a picture taken now hold the file's textures, and stay here too.
     await p.click('#act-export');
