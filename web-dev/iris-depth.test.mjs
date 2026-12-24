@@ -47,6 +47,7 @@ test('only the audited terrain program pair can seed depth, including after chan
   for (const props of [
     { 'blend.gbuffers_terrain': 'SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ZERO' },
     { 'texture.gbuffers.tex': 'override' },
+    { 'texture.any.tex': 'override' },
     { 'customTexture.gtexture': 'override' },
   ]) {
     await iris.setPack({ ...pack, props });

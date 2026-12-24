@@ -159,7 +159,7 @@ const TERRAIN_DEPTH = new Set([
 async function depthVertex(programs, props) {
   const src = programs.gbuffers_terrain;
   if (!src || src.error || programs.depthOnly || !crypto.subtle || blendOf(props, 'gbuffers_terrain')) return;
-  if (Object.keys(props).some((k) => /^(texture\.gbuffers|customTexture)\.(tex|gtexture)$/.test(k))) return;
+  if (Object.keys(props).some((k) => /^(texture\.(gbuffers|any)|customTexture)\.(tex|gtexture)$/.test(k))) return;
   const bytes = new TextEncoder().encode(`${src.vs}\0${src.fs}`);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const key = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
