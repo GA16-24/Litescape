@@ -97,7 +97,7 @@ function setup({ files, version, minecraft }, cpu) {
 
   for (const button of systems) {
     button.onclick = () => {
-      choose(button);
+      if (button.getAttribute('aria-pressed') !== 'true') choose(button);
       const primary = mobile ? $('share') : $('app');
       (select.hidden ? primary : select).focus();
     };

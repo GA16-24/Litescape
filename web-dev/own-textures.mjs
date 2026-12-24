@@ -78,6 +78,7 @@ async function checkDownloads(browser, expect) {
     expect((await page.isVisible('#mac')) === !mobile, 'incorrect Mac recommendation');
     await page.press('[data-os="linux"]', 'Enter');
     await page.selectOption('#package', { label: 'RPM · ARM64' });
+    await page.press('[data-os="linux"]', 'Enter');
     expect((await page.isVisible('#app')) === !mobile, 'installer offered on a phone or missing on desktop');
     expect((await page.getAttribute('#app', 'href')).endsWith('linux-aarch64.rpm'), 'wrong Linux package');
     if (mobile) {
@@ -92,6 +93,12 @@ async function checkDownloads(browser, expect) {
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'download page overflows');
     await page.click('#language');
     await page.waitForURL(`${ORIGIN}${mobile ? '' : '/zh-cn'}/download#jar`);
+    await page.route('**/downloads.json', (route) => route.fulfill({ status: 503 }));
+    const failed = page.waitForResponse((r) => r.url().endsWith('/downloads.json') && r.status() === 503);
+    await page.reload();
+    await failed;
+    expect(await page.isVisible('#fallback a'), 'missing release fallback');
+    expect(await page.isVisible('#jar-fallback'), 'missing jar fallback');
     await page.close();
   }
 }

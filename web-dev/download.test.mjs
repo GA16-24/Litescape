@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { catalog } from '../website/downloads.mjs';
 import { architecture, asset, device, packages } from '../website/public/platform.js';
 
 const read = (file) => readFileSync(new URL(`../website/${file}`, import.meta.url), 'utf8');
@@ -61,4 +62,19 @@ test('CPU hints take precedence over a frozen UA and denied hints do not prevent
   assert.equal(await detect(win, () => Promise.reject(new Error('denied'))), null);
   assert.equal(await architecture({ userAgent: 'X11; Linux aarch64' }), 'arm64');
   assert.equal(await architecture({ userAgent: 'X11; Linux x86_64' }), 'x64');
+});
+
+test('refresh refuses missing uploads and a release that differs from the demo', () => {
+  const assets = [...Object.keys(files), ...new Set(Object.values(minecraft))].map((name) => ({
+    name,
+    state: 'uploaded',
+    size: files[name] ?? 1,
+  }));
+  const release = { tag_name: `v${version}`, assets };
+  assert.throws(() => catalog({ ...release, tag_name: 'v0.0.0' }), /Expected published release/);
+  assert.throws(() => catalog({ ...release, assets: assets.slice(1) }), /Missing or incomplete upload/);
+  assert.throws(
+    () => catalog({ ...release, assets: assets.filter((item) => !item.name.endsWith('.jar')) }),
+    /Missing or incomplete upload/,
+  );
 });
