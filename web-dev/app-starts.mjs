@@ -210,9 +210,23 @@ try {
     app.windows().some((w) => w.url().endsWith('/update.html')),
     false,
   );
+  const bundled = await app.evaluate(() => process.resourcesPath);
+  checkJars(join(import.meta.dirname, '../build/libs'), join(bundled, 'mod'));
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
   await app?.close();
   rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+}
+
+function checkJars(input, bundled) {
+  const jars = globSync('*.jar', { cwd: input })
+    .filter((name) => !name.endsWith('-sources.jar'))
+    .sort();
+  assert.ok(jars.length, 'No mod jars supplied to packaging');
+  assert.deepEqual(globSync('*.jar', { cwd: bundled }).sort(), jars, 'Unexpected packaged mod inventory');
+  for (const name of jars) {
+    const digest = (dir) => hash('sha256', readFileSync(join(dir, name)));
+    assert.equal(digest(bundled), digest(input), `Wrong packaged bytes for ${name}`);
+  }
 }
