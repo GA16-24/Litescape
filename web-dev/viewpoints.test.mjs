@@ -49,6 +49,7 @@ for (const blueprint of [false, true]) {
     controls.target.copy(pivot);
     active.position.copy(eye);
     if (blueprint) active.zoom = 2.25;
+    active.far = 4321;
     controls.update();
     const rotation = active.quaternion.clone();
     const saved = snapshot(active, controls.target, 8.75, state);
@@ -58,9 +59,13 @@ for (const blueprint of [false, true]) {
     controls._sphericalDelta.theta = 1;
     controls._panOffset.set(2, 1, -3);
     active.zoom = 1;
+    active.far = 700;
     const restored = restoreCamera(saved, controls, persp, ortho);
     controls.update();
     assert.equal(restored, active);
+    assert.equal(persp.far, 4321);
+    assert.equal(ortho.far, 4321);
+    assert.equal(ortho.near, -4321);
     assert.equal(controls.object, active);
     assert.ok(restored.position.distanceTo(eye) < 1e-10);
     assert.ok(controls.target.equals(pivot));
@@ -101,7 +106,9 @@ test('two accounts with the same remembered server copy cannot see or replace ea
   const key = (api) => viewpointKey(viewpointScope(desc, 'server:example', api, shared, 'false:42:0'), build);
   const first = { inWorld: false, viewAccount: 'first' };
   const second = { inWorld: false, viewAccount: 'second' };
-  const storage = new Map([[await key(first), JSON.stringify([{ name: 'Sorter wiring', view }])]]);
+  const existing = 'litweb.views.1.621ef6ba17bb35ac67ce01e15b4d8ab6cc364fb9185b93ef1b6a90d08793927b';
+  assert.equal(await key(first), existing);
+  const storage = new Map([[existing, JSON.stringify([{ name: 'Sorter wiring', view }])]]);
   assert.deepEqual(savedViews(storage.get(await key(second)), build), []);
   storage.set(await key(second), JSON.stringify([{ name: 'Second floor', view }]));
   const elsewhere = { ...first, inWorld: true, me: { uuid: 'other-server-player' } };
@@ -157,14 +164,22 @@ test('only a public accepted live share gets an unnamed, revision-bound fragment
   const link = viewpointLink(share, url, { ...view, name: 'Sorter wiring', notes: 'private' }, build);
   assert.equal(link.split('#')[0], 'http://127.0.0.1:8723/?server=');
   assert.doesNotMatch(decodeURIComponent(link), /Sorter|private|secret|notes|name/);
-  const payload = link.split('/view1/')[1];
+  const pose =
+    '{"eye":[7,6,12],"target":[1,2,4],"zoom":1,"halfHeight":1,"far":2000,"blueprint":false,' +
+    '"layerMode":"below","layerY":3,"layerChosen":true,"step":0,"stages":0,"filter":"remaining",' +
+    '"ghosts":false,"terrain":"off","spawn":true,"iso":0}';
+  const payload = encodeURIComponent(`[42,0,[8,6,10],${pose}]`);
+  assert.equal(link, `${url.origin}/?server=#/shared/${share.id}/view1/${payload}`);
   assert.deepEqual(linkedView(payload, share, build), view);
   const untouched = snapshot(camera, pivot, 1, { ...state, layerMode: 'all', layerY: 5, layerChosen: false });
   const initial = viewpointLink(share, url, untouched, build).split('/view1/')[1];
   assert.equal(linkedView(initial, share, build).layerChosen, false);
   const legacy = { ...untouched };
   delete legacy.layerChosen;
-  assert.equal(validView(legacy, build), true);
+  const record = { name: 'Before layer selection', view: legacy };
+  assert.deepEqual(savedViews(JSON.stringify([null, record]), build), [record]);
+  const oldLink = encodeURIComponent(JSON.stringify([42, 0, build.size, legacy]));
+  assert.deepEqual(linkedView(oldLink, share, build), legacy);
   assert.equal(linkedView(payload, { ...share, updated: 43 }, build), null);
   assert.equal(linkedView(payload, { ...share, captured: 101 }, build), null);
   const captured = { ...share, captured: 100 };
