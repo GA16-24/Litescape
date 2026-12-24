@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.DeflaterOutputStream;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -114,6 +115,7 @@ public final class LitWeb implements ModInitializer {
 		public List<String> positions = new ArrayList<>();
 		/** Notes the owner pinned to blocks, numbered in this order. */
 		public List<Pin> pins = new ArrayList<>();
+		private transient MaterialClaims claims = new MaterialClaims();
 		private Map<String, Suggestion> suggestions = new LinkedHashMap<>(); // one pending suggestion per builder
 		private Map<String, String> acceptedSwaps = new LinkedHashMap<>(); // last accepted suggestion id per sender
 		/** Volume.hash of its blocks; null until set. */
@@ -143,6 +145,8 @@ public final class LitWeb implements ModInitializer {
 	private final Set<String> creditedDirty = new HashSet<>();
 
 	private final Map<String, Shared> shared = new LinkedHashMap<>();
+	private record ClaimScan(MaterialClaims board, List<Runnable> waiting) {}
+	private @org.jspecify.annotations.Nullable ClaimScan claimScan;
 	private final LivePublisher live = new LivePublisher(shared);
 	/** Decoded shares, least recently used first; cache() keeps them within LOADED_MAX blocks. */
 	private final LinkedHashMap<String, Volume> loaded = new LinkedHashMap<>(16, 0.75f, true);
@@ -207,6 +211,7 @@ public final class LitWeb implements ModInitializer {
 
 	private void load(MinecraftServer server) {
 		this.server = server;
+		claimScan = null;
 		index = null;
 		shared.clear();
 		loaded.clear();
@@ -305,9 +310,13 @@ public final class LitWeb implements ModInitializer {
 		return s.owner.equals(player.getStringUUID()) || isOp(player);
 	}
 
+	static boolean listed(Shared s, String uuid) {
+		return s.access == null || s.access.equals("everyone") || s.owner.equals(uuid)
+			|| s.access.equals("players") && s.players.containsKey(uuid);
+	}
+
 	static boolean canSee(ServerPlayer player, Shared s) {
-		if (s.access == null || s.access.equals("everyone") || canManage(player, s)) return true;
-		return s.access.equals("players") && s.players.containsKey(player.getStringUUID());
+		return listed(s, player.getStringUUID()) || isOp(player);
 	}
 
 	private void handle(MinecraftServer server, ServerPlayer player, Req req) throws IOException {
@@ -318,6 +327,7 @@ public final class LitWeb implements ModInitializer {
 				o.addProperty("capture", allowed(player, "terrain-capture"));
 				o.addProperty("maxMargin", maxMargin());
 				o.addProperty("version", VERSION); // older servers leave it out, which tells the client they are older
+				o.addProperty("materialClaims", true);
 				o.addProperty("positions", allowed(player, "player-positions"));
 				send(player, req.req(), "", GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
 			}
@@ -388,6 +398,24 @@ public final class LitWeb implements ModInitializer {
 				String id = swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
 				send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 			}
+			case "claims" -> {
+				if (req.arg().length() > 1024) throw new IOException("Invalid material");
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				Shared s = claimShare(player, a);
+				afford(player);
+				spend(player, a.has("row") ? 65536 : 4096);
+				if (s.placement && s.claims.needsPlacement(a)) {
+					int id = req.req();
+					indexPlacement(server, player, s, () -> {
+						if (server.getPlayerList().getPlayer(player.getUUID()) != player) return;
+						try {
+							replyClaim(server, player, id, a, claimShare(player, a));
+						} catch (IOException | RuntimeException e) {
+							send(player, id, e.getMessage() == null ? "Invalid material" : e.getMessage(), new byte[0]);
+						}
+					});
+				} else replyClaim(server, player, req.req(), a, s);
+			}
 			case "access" -> {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
 				Shared s = require(player, a.get("id").getAsString());
@@ -400,8 +428,11 @@ public final class LitWeb implements ModInitializer {
 					if (players.size() >= MAX_PLAYERS || !name.matches("[\\w.]{1,32}")) throw new IOException("Bad player list");
 					players.put(UUID.fromString(e.getKey()).toString(), name); // throws on a bad UUID
 				}
+				// A former operator may have lost access since the last poll, just before a new invitation.
+				s.claims.reconcile(server, s, false);
 				s.access = access;
 				s.players = players;
+				s.claims.reconcile(server, s, true);
 				// Someone who loses access chooses again whether to show themselves if they get it back.
 				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
 				saveIndexAndBroadcast(server);
@@ -832,6 +863,7 @@ public final class LitWeb implements ModInitializer {
 			s.hash = original;
 			throw e;
 		}
+		s.claims = new MaterialClaims();
 		cache(loaded, s.id, after, LOADED_MAX);
 		broadcast(server);
 	}
@@ -1101,6 +1133,67 @@ public final class LitWeb implements ModInitializer {
 
 	private static boolean inside(int[] at, int[] size) {
 		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
+	}
+
+	private Shared claimShare(ServerPlayer player, JsonObject a) throws IOException {
+		Shared s = require(player, a.get("id").getAsString());
+		if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+		return s;
+	}
+
+	private void replyClaim(MinecraftServer server, ServerPlayer player, int id, JsonObject a, Shared s) throws IOException {
+		s.claims.reconcile(server, s, false);
+		byte[] out = s.claims.request(player, a, row -> material(s, player, row)).toString().getBytes(StandardCharsets.UTF_8);
+		spend(player, out.length);
+		send(player, id, "", out);
+	}
+
+	/** Inflate at most one placement at a time off-thread. The server rechecks access and revision for every waiter. */
+	private void indexPlacement(MinecraftServer server, ServerPlayer payer, Shared s, Runnable reply) throws IOException {
+		if (claimScan != null) {
+			if (claimScan.board != s.claims || claimScan.waiting.size() >= MAX_PLAYERS) throw new IOException(BUSY);
+			claimScan.waiting.add(reply);
+			return;
+		}
+		ClaimScan scan = new ClaimScan(s.claims, new ArrayList<>());
+		claimScan = scan;
+		scan.waiting.add(reply);
+		Path file = dir.resolve(s.id + ".litematic");
+		NbtAccounter budget = NbtAccounter.create(256L << 20);
+		CompletableFuture.supplyAsync(() -> {
+			try {
+				return SharedPlacement.materialRows(file, budget);
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		}).whenCompleteAsync((rows, error) -> {
+			if (claimScan != scan) return;
+			claimScan = null;
+			spend(payer, budget.getUsage());
+			if (error == null) scan.board.placementRows = rows;
+			scan.waiting.forEach(Runnable::run);
+		}, server);
+	}
+
+	private boolean material(Shared s, ServerPlayer player, String row) throws IOException {
+		int separator = row.indexOf('|');
+		if (separator < 0) return false;
+		String id = row.substring(separator + 1);
+		Identifier key = Identifier.tryParse(id);
+		if (key == null || !key.toString().equals(id) || id.equals("minecraft:air")) return false;
+		return switch (row.substring(0, separator)) {
+			case "block" -> {
+				if (s.claims.blockRows == null) {
+					Volume v = volume(s, player, true);
+					spend(player, v.blocks.length);
+					s.claims.blockRows = v.materialBlocks();
+				}
+				yield s.claims.blockRows.contains(id);
+			}
+			case "container", "entity" -> s.claims.placementRows != null && s.claims.placementRows.contains(row)
+				&& BuiltInRegistries.ITEM.getOptional(key).isPresent();
+			default -> false;
+		};
 	}
 
 	/** A schematic the player can't see reads as gone, so its existence doesn't leak. */

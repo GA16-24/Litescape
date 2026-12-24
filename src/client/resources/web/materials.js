@@ -48,3 +48,56 @@ export function materialsJson(data, { checked, hideItems, raw }) {
   );
   return JSON.stringify({ version: 1, mode: raw ? 'raw' : 'blocks', rows }, null, 2);
 }
+
+// A write may overtake a poll. Only its server reply can change the displayed owner.
+export function materialClaims(current, send, redraw, failed) {
+  let board;
+  let pending;
+  const key = () => JSON.stringify(current());
+  const visible = () => (board?.key === key() ? board : null);
+  async function refresh(change) {
+    const scope = current();
+    const id = JSON.stringify(scope);
+    if (!scope) {
+      const hadBoard = board;
+      pending = board = null;
+      if (hadBoard) redraw();
+      return;
+    }
+    if (pending?.key === id && (!change || pending.change)) return;
+    if (change && board?.key !== id) return;
+    const request = { key: id, change };
+    pending = request;
+    if (change) redraw();
+    try {
+      const result = await send({ ...scope, ...change });
+      if (pending !== request || id !== key()) return;
+      const next = { key: id, generation: result.generation, rows: result.rows, full: result.full };
+      const changed = change || JSON.stringify(board) !== JSON.stringify(next);
+      board = next;
+      pending = null;
+      if (changed) redraw();
+      if (result.conflict) failed(true);
+    } catch {
+      if (pending !== request || id !== key()) return;
+      pending = null;
+      const hadBoard = board;
+      board = null;
+      if (hadBoard) redraw();
+      if (change) failed(false);
+    } finally {
+      if (pending === request) pending = null;
+    }
+  }
+  return {
+    visible,
+    busy: () => pending?.change && pending.key === key(),
+    poll: () => refresh(),
+    change(row, generation, expected) {
+      const shown = visible();
+      if (!shown || shown.generation !== generation || (shown.rows[row] ? shown.rows[row].token : '') !== expected)
+        return failed(true);
+      return refresh({ row, generation, expected });
+    },
+  };
+}

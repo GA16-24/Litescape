@@ -1,6 +1,10 @@
 name: Dedicated multiplayer
 
 on:
+  pull_request:
+    paths:
+      - journeys/multiplayer.mjs
+      - web-dev/claim-demo.mjs
   push:
     branches: [main]
     paths:
@@ -22,13 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: dedicated-multiplayer
+  group: dedicated-multiplayer-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   sharing:
     name: Two players on Minecraft 26.3
-    if: github.repository == 'GA16-24/Litescape'
+    if: github.repository == 'GA16-24/Litescape' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -53,5 +57,19 @@ jobs:
           --init-script journeys/multiplayer.init.gradle --warning-mode=fail
       - name: Install a virtual display and software rendering
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers
+      - name: Prepare the two viewers for the claim demo
+        if: github.event_name == 'pull_request'
+        run: |
+          npm ci --prefix web-dev --ignore-scripts
+          web-dev/node_modules/.bin/playwright-core install ffmpeg
       - name: Share, build, restart and revoke access
+        env:
+          CLAIM_DEMO: ${{ github.event_name == 'pull_request' && 'claim-demo' || '' }}
         run: xvfb-run -a node journeys/multiplayer.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: claim-demo
+          path: claim-demo/*.webm
+          if-no-files-found: error
+          retention-days: 7

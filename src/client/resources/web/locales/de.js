@@ -109,6 +109,12 @@ export default {
   'Choose in 3D': 'In 3D wählen',
   'Choose one you have, or get a popular one.': 'Nimm eins, das du hast, oder hol dir ein beliebtes.',
   'Choose who': 'Spieler wählen',
+  Claim: 'Übernehmen',
+  'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
+    'Übernimm eine Zeile, um dem Team zu zeigen, was du sammelst. Deine Häkchen bleiben privat.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Limit erreicht. Erst wenn jemand eine Zeile freigibt, könnt ihr eine weitere übernehmen.',
+  'Claim {material}': '{material} übernehmen',
   Clear: 'Klar',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Klicke auf den Startblock. Mit Umschalt + Klick wählst du das Feld direkt davor aus.',
@@ -161,6 +167,7 @@ export default {
   'Copy screenshot': 'Screenshot kopieren',
   'Copy the selected text.': 'Kopiere den markierten Text.',
   'Copy view link without the name': 'Ansichtslink ohne Namen kopieren',
+  'Could not update this claim. Try again.': 'Zuordnung konnte nicht geändert werden. Versuche es erneut.',
   "Couldn't answer the share request": 'Die Freigabeanfrage konnte nicht beantwortet werden',
   "Couldn't capture surroundings": 'Umgebung konnte nicht erfasst werden',
   "Couldn't change phone access": 'Handy-Zugriff konnte nicht geändert werden',
@@ -599,6 +606,8 @@ export default {
   'Recording turntable': 'Drehteller wird aufgenommen',
   Redstone: 'Redstone',
   "Redstone parts can't be substituted": 'Redstone-Teile können nicht ersetzt werden',
+  Release: 'Freigeben',
+  'Release {material}': '{material} freigeben',
   Reload: 'Neu laden',
   'Reload view': 'Ansicht neu laden',
   Remaining: 'Übrig',
@@ -871,6 +880,8 @@ export default {
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'Dieser Bau zeigt für dieses Gerät zu viele Blöcke auf einmal. Versuch es mit einem kleineren Teil oder mit der Litescape-App.',
   'This build was removed': 'Dieser Bau wurde entfernt',
+  'This claim changed. Check the collector and try again.':
+    'Die Zuordnung hat sich geändert. Prüfe, wer sammelt, und versuche es erneut.',
   "This computer isn't on a local network": 'Dieser Computer ist in keinem lokalen Netzwerk',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Diese Farm fügt jedem Tick {ms} ms hinzu, {pct} % der 50 ms, die ein Tick dauern darf.',
@@ -993,6 +1004,7 @@ export default {
   'Your placement': 'Deine Platzierung',
   'Your placements': 'Deine Platzierungen',
   'Your views, the server picker and search.': 'Deine Ansichten, die Serverauswahl und die Suche.',
+  'You’re collecting this': 'Du sammelst das',
   Zoom: 'Zoomen',
   'for {block}': 'statt {block}',
   'have {have}, need {need}': '{have} da, {need} fehlen',
@@ -1024,6 +1036,7 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name} enthält keine Blocktexturen. Wähle die .jar, die nach einer Minecraft-Version benannt ist, nicht die von Fabric oder Forge.',
   '{name} installed': '{name} installiert',
+  '{name} is collecting this': '{name} sammelt das',
   '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
     '{name} ist zu groß für eine Webseite: Samt Luft hat es {n} Blöcke, eine Seite fasst bis zu 16.777.216.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":

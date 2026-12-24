@@ -109,6 +109,12 @@ export default {
   'Choose in 3D': 'Выбрать в 3D',
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
   'Choose who': 'Выбрать, кому',
+  Claim: 'Взять',
+  'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
+    'Возьмите строку, чтобы команда знала, что вы собираете. Галочки видны только вам.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Достигнут лимит занятых строк. Чтобы занять ещё одну, кто-то должен освободить строку.',
+  'Claim {material}': 'Взять в сбор {material}',
   Clear: 'Ясно',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Нажмите на начальный блок. Чтобы выбрать ячейку перед ним, нажмите с зажатой клавишей Shift.',
@@ -161,6 +167,7 @@ export default {
   'Copy screenshot': 'Копировать скриншот',
   'Copy the selected text.': 'Скопируйте выделенный текст.',
   'Copy view link without the name': 'Скопировать ссылку на вид без названия',
+  'Could not update this claim. Try again.': 'Не удалось изменить назначение. Повторите попытку.',
   "Couldn't answer the share request": 'Не удалось ответить на запрос',
   "Couldn't capture surroundings": 'Не удалось захватить окрестности',
   "Couldn't change phone access": 'Не удалось изменить доступ с телефона',
@@ -610,6 +617,8 @@ export default {
   'Recording turntable': 'Запись облёта',
   Redstone: 'Редстоун',
   "Redstone parts can't be substituted": 'Детали редстоуна нельзя заменять',
+  Release: 'Освободить',
+  'Release {material}': 'Освободить {material}',
   Reload: 'Перезагрузить',
   'Reload view': 'Перезагрузить вид',
   Remaining: 'Оставшиеся',
@@ -881,6 +890,8 @@ export default {
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'В этой постройке видно слишком много блоков сразу для этого устройства. Попробуйте часть поменьше или приложение Litescape.',
   'This build was removed': 'Эта постройка удалена',
+  'This claim changed. Check the collector and try again.':
+    'Назначение изменилось. Проверьте, кто собирает материал, и повторите попытку.',
   "This computer isn't on a local network": 'Этот компьютер не подключён к локальной сети',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'Эта ферма добавляет {ms} мс к каждому тику — {pct}% от 50 мс, которые может длиться тик.',
@@ -1007,6 +1018,7 @@ export default {
   'Your placement': 'Ваше размещение',
   'Your placements': 'Ваши размещения',
   'Your views, the server picker and search.': 'Ваши виды, выбор сервера и поиск.',
+  'You’re collecting this': 'Собираете вы',
   Zoom: 'Масштаб',
   'for {block}': 'вместо {block}',
   'have {have}, need {need}': 'есть {have}, нужно {need}',
@@ -1038,6 +1050,7 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     'В {name} нет текстур блоков. Выберите .jar с названием версии Minecraft, а не файл Fabric или Forge.',
   '{name} installed': '{name} установлен',
+  '{name} is collecting this': 'Собирает {name}',
   '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
     'Постройка {name} слишком велика для веб-страницы: вместе с воздухом в ней {n} блоков, а страница вмещает до 16 777 216.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.": '{name} — это не .jar Minecraft и не .zip пакета ресурсов.',

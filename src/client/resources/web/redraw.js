@@ -23,8 +23,9 @@ function replace(el, next, box, now) {
   const keyboard = box.matches(':focus-visible');
   const group = keyboard && box.dataset.expand;
   const remaining = group && next.querySelector(`[data-group="${CSS.escape(group)}"]`);
+  const tick = keyboard && box.dataset.claim && next.querySelector(`[data-tick="${CSS.escape(box.dataset.claim)}"]`);
   const near = keyboard ? [box.closest(kind), ...after, ...before] : [];
-  const to = now || remaining || near.map((r) => r && counterpart(r, el, next)).find(Boolean);
+  const to = now || remaining || tick || near.map((r) => r && counterpart(r, el, next)).find(Boolean);
   el.replaceChildren(...next.childNodes);
   to?.focus({ preventScroll: true });
 }

@@ -565,6 +565,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				// And checks them here, in the same order. Each leaves the world and the share as it found them.
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
+				ClaimedMaterials.verify(views);
 				views.server().runOnServer(dev.ga16.litweb.LiveChecks::verify);
 				Named.verify(views);
 				Pinned.verify(views);
@@ -1367,7 +1368,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		s.runCommand("summon oak_boat 3 -61 8");
 		s.runCommand("summon spruce_chest_boat 3 -61 10");
 		//?} else {
-		/*s.runCommand("summon boat 3 -61 8 {Type:\"oak\"}");
+		/*s.runCommand("summon boat 3 -61 8 {Type:\"birch\"}");
 		s.runCommand("summon chest_boat 3 -61 10 {Type:\"spruce\"}");
 		*///?}
 		s.runCommand("summon end_crystal 19 -60 12 {ShowBottom:1b}");
@@ -1396,6 +1397,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		String boat = "oak_boat", chestBoat = "spruce_chest_boat"; // Lit names 1.21.1's boats like later versions
 		//? if <1.21.2 {
 		/*// Litematica for 1.21.1 reads every minecraft:chest_boat in a file as an oak boat (its fixEntityTypesFrom1_21_2 matches "_boat").
+		boat = "birch_boat"; // The chest boat alone must supply oak_boat when the file is reloaded.
 		if (fromFile) chestBoat = "oak_boat";
 		*///?}
 		List<String> want = new ArrayList<>(List.of("{\"id\":\"minecraft:armor_stand\",\"items\":[[\"minecraft:iron_helmet\",1]]}", "{\"id\":\"minecraft:chest_minecart\"}",

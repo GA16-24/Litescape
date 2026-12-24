@@ -148,6 +148,7 @@ final class WebServer {
 						JsonObject o = onClient(WebServer::state);
 						if (phone) {
 							o.addProperty("phone", true);
+							o.remove("claimSession");
 							if (o.has("shared")) for (var share : o.getAsJsonArray("shared")) {
 								share.getAsJsonObject().remove("suggestions");
 								share.getAsJsonObject().remove("acceptedSwap");
@@ -236,6 +237,19 @@ final class WebServer {
 						body.addProperty("margin", margin(q));
 						await(Bridge.request("capture", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
+					}
+					case "/api/claims" -> {
+						if (phone || !post) throw new HttpError(405, "Use POST");
+						byte[] body = ex.getRequestBody().readNBytes(1025);
+						if (body.length > 1024) throw new HttpError(413, "Invalid material");
+						JsonObject a = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+						String session = a.remove("session").getAsString();
+						a.keySet().retainAll(List.of("id", "updated", "generation", "row", "expected"));
+						byte[] reply = await(onClient(() -> {
+							if (!session.equals(Bridge.session)) throw new IllegalStateException("Disconnected");
+							return Bridge.request("claims", a.toString(), new byte[0]);
+						}));
+						json(ex, 200, JsonParser.parseString(new String(reply, StandardCharsets.UTF_8)).getAsJsonObject());
 					}
 					case "/api/access" -> {
 						if (!post) throw new HttpError(405, "Use POST");
@@ -421,6 +435,7 @@ final class WebServer {
 			t.add("y", ints(level.getMinY(), level.getMaxY())); // surroundings stop at the world's floor and ceiling
 			//?} else
 			//t.add("y", ints(level.getMinBuildHeight(), level.getMaxBuildHeight() - 1)); // surroundings stop at the world's floor and ceiling
+			if (t.has("materialClaims") && t.get("materialClaims").getAsBoolean()) o.addProperty("claimSession", Bridge.session);
 			o.add("terrain", t);
 		}
 
