@@ -125,6 +125,30 @@ test('one or six extra setup ticks prevent a matched comparison', () => {
   }
 });
 
+test('chunk warmup must finish before either player joins and never offsets exposure', () => {
+  const pair = example('hostile', 667);
+  const a = pair.farm.observations;
+  const b = pair.normal.observations;
+  Object.assign(a, { warmupTicks: 3, readyAtJoin: true, presenceTicks: 2401 });
+  Object.assign(b, { warmupTicks: 8, readyAtJoin: true, presenceTicks: 2401 });
+  assert.equal(measure(pair).status, 'Spawning observed');
+  for (const side of [a, b]) {
+    side.readyAtJoin = false;
+    assert.equal(measure(pair).status, 'Unmatched AFK readiness');
+    assert.equal(measure(pair).rates, null);
+    delete side.readyAtJoin;
+    assert.equal(measure(pair).matched, false);
+    side.readyAtJoin = true;
+  }
+  a.presenceTicks = 2406;
+  const full = baseline.map((row) => (row.scenario === 'hostile' && row.seed === 667 ? pair : row));
+  const { failed, markdown } = report(full, true);
+  assert(failed);
+  assert.match(markdown, /hostile \| 667 \| Unmatched AFK window \| 6 \/ 1 \| — \| —/);
+  assert.match(markdown, /3 of 4 drop trials matched/);
+  assert.match(markdown, /-120.0 items\/h, sample SD 368.6, 95% margin ±915.8/);
+});
+
 test('the same mean gap can fall inside or outside the observed spread', () => {
   const narrow = variation([2, 2, 2]);
   const wide = variation([0, 2, 4]);

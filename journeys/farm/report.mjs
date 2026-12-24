@@ -65,6 +65,13 @@ export function measure({ scenario, seed, farm, normal }) {
       // One setup tick before collection. End-tick ages in older captures miss removal and cannot establish a match.
       if (a.presenceTicks !== job.ticks + 1 || b.presenceTicks !== job.ticks + 1) {
         status = 'Unmatched AFK window';
+      } else if (
+        [a, b].some((side) => 'warmupTicks' in side || 'readyAtJoin' in side) &&
+        ![a, b].every(
+          (side) => side.readyAtJoin === true && Number.isInteger(side.warmupTicks) && side.warmupTicks >= 0,
+        )
+      ) {
+        status = 'Unmatched AFK readiness';
       } else if (scenario === 'cap') {
         status =
           b.atCap === 0
@@ -93,7 +100,7 @@ export function measure({ scenario, seed, farm, normal }) {
     default:
       throw new Error('Unknown fixture');
   }
-  const matched = !['iron', 'portal'].includes(scenario) && status !== 'Unmatched AFK window';
+  const matched = !['iron', 'portal'].includes(scenario) && !status.startsWith('Unmatched');
   return {
     scenario,
     seed,
