@@ -21,6 +21,15 @@ test('a window snapped past an edge fits, by up to 16px', () => {
   assert.ok(!fits({ x: 1940, y: 30, width: 1280, height: 945 }, displays)); // right edge 3220
 });
 
+test('each edge gets exactly 16px on a display with a negative origin', () => {
+  const screens = [primary, { bounds: { x: -1440, y: -240, width: 1440, height: 900 } }];
+  const snapped = { x: -1456, y: -256, width: 1472, height: 932 };
+  assert.ok(fits(snapped, screens));
+  for (const past of [{ x: -1457 }, { y: -257 }, { width: 1473 }, { height: 933 }]) {
+    assert.ok(!fits({ ...snapped, ...past }, screens), JSON.stringify(past));
+  }
+});
+
 test('a window on an unplugged monitor, or across two, does not fit', () => {
   assert.ok(!fits({ x: 2000, y: 40, width: 1000, height: 800 }, [primary]));
   assert.ok(!fits({ x: 1500, y: 0, width: 1000, height: 800 }, displays));
@@ -39,6 +48,8 @@ test('a missing or garbled file does not fit', () => {
     { x: 0.5, y: 0, width: 800, height: 600 },
     { x: 0, y: 0, width: 0, height: 600 },
     { x: 0, y: 0, width: -800, height: 600 },
+    { x: 0, y: 0, width: 800, height: 0 },
+    { x: 0, y: 0, width: 800, height: 600.5 },
     { x: Number.NaN, y: 0, width: 800, height: 600 },
   ]) {
     assert.ok(!fits(b, displays), JSON.stringify(b));
