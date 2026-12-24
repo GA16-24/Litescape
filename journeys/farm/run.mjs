@@ -65,17 +65,33 @@ const environment = {
   ),
 };
 const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify({ environment, results }, null, 2));
-save();
-for (const [scenario, seed] of schedule(full)) {
-  const input = fixture(scenario, seed);
-  const result = { scenario, seed, farm: run(input, true) };
-  results.push(result);
-  save();
-  result.normal = run(input, false);
-  save();
+function summary(markdown) {
+  process.stdout.write(markdown);
+  writeFileSync(join(output, 'summary.md'), markdown);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
 }
-const { markdown, failed } = report(results, full);
-process.stdout.write(markdown);
-writeFileSync(join(output, 'summary.md'), markdown);
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-if (failed) process.exitCode = 1;
+
+let step = 'Preparing dedicated servers';
+try {
+  save();
+  for (const [scenario, seed] of schedule(full)) {
+    step = `${scenario} (seed ${seed}), Farm Test`;
+    const input = fixture(scenario, seed);
+    const result = { scenario, seed, farm: run(input, true) };
+    results.push(result);
+    save();
+    step = `${scenario} (seed ${seed}), reference`;
+    result.normal = run(input, false);
+    save();
+  }
+  step = 'Checking the observations';
+  const { markdown, failed } = report(results, full);
+  summary(markdown);
+  if (failed) process.exitCode = 1;
+} catch (error) {
+  const detail = step === 'Checking the observations' ? error.message.split('\n')[0] : step;
+  summary(
+    `## Incomplete farm comparison\n\n${detail}. Check the server logs and partial results.json before comparing rates.\n`,
+  );
+  throw error;
+}

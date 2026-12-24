@@ -15,12 +15,16 @@ function example(scenario = 'redstone', seed = 665) {
   return structuredClone(baseline.find((row) => row.scenario === scenario && row.seed === seed));
 }
 
-test('the hosted baseline separates repeated output and cap saturation from a noisy yield alert', () => {
+test('the hosted baseline separates repeated output and cap saturation from an unmatched drop trial', () => {
   const { markdown, failed } = report(baseline, true);
   assert(failed);
   assert.match(markdown, /gained 5 ingots \(360\.0\/h\)/);
   assert.match(markdown, /Global cap reached/);
-  assert.match(markdown, /Investigate divergence/);
+  assert.match(markdown, /3 of 4 drop trials matched/);
+  assert.match(markdown, /-120.0 items\/h, sample SD 368.6, 95% margin ±915.8/);
+  const noHarvest = example();
+  noHarvest.normal.items = {};
+  assert.throws(() => report([noHarvest], false), /redstone .seed 665.*Reference harvest/);
   const cap = example('cap');
   cap.normal.observations.atCap = 0;
   assert.equal(measure(cap).status, 'Inconclusive control');
@@ -54,7 +58,10 @@ test('one-shot rate uses game ticks and preserves signed idle deltas', () => {
 test('missing seeds, controls and invalid windows cannot silently succeed', () => {
   const full = schedule(true).map(([id, seed]) => example(id, seed));
   for (const pair of full)
-    if (pair.scenario === 'hostile') pair.farm.items = Object.entries(pair.normal.items).map(([id, n]) => [id, id, n]);
+    if (pair.scenario === 'hostile') {
+      pair.farm.observations.presenceTicks = pair.normal.observations.presenceTicks;
+      pair.farm.items = Object.entries(pair.normal.items).map(([id, n]) => [id, id, n]);
+    }
   assert(!report(full, true).failed);
   assert.throws(() => report(full.slice(1), true));
   const bad = structuredClone(full);
@@ -81,21 +88,41 @@ test('missing inputs never count as matched zero yields', () => {
   }
 });
 
+test('a Nether item away from the receiver or seen only at arrival cannot validate transport', () => {
+  const pair = example('portal');
+  for (const age of [undefined, 1]) {
+    pair.normal.observations.receiverAge = age;
+    assert.equal(measure(pair).status, 'Inconclusive control');
+  }
+});
+
 test('extra stand-in time in the repeat cannot be pooled with matched windows', () => {
   const repeat = read('repeat');
-  const results = [...baseline.filter((r) => r.scenario !== 'hostile'), ...repeat];
-  const { markdown, failed } = report(results, true);
-  assert(failed);
-  assert.match(markdown, /Unmatched AFK window/);
-  assert.match(markdown, /2 of 3 drop trials matched/);
+  for (const pair of repeat) assert.equal(measure(pair).matched, false);
   const last = repeat.find((pair) => pair.seed === 667);
   assert.equal(measure(last).rates, null);
   assert.equal(measure(last).matched, false);
   assert.equal(last.farm.observations.playerTicks, 2406);
   assert.equal(last.normal.observations.playerTicks, 2400);
   assert.equal(last.farm.items.length, 5);
-  assert.doesNotMatch(markdown, /1320\.0|2040\.0/);
-  assert.doesNotMatch(markdown, /95% margin/);
+  const { markdown } = report(baseline, true);
+  assert.match(markdown, /hostile \| 667 \| Unmatched AFK window \| 9 \/ 1 \| — \| —/);
+  const changed = structuredClone(baseline);
+  changed.find((pair) => pair.scenario === 'hostile' && pair.seed === 667).farm.items = [];
+  assert.equal(report(changed, true).markdown, markdown);
+});
+
+test('one or six extra setup ticks prevent a matched comparison', () => {
+  for (const offset of [1, 6]) {
+    const full = structuredClone(baseline);
+    const pair = full.find((r) => r.scenario === 'hostile');
+    pair.farm.observations.presenceTicks += offset;
+    const { markdown, failed } = report(full, true);
+    assert(failed);
+    assert.equal(measure(pair).rates, null);
+    assert.match(markdown, /2 of 4 drop trials matched/);
+    assert.doesNotMatch(markdown, /95% margin/);
+  }
 });
 
 test('the same mean gap can fall inside or outside the observed spread', () => {
@@ -106,6 +133,11 @@ test('the same mean gap can fall inside or outside the observed spread', () => {
   assert(narrow.delta > narrow.margin);
   assert(wide.delta < wide.margin);
   const full = schedule(true).map(([id, seed]) => example(id, seed));
-  for (const pair of full) if (pair.scenario === 'hostile') pair.farm.items = [];
+  for (const pair of full)
+    if (pair.scenario === 'hostile') {
+      pair.farm.observations.presenceTicks = pair.normal.observations.presenceTicks;
+      pair.farm.items = [];
+    }
+  assert.match(report(full, true).markdown, /Inconclusive delivery/);
   assert(report(full, true).failed);
 });

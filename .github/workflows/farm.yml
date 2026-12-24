@@ -32,6 +32,7 @@ concurrency:
 
 jobs:
   compare:
+    name: Compare Farm Test with normal gameplay
     if: github.repository == 'GA16-24/Litescape'
     runs-on: ubuntu-24.04
     timeout-minutes: 50

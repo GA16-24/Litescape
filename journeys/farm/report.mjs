@@ -12,6 +12,7 @@ export function schedule(full) {
   if (full) {
     pairs.push(['short', 665], ['long', 665], ['near', 665], ['cap', 665], ['portal', 665]);
     for (const seed of [665, 666, 667]) pairs.push(['iron', seed], ['hostile', seed]);
+    pairs.push(['hostile', 668]);
   }
   return pairs;
 }
@@ -32,7 +33,7 @@ export function measure({ scenario, seed, farm, normal }) {
     assert(output && typeof output === 'object' && !Array.isArray(output));
     for (const n of Object.values(output)) assert(Number.isSafeInteger(n) && n > 0);
   }
-  const rates = [total(items), total(normal.items)].map((n) => perHour(n, job.ticks));
+  const counts = [total(items), total(normal.items)];
   const costs = [farm, normal].map((side) => side.msTick - side.msBase);
   const a = farm.observations;
   const b = normal.observations;
@@ -60,10 +61,9 @@ export function measure({ scenario, seed, farm, normal }) {
     case 'hostile':
       for (const side of [a, b]) {
         assert(side.cap > 0 && Number.isInteger(side.monsters) && Number.isInteger(side.atCap), 'No spawn sample');
-        assert(Number.isInteger(side.playerTicks), 'Missing player');
       }
-      assert(b.playerTicks > 0, 'Reference player did not tick');
-      if (a.playerTicks !== job.ticks || b.playerTicks !== job.ticks) {
+      // One setup tick before collection. End-tick ages in older captures miss removal and cannot establish a match.
+      if (a.presenceTicks !== job.ticks + 1 || b.presenceTicks !== job.ticks + 1) {
         status = 'Unmatched AFK window';
       } else if (scenario === 'cap') {
         status =
@@ -73,8 +73,8 @@ export function measure({ scenario, seed, farm, normal }) {
               ? 'Global cap reached'
               : 'Investigate cap';
       } else if (scenario === 'near') {
-        assert(b.monsters === 0 && rates[1] === 0, 'Near control contaminated');
-        status = a.monsters === 0 && rates[0] === 0 ? 'Spawning suppressed' : 'Mismatch';
+        assert(b.monsters === 0 && counts[1] === 0, 'Near control contaminated');
+        status = a.monsters === 0 && counts[0] === 0 ? 'Spawning suppressed' : 'Mismatch';
       } else {
         assert(b.monsters > 0, 'No natural reference spawns');
         status = a.monsters > 0 && a.cap === b.cap ? 'Spawning observed' : 'Mismatch';
@@ -88,7 +88,7 @@ export function measure({ scenario, seed, farm, normal }) {
       break;
     case 'portal':
       assert(Number.isInteger(a.receiverTicking), 'Missing portal observation');
-      status = b.cold && b.receiverTicking && b.itemAge > 0 ? 'Unsupported (receiver)' : 'Inconclusive control';
+      status = b.cold && b.receiverTicking && b.receiverAge > 1 ? 'Unsupported (receiver)' : 'Inconclusive control';
       break;
     default:
       throw new Error('Unknown fixture');
@@ -99,17 +99,21 @@ export function measure({ scenario, seed, farm, normal }) {
     seed,
     status,
     costs,
+    presence: job.afk
+      ? [a.presenceTicks, b.presenceTicks].map((n) => (Number.isInteger(n) ? n - job.ticks : 'unknown'))
+      : null,
     matched,
-    rates: matched && scenario !== 'cap' ? rates : null,
+    rates: matched && scenario !== 'cap' ? counts.map((n) => perHour(n, job.ticks)) : null,
   };
 }
 
 export function variation(deltas) {
-  assert.equal(deltas.length, 3);
+  const n = deltas.length;
+  assert(n === 3 || n === 4);
   const delta = mean(deltas);
-  const sd = Math.sqrt(deltas.reduce((sum, d) => sum + (d - delta) ** 2, 0) / 2);
-  // Two-sided 95% paired t interval, two degrees of freedom. A screen, not equivalence.
-  return { delta, sd, margin: (4.303 * sd) / Math.sqrt(3) };
+  const sd = Math.sqrt(deltas.reduce((sum, d) => sum + (d - delta) ** 2, 0) / (n - 1));
+  // Two-sided 95% paired t interval, two or three degrees of freedom. A screen, not equivalence.
+  return { delta, sd, margin: ((n === 3 ? 4.303 : 3.182) * sd) / Math.sqrt(n) };
 }
 
 export function report(results, full) {
@@ -118,18 +122,22 @@ export function report(results, full) {
   const rows = pairs.map(([scenario, seed]) => {
     const pair = results.find((r) => r.scenario === scenario && r.seed === seed);
     assert(pair, `Missing ${scenario} ${seed}`);
-    return measure(pair);
+    try {
+      return measure(pair);
+    } catch (error) {
+      throw new Error(`${scenario} (seed ${seed}): ${error.message}`, { cause: error });
+    }
   });
   const lines = [
     '## Farm comparison • Minecraft 26.3',
     '',
     'Items per game hour are window averages. Signed MSPT changes use separate idle samples. Sprint and normal costs are incomparable.',
     '',
-    '| Fixture | Seed | Outcome | Farm/h | Normal/h | Sprint Δ MSPT | Normal Δ MSPT |',
-    '| --- | ---: | --- | ---: | ---: | ---: | ---: |',
+    '| Fixture | Seed | Outcome | Setup ticks (Farm / normal) | Farm/h | Normal/h | Sprint Δ MSPT | Normal Δ MSPT |',
+    '| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |',
   ];
   let failed = false;
-  for (const { scenario, seed, status, rates, costs, matched } of rows) {
+  for (const { scenario, seed, status, rates, costs, matched, presence } of rows) {
     if (
       (!matched && !status.startsWith('Unsupported')) ||
       status === 'Mismatch' ||
@@ -138,7 +146,7 @@ export function report(results, full) {
     )
       failed = true;
     lines.push(
-      `| ${scenario} | ${seed} | ${status} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
+      `| ${scenario} | ${seed} | ${status} | ${presence ? presence.join(' / ') : '—'} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
     );
   }
   if (full) {
@@ -155,7 +163,7 @@ export function report(results, full) {
     const hostile = rows.filter((r) => r.scenario === 'hostile');
     const matched = hostile.filter((row) => row.matched && row.status === 'Spawning observed');
     lines.push('', `Hostile yield is inconclusive. ${matched.length} of ${hostile.length} drop trials matched.`);
-    if (matched.length !== hostile.length) {
+    if (matched.length < 3 || hostile.some((row) => row.status === 'Mismatch')) {
       lines.push('', 'Three matched AFK windows are required. Check player ticks and spawning before comparing rates.');
       return { rows, failed: true, markdown: lines.join('\n') };
     }
@@ -168,7 +176,7 @@ export function report(results, full) {
         : 'Inconclusive precision';
     lines.push(
       '',
-      `Hostile drops, three paired seeds. Farm minus normal ${fmt(delta)} items/h, sample SD ${fmt(sd)}, 95% margin ±${fmt(margin)}. **${verdict}**. Repeat before attributing a bug.`,
+      `Hostile drops across ${matched.length} matched seeds. Farm minus normal ${fmt(delta)} items/h, sample SD ${fmt(sd)}, 95% margin ±${fmt(margin)}. **${verdict}**. Repeat before attributing a bug.`,
     );
     failed ||= empty || Math.abs(delta) > margin;
   }
