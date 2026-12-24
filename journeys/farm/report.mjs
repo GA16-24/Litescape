@@ -10,7 +10,7 @@ const total = (items) => Object.values(items).reduce((sum, n) => sum + n, 0);
 export function schedule(full) {
   const pairs = [['redstone', 665]];
   if (full) {
-    pairs.push(['short', 665], ['long', 665], ['near', 665], ['portal', 665]);
+    pairs.push(['short', 665], ['long', 665], ['near', 665], ['cap', 665], ['portal', 665]);
     for (const seed of [665, 666, 667]) pairs.push(['iron', seed], ['hostile', seed]);
   }
   return pairs;
@@ -51,6 +51,7 @@ export function measure({ scenario, seed, farm, normal }) {
           ? 'Repeated deliveries'
           : 'Mismatch';
       break;
+    case 'cap':
     case 'near':
     case 'hostile':
       for (const side of [a, b]) {
@@ -58,7 +59,14 @@ export function measure({ scenario, seed, farm, normal }) {
         assert(Number.isInteger(side.playerTicks), 'Missing player');
       }
       assert(b.playerTicks > 0, 'Reference player did not tick');
-      if (scenario === 'near') {
+      if (scenario === 'cap') {
+        status =
+          b.atCap === 0
+            ? 'Inconclusive control'
+            : a.atCap > 0 && a.cap === b.cap
+              ? 'Global cap reached'
+              : 'Investigate cap';
+      } else if (scenario === 'near') {
         assert(b.monsters === 0 && rates[1] === 0, 'Near control contaminated');
         status = a.monsters === 0 && rates[0] === 0 ? 'Spawning suppressed' : 'Mismatch';
       } else {
@@ -78,7 +86,7 @@ export function measure({ scenario, seed, farm, normal }) {
     default:
       throw new Error('Unknown fixture');
   }
-  return { scenario, seed, status, costs, rates: ['iron', 'portal'].includes(scenario) ? null : rates };
+  return { scenario, seed, status, costs, rates: ['cap', 'iron', 'portal'].includes(scenario) ? null : rates };
 }
 
 export function variation(deltas) {
@@ -107,7 +115,7 @@ export function report(results, full) {
   ];
   let failed = false;
   for (const { scenario, seed, status, rates, costs } of rows) {
-    if (status === 'Mismatch' || status === 'Inconclusive control') failed = true;
+    if (status === 'Mismatch' || status === 'Inconclusive control' || status === 'Investigate cap') failed = true;
     lines.push(
       `| ${scenario} | ${seed} | ${status} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
     );

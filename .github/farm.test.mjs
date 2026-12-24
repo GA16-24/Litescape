@@ -26,7 +26,7 @@ function example(scenario = 'redstone', seed = 665) {
     normal.items = { 'minecraft:iron_ingot': count };
   } else if (afk) {
     const monsters = scenario === 'near' ? 0 : 3;
-    farm.observations = { cap: 4, monsters, atCap: 0, playerTicks: 0 };
+    farm.observations = { cap: 4, monsters, atCap: scenario === 'cap' ? 1 : 0, playerTicks: 0 };
     normal.observations = { ...farm.observations, playerTicks: ticks };
     if (monsters) {
       farm.items = [['minecraft:bone', 'Bone', 1]];

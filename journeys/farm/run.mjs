@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fixture } from './fixtures.mjs';
-import { report, schedule } from './report.mjs';
+import { measure, report, schedule } from './report.mjs';
 
 const mode = process.argv[2] ?? 'smoke';
-assert(['full', 'smoke'].includes(mode), 'Use smoke or full');
+assert(['full', 'smoke', 'cap'].includes(mode), 'Use smoke or full');
 const output = 'build/farm-results';
 mkdirSync(output, { recursive: true });
 rmSync(join(output, 'summary.md'), { force: true });
@@ -66,13 +66,17 @@ const environment = {
 };
 const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify({ environment, results }, null, 2));
 save();
-for (const [scenario, seed] of schedule(full)) {
+for (const [scenario, seed] of mode === 'cap' ? [['cap', 665]] : schedule(full)) {
   const input = fixture(scenario, seed);
   const result = { scenario, seed, farm: run(input, true) };
   results.push(result);
   save();
   result.normal = run(input, false);
   save();
+}
+if (mode === 'cap') {
+  assert.equal(measure(results[0]).status, 'Global cap reached');
+  process.exit(0);
 }
 const { markdown, failed } = report(results, full);
 process.stdout.write(markdown);

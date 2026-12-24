@@ -10,6 +10,7 @@ const fixtures = {
   redstone: { size: [3, 3, 3], ticks: 200, flip: [0, 66, 1] },
   iron: { size: [16, 6, 16], ticks: 1200 },
   hostile: { size: [56, 36, 24], ticks: 2400, afk: [4, 99, 12] },
+  cap: { size: [56, 36, 24], ticks: 1200, afk: [4, 99, 12] },
   near: { size: [56, 36, 24], ticks: 600, afk: [44, 99, 12] },
   portal: { size: [6, 5, 5], ticks: 200, flip: [2, 66, 1], feed: '2,65,1,minecraft:cobblestone' },
 };
@@ -83,11 +84,15 @@ export function fixture(id, seed = 665) {
     for (const x of [32, 55]) fill([x, 65, 1], [x, 97, 22], 'stone');
     fill([32, 98, 0], [55, 98, 23], 'stone');
     put([4, 98, 12], 'glass');
-    fill([33, 64, 1], [54, 64, 22], 'hopper', { facing: 'down' });
-    fill([33, 94, 1], [54, 94, 22], 'stone');
-    for (const x of [36, 41, 46, 51]) {
-      fill([x, 94, 1], [x, 94, 22], 'oak_trapdoor', { open: 'true', half: 'top', facing: 'east' });
-      fill([x + 1, 94, 1], [x + 1, 94, 22], 'oak_trapdoor', { open: 'true', half: 'top', facing: 'west' });
+    if (id === 'cap') {
+      for (let y = 66; y <= 94; y += 4) fill([33, y, 1], [54, y, 22], 'stone');
+    } else {
+      fill([33, 64, 1], [54, 64, 22], 'hopper', { facing: 'down' });
+      fill([33, 94, 1], [54, 94, 22], 'stone');
+      for (const x of [36, 41, 46, 51]) {
+        fill([x, 94, 1], [x, 94, 22], 'oak_trapdoor', { open: 'true', half: 'top', facing: 'east' });
+        fill([x + 1, 94, 1], [x + 1, 94, 22], 'oak_trapdoor', { open: 'true', half: 'top', facing: 'west' });
+      }
     }
   } else if (id === 'iron') {
     fill([4, 64, 4], [11, 64, 11], 'stone');
