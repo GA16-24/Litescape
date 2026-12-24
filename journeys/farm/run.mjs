@@ -16,7 +16,7 @@ server-port=0
 pause-when-empty-seconds=0
 level-type=minecraft:flat
 generator-settings={"layers":[{"block":"minecraft:air","height":1}],"biome":"minecraft:plains"}
-level-seed=665
+level-seed=${plan.seed}
 difficulty=easy
 simulation-distance=10
 view-distance=10
@@ -54,14 +54,19 @@ view-distance=10
   }
 }
 
-const input = fixture('redstone');
+const scenario = process.argv[2] ?? 'redstone';
+const seed = Number(process.argv[3] ?? 665);
+assert(Number.isSafeInteger(seed));
+const input = fixture(scenario, seed);
 const farm = run(input, true);
 const normal = run(input, false);
-const results = { farm, normal };
-writeFileSync(join(output, 'redstone.json'), JSON.stringify(results, null, 2));
+const results = { scenario, seed, farm, normal };
+writeFileSync(join(output, `${scenario}-${seed}.json`), JSON.stringify(results, null, 2));
 process.stdout.write(`${JSON.stringify(results)}\n`);
-assert.deepEqual(normal.items, { 'minecraft:pumpkin': 1 });
-assert.deepEqual(
-  farm.items.map(([id, , n]) => [id, n]),
-  Object.entries(normal.items),
-);
+if (scenario === 'redstone') {
+  assert.deepEqual(normal.items, { 'minecraft:pumpkin': 1 });
+  assert.deepEqual(
+    farm.items.map(([id, , n]) => [id, n]),
+    Object.entries(normal.items),
+  );
+}

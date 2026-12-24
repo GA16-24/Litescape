@@ -12,6 +12,13 @@ jobs:
     if: github.repository == 'GA16-24/Litescape'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        seed: [665, 666, 667]
+    env:
+      SEED: ${{ matrix.seed }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,10 +34,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: true
-      - run: node journeys/farm/run.mjs
+      - run: node journeys/farm/run.mjs hostile "$SEED"
+      - if: always()
+        run: node journeys/farm/run.mjs iron "$SEED"
+      - if: always() && matrix.seed == 665
+        run: node journeys/farm/run.mjs portal
+      - if: always() && matrix.seed == 666
+        run: node journeys/farm/run.mjs near
+      - if: always() && matrix.seed == 667
+        run: node journeys/farm/run.mjs redstone
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: farm-${{ github.sha }}
+          name: farm-${{ github.sha }}-${{ matrix.seed }}
           path: build/farm-results/
           if-no-files-found: error
