@@ -28,6 +28,31 @@ test('zooming in after fitting opposite corners keeps the entire picked block in
   }
 });
 
+test('zooming closer than one block keeps the point under the cursor on the front face visible', () => {
+  const { camera } = fit(1024);
+  // A block centred at the origin, approached from the fitted direction (1, 0.75, 1.25).
+  const face = new Vector3(0.4, 0.3, 0.5);
+  camera.position.copy(face).setLength(0.77);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  updateNear(camera, camera.position.length());
+  const depth = face.project(camera).z;
+  assert.ok(depth > -1 && depth < 1, `front face depth ${depth}`);
+});
+
+test('the projection updates only when the near plane changes', (t) => {
+  const { camera, distance } = fit(1024);
+  const update = t.mock.method(camera, 'updateProjectionMatrix');
+  updateNear(camera, distance * 2);
+  assert.equal(update.mock.callCount(), 0);
+  updateNear(camera, 1);
+  assert.equal(update.mock.callCount(), 1);
+  updateNear(camera, 0.8);
+  assert.equal(update.mock.callCount(), 1);
+  updateNear(camera, distance);
+  assert.equal(update.mock.callCount(), 2);
+});
+
 test('zooming back out restores the fitted depth precision and keeps distant blocks in range', () => {
   const { camera, distance } = fit(1024);
   const far = camera.far;
