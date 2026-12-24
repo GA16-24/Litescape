@@ -230,6 +230,51 @@ async function checkHeldDraft(browser, expect) {
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
 
+async function checkNavigation(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const state = fixture('state');
+  const [placement] = state.placements;
+  placement.id = 'buildprint:minecraft:overworld/My Farm@[10, 64, -20]#2';
+  const hash = `#/placement/${encodeURIComponent(placement.id)}`;
+  const url = `${ORIGIN}/view/?server=${encodeURIComponent(state.server.key)}`;
+  const html = readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', '$&<base href="/demo/">');
+  await p.route('**/view/?*', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  let requested;
+  await p.route('**/api/view?*', (r) => {
+    const params = new URL(r.request().url()).searchParams;
+    requested = params.get('type');
+    if (requested === 'selection') return r.fulfill({ json: fixture('view-selection') });
+    expect(params.get('id') === placement.id, 'placement request lost its ID');
+    return r.fulfill({ json: { ...fixture('view-placement'), id: placement.id } });
+  });
+  await p.addInitScript(() => {
+    window.litescape = { openWindow: (hash) => (window.destination = hash) };
+  });
+  await p.goto(url);
+  const row = (type) => p.locator(`#nav [data-desc*='"${type}"']`);
+  const current = async (type, route) => {
+    await p.locator(`#nav [aria-current=true][data-desc*='"${type}"']`).waitFor();
+    await p.locator('#overlay').waitFor({ state: 'hidden' });
+    if (requested !== type) throw new Error(`expected a ${type} request, got ${requested}`);
+    expect(p.url() === url + route, `${type} has the wrong URL: ${p.url()}`);
+  };
+  await current('selection', '#/selection');
+  const start = await p.evaluate(() => history.length);
+  await row('placement').click({ modifiers: ['ControlOrMeta'] });
+  if ((await p.evaluate(() => window.destination)) !== hash) throw new Error('new window received the wrong route');
+  await current('selection', '#/selection');
+  await row('placement').click();
+  await current('placement', hash);
+  await row('placement').click();
+  if ((await p.evaluate(() => history.length)) !== start + 1) throw new Error('one picked view should add one entry');
+  await p.goBack();
+  await current('selection', '#/selection');
+  await p.goForward();
+  await current('placement', hash);
+  await p.close();
+}
+
 async function checkSharedSwap(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const state = fixture('state');
@@ -468,6 +513,7 @@ async function check(name, browserType, executablePath) {
       await checkShaderPacks(browser, expect);
       await checkShaderShot(browser, expect);
     }
+    await checkNavigation(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
     const p = await ctx.newPage();

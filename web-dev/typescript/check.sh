@@ -1,28 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd -P "$(dirname "$0")/../.."
 
 temp=$(mktemp -d "${TMPDIR:-/tmp}/litescape-ts.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 
 for config in tsconfig.json tsconfig.browser.json; do
-  npx --yes --package=typescript@7.1.2 tsc -p "web-dev/typescript/$config"
+  npx --yes --package=typescript@7.1.2 tsc -p "web-dev/typescript/$config" --strict --listFiles > "$temp/$config.list" || {
+    code=$?
+    cat "$temp/$config.list" >&2
+    exit "$code"
+  }
 done
+cat "$temp"/*.list > "$temp/checked"
 
-outputs=(desktop/bounds.js src/client/resources/web/{clipping,ime,keys,reload,viewpoints}.js website/public/platform.js)
+outputs=(desktop/bounds.js src/client/resources/web/{clipping,hash,ime,keys,reload,viewpoints}.js website/public/platform.js)
 # Erase types without reprinting template literals. Finish every module before updating any shipped file.
-node --input-type=module - "$temp" "${outputs[@]}" <<'JS'
-import { readFileSync, writeFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import { basename, join } from 'node:path';
-
-const [temp, ...outputs] = process.argv.slice(2);
-for (const output of outputs) {
-  const name = basename(output, '.js');
-  const source = readFileSync(`web-dev/typescript/${name}.ts`, 'utf8');
-  writeFileSync(join(temp, `${name}.js`), stripTypeScriptTypes(source));
-}
-JS
+node web-dev/typescript/strip.mjs "$temp" "${outputs[@]}"
 for output in "${outputs[@]}"; do
   file=${output##*/}
   npx --yes @biomejs/biome@2.6.6 format --stdin-file-path="$output" < "$temp/$file" > "$temp/$file.formatted"
