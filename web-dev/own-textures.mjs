@@ -553,8 +553,11 @@ async function check(name, browserType, executablePath) {
     for (const scenario of ['unchanged', 'disputed', 'identified']) {
       await openFile(p);
       await openFile(mover);
+      // Firefox throttles the background tab's frames while Playwright checks button stability.
+      await p.bringToFront();
       await p.click('[data-pin-edit="0"]');
       if (scenario !== 'unchanged') await p.fill('#pin-text', 'Edited');
+      await mover.bringToFront();
       await mover.click('[data-move-notes]');
       if (scenario === 'unchanged') {
         // Simulate an older tab rewriting the list without IDs. The next
@@ -571,6 +574,7 @@ async function check(name, browserType, executablePath) {
         expect(!!rows[0].localId, 'a moved note has no local ID');
         rows[0].text = 'Edited';
       }
+      await p.bringToFront();
       await p.click('[data-pin-save]');
       expect((await stored()) === JSON.stringify(expected), `wrong note saved for a ${scenario} draft`);
       expect((await warning.count()) === Number(scenario === 'disputed'), 'unexpected warning count for a draft');
