@@ -1,0 +1,167 @@
+"""Receive one owner-authorized DMG into a tag run or a publish-disabled main rehearsal."""
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+REPO = "repos/GA16-24/Litescape"
+OWNER = 207302983
+ROOT = Path(__file__).resolve().parent
+ENV = os.environ
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Missing or conflicting evidence")
+
+
+def api(path):
+    return json.loads(subprocess.check_output(["gh", "api", "-H", "Cache-Control: no-cache",
+                                              f"{REPO}/{path}"], timeout=15))
+
+
+class Release:
+    def __init__(self, run, sha, mode, version):
+        require(mode in ("tag", "rehearsal") and re.fullmatch(r"\d+\.\d+\.\d+", version))
+        self.run, self.sha, self.mode, self.version = run, sha, mode, version
+        self.ref = "desktop-v" + version if mode == "tag" else "main"
+        self.context = f"litescape/mac/{mode}/{run}/1/"
+        self.name = f"Litescape-{version}-mac-universal.dmg"
+
+    def current(self):
+        run = api(f"actions/runs/{self.run}")
+        require(run["id"] == self.run and run["workflow_id"] == 430292713 and run["run_attempt"] == 1
+                and run["status"] == "in_progress" and run["head_sha"] == self.sha
+                and run["head_branch"] == self.ref and run["head_repository"]["id"] == 1470984325
+                and run["actor"]["id"] == run["triggering_actor"]["id"] == OWNER
+                and run["event"] == ("push" if self.mode == "tag" else "workflow_dispatch"))
+        refs = ["tags/" + self.ref, "tags/v" + self.version] if self.mode == "tag" else ["heads/main"]
+        for ref in refs:
+            target = api("git/ref/" + ref)["object"]
+            require(target["type"] == "commit" and target["sha"] == self.sha)
+
+    def records(self):
+        rows = api(f"commits/{self.sha}/statuses?per_page=100")
+        require(len(rows) < 100)
+        found = {}
+        for row in rows:
+            key = row["context"]
+            if key.casefold().startswith(self.context):
+                require(key.startswith(self.context) and key not in found and row["state"] == "success"
+                        and row["creator"]["type"] == "User" and row["creator"]["id"] == OWNER)
+                found[key] = row["description"]
+        return found
+
+    def artifact(self, name):
+        page = api(f"actions/runs/{self.run}/artifacts?name={name}")
+        if not page["total_count"]:
+            return None
+        item, = page["artifacts"]
+        source = item["workflow_run"]
+        require(page["total_count"] == 1 and item["name"] == name and not item["expired"]
+                and source["id"] == self.run and source["head_sha"] == self.sha
+                and source["repository_id"] == source["head_repository_id"] == 1470984325
+                and re.fullmatch("sha256:[0-9a-f]{64}", item["digest"]))
+        return {key: item[key] for key in ("id", "size_in_bytes", "digest")}
+
+    def receipt(self, mod):
+        return self.context + "verified/" + str(mod["id"]) + "/" + mod["digest"][7:]
+
+
+def artifact_service(method, **fields):
+    # Same Results service as actions/upload-artifact. A protocol change selects hosted coverage.
+    token = ENV["ACTIONS_RUNTIME_TOKEN"]
+    scope = json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "==="))["scp"]
+    ids, = [s for s in scope.split() if s.startswith("Actions.Results:")]
+    _, run, job = ids.split(":")
+    data = dict(workflow_run_backend_id=run, workflow_job_run_backend_id=job, name="incoming-mac", **fields)
+    url = ENV["ACTIONS_RESULTS_URL"].rstrip("/") + "/twirp/github.actions.results.api.v1.ArtifactService/" + method
+    request = urllib.request.Request(url, json.dumps(data).encode(),
+                                     {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        result = json.load(response)
+    require(result["ok"] is True)
+    return result
+
+
+def output(key, value):
+    with open(ENV["GITHUB_OUTPUT"], "a") as out:
+        print(f"{key}={value}", file=out)
+
+
+def prepare(rev, mod, temp):
+    ticket = artifact_service("CreateArtifact", version=4)
+    url = ticket.get("signed_upload_url") or ticket["signedUploadUrl"]
+    body = json.dumps([rev.run, rev.sha, rev.mode, mod["id"], mod["digest"], url]).encode()
+    subprocess.run(["openssl", "cms", "-encrypt", "-binary", "-aes256", "-outform", "DER",
+                    "-out", str(temp / "ticket.cms"), "-recip", str(ROOT / "recipient.pem"),
+                    "-keyopt", "rsa_padding_mode:oaep"], input=body, check=True, timeout=10)
+    output("ready", "true")
+
+
+def receive(rev, mod, temp, approval):
+    deadline = time.monotonic() + 720
+    key = rev.receipt(mod)
+    while time.monotonic() < deadline:
+        rows = rev.records()
+        if rows != approval:
+            break
+        time.sleep(10)
+    require(set(rows) == set(approval) | {key} and rows[rev.context + "approval"] == rev.sha)
+    checksum, length, dmg = rows[key].split(":")
+    require(re.fullmatch("[0-9a-f]{64}", checksum) and re.fullmatch("[0-9a-f]{64}", dmg)
+            and length.isdecimal() and 0 < int(length) < 750_000_000)
+    rev.current()
+    require(rev.artifact("mod-jar") == mod and time.monotonic() < deadline)
+    artifact_service("FinalizeArtifact", size=length, hash="sha256:" + checksum)
+    item = rev.artifact("incoming-mac")
+    require(item["digest"] == "sha256:" + checksum and item["size_in_bytes"] == int(length))
+    archive = temp / "incoming.zip"
+    with archive.open("xb") as stream:
+        subprocess.run(["gh", "api", f"{REPO}/actions/artifacts/{item['id']}/zip"],
+                       stdout=stream, check=True, timeout=100)
+    require(digest(archive) == checksum)
+    with zipfile.ZipFile(archive) as files:
+        entry, = files.infolist()
+        require(entry.filename == rev.name and entry.compress_type == zipfile.ZIP_STORED
+                and 0 < entry.file_size < int(length))
+        dest = temp / rev.name
+        with files.open(entry) as source, dest.open("xb") as target:
+            shutil.copyfileobj(source, target)
+    require(digest(dest) == dmg)
+    rev.current()
+    require(rev.artifact("mod-jar") == mod and rev.records() == rows and time.monotonic() < deadline)
+    print(f"Verified {rev.mode} {rev.sha} using mod artifact {mod['id']}, DMG SHA-256 {dmg}")
+    output("digest", dmg)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+if __name__ == "__main__":
+    try:
+        mode = "tag" if ENV["GITHUB_EVENT_NAME"] == "push" else "rehearsal"
+        version = json.loads(Path("desktop/package.json").read_text())["version"]
+        rev = Release(int(ENV["GITHUB_RUN_ID"]), ENV["GITHUB_SHA"], mode, version)
+        temp = Path(ENV["RUNNER_TEMP"])
+        approval = {rev.context + "approval": rev.sha}
+        rev.current()
+        mod = rev.artifact("mod-jar")
+        require(mod is not None)
+        if ENV["PHASE"] == "prepare":
+            require(rev.records() == approval)
+            prepare(rev, mod, temp)
+        else:
+            receive(rev, mod, temp, approval)
+    except Exception:
+        # An exception could include a signed URL. Never send transport details to a public log.
+        print("No verified macOS import. Using hosted packaging.")
