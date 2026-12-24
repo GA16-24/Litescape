@@ -16,8 +16,12 @@ test('missing dependencies point to the available installer action or manual rep
   const rows = [];
   globalThis.document = {
     documentElement: {},
+    addEventListener() {},
     querySelectorAll: () => [],
-    getElementById: (id) => (id === 'list' ? { replaceChildren: (...items) => rows.push(...items) } : {}),
+    getElementById: (id) =>
+      id === 'list'
+        ? { replaceChildren: (...items) => rows.push(...items) }
+        : { dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
     createElement: () => ({
       children: [],
       append(...items) {
@@ -27,7 +31,12 @@ test('missing dependencies point to the available installer action or manual rep
   };
   globalThis.window = {
     addEventListener() {},
-    litescape: { lang: () => 'en', instances: () => ({ mod, instances }), update: () => null },
+    litescape: {
+      lang: () => 'en',
+      instances: () => ({ mod, instances }),
+      onUpdate() {},
+      update: async () => ({ phase: 'current', current: '1.0.0' }),
+    },
   };
   ctx.after(() => {
     delete globalThis.document;

@@ -1,5 +1,7 @@
 // The instance list on the waiting page. window.litescape comes from preload.cjs.
+
 import { lang, t, translateDom, use } from './i18n.js';
+import { setupUpdateButton } from './update-button.js';
 
 await use(await window.litescape.lang());
 translateDom(document.documentElement);
@@ -123,18 +125,6 @@ document.getElementById('search').onclick = () => act('searchLibrary');
 document.getElementById('add').onclick = () => act('addFolder');
 document.getElementById('server').onclick = () => window.litescape.openServer();
 document.getElementById('farm').onclick = () => window.litescape.openFarm();
-document.getElementById('upgrade').onclick = () => window.litescape.update('download');
-async function showUpdate() {
-  const u = await window.litescape.update();
-  const box = document.getElementById('update');
-  box.hidden = !u;
-  if (!u) return;
-  box.querySelector('p').textContent = t('Litescape {version} is out. You have {current}.', u);
-}
-
-window.addEventListener('focus', () => {
-  act('instances');
-  showUpdate();
-});
+setupUpdateButton(window.litescape, document);
+window.addEventListener('focus', () => act('instances'));
 act('instances');
-showUpdate();

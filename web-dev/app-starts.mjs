@@ -198,10 +198,16 @@ try {
     launcher.evaluate(() => window.litescape.update('install')),
     /Not allowed/,
   );
-  await launcher.evaluate(() => window.litescape.update('download'));
-  const updates = await windowAt('update.html');
-  await updates.getByText("You're up to date").waitFor({ timeout: 10000 });
-  await updates.getByRole('button', { name: 'Close' }).click();
+  const toolbar = launcher.locator('#upgrade');
+  await toolbar.focus();
+  await launcher.evaluate(() => window.litescape.update('check'));
+  await launcher.getByRole('tooltip').getByText("You're up to date").waitFor({ timeout: 10000 });
+  await toolbar.press('Escape');
+  await launcher.locator('#update-tip').waitFor({ state: 'hidden' });
+  assert.equal(
+    app.windows().some((w) => w.url().endsWith('/update.html')),
+    false,
+  );
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {

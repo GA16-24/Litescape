@@ -41,18 +41,48 @@
   body::before { content: ''; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
   #error:not(:empty) { color: var(--warn); margin-top: 8px; }
-  .update { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 32px; padding: 10px 12px;
-    border: 1px solid var(--accent); border-radius: 8px; }
-  .update[hidden] { display: none; }
-  .update p { flex: 1 1 220px; color: var(--fg); }
+  #updates { position: fixed; top: 8px; right: 12px; z-index: 1; display: flex; flex-direction: row-reverse; gap: 4px; -webkit-app-region: no-drag; }
+  #updates button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%;
+    padding: 0; background: var(--bg); color: var(--muted); position: relative; }
+  #updates button:hover, #updates button:focus-visible, #updates[data-icon=ready] #upgrade,
+  #updates[data-icon=available] #upgrade { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); color: var(--accent); }
+  #updates button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #updates [hidden], #upgrade svg > g { display: none; }
+  #updates .error { color: var(--warn); }
+  #updates .transfer { color: var(--accent); }
+  #updates[data-icon=available] .available, #updates[data-icon=progress] .transfer,
+  #updates[data-icon=ready] .ready, #updates[data-icon=error] .error, #updates[data-icon=idle] .idle { display: inline; }
+  #update-tip { position: absolute; top: 100%; right: 0; padding-top: 6px; width: min(320px, 100vw - 24px); }
+  #update-tip > div { padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 6px 22px #101a3b1c; overflow-wrap: anywhere; max-height: calc(100vh - 90px); overflow: auto; }
+  #update-tip p { font-size: 13px; margin-top: 4px; }
+  #update-notes:not(:empty) { padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--line); }
+  .audible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
 <body>
+<div id="updates" data-icon="idle">
+  <button id="upgrade" type="button" aria-label="Check for Updates…" aria-describedby="update-tip">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <g class="idle"><path d="M23 14a7 7 0 1 0-1 6M23 9v5h-5"/></g>
+      <g class="available"><path d="M16 9v10m-4-4 4 4 4-4m-10 4v3h12v-3"/><circle cx="25" cy="7" r="2.4" fill="currentColor"/></g>
+      <g class="transfer"><circle cx="16" cy="16" r="14" opacity=".2"/>
+        <circle id="ring" cx="16" cy="16" r="14" pathLength="100" transform="rotate(-90 16 16)"/>
+        <path d="M16 10v11m-4-4 4 4 4-4"/></g>
+      <g class="ready"><path d="M23 14a7 7 0 1 0-8 9M23 9v5h-5m0 7 2.5 2.5L26 18"/></g>
+      <g class="error"><circle cx="16" cy="16" r="8"/><path d="M16 12v5m0 3h.01"/></g>
+    </svg>
+  </button>
+  <button id="cancel-update" type="button" aria-label="Cancel" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 3 10 10M3 13 13 3"/></svg>
+  </button>
+  <div role="tooltip" id="update-tip" hidden><div>
+    <strong id="update-title"></strong><p id="update-version"></p><p id="update-notes" dir="auto"></p>
+  </div></div>
+  <progress class="audible" id="update-progress" max="100" hidden></progress>
+  <span class="audible" id="update-alert" role="status"></span>
+</div>
 <main>
-  <div id="update" class="update" role="status" hidden>
-    <p></p>
-    <button type="button" class="primary" id="upgrade">Update Litescape</button>
-  </div>
   <header>
     <img class="logo" src="logo.svg" alt="">
     <h1>Litescape</h1>

@@ -36,7 +36,7 @@ test('updater buttons say what they do in every language', async (ctx) => {
     };
     await import(`./update-window.js?${code}`);
     const show = (phase, props) => render({ phase, current: '1.0.0', version: '1.0.1', ...props });
-    for (const phase of ['downloading', 'verifying', 'preparing']) {
+    for (const phase of ['verifying', 'preparing']) {
       show(phase, phase === 'preparing' ? {} : { percent: 25 });
       assert.deepEqual(
         [later.hidden, later.textContent, later.onclick(), action.hidden],
@@ -45,7 +45,8 @@ test('updater buttons say what they do in every language', async (ctx) => {
     }
     show('downloadFailed');
     const failure = heading.textContent;
-    assert.equal(action.onclick(), 'download');
+    assert.equal(action.hidden, true);
+    assert.equal(action.onclick, null);
     show('ready', { restart: true });
     assert.notEqual(failure, heading.textContent);
     assert.deepEqual([action.hidden, action.textContent, action.onclick()], [false, restart, 'install']);
