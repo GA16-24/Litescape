@@ -14,3 +14,7 @@ t('{n} blocks', { n: '1,021' });
 type Reject<T extends never> = T;
 type Invalid = { slot: boolean } | { n: null } | { item: string[] } | { name: { text: string } };
 export type InvalidVariables = Reject<Extract<Invalid, Parameters<typeof t>[1]>>;
+
+// An omitted field keeps the placeholder. An explicit undefined would print "undefined" if the key uses it.
+t('Remove {name}', {});
+export type UndefinedName = Reject<Parameters<typeof t<'Remove {name}', { name: undefined }>>[0]>;

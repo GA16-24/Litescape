@@ -20,6 +20,7 @@ type Language = keyof typeof LANGS;
 type Forms = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 type Dictionary = Readonly<Record<string, string | Forms | undefined>>;
 type Variables = Readonly<Record<string, string | number | undefined>>;
+type UndefinedFields<V> = { [F in keyof V]: V[F] extends undefined ? F : never }[keyof V] & string;
 type PluralRule = { select(n?: string | number): Intl.LDMLPluralRule };
 
 /** Minecraft's codes for them, for its names of things and shader packs' lang files. */
@@ -64,6 +65,10 @@ export function translator(lang: Language, dict: Dictionary, en: Dictionary) {
   const fmt = new Intl.NumberFormat(lang);
   const rules: Record<string, PluralRule> = { [lang]: new Intl.PluralRules(lang), en: new Intl.PluralRules('en') };
 
+  function t<Key extends string, V extends Variables>(
+    key: Exclude<Key, `${string}{${UndefinedFields<V>}}${string}`>,
+    vars?: V,
+  ): string;
   /**
    * The translation of `key`, with {name} placeholders filled from `vars`. Numbers are formatted for the language,
    * and `vars.n` picks the plural form. Values go in as given, so escape anything that ends up in HTML.
