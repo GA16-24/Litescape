@@ -1,13 +1,14 @@
 """Receive one owner-authorized DMG into a tag run or a publish-disabled main rehearsal."""
 import base64
 import hashlib
+import http.client
 import json
 import os
 import re
 import shutil
 import subprocess
 import time
-import urllib.request
+from datetime import datetime, timedelta, timezone
 import zipfile
 from pathlib import Path
 
@@ -35,6 +36,12 @@ class Release:
         self.context = f"litescape/mac/{mode}/{run}/1/"
         self.name = f"Litescape-{version}-mac-universal.dmg"
 
+    def check_refs(self):
+        refs = ["tags/" + self.ref, "tags/v" + self.version] if self.mode == "tag" else ["heads/main"]
+        for ref in refs:
+            target = api("git/ref/" + ref)["object"]
+            require(target["type"] == "commit" and target["sha"] == self.sha)
+
     def current(self):
         run = api(f"actions/runs/{self.run}")
         require(run["id"] == self.run and run["workflow_id"] == 430292713 and run["run_attempt"] == 1
@@ -42,10 +49,7 @@ class Release:
                 and run["head_branch"] == self.ref and run["head_repository"]["id"] == 1470984325
                 and run["actor"]["id"] == run["triggering_actor"]["id"] == OWNER
                 and run["event"] == ("push" if self.mode == "tag" else "workflow_dispatch"))
-        refs = ["tags/" + self.ref, "tags/v" + self.version] if self.mode == "tag" else ["heads/main"]
-        for ref in refs:
-            target = api("git/ref/" + ref)["object"]
-            require(target["type"] == "commit" and target["sha"] == self.sha)
+        self.check_refs()
 
     def records(self):
         rows = api(f"commits/{self.sha}/statuses?per_page=100")
@@ -82,11 +86,18 @@ def artifact_service(method, **fields):
     ids, = [s for s in scope.split() if s.startswith("Actions.Results:")]
     _, run, job = ids.split(":")
     data = dict(workflow_run_backend_id=run, workflow_job_run_backend_id=job, name="incoming-mac", **fields)
-    url = ENV["ACTIONS_RESULTS_URL"].rstrip("/") + "/twirp/github.actions.results.api.v1.ArtifactService/" + method
-    request = urllib.request.Request(url, json.dumps(data).encode(),
-                                     {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=15) as response:
+    require(ENV["ACTIONS_RESULTS_URL"].rstrip("/") == "https://results-receiver.actions.githubusercontent.com")
+    # Never forward runtime authorization to a redirect.
+    client = http.client.HTTPSConnection("results-receiver.actions.githubusercontent.com", timeout=15)
+    try:
+        client.request("POST", "/twirp/github.actions.results.api.v1.ArtifactService/" + method,
+                       body=json.dumps(data).encode(),
+                       headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        response = client.getresponse()
+        require(response.status == 200)
         result = json.load(response)
+    finally:
+        client.close()
     require(result["ok"] is True)
     return result
 
@@ -97,7 +108,8 @@ def output(key, value):
 
 
 def prepare(rev, mod, temp):
-    ticket = artifact_service("CreateArtifact", version=4)
+    expiry = datetime.now(timezone.utc) + timedelta(days=1)
+    ticket = artifact_service("CreateArtifact", version=4, expires_at=expiry.strftime("%Y-%m-%dT%H:%M:%SZ"))
     url = ticket.get("signed_upload_url") or ticket["signedUploadUrl"]
     body = json.dumps([rev.run, rev.sha, rev.mode, mod["id"], mod["digest"], url]).encode()
     subprocess.run(["openssl", "cms", "-encrypt", "-binary", "-aes256", "-outform", "DER",
@@ -109,6 +121,7 @@ def prepare(rev, mod, temp):
 def receive(rev, mod, temp, approval):
     deadline = time.monotonic() + 720
     key = rev.receipt(mod)
+    rows = approval
     while time.monotonic() < deadline:
         rows = rev.records()
         if rows != approval:
@@ -140,6 +153,7 @@ def receive(rev, mod, temp, approval):
     require(rev.artifact("mod-jar") == mod and rev.records() == rows and time.monotonic() < deadline)
     print(f"Verified {rev.mode} {rev.sha} using mod artifact {mod['id']}, DMG SHA-256 {dmg}")
     output("digest", dmg)
+    output("receipt", rows[key])
 
 
 def digest(path):
@@ -147,21 +161,54 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-if __name__ == "__main__":
-    try:
-        mode = "tag" if ENV["GITHUB_EVENT_NAME"] == "push" else "rehearsal"
-        version = json.loads(Path("desktop/package.json").read_text())["version"]
-        rev = Release(int(ENV["GITHUB_RUN_ID"]), ENV["GITHUB_SHA"], mode, version)
-        temp = Path(ENV["RUNNER_TEMP"])
-        approval = {rev.context + "approval": rev.sha}
+def check_selection(rev, directory):
+    source = ENV["SOURCE"]
+    require(source in ("desktop-macos-26", "reviewed-mac"))
+    files = [file for file in directory.iterdir() if file.suffix.lower() == ".dmg"]
+    require(files == [directory / rev.name] and not files[0].is_symlink() and files[0].stat().st_size > 0)
+    dmg = digest(files[0])
+    mod = rev.artifact("mod-jar")
+    require(mod["id"] == int(ENV["MOD_ID"]))
+    if source == "reviewed-mac":
+        require(ENV["GITHUB_RUN_ATTEMPT"] == "1" and ENV["EXPECTED"] == dmg)
+        require(rev.artifact(source)["id"] == int(ENV["REVIEWED_ID"]))
+        require(rev.records() == {rev.context + "approval": rev.sha, rev.receipt(mod): ENV["RECEIPT"]})
+        require(ENV["RECEIPT"].split(":")[-1] == dmg)
         rev.current()
-        mod = rev.artifact("mod-jar")
-        require(mod is not None)
-        if ENV["PHASE"] == "prepare":
-            require(rev.records() == approval)
-            prepare(rev, mod, temp)
-        else:
-            receive(rev, mod, temp, approval)
-    except Exception:
-        # An exception could include a signed URL. Never send transport details to a public log.
-        print("No verified macOS import. Using hosted packaging.")
+    elif rev.mode == "tag":
+        rev.check_refs()
+    if ENV["PHASE"] == "publish":
+        require(rev.mode == "tag" and ENV["EXPECTED"] == dmg)
+    print(f"Selected {source} with SHA-256 {dmg}")
+    output("digest", dmg)
+
+
+if __name__ == "__main__":
+    phase = ENV["PHASE"]
+    mode = "tag" if ENV["GITHUB_EVENT_NAME"] == "push" else "rehearsal"
+    version = json.loads(Path("desktop/package.json").read_text())["version"]
+    rev = Release(int(ENV["GITHUB_RUN_ID"]), ENV["GITHUB_SHA"], mode, version)
+    if phase in ("select", "publish"):
+        try:
+            check_selection(rev, Path("mac" if phase == "select" else "dist"))
+        except Exception:
+            raise SystemExit("Stale or incomplete Mac selection. Re-run all jobs for hosted coverage.") from None
+    else:
+        stage = "revision or mod artifact"
+        try:
+            temp = Path(ENV["RUNNER_TEMP"])
+            approval = {rev.context + "approval": rev.sha}
+            rev.current()
+            mod = rev.artifact("mod-jar")
+            require(mod is not None)
+            if phase == "prepare":
+                stage = "missing or conflicting approval"
+                require(rev.records() == approval)
+                stage = "staging reservation"
+                prepare(rev, mod, temp)
+            elif phase == "receive":
+                stage = "receipt or archive verification"
+                receive(rev, mod, temp, approval)
+        except Exception:
+            # Exceptions can contain signed URLs. Log only the fixed stage name.
+            print(f"Hosted macOS selected during {stage}.")

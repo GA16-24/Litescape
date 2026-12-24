@@ -35,6 +35,8 @@ concurrency:
 jobs:
   mod:
     name: Mod jar
+    outputs:
+      artifact: ${{ steps.jars.outputs.artifact-id }}
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -54,7 +56,8 @@ jobs:
           cache-disabled: true
       # One jar per Minecraft release line, collected in build/libs.
       - run: .github/retry-downloads.sh ./gradlew assemble
-      - uses: actions/upload-artifact@v7.0.2
+      - id: jars
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: mod-jar
           path: build/libs/*.jar
@@ -169,6 +172,7 @@ jobs:
       statuses: read # bind the result to the owner and this run
     outputs:
       digest: ${{ steps.receive.outputs.digest }}
+      receipt: ${{ steps.receive.outputs.receipt }}
       uploaded: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -236,42 +240,55 @@ jobs:
     needs: [mod, build, mac-import, hosted-mac]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && needs.mod.result == 'success' &&
-      needs.build.result == 'success' &&
-      (needs.hosted-mac.result == 'success' ||
-       (needs.hosted-mac.result == 'skipped' && needs.mac-import.result == 'success' &&
-        needs.mac-import.outputs.digest && needs.mac-import.outputs.uploaded && github.run_attempt == '1'))
+      needs.build.result == 'success'
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read # bind the selected installer and mod to immutable artifact IDs
+      statuses: read # reject expired or conflicting owner evidence
     outputs:
-      name: ${{ steps.verify.outputs.name }}
+      name: ${{ steps.select.outputs.name }}
       digest: ${{ steps.verify.outputs.digest }}
     steps:
+      - id: select
+        env:
+          HOSTED: ${{ needs.hosted-mac.result }}
+          IMPORT: ${{ needs.mac-import.result }}
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+        run: |
+          if [ "$HOSTED" = success ]; then
+            echo "name=desktop-macos-26" >> "$GITHUB_OUTPUT"
+          elif [ "$HOSTED" = skipped ] && [ "$IMPORT" = success ] && [ -n "$REVIEWED_ID" ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "name=reviewed-mac" >> "$GITHUB_OUTPUT"
+          else
+            echo "No current Mac build. Re-run all jobs to build on hosted macOS."
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
+        with: &verifier
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/desktop-import/
+            /desktop/package.json
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: ${{ needs.hosted-mac.result == 'success' && 'desktop-macos-26' || 'reviewed-mac' }}
+          name: ${{ steps.select.outputs.name }}
           path: mac
       - id: verify
         env:
-          SOURCE: ${{ needs.hosted-mac.result }}
+          GH_TOKEN: ${{ github.token }}
+          PHASE: select
+          SOURCE: ${{ steps.select.outputs.name }}
+          MOD_ID: ${{ needs.mod.outputs.artifact }}
           EXPECTED: ${{ needs.mac-import.outputs.digest }}
-        run: |
-          set -euo pipefail
-          files=(mac/*)
-          test "${#files[@]}" = 1
-          [[ "${files[0]}" =~ ^mac/Litescape-[0-9]+\.[0-9]+\.[0-9]+-mac-universal\.dmg$ ]]
-          digest=$(sha256sum "${files[0]}" | cut -d' ' -f1)
-          name=desktop-macos-26
-          if [ "$SOURCE" != success ]; then
-            test "$digest" = "$EXPECTED"
-            name=reviewed-mac
-          fi
-          echo "Selected $name with SHA-256 $digest"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+          RECEIPT: ${{ needs.mac-import.outputs.receipt }}
+        run: python3 -I .github/desktop-import/release.py
 
   publish:
     name: Publish release and cask
-    needs: release-check
+    needs: [mod, mac-import, release-check]
     if: >-
       !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v') &&
       needs.release-check.result == 'success'
@@ -280,7 +297,11 @@ jobs:
     environment: homebrew-tap
     permissions:
       contents: write # upload the apps and mod jar to this repo's release
+      actions: read # bind the selected installer and mod to immutable artifact IDs
+      statuses: read # reject expired or conflicting owner evidence
     steps:
+      - uses: actions/checkout@v7.0.1
+        with: *verifier
       - uses: actions/download-artifact@v8.0.2
         with:
           name: desktop-windows-2025
@@ -297,23 +318,23 @@ jobs:
         with:
           name: ${{ needs.release-check.outputs.name }}
           path: dist
-      - name: Check the exact selected DMG before publication
-        env:
-          EXPECTED: ${{ needs.release-check.outputs.digest }}
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#desktop-v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(sha256sum "dist/Litescape-$version-mac-universal.dmg" | cut -d' ' -f1)" = "$EXPECTED"
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: mod-jar
+          artifact-ids: ${{ needs.mod.outputs.artifact }}
+          merge-multiple: true
           path: mod
-      - name: Attach the apps and mod jar to the Litescape release
+      - name: Check live provenance and attach the apps and mod jar
         env:
           GH_TOKEN: ${{ github.token }}
+          PHASE: publish
+          SOURCE: ${{ needs.release-check.outputs.name }}
+          MOD_ID: ${{ needs.mod.outputs.artifact }}
+          EXPECTED: ${{ needs.release-check.outputs.digest }}
+          REVIEWED_ID: ${{ needs.mac-import.outputs.uploaded }}
+          RECEIPT: ${{ needs.mac-import.outputs.receipt }}
         run: |
           set -euo pipefail
+          python3 -I .github/desktop-import/release.py
           version="${GITHUB_REF_NAME#desktop-v}"
           gh release upload "v$version" dist/* "mod/litescape-$version+"*.jar --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "v$version" --draft=false --repo "$GITHUB_REPOSITORY"

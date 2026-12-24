@@ -37,7 +37,10 @@ test('Windows and Linux stay hosted, rehearsal and PRs cannot publish', () => {
   const [before, publish] = workflow.split('  publish:');
   assert.doesNotMatch(before.split('jobs:')[1], /contents: write|TAP_TOKEN|gh release/);
   assert.match(before, /needs: \[mod, build, mac-import, hosted-mac\]/);
-  assert.match(publish, /needs: release-check/);
+  assert.match(publish, /needs: \[mod, mac-import, release-check\]/);
+  assert.match(before, /No current Mac build. Re-run all jobs/);
+  assert.match(publish, /PHASE: publish/);
+  assert.match(publish, /artifact-ids: .+needs.mod.outputs.artifact/);
   assert.match(publish, /github.event_name == 'push' && startsWith\(github.ref, 'refs\/tags\/desktop-v'\)/);
   assert.match(publish, /needs.release-check.result == 'success'/);
   assert.doesNotMatch(publish, /pattern:|incoming-mac|mac-ticket/);

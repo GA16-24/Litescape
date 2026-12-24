@@ -1,4 +1,7 @@
+import base64
 import hashlib
+import io
+import json
 import tempfile
 import unittest
 import zipfile
@@ -61,6 +64,60 @@ class Routing(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.rev.records()
 
+    def test_transport(self):
+        scope = base64.urlsafe_b64encode(b'{"scp":"Actions.Results:run:job"}').decode()
+        env = dict(ACTIONS_RUNTIME_TOKEN=f"test.{scope}.test",
+                   ACTIONS_RESULTS_URL="https://results-receiver.actions.githubusercontent.com/")
+        with patch.dict(release.ENV, env), patch.object(release.http.client, "HTTPSConnection") as connection:
+            client = connection.return_value
+            for method, fields in [("CreateArtifact", dict(version=4)),
+                                   ("FinalizeArtifact", dict(size="121", hash="sha256:"+"3"*64))]:
+                for status, body in [(302, b'{"ok":true}'), (200, b'{"ok":false}'), (200, b'invalid'),
+                                     (200, b'{"ok":true}')]:
+                    response = io.BytesIO(body)
+                    response.status = status
+                    client.getresponse.return_value = response
+                    if status == 200 and body == b'{"ok":true}':
+                        release.artifact_service(method, **fields)
+                    else:
+                        with self.assertRaises(ValueError):
+                            release.artifact_service(method, **fields)
+                    self.assertEqual(client.request.call_args.args[1],
+                                     "/twirp/github.actions.results.api.v1.ArtifactService/" + method)
+                    self.assertEqual(json.loads(client.request.call_args.kwargs["body"]),
+                                     dict(fields, workflow_run_backend_id="run", workflow_job_run_backend_id="job",
+                                          name="incoming-mac"))
+
+    def test_publish(self):
+        rev = self.rev
+        mod = rev.artifact("mod-jar")
+        dmg = hashlib.sha256(b"app").hexdigest()
+        row = dict(self.rows[0], context=rev.receipt(mod), description="a"*64 + ":125:" + dmg)
+        self.rows.append(row)
+        self.paths["actions/runs/12/artifacts?name=reviewed-mac"] = dict(
+            total_count=1, artifacts=[dict(self.artifact, id=43, name="reviewed-mac")])
+        env = dict(SOURCE="reviewed-mac", PHASE="publish", EXPECTED=dmg, GITHUB_RUN_ATTEMPT="1",
+                   MOD_ID="21", REVIEWED_ID="43", RECEIPT=row["description"])
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(release.ENV, env), patch.object(release, "output"):
+            directory = Path(tmp)
+            (directory / rev.name).write_bytes(b"app")
+            release.check_selection(rev, directory)
+            for obj, key, bad in [(release.ENV, "GITHUB_RUN_ATTEMPT", "2"), (release.ENV, "EXPECTED", "wrong"),
+                                  (release.ENV, "MOD_ID", "1"), (release.ENV, "REVIEWED_ID", "45"),
+                                  (row, "creator", dict(id=1, type="User")), (row, "description", "changed"),
+                                  (self.target, "sha", "moved")]:
+                with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(ValueError):
+                    release.check_selection(rev, directory)
+            (directory / "extra.dmg").write_bytes(b"other")
+            with self.assertRaises(ValueError):
+                release.check_selection(rev, directory)
+
+    def test_timeout(self):
+        mod = self.rev.artifact("mod-jar")
+        with patch.object(release.time, "monotonic", side_effect=[0, 1, 722]), \
+                patch.object(release.time, "sleep"), self.assertRaises(ValueError):
+            release.receive(self.rev, mod, Path("."), self.rev.records())
+
     def test_receive(self):
         rev = self.rev
         mod = rev.artifact("mod-jar")
@@ -88,7 +145,8 @@ class Routing(unittest.TestCase):
                         release.receive(rev, mod, rev_dir, approval)
                     out.assert_not_called()
                 release.receive(rev, mod, path, approval)
-                out.assert_called_once_with("digest", dmg)
+                out.assert_any_call("digest", dmg)
+                out.assert_any_call("receipt", row["description"])
                 self.assertEqual((path / rev.name).read_bytes(), data)
 
 
