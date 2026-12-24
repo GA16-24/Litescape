@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildPage } from '../src/client/resources/web/export.js';
+import de from '../src/client/resources/web/locales/de.js';
 import { cottage } from './cottage.mjs';
 import { png } from './zip.mjs';
 
@@ -128,6 +129,25 @@ async function checkBlockReport(browser, dir) {
   assert.equal(await field.inputValue(), expected);
   assert.deepEqual(await field.evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, expected.length]);
   await p.close();
+}
+
+async function checkTranslatedViews(p) {
+  const name = 'Überblick <b>A</b> & $& {name}';
+  const bookmark = p.locator('#act-views');
+  assert.equal(await bookmark.getAttribute('aria-label'), de['Saved views']);
+  assert.equal(await bookmark.getAttribute('data-tip'), de['Saved views']);
+  await bookmark.click();
+  assert.equal(await p.textContent('#view-menu strong'), de['Saved views']);
+  assert.equal(await p.getAttribute('#view-name', 'placeholder'), de['View name']);
+  await p.fill('#view-name', name);
+  await p.getByRole('button', { name: de['Save view'], exact: true }).click();
+  assert.equal(await p.textContent('#view-list .row-title'), name);
+  const label = de['Remove {name}'].replace('{name}', () => name);
+  const remove = p.getByRole('button', { name: label, exact: true });
+  assert.equal(await remove.getAttribute('title'), label);
+  await remove.click();
+  assert.equal(await p.locator('#view-list .row-title').count(), 0);
+  await p.keyboard.press('Escape');
 }
 
 async function check(name, browserType, executablePath) {
@@ -283,6 +303,7 @@ async function check(name, browserType, executablePath) {
         mkdirSync(shots, { recursive: true });
         await p.screenshot({ path: join(shots, `${name}-${scheme}.png`) });
       }
+      if (scheme === 'light') await checkTranslatedViews(p);
       for (const [from, key, to] of [
         ['jump-mats', 'Enter', 'materials'],
         ['back-mats', 'Space', 'jump-mats'],

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translator } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const DESKTOP = new URL('../desktop/', import.meta.url);
@@ -165,6 +166,29 @@ test('picks the saved language, else the first system language we have, else Eng
   assert.equal(choose('xx', ['nl']), 'en');
   // corrupt saved values: not a language, even when `in` would say so
   for (const bad of ['constructor', '__proto__', ['de'], 7]) assert.equal(choose(bad, ['pt-PT']), 'pt-BR');
+});
+
+test('plural fallback uses English rules but keeps the reader’s number format', () => {
+  const forms = { one: '{n} item', other: '{n} items' };
+  const { t } = translator(
+    'ru',
+    { local: { one: 'one', few: 'few', other: 'other' }, empty: '' },
+    { empty: forms, missing: forms },
+  );
+  assert.equal(t('local', { n: 21 }), 'one');
+  assert.equal(t('local', { n: '21' }), 'one');
+  assert.equal(t('local', { n: 22 }), 'few');
+  assert.equal(t('local', { n: 25 }), 'other');
+  assert.equal(t('empty', { n: 21 }), '21 items');
+  assert.equal(t('missing', { n: 1 }), '1 item');
+  assert.equal(t('missing', { n: 12345.5 }), `${new Intl.NumberFormat('ru').format(12345.5)} items`);
+});
+
+test('substitutions stay literal and a missing variable keeps its placeholder', () => {
+  const { t } = translator('de', { label: '{name} · {n} · {name} · {missing}' }, {});
+  const name = '<b>$&</b> {n}';
+  assert.equal(t('label', { name, n: '1,5' }), `${name} · 1,5 · ${name} · {missing}`);
+  assert.equal(t('Remove {name}', { name }), `Remove ${name}`);
 });
 
 const langs = read('translate.js');
