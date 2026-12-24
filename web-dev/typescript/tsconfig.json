@@ -10,5 +10,5 @@
     "types": [],
     "newLine": "lf"
   },
-  "files": ["reload.ts"]
+  "files": ["keys.ts", "reload.ts"]
 }
