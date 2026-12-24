@@ -299,19 +299,25 @@ function chunk(o, vis, light, at, size, lod, count) {
       dv = rects[t + 3] - v0;
     const base = G.verts;
     if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p);
-    else
+    else {
+      const pos = G.pos.reserve(12);
+      const uv = G.uv.reserve(8);
+      const color = G.col.reserve(12);
+      const pid = G.pid.reserve(4);
       for (let k = 0; k < 4; k++) {
         const j = off + 5 + k * 5;
-        G.pos.push(Math.round((x - ax + q[j]) * POS_SCALE));
-        G.pos.push(Math.round((y - ay + q[j + 1]) * POS_SCALE));
-        G.pos.push(Math.round((z - az + q[j + 2]) * POS_SCALE));
-        G.uv.push(Math.round((u0 + q[j + 3] * du) * 65535));
-        G.uv.push(Math.round((v0 + q[j + 4] * dv) * 65535));
-        G.col.push(r);
-        G.col.push(g2);
-        G.col.push(b2);
-        G.pid.push(pidv);
+        const v = base + k;
+        pos[v * 3] = Math.round((x - ax + q[j]) * POS_SCALE);
+        pos[v * 3 + 1] = Math.round((y - ay + q[j + 1]) * POS_SCALE);
+        pos[v * 3 + 2] = Math.round((z - az + q[j + 2]) * POS_SCALE);
+        uv[v * 2] = Math.round((u0 + q[j + 3] * du) * 65535);
+        uv[v * 2 + 1] = Math.round((v0 + q[j + 4] * dv) * 65535);
+        color[v * 3] = r;
+        color[v * 3 + 1] = g2;
+        color[v * 3 + 2] = b2;
+        pid[v] = pidv;
       }
+    }
     const idx = G.idx.reserve(6);
     const i = G.idx.n - 6;
     idx[i] = base;
