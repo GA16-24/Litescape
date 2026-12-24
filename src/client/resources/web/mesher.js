@@ -76,12 +76,18 @@ class Buf {
     this.Type = Type;
   }
   push(v) {
-    if (this.n === this.a.length) {
-      const b = new this.Type(this.a.length * 2);
+    const a = this.reserve(1);
+    a[this.n - 1] = v;
+  }
+  // Reserve one quad per attribute so each hot write sees just one typed array class.
+  reserve(n) {
+    this.n += n;
+    if (this.n > this.a.length) {
+      const b = new this.Type(Math.max(this.n, this.a.length * 2));
       b.set(this.a);
       this.a = b;
     }
-    this.a[this.n++] = v;
+    return this.a;
   }
   done() {
     return this.a.slice(0, this.n);
@@ -97,7 +103,7 @@ function group(iris) {
     pos: new Buf(iris ? Float32Array : Int16Array),
     uv: new Buf(iris ? Float32Array : Uint16Array),
     col: new Buf(Uint8Array),
-    pid: new Buf(iris ? Float32Array : Uint16Array),
+    pid: iris ? null : new Buf(Uint16Array),
     idx: new Buf(Uint32Array),
     verts: 0,
   };
@@ -283,9 +289,6 @@ function chunk(o, vis, light, at, size, lod, count) {
   let faces = 0;
   const [ax, ay, az] = at;
 
-  const ps = iris ? 1 : POS_SCALE;
-  const us = iris ? 1 : 65535;
-  const round = iris ? (v) => v : Math.round;
   const emit = (G, x, y, z, q, off, r, g2, b2, pidv, e, p) => {
     // q: [tex, cull, tint, layer, shade, x,y,z,u,v ×4]
     if (++faces % 4096 === 0) count(faces);
@@ -296,26 +299,27 @@ function chunk(o, vis, light, at, size, lod, count) {
       dv = rects[t + 3] - v0;
     const base = G.verts;
     if (iris) irisQuad(G, x, y, z, q, off, r, g2, b2, u0, v0, du, dv, e, p);
-    for (let k = 0; k < 4; k++) {
-      const j = off + 5 + k * 5;
-      G.pos.push(round((x - ax + q[j]) * ps));
-      G.pos.push(round((y - ay + q[j + 1]) * ps));
-      G.pos.push(round((z - az + q[j + 2]) * ps));
-      G.uv.push(round((u0 + q[j + 3] * du) * us));
-      G.uv.push(round((v0 + q[j + 4] * dv) * us));
-      if (!iris) {
+    else
+      for (let k = 0; k < 4; k++) {
+        const j = off + 5 + k * 5;
+        G.pos.push(Math.round((x - ax + q[j]) * POS_SCALE));
+        G.pos.push(Math.round((y - ay + q[j + 1]) * POS_SCALE));
+        G.pos.push(Math.round((z - az + q[j + 2]) * POS_SCALE));
+        G.uv.push(Math.round((u0 + q[j + 3] * du) * 65535));
+        G.uv.push(Math.round((v0 + q[j + 4] * dv) * 65535));
         G.col.push(r);
         G.col.push(g2);
         G.col.push(b2);
+        G.pid.push(pidv);
       }
-      G.pid.push(pidv);
-    }
-    G.idx.push(base);
-    G.idx.push(base + 1);
-    G.idx.push(base + 2);
-    G.idx.push(base);
-    G.idx.push(base + 2);
-    G.idx.push(base + 3);
+    const idx = G.idx.reserve(6);
+    const i = G.idx.n - 6;
+    idx[i] = base;
+    idx[i + 1] = base + 1;
+    idx[i + 2] = base + 2;
+    idx[i + 3] = base;
+    idx[i + 4] = base + 2;
+    idx[i + 5] = base + 3;
     G.verts += 4;
   };
 
@@ -515,6 +519,15 @@ function chunk(o, vis, light, at, size, lod, count) {
       cy = y + (onEdge ? step[1] : 0),
       cz = z + (onEdge ? step[2] : 0);
     const L = cull === GLOW ? 0xff : lightAt(cx, cy, cz); // glowing sign text is full bright, like the game's
+    const pos = G.pos.reserve(12);
+    const uv = G.uv.reserve(8);
+    const color = G.col.reserve(16);
+    const nrm = G.nrm.reserve(12);
+    const tan = G.tan.reserve(16);
+    const mid = G.mid.reserve(8);
+    const lm = G.lm.reserve(8);
+    const ent = G.ent.reserve(4);
+    const mb = G.mb.reserve(16);
     for (let k = 0; k < 4; k++) {
       const px = P(k, 0),
         py = P(k, 1),
@@ -527,41 +540,44 @@ function chunk(o, vis, light, at, size, lod, count) {
         const pc = [px, py, pz];
         const su = pc[ua] > 0.5 ? 1 : -1,
           sw = pc[wa] > 0.5 ? 1 : -1;
-        const c0 = [cx, cy, cz];
-        const s1 = c0.slice();
-        s1[ua] += su;
-        const s2 = c0.slice();
-        s2[wa] += sw;
-        const cc = c0.slice();
-        cc[ua] += su;
-        cc[wa] += sw;
-        const o1 = solidAt(s1),
-          o2 = solidAt(s2),
-          o3 = o1 && o2 ? 1 : solidAt(cc);
+        const c = [cx, cy, cz];
+        c[ua] += su;
+        const o1 = solidAt(c);
+        c[wa] += sw;
+        const corner = solidAt(c);
+        c[ua] -= su;
+        const o2 = solidAt(c);
+        const o3 = o1 && o2 ? 1 : corner;
         ao = 1 - 0.2 * (o1 + o2 + o3);
       }
       const a = o.separateAo ? ao : 1;
       const m = o.separateAo ? 1 : ao;
-      G.col.push(r * m);
-      G.col.push(g2 * m);
-      G.col.push(b2 * m);
-      G.col.push(255 * a);
-      G.nrm.push(n[0] * 127);
-      G.nrm.push(n[1] * 127);
-      G.nrm.push(n[2] * 127);
-      G.tan.push(t[0] * 127);
-      G.tan.push(t[1] * 127);
-      G.tan.push(t[2] * 127);
-      G.tan.push(127);
-      G.mid.push(u0 + du / 2);
-      G.mid.push(v0 + dv / 2);
-      G.lm.push((L >> 4) * 16);
-      G.lm.push((L & 15) * 16);
-      G.ent.push(V.ent ? V.ent[p] : -1);
-      G.mb.push(Math.round((0.5 - px) * 64));
-      G.mb.push(Math.round((0.5 - py) * 64));
-      G.mb.push(Math.round((0.5 - pz) * 64));
-      G.mb.push(e.light || 0);
+      const j = G.verts + k;
+      pos[j * 3] = x + px;
+      pos[j * 3 + 1] = y + py;
+      pos[j * 3 + 2] = z + pz;
+      uv[j * 2] = u0 + P(k, 3) * du;
+      uv[j * 2 + 1] = v0 + P(k, 4) * dv;
+      color[j * 4] = r * m;
+      color[j * 4 + 1] = g2 * m;
+      color[j * 4 + 2] = b2 * m;
+      color[j * 4 + 3] = 255 * a;
+      nrm[j * 3] = n[0] * 127;
+      nrm[j * 3 + 1] = n[1] * 127;
+      nrm[j * 3 + 2] = n[2] * 127;
+      tan[j * 4] = t[0] * 127;
+      tan[j * 4 + 1] = t[1] * 127;
+      tan[j * 4 + 2] = t[2] * 127;
+      tan[j * 4 + 3] = 127;
+      mid[j * 2] = u0 + du / 2;
+      mid[j * 2 + 1] = v0 + dv / 2;
+      lm[j * 2] = (L >> 4) * 16;
+      lm[j * 2 + 1] = (L & 15) * 16;
+      ent[j] = V.ent ? V.ent[p] : -1;
+      mb[j * 4] = Math.round((0.5 - px) * 64);
+      mb[j * 4 + 1] = Math.round((0.5 - py) * 64);
+      mb[j * 4 + 2] = Math.round((0.5 - pz) * 64);
+      mb[j * 4 + 3] = e.light || 0;
     }
   }
 
@@ -587,6 +603,7 @@ function lightOf(vis) {
   const layer = sx * sz,
     n = layer * sy;
   const solid = new Uint8Array(n);
+  const roof = new Int32Array(layer); // first sky cell, updated in ascending y order
   const B = new Uint8Array(n);
   const buckets = Array.from({ length: 16 }, () => []);
   eachSection((s, x0, y0, z0, x1, y1, z1) => {
@@ -596,23 +613,30 @@ function lightOf(vis) {
           const e = pal[blocks[k]];
           if (!e || e.air || (vis && vis[k] !== 1)) continue;
           const i = (y * sz + z) * sx + x;
-          if (e.opaque) solid[i] = 1;
+          if (e.opaque) {
+            solid[i] = 1;
+            roof[z * sx + x] = y + 1;
+          }
           if (e.light > 0) buckets[Math.min(15, e.light)].push(i);
         }
   });
   const opaque = (i) => solid[i] === 1;
   const L = new Uint8Array(n);
   const queue = new Int32Array(n);
-  // Sky: full brightness straight down to the first opaque block, then spread sideways losing 1 per block.
   let qt = 0;
-  for (let zz = 0; zz < sz; zz++)
-    for (let xx = 0; xx < sx; xx++) {
-      for (let yy = sy - 1; yy >= 0; yy--) {
-        const i = (yy * sz + zz) * sx + xx;
-        if (opaque(i)) break;
-        L[i] = 15;
-        queue[qt++] = i;
-      }
+  // Only sunlit cells beside a taller column can spread light into shade.
+  L.fill(15);
+  for (let z = 0, c = 0; z < sz; z++)
+    for (let x = 0; x < sx; x++, c++) {
+      const h = roof[c];
+      const top = Math.max(
+        x ? roof[c - 1] : 0,
+        x + 1 < sx ? roof[c + 1] : 0,
+        z ? roof[c - sx] : 0,
+        z + 1 < sz ? roof[c + sx] : 0,
+      );
+      for (let y = 0; y < h; y++) L[y * layer + c] = 0;
+      for (let y = h; y < top; y++) queue[qt++] = y * layer + c;
     }
   spread(L, queue, 0, qt, opaque);
   // Block light from emitters, brightest first so each cell is reached at its final level.
