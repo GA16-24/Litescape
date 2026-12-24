@@ -106,6 +106,10 @@ export default {
   'Choose in 3D': '在 3D 中选择',
   'Choose one you have, or get a popular one.': '选择已有的光影包，或获取热门光影包。',
   'Choose who': '选择可查看的人',
+  Claim: '认领',
+  'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
+    '认领一行，让队友知道你在收集什么。勾选标记仅自己可见。',
+  'Claim {material}': '认领{material}',
   Clear: '晴天',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '点击起点方块。按住 Shift 点击可选择方块表面前的一格。',
@@ -156,6 +160,7 @@ export default {
   'Copy screenshot': '复制截图',
   'Copy the selected text.': '请复制选中的文本。',
   'Copy view link without the name': '复制不含名称的视角链接',
+  'Could not update this claim. Try again.': '无法更新认领状态。请重试。',
   "Couldn't answer the share request": '无法回应共享请求',
   "Couldn't capture surroundings": '无法捕获周边环境',
   "Couldn't change phone access": '无法更改手机访问',
@@ -572,6 +577,8 @@ export default {
   'Recording turntable': '正在录制环绕视频',
   Redstone: '红石',
   "Redstone parts can't be substituted": '红石元件不能替代',
+  Release: '取消认领',
+  'Release {material}': '取消认领{material}',
   Reload: '重新加载',
   'Reload view': '重新加载视图',
   Remaining: '剩余',
@@ -824,6 +831,7 @@ export default {
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建筑一次显示的方块太多，这台设备无法承受。请尝试较小的部分，或使用 Litescape 应用。',
   'This build was removed': '此建筑已被移除',
+  'This claim changed. Check the collector and try again.': '认领状态已更改。请确认收集者后重试。',
   "This computer isn't on a local network": '这台电脑不在局域网中',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '这个农场让每刻多花 {ms} 毫秒，占一刻允许的 50 毫秒的 {pct}%。',
@@ -943,6 +951,7 @@ export default {
   'Your placement': '你的放置',
   'Your placements': '你的放置',
   'Your views, the server picker and search.': '你的视图、服务器选择器和搜索。',
+  'You’re collecting this': '你正在收集',
   Zoom: '缩放',
   'for {block}': '代替 {block}',
   'have {have}, need {need}': '已有 {have}，还需 {need}',
@@ -973,6 +982,7 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name} 中没有方块纹理。请选择以 Minecraft 版本命名的 .jar，而不是 Fabric 或 Forge 的。',
   '{name} installed': '已安装 {name}',
+  '{name} is collecting this': '{name} 正在收集',
   '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
     '{name} 太大，无法导出为网页：含空气共有 {n} 个方块，而网页最多只能容纳 16,777,216 个。',
   "{name} isn't a Minecraft .jar or a resource pack .zip.": '{name} 不是 Minecraft 的 .jar，也不是资源包 .zip。',

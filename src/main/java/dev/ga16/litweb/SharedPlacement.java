@@ -3,8 +3,11 @@ package dev.ga16.litweb;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -19,6 +22,59 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Edits the stored placement without needing Litematica on the server. */
 final class SharedPlacement {
+	private static final Pattern PLACED = Pattern.compile("minecraft:((glow_)?item_frame|painting|armor_stand|((chest|hopper|tnt|furnace|command_block)_)?minecart|end_crystal|[a-z_]+_(boat|raft))");
+
+	/** Only material IDs from enabled regions, never the names or other data in entity tags. */
+	static Set<String> entityItems(Path file, NbtAccounter budget) throws IOException {
+		CompoundTag root = NbtIo.readCompressed(file, budget);
+		if (!(root.get("Schematics") instanceof CompoundTag schematic) || !(schematic.get("Regions") instanceof CompoundTag regions)
+			|| !(root.get("SubRegions") instanceof CompoundTag placements)) throw invalid();
+		Set<String> ids = new HashSet<>();
+		//? if >=1.21.5 {
+		for (String name : regions.keySet()) {
+		//?} else
+		//for (String name : regions.getAllKeys()) {
+			if (!(placements.get(name) instanceof CompoundTag sub) || !enabled(sub)
+				|| !(regions.get(name) instanceof CompoundTag region) || !(region.get("Entities") instanceof ListTag entities)) continue;
+			for (var tag : entities) {
+				if (!(tag instanceof CompoundTag entity)) continue;
+				String id = string(entity, "id");
+				//? if <1.21.2 {
+				/*if (id.equals("minecraft:boat") || id.equals("minecraft:chest_boat")) {
+					String wood = string(entity, "Type");
+					id = "minecraft:" + (wood.isEmpty() ? "oak" : wood) + (id.endsWith("chest_boat") ? "_chest" : "") + (wood.equals("bamboo") ? "_raft" : "_boat");
+				}
+				*///?}
+				if (id.length() > 200 || !PLACED.matcher(id).matches()) continue;
+				if (ids.size() >= 4096) return ids;
+				ids.add(id);
+				if (entity.get("Item") instanceof CompoundTag item) addItem(ids, item);
+				if (entity.get("equipment") instanceof CompoundTag gear) {
+					for (String slot : List.of("head", "chest", "legs", "feet", "mainhand", "offhand", "body", "saddle"))
+						if (gear.get(slot) instanceof CompoundTag item) addItem(ids, item);
+				}
+				for (String key : List.of("ArmorItems", "HandItems")) {
+					if (!(entity.get(key) instanceof ListTag items)) continue;
+					int slots = key.equals("ArmorItems") ? 4 : 2;
+					for (int i = 0; i < Math.min(items.size(), slots); i++) if (items.get(i) instanceof CompoundTag item) addItem(ids, item);
+				}
+			}
+		}
+		return ids;
+	}
+
+	private static void addItem(Set<String> ids, CompoundTag item) {
+		String id = string(item, "id");
+		if (id.length() <= 200 && ids.size() < 4096) ids.add(id);
+	}
+
+	private static String string(CompoundTag tag, String key) {
+		//? if >=1.21.5 {
+		return tag.getStringOr(key, "");
+		//?} else
+		//return tag.getString(key);
+	}
+
 	static byte[] swap(Path file, List<Block[]> swaps, NbtAccounter budget) throws IOException {
 		CompoundTag root;
 		try {

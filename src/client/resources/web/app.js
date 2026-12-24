@@ -21,7 +21,7 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
-import { materialsJson, materialTickKeys } from './materials.js';
+import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -2095,6 +2095,53 @@ function syncHeads() {
   }
 }
 
+function claimScope() {
+  const session = S.api?.claimSession;
+  if (
+    !session ||
+    readOnly ||
+    !S.connected ||
+    !isLive() ||
+    S.desc?.type !== 'shared' ||
+    !S.data ||
+    S.preview ||
+    activeSwaps().length
+  )
+    return null;
+  const share = findShared(S.desc.id);
+  if (!share || isPending(share) || isHidden(share) || S.data.scope !== viewScope(S.desc)) return null;
+  return { session, id: share.id, updated: share.updated };
+}
+
+const claims = materialClaims(
+  claimScope,
+  (body) => api('api/claims', { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(10000) }),
+  () => renderInspector(),
+  (conflict) =>
+    toast(
+      conflict
+        ? t('This claim changed. Check the collector and try again.')
+        : t('Could not update this claim. Try again.'),
+      '',
+      { error: true },
+    ),
+);
+
+function claimHtml(board, m) {
+  if (!board || (m.box && !m.item)) return '';
+  const collector = board.rows[m.tick];
+  const name = collector
+    ? collector.token
+      ? t('You’re collecting this')
+      : t('{name} is collecting this', { name: esc(collector.name) })
+    : '';
+  const action =
+    collector && !collector.token
+      ? ''
+      : `<button type="button" class="link" data-claim="${esc(m.tick)}" data-generation="${esc(board.generation)}" data-expected="${esc(collector?.token ?? '')}" aria-label="${t(collector ? 'Release {material}' : 'Claim {material}', { material: esc(m.name) })}" ${claims.busy() ? 'disabled' : ''}>${t(collector ? 'Release' : 'Claim')}</button>`;
+  return `<div class="mat-claim"><span>${name}</span>${action}</div>`;
+}
+
 let playersTimer = 0;
 /** About once a second: where the players who show themselves stand in the open shared build. */
 async function pollPlayers() {
@@ -2259,6 +2306,7 @@ async function pollState() {
       remesh();
       pollStatus();
     }
+    if (!document.hidden && !pressing()) claims.poll();
     announceRequests();
     stampLooking();
     noticeShares();
@@ -2268,6 +2316,7 @@ async function pollState() {
       if (S.data && isLive()) S.statusErr = t('Retrying…');
     }
     S.connected = false;
+    claims.poll();
     if (!S.data) S.loadingKey = null; // a view that didn't load is opened again once it reconnects
     if (readOnly) showUnpaired();
     else if (!S.data) showOffline();
@@ -3409,6 +3458,7 @@ function renderInspector() {
 
   const q = S.matQuery.toLowerCase();
   const inv = S.api?.inv; // only from the game this page runs in, never in a shared or exported copy
+  const board = claims.visible();
   const ticks = gathered();
   const checked = (m) => ticks.has(m.tick) || ticks.has(data.legacyTicks.get(m.tick));
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
@@ -3440,13 +3490,14 @@ function renderInspector() {
       const icon = textureUrl(m.sprite);
       const held = inv && S.haveNeed ? t('have {have}, need {need}', { have: m.have, need: m.need }) : '';
       const sub = [m.box ? csub : esub, held].filter(Boolean).join(' · ');
-      return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div></div>`;
+      return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><div class="mat ent${m.got ? ' done' : ''}"><img alt=""${icon ? ` src="${icon}"` : ''}><span class="m-name">${esc(m.name)}<span class="m-sub">${sub}</span></span><span class="m-count"><b class="num">${fmt.format(m.total)}</b></span></div>${claimHtml(board, m)}</div>`;
     })
     .join('');
   const hiddenRows = Math.max(0, mats.length - 300) + Math.max(0, emats.length - 300);
   if (S.matMode === 'raw' && hasRaw()) h += rawHtml(data, q);
   else
     h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>${hideItemsHtml(data.emats.length + data.cmats.length)}`)}
+    ${board ? `<p class="updated">${t('Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.')}</p>` : ''}
     <div class="mats">${mats
       .slice(0, 300)
       .map((m) => {
@@ -3467,7 +3518,7 @@ function renderInspector() {
           : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
           S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
-        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME || S.preview ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}</div>`;
+        return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME || S.preview ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}${claimHtml(board, m)}</div>`;
       })
       .join(
         '',
@@ -5598,6 +5649,8 @@ $('inspector').addEventListener('click', (e) => {
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
   if (t.closest('#close-inspector')) return toggle('inspector', false);
+  const claim = t.closest('[data-claim]')?.dataset;
+  if (claim) return claims.change(claim.claim, claim.generation, claim.expected);
   if (pinClick(t)) return;
   if (shaderClick(t)) return;
   const filter = t.closest('[data-filter]')?.dataset.filter;

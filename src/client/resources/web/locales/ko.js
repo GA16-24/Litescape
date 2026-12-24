@@ -108,6 +108,10 @@ export default {
   'Choose in 3D': '3D에서 선택',
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
   'Choose who': '공개 대상 선택',
+  Claim: '맡기',
+  'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
+    '행을 맡아 팀원에게 모을 재료를 알려 주세요. 체크 표시는 나만 볼 수 있습니다.',
+  'Claim {material}': '{material} 수집 맡기',
   Clear: '맑음',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '시작 블록을 클릭하세요. Shift 키를 누른 채 클릭하면 바로 앞 칸을 선택합니다.',
@@ -160,6 +164,7 @@ export default {
   'Copy screenshot': '스크린샷 복사',
   'Copy the selected text.': '선택한 텍스트를 복사하세요.',
   'Copy view link without the name': '이름 없이 보기 링크 복사',
+  'Could not update this claim. Try again.': '담당자를 변경하지 못했습니다. 다시 시도하세요.',
   "Couldn't answer the share request": '공유 요청에 응답하지 못했어요',
   "Couldn't capture surroundings": '주변을 담지 못했어요',
   "Couldn't change phone access": '휴대폰 접근을 바꾸지 못했습니다',
@@ -588,6 +593,8 @@ export default {
   'Recording turntable': '턴테이블 녹화 중',
   Redstone: '레드스톤',
   "Redstone parts can't be substituted": '레드스톤 부품은 대체할 수 없습니다',
+  Release: '내려놓기',
+  'Release {material}': '{material} 수집 내려놓기',
   Reload: '새로 고침',
   'Reload view': '보기 새로 고침',
   Remaining: '남은 블록',
@@ -849,6 +856,7 @@ export default {
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '이 건축물은 이 기기에서 한 번에 보여주기에 블록이 너무 많습니다. 더 작은 부분이나 Litescape 앱으로 시도해 보세요.',
   'This build was removed': '이 건축물은 삭제되었습니다',
+  'This claim changed. Check the collector and try again.': '담당자가 바뀌었습니다. 확인하고 다시 시도하세요.',
   "This computer isn't on a local network": '이 컴퓨터는 로컬 네트워크에 연결되어 있지 않습니다',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     '이 농장은 틱마다 {ms} ms를 더합니다. 한 틱에 허용되는 50 ms의 {pct}%입니다.',
@@ -970,6 +978,7 @@ export default {
   'Your placement': '내 배치',
   'Your placements': '내 배치',
   'Your views, the server picker and search.': '보기, 서버 선택기, 검색.',
+  'You’re collecting this': '내가 모으는 중',
   Zoom: '확대/축소',
   'for {block}': '{block} 대신',
   'have {have}, need {need}': '보유 {have}, 필요 {need}',
@@ -1001,6 +1010,7 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name}에는 블록 텍스처가 없습니다. Fabric이나 Forge용이 아니라 Minecraft 버전 이름이 붙은 .jar를 선택하세요.',
   '{name} installed': '{name} 설치됨',
+  '{name} is collecting this': '{name} 님이 모으는 중',
   '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
     '{name}은(는) 웹 페이지로 만들기에 너무 큽니다. 공기를 포함해 {n}블록인데, 페이지에는 최대 16,777,216블록까지 들어갑니다.',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":

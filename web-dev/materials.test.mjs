@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { materialsJson, materialTickKeys } from '../src/client/resources/web/materials.js';
+import { materialClaims, materialsJson, materialTickKeys } from '../src/client/resources/web/materials.js';
 import { containerItems } from '../src/client/resources/web/names.js';
 import { applySwaps } from '../src/client/resources/web/swap.js';
 
@@ -132,4 +132,74 @@ test('uses the swapped block and placement item, skipping unused palette entries
   assert.deepEqual(JSON.parse(materialsJson(data, { hideItems: true, checked: false })).rows, [
     { category: 'block', blockId: wall, itemId: torch, quantity: 5, remaining: null },
   ]);
+});
+
+test('a late poll cannot undo a claim, double-click or send private data', async () => {
+  const sent = [];
+  const scope = { session: 'one', id: 'first', updated: 3 };
+  const row = 'block|minecraft:torch';
+  const claims = materialClaims(
+    () => scope,
+    (body) => {
+      const { promise, resolve } = Promise.withResolvers();
+      sent.push({ body, resolve });
+      return promise;
+    },
+    () => {},
+    () => assert.fail(),
+  );
+  const initial = claims.poll();
+  sent[0].resolve({ generation: 'start', rows: {} });
+  await initial;
+  const stale = claims.poll();
+  const write = claims.change(row, 'start', '');
+  await claims.change(row, 'start', '');
+  await claims.poll();
+  assert.equal(sent.length, 3);
+  assert.deepEqual(sent[2].body, { ...scope, row, generation: 'start', expected: '' });
+  sent[2].resolve({ generation: 'start', rows: { [row]: { name: 'A', token: 'new' } } });
+  await write;
+  sent[1].resolve({ generation: 'start', rows: {} });
+  await stale;
+  assert.equal(claims.visible().rows[row].token, 'new');
+});
+
+test('claims follow server conflicts and clear on failure, revoked access, changed copy or reconnect', async () => {
+  const row = 'entity|minecraft:torch';
+  const read = { generation: 'start', rows: {} };
+  let scope = { session: 'one', id: 'first', updated: 3 };
+  let response = read;
+  const errors = [];
+  const claims = materialClaims(
+    () => scope,
+    async () => {
+      if (!response) throw new Error('offline');
+      return response;
+    },
+    () => {},
+    (conflict) => errors.push(conflict),
+  );
+  await claims.poll();
+  response = { ...read, rows: { [row]: { name: 'Bob' } }, conflict: true };
+  await claims.change(row, 'start', '');
+  assert.deepEqual(errors, [true]);
+  assert.deepEqual(claims.visible().rows[row], { name: 'Bob' });
+  response = read;
+  for (const change of [{ id: 'second' }, { updated: 4 }, { session: 'two' }]) {
+    const late = claims.poll();
+    scope = { ...scope, ...change };
+    await late;
+    assert.equal(claims.visible(), null);
+    await claims.poll();
+    assert.deepEqual(claims.visible().rows, {});
+  }
+  response = null;
+  await claims.change(row, 'start', '');
+  assert.deepEqual(errors, [true, false]);
+  assert.equal(claims.visible(), null);
+  response = read;
+  await claims.poll();
+  scope = null;
+  await claims.poll();
+  assert.equal(claims.visible(), null);
 });

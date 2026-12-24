@@ -1569,6 +1569,26 @@ a.ready.portal:focus-visible {
   grid-template-columns: auto 1fr auto;
   align-items: center;
 }
+.mat-claim {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding-left: 35px;
+  margin: -3px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mat-claim span:empty {
+  display: none;
+}
+.mat-claim .link {
+  margin-left: -4px;
+  min-height: 24px;
+  color: var(--accent);
+}
 .mat-row:hover .row-action,
 .mat-row:focus-within .row-action {
   display: inline-flex;

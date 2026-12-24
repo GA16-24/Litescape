@@ -114,6 +114,7 @@ public final class LitWeb implements ModInitializer {
 		public List<String> positions = new ArrayList<>();
 		/** Notes the owner pinned to blocks, numbered in this order. */
 		public List<Pin> pins = new ArrayList<>();
+		private transient MaterialClaims claims = new MaterialClaims();
 		private Map<String, Suggestion> suggestions = new LinkedHashMap<>(); // one pending suggestion per builder
 		private Map<String, String> acceptedSwaps = new LinkedHashMap<>(); // last accepted suggestion id per sender
 		/** Volume.hash of its blocks; null until set. */
@@ -318,6 +319,7 @@ public final class LitWeb implements ModInitializer {
 				o.addProperty("capture", allowed(player, "terrain-capture"));
 				o.addProperty("maxMargin", maxMargin());
 				o.addProperty("version", VERSION); // older servers leave it out, which tells the client they are older
+				o.addProperty("materialClaims", true);
 				o.addProperty("positions", allowed(player, "player-positions"));
 				send(player, req.req(), "", GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
 			}
@@ -388,6 +390,17 @@ public final class LitWeb implements ModInitializer {
 				String id = swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
 				send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 			}
+			case "claims" -> {
+				if (req.arg().length() > 1024) throw new IOException("Invalid material");
+				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
+				Shared s = require(player, a.get("id").getAsString());
+				if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
+				afford(player);
+				spend(player, a.has("row") ? 65536 : 4096);
+				byte[] out = s.claims.request(player, a, row -> material(s, player, row)).toString().getBytes(StandardCharsets.UTF_8);
+				spend(player, out.length);
+				send(player, req.req(), "", out);
+			}
 			case "access" -> {
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
 				Shared s = require(player, a.get("id").getAsString());
@@ -402,6 +415,7 @@ public final class LitWeb implements ModInitializer {
 				}
 				s.access = access;
 				s.players = players;
+				s.claims.accessChanged(u -> u.equals(s.owner) || access.equals("everyone") || access.equals("players") && players.containsKey(u));
 				// Someone who loses access chooses again whether to show themselves if they get it back.
 				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
 				saveIndexAndBroadcast(server);
@@ -832,6 +846,7 @@ public final class LitWeb implements ModInitializer {
 			s.hash = original;
 			throw e;
 		}
+		s.claims = new MaterialClaims();
 		cache(loaded, s.id, after, LOADED_MAX);
 		broadcast(server);
 	}
@@ -1101,6 +1116,33 @@ public final class LitWeb implements ModInitializer {
 
 	private static boolean inside(int[] at, int[] size) {
 		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
+	}
+
+	private boolean material(Shared s, ServerPlayer player, String row) throws IOException {
+		int separator = row.indexOf('|');
+		if (separator < 0) return false;
+		String id = row.substring(separator + 1);
+		Identifier key = Identifier.tryParse(id);
+		if (key == null || !key.toString().equals(id) || id.equals("minecraft:air")) return false;
+		return switch (row.substring(0, separator)) {
+			case "block" -> volume(s, player, true).palette.stream().anyMatch(b -> b != null && !b.isAir()
+				&& BuiltInRegistries.BLOCK.getKey(b.getBlock()).equals(key));
+			case "container" -> wants(s).orElse(List.of()).stream().flatMap(w -> w.items().values().stream())
+				.anyMatch(item -> BuiltInRegistries.ITEM.getKey(item.getItem()).equals(key));
+			case "entity" -> {
+				if (!s.placement || BuiltInRegistries.ITEM.getOptional(key).isEmpty()) yield false;
+				if (s.claims.entityItems == null) {
+					NbtAccounter budget = NbtAccounter.create(256L << 20);
+					try {
+						s.claims.entityItems = SharedPlacement.entityItems(dir.resolve(s.id + ".litematic"), budget);
+					} finally {
+						spend(player, budget.getUsage());
+					}
+				}
+				yield s.claims.entityItems.contains(id);
+			}
+			default -> false;
+		};
 	}
 
 	/** A schematic the player can't see reads as gone, so its existence doesn't leak. */

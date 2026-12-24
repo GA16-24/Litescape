@@ -11,7 +11,7 @@ Run both commands after a code change. Gradle prepares the release jar, a test-o
 
 The owner creates a four-block Litematica placement and shares it with the builder. Both viewers must agree when the builder places one block. A restart of all three processes must keep the grant, progress and builder credit. After revocation the builder must lose both the list entry and direct access to the previously opened copy. A failed run prints the ends of the logs before removing its temporary files.
 
-On GitHub this runs on a hosted Ubuntu runner after relevant changes land on main. It adds no pull request job or extra Minecraft versions. For packaged desktop and browser checks see the commands in [app-starts.mjs](../web-dev/app-starts.mjs) and [export-opens.mjs](../web-dev/export-opens.mjs).
+On GitHub this runs on a hosted Ubuntu runner after relevant changes land on main. Same-repository PRs changing the multiplayer script or its claim demo also run this journey. Two browser frames connect to the separate game clients to record a claim, private tick, release and handoff in the claim-demo artifact. The journey also races two requests, rejects a release by the other builder and checks reconnect and revoked access. For packaged desktop and browser checks see the commands in [app-starts.mjs](../web-dev/app-starts.mjs) and [export-opens.mjs](../web-dev/export-opens.mjs).
 
 The same run also starts an isolated loopback receiver with a disposable key. Only a Minecraft server and a receiver both bound to 127.0.0.1 can use the offline-mode HTTP fixture.
 

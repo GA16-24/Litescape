@@ -109,6 +109,39 @@ async function adminGrant(id, persistent) {
   return code;
 }
 
+const stone = 'block|minecraft:stone';
+async function claims(who, id, edit = {}, denial) {
+  const { claimSession: session, shared } = await state(who);
+  assert(session);
+  return api(who, 'claims', { session, id, updated: shared.find((s) => s.id === id)?.updated, ...edit }, denial);
+}
+
+async function checkClaims(id) {
+  const { generation } = await claims(owner, id);
+  const take = { generation, row: stone, expected: '', name: 'Impostor', owner: 'fake' };
+  const results = await Promise.all(players.map((p) => claims(p, id, take)));
+  assert.equal(results.filter((r) => r.conflict).length, 1);
+  const winner = players[results.findIndex((r) => !r.conflict)];
+  const other = winner === owner ? builder : owner;
+  for (const who of players) {
+    const { rows } = await claims(who, id);
+    assert.equal(rows[stone].name, winner.name);
+    assert.equal(!!rows[stone].token, who === winner);
+    if (who === other) assert.deepEqual(rows, { [stone]: { name: winner.name } });
+  }
+  const release = { ...take, expected: (await claims(winner, id)).rows[stone].token };
+  assert((await claims(other, id, release)).conflict);
+  assert.deepEqual((await claims(winner, id, release)).rows, {});
+  assert.deepEqual((await claims(other, id)).rows, {});
+  if (process.env.CLAIM_DEMO) {
+    const { claimDemo } = await import('../web-dev/claim-demo.mjs');
+    await claimDemo(players, id, process.env.CLAIM_DEMO);
+    for (const who of players) who.nextStatus = Date.now() + 1000; // the closing viewers also polled progress
+  }
+  assert(!(await claims(builder, id, take)).conflict);
+  process.stdout.write('Two clients agreed on one collector, owner-only release and handoff\n');
+}
+
 async function checkAdmins(shareId, placement, port) {
   await checkHelp(builder, 'player');
   await playerCommand(builder, 'inspect RiverOwner', '<--[HERE]');
@@ -119,11 +152,15 @@ async function checkAdmins(shareId, placement, port) {
   await playerCommand(builder, 'inspect RiverBuilder', 'no shared placements');
   await playerCommand(builder, 'inspect Absent', 'Ask the creator to join');
   const { action, id } = await inspect(shareId);
+  const oldSession = (await state(builder)).claimSession;
   mark(builder, 'stop');
   assert.equal(await builder.done, 0);
   builder.child = null;
   server.log = '';
   await boot(port);
+  await claims(builder, shareId, { session: oldSession }, /Disconnected/);
+  assert((await claims(builder, shareId)).rows[stone].token);
+  assert.equal((await claims(owner, shareId)).rows[stone].name, builder.name);
   await playerCommand(builder, action, 'No current selection');
   await inspect(id);
   await op(owner, true);
@@ -413,6 +450,7 @@ level-seed=816742
   await api(builder, `answer?accept=true&id=${id}`, {});
   await until('acceptance', async () => (await shared(builder))?.answer === 'accepted');
   await api(builder, 'access', { id, access: 'everyone', players: {} }, /operator/);
+  await checkClaims(id);
   await progress(id, [2, 2, 2, 2]);
   mark(builder, 'place');
   command(`tp ${builder.name} 0.5 -60 -2.5`);
@@ -501,8 +539,14 @@ level-seed=816742
     assert(view.palette.some((block) => block?.n === 'minecraft:oak_planks'));
   }
   await progress(id, [1, 2, 2, 2]);
+  const { generation } = await claims(builder, id);
+  const take = { generation, row: stone, expected: '', updated: (await shared(builder)).updated };
+  assert(!(await claims(builder, id, take)).conflict);
   await api(owner, 'access', { id, access: 'private', players: {} });
   await until('revocation', async () => !(await shared(builder)));
+  await claims(builder, id, take, /no longer shared/);
+  await claims(builder, id, {}, /no longer shared/);
+  assert.deepEqual((await claims(owner, id)).rows, {});
   await denied(id);
   await api(owner, `view?type=shared&id=${id}`);
   await op(builder, true);

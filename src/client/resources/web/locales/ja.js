@@ -110,6 +110,10 @@ export default {
   'Choose in 3D': '3D で選ぶ',
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
   'Choose who': '公開範囲を選ぶ',
+  Claim: '担当する',
+  'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
+    '行を選んで、集める素材を仲間に知らせましょう。チェックは自分にだけ表示されます。',
+  'Claim {material}': '{material}を担当する',
   Clear: '晴れ',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '始点のブロックをクリックします。Shift キーを押しながらクリックすると、手前のマスを選べます。',
@@ -162,6 +166,7 @@ export default {
   'Copy screenshot': 'スクリーンショットをコピー',
   'Copy the selected text.': '選択されたテキストをコピーしてください。',
   'Copy view link without the name': '名前を含めずにビューのリンクをコピー',
+  'Could not update this claim. Try again.': '担当を更新できませんでした。もう一度お試しください。',
   "Couldn't answer the share request": '共有リクエストに応答できませんでした',
   "Couldn't capture surroundings": '周辺を取り込めませんでした',
   "Couldn't change phone access": 'スマホからのアクセスを変更できませんでした',
@@ -593,6 +598,8 @@ export default {
   'Recording turntable': 'ターンテーブルを録画中',
   Redstone: 'レッドストーン',
   "Redstone parts can't be substituted": 'レッドストーン部品は代替できません',
+  Release: '担当を外れる',
+  'Release {material}': '{material}の担当を外れる',
   Reload: '再読み込み',
   'Reload view': 'ビューを再読み込み',
   Remaining: '残り',
@@ -858,6 +865,8 @@ export default {
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'この建築は、この端末で一度に表示するにはブロックが多すぎます。もっと小さい部分か、Litescape アプリで試してください。',
   'This build was removed': 'この建築は削除されました',
+  'This claim changed. Check the collector and try again.':
+    '担当者が変わりました。確認してからもう一度お試しください。',
   "This computer isn't on a local network": 'このパソコンはローカルネットワークに接続されていません',
   'This farm adds {ms} ms to every tick, {pct}% of the 50 ms a tick may take.':
     'この装置は毎ティック {ms} ms を追加します。1ティックに許される 50 ms の {pct}% です。',
@@ -980,6 +989,7 @@ export default {
   'Your placement': 'あなたの配置',
   'Your placements': 'あなたの配置',
   'Your views, the server picker and search.': 'ビュー、サーバーの選択、検索。',
+  'You’re collecting this': 'あなたが収集中',
   Zoom: 'ズーム',
   'for {block}': '{block} の代わり',
   'have {have}, need {need}': '所持 {have}・不足 {need}',
@@ -1011,6 +1021,7 @@ export default {
   '{name} has no block textures. Pick the .jar named after a Minecraft version, not one for Fabric or Forge.':
     '{name}にはブロックのテクスチャがありません。FabricやForgeのものではなく、Minecraftのバージョン名がついた.jarを選んでください。',
   '{name} installed': '{name} を導入しました',
+  '{name} is collecting this': '{name} が収集中',
   '{name} is too big for a web page: it has {n} blocks counting the air, and a page holds up to 16,777,216.':
     '{name} は Web ページには大きすぎます。空気を含めて {n} ブロックありますが、ページに入るのは最大 16,777,216 ブロックです。',
   "{name} isn't a Minecraft .jar or a resource pack .zip.":
