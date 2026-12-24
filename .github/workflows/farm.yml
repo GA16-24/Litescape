@@ -1,24 +1,40 @@
 name: Farm comparison
+
 on:
   push:
-    branches: [farm-test-baseline-regression]
+    branches: [main, farm-test-baseline-regression]
+    paths:
+      - .github/workflows/farm.yml
+      - journeys/farm/**
+      - src/gametest/java/dev/ga16/litweb/test/FarmTrial.java
+      - src/gametest/java/dev/ga16/litweb/test/ServerSmokeTest.java
+      - src/main/java/dev/ga16/litweb/Farm.java
+      - desktop/farm.js
+      - versions/26.3/gradle.properties
+      - gradle.properties
+      - build.gradle
+  schedule:
+    - cron: "17 3 * * 2"
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Which farms to compare
+        type: choice
+        options: [smoke, full]
+        default: full
 
 permissions:
   contents: read
+
+concurrency:
+  group: farm-comparison-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   compare:
     if: github.repository == 'GA16-24/Litescape'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        seed: [665, 666, 667]
-    env:
-      SEED: ${{ matrix.seed }}
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -34,22 +50,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: true
-      - run: node journeys/farm/run.mjs hostile "$SEED"
-      - if: always()
-        run: node journeys/farm/run.mjs iron "$SEED"
-      - if: always() && matrix.seed == 665
-        run: node journeys/farm/run.mjs portal
-      - if: always() && matrix.seed == 666
-        run: node journeys/farm/run.mjs near
-      - if: always() && matrix.seed == 667
-        run: node journeys/farm/run.mjs redstone
-      - if: always() && matrix.seed == 665
-        run: node journeys/farm/run.mjs long
-      - if: always() && matrix.seed == 666
-        run: node journeys/farm/run.mjs short
+      - name: Compare independent dedicated servers
+        env:
+          SUITE: ${{ inputs.suite || (github.event_name == 'schedule' && 'full' || 'smoke') }}
+        run: node journeys/farm/run.mjs "$SUITE"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: farm-${{ github.sha }}-${{ matrix.seed }}
+          name: farm-${{ github.sha }}-${{ github.run_attempt }}
           path: build/farm-results/
+          retention-days: 90
           if-no-files-found: error

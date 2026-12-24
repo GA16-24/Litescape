@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -42,7 +43,7 @@ final class FarmTrial {
 	private JsonObject plan;
 	private String id;
 	private int elapsed, ticks, startTick, atCap;
-	private long start, idle, active;
+	private long start, idle, active, startTime;
 
 	void register() {
 		try {
@@ -72,6 +73,9 @@ final class FarmTrial {
 		long cost = System.nanoTime() - start;
 		ServerLevel level = server.overworld();
 		if (++elapsed == 1) {
+			if (!level.isFlat() || level.getSeed() != plan.get("seed").getAsLong() || level.getDifficulty() != Difficulty.EASY
+				|| server.getPlayerList().getSimulationDistance() != 10 || server.getPlayerList().getViewDistance() != 10)
+				throw new AssertionError("Wrong trial world or server settings");
 			command(server, id.equals("iron") ? "time set night" : "time set day");
 			if (simulate) command(server, "litweb-farm run");
 			else {
@@ -105,6 +109,7 @@ final class FarmTrial {
 					((LeverBlock) state.getBlock()).pull(state, level, lever, null);
 				}
 				startTick = server.getTickCount();
+				startTime = level.getGameTime();
 			}
 			return;
 		}
@@ -113,6 +118,7 @@ final class FarmTrial {
 		if (id.equals("iron") && gameTicks == 400) command(server, "summon zombie 7.5 65 9.5 {NoAI:1b,PersistenceRequired:1b}");
 		observe(server);
 		if (gameTicks != ticks) return;
+		if (level.getGameTime() - startTime != ticks) throw new AssertionError("Reference world stopped ticking");
 		JsonObject result = new JsonObject();
 		result.add("items", collected(level));
 		result.addProperty("ticks", gameTicks);

@@ -18,6 +18,7 @@ export function fixture(id, seed = 665) {
   const { size, ticks, flip, afk, feed } = fixtures[id];
   const commands = [];
   const collectors = [];
+  const entities = [];
   const palette = [{ id: 'minecraft:air' }];
   const blocks = sections(size);
   const query = new URLSearchParams({ ticks });
@@ -98,7 +99,10 @@ export function fixture(id, seed = 665) {
       put([x, 65, 5], 'red_bed', { part: 'head', facing: 'north' });
     }
     fill([0, 68, 0], [15, 68, 15], 'stone');
-    for (const x of [6, 7, 8]) commands.push(`summon villager ${x}.5 65 7.5`);
+    for (const x of [6, 7, 8]) {
+      entities.push({ id: 'minecraft:villager', pos: [x + 0.5, 1, 7.5] });
+      commands.push(`summon villager ${x}.5 65 7.5`);
+    }
   } else {
     fill([1, 64, 2], [4, 68, 2], 'obsidian');
     fill([2, 65, 2], [3, 67, 2], 'nether_portal', { axis: 'x' });
@@ -106,7 +110,7 @@ export function fixture(id, seed = 665) {
     put([2, 66, 1], 'lever', { face: 'floor', facing: 'north' });
     commands.push('item replace block 2 65 1 container.0 with minecraft:cobblestone');
   }
-  const job = jobOf({ size, blocks, palette, dataVersion: 5023 }, id, query);
+  const job = jobOf({ size, blocks, palette, entities, dataVersion: 5023 }, id, query);
   assert.deepEqual(job.origin, [0, 64, 0]);
   return { job, plan: { id, seed, ticks, size, commands, collectors, flip, afk } };
 }

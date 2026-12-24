@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+import { fixture } from './fixtures.mjs';
+
+const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+const fmt = (x) => x.toFixed(1);
+const perHour = (n, ticks) => (n * 72000) / ticks;
+const total = (items) => Object.values(items).reduce((sum, n) => sum + n, 0);
+
+export function schedule(full) {
+  const pairs = [['redstone', 665]];
+  if (full) {
+    pairs.push(['short', 665], ['long', 665], ['near', 665], ['portal', 665]);
+    for (const seed of [665, 666, 667]) pairs.push(['iron', seed], ['hostile', seed]);
+  }
+  return pairs;
+}
+
+export function measure({ scenario, seed, farm, normal }) {
+  const { job } = fixture(scenario, seed);
+  assert.equal(farm.id, scenario);
+  assert.equal(farm.state, 'done');
+  assert.equal(farm.target, job.ticks);
+  assert.equal(farm.afk, Boolean(job.afk));
+  for (const side of [farm, normal]) {
+    assert.equal(side.ticks, job.ticks);
+    assert(Number.isFinite(side.msBase) && side.msBase >= 0 && Number.isFinite(side.msTick) && side.msTick >= 0);
+  }
+  const items = Object.fromEntries(farm.items.map(([key, , count]) => [key, count]));
+  assert.equal(Object.keys(items).length, farm.items.length);
+  for (const output of [items, normal.items]) {
+    assert(output && typeof output === 'object' && !Array.isArray(output));
+    for (const n of Object.values(output)) assert(Number.isSafeInteger(n) && n > 0);
+  }
+  const rates = [total(items), total(normal.items)].map((n) => perHour(n, job.ticks));
+  const costs = [farm, normal].map((side) => side.msTick - side.msBase);
+  const a = farm.observations;
+  const b = normal.observations;
+  let status;
+  switch (scenario) {
+    case 'redstone':
+      assert.deepEqual(normal.items, { 'minecraft:pumpkin': 1 }, 'Reference harvest failed');
+      status = isDeepStrictEqual(items, normal.items) ? 'Startup only' : 'Mismatch';
+      break;
+    case 'short':
+    case 'long':
+      assert.deepEqual(Object.keys(normal.items), ['minecraft:iron_ingot']);
+      assert(normal.items['minecraft:iron_ingot'] > 1, 'Reference did not cycle');
+      status =
+        isDeepStrictEqual(items, normal.items) && farm.smelting?.smelted === total(items)
+          ? 'Repeated deliveries'
+          : 'Mismatch';
+      break;
+    case 'near':
+    case 'hostile':
+      for (const side of [a, b]) {
+        assert(side.cap > 0 && Number.isInteger(side.monsters) && Number.isInteger(side.atCap), 'No spawn sample');
+        assert(Number.isInteger(side.playerTicks), 'Missing player');
+      }
+      assert(b.playerTicks > 0, 'Reference player did not tick');
+      if (scenario === 'near') {
+        assert(b.monsters === 0 && rates[1] === 0, 'Near control contaminated');
+        status = a.monsters === 0 && rates[0] === 0 ? 'Spawning suppressed' : 'Mismatch';
+      } else {
+        assert(b.monsters > 0, 'No natural reference spawns');
+        status = a.monsters > 0 && a.cap === b.cap ? 'Spawning observed' : 'Mismatch';
+      }
+      break;
+    case 'iron':
+      assert.equal(a.villagers, 0, 'Reassess entity support');
+      assert.equal(a.golems, 0);
+      status =
+        b.villagers === 3 && b.sleeping === 3 && b.golems > 0 ? 'Unsupported (villagers)' : 'Inconclusive control';
+      break;
+    case 'portal':
+      status = b.cold && b.receiverTicking && b.itemAge > 0 ? 'Unsupported (receiver)' : 'Inconclusive control';
+      break;
+    default:
+      throw new Error('Unknown fixture');
+  }
+  return { scenario, seed, status, costs, rates: ['iron', 'portal'].includes(scenario) ? null : rates };
+}
+
+export function variation(deltas) {
+  assert.equal(deltas.length, 3);
+  const delta = mean(deltas);
+  const sd = Math.sqrt(deltas.reduce((sum, d) => sum + (d - delta) ** 2, 0) / 2);
+  // Two-sided 95% paired t interval, two degrees of freedom. A screen, not equivalence.
+  return { delta, sd, margin: (4.303 * sd) / Math.sqrt(3) };
+}
+
+export function report(results, full) {
+  const pairs = schedule(full);
+  assert.equal(results.length, pairs.length);
+  const rows = pairs.map(([scenario, seed]) => {
+    const pair = results.find((r) => r.scenario === scenario && r.seed === seed);
+    assert(pair, `Missing ${scenario} ${seed}`);
+    return measure(pair);
+  });
+  const lines = [
+    '## Farm comparison • Minecraft 26.3',
+    '',
+    'Items per game hour are window averages. Signed MSPT changes use separate idle samples. Sprint and normal costs are incomparable.',
+    '',
+    '| Fixture | Seed | Outcome | Farm/h | Normal/h | Sprint Δ MSPT | Normal Δ MSPT |',
+    '| --- | ---: | --- | ---: | ---: | ---: | ---: |',
+  ];
+  let failed = false;
+  for (const { scenario, seed, status, rates, costs } of rows) {
+    if (status === 'Mismatch' || status === 'Inconclusive control') failed = true;
+    lines.push(
+      `| ${scenario} | ${seed} | ${status} | ${rates ? rates.map(fmt).join(' | ') : '— | —'} | ${costs.map((n) => n.toFixed(3)).join(' | ')} |`,
+    );
+  }
+  if (full) {
+    const [short, long] = ['short', 'long'].map((id) => results.find((r) => r.scenario === id));
+    const period = long.normal.ticks - short.normal.ticks;
+    const gain = long.normal.items['minecraft:iron_ingot'] - short.normal.items['minecraft:iron_ingot'];
+    assert(gain > 1, 'Reference stopped after startup');
+    lines.push(
+      '',
+      `Reference after startup delivered ${gain} more ingots over ${period} ticks (${fmt(perHour(gain, period))}/h).`,
+    );
+    const hostile = rows.filter((r) => r.scenario === 'hostile');
+    const { delta, sd, margin } = variation(hostile.map(({ rates: [a, b] }) => a - b));
+    const empty = [0, 1].some((i) => hostile.every((r) => r.rates[i] === 0));
+    const verdict = empty
+      ? 'Inconclusive delivery'
+      : Math.abs(delta) > margin
+        ? 'Investigate divergence'
+        : 'Inconclusive precision';
+    lines.push(
+      '',
+      `Hostile drops, three paired seeds. Farm minus normal ${fmt(delta)} items/h, sample SD ${fmt(sd)}, 95% margin ±${fmt(margin)}. **${verdict}**. Repeat before attributing a bug.`,
+    );
+    failed ||= empty || Math.abs(delta) > margin;
+  }
+  return { rows, failed, markdown: `${lines.join('\n')}\n` };
+}

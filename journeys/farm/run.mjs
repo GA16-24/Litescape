@@ -1,27 +1,29 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fixture } from './fixtures.mjs';
+import { report, schedule } from './report.mjs';
 
+const mode = process.argv[2] ?? 'smoke';
+assert(['full', 'smoke'].includes(mode), 'Use smoke or full');
 const output = 'build/farm-results';
 mkdirSync(output, { recursive: true });
-function run({ plan, job }, simulate) {
-  const dir = mkdtempSync('build/farm-');
-  try {
-    writeFileSync(
-      join(dir, 'server.properties'),
-      `server-ip=127.0.0.1
+rmSync(join(output, 'summary.md'), { force: true });
+const properties = `server-ip=127.0.0.1
 server-port=0
 pause-when-empty-seconds=0
 level-type=minecraft:flat
 generator-settings={"layers":[{"block":"minecraft:air","height":1}],"biome":"minecraft:plains"}
-level-seed=${plan.seed}
 difficulty=easy
 simulation-distance=10
 view-distance=10
-`,
-    );
+`;
+
+function run({ plan, job }, simulate) {
+  const dir = mkdtempSync('build/farm-');
+  try {
+    writeFileSync(join(dir, 'server.properties'), `${properties}level-seed=${plan.seed}\n`);
     writeFileSync(join(dir, 'trial.json'), JSON.stringify(plan));
     if (simulate) {
       mkdirSync(join(dir, 'litweb-farm'));
@@ -37,36 +39,43 @@ view-distance=10
         '--init-script',
         '.github/ci.init.gradle',
         '--warning-mode=fail',
+        '-Ptest_minecraft=26.3',
         `-PfarmTrial=${basename(dir)}`,
         ...(simulate ? ['-PsimulateFarm'] : []),
       ],
       { stdio: 'inherit' },
     );
-    const result = JSON.parse(readFileSync(join(dir, 'result.json')));
-    assert.equal(result.ticks, plan.ticks);
-    if (simulate) {
-      assert.equal(result.state, 'done');
-      assert.equal(result.id, plan.id);
-    }
-    return { ...result, incrementalMspt: result.msTick - result.msBase };
+    return JSON.parse(readFileSync(join(dir, 'result.json')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const scenario = process.argv[2] ?? 'redstone';
-const seed = Number(process.argv[3] ?? 665);
-assert(Number.isSafeInteger(seed));
-const input = fixture(scenario, seed);
-const farm = run(input, true);
-const normal = run(input, false);
-const results = { scenario, seed, farm, normal };
-writeFileSync(join(output, `${scenario}-${seed}.json`), JSON.stringify(results, null, 2));
-process.stdout.write(`${JSON.stringify(results)}\n`);
-if (scenario === 'redstone') {
-  assert.deepEqual(normal.items, { 'minecraft:pumpkin': 1 });
-  assert.deepEqual(
-    farm.items.map(([id, , n]) => [id, n]),
-    Object.entries(normal.items),
-  );
+const full = mode === 'full';
+const results = [];
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const environment = {
+  revision,
+  mode,
+  properties,
+  versions: ['gradle.properties', 'versions/26.3/gradle.properties'].flatMap((file) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((s) => /^(mod_version|minecraft_version|loader_version|test\.26\.3)=/.test(s)),
+  ),
+};
+const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify({ environment, results }, null, 2));
+save();
+for (const [scenario, seed] of schedule(full)) {
+  const input = fixture(scenario, seed);
+  const result = { scenario, seed, farm: run(input, true) };
+  results.push(result);
+  save();
+  result.normal = run(input, false);
+  save();
 }
+const { markdown, failed } = report(results, full);
+process.stdout.write(markdown);
+writeFileSync(join(output, 'summary.md'), markdown);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+if (failed) process.exitCode = 1;
