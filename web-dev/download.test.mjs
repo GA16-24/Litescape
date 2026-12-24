@@ -43,14 +43,23 @@ test('the two localized download routes link to each other, the appropriate home
 
 test('phones and iPads get sharing, unknown computers get no automatic download', () => {
   const detect = (userAgent, maxTouchPoints = 0) => device({ userAgent, maxTouchPoints });
+  assert.equal(device({ userAgent: 'Windows NT', maxTouchPoints: 0, userAgentData: { mobile: true } }), 'mobile');
+  assert.equal(detect('Macintosh', 1), 'mac');
+  assert.equal(detect('Macintosh', 2), 'mobile');
   assert.equal(detect('Macintosh; Intel Mac OS X', 5), 'mobile');
   assert.equal(detect('iPhone; CPU iPhone OS like Mac OS X'), 'mobile');
   assert.equal(detect('Linux; Android 16'), 'mobile');
   assert.equal(detect('X11; CrOS x86_64'), null);
+  assert.equal(detect('X11; Linux; CrOS x86_64'), null);
   assert.equal(detect('FreeBSD'), null);
   assert.equal(detect('Windows NT 10.0; Win64; x64', 5), 'win');
   assert.equal(detect('Macintosh; Intel Mac OS X'), 'mac');
   assert.equal(detect('X11; Linux aarch64'), 'linux');
+});
+
+test('the download chooser selects x64 first and ARM64 second for Windows and Linux', () => {
+  assert.deepEqual(packages.win, ['win-x64.exe', 'win-arm64.exe']);
+  assert.deepEqual(packages.linux.slice(0, 2), ['linux-x86_64.AppImage', 'linux-arm64.AppImage']);
 });
 
 test('CPU hints take precedence over a frozen UA and denied hints do not prevent manual choice', async () => {
@@ -62,6 +71,16 @@ test('CPU hints take precedence over a frozen UA and denied hints do not prevent
   assert.equal(await detect(win, () => Promise.reject(new Error('denied'))), null);
   assert.equal(await architecture({ userAgent: 'X11; Linux aarch64' }), 'arm64');
   assert.equal(await architecture({ userAgent: 'X11; Linux x86_64' }), 'x64');
+});
+
+test('a 32-bit hint rules out a 64-bit Linux download, but a denied hint still allows the UA fallback', async () => {
+  const userAgent = 'X11; Linux x86_64';
+  const detect = (getHighEntropyValues) => architecture({ userAgent, userAgentData: { getHighEntropyValues } });
+  assert.equal(await detect(async () => ({ architecture: 'x86', bitness: '32' })), null);
+  const hints = { architecture: 'arm', bitness: '64' };
+  const read = async (keys) => Object.fromEntries(keys.map((key) => [key, hints[key]]));
+  assert.equal(await detect(read), 'arm64');
+  assert.equal(await detect(() => Promise.reject(new Error('denied'))), 'x64');
 });
 
 test('refresh refuses missing uploads and a release that differs from the demo', () => {
