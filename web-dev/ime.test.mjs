@@ -11,24 +11,22 @@ function reaches(fields) {
   win.addEventListener('keydown', () => {
     ran = true;
   });
-  win.dispatchEvent(Object.assign(new Event('keydown'), fields));
+  const event = Object.assign(new Event('keydown', { cancelable: true }), fields);
+  assert.equal(win.dispatchEvent(event), true, 'the browser must still handle the key');
   return ran;
 }
 
-test('Enter, arrows and Escape during a composition stop at the guard, whatever their keyCode', () => {
-  for (const [key, keyCode] of Object.entries({ Enter: 13, ArrowDown: 40, ArrowUp: 38, Escape: 27 })) {
+test('Enter, arrows, Escape and letters during a composition stop at the guard, whatever their keyCode', () => {
+  for (const [key, keyCode] of Object.entries({ Enter: 13, ArrowDown: 40, ArrowUp: 38, Escape: 27, k: 75 })) {
     assert.equal(reaches({ key, isComposing: true, keyCode }), false, key);
     assert.equal(reaches({ key, isComposing: true, keyCode: 229 }), false, key);
   }
 });
 
-test('the guard listens in the capture phase, so it runs before handlers below window, and leaves the key to the IME', () => {
+test('the guard listens in the capture phase, so it runs before handlers below window', () => {
   const calls = [];
   holdImeKeys({ addEventListener: (...args) => calls.push(args) });
   assert.equal(calls[0][2], true);
-  const e = Object.assign(new Event('keydown', { cancelable: true }), { isComposing: true, keyCode: 229 });
-  calls[0][1](e);
-  assert.equal(e.defaultPrevented, false);
 });
 
 test("Safari's confirming Enter, with isComposing false and keyCode 229, stops too", () => {
@@ -38,4 +36,5 @@ test("Safari's confirming Enter, with isComposing false and keyCode 229, stops t
 test('keys outside a composition still reach the viewer', () => {
   assert.equal(reaches({ key: 'Enter', isComposing: false, keyCode: 13 }), true);
   assert.equal(reaches({ key: 'Escape', isComposing: false, keyCode: 27 }), true);
+  assert.equal(reaches({ key: 'k', isComposing: false, keyCode: 75 }), true);
 });

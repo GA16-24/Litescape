@@ -6,7 +6,7 @@ temp=$(mktemp -d "${TMPDIR:-/tmp}/litescape-ts.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 
 npx --yes --package=typescript@7.1.2 tsc -p web-dev/typescript --outDir "$temp"
-for output in desktop/bounds.js src/client/resources/web/{keys,reload}.js website/public/platform.js; do
+for output in desktop/bounds.js src/client/resources/web/{ime,keys,reload}.js website/public/platform.js; do
   file=${output##*/}
   # Restore spacing after the module header and between exports. Stop at the first
   # backtick so a line inside a template literal can never gain a newline.

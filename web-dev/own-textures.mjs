@@ -180,6 +180,18 @@ async function checkHeldDraft(browser, expect) {
   await p.reload();
   await p.click('[data-pin-edit="0"]');
   await p.fill('#pin-text', 'Draft');
+  const keptDraft = await p.locator('#pin-text').evaluate((input, key) => {
+    for (const [name, flag, value] of [
+      ['Escape', 'isComposing', true],
+      ['Enter', 'keyCode', 229],
+    ]) {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+      Object.defineProperty(event, flag, { value });
+      if (!input.dispatchEvent(event) || !input.isConnected || input.value !== 'Draft') return false;
+    }
+    return JSON.parse(localStorage.getItem('litweb.pins'))[key][0].text === 'Saved';
+  }, key);
+  if (!keptDraft) throw new Error('an IME key canceled or saved the note draft');
   await write('Changed elsewhere');
   await p.click('[data-pin-save]');
   const warning = p.getByText('Local notes and ticks may be lost on reload.', { exact: true });

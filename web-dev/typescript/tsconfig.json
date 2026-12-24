@@ -10,5 +10,5 @@
     "types": [],
     "newLine": "lf"
   },
-  "files": ["bounds.ts", "keys.ts", "platform.ts", "reload.ts"]
+  "files": ["bounds.ts", "ime.ts", "keys.ts", "platform.ts", "reload.ts"]
 }
