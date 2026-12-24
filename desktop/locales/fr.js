@@ -15,22 +15,31 @@ export default {
     "Impossible de savoir quelle version de Minecraft ce dossier utilise. Installez d'abord Fabric API dedans.",
   "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
     'Impossible de vérifier les fichiers des mods. Vérifiez les liens dans le dossier mods ou gérez cette instance dans le lanceur.',
+  Cancel: 'Annuler',
   'Check for Updates…': 'Rechercher des mises à jour…',
+  'Checking for updates…': 'Recherche de mises à jour…',
   'Choose a Minecraft instance folder': "Choisissez un dossier d'instance Minecraft",
   'Clear weather': 'Temps clair',
-  'Click to open the download page.': 'Cliquez pour ouvrir la page de téléchargement.',
   'Click to see what it made in the Farm Test window.':
     "Cliquez pour voir ce qu'elle a produit dans la fenêtre Test de ferme.",
   Close: 'Fermer',
   'Close Window': 'Fermer la fenêtre',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     'Fermez le Minecraft Launcher avant de créer une instance. Litescape installe Fabric et les mods nécessaires.',
+  'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
+    'Fermez les fenêtres de visualisation et de fermes, arrêtez le serveur de test et attendez la fin des modifications des mods.',
   'Command, like op Steve': 'Commande, par ex. op Steve',
   Compatible: 'Compatible',
   Copy: 'Copier',
   'Copy Link': 'Copier le lien',
+  'Could not install. Check folder permissions and macOS Privacy & Security.':
+    'Installation impossible. Vérifiez les droits du dossier et Confidentialité et sécurité dans macOS.',
+  'Could not start the installer. Check your permissions.':
+    'Impossible de lancer le programme d’installation. Vérifiez vos droits.',
   'Could not verify Fabric and the Minecraft version. Check your launcher.':
     'Impossible de vérifier Fabric et la version de Minecraft. Vérifiez votre lanceur.',
+  'Could not verify this update. Nothing was installed.':
+    'Impossible de vérifier la mise à jour. Rien n’a été installé.',
   "Couldn't check for updates": 'Impossible de rechercher des mises à jour',
   "Couldn't open some of the files": "Impossible d'ouvrir certains des fichiers",
   "Couldn't open {name}": "Impossible d'ouvrir {name}",
@@ -40,7 +49,10 @@ export default {
   Day: 'Jour',
   Delete: 'Supprimer',
   Download: 'Télécharger',
+  'Download failed. Check your connection and free space.':
+    'Échec du téléchargement. Vérifiez votre connexion et l’espace libre.',
   'Downloading the server…': 'Téléchargement du serveur…',
+  'Downloading…': 'Téléchargement…',
   Edit: 'Édition',
   Exit: 'Quitter',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric ne prend pas encore en charge Minecraft {mc}',
@@ -58,8 +70,10 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     'J\'accepte le <a href="https://aka.ms/MinecraftEULA" target="_blank">CLUF de Minecraft</a>',
   Install: 'Installer',
+  'Install and restart': 'Installer et redémarrer',
   'Install the mod': 'Installer le mod',
   'Install {version}': 'Installer {version}',
+  'Installing…': 'Installation…',
   'Instance folders': "Dossiers d'instance",
   'Invalid Fabric server launcher. Check your connection and try again':
     'Le lanceur du serveur Fabric est invalide. Vérifiez votre connexion et réessayez',
@@ -76,7 +90,6 @@ export default {
     'Litescape ouvre les schématiques Litematica (.litematic), WorldEdit (.schem) et les structures (.nbt).',
   'Litescape reloaded it, but it kept stopping ({reason}).':
     'Litescape l’a rechargée, mais elle a continué de s’arrêter ({reason}).',
-  'Litescape {current} is the newest version.': 'Litescape {current} est la version la plus récente.',
   'Litescape {version} installed': 'Litescape {version} installé',
   'Litescape {version} is out': 'Litescape {version} est disponible',
   'Litescape {version} is out. You have {current}.': 'Litescape {version} est disponible. Vous avez la {current}.',
@@ -105,11 +118,12 @@ export default {
   'No folders added yet.': 'Aucun dossier ajouté.',
   'No new instances found in this library.': 'Aucune nouvelle instance dans cette bibliothèque.',
   'Not a Fabric instance': 'Pas une instance Fabric',
-  OK: 'OK',
   'Open a schematic': 'Ouvrir une schématique',
   'Open folder': 'Ouvrir le dossier',
+  'Open installer': 'Ouvrir le programme d’installation',
   Paste: 'Coller',
   'Paste and Match Style': 'Coller et adapter le style',
+  'Preparing installation…': 'Préparation de l’installation…',
   Quit: 'Quitter',
   'Quit {app}': 'Quitter {app}',
   Redo: 'Rétablir',
@@ -120,6 +134,9 @@ export default {
   'Running at localhost': 'Actif sur localhost',
   'Running game': 'Jeu en cours',
   'Save with replaced blocks': 'Enregistrer avec les blocs remplacés',
+  'Save your work. Litescape will close and reopen.': 'Enregistrez votre travail. Litescape va redémarrer.',
+  'Save your work. Litescape will close. Finish in the system installer and reopen the app.':
+    'Enregistrez votre travail. Litescape va se fermer. Terminez l’installation dans le programme du système puis rouvrez l’app.',
   Schematics: 'Schématiques',
   'Search library…': 'Parcourir une bibliothèque…',
   'Select All': 'Tout sélectionner',
@@ -178,20 +195,24 @@ export default {
   'Try again': 'Réessayer',
   Undo: 'Annuler',
   Unfreeze: 'Dégeler',
+  'Update Litescape': 'Mettre à jour Litescape',
+  'Update verified': 'Mise à jour vérifiée',
+  'Use your package manager or a writable installation of Litescape.':
+    'Utilisez votre gestionnaire de paquets ou installez Litescape dans un dossier accessible en écriture.',
+  'Verifying…': 'Vérification…',
   View: 'Affichage',
   'View a build in 3D and check its materials without Minecraft.':
     'Visualisez une construction en 3D et consultez ses matériaux sans lancer Minecraft.',
   'Waiting for Minecraft': 'En attente de Minecraft',
   Window: 'Fenêtre',
   'Working… Downloads can take a minute.': 'En cours… Les téléchargements peuvent prendre une minute.',
-  'You have {current}.': 'Vous avez la {current}.',
   "You're up to date": 'Vous êtes à jour',
   Zoom: 'Agrandir',
   'Zoom In': 'Zoom avant',
   'Zoom Out': 'Zoom arrière',
+  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.':
+    'macOS n’a pas ouvert la mise à jour. Vérifiez Confidentialité et sécurité et réessayez. L’app est inchangée.',
   '{error}.': '{error}.',
-  '{error}. Check your internet connection, or try again later.':
-    '{error}. Vérifiez votre connexion Internet ou réessayez plus tard.',
   '{error}. If Minecraft is running in that instance, close it and try again.':
     '{error}. Si Minecraft tourne dans cette instance, fermez-le et réessayez.',
   '{from} to {to}': '{from} à {to}',

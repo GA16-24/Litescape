@@ -1,17 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  app,
-  BrowserWindow,
-  clipboard,
-  dialog,
-  ipcMain,
-  Menu,
-  Notification,
-  nativeTheme,
-  screen,
-  shell,
-} from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
@@ -34,7 +23,7 @@ import { viewMenu } from './menu.js';
 import { reloadOnCrash } from './recover.js';
 import { readList, writeList } from './savefile.js';
 import { refresh } from './scan-worker.js';
-import { check, DAY, DOWNLOAD, firstNotice, newer, report } from './update.js';
+import { setupUpdates } from './updater.js';
 import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
 
 // The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
@@ -99,6 +88,7 @@ app.on('browser-window-created', (_, w) => {
 });
 
 // The game opens litescape://open from /litweb and its chat link. A second launch hands off to this window.
+if (process.platform === 'darwin' && process.argv.includes('--litescape-preflight')) app.exit();
 if (!app.requestSingleInstanceLock()) app.exit();
 // Windows shows notifications only for the ID the installer gave the Start Menu shortcut (appId in package.json).
 if (process.platform === 'win32') app.setAppUserModelId('dev.ga16.litescape');
@@ -227,6 +217,18 @@ function handle(channel, fn) {
   });
 }
 
+let changes = 0;
+let updater;
+async function changing(fn) {
+  if (updater?.installing()) throw new Error(t('Installing…'));
+  changes++;
+  try {
+    return await fn();
+  } finally {
+    changes--;
+  }
+}
+
 function setupInstaller() {
   const mods = bundledMods(MOD_DIR);
   // New instances get the newest Minecraft version the app has a jar for.
@@ -262,15 +264,17 @@ function setupInstaller() {
   // Multiple windows can select the same destination. Re-scan after earlier writes finish.
   let writes = Promise.resolve();
   const action = (channel, change) =>
-    handle(channel, (key) => {
-      const result = writes.then(async () => {
-        if (channel !== 'create-instance' && !known.has(key)) throw changed();
-        await change(key);
-        return list();
-      });
-      writes = result.catch(() => {});
-      return result;
-    });
+    handle(channel, (key) =>
+      changing(() => {
+        const result = writes.then(async () => {
+          if (channel !== 'create-instance' && !known.has(key)) throw changed();
+          await change(key);
+          return list();
+        });
+        writes = result.catch(() => {});
+        return result;
+      }),
+    );
   handle('instances', list);
   action('install', async (key) => installInstance(await checked(key), checked));
   action('uninstall', async (key) => {
@@ -321,23 +325,24 @@ const server = new LocalServer(
 let openFarm = () => {};
 let openSchematic = () => {};
 function setupServer(mod, discover) {
-  const startServer = async () => {
-    if (!mod) throw new Error(t('This build has no mod jar'));
-    if (!eulaAccepted(SERVER_DIR())) throw new Error(t('Agree to the Minecraft EULA first'));
-    const need = mcBase(mod.mc).startsWith('1.') ? 21 : 25; // 1.21.x launchers ship Java 21, 26.x needs 25
-    const java = await findJava(javaDirs(defaultRoots()), need);
-    if (!java)
-      throw new Error(
-        t(
-          'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}',
-          {
-            java: need,
-            mc: mcBase(mod.mc),
-          },
-        ),
-      );
-    await server.start(SERVER_DIR(), mod, java.bin);
-  };
+  const startServer = () =>
+    changing(async () => {
+      if (!mod) throw new Error(t('This build has no mod jar'));
+      if (!eulaAccepted(SERVER_DIR())) throw new Error(t('Agree to the Minecraft EULA first'));
+      const need = mcBase(mod.mc).startsWith('1.') ? 21 : 25; // 1.21.x launchers ship Java 21, 26.x needs 25
+      const java = await findJava(javaDirs(defaultRoots()), need);
+      if (!java)
+        throw new Error(
+          t(
+            'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}',
+            {
+              java: need,
+              mc: mcBase(mod.mc),
+            },
+          ),
+        );
+      await server.start(SERVER_DIR(), mod, java.bin);
+    });
   // Scanning reads every mod jar, so the schematic file list rescans the instances at most every 30 seconds.
   const dirs = { at: 0, list: [] };
   const instanceDirs = () => {
@@ -354,9 +359,10 @@ function setupServer(mod, discover) {
     }
     return dirs.list;
   };
-  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside });
+  const withWork = (fn) => (updater?.installing() ? undefined : changing(fn));
+  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside, withWork });
   openFarm = () => farm.openFarm();
-  openSchematic = () => farm.pickSchematic();
+  openSchematic = () => withWork(() => farm.pickSchematic());
   openFiles = farm.openFiles;
   if (pending.length) openFiles(pending);
   pending = [];
@@ -459,54 +465,6 @@ function keepBounds(w) {
   w.on('close', save);
 }
 
-// The waiting page shows a newer release with a Download button. The game can open the app straight into the viewer,
-// so a player who always starts there may never see that page: one notification per version covers them.
-let checkForUpdates = () => {};
-function setupUpdates() {
-  const file = path.join(app.getPath('userData'), 'update.json');
-  const current = app.getVersion();
-  let found = Promise.resolve(null);
-  let note = null; // kept, or Electron may collect it and drop its click handler
-  let checking = null; // a second click while a check runs doesn't stack a second dialog
-  const auto = () => {
-    found = check(file)
-      .then((latest) => newer(current, latest))
-      .catch(() => null); // offline, rate limited or behind a proxy, with nothing cached: try again next time
-    found.then((version) => {
-      if (!version || !Notification.isSupported() || !firstNotice(file, version)) return;
-      note = new Notification({
-        title: t('Litescape {version} is out', { version }),
-        body: t('Click to open the download page.'),
-      });
-      note.on('click', () => openOutside(DOWNLOAD));
-      note.show();
-    });
-  };
-  auto();
-  setInterval(auto, DAY);
-  handle('update', async () => {
-    const version = await found;
-    return version && { version, current };
-  });
-  const manual = async () => {
-    // The window the player asked from. The main window may be closed while Farm Test is open.
-    const parent = BrowserWindow.getFocusedWindow();
-    let latest, error;
-    try {
-      latest = await check(file, true);
-      found = Promise.resolve(newer(current, latest));
-    } catch (e) {
-      error = e;
-    }
-    const box = report(current, latest, error);
-    const { response } = await (parent && !parent.isDestroyed()
-      ? dialog.showMessageBox(parent, box)
-      : dialog.showMessageBox(box));
-    if (box.download && response === 0) openOutside(DOWNLOAD);
-  };
-  checkForUpdates = () => (checking ??= manual().finally(() => (checking = null)));
-}
-
 const REPO = 'https://github.com/GA16-24/Litescape';
 
 // Electron labels its roles in English on every OS, so each role item gets a translated label. The role keeps its
@@ -522,7 +480,7 @@ function setupMenu() {
   const testServer = { label: t('Test Server…'), accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
   const schematic = { label: `${t('Open a schematic')}…`, accelerator: 'CmdOrCtrl+O', click: () => openSchematic() };
   const farmTest = { label: t('Farm Test…'), accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
-  const updates = { label: t('Check for Updates…'), click: () => checkForUpdates() };
+  const updates = { label: t('Check for Updates…'), click: () => updater.open() };
   const newWindow = {
     label: t('New Window'),
     accelerator: 'CmdOrCtrl+N',
@@ -655,7 +613,7 @@ function follow(w) {
 
 /** Opens a viewer window on `at`, a viewer address, placed just off `from`. Null once VIEWERS are open. */
 function openViewer(at = null, from = null) {
-  if (viewers.size >= VIEWERS) return null;
+  if (updater?.installing() || viewers.size >= VIEWERS) return null;
   const n = freeNumber(new Set([...viewers.values()].map((v) => v.n)));
   // The main window opens at its saved bounds. Bounds on a monitor that's gone (or garbage) fall back to the default
   // size, placed by the OS. Another window opens a little below and right of the one it came from.
@@ -707,7 +665,7 @@ app.whenReady().then(async () => {
   await setupLang();
   openViewer();
   setupInstaller();
-  setupUpdates();
+  updater = setupUpdates(viewers, () => changes > 0 || opening.length > 0 || server.state !== 'stopped');
   // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
   // only open its own address with another hash, which a new window could load anyway. False at the cap.
   ipcMain.handle('open-window', (e, hash) => {
@@ -722,7 +680,7 @@ app.whenReady().then(async () => {
   // Follows the game if it restarts on another port.
   const tick = async () => {
     const url = current && (await alive(current, true)) ? current : await findViewer();
-    if (url !== current) {
+    if (!updater.installing() && url !== current) {
       current = url;
       for (const w of viewers.keys()) follow(w);
     }
@@ -734,6 +692,10 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => app.quit());
 // Quitting saves and stops the test server first, so its world isn't cut off mid-write.
 app.on('before-quit', (e) => {
+  if (updater?.blocked()) {
+    e.preventDefault();
+    return;
+  }
   quitting = true;
   if (!server.running) return;
   e.preventDefault();

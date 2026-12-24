@@ -123,13 +123,13 @@ document.getElementById('search').onclick = () => act('searchLibrary');
 document.getElementById('add').onclick = () => act('addFolder');
 document.getElementById('server').onclick = () => window.litescape.openServer();
 document.getElementById('farm').onclick = () => window.litescape.openFarm();
-// A newer app means a newer mod, so say so above everything. The link (DOWNLOAD in update.js) opens in the browser.
+document.getElementById('upgrade').onclick = () => window.litescape.update('download');
 async function showUpdate() {
   const u = await window.litescape.update();
-  if (!u) return;
   const box = document.getElementById('update');
+  box.hidden = !u;
+  if (!u) return;
   box.querySelector('p').textContent = t('Litescape {version} is out. You have {current}.', u);
-  box.hidden = false;
 }
 
 window.addEventListener('focus', () => {

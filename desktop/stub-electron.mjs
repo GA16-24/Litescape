@@ -130,3 +130,4 @@ export const utilityProcess = {
     return child;
   },
 };
+export const net = { request: (options) => stub.request(options) };

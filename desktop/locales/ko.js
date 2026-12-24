@@ -15,21 +15,28 @@ export default {
     '이 폴더의 Minecraft 버전을 알 수 없습니다. 먼저 Fabric API를 설치하세요.',
   "Can't verify the mod files. Check for links in the mods folder or manage this instance in your launcher.":
     '모드 파일을 확인할 수 없습니다. mods 폴더에 링크가 있는지 확인하거나 런처에서 이 인스턴스를 관리하세요.',
+  Cancel: '취소',
   'Check for Updates…': '업데이트 확인…',
+  'Checking for updates…': '업데이트 확인 중…',
   'Choose a Minecraft instance folder': 'Minecraft 인스턴스 폴더 선택',
   'Clear weather': '맑은 날씨',
-  'Click to open the download page.': '클릭하면 다운로드 페이지가 열립니다.',
   'Click to see what it made in the Farm Test window.': '클릭하면 농장 테스트 창에서 결과를 볼 수 있습니다.',
   Close: '닫기',
   'Close Window': '창 닫기',
   'Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.':
     '인스턴스를 만들기 전에 Minecraft Launcher를 닫으세요. Litescape가 Fabric과 필요한 모드를 설치합니다.',
+  'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
+    '뷰어와 농장 창을 닫고 테스트 서버를 중지한 후 모드 변경이 끝날 때까지 기다리세요.',
   'Command, like op Steve': '명령어 (예: op Steve)',
   Compatible: '호환됨',
   Copy: '복사',
   'Copy Link': '링크 복사',
+  'Could not install. Check folder permissions and macOS Privacy & Security.':
+    '설치하지 못했습니다. 폴더 권한과 macOS 개인정보 보호 및 보안을 확인하세요.',
+  'Could not start the installer. Check your permissions.': '설치 프로그램을 열지 못했습니다. 권한을 확인하세요.',
   'Could not verify Fabric and the Minecraft version. Check your launcher.':
     'Fabric과 Minecraft 버전을 확인할 수 없습니다. 런처를 확인하세요.',
+  'Could not verify this update. Nothing was installed.': '업데이트를 검증하지 못했습니다. 설치한 항목이 없습니다.',
   "Couldn't check for updates": '업데이트를 확인할 수 없습니다',
   "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
@@ -39,7 +46,10 @@ export default {
   Day: '낮',
   Delete: '삭제',
   Download: '다운로드',
+  'Download failed. Check your connection and free space.':
+    '다운로드하지 못했습니다. 인터넷 연결과 남은 공간을 확인하세요.',
   'Downloading the server…': '서버 내려받는 중…',
+  'Downloading…': '다운로드 중…',
   Edit: '편집',
   Exit: '끝내기',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric이 아직 Minecraft {mc}을(를) 지원하지 않습니다',
@@ -57,8 +67,10 @@ export default {
   'I agree to the <a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>':
     '<a href="https://aka.ms/MinecraftEULA" target="_blank">Minecraft EULA</a>에 동의합니다',
   Install: '설치',
+  'Install and restart': '설치 후 다시 시작',
   'Install the mod': '모드 설치',
   'Install {version}': '{version} 설치',
+  'Installing…': '설치 중…',
   'Instance folders': '인스턴스 폴더',
   'Invalid Fabric server launcher. Check your connection and try again':
     'Fabric 서버 런처가 올바르지 않습니다. 연결을 확인하고 다시 시도하세요',
@@ -74,7 +86,6 @@ export default {
   'Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.':
     'Litescape는 Litematica(.litematic), WorldEdit(.schem), 구조물(.nbt) 설계도를 엽니다.',
   'Litescape reloaded it, but it kept stopping ({reason}).': '다시 불러왔지만 계속 멈췄어요({reason}).',
-  'Litescape {current} is the newest version.': 'Litescape {current}이(가) 최신 버전입니다.',
   'Litescape {version} installed': 'Litescape {version} 설치됨',
   'Litescape {version} is out': 'Litescape {version} 출시',
   'Litescape {version} is out. You have {current}.': 'Litescape {version} 출시. 현재 버전은 {current}입니다.',
@@ -100,11 +111,12 @@ export default {
   'No folders added yet.': '아직 추가한 폴더가 없습니다.',
   'No new instances found in this library.': '이 라이브러리에서 새 인스턴스를 찾지 못했습니다.',
   'Not a Fabric instance': 'Fabric 인스턴스가 아님',
-  OK: '확인',
   'Open a schematic': '설계도 열기',
   'Open folder': '폴더 열기',
+  'Open installer': '설치 프로그램 열기',
   Paste: '붙여넣기',
   'Paste and Match Style': '붙여넣고 스타일 일치시키기',
+  'Preparing installation…': '설치 준비 중…',
   Quit: '종료',
   'Quit {app}': '{app} 종료',
   Redo: '다시 실행',
@@ -115,6 +127,9 @@ export default {
   'Running at localhost': 'localhost에서 실행 중',
   'Running game': '실행 중인 게임',
   'Save with replaced blocks': '바꾼 블록으로 저장',
+  'Save your work. Litescape will close and reopen.': '작업을 저장하세요. Litescape가 종료된 후 다시 열립니다.',
+  'Save your work. Litescape will close. Finish in the system installer and reopen the app.':
+    '작업을 저장하세요. Litescape가 종료됩니다. 시스템 설치 프로그램에서 설치를 마친 후 앱을 다시 여세요.',
   Schematics: '설계도',
   'Search library…': '라이브러리 검색…',
   'Select All': '모두 선택',
@@ -172,20 +187,24 @@ export default {
   'Try again': '다시 시도',
   Undo: '실행 취소',
   Unfreeze: '정지 해제',
+  'Update Litescape': 'Litescape 업데이트',
+  'Update verified': '업데이트 검증 완료',
+  'Use your package manager or a writable installation of Litescape.':
+    '패키지 관리자를 사용하거나 쓰기 가능한 위치에 Litescape를 설치하세요.',
+  'Verifying…': '검증 중…',
   View: '보기',
   'View a build in 3D and check its materials without Minecraft.':
     'Minecraft를 실행하지 않고 건축물을 3D로 보고 필요한 재료를 확인하세요.',
   'Waiting for Minecraft': 'Minecraft 기다리는 중',
   Window: '창',
   'Working… Downloads can take a minute.': '작업 중… 내려받는 데 1분쯤 걸릴 수 있습니다.',
-  'You have {current}.': '현재 버전은 {current}입니다.',
   "You're up to date": '최신 버전입니다',
   Zoom: '확대/축소',
   'Zoom In': '확대',
   'Zoom Out': '축소',
+  'macOS did not open the update. Review Privacy & Security, then try again. Your app is unchanged.':
+    'macOS에서 업데이트를 열지 못했습니다. 개인정보 보호 및 보안을 확인하고 다시 시도하세요. 기존 앱은 그대로입니다.',
   '{error}.': '{error}.',
-  '{error}. Check your internet connection, or try again later.':
-    '{error}. 인터넷 연결을 확인하거나 나중에 다시 시도하세요.',
   '{error}. If Minecraft is running in that instance, close it and try again.':
     '{error}. 그 인스턴스에서 Minecraft가 실행 중이라면 닫고 다시 시도하세요.',
   '{from} to {to}': '{from}~{to}',
