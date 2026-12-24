@@ -240,9 +240,11 @@ async function checkNavigation(browser, expect) {
   const html = readFileSync(new URL('index.html', WEB), 'utf8').replace('<head>', '$&<base href="/demo/">');
   await p.route('**/view/?*', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  let requested;
   await p.route('**/api/view?*', (r) => {
     const params = new URL(r.request().url()).searchParams;
-    if (params.get('type') === 'selection') return r.fulfill({ json: fixture('view-selection') });
+    requested = params.get('type');
+    if (requested === 'selection') return r.fulfill({ json: fixture('view-selection') });
     expect(params.get('id') === placement.id, 'placement request lost its ID');
     return r.fulfill({ json: { ...fixture('view-placement'), id: placement.id } });
   });
@@ -254,6 +256,7 @@ async function checkNavigation(browser, expect) {
   const current = async (type, route) => {
     await p.locator(`#nav [aria-current=true][data-desc*='"${type}"']`).waitFor();
     await p.locator('#overlay').waitFor({ state: 'hidden' });
+    if (requested !== type) throw new Error(`expected a ${type} request, got ${requested}`);
     expect(p.url() === url + route, `${type} has the wrong URL: ${p.url()}`);
   };
   await current('selection', '#/selection');
