@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd -P "$(dirname "$0")/../.."
 
 temp=$(mktemp -d "${TMPDIR:-/tmp}/litescape-ts.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
