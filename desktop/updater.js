@@ -22,7 +22,7 @@ export function setupUpdates(viewers, changing) {
   const waiting = page('waiting.html');
   const launchers = () =>
     [...viewers.keys(), launcher].filter((w) => w && !w.isDestroyed() && w.webContents.getURL() === waiting);
-  let state = { phase: 'checking', current };
+  let state = { phase: 'idle', current };
 
   function show(phase, props = {}) {
     state = { phase, current, ...props };
@@ -55,7 +55,8 @@ export function setupUpdates(viewers, changing) {
     const controller = new AbortController();
     job = controller;
     const { signal } = controller;
-    let { version } = state;
+    const previous = state;
+    let { version } = previous;
     let problem = 'checkFailed';
     try {
       if (action !== 'install') {
@@ -109,7 +110,8 @@ export function setupUpdates(viewers, changing) {
         discard();
       } catch {}
       if (signal.aborted) {
-        show(version ? 'available' : 'idle', { version });
+        if (state.phase === 'checking') show(previous.phase, { version: previous.version });
+        else show('available', { version });
         win?.close();
       } else show(problem, { version });
     } finally {
@@ -208,7 +210,11 @@ export function setupUpdates(viewers, changing) {
       if (notes?.version !== version) notes = { version, text: releaseNotes(version).catch(() => '') };
       return notes.text;
     } else if (home && (action === 'download' || action === 'check')) {
-      if (win) confirmInstall();
+      if (win && state.phase.endsWith('Failed')) {
+        // Close the old confirmation before starting a new transfer. Its close handler cancels active work.
+        win.once('closed', () => start(action));
+        win.close();
+      } else if (win) confirmInstall();
       else if (!staged) start(action);
     } else throw new Error('Not allowed from this page');
     return state;

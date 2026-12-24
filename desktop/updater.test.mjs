@@ -93,6 +93,24 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
     assert.fail(`Expected ${phase}, saw ${(await send(from)).phase}`);
   };
   await until(homeFrame, 'available');
+  const oldImage = process.env.APPIMAGE;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    process.env.APPIMAGE = '/tmp/Caskroom/litescape/0.0.0/Litescape.AppImage';
+    await send(homeFrame, 'check');
+    await until(homeFrame, 'brew');
+    const managed = await send(homeFrame);
+    assert.equal((await send(homeFrame, 'check')).phase, 'checking');
+    await send(homeFrame, 'cancel');
+    await until(homeFrame, 'brew');
+    assert.deepEqual(await send(homeFrame), managed);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    if (oldImage === undefined) delete process.env.APPIMAGE;
+    else process.env.APPIMAGE = oldImage;
+  }
+  await send(homeFrame, 'check');
+  await until(homeFrame, 'available');
   assert.equal(downloads, 0);
   await send(homeFrame, 'download');
   await send(homeFrame, 'download');
@@ -146,9 +164,12 @@ test('one update across windows, exact sender, deferred consent, busy guard, rec
   await until(second, 'verificationFailed');
   assert.deepEqual(opened, []);
   assert.equal(fs.existsSync(path.join(home, file)), false);
-  second.sender.owner.close();
+  assert.equal(second.sender.owner.isDestroyed(), false);
   await send(homeFrame, 'download');
   await until(homeFrame, 'ready');
+  assert.equal(second.sender.owner.isDestroyed(), true);
+  assert.equal(downloads, 2);
+  await assert.rejects(send(second, 'install'), /Not allowed/);
   await send(homeFrame, 'review');
   const final = frame(BrowserWindow.all.at(-1), 'update.html');
   await send(final, 'install');
