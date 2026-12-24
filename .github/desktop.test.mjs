@@ -21,7 +21,7 @@ test('PR and release receipts are disjoint and every rerun selects a hosted Mac'
     condition,
     "!cancelled() && needs.mod.result == 'success' && (github.run_attempt != '1' || " +
       "(github.event_name == 'pull_request' && (needs.desktop-result.result != 'success' || needs.desktop-result.outputs.verified != 'true')) || " +
-      "(github.event_name != 'pull_request' && (needs.mac-import.result != 'success' || !needs.mac-import.outputs.digest || !needs.mac-import.outputs.uploaded)))",
+      "(github.event_name != 'pull_request' && (needs.mac-import.result != 'success' || !needs.mac-import.outputs.digest || !needs.mac-import.outputs.receipt || !needs.mac-import.outputs.uploaded)))",
   );
   assert.match(mac, /needs: \[mod, desktop-result, mac-import\]/);
   assert.match(mac, /os: \[macos-26\]/);

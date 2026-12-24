@@ -27,6 +27,8 @@ class Routing(unittest.TestCase):
                                                head_repository_id=1470984325))
         self.paths = {
             "actions/runs/12": self.run,
+            "actions/artifacts/21": self.artifact,
+            "actions/artifacts/1": dict(self.artifact, id=1, name="other"),
             "git/ref/tags/desktop-v0.6.2": dict(object=self.target),
             "git/ref/tags/v0.6.2": dict(object=self.target.copy()),
             "git/ref/heads/main": dict(object=self.target.copy()),
@@ -111,6 +113,26 @@ class Routing(unittest.TestCase):
             (directory / "extra.dmg").write_bytes(b"other")
             with self.assertRaises(ValueError):
                 release.check_selection(rev, directory)
+
+    def test_hosted_rerun(self):
+        self.run["run_attempt"] = 2
+        self.paths["actions/runs/12/artifacts?name=mod-jar"] = dict(
+            total_count=2, artifacts=[dict(self.artifact, id=19), self.artifact])
+        with self.assertRaises(ValueError):
+            self.rev.artifact("mod-jar")
+        env = dict(SOURCE="desktop-macos-26", MOD_ID="21", GITHUB_RUN_ATTEMPT="2",
+                   EXPECTED=hashlib.sha256(b"hosted").hexdigest())
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(release.ENV, env), patch.object(release, "output"):
+            directory = Path(tmp)
+            (directory / self.rev.name).write_bytes(b"hosted")
+            for phase in ("select", "publish"):
+                release.ENV["PHASE"] = phase
+                release.check_selection(self.rev, directory)
+                for obj, key, bad in [(self.artifact, "id", 19), (self.artifact, "expired", True),
+                                      (self.artifact["workflow_run"], "head_sha", "stale"),
+                                      (self.artifact["workflow_run"], "id", 9)]:
+                    with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(ValueError):
+                        release.check_selection(self.rev, directory)
 
     def test_timeout(self):
         mod = self.rev.artifact("mod-jar")

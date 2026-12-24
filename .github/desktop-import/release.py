@@ -68,8 +68,17 @@ class Release:
         if not page["total_count"]:
             return None
         item, = page["artifacts"]
+        require(page["total_count"] == 1)
+        return self.validate(item, name)
+
+    def by_id(self, name, number):
+        item = api(f"actions/artifacts/{number}")
+        require(item["id"] == number)
+        return self.validate(item, name)
+
+    def validate(self, item, name):
         source = item["workflow_run"]
-        require(page["total_count"] == 1 and item["name"] == name and not item["expired"]
+        require(item["name"] == name and not item["expired"]
                 and source["id"] == self.run and source["head_sha"] == self.sha
                 and source["repository_id"] == source["head_repository_id"] == 1470984325
                 and re.fullmatch("sha256:[0-9a-f]{64}", item["digest"]))
@@ -127,6 +136,8 @@ def receive(rev, mod, temp, approval):
         if rows != approval:
             break
         time.sleep(10)
+    if rows == approval:
+        print("Timed out waiting for the reviewed receipt.")
     require(set(rows) == set(approval) | {key} and rows[rev.context + "approval"] == rev.sha)
     checksum, length, dmg = rows[key].split(":")
     require(re.fullmatch("[0-9a-f]{64}", checksum) and re.fullmatch("[0-9a-f]{64}", dmg)
@@ -167,8 +178,8 @@ def check_selection(rev, directory):
     files = [file for file in directory.iterdir() if file.suffix.lower() == ".dmg"]
     require(files == [directory / rev.name] and not files[0].is_symlink() and files[0].stat().st_size > 0)
     dmg = digest(files[0])
-    mod = rev.artifact("mod-jar")
-    require(mod["id"] == int(ENV["MOD_ID"]))
+    # A run can retain multiple same-name artifacts from earlier attempts.
+    mod = rev.by_id("mod-jar", int(ENV["MOD_ID"]))
     if source == "reviewed-mac":
         require(ENV["GITHUB_RUN_ATTEMPT"] == "1" and ENV["EXPECTED"] == dmg)
         require(rev.artifact(source)["id"] == int(ENV["REVIEWED_ID"]))

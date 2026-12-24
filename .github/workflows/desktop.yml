@@ -222,7 +222,7 @@ jobs:
        (github.event_name == 'pull_request' &&
         (needs.desktop-result.result != 'success' || needs.desktop-result.outputs.verified != 'true')) ||
        (github.event_name != 'pull_request' &&
-        (needs.mac-import.result != 'success' || !needs.mac-import.outputs.digest || !needs.mac-import.outputs.uploaded)))
+        (needs.mac-import.result != 'success' || !needs.mac-import.outputs.digest || !needs.mac-import.outputs.receipt || !needs.mac-import.outputs.uploaded)))
     strategy:
       matrix:
         os: [macos-26]
