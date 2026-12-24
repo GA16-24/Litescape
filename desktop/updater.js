@@ -64,16 +64,13 @@ export function setupUpdates(viewers, changing) {
         version = newer(current, await check(cache, action !== 'auto', Date.now(), signal));
         signal.throwIfAborted();
         if (!version) return show('current');
-        if (action === 'auto') {
-          show('available', { version });
-          notify(version);
-          return;
-        }
+        if (action === 'auto') notify(version);
         problem = 'unsupported';
         const source = app.isPackaged && (await distribution(process.platform, process.execPath, process.env));
+        signal.throwIfAborted();
         if (source?.kind === 'brew') return show('brew', { version });
         if (!source || !filename(version, source.kind, process.arch)) return show('unsupported', { version });
-        if (action === 'check' || version !== requested) return show('available', { version });
+        if (action !== 'download' || version !== requested) return show('available', { version });
         problem = 'verificationFailed';
         const release = await published(current, version, source.kind, process.arch, signal);
         signal.throwIfAborted();
@@ -146,7 +143,6 @@ export function setupUpdates(viewers, changing) {
       });
       launcher.webContents.on('will-navigate', (e) => e.preventDefault());
       launcher.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      launcher.webContents.once('did-finish-load', () => launcher?.webContents.send('update-state', state, true));
       launcher.loadFile('waiting.html');
     }
     w ??= launcher;
@@ -199,7 +195,10 @@ export function setupUpdates(viewers, changing) {
     const home = (viewers.has(from) || from === launcher) && allowed(e, from, 'waiting.html');
     const dialog = allowed(e, win, 'update.html');
     if (!home && !dialog) throw new Error('Not allowed from this page');
-    if (action === undefined) return state;
+    if (action === undefined) {
+      if (from === launcher) e.sender.send('update-state', state, true);
+      return state;
+    }
     if (action === 'cancel' && state.phase !== 'installing') job?.abort();
     else if (action === 'install' && dialog && confirmedPackage(state.phase)) start('install');
     else if (action === 'review' && home && confirmedPackage(state.phase)) confirmInstall();

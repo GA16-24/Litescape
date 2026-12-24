@@ -59,7 +59,7 @@ test('keyboard and hover expose notes without downloading. One click downloads a
   assert.equal(button['aria-label'], 'Download 1.0.1');
   button.focus();
   await Promise.resolve();
-  assert.equal(nodes['update-notes'].textContent, '<script>plain text</script>');
+  assert.equal(nodes['update-notes'].textContent, 'Release notes · <script>plain text</script>');
   assert.equal(nodes['update-tip'].hidden, false);
   doc.keydown({ key: 'Escape' });
   assert.equal(nodes['update-tip'].hidden, true);

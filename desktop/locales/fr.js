@@ -127,6 +127,7 @@ export default {
   Quit: 'Quitter',
   'Quit {app}': 'Quitter {app}',
   Redo: 'Rétablir',
+  'Release notes · {notes}': 'Notes de version · {notes}',
   Reload: 'Recharger',
   Remove: 'Retirer',
   'Remove {folder}': 'Retirer {folder}',

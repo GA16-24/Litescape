@@ -122,6 +122,7 @@ export default {
   Quit: '終了',
   'Quit {app}': '{app}を終了',
   Redo: 'やり直す',
+  'Release notes · {notes}': 'リリースノート · {notes}',
   Reload: '再読み込み',
   Remove: '削除',
   'Remove {folder}': '{folder} を削除',

@@ -16,14 +16,14 @@ export function setupUpdateButton(api, doc) {
     if (!version || version === requested) return;
     requested = version;
     api.update('notes').then((text) => {
-      if (state?.version === version) notes.textContent = text;
+      if (state?.version === version && text) notes.textContent = t('Release notes · {notes}', { notes: text });
     });
   }
 
   box.onmouseenter = reveal;
   box.addEventListener('focusin', reveal);
   box.onmouseleave = () => {
-    if (!box.contains(doc.activeElement)) tip.hidden = true;
+    if (!box.querySelector(':focus-visible')) tip.hidden = true;
   };
   box.addEventListener('focusout', (e) => {
     if (!box.contains(e.relatedTarget)) tip.hidden = true;

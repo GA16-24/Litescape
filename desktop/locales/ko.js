@@ -120,6 +120,7 @@ export default {
   Quit: '종료',
   'Quit {app}': '{app} 종료',
   Redo: '다시 실행',
+  'Release notes · {notes}': '릴리스 노트 · {notes}',
   Reload: '새로 고침',
   Remove: '제거',
   'Remove {folder}': '{folder} 제거',

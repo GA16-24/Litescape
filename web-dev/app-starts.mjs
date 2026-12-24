@@ -25,6 +25,8 @@ const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
 // CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox, and has no GPU: WebGL is software there.
 const linux = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
+// Keep the startup check offline until the manual check below supplies the packaged version.
+writeFileSync(join(home, 'update.json'), JSON.stringify({ checked: Date.now(), latest: '0.0.0' }));
 let app;
 try {
   app = await _electron.launch({

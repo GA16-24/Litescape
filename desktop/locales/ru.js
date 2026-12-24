@@ -127,6 +127,7 @@ export default {
   Quit: 'Выйти',
   'Quit {app}': 'Завершить {app}',
   Redo: 'Повторить',
+  'Release notes · {notes}': 'Что нового · {notes}',
   Reload: 'Перезагрузить',
   Remove: 'Убрать',
   'Remove {folder}': 'Убрать {folder}',
