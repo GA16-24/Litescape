@@ -66,6 +66,8 @@ Review the latest **PR size** workflow summary before merging. Confirm the PR nu
 
 CI must be green. Run the same checks locally before you push (see [Local checks](#local-checks)). Rebase on `main` when your PR conflicts. A PR that stays red or conflicting for 14 days with no reply gets closed.
 
+Dependency PRs must also pass CI against current main. Follow [dependency merges](docs/dependency-merges.md) for the release freeze, review requirements and one-shot squash command. Release operators set the freeze and remove outstanding dependency auto-merge requests before release preparation.
+
 ### Title and commits
 
 Use a [Conventional Commits](https://www.conventionalcommits.org/) title in plain language. PRs are squash-merged, so the title becomes the commit message.
@@ -134,7 +136,7 @@ The rerun verifies the owner, active request and result before reporting the fou
 A push or reopen requires a new local request. To withdraw one, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
 Revocation keeps the author label. Reapplying a label cannot restore an old result.
 
-The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging also keep their platform builds. Main and merge queues always run hosted CI.
+The three CodeQL analyses and Dependency review remain required on GitHub. They use the public repository's code scanning and dependency graph integrations. PRs touching desktop packaging keep their platform builds. For macOS only, the owner can [request an isolated check of a reviewed merge](.github/desktop.md) during the first mod build. Missing or uncertain results run hosted. Desktop tags always build on GitHub. Main and merge queues always run hosted CI.
 
 ## Project conventions
 
