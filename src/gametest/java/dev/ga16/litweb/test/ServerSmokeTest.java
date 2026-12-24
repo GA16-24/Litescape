@@ -14,6 +14,9 @@ public class ServerSmokeTest implements DedicatedServerModInitializer {
 
 	@Override
 	public void onInitializeServer() {
+		//? if >=26.3 {
+		if (Boolean.getBoolean("litweb.farmTrial")) new FarmTrial().register();
+		//?}
 		if (!Boolean.getBoolean("litweb.serverSmokeTest")) return;
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			if (!FabricLoader.getInstance().isModLoaded("litweb")) throw new IllegalStateException("litweb is not loaded");

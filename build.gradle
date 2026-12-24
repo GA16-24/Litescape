@@ -193,12 +193,18 @@ if (tests[mc]) {
 		installerVersion = project.installer_version
 		mods.from modJar, testMod, fabricApiJar
 		javaLauncher = java
-		def dir = runs.map { it.dir('server') }
+		def trial = mc == '26.3' ? project.findProperty('farmTrial') : null
+		if (trial && !(trial ==~ /farm-[A-Za-z0-9]{6}/)) throw new GradleException('Invalid farm trial directory')
+		def dir = trial ? rootProject.layout.buildDirectory.dir(trial) : runs.map { it.dir('server') }
 		runDir = dir
-		jvmArgs.add '-Dlitweb.serverSmokeTest=true'
+		if (trial) {
+			jvmArgs.add '-Dlitweb.farmTrial=true'
+			jvmArgs.add dir.map { "-Duser.home=${it.dir('home').asFile}".toString() }
+			if (project.hasProperty('simulateFarm')) jvmArgs.add '-Dlitweb.farmServer=true'
+		} else jvmArgs.add '-Dlitweb.serverSmokeTest=true'
 		// The desktop app's test server flags, on the newest line where it runs (Farm.java). The app PID is no ancestor of the
 		// server, as after the app is force-quit, so the mod must stop the server itself.
-		if (sc.current.parsed >= '26.3') jvmArgs.addAll '-Dlitweb.farmServer=true', '-Dlitweb.appPid=-1'
+		if (!trial && sc.current.parsed >= '26.3') jvmArgs.addAll '-Dlitweb.farmServer=true', '-Dlitweb.appPid=-1'
 		// After the client, so the two don't compete for a CI runner's few cores while the client loads its world.
 		mustRunAfter client
 		timeout = Duration.ofMinutes(10)
@@ -206,6 +212,7 @@ if (tests[mc]) {
 			def d = dir.get().asFile
 			d.mkdirs()
 			new File(d, 'eula.txt').text = 'eula=true\n'
+			if (trial) return
 			new File(d, 'server.properties').text = 'server-port=0\nlevel-type=minecraft\\:flat\n'
 			new File(d, 'litweb-server-ok').delete()
 			// A list of shared schematics cut off mid-write: the server must still start and keep it aside, not crash or save over it (#139).
@@ -216,6 +223,10 @@ if (tests[mc]) {
 		}
 		doLast {
 			def d = dir.get().asFile
+			if (trial) {
+				if (!new File(d, 'result.json').isFile()) throw new GradleException("No farm trial result")
+				return
+			}
 			if (!new File(d, 'litweb-server-ok').exists()) throw new GradleException("The dedicated server did not start and stop with the mod on Minecraft $mc")
 			def aside = new File(d, 'world/litweb').listFiles().findAll { it.name.startsWith('index.json.unreadable-') }
 			if (aside.size() != 1 || !aside[0].text.endsWith('"name":"Cott')) throw new GradleException("The server didn't keep the index.json it couldn't parse aside on Minecraft $mc: $aside")
