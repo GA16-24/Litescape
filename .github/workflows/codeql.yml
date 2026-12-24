@@ -69,5 +69,5 @@ jobs:
       - name: Check Java source coverage
         if: matrix.language == 'java-kotlin' && steps.docs.outputs.code != 'false'
         env:
-          JAVA_DB: ${{ fromJSON(steps.results.outputs.db-locations).java }}
+          JAVA_DB: ${{ fromJSON(steps.results.outputs.db-locations || '{}').java }}
         run: python3 .github/codeql-coverage.py
