@@ -194,3 +194,54 @@ test('coarse cells stop where the layer cut and an odd-sized box end, not a bloc
   // 10×10 cells on top, 11 cells up each side: 6 of them 1 block thick, one block wide on the far sides.
   assert.equal(facesOf(chunks), 2 * 11 * 11 + 4 * 11 * 6);
 });
+
+test('shader lighting crosses sections under a roof and returns after a layer cut', async () => {
+  const w = mesher();
+  const size = [19, 18, 3];
+  const [sx, sy, sz] = size;
+  const box = new Uint16Array(sx * sy * sz);
+  const row = sx * sz;
+  box.fill(1, 15 * row, 16 * row);
+  box.fill(1, 17 * row);
+  for (let z = 0; z < sz; z++) box[17 * row + z * sx] = 0;
+  box[16 * row + sx + 18] = 2;
+  w.send({
+    type: 'load',
+    sx,
+    sy,
+    sz,
+    gen: 1,
+    blocks: fromDense(size, box),
+    pal: [...PAL, { ...PAL[1], light: 15 }],
+    rects: new Float32Array([0, 0, 1, 1]),
+  });
+  w.send({ type: 'ent', ent: new Float32Array([-1, 10500, 10501]) });
+  for (const [seq, y1] of [17, 16, 17].entries()) {
+    const { chunks } = await mesh(w, seq + 1, { iris: true, y1, separateAo: true });
+    const [g] = chunks[0].groups;
+    const light = [];
+    for (let v = 0; v < g.pos.length / 3; v += 4) {
+      const [x, y, z] = g.pos.subarray(v * 3, v * 3 + 3);
+      if (g.nrm[v * 3 + 1] !== 127 || y !== 16 || z !== 1) continue;
+      assert.deepEqual([...g.idx.subarray((v / 4) * 6, (v / 4 + 1) * 6)], [v, v + 1, v + 2, v, v + 2, v + 3]);
+      assert.equal(g.ent[v], 10500);
+      light[x] = [...g.lm.subarray(v * 2, v * 2 + 2)];
+    }
+    assert.deepEqual(
+      light,
+      Array.from({ length: 18 }, (_, x) => [16 * Math.max(0, x - 3), 16 * (y1 === 16 ? 15 : Math.max(0, 15 - x))]),
+    );
+  }
+});
+
+test('shader quads keep every attribute through buffer growth', async () => {
+  const { chunks } = await mesh(solid([18, 19, 23]), 1, { iris: true });
+  const [g] = chunks[0].groups;
+  const n = 8 * (18 * 19 + 18 * 23 + 19 * 23);
+  for (const [field, width] of Object.entries({ pos: 3, uv: 2, nrm: 3, col: 4, tan: 4, mid: 2, lm: 2, mb: 4, ent: 1 }))
+    assert.equal(g[field].length, width * n, field);
+  assert.equal(g.idx.length, n * 1.5);
+  assert.deepEqual([...g.idx.slice(-6)], [n - 4, n - 3, n - 2, n - 4, n - 2, n - 1]);
+  assert.ok(g.mid.every((v) => v === 0.5));
+  assert.ok(g.ent.every((v) => v === -1));
+});

@@ -147,6 +147,44 @@ function celestialAngle(t) {
   return (d * 2 + e) / 3;
 }
 
+// Complementary r5.10.1 can spend most of a frame shading hidden fragments. Only use this
+// depth pass for the exact translated programs audited below. A setting, pack or translator
+// change can alter coverage, even if the pack name and its alpha threshold stay the same.
+const TERRAIN_DEPTH = new Set([
+  'ee56852313d3b76085f005afe32e7dc81a7516f4f35976b58086245822ec07e1', // Reimagined
+  'e2257082873a500be94781468af02361bd944ecb3345fba961b5e809bb477f72', // Unbound
+  'af77165e66f576279055a1406aa53b7933362bef5b72cd6e3d10f1fdfe4354a1', // Reimagined without TAA
+]);
+
+async function depthVertex(programs, props) {
+  const src = programs.gbuffers_terrain;
+  if (!src || src.error || programs.depthOnly || !crypto.subtle || blendOf(props, 'gbuffers_terrain')) return;
+  if (Object.keys(props).some((k) => /^(texture\.(gbuffers|any)|customTexture)\.(tex|gtexture)$/.test(k))) return;
+  const bytes = new TextEncoder().encode(`${src.vs}\0${src.fs}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const key = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  if (TERRAIN_DEPTH.has(key))
+    return src.vs.replace('out vec2 texCoord;', 'invariant gl_Position;\ninvariant out vec2 texCoord;');
+}
+
+// In these programs the output alpha is the nearest atlas alpha except for explicit LOD
+// sampling, distant light bokeh and snow fading. Leave all those material branches to the
+// original draw, along with cutouts. Both passes use the pack's vertex displacement and jitter.
+const DEPTH_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D tex;
+uniform float iris_alphaTestRef;
+in vec2 texCoord;
+flat in int mat;
+void main() {
+  float a = texture(tex, texCoord).a;
+  if (a != 1.0 || !(a > iris_alphaTestRef)) discard;
+  if ((mat >= 10040 && mat < 10044) || (mat >= 10404 && mat < 10408) || (mat >= 10456 && mat < 10460) ||
+      (mat >= 10496 && mat < 10500) || (mat >= 10528 && mat < 10532) || (mat >= 10560 && mat < 10568) ||
+      (mat >= 10604 && mat < 10608) || (mat >= 10952 && mat < 10956)) discard;
+}`;
+
 const FALLBACK_VS = `#version 300 es
 in vec4 iris_Vertex; in vec4 iris_Color; in vec4 iris_MultiTexCoord0; in vec4 iris_MultiTexCoord1;
 uniform mat4 iris_ModelViewMatrix, iris_ProjectionMatrix;
@@ -423,9 +461,15 @@ export class Iris {
     const props = pack.props || {};
     const errors = [];
     const jobs = [];
+    const depthVS = this.maxDraw >= 3 && (await depthVertex(pack.programs, props).catch(() => null));
+    if (!isCurrent() || this.lost) return false;
+    if (depthVS) jobs.push(['depthOnly', {}, this.start('depthOnly', depthVS, DEPTH_FS)]);
     for (const [name, src] of Object.entries(pack.programs)) {
       if (src.error) errors.push({ program: name, message: src.error });
-      else jobs.push([name, src, this.start(name, src.vs, src.fs)]);
+      else {
+        const vs = name === 'gbuffers_terrain' && depthVS ? depthVS : src.vs;
+        jobs.push([name, src, this.start(name, vs, src.fs)]);
+      }
     }
     while (jobs.some(([, , j]) => !this.done(j))) await new Promise((r) => setTimeout(r, 16));
     if (!isCurrent() || this.lost) {
@@ -444,7 +488,16 @@ export class Iris {
     this.programs = {};
     for (const [name, src, job] of jobs) {
       try {
-        const p = this.finish(job);
+        let p;
+        try {
+          p = this.finish(job);
+        } catch (e) {
+          if (depthVS && name === 'depthOnly') continue;
+          if (!depthVS || name !== 'gbuffers_terrain') throw e;
+          p = this.link(name, src.vs, src.fs);
+          this.opaqueDepth = null;
+        }
+        if (depthVS && name === 'depthOnly') this.opaqueDepth = p;
         p.drawBuffers = (src.drawBuffers || [0]).slice(0, this.maxDraw);
         p.mipmap = (src.mipmap || []).map((n) => +String(ALIAS[n] || n).replace('colortex', '')).filter((n) => n >= 0);
         p.stage = stageOf(name);
@@ -466,6 +519,8 @@ export class Iris {
         'gbuffers_textured',
         'gbuffers_basic',
       ) || this.fallback;
+    if (this.terrain !== P.gbuffers_terrain || errors.length) this.opaqueDepth = null;
+    if (this.opaqueDepth) this.opaqueDepth.stage = this.terrain.stage;
     this.water = first('gbuffers_water') || this.terrain;
     this.skyProg = first('gbuffers_skybasic', 'gbuffers_basic');
     this.shadowProg = first('shadow', 'shadow_solid');
@@ -556,6 +611,7 @@ export class Iris {
       for (const v of p.vaos.values()) gl.deleteVertexArray(v);
     }
     this.programs = {};
+    this.opaqueDepth = null;
     if (this.noise) gl.deleteTexture(this.noise);
     for (const stage of Object.values(this.customTex || {})) for (const t of Object.values(stage)) gl.deleteTexture(t);
     this.noise = null;
@@ -666,7 +722,7 @@ export class Iris {
   freeTargets() {
     const gl = this.gl;
     for (const t of this.ct || []) for (const x of t?.tex || []) gl.deleteTexture(x);
-    for (const k of ['depth0', 'depth1', 'depth2', 'shadow0', 'shadow1', 'shadowColor0', 'shadowColor1'])
+    for (const k of ['depth0', 'depth1', 'shadow0', 'shadow1', 'shadowColor0', 'shadowColor1'])
       if (this[k]) {
         gl.deleteTexture(this[k]);
         this[k] = null;
@@ -685,7 +741,10 @@ export class Iris {
     const depth = (w, h) => this.texture2D(w, h, gl.DEPTH_COMPONENT32F, gl.DEPTH_COMPONENT, gl.FLOAT);
     this.depth0 = depth(W, H);
     this.depth1 = depth(W, H);
-    this.depth2 = depth(W, H);
+    if (this.opaqueDepth) {
+      this.fbo([], this.depth0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) this.opaqueDepth = null;
+    }
     const S = this.shadowRes;
     this.shadow0 = depth(S, S);
     this.shadow1 = depth(S, S);
@@ -1023,10 +1082,10 @@ export class Iris {
       // While drawing geometry depthtex0 is the bound depth buffer; read the pre-translucent copy instead.
       case 'depthtex0':
         return depthTex(ctx.writing ? this.depth1 : this.depth0);
+      // Both sample the same opaque depth. There is no intervening hand pass.
       case 'depthtex1':
-        return depthTex(this.depth1);
       case 'depthtex2':
-        return depthTex(this.depth2);
+        return depthTex(this.depth1);
     }
     if (m && +m[1] < 16) {
       const t = this.target(+m[1]);
@@ -1196,16 +1255,21 @@ export class Iris {
       gbFbo(this.terrain);
       this.applyBlend(this.terrain);
       gl.enable(gl.CULL_FACE);
-      this.draw(
-        this.terrain,
-        this.groups[0],
-        { ...gb, renderStage: STAGE.TERRAIN_SOLID, iris_alphaTestRef: this.terrain.alphaRef },
-        { writing: new Set(this.terrain.drawBuffers) },
-      );
+      const terrain = { ...gb, renderStage: STAGE.TERRAIN_SOLID, iris_alphaTestRef: this.terrain.alphaRef };
+      const ctx = { writing: new Set(this.terrain.drawBuffers) };
+      if (this.opaqueDepth) {
+        // Bias away from the eye so LEQUAL preserves the original winners, including coplanar ties.
+        this.fbo([], this.depth0);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(0, 4);
+        this.draw(this.opaqueDepth, this.groups[0], terrain, ctx);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gbFbo(this.terrain);
+      }
+      this.draw(this.terrain, this.groups[0], terrain, ctx);
       gl.disable(gl.CULL_FACE);
     }
     this.copyDepth(this.depth0, this.depth1, this.W, this.H);
-    this.copyDepth(this.depth0, this.depth2, this.W, this.H);
 
     this.stage(this.deferred, fs);
 
