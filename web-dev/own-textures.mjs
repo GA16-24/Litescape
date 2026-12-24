@@ -258,13 +258,13 @@ async function checkNavigation(browser, expect) {
   };
   await current('selection', '#/selection');
   const start = await p.evaluate(() => history.length);
-  await row('placement').dispatchEvent('click', { ctrlKey: true, metaKey: true });
-  expect((await p.evaluate(() => window.destination)) === hash, 'new window received the wrong route');
+  await row('placement').click({ modifiers: ['ControlOrMeta'] });
+  if ((await p.evaluate(() => window.destination)) !== hash) throw new Error('new window received the wrong route');
   await current('selection', '#/selection');
   await row('placement').click();
   await current('placement', hash);
   await row('placement').click();
-  expect((await p.evaluate(() => history.length)) === start + 1, 'one picked view should add one entry');
+  if ((await p.evaluate(() => history.length)) !== start + 1) throw new Error('one picked view should add one entry');
   await p.goBack();
   await current('selection', '#/selection');
   await p.goForward();

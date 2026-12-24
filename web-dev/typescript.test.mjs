@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+test('the compiler sees the physical path when the checkout is a symlink', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'checkout alias '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const alias = join(dir, 'repo');
+  symlinkSync(join(import.meta.dirname, '..'), alias, 'junction');
+  const script = join(alias, 'web-dev', 'typescript', 'check.sh');
+  const probe = 'npx() { pwd -L; pwd -P; return 17; }; source "$0"';
+  for (const args of [[], ['--write']]) {
+    const run = spawnSync('bash', ['-c', probe, script, ...args], { encoding: 'utf8' });
+    assert.equal(run.status, 17, run.stderr);
+    const [logical, physical] = run.stderr.trim().split(/\r?\n/);
+    assert.equal(logical, physical);
+  }
+});
 
 test('an unchecked source cannot borrow the name of a checked module', (t) => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'strict modules ')));
