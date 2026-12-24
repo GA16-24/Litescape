@@ -111,6 +111,8 @@ export default {
   Claim: 'Je m’en charge',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     'Choisis une ligne pour dire à ton équipe ce que tu rapportes. Tes coches restent privées.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Limite de réservations atteinte. Il faut libérer une ligne avant de pouvoir en réserver une autre.',
   'Claim {material}': 'Me charger de {material}',
   Clear: 'Dégagé',
   'Click a block to measure from. Shift-click picks the space in front of it.':

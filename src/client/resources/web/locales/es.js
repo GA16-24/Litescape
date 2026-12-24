@@ -112,6 +112,8 @@ export default {
   Claim: 'Encargarme',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     'Elige una fila para que el equipo sepa qué vas a reunir. Solo tú ves tus marcas.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Se alcanzó el límite de reservas. Hay que liberar una fila antes de reservar otra.',
   'Claim {material}': 'Encargarme de {material}',
   Clear: 'Despejado',
   'Click a block to measure from. Shift-click picks the space in front of it.':

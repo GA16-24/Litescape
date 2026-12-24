@@ -180,11 +180,14 @@ test('claims follow server conflicts and clear on failure, revoked access, chang
     (conflict) => errors.push(conflict),
   );
   await claims.poll();
-  response = { ...read, rows: { [row]: { name: 'Bob' } }, conflict: true };
+  response = { ...read, rows: { [row]: { name: 'Bob' } }, conflict: true, full: true };
   await claims.change(row, 'start', '');
   assert.deepEqual(errors, [true]);
   assert.deepEqual(claims.visible().rows[row], { name: 'Bob' });
-  response = read;
+  assert.equal(claims.visible().full, true);
+  response = { ...read, full: false };
+  await claims.poll();
+  assert.equal(claims.visible().full, false);
   for (const change of [{ id: 'second' }, { updated: 4 }, { session: 'two' }]) {
     const late = claims.poll();
     scope = { ...scope, ...change };

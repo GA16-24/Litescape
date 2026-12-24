@@ -113,6 +113,8 @@ export default {
   Claim: '担当する',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     '行を選んで、集める素材を仲間に知らせましょう。チェックは自分にだけ表示されます。',
+  'Claim limit reached. Someone needs to release a row first.':
+    '担当できる行数の上限に達しました。新しい行を担当するには、誰かが担当を解除する必要があります。',
   'Claim {material}': '{material}を担当する',
   Clear: '晴れ',
   'Click a block to measure from. Shift-click picks the space in front of it.':

@@ -112,6 +112,8 @@ export default {
   Claim: 'Взять',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     'Возьмите строку, чтобы команда знала, что вы собираете. Галочки видны только вам.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Достигнут лимит занятых строк. Чтобы занять ещё одну, кто-то должен освободить строку.',
   'Claim {material}': 'Взять в сбор {material}',
   Clear: 'Ясно',
   'Click a block to measure from. Shift-click picks the space in front of it.':

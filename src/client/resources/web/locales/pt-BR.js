@@ -112,6 +112,8 @@ export default {
   Claim: 'Assumir',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     'Assuma uma linha para mostrar à equipe o que você vai coletar. Só você vê suas marcações.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Limite de reservas atingido. Alguém precisa liberar uma linha antes que outra possa ser reservada.',
   'Claim {material}': 'Assumir {material}',
   Clear: 'Limpo',
   'Click a block to measure from. Shift-click picks the space in front of it.':

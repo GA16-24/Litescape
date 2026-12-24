@@ -112,6 +112,8 @@ export default {
   Claim: 'Übernehmen',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     'Übernimm eine Zeile, um dem Team zu zeigen, was du sammelst. Deine Häkchen bleiben privat.',
+  'Claim limit reached. Someone needs to release a row first.':
+    'Limit erreicht. Erst wenn jemand eine Zeile freigibt, könnt ihr eine weitere übernehmen.',
   'Claim {material}': '{material} übernehmen',
   Clear: 'Klar',
   'Click a block to measure from. Shift-click picks the space in front of it.':

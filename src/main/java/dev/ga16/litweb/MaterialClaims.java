@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Server thread, one board per live revision of a share. Disconnecting doesn't abandon a collection run. */
 final class MaterialClaims {
+	private static final int LIMIT = 256;
+
 	@FunctionalInterface
 	interface Material {
 		boolean contains(String row) throws IOException;
@@ -45,7 +47,7 @@ final class MaterialClaims {
 	}
 
 	boolean needsPlacement(JsonObject request) {
-		if (placementRows != null || !request.has("row") || !generation.equals(request.get("generation").getAsString())
+		if (placementRows != null || rows.size() >= LIMIT || !request.has("row") || !generation.equals(request.get("generation").getAsString())
 			|| !request.get("expected").getAsString().isEmpty()) return false;
 		String row = request.get("row").getAsString();
 		return row.length() <= 200 && (row.startsWith("container|") || row.startsWith("entity|"));
@@ -60,9 +62,9 @@ final class MaterialClaims {
 			String expected = request.get("expected").getAsString();
 			if (!generation.equals(request.get("generation").getAsString())) conflict = true;
 			else if (expected.isEmpty()) {
-				if (current != null) conflict = true;
+				if (current != null || rows.size() >= LIMIT) conflict = true;
 				else {
-					if (rows.size() >= 256 || row.length() > 200 || !material.contains(row)) throw new IOException("Invalid material");
+					if (row.length() > 200 || !material.contains(row)) throw new IOException("Invalid material");
 					rows.put(row, new Collector(uuid, LitWeb.text(player.getName().getString(), 32), UUID.randomUUID().toString()));
 				}
 			} else if (current == null || !current.uuid.equals(uuid) || !current.token.equals(expected)) conflict = true;
@@ -71,6 +73,7 @@ final class MaterialClaims {
 		JsonObject result = new JsonObject(), collectors = new JsonObject();
 		result.addProperty("generation", generation);
 		result.addProperty("conflict", conflict);
+		result.addProperty("full", rows.size() >= LIMIT);
 		for (var e : rows.entrySet()) {
 			Collector c = e.getValue();
 			JsonObject entry = new JsonObject();

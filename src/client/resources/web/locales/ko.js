@@ -111,6 +111,8 @@ export default {
   Claim: '맡기',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     '행을 맡아 팀원에게 모을 재료를 알려 주세요. 체크 표시는 나만 볼 수 있습니다.',
+  'Claim limit reached. Someone needs to release a row first.':
+    '담당할 수 있는 행 수가 한도에 도달했습니다. 누군가 한 행을 해제해야 다른 행을 맡을 수 있습니다.',
   'Claim {material}': '{material} 수집 맡기',
   Clear: '맑음',
   'Click a block to measure from. Shift-click picks the space in front of it.':

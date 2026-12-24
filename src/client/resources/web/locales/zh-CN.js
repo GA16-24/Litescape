@@ -109,6 +109,7 @@ export default {
   Claim: '认领',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
     '认领一行，让队友知道你在收集什么。勾选标记仅自己可见。',
+  'Claim limit reached. Someone needs to release a row first.': '已达到认领上限。需要有人先放弃一行，才能认领另一行。',
   'Claim {material}': '认领{material}',
   Clear: '晴天',
   'Click a block to measure from. Shift-click picks the space in front of it.':

@@ -72,7 +72,7 @@ export function materialClaims(current, send, redraw, failed) {
     try {
       const result = await send({ ...scope, ...change });
       if (pending !== request || id !== key()) return;
-      const next = { key: id, generation: result.generation, rows: result.rows };
+      const next = { key: id, generation: result.generation, rows: result.rows, full: result.full };
       const changed = change || JSON.stringify(board) !== JSON.stringify(next);
       board = next;
       pending = null;
