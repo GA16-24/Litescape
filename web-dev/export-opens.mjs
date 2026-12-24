@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildPage } from '../src/client/resources/web/export.js';
 import { cottage } from './cottage.mjs';
 import { png } from './zip.mjs';
@@ -80,6 +81,55 @@ async function redrawProblems(p) {
   );
 }
 
+async function checkBlockReport(browser, dir) {
+  const view = JSON.parse(readFileSync(new URL('view-selection.json', FX), 'utf8'));
+  const ids = ['minecraft:candle', 'mod:a\tb', ...Array.from({ length: 8 }, (_, i) => `mod:id${i}`)];
+  view.palette = [view.palette[0], ...ids.map((n, i) => ({ ...view.palette[1], n, p: i === 0 ? 'candles=4' : '' }))];
+  view.unknown = ['minecraft:candle', 'mod:id7'];
+  view.blocks = new Uint16Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10]);
+  view.size = [view.blocks.length, 1, 1];
+  const file = join(dir, 'Block report.html');
+  writeFileSync(file, (await fixturePage({ view })).html);
+  const p = await browser.newPage({ locale: 'fr-FR' });
+  await p.goto(pathToFileURL(file).href);
+  const copy = p.locator('#copy-block-report');
+  await copy.waitFor();
+  const rows = [
+    'minecraft:candle\t1\tBloc inconnu',
+    'mod:a\\u0009b\t1',
+    ...Array.from({ length: 7 }, (_, i) => `mod:id${i}\t1`),
+    'mod:id7\t2\tBloc inconnu',
+  ];
+  const expected = [
+    'Autres espaces de noms: mod',
+    'Les espaces de noms seuls ne précisent pas les mods ni les versions nécessaires.',
+    '',
+    ...rows,
+  ].join('\n');
+  assert.deepEqual(
+    await p.locator('.report-row > span:first-child').allTextContents(),
+    rows.slice(0, 8).map((row) => row.split('\t')[0]),
+  );
+  assert.equal(await p.locator('.report-row .num').first().textContent(), '1');
+  assert.equal(await p.locator('.report-row [role=img]').getAttribute('aria-label'), 'Bloc inconnu');
+  assert.equal(await p.locator('.facts dt:text-is("Blocs inconnus") + dd').textContent(), '3');
+  assert.equal(await p.locator('.block-report div.updated').textContent(), '2 de plus');
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => (window.copied = text) } });
+  });
+  await copy.click();
+  assert.equal(await p.evaluate(() => window.copied), expected);
+  await p.evaluate(() => {
+    navigator.clipboard.writeText = undefined;
+  });
+  await copy.click();
+  const field = p.locator('#block-report-text');
+  await field.waitFor();
+  assert.equal(await field.inputValue(), expected);
+  assert.deepEqual(await field.evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, expected.length]);
+  await p.close();
+}
+
 async function check(name, browserType, executablePath) {
   // Headless Firefox on Linux has no GL at all, so under a virtual display (CI runs xvfb-run) it opens a window and
   // uses Mesa's software GL, which it would otherwise refuse.
@@ -91,6 +141,7 @@ async function check(name, browserType, executablePath) {
   const problems = [];
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
+    await checkBlockReport(browser, dir);
     problems.push(...(await redrawProblems(await browser.newPage())));
     const page = await fixturePage({ swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']] });
     const file = join(dir, 'Cottage.html');
