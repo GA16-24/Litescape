@@ -25,8 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Items;
@@ -192,7 +192,7 @@ final class FarmTrial {
 					villagers++;
 					if (v.isSleeping()) sleeping++;
 				}
-				if (entity.getType() == EntityType.IRON_GOLEM) golems++;
+				if (entity instanceof IronGolem) golems++;
 			}
 			peak("villagers", villagers);
 			peak("sleeping", sleeping);

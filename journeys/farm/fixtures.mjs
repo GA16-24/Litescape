@@ -3,7 +3,10 @@ import { jobOf } from '../../desktop/farm.js';
 import { sections, set } from '../../src/client/resources/web/sections.js';
 
 // Coordinates are absolute. The desktop app places these schematics at (0,64,0).
+const smelter = { size: [3, 4, 1], feed: '1,67,0,minecraft:raw_iron;2,66,0,minecraft:coal' };
 const fixtures = {
+  short: { ...smelter, ticks: 1100 },
+  long: { ...smelter, ticks: 2100 },
   redstone: { size: [3, 3, 3], ticks: 200, flip: [0, 66, 1] },
   iron: { size: [16, 6, 16], ticks: 1200 },
   hostile: { size: [56, 36, 24], ticks: 2400, afk: [4, 99, 12] },
@@ -59,6 +62,20 @@ export function fixture(id, seed = 665) {
       [2, 1],
     ])
       put([x, 65, z], 'glass');
+  } else if (id === 'short' || id === 'long') {
+    put([1, 65, 0], 'furnace', { facing: 'north' });
+    put([1, 66, 0], 'hopper', { facing: 'down' });
+    put([1, 67, 0], 'chest');
+    put([2, 65, 0], 'hopper', { facing: 'west' });
+    put([2, 66, 0], 'chest');
+    // Only finished deliveries count on the reference side.
+    collectors.length = 0;
+    put([1, 64, 0], 'hopper', { facing: 'west' });
+    put([0, 64, 0], 'chest');
+    commands.push(
+      'item replace block 1 67 0 container.0 with minecraft:raw_iron 64',
+      'item replace block 2 66 0 container.0 with minecraft:coal 64',
+    );
   } else if (afk) {
     fill([32, 65, 0], [55, 97, 0], 'stone');
     fill([32, 65, 23], [55, 97, 23], 'stone');
