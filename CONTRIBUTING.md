@@ -132,7 +132,7 @@ Wait for PR size to finish. On the Mac, run `./vouch PR_NUMBER FULL_REVIEWED_SHA
 The command leaves CI hosted if the merge or workflow definitions changed. Otherwise it marks the request with `vouch:local`,
 cancels the portable hosted workflow and checks that merge on the Mac. Keep the terminal open until it finishes.
 Only after the private checks pass does the command publish a result for the exact PR, head, merge, request and CI rerun.
-The rerun verifies the owner, active request and result before reporting the four required checks. No label can start a Mac run.
+The rerun verifies the owner, active request and result before reporting the four required checks. Strict TypeScript and the generated JavaScript comparison run on GitHub for both routes. No label can start a Mac run.
 
 A push or reopen requires a new local request. To withdraw one, run `./revoke PR_NUMBER` and rerun all jobs in CI for hosted verification.
 Revocation keeps the author label. Reapplying a label cannot restore an old result.

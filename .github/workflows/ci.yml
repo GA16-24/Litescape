@@ -225,6 +225,21 @@ jobs:
             git diff --exit-code
           done
 
+  typescript:
+    name: Check strict TypeScript and the shipped reload.js
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: web-dev/typescript/check.sh
+
   web:
     name: Hosted web checks
     needs: changes
@@ -252,9 +267,6 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - name: Check strict TypeScript and the shipped reload.js
-        if: ${{ !cancelled() }}
-        run: web-dev/typescript/check.sh
       - name: Node tests
         if: ${{ !cancelled() }} # report test results even when Biome already failed
         run: node --test 'web-dev/*.test.mjs' 'desktop/*.test.mjs' 'open-look/*.test.mjs' '.github/*.test.mjs'
@@ -369,7 +381,7 @@ jobs:
 
   required:
     name: ${{ matrix.check }}
-    needs: [changes, minecraft, stonecutter, web, secrets, workflows]
+    needs: [changes, minecraft, stonecutter, typescript, web, secrets, workflows]
     if: always()
     permissions:
       contents: read
@@ -413,7 +425,7 @@ jobs:
           jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<<"$RESULTS"
           # A partial rerun can inherit the selector's outputs from a previous attempt.
           jq -e --arg attempt "$GITHUB_RUN_ATTEMPT" '
-            .changes.result == "success" and
+            .changes.result == "success" and .typescript.result == "success" and
             (if (.changes.outputs.mac_attempt // "") != "" then
               .changes.outputs.mac_attempt == $attempt and
               all(.minecraft, .stonecutter, .web, .secrets, .workflows; .result == "skipped")
