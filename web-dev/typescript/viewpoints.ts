@@ -178,7 +178,7 @@ const inRange = (number: unknown, low: number, high: number): boolean =>
 const point = (values: unknown): values is Point =>
   Array.isArray(values) && values.length === 3 && values.every((value) => inRange(value, -1e10, 1e10));
 
-export function validView(view: Candidate, data: Limits): view is View {
+export function validView(view: Candidate, data: Limits): boolean {
   return (
     view != null &&
     point(view.eye) &&
@@ -220,10 +220,7 @@ export function savedViews(raw: string | null | undefined, data: Limits): Saved[
   return [];
 }
 
-export function shareable(
-  share: ShareInput,
-  location: Pick<Location, 'hostname'>,
-): share is Share & { access: 'everyone' } {
+export function shareable(share: ShareInput, location: Pick<Location, 'hostname'>): boolean {
   return (
     share?.access === 'everyone' &&
     (share.mine || share.answer === 'accepted') &&
@@ -243,8 +240,10 @@ export function viewpointLink(
   if (!shareable(share, location) || !validView(view, data)) return null;
   const { eye, target, zoom, halfHeight, far, blueprint } = view;
   const pose = { eye, target, zoom, halfHeight, far, blueprint, ...visibility(view) };
-  const payload = encodeURIComponent(JSON.stringify([share.updated, share.captured ?? 0, data.size, pose]));
-  return `${location.origin}/?server=#/shared/${share.id}/view1/${payload}`;
+  const payload = encodeURIComponent(
+    JSON.stringify([(share as Share).updated, (share as Share).captured ?? 0, data.size, pose]),
+  );
+  return `${location.origin}/?server=#/shared/${(share as Share).id}/view1/${payload}`;
 }
 
 export function linkedView(payload: string | null | undefined, share: Revision, data: Limits): View | null {
@@ -259,7 +258,7 @@ export function linkedView(payload: string | null | undefined, share: Revision, 
       JSON.stringify(size) === JSON.stringify(data.size) &&
       validView(view, data)
     )
-      return view;
+      return view as View;
   } catch {}
   return null;
 }
