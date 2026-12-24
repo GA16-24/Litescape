@@ -1,0 +1,36 @@
+name: Farm comparison
+on:
+  push:
+    branches: [farm-test-baseline-regression]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'GA16-24/Litescape'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-read-only: true
+      - run: node journeys/farm/run.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: farm-${{ github.sha }}
+          path: build/farm-results/
+          if-no-files-found: error
