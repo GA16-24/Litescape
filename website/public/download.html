@@ -16,7 +16,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css?v=zh-cn">
-  <link rel="stylesheet" href="/download.css">
+  <link rel="stylesheet" href="/download.css?v=oak-arch">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -75,9 +75,34 @@
       </div>
     </section>
     <div class="extras">
+      <a href="#oak-arch">Try Oak Arch</a>
       <a href="#jar">Get the mod jar</a>
       <a href="/view/">Open a schematic ↗</a>
     </div>
+    <section class="method" id="oak-arch" tabindex="-1">
+      <div>
+        <img src="/assets/oak-arch.svg" width="112" height="112" alt="Seven planks form an arch. The first block is marked at the bottom left.">
+        <h2>Try Oak Arch</h2>
+        <p>Seven oak planks, one arch. Place your first block on a computer with Minecraft Java 26.3 and Litematica.</p>
+        <div class="actions">
+          <a class="btn" id="sample" href="/Oak-Arch.litematic" download>Download Oak-Arch.litematic</a>
+          <button class="btn" id="copy-guide" type="button" hidden>Copy guide link for your computer</button>
+        </div>
+      </div>
+      <div>
+        <ol>
+          <li><strong>Start Minecraft.</strong> First time? Sign in to the Minecraft Launcher and close it. Open the Litescape app and choose <strong>Create Litescape instance</strong>. Reopen the Launcher, select <strong>Litescape</strong> and click Play. In Singleplayer, create a <strong>Creative</strong> world. On the World tab, choose <strong>Superflat</strong>.</li>
+          <li><strong>Drag the file into the game.</strong> Press <kbd>F11</kbd> if you’re in full screen. Press <kbd>M</kbd> and choose <strong>Load Schematics</strong>. Drag <strong>Oak-Arch.litematic</strong> from your browser’s downloads into that list and click <strong>OK</strong> to copy it.</li>
+          <li><strong>Show the outline.</strong> Select <strong>Oak-Arch</strong>, leave <strong>Create a placement</strong> checked and click <strong>Load Schematic</strong>. Close the menu, step back and look around for the arch.</li>
+          <li><strong>Place one block.</strong> Enter <code>/litweb</code> in chat. Under <strong>Your placements</strong>, select <strong>Oak Arch</strong>. Back in Minecraft, press <kbd>E</kbd> and equip oak planks. Right-click the ground under either post. Check <strong>Details → Build progress</strong> for <strong>1/7</strong>.</li>
+        </ol>
+        <details>
+          <summary>Can’t drop the file or see progress?</summary>
+          <p>Older versions may lack drag and drop. Use the 26.3 instance created by the app above. In browser downloads, choose “Show in folder” and drag the selected file onto Load Schematics. Avoid overwriting an existing file.</p>
+          <p>Opening the file alone gives you a preview. Keep the game running and use the placement from the in-game link. Still at 0/7 after a few seconds? Break the misplaced block and put an oak plank inside the outline at ground level.</p>
+        </details>
+      </div>
+    </section>
     <section class="method" id="jar" tabindex="-1">
       <h2>Install the Fabric mod by hand</h2>
       <p>Put the jar in <code>mods/</code> with Fabric API and either Litematica with MaLiLib or BuildPrint. Use Fabric Loader 0.20.1 or newer.</p>
@@ -95,6 +120,6 @@
       <div class="actions"><code>brew install --cask GA16-24/tap/litescape</code><button type="button" class="btn" id="command" hidden>Copy command</button></div>
     </section>
   </main>
-  <script type="module" src="/download.js"></script>
+  <script type="module" src="/download.js?v=oak-arch"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <title>Oak Arch</title>
+  <defs>
+    <g id="plank">
+      <rect x="2" y="2" width="44" height="44" rx="4" fill="#8b93a7" fill-opacity=".16" stroke="#8b93a7" stroke-width="2"/>
+      <path d="M2 16h44M2 30h44M19 2v14m15 0v14M14 30v16" fill="none" stroke="#8b93a7" opacity=".55"/>
+    </g>
+  </defs>
+  <use href="#plank"/>
+  <use href="#plank" x="48"/>
+  <use href="#plank" x="96"/>
+  <use href="#plank" y="48"/>
+  <use href="#plank" x="96" y="48"/>
+  <use href="#plank" x="96" y="96"/>
+  <rect x="1" y="97" width="46" height="46" rx="5" fill="#047857"/>
+  <path d="m13 120 7 7 15-16" fill="none" stroke="white" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

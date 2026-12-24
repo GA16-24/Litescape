@@ -106,6 +106,46 @@ main a:not(.btn) {
 .method code {
   overflow-wrap: anywhere;
 }
+#oak-arch {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  gap: 6%;
+  padding-bottom: 48px;
+  border-bottom: 1px solid var(--border-strong);
+}
+#oak-arch img {
+  margin-bottom: 20px;
+}
+
+#oak-arch ol {
+  margin: 0;
+  padding-left: 1.4em;
+  color: var(--muted);
+}
+#oak-arch li {
+  margin-bottom: 16px;
+  padding-left: 6px;
+  overflow-wrap: anywhere;
+}
+#oak-arch strong {
+  color: var(--text);
+  font-weight: 600;
+}
+#oak-arch li::marker,
+#oak-arch summary {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+#oak-arch summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+#oak-arch .btn {
+  height: auto;
+  min-height: 46px;
+  padding: 8px 14px;
+  overflow-wrap: anywhere;
+}
 [role="status"]:not(:empty) {
   display: block;
   margin-top: 10px;
@@ -166,6 +206,11 @@ main a:not(.btn) {
   }
   .method {
     padding-top: 36px;
+  }
+  #oak-arch {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-bottom: 28px;
   }
 }
 

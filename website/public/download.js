@@ -37,6 +37,11 @@ function copyButton(button, value) {
 
 $('command').hidden = false;
 copyButton($('command'), () => document.querySelector('#brew code').textContent);
+if (mobile && $('sample')) {
+  $('sample').hidden = true;
+  $('copy-guide').hidden = false;
+  copyButton($('copy-guide'), () => new URL('#oak-arch', location.origin + location.pathname).href);
+}
 
 function setup({ files, version, minecraft }, cpu) {
   if (

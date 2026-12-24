@@ -16,7 +16,7 @@
   <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css?v=zh-cn">
-  <link rel="stylesheet" href="/download.css">
+  <link rel="stylesheet" href="/download.css?v=oak-arch">
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -75,9 +75,34 @@
       </div>
     </section>
     <div class="extras">
+      <a href="#oak-arch">试搭橡木拱门</a>
       <a href="#jar">下载模组 JAR</a>
       <a href="/view/?lang=zh-CN">打开投影文件 ↗</a>
     </div>
+    <section class="method" id="oak-arch" tabindex="-1">
+      <div>
+        <img src="/assets/oak-arch.svg" width="112" height="112" alt="七块木板组成的拱门，左下角标出了第一块。">
+        <h2>试搭橡木拱门</h2>
+        <p>只需七块橡木木板。先在电脑上用 Minecraft Java 版 26.3 和 Litematica 试放第一块。</p>
+        <div class="actions">
+          <a class="btn" id="sample" href="/Oak-Arch.litematic" download>下载 Oak-Arch.litematic</a>
+          <button class="btn" id="copy-guide" type="button" hidden>复制教程链接，在电脑上打开</button>
+        </div>
+      </div>
+      <div>
+        <ol>
+          <li><strong>启动游戏。</strong>首次使用？先登录 Minecraft 官方启动器并关闭它，打开上方下载的应用，点击<strong>创建 Litescape 实例</strong>。在启动器中运行 Litescape，选择单人游戏，新建一个<strong>创造模式</strong>世界，在“世界”选项卡中选择<strong>超平坦</strong>。</li>
+          <li><strong>把文件拖进游戏。</strong>全屏时先按 <kbd>F11</kbd> 切换到窗口模式。按 <kbd>M</kbd>，选择<strong>加载原理图</strong>。将浏览器下载列表里的 <strong>Oak-Arch.litematic</strong> 拖到游戏列表中，确认复制。</li>
+          <li><strong>显示投影。</strong>选中 <strong>Oak-Arch</strong>，保持勾选<strong>创建放置实例</strong>，点击<strong>加载原理图</strong>。退出菜单，后退几步，转身找到半透明的拱门。</li>
+          <li><strong>放下第一块。</strong>在聊天栏输入 <code>/litweb</code>，在<strong>你的放置</strong>里选 <strong>Oak Arch</strong>。回到游戏，按 <kbd>E</kbd> 取出橡木木板，右键点击任一门柱正下方的地面。打开<strong>详情</strong>，查看<strong>建造进度</strong>是否为 <strong>1/7</strong>。</li>
+        </ol>
+        <details>
+          <summary>拖不进去，或进度没变？</summary>
+          <p>旧版可能不支持拖放。请使用上方应用创建的 26.3 实例。在浏览器下载列表中选择“在文件夹中显示”，把选中的文件拖到游戏的“加载原理图”界面。已有同名文件时，请勿覆盖。</p>
+          <p>直接打开文件只能预览。请让游戏继续运行，从游戏里的链接查看放置实例。几秒后仍为 0/7？敲掉放错的方块，在拱门底部的投影位置放一块橡木木板。</p>
+        </details>
+      </div>
+    </section>
     <section class="method" id="jar" tabindex="-1">
       <h2>手动安装 Fabric 模组</h2>
       <p>将 JAR 放入 <code>mods/</code> 文件夹。需要 Fabric Loader 0.20.1 或更新版本和 Fabric API，以及 Litematica 与 MaLiLib 或 BuildPrint。</p>
@@ -95,6 +120,6 @@
       <div class="actions"><code>brew install --cask GA16-24/tap/litescape</code><button type="button" class="btn" id="command" hidden>复制命令</button></div>
     </section>
   </main>
-  <script type="module" src="/download.js"></script>
+  <script type="module" src="/download.js?v=oak-arch"></script>
 </body>
 </html>

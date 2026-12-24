@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { readLitematic, stateKey } from '../desktop/litematic.js';
+import { toDense } from '../src/client/resources/web/sections.js';
 import { catalog } from '../website/downloads.mjs';
 import { architecture, asset, device, packages } from '../website/public/platform.js';
 
@@ -39,6 +41,24 @@ test('the two localized download routes link to each other, the appropriate home
     assert.ok(page.includes(`href="/view/${prefix === '/' ? '' : '?lang=zh-CN'}"`));
     assert.ok(page.includes('id="jar"'));
   }
+});
+
+test('both guides offer the same seven-plank schematic with an open doorway', () => {
+  for (const prefix of ['/', '/zh-cn/']) {
+    const page = read(`public${prefix}download.html`);
+    assert.ok(page.includes('href="#oak-arch"'));
+    assert.ok(page.includes('href="/Oak-Arch.litematic" download'));
+    assert.ok(page.includes('/litweb') && page.includes('1/7'));
+  }
+  const sample = readLitematic(readFileSync(new URL('../website/public/Oak-Arch.litematic', import.meta.url)));
+  assert.equal(sample.name, 'Oak Arch');
+  assert.deepEqual(sample.size, [3, 3, 1]);
+  const oak = 'minecraft:oak_planks';
+  const air = 'minecraft:air';
+  assert.deepEqual(
+    Array.from(toDense(sample.blocks), (i) => stateKey(sample.palette[i])),
+    [oak, air, oak, oak, air, oak, oak, oak, oak],
+  );
 });
 
 test('phones and iPads get sharing, unknown computers get no automatic download', () => {

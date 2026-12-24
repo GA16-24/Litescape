@@ -86,6 +86,15 @@ async function checkDownloads(browser, expect) {
       const manual = await page.inputValue('#choice input');
       expect(manual === (await page.getAttribute('#app', 'href')), 'copy fallback lost the package link');
     }
+    await page.click('a[href="#oak-arch"]');
+    expect((await page.isVisible('#sample')) === !mobile, 'wrong Oak Arch action');
+    if (mobile) {
+      await page.click('#copy-guide');
+      expect((await page.inputValue('#oak-arch input')) === `${ORIGIN}/zh-cn/download#oak-arch`, 'wrong guide link');
+    }
+    await page.click('#oak-arch summary');
+    expect(await page.isVisible('#oak-arch details p'), 'missing help for the first block');
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Oak Arch guide overflows');
     await page.click('a[href="#jar"]');
     await page.selectOption('#game', '1.21.8');
     expect((await page.getAttribute('#mod', 'href')).endsWith('%2B1.21.6.jar'), 'wrong Fabric jar');
