@@ -64,8 +64,10 @@ const showOverlay = () => {
   if (!el) return;
   const label = document.documentElement?.dataset?.dropLabel || '';
   const pill = el.firstChild;
-  pill.textContent = label;
-  pill.style.display = label ? '' : 'none';
+  if (pill) {
+    pill.textContent = label;
+    pill.style.display = label ? '' : 'none';
+  }
   el.style.display = 'grid';
 };
 const hideOverlay = () => {

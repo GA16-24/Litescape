@@ -641,7 +641,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       Boolean(e.senderFrame?.url?.startsWith(`${ORIGIN}/`))
     );
   };
-  const isWaitingFrame = (e) => /^file:.*\/waiting\.html(?:[?#]|$)/i.test(e.senderFrame?.url ?? '');
+  const isWaitingFrame = (e) => /^file:[^?#]*\/waiting\.html(?:[?#]|$)/i.test(e.senderFrame?.url ?? '');
   ipcMain.on('farm-prefs', (e) => {
     if (!isLocalWindow(e)) {
       e.returnValue = null;
@@ -666,30 +666,36 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
   let langSeq = 0;
-  ipcMain.on('farm-lang', async (e, code) => {
+  let langQueue = Promise.resolve();
+  ipcMain.on('farm-lang', (e, code) => {
     if (!isLocalWindow(e) || choose(code, []) !== code) return;
     const seq = ++langSeq;
-    if (code !== lang) {
-      await use(code);
+    const task = langQueue.then(async () => {
       if (seq !== langSeq) return;
-      if (farmWin && !farmWin.isDestroyed()) farmWin.setTitle(t('Farm Test'));
-      for (const w of BrowserWindow.getAllWindows())
-        if (!w.isDestroyed() && w.webContents.getURL().startsWith('file:')) w.webContents.reload();
-    }
-    if (seq !== langSeq) return;
-    const target = path.join(app.getPath('userData'), 'lang.json');
-    try {
-      let current = null;
-      try {
-        current = JSON.parse(fs.readFileSync(target, 'utf8'));
-      } catch {}
-      if (current !== code) {
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, JSON.stringify(code));
+      if (code !== lang) {
+        await use(code);
+        if (seq !== langSeq) return;
+        if (farmWin && !farmWin.isDestroyed()) farmWin.setTitle(t('Farm Test'));
+        for (const w of BrowserWindow.getAllWindows())
+          if (!w.isDestroyed() && w.webContents.getURL().startsWith('file:')) w.webContents.reload();
       }
-    } catch (err) {
-      console.warn("Couldn't save the language:", err.message);
-    }
+      if (seq !== langSeq) return;
+      const target = path.join(app.getPath('userData'), 'lang.json');
+      try {
+        let current = null;
+        try {
+          current = JSON.parse(fs.readFileSync(target, 'utf8'));
+        } catch {}
+        if (current !== code) {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, JSON.stringify(code));
+        }
+      } catch (err) {
+        console.warn("Couldn't save the language:", err.message);
+      }
+    });
+    langQueue = task.catch(() => {});
+    return task;
   });
   ipcMain.on('farm-focus', (e) => {
     if (!isLocalWindow(e)) return;

@@ -297,6 +297,16 @@ test('local windows sync prefs, theme, language and focus while rejecting unrela
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'lang.json'), 'utf8')), 'de');
   assert.equal(farmWin.getTitle(), 'Farmtest');
 
+  // Overlapping switches serialize so reverting before an earlier import resolves keeps the latest language.
+  const firstSwitch = stub.listeners['farm-lang'](fromFile, 'fr');
+  const secondSwitch = stub.listeners['farm-lang'](fromFile, 'en');
+  await Promise.all([firstSwitch, secondSwitch]);
+  const finalPrefs = { ...fromFile, returnValue: undefined };
+  stub.listeners['farm-prefs'](finalPrefs);
+  assert.equal(finalPrefs.returnValue.lang, 'en');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'lang.json'), 'utf8')), 'en');
+  assert.equal(farmWin.getTitle(), 'Farm Test');
+
   stub.focused = null;
   let restored = 0;
   farmWin.isMinimized = () => true;
@@ -331,11 +341,14 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
 
   const homeEvent = { senderFrame: { url: 'file:///app/waiting.html' } };
   const settingsEvent = { senderFrame: { url: 'file:///app/settings.html' } };
+  const spoofEvent = { senderFrame: { url: 'file:///app/settings.html?x=/waiting.html' } };
   const webEvent = { senderFrame: { url: 'http://127.0.0.1:8723/' } };
   assert.throws(() => stub.handlers['home-schematics'](webEvent), /Not allowed/);
   assert.throws(() => stub.handlers['home-schematics'](settingsEvent), /Not allowed/);
+  assert.throws(() => stub.handlers['home-schematics'](spoofEvent), /Not allowed/);
   await assert.rejects(() => stub.handlers['open-schematic-id'](webEvent, 'abc'), /Not allowed/);
   await assert.rejects(() => stub.handlers['open-schematic-id'](settingsEvent, 'abc'), /Not allowed/);
+  await assert.rejects(() => stub.handlers['open-schematic-id'](spoofEvent, 'abc'), /Not allowed/);
 
   const listed = stub.handlers['home-schematics'](homeEvent);
   assert.deepEqual(
