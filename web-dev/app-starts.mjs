@@ -124,6 +124,7 @@ try {
   );
   await reopened.locator('#set-lang').selectOption('de', { force: true });
   await reopened.locator('html[lang="de"] #jump-mats').waitFor();
+  await launcher.locator('html[lang="de"]').waitFor();
   await farm.locator('#farm-pick-afk[aria-pressed=true]').waitFor();
   await farm.locator('#farm-pick-afk').click();
 
@@ -203,7 +204,7 @@ try {
   const toolbar = launcher.locator('#upgrade');
   await toolbar.focus();
   await launcher.evaluate(() => window.litescape.update('check'));
-  await launcher.getByRole('tooltip').getByText("You're up to date").waitFor({ timeout: 10000 });
+  await launcher.getByRole('tooltip').getByText('Du bist auf dem neuesten Stand').waitFor({ timeout: 10000 });
   await toolbar.press('Escape');
   await launcher.locator('#update-tip').waitFor({ state: 'hidden' });
   assert.equal(
