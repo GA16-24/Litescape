@@ -12,7 +12,7 @@
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
     font: 14px/1.5 system-ui, sans-serif; }
   main { width: min(560px, 100% - 32px); padding: 48px 0; }
-  header { text-align: center; padding-bottom: 32px; }
+  header { text-align: center; padding-bottom: 24px; }
   h1 { font-size: 24px; font-weight: 650; margin: 4px 0; }
   h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
   p { margin: 0; color: var(--muted); }
@@ -21,6 +21,8 @@
   #open { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px; margin-top: 18px;
     font-size: 16px; font-weight: 550; }
   #open svg { flex: none; }
+  .drop-hint { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  :root[data-drop-active='1'] .drop-hint { color: var(--accent); font-weight: 500; }
   #installer { margin-top: 20px; }
   #installer h2 { font-size: 14px; }
   ul { list-style: none; margin: 12px 0; padding: 0; border-top: 1px solid var(--line); }
@@ -37,6 +39,19 @@
   .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   .primary:hover { filter: brightness(1.08); }
   button:disabled { opacity: .5; cursor: default; }
+  #recent-group:not([hidden]) + #local-group { margin-top: 18px; }
+  .schematics { margin: 8px 0 0; }
+  .schematics li { padding: 0; }
+  .schematic { width: calc(100% + 20px); margin-inline: -10px; display: flex; align-items: baseline;
+    justify-content: space-between; gap: 12px; padding: 9px 10px; border: 0; border-radius: 6px; text-align: left; }
+  .schematic:hover:enabled { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .schematic .name { flex: 1 1 auto; min-width: 0; }
+  .schematic .meta { flex: none; font-size: 12px; }
+  .schematic .chevron { flex: none; color: var(--muted); font-size: 15px; line-height: 1; }
+  .schematic:hover:enabled .chevron { color: var(--accent); }
+  #recent-more, #local-more { margin-top: 10px; font-size: 13px; }
+  #schematics-error:not(:empty) { margin-top: 8px; }
+  [hidden] { display: none; }
   /* the title bar is hidden on macOS, so this strip drags the window */
   body::before { content: ''; position: fixed; inset: 0 0 auto; height: 40px; -webkit-app-region: drag; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -93,7 +108,21 @@
       </svg>
       Open a schematic
     </button>
+    <p class="drop-hint">Or drop .litematic, .schem or .nbt files onto this window.</p>
   </header>
+  <section id="schematics" aria-label="Schematics" hidden>
+    <div id="recent-group" hidden>
+      <h2 id="recent-title">Recent schematics</h2>
+      <ul id="recent-list" class="schematics" aria-labelledby="recent-title"></ul>
+      <button id="recent-more" type="button" hidden></button>
+    </div>
+    <div id="local-group" hidden>
+      <h2 id="local-title">Local schematics</h2>
+      <ul id="local-list" class="schematics" aria-labelledby="local-title"></ul>
+      <button id="local-more" type="button" hidden></button>
+    </div>
+    <p id="schematics-error" class="note warn" role="alert"></p>
+  </section>
   <section aria-labelledby="game-title">
     <h2 id="game-title">Waiting for Minecraft</h2>
     <p>Start Minecraft with Litescape to see your placements here.</p>

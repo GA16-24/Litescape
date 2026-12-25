@@ -51,6 +51,7 @@ export default {
     'Error de descarga. Comprueba la conexión y el espacio libre.',
   'Downloading the server…': 'Descargando el servidor…',
   'Downloading…': 'Descargando…',
+  'Drop schematic files to open': 'Suelta archivos de esquema para abrirlos',
   Edit: 'Edición',
   Exit: 'Salir',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric aún no es compatible con Minecraft {mc}',
@@ -95,6 +96,7 @@ export default {
     one: 'Litescape {version} funciona con {ready} de {n} instancia encontrada.',
     other: 'Litescape {version} funciona con {ready} de las {n} instancias encontradas.',
   },
+  'Local schematics': 'Esquemas locales',
   'Looking for Minecraft instances…': 'Buscando instancias de Minecraft…',
   'Measure a farm’s hourly output on a local test server.':
     'Mide la producción por hora de una granja en un servidor de prueba local.',
@@ -119,11 +121,14 @@ export default {
   'Open a schematic': 'Abrir un esquema',
   'Open folder': 'Abrir carpeta',
   'Open installer': 'Abrir instalador',
+  'Or drop .litematic, .schem or .nbt files onto this window.':
+    'O arrastra archivos .litematic, .schem o .nbt a esta ventana.',
   Paste: 'Pegar',
   'Paste and Match Style': 'Pegar con el mismo estilo',
   'Preparing installation…': 'Preparando la instalación…',
   Quit: 'Salir',
   'Quit {app}': 'Salir de {app}',
+  'Recent schematics': 'Esquemas recientes',
   Redo: 'Rehacer',
   'Release notes · {notes}': 'Notas de la versión · {notes}',
   Reload: 'Recargar',
@@ -147,6 +152,8 @@ export default {
   'Settings…': 'Ajustes…',
   'Show All': 'Mostrar todo',
   'Show Substitutions': 'Mostrar sustituciones',
+  'Show all ({n})': 'Mostrar todos ({n})',
+  'Show fewer': 'Mostrar menos',
   'Smart Dashes': 'Guiones inteligentes',
   'Smart Quotes': 'Comillas tipográficas',
   Speech: 'Voz',
@@ -166,6 +173,7 @@ export default {
   'Test a farm': 'Probar una granja',
   'Test server': 'Servidor de prueba',
   'Text Replacement': 'Sustitución de texto',
+  'That schematic file is gone.': 'Ese archivo de esquema ya no existe.',
   'The instance changed. Check the list and try again.':
     'La instancia ha cambiado. Revisa la lista y vuelve a intentarlo.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':
