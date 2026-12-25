@@ -2,7 +2,7 @@
 import { EventEmitter } from 'node:events';
 import { pathToFileURL } from 'node:url';
 
-export const stub = { userData: '', menu: null, focused: null, handlers: {}, listeners: {}, opened: [] };
+export const stub = { userData: '', menu: null, focused: null, appFocus: [], handlers: {}, listeners: {}, opened: [] };
 
 class Contents extends EventEmitter {
   constructor(owner) {
@@ -85,7 +85,9 @@ class App extends EventEmitter {
   isReady = () => true;
   setAsDefaultProtocolClient() {}
   setAppUserModelId() {}
-  focus() {}
+  focus(opts) {
+    stub.appFocus.push(opts ?? null);
+  }
   quit() {}
   exit() {}
 }

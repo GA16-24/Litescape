@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Open Litescape",
   "litweb.chat.or_command": " (or /litweb)",
-  "litweb.command.opening_app": "Opening the Litescape app",
+  "litweb.command.app_fallback": "Litescape app did not respond; opened %s",
+  "litweb.command.not_running": "Litescape viewer is not running (check latest.log)",
   "litweb.command.opened": "Opened %s",
+  "litweb.command.opening_app": "Opening the Litescape app",
   "key.litweb.material_hud": "Litescape · Toggle material gathering HUD",
   "litweb.hud.title": "Materials",
   "litweb.hud.none": "No schematic selected",

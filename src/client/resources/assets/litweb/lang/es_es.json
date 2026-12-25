@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Abrir Litescape",
   "litweb.chat.or_command": " (o /litweb)",
-  "litweb.command.opening_app": "Abriendo la aplicación de Litescape",
+  "litweb.command.app_fallback": "La aplicación de Litescape no respondió; abierto: %s",
+  "litweb.command.not_running": "El visor de Litescape no está en ejecución (revisa latest.log)",
   "litweb.command.opened": "Abierto: %s",
+  "litweb.command.opening_app": "Abriendo la aplicación de Litescape",
   "key.litweb.material_hud": "Litescape · Mostrar/ocultar HUD de materiales",
   "litweb.hud.title": "Materiales",
   "litweb.hud.none": "Ningún plano seleccionado",

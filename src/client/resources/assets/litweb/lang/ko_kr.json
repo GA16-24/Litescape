@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Litescape 열기",
   "litweb.chat.or_command": " (또는 /litweb)",
-  "litweb.command.opening_app": "Litescape 앱을 여는 중",
+  "litweb.command.app_fallback": "Litescape 앱이 응답하지 않아 %s 열림",
+  "litweb.command.not_running": "Litescape 뷰어가 실행되고 있지 않습니다 (latest.log 확인)",
   "litweb.command.opened": "%s 열림",
+  "litweb.command.opening_app": "Litescape 앱을 여는 중",
   "key.litweb.material_hud": "Litescape · 재료 HUD 전환",
   "litweb.hud.title": "재료 목록",
   "litweb.hud.none": "선택된 설계도 없음",

@@ -55,8 +55,9 @@ import org.jspecify.annotations.Nullable;
 /** Local HTTP server for the web app. Binds to loopback; Phone adds a read-only listener on the local network when turned on. */
 final class WebServer {
 	static final int CLIENT_READ_MAX = 4_194_304;
+	static final int PORT_MIN = 8723, PORT_MAX = 8732;
 	private static final Minecraft mc = Minecraft.getInstance();
-	static int port;
+	static volatile int port;
 	static @Nullable HttpServer server;
 	/** null until the server has answered a region read; reset on disconnect. */
 	static volatile @Nullable Boolean regionRead;
@@ -93,7 +94,7 @@ final class WebServer {
 	private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("litweb").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
 
 	static void start() {
-		for (int p = 8723; p < 8733; p++) {
+		for (int p = PORT_MIN; p <= PORT_MAX; p++) {
 			try {
 				server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), p), 0);
 				server.setExecutor(Executors.newFixedThreadPool(8, r -> {
@@ -120,6 +121,8 @@ final class WebServer {
 	static void stop() {
 		Phone.stop();
 		if (server != null) server.stop(0);
+		server = null;
+		port = 0;
 	}
 
 	static String url() {

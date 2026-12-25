@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "打开 Litescape",
   "litweb.chat.or_command": " （或 /litweb）",
-  "litweb.command.opening_app": "正在打开 Litescape 应用",
+  "litweb.command.app_fallback": "Litescape 应用未响应，已打开 %s",
+  "litweb.command.not_running": "Litescape 查看器未运行（请检查 latest.log）",
   "litweb.command.opened": "已打开 %s",
+  "litweb.command.opening_app": "正在打开 Litescape 应用",
   "key.litweb.material_hud": "Litescape · 切换备货 HUD",
   "litweb.hud.title": "备货清单",
   "litweb.hud.none": "未选择投影",

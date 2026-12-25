@@ -24,10 +24,7 @@ import { reloadOnCrash } from './recover.js';
 import { readList, writeList } from './savefile.js';
 import { refresh } from './scan-worker.js';
 import { setupUpdates } from './updater.js';
-import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
-
-// The mod serves the viewer on the first free port in 8723-8732 (WebServer.java).
-const PORTS = Array.from({ length: 10 }, (_, i) => 8723 + i);
+import { argOpenTarget, freeNumber, openTarget, PORTS, resume, VIEWERS, windowTitle } from './windows.js';
 
 /** busy: also true for a game too slow to answer. Its main thread does, and can be stuck for seconds loading a world. */
 async function alive(url, busy = false) {
@@ -98,14 +95,27 @@ if (app.isPackaged) app.setAsDefaultProtocolClient('litescape');
 // last viewer address it showed.
 let win = null;
 const viewers = new Map();
+let ready = false;
 let quitting = false;
+let requested = argOpenTarget(process.argv);
+let poll = () => {};
+let pollTimer = null;
+function raise(w) {
+  if (!w || w.isDestroyed()) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  if (process.platform === 'darwin') app.focus({ steal: true }); // elsewhere focus() is enough
+  w.focus();
+}
 function show() {
   // Every viewer window was closed while Farm Test or Settings kept the app open: open one. Not before ready or mid-quit.
-  if (!win) return void (app.isReady() && !quitting && openViewer());
-  if (win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
+  if (!win) return void (ready && !quitting && raise(openViewer()));
+  raise(win);
+}
+function routeOpen(target) {
+  if (target) requested = target;
+  show();
+  poll();
 }
 // Schematic files the OS hands the app: double-clicked, picked with Open With, or dropped on its Dock icon or program
 // file. macOS sends open-file, even before the app is ready; Windows and Linux put them in the arguments of a launch,
@@ -117,7 +127,7 @@ let openFiles = (paths) => pending.push(...paths);
 app.on('second-instance', (_e, argv, cwd) => {
   const files = launchFiles(argv, cwd);
   if (files.length) openFiles(files);
-  else show();
+  else routeOpen(argOpenTarget(argv));
 });
 // macOS sends one open-file per file, all at once, so they're gathered into one call: one dialog for any that fail.
 const opening = [];
@@ -130,15 +140,11 @@ app.on('open-file', (e, file) => {
 // which a page can't do by itself when Minecraft is in front.
 ipcMain.on('focus', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!viewers.has(w)) return;
-  if (w.isMinimized()) w.restore();
-  w.show();
-  if (process.platform === 'darwin') app.focus({ steal: true }); // elsewhere focus() is enough
-  w.focus();
+  if (viewers.has(w)) raise(w);
 });
-app.on('open-url', (e) => {
+app.on('open-url', (e, url) => {
   e.preventDefault();
-  show();
+  routeOpen(openTarget(url));
 });
 
 // Packaged builds carry the mod jar as a resource (see extraResources); `npm start` uses the Gradle output.
@@ -663,6 +669,7 @@ function openViewer(at = null, from = null) {
 app.whenReady().then(async () => {
   setupTheme();
   await setupLang();
+  ready = true;
   openViewer();
   setupInstaller();
   updater = setupUpdates(viewers, () => changes > 0 || opening.length > 0 || server.state !== 'stopped');
@@ -677,15 +684,40 @@ app.whenReady().then(async () => {
     return !!openViewer(at.href, from);
   });
 
-  // Follows the game if it restarts on another port.
+  // Follows the requested client port, or the first running game on 8723-8732.
+  let polling = false;
+  let pollAgain = false;
   const tick = async () => {
-    const url = current && (await alive(current, true)) ? current : await findViewer();
-    if (!updater.installing() && url !== current) {
-      current = url;
-      for (const w of viewers.keys()) follow(w);
+    if (polling) {
+      pollAgain = true;
+      return;
     }
-    setTimeout(tick, 2000);
+    polling = true;
+    clearTimeout(pollTimer);
+    try {
+      do {
+        pollAgain = false;
+        const wanted = requested;
+        requested = null;
+        let url = null;
+        if (wanted && (await alive(wanted, true))) url = wanted;
+        else if (current && (await alive(current, true))) url = current;
+        else url = await findViewer();
+        if (requested) {
+          pollAgain = true;
+          continue;
+        }
+        if (!updater.installing() && url !== current) {
+          current = url;
+          for (const w of viewers.keys()) follow(w);
+        }
+      } while (pollAgain);
+    } finally {
+      polling = false;
+      if (!quitting) pollTimer = setTimeout(tick, 2000);
+    }
   };
+  poll = tick;
   tick();
 });
 
@@ -697,6 +729,7 @@ app.on('before-quit', (e) => {
     return;
   }
   quitting = true;
+  clearTimeout(pollTimer);
   if (!server.running) return;
   e.preventDefault();
   server.stop().then(() => app.quit());

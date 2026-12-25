@@ -61,7 +61,7 @@ Litescape is a Fabric mod for Minecraft 1.21.1 to 26.3. It shows your Litematica
 - **PNG screenshots.** Press <kbd>S</kbd> and choose 1080p, 2K QHD or 4K UHD. Preview the current aspect ratio, 16:9, 9:16 or square. Orbit, pan and zoom to frame the shot. The gray area stays out of the PNG.
 - **Viewer things.** Layer slicing, hover to identify a block, click to isolate a material, turntable and build timelapse videos, a <kbd>⌘K</kbd> command palette, light and dark themes, and 10 languages, with blocks and items named as the game names them.
 
-Type `/litweb` in game, or click the link in chat.
+Type `/litweb` in game, click the link in chat, or bind **Open Litescape** under Controls → Key Binds. Use `/litweb browser` to open the viewer in your web browser even when the desktop app is installed.
 
 The [wiki](https://github.com/GA16-24/Litescape/wiki) has step-by-step guides, every server setting and command, and answers to common problems.
 
