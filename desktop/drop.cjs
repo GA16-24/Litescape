@@ -3,17 +3,33 @@
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 // Local viewer and Farm Test pages run without preload.cjs, so only safe theme/language/focus IPC is exposed here.
-if (globalThis.location?.protocol === 'litescape-app:' && globalThis.location.host === 'viewer') {
-  contextBridge.exposeInMainWorld('litescape', {
-    setTheme: (theme) => ipcRenderer.send('farm-theme', theme),
-    setLang: (code) => ipcRenderer.send('farm-lang', code),
-    focus: () => ipcRenderer.send('farm-focus'),
-  });
-} else if (globalThis.location?.protocol === 'file:' && /(?:^|\/)waiting\.html$/i.test(globalThis.location.pathname)) {
-  contextBridge.exposeInMainWorld('litescapeHome', {
-    schematics: () => ipcRenderer.invoke('home-schematics'),
-    openSchematicId: (id) => ipcRenderer.invoke('open-schematic-id', id),
-  });
+if (globalThis === globalThis.top) {
+  if (globalThis.location?.protocol === 'litescape-app:' && globalThis.location.host === 'viewer') {
+    // Align a freshly opened local window with the app's current theme/language before app.js reads localStorage.
+    try {
+      if (!globalThis.sessionStorage?.getItem('litescape.synced')) {
+        const prefs = ipcRenderer.sendSync('farm-prefs');
+        if (prefs && typeof prefs === 'object') {
+          globalThis.localStorage?.setItem('litweb.theme', prefs.theme || '');
+          globalThis.localStorage?.setItem('litweb.lang', prefs.lang || 'en');
+          globalThis.sessionStorage?.setItem('litescape.synced', '1');
+        }
+      }
+    } catch {}
+    contextBridge.exposeInMainWorld('litescape', {
+      setTheme: (theme) => ipcRenderer.send('farm-theme', theme),
+      setLang: (code) => ipcRenderer.send('farm-lang', code),
+      focus: () => ipcRenderer.send('farm-focus'),
+    });
+  } else if (
+    globalThis.location?.protocol === 'file:' &&
+    /(?:^|\/)waiting\.html$/i.test(globalThis.location.pathname)
+  ) {
+    contextBridge.exposeInMainWorld('litescapeHome', {
+      schematics: () => ipcRenderer.invoke('home-schematics'),
+      openSchematicId: (id) => ipcRenderer.invoke('open-schematic-id', id),
+    });
+  }
 }
 
 // For MAC_CHROME in chrome.js. Zooming changes the viewport's size in CSS pixels, so it fires resize.
@@ -58,14 +74,14 @@ const hideOverlay = () => {
   if (overlay) overlay.style.display = 'none';
 };
 
-const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+const hasFiles = (e) => Boolean(e.dataTransfer?.types?.includes?.('Files'));
 addEventListener('dragenter', (e) => {
-  if (!hasFiles(e)) return;
+  if (!e.isTrusted || !hasFiles(e)) return;
   dragDepth++;
   if (dragDepth === 1) showOverlay();
 });
 addEventListener('dragover', (e) => {
-  if (!hasFiles(e)) return;
+  if (!e.isTrusted || !hasFiles(e)) return;
   e.preventDefault();
   if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   if (!dragDepth) {
@@ -73,8 +89,8 @@ addEventListener('dragover', (e) => {
     showOverlay();
   }
 });
-addEventListener('dragleave', () => {
-  if (dragDepth > 0 && --dragDepth === 0) hideOverlay();
+addEventListener('dragleave', (e) => {
+  if (dragDepth > 0 && (!e.relatedTarget || --dragDepth === 0)) hideOverlay();
 });
 addEventListener('dragend', hideOverlay);
 addEventListener('blur', hideOverlay);

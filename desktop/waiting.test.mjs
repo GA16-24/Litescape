@@ -152,13 +152,16 @@ test('home screen renders recent and local schematics, expands lists and handles
   assert.deepEqual(opened, ['r0']);
   assert.equal(dom.get('schematics-error').textContent, '');
 
+  // Missing last schematic keeps the section visible so the alert stays readable until cleared.
   payload = { recent: [{ id: 'missing', name: 'gone', folder: 'Downloads', modified: 0 }], local: [] };
   await dom.get('open').onclick();
   assert.equal(dom.get('local-group').hidden, true);
+  payload = { recent: [], local: [] };
   await dom.get('recent-list').children[0].children[0].onclick();
   assert.equal(dom.get('schematics-error').textContent, 'That schematic file is gone.');
+  assert.equal(dom.get('schematics').hidden, false);
 
-  payload = { recent: [], local: [] };
   await dom.get('open').onclick();
+  assert.equal(dom.get('schematics-error').textContent, '');
   assert.equal(dom.get('schematics').hidden, true);
 });

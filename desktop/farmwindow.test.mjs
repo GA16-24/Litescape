@@ -241,7 +241,7 @@ test('pickSchematic enables multiSelections and records all selected files', asy
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'schematics.json'), 'utf8')), [source, second]);
 });
 
-test('local windows sync theme, language and focus while rejecting unrelated senders', async (context) => {
+test('local windows sync prefs, theme, language and focus while rejecting unrelated senders', async (context) => {
   const { root, source, farm } = await fixture(context);
   const prevTheme = nativeTheme.themeSource;
   const { use, lang } = await import('./i18n.js');
@@ -262,28 +262,50 @@ test('local windows sync theme, language and focus while rejecting unrelated sen
   await farm.openFarm();
   const farmWin = BrowserWindow.getAllWindows().at(-1);
 
-  stub.listeners['farm-theme']({ sender: other.webContents }, 'dark');
+  const fromFile = { sender: fileWin.webContents, senderFrame: { url: 'litescape-app://viewer/index.html' } };
+  const fromFarm = { sender: farmWin.webContents, senderFrame: { url: 'litescape-app://viewer/farm.html' } };
+  const fromCrash = { sender: fileWin.webContents, senderFrame: { url: 'data:text/html,crash' } };
+  const fromOther = { sender: other.webContents, senderFrame: { url: 'litescape-app://viewer/index.html' } };
+
+  const badPrefs = { ...fromOther, returnValue: undefined };
+  stub.listeners['farm-prefs'](badPrefs);
+  assert.equal(badPrefs.returnValue, null);
+  const goodPrefs = { ...fromFile, returnValue: undefined };
+  stub.listeners['farm-prefs'](goodPrefs);
+  assert.deepEqual(goodPrefs.returnValue, { theme: '', lang: 'en' });
+
+  stub.listeners['farm-theme'](fromOther, 'dark');
+  stub.listeners['farm-theme'](fromCrash, 'dark');
+  stub.listeners['farm-theme'](fromFile, 'invalid');
   assert.equal(nativeTheme.themeSource, prevTheme);
-  stub.listeners['farm-theme']({ sender: fileWin.webContents }, 'dark');
+  stub.listeners['farm-theme'](fromFile, 'dark');
   assert.equal(nativeTheme.themeSource, 'dark');
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'theme.json'), 'utf8')), 'dark');
-  stub.listeners['farm-theme']({ sender: farmWin.webContents }, '');
+  const darkPrefs = { ...fromFarm, returnValue: undefined };
+  stub.listeners['farm-prefs'](darkPrefs);
+  assert.deepEqual(darkPrefs.returnValue, { theme: 'dark', lang: 'en' });
+  stub.listeners['farm-theme'](fromFarm, '');
   assert.equal(nativeTheme.themeSource, 'system');
 
-  await stub.listeners['farm-lang']({ sender: other.webContents }, 'de');
+  await stub.listeners['farm-lang'](fromOther, 'de');
+  await stub.listeners['farm-lang'](fromCrash, 'de');
   assert.equal(reloaded, 0);
-  await stub.listeners['farm-lang']({ sender: fileWin.webContents }, 'not-a-lang');
+  await stub.listeners['farm-lang'](fromFile, 'not-a-lang');
   assert.equal(reloaded, 0);
-  await stub.listeners['farm-lang']({ sender: fileWin.webContents }, 'de');
+  await stub.listeners['farm-lang'](fromFile, 'de');
   assert.equal(reloaded, 1);
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'lang.json'), 'utf8')), 'de');
   assert.equal(farmWin.getTitle(), 'Farmtest');
 
   stub.focused = null;
-  stub.listeners['farm-focus']({ sender: other.webContents });
+  let restored = 0;
+  farmWin.isMinimized = () => true;
+  farmWin.restore = () => restored++;
+  stub.listeners['farm-focus'](fromOther);
   assert.equal(stub.focused, null);
-  stub.listeners['farm-focus']({ sender: farmWin.webContents });
+  stub.listeners['farm-focus'](fromFarm);
   assert.equal(stub.focused, farmWin);
+  assert.equal(restored, 1);
 
   fileWin.close();
   farmWin.close();
@@ -291,11 +313,16 @@ test('local windows sync theme, language and focus while rejecting unrelated sen
   waiting.close();
 });
 
-test('home-schematics and open-schematic-id serve recent and local lists only to file: pages', async (context) => {
+test('home-schematics and open-schematic-id serve recent and local lists only to waiting.html', async (context) => {
   const { root, source, dir } = await fixture(context);
   const second = path.join(dir, 'extra.litematic');
   fs.writeFileSync(second, cottage);
   fs.utimesSync(second, 5, 5);
+  const worldEditDir = path.join(root, 'config', 'worldedit', 'schematics');
+  fs.mkdirSync(worldEditDir, { recursive: true });
+  const weFile = path.join(worldEditDir, 'bridge.litematic');
+  fs.writeFileSync(weFile, cottage);
+  fs.utimesSync(weFile, 3, 3);
   const outsideDir = path.join(root, 'Downloads');
   fs.mkdirSync(outsideDir);
   const recentFile = path.join(outsideDir, 'recent-build.litematic');
@@ -303,9 +330,12 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
   fs.writeFileSync(path.join(root, 'schematics.json'), JSON.stringify([recentFile, source]));
 
   const homeEvent = { senderFrame: { url: 'file:///app/waiting.html' } };
+  const settingsEvent = { senderFrame: { url: 'file:///app/settings.html' } };
   const webEvent = { senderFrame: { url: 'http://127.0.0.1:8723/' } };
   assert.throws(() => stub.handlers['home-schematics'](webEvent), /Not allowed/);
+  assert.throws(() => stub.handlers['home-schematics'](settingsEvent), /Not allowed/);
   await assert.rejects(() => stub.handlers['open-schematic-id'](webEvent, 'abc'), /Not allowed/);
+  await assert.rejects(() => stub.handlers['open-schematic-id'](settingsEvent, 'abc'), /Not allowed/);
 
   const listed = stub.handlers['home-schematics'](homeEvent);
   assert.deepEqual(
@@ -317,12 +347,22 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
   );
   assert.deepEqual(
     listed.local.map((f) => [f.name, f.folder]),
-    [['extra', path.basename(root)]],
+    [
+      ['extra', path.basename(root)],
+      ['bridge', `${path.basename(root)} · WorldEdit`],
+    ],
   );
   assert.equal('path' in listed.recent[0], false);
 
-  const missing = await stub.handlers['open-schematic-id'](homeEvent, 'does-not-exist');
-  assert.deepEqual(missing, { ok: false, missing: true });
+  assert.deepEqual(await stub.handlers['open-schematic-id'](homeEvent, ''), { ok: false, missing: true });
+  assert.deepEqual(await stub.handlers['open-schematic-id'](homeEvent, 'does-not-exist'), { ok: false, missing: true });
+
+  // Deleting a file within the 3s cache window immediately reports missing instead of reading stale cache.
+  fs.rmSync(weFile);
+  assert.deepEqual(await stub.handlers['open-schematic-id'](homeEvent, listed.local[1].id), {
+    ok: false,
+    missing: true,
+  });
 
   const opened = await stub.handlers['open-schematic-id'](homeEvent, listed.local[0].id);
   assert.equal(opened.ok, true);

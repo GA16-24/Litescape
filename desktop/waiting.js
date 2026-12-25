@@ -82,6 +82,14 @@ function render({ mod, instances, searched }) {
   list.replaceChildren(...instances.map((i) => row(i, names.get(i.name) > 1)));
 }
 
+function formatError(e) {
+  const message = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  return {
+    message,
+    formatted: /[.。]$/.test(message) ? message : t('{error}.', { error: message }),
+  };
+}
+
 let busy = false;
 async function act(action, arg) {
   if (busy) return; // the window got the focus back during an install
@@ -100,7 +108,7 @@ async function act(action, arg) {
     if (error.textContent === t('The instance changed. Check the list and try again.')) error.textContent = '';
   } catch (e) {
     summary.textContent = before;
-    const message = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    const { message, formatted } = formatError(e);
     if (message === t('The instance changed. Check the list and try again.')) {
       try {
         render(await window.litescape.instances());
@@ -111,9 +119,7 @@ async function act(action, arg) {
     // Windows locks a loaded jar, so a file error usually means the game is still running.
     error.textContent = /^E[A-Z]+:/.test(message)
       ? t('{error}. If Minecraft is running in that instance, close it and try again.', { error: message })
-      : /[.。]$/.test(message)
-        ? message
-        : t('{error}.', { error: message });
+      : formatted;
     error.scrollIntoView({ block: 'nearest' }); // it's below the list
   } finally {
     busy = false;
@@ -168,7 +174,8 @@ function renderSchematicGroup(groupEl, listEl, moreEl, items, expanded, toggle) 
 function renderSchematics() {
   const section = document.getElementById('schematics');
   if (!section) return;
-  section.hidden = schematics.recent.length === 0 && schematics.local.length === 0;
+  const hasError = Boolean(document.getElementById('schematics-error')?.textContent);
+  section.hidden = schematics.recent.length === 0 && schematics.local.length === 0 && !hasError;
   renderSchematicGroup(
     document.getElementById('recent-group'),
     document.getElementById('recent-list'),
@@ -193,6 +200,10 @@ function renderSchematics() {
   );
 }
 
+function setSchematicsDisabled(disabled) {
+  for (const b of document.querySelectorAll('#schematics .schematic')) b.disabled = disabled;
+}
+
 async function loadSchematics() {
   if (!window.litescapeHome?.schematics) return;
   try {
@@ -210,22 +221,23 @@ async function openSavedSchematic(id) {
   openingSchematic = true;
   const errEl = document.getElementById('schematics-error');
   if (errEl) errEl.textContent = '';
-  renderSchematics();
+  setSchematicsDisabled(true);
   try {
     const res = await window.litescapeHome.openSchematicId(id);
     if (res?.missing && errEl) errEl.textContent = t('That schematic file is gone.');
   } catch (e) {
-    if (errEl) {
-      const message = e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-      errEl.textContent = /[.。]$/.test(message) ? message : t('{error}.', { error: message });
-    }
+    if (errEl) errEl.textContent = formatError(e).formatted;
   } finally {
     openingSchematic = false;
+    setSchematicsDisabled(false);
     await loadSchematics();
+    renderSchematics();
   }
 }
 
 document.getElementById('open').onclick = async () => {
+  const errEl = document.getElementById('schematics-error');
+  if (errEl) errEl.textContent = '';
   await window.litescape.openSchematic();
   await loadSchematics();
 };
@@ -236,8 +248,8 @@ document.getElementById('server').onclick = () => window.litescape.openServer();
 document.getElementById('farm').onclick = () => window.litescape.openFarm();
 setupUpdateButton(window.litescape, document);
 window.addEventListener('focus', () => {
-  loadSchematics();
-  act('instances');
+  if (busy) loadSchematics();
+  else act('instances');
 });
 loadSchematics();
 act('instances');

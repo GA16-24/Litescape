@@ -2,6 +2,7 @@
 // Its API has no network port and isn't available to the app's other pages.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   app,
@@ -402,14 +403,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
     let data = mod && readZipEntry(mod.file, `web${rel}`);
     if (!data) return new Response('Not found', { status: 404 });
-    // The viewer opens in the app's language and theme until the player picks another in this window.
-    if (rel === '/index.html') {
-      const theme =
-        nativeTheme.themeSource === 'light' || nativeTheme.themeSource === 'dark'
-          ? ` data-theme="${nativeTheme.themeSource}"`
-          : '';
-      data = data.toString().replace('<html', `<html data-lang="${lang}"${theme}${farm ? ' data-farm' : ''}`);
-    }
+    // The viewer opens in the app's language until the player picks one in this window (i18n.js).
+    if (rel === '/index.html')
+      data = data.toString().replace('<html', `<html data-lang="${lang}"${farm ? ' data-farm' : ''}`);
     return new Response(data, { headers: { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream' } });
   }
 
@@ -590,7 +586,14 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         parts[0] === 'config' && parts[1] === 'worldedit' && parts[2] === 'schematics' && parts.length > 3;
       if (!isLitematica && !isWorldEdit) continue;
       const base = path.basename(dir);
-      const name = base === 'minecraft' ? path.basename(path.dirname(dir)) || base : base;
+      const parent = path.dirname(dir);
+      const parentName = path.basename(parent);
+      const name =
+        base === 'minecraft' || base === '.minecraft'
+          ? parent === os.homedir() || parentName === 'Application Support' || parentName === 'Roaming'
+            ? 'Minecraft'
+            : parentName || 'Minecraft'
+          : base;
       return isWorldEdit ? `${name} · WorldEdit` : name;
     }
     return path.basename(path.dirname(filePath));
@@ -629,12 +632,28 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (rest.length) openFiles(rest, farm ? openFarm : openViewer);
   });
   const THEMES = ['system', 'light', 'dark'];
-  const isLocalWindow = (sender) => {
-    const w = BrowserWindow.fromWebContents(sender);
-    return w !== null && (w === fileWin || w === farmWin);
+  const isLocalWindow = (e) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    return (
+      w !== null &&
+      !w.isDestroyed() &&
+      (w === fileWin || w === farmWin) &&
+      Boolean(e.senderFrame?.url?.startsWith(`${ORIGIN}/`))
+    );
   };
+  const isWaitingFrame = (e) => /^file:.*\/waiting\.html(?:[?#]|$)/i.test(e.senderFrame?.url ?? '');
+  ipcMain.on('farm-prefs', (e) => {
+    if (!isLocalWindow(e)) {
+      e.returnValue = null;
+      return;
+    }
+    e.returnValue = {
+      theme: nativeTheme.themeSource === 'light' || nativeTheme.themeSource === 'dark' ? nativeTheme.themeSource : '',
+      lang,
+    };
+  });
   ipcMain.on('farm-theme', (e, theme) => {
-    if (!isLocalWindow(e.sender)) return;
+    if (!isLocalWindow(e)) return;
     const source = theme === '' ? 'system' : theme;
     if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
     nativeTheme.themeSource = source;
@@ -646,14 +665,18 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       console.warn("Couldn't save the theme:", err.message);
     }
   });
+  let langSeq = 0;
   ipcMain.on('farm-lang', async (e, code) => {
-    if (!isLocalWindow(e.sender) || choose(code, []) !== code) return;
+    if (!isLocalWindow(e) || choose(code, []) !== code) return;
+    const seq = ++langSeq;
     if (code !== lang) {
       await use(code);
+      if (seq !== langSeq) return;
       if (farmWin && !farmWin.isDestroyed()) farmWin.setTitle(t('Farm Test'));
       for (const w of BrowserWindow.getAllWindows())
-        if (w.webContents.getURL().startsWith('file:')) w.webContents.reload();
+        if (!w.isDestroyed() && w.webContents.getURL().startsWith('file:')) w.webContents.reload();
     }
+    if (seq !== langSeq) return;
     const target = path.join(app.getPath('userData'), 'lang.json');
     try {
       let current = null;
@@ -669,7 +692,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
   ipcMain.on('farm-focus', (e) => {
-    if (!isLocalWindow(e.sender)) return;
+    if (!isLocalWindow(e)) return;
     const w = BrowserWindow.fromWebContents(e.sender);
     if (w.isMinimized()) w.restore();
     w.show();
@@ -677,12 +700,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     w.focus();
   });
   ipcMain.handle('home-schematics', (e) => {
-    if (!e.senderFrame?.url.startsWith('file:')) throw new Error('Not allowed from this page');
+    if (!isWaitingFrame(e)) throw new Error('Not allowed from this page');
     return homeSchematics();
   });
   ipcMain.handle('open-schematic-id', async (e, id) => {
-    if (!e.senderFrame?.url.startsWith('file:')) throw new Error('Not allowed from this page');
+    if (!isWaitingFrame(e)) throw new Error('Not allowed from this page');
     if (typeof id !== 'string' || !id) return { ok: false, missing: true };
+    listed.at = 0;
     const file = files().find((f) => f.id === id);
     if (!file) return { ok: false, missing: true };
     const openedId = await openFiles([file.path], openViewer);
