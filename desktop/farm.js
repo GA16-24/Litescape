@@ -164,6 +164,9 @@ export function jobOf(s, id, q) {
   // The test server's Volume (Volume.java) takes one block per position, up to MAX_VOLUME of them.
   if (s.size[0] * s.size[1] * s.size[2] > 16_777_216)
     throw new Error('The test server takes builds of up to 16,777,216 blocks with the air');
+  const rawForce = q.get('force');
+  if (rawForce && !['0', '1', 'false', 'true'].includes(rawForce)) throw new Error('Bad force flag');
+  const force = rawForce === '1' || rawForce === 'true';
   return {
     id,
     origin: originOf(s.size),
@@ -186,6 +189,7 @@ export function jobOf(s, id, q) {
     ticks,
     biome,
     dimension,
+    ...(force && { force: true }),
   };
 }
 
@@ -218,6 +222,22 @@ export const farmRunning = (status, server, sentTo) =>
 /** The farm test `status`, as failed with `error` once the server it runs on is gone without reporting its end. */
 export const unlessLost = (status, server, sentTo, error) =>
   LIVE.includes(status.state) && !farmRunning(status, server, sentTo) ? { ...status, state: 'error', error } : status;
+
+/** Active test details when the server refused a run because another test is running, else null. */
+export function farmConflict(status) {
+  if (!status || (status.state !== 'busy' && !status.conflict)) return null;
+  return {
+    id: status.id ?? null,
+    error: status.error || 'Another farm test is already running',
+    active: status.active ?? null,
+  };
+}
+
+/** Attaches the LocalServer's current startup stage while a farm test is waiting for the server. */
+export function withServerStage(status, server) {
+  if (status?.state !== 'server' || !server?.stage) return status;
+  return { ...status, stage: server.stage };
+}
 
 /**
  * Keeps the computer (not the display) awake while live() is true, through Electron's powerSaveBlocker. Call the

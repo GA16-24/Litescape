@@ -9,6 +9,8 @@ import { t } from './i18n.js';
 import { get, install, installDeps, jars, mcBase, readSmallJar } from './instances.js';
 
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
+/** Default startup timeout for the local test server (covers cold launcher, Fabric API and Minecraft downloads). */
+export const DEFAULT_STARTUP_TIMEOUT_MS = 180_000;
 /** The system property that turns on the mod's farm test (Farm.java), which overwrites the world where a test goes. */
 const FARM_SERVER = 'litweb.farmServer';
 /** The system property that tells the server this app's process ID, so it saves and stops if the app dies without quitting (Farm.java). */
@@ -203,7 +205,7 @@ async function downloadLauncher(mc) {
 }
 
 /** Puts the Fabric server launcher, Fabric API and the bundled mod in `dir`. The launcher fetches Minecraft itself. */
-export async function setupServer(dir, mod) {
+export async function setupServer(dir, mod, onStage = () => {}) {
   const mc = mcBase(mod.mc);
   const jar = path.join(dir, `fabric-server-${mc}.jar`);
   fs.mkdirSync(dir, { recursive: true });
@@ -219,6 +221,7 @@ export async function setupServer(dir, mod) {
     const cached = validLauncher(jar, mc);
     const old = [];
     if (!cached) {
+      onStage({ stage: 'fabric-server', message: 'Downloading Fabric server launcher…', cached: false });
       fs.writeFileSync(next, await downloadLauncher(mc));
       if (!validLauncher(next, mc))
         throw new Error(t('Invalid Fabric server launcher. Check your connection and try again'));
@@ -226,9 +229,12 @@ export async function setupServer(dir, mod) {
         if (!file.isFile() || file.name === path.basename(jar)) continue;
         if (/^fabric-server-\d+\.\d+(?:\.\d+)?\.jar$/.test(file.name)) old.push(file.name);
       }
+    } else {
+      onStage({ stage: 'fabric-server', message: 'Using cached Fabric server launcher', cached: true });
     }
     const api = jars(dir).filter(({ ids }) => ids.includes('fabric-api'));
     if (old.length || !fs.existsSync(jar) || !api.length) {
+      onStage({ stage: 'fabric-api', message: 'Downloading Fabric API…', cached: false });
       await installDeps(stage, mc, ['fabric-api']);
       const replacement = jars(stage).find(({ ids }) => ids.includes('fabric-api'));
       if (!replacement) throw new Error('Invalid Fabric API jar from Modrinth');
@@ -238,7 +244,10 @@ export async function setupServer(dir, mod) {
         throw new Error(`Another mod already uses ${path.basename(target)}`);
       for (const { file } of api) backup(file);
       move(replacement.file, target);
+    } else {
+      onStage({ stage: 'fabric-api', message: 'Using cached Fabric API', cached: true });
     }
+    onStage({ stage: 'configuring', message: 'Configuring test server…' });
     prepareProperties(dir);
     for (const name of old) move(path.join(dir, name), path.join(stage, name));
     if (!cached) move(next, jar);
@@ -293,17 +302,51 @@ export function acceptEula(dir) {
   fs.writeFileSync(path.join(dir, 'eula.txt'), `# Accepted in Litescape on ${new Date().toISOString()}\neula=true\n`);
 }
 
+/** Maps a server launcher or Minecraft startup log line to structured stage progress, or null. */
+export function parseServerStage(line) {
+  if (typeof line !== 'string' || !line) return null;
+  if (/\bDone \([\d.,]+s\)!/.test(line)) return { stage: 'ready', message: 'Test server ready', progress: 1 };
+  const spawn = /\bPreparing spawn area:\s*(\d+)%/i.exec(line);
+  if (spawn)
+    return {
+      stage: 'preparing-world',
+      message: 'Preparing test world…',
+      progress: Math.min(100, Number(spawn[1])) / 100,
+    };
+  if (/\bPreparing (?:level|start region)\b/i.test(line))
+    return { stage: 'preparing-world', message: 'Preparing test world…' };
+  if (
+    /\b(?:Unpacking|Starting net\.fabricmc\.loader|Loading Minecraft\b|Loading \d+ mods\b|Starting minecraft server\b)/i.test(
+      line,
+    )
+  )
+    return { stage: 'booting', message: 'Booting Minecraft server…' };
+  if (/\bDownloading\s+(?:Minecraft|vanilla|server|librar(?:y|ies))\b/i.test(line))
+    return { stage: 'vanilla-server', message: 'Downloading Minecraft server…' };
+  return null;
+}
+
+function lastLogLine(log) {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const text = log[i].trim();
+    if (text) return text.length > 160 ? `${text.slice(0, 159)}…` : text;
+  }
+  return null;
+}
+
 /**
- * One server process. `onChange` gets { state } on each change, { line } per log line, and { farm } or { load } from
- * the mod's LITWEB-FARM and LITWEB-LOAD lines, also emitted as 'farm' and 'load'. Emits 'crashed' if it ends on its own.
+ * One server process. `onChange` gets { state }, { stage } for startup progress, { line } per log line, and { farm } or
+ * { load } from LITWEB-FARM / LITWEB-LOAD lines, also emitted as 'state', 'stage', 'farm', 'load' and 'crashed'.
  */
 export class LocalServer extends EventEmitter {
   state = 'stopped'; // stopped, installing, starting, running, stopping
+  stage = null;
   log = [];
   farm = null;
   load = null;
   starts = 0; // processes started, so a farm test can tell its server from a later one
   #proc = null;
+  #lastStage = null;
   #onChange;
 
   get running() {
@@ -317,7 +360,48 @@ export class LocalServer extends EventEmitter {
 
   #set(state) {
     this.state = state;
+    if (state === 'stopped') this.stage = null;
     this.#onChange({ state });
+    this.emit('state', state);
+  }
+
+  #setStage(next) {
+    if (
+      this.stage &&
+      this.stage.stage === next.stage &&
+      this.stage.progress === next.progress &&
+      this.stage.cached === next.cached
+    )
+      return;
+    this.stage = next;
+    this.#lastStage = next;
+    this.#onChange({ stage: next });
+    this.emit('stage', next);
+  }
+
+  #stoppedError() {
+    const err = new Error(t('The test server stopped. Its log is in the Test Server window'));
+    err.code = 'SERVER_STOPPED';
+    err.stage = this.#lastStage?.stage ?? null;
+    err.lastLog = lastLogLine(this.log);
+    return err;
+  }
+
+  #timeoutError(ms) {
+    const wait = ms >= 1000 ? `${Math.ceil(ms / 1000)}s` : `${ms}ms`;
+    const stage = this.stage ?? this.#lastStage;
+    const where = stage ? `stage: ${stage.stage}` : `state: ${this.state}`;
+    const tail = lastLogLine(this.log);
+    const detail = tail ? `${where}, last log: "${tail}"` : where;
+    const err = new Error(
+      `The test server did not start within ${wait} (${detail}). Check its log in the Test Server window`,
+    );
+    err.code = 'SERVER_START_TIMEOUT';
+    err.state = this.state;
+    err.stage = stage?.stage ?? null;
+    err.timeoutMs = ms;
+    err.lastLog = tail;
+    return err;
   }
 
   #line(line) {
@@ -336,20 +420,27 @@ export class LocalServer extends EventEmitter {
     this.log.push(line);
     if (this.log.length > 1000) this.log.shift();
     this.#onChange({ line });
-    if (this.state === 'starting' && /\bDone \([\d.,]+s\)!/.test(line)) this.#set('running');
+    if (this.state === 'starting') {
+      const parsed = parseServerStage(line);
+      if (parsed) this.#setStage({ ...parsed, line });
+      if (parsed?.stage === 'ready') this.#set('running');
+    }
   }
 
   async start(dir, mod, java) {
     if (this.state !== 'stopped') return;
+    this.stage = null;
+    this.#lastStage = null;
     this.#set('installing');
     let jar;
     try {
-      jar = await setupServer(dir, mod);
+      jar = await setupServer(dir, mod, (stage) => this.#setStage(stage));
     } catch (e) {
       this.#set('stopped');
       throw e;
     }
     this.#set('starting');
+    this.#setStage({ stage: 'launching', message: 'Launching test server…' });
     const args = [
       '-Xmx2G',
       `-D${FARM_SERVER}=true`,
@@ -381,16 +472,23 @@ export class LocalServer extends EventEmitter {
     });
   }
 
-  /** Resolves once the server is up, or rejects if it stops first. */
-  whenRunning() {
+  /** Resolves once the server is up, or rejects if it stops first or exceeds `timeout` ms. */
+  whenRunning(timeout = DEFAULT_STARTUP_TIMEOUT_MS) {
+    if (this.state === 'running') return Promise.resolve();
+    if (this.state === 'stopped' || this.state === 'stopping') return Promise.reject(this.#stoppedError());
+    const ms = Number.isFinite(timeout) && timeout >= 0 ? timeout : DEFAULT_STARTUP_TIMEOUT_MS;
     return new Promise((resolve, reject) => {
-      const check = () => {
-        if (this.state === 'running') return resolve();
-        if (this.state === 'stopped')
-          return reject(new Error(t('The test server stopped. Its log is in the Test Server window')));
-        setTimeout(check, 250);
+      const done = (fn, value) => {
+        clearTimeout(timer);
+        this.off('state', onState);
+        fn(value);
       };
-      check();
+      const onState = (state) => {
+        if (state === 'running') done(resolve);
+        else if (state === 'stopped' || state === 'stopping') done(reject, this.#stoppedError());
+      };
+      const timer = setTimeout(() => done(reject, this.#timeoutError(ms)), ms);
+      this.on('state', onState);
     });
   }
 
