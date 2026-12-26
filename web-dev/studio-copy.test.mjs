@@ -5,7 +5,7 @@ import { readStudioCopy, saveStudio } from '../src/client/resources/web/studio-c
 const original = { id: 'red', revision: 'source', modified: 8 };
 const receipt = { id: 'blue', revision: 'verified', modified: 9, name: 'Blue.litematic' };
 const t = (s) => s;
-const draft = () => ({ revision: 1, states: [[1, 'minecraft:blue_concrete', '']] });
+const draft = () => ({ revision: 1, stored: 2, states: [[1, 'minecraft:blue_concrete', '']] });
 
 test('save sends the reviewed states once and never opens the returned id', async () => {
   const session = draft(),
@@ -16,7 +16,11 @@ test('save sends the reviewed states once and never opens the returned id', asyn
   };
   assert.equal(await saveStudio(api, original, session), receipt);
   assert.deepEqual(calls, [
-    ['api/file/save?id=red&modified=8', 'POST', { studio: true, states: session.states, revision: 'source' }],
+    [
+      'api/file/save?id=red&modified=8',
+      'POST',
+      { studio: true, stored: 2, states: session.states, revision: 'source' },
+    ],
   ]);
   assert.equal(await saveStudio(api, original, { states: [] }), undefined);
   assert.equal(calls.length, 1);

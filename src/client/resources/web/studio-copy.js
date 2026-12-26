@@ -5,7 +5,7 @@ export async function saveStudio(api, source, session) {
   const { id, modified } = source;
   const result = await api(`api/file/save?id=${encodeURIComponent(id)}&modified=${encodeURIComponent(modified)}`, {
     method: 'POST',
-    body: JSON.stringify({ studio: true, revision: source.revision, states: session.states }),
+    body: JSON.stringify({ studio: true, stored: session.stored, revision: source.revision, states: session.states }),
   });
   if (result.canceled || session.revision !== revision || session.comparing) return;
   if (!result.id || result.id === id || !result.revision || !result.name || result.modified == null)
