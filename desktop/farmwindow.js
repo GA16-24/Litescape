@@ -406,8 +406,9 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     canCompare = Boolean(
       mod?.file &&
         fs.existsSync(new URL('../src/client/resources/web/schematic-diff.js', import.meta.url)) &&
-        readZipEntry(mod.file, 'web/comparison.js')?.length &&
-        readZipEntry(mod.file, 'web/comparison.css')?.length,
+        ['web/comparison.js', 'web/comparison.css', 'web/comparison-locales.js'].every(
+          (asset) => readZipEntry(mod.file, asset)?.length,
+        ),
     );
   } catch {} // A missing or unreadable viewer must not stop Desktop from starting.
   let comparing = false;

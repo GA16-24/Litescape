@@ -23,7 +23,13 @@ registerHooks({
 const { setupFarm } = await import('./farmwindow.js');
 const cottage = fs.readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
 
-function comparisonFixture(context, missing) {
+const comparisonAssets = {
+  'web/comparison.js': Buffer.from('export {}'),
+  'web/comparison.css': Buffer.from('.comparison {}'),
+  'web/comparison-locales.js': Buffer.from('export default {}'),
+};
+
+function comparisonFixture(context, assets = comparisonAssets) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-compare-'));
   stub.userData = root;
   context.mock.method(os, 'homedir', () => root);
@@ -33,14 +39,7 @@ function comparisonFixture(context, missing) {
     fs.rmSync(root, { recursive: true, force: true });
   });
   const file = path.join(root, 'mod.jar');
-  fs.writeFileSync(
-    file,
-    zip({
-      'web/index.html': Buffer.from('<html>'),
-      ...(missing !== 'js' && { 'web/comparison.js': Buffer.from('export {}') }),
-      ...(missing !== 'css' && { 'web/comparison.css': Buffer.from('.comparison {}') }),
-    }),
-  );
+  fs.writeFileSync(file, zip({ 'web/index.html': Buffer.from('<html>'), ...assets }));
   const sessions = new Map();
   context.mock.method(session, 'fromPartition', (partition) => ({
     registerPreloadScript() {},
@@ -93,6 +92,8 @@ test('Compare snapshots both files in order and keeps the original window, stora
   const get = (route, method = 'GET') =>
     sessions.get(partition)(new Request(`litescape-app://viewer/${route}`, { method }));
   assert.match(await (await get('index.html')).text(), /data-comparison/);
+  for (const [asset, content] of Object.entries(comparisonAssets))
+    assert.equal(await (await get(path.basename(asset))).text(), content.toString());
   const state = await (await get('api/state')).json();
   assert.equal(state.comparison, true);
   assert.equal(state.files.length, 1);
@@ -145,13 +146,17 @@ test('Compare cancels at either picker and rejects missing, unsupported, damaged
   assert.deepEqual(fs.readFileSync(baseline), cottage);
 });
 
-for (const missing of ['js', 'css'])
-  test(`a viewer without comparison.${missing} cannot start a comparison`, async (context) => {
-    const { farm, picker } = comparisonFixture(context, missing);
-    assert.equal(farm.canCompare, false);
-    await farm.compareFiles();
-    assert.equal(picker.mock.callCount(), 0);
-  });
+for (const asset of Object.keys(comparisonAssets))
+  for (const defect of ['missing', 'empty'])
+    test(`a viewer with ${defect} ${asset} cannot start a comparison`, async (context) => {
+      const assets = { ...comparisonAssets };
+      if (defect === 'missing') delete assets[asset];
+      else assets[asset] = Buffer.alloc(0);
+      const { farm, picker } = comparisonFixture(context, assets);
+      assert.equal(farm.canCompare, false);
+      await farm.compareFiles();
+      assert.equal(picker.mock.callCount(), 0);
+    });
 
 async function fixture(context, name = 'original.litematic') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-copy-'));
