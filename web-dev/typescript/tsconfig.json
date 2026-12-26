@@ -16,6 +16,7 @@
     "clipping.ts",
     "ime.ts",
     "keys.ts",
+    "menu.ts",
     "names.ts",
     "platform.ts",
     "reload.ts"
