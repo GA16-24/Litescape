@@ -34,7 +34,7 @@ public final class FarmChecks {
 		JsonObject busy = Farm.start(server, second.toString());
 		check("busy".equals(busy.get("state").getAsString()) && busy.get("conflict").getAsBoolean(), "conflict reported: " + busy);
 		check("second-farm".equals(busy.get("id").getAsString()), "conflict names requested id: " + busy);
-		check(busy.get("error").getAsString().contains("active-farm"), "conflict error names active test: " + busy);
+		check(busy.get("error").getAsString().contains("litweb-farm stop"), "conflict explains how to stop: " + busy);
 		JsonObject active = busy.getAsJsonObject("active");
 		check("active-farm".equals(active.get("id").getAsString()) && active.get("target").getAsLong() == 200
 			&& "minecraft:overworld".equals(active.get("dimension").getAsString())
@@ -53,6 +53,14 @@ public final class FarmChecks {
 			threw = true;
 		}
 		check(threw && "active-farm".equals(Farm.activeId()), "invalid force job keeps active farm running");
+		JsonObject badBiome = second.deepCopy();
+		badBiome.addProperty("biome", "minecraft:missing");
+		try {
+			Farm.start(server, badBiome.toString(), true);
+			throw new AssertionError("accepted a missing biome");
+		} catch (RuntimeException expected) {
+			check("active-farm".equals(Farm.activeId()), "missing biome keeps active farm running");
+		}
 
 		// Console command refuses without force and preserves the active test.
 		writeJob(second);
@@ -78,13 +86,10 @@ public final class FarmChecks {
 		Farm.stop();
 		int playersBefore = server.overworld().players().size();
 		JsonObject stuck = simpleJob("stuck-load", new int[] {100, -60, 0}, 40, false, new int[] {100, -60, 0});
-		Farm.start(server, stuck, false, chunk -> false, 5, TimeUnit.MINUTES.toNanos(5));
-		// Step through clearing, baseline (201 ticks), pasting (1 tick), then 4 loading ticks.
-		for (int i = 0; i < 208 && Farm.activeId() != null; i++) {
-			Farm.tickForTest(server);
-			JsonObject st = JsonParser.parseString(Farm.status()).getAsJsonObject();
-			if ("error".equals(st.get("state").getAsString())) break;
-		}
+		int[] attempts = {0};
+		Farm.start(server, stuck, false, chunk -> ++attempts[0] > 5, 5, TimeUnit.MINUTES.toNanos(5));
+		for (int i = 0; i < 500 && Farm.activeId() != null; i++) Farm.tickForTest(server);
+		check(attempts[0] == 5, "timed out on the fifth failed chunk check");
 		JsonObject failed = JsonParser.parseString(Farm.status()).getAsJsonObject();
 		check("stuck-load".equals(failed.get("id").getAsString()) && "error".equals(failed.get("state").getAsString()),
 			"loading timeout enters error state: " + failed);
@@ -96,10 +101,20 @@ public final class FarmChecks {
 		check(!server.overworld().getForceLoadedChunks().contains(ChunkPos.pack(100 >> 4, 0)),
 			"loading timeout unforces build chunks");
 
-		// Wall-clock timeout also trips once MIN_LOAD_TICKS have elapsed (allow up to 200 clearing + 201 baseline + paste + 20 load ticks).
+		check(!server.tickRateManager().isSprinting(), "loading timeout leaves no sprint");
+
 		JsonObject slow = simpleJob("slow-load", new int[] {100, -60, 0}, 40, false, null);
-		Farm.start(server, slow, false, chunk -> false, 1000, 1L);
-		for (int i = 0; i < 500 && Farm.activeId() != null; i++) Farm.tickForTest(server);
+		boolean added = server.overworld().setChunkForced(100 >> 4, 0, true);
+		try {
+			attempts[0] = 0;
+			Farm.start(server, slow, false, chunk -> ++attempts[0] > Farm.MIN_LOAD_TICKS, 1000, 1L);
+			for (int i = 0; i < 500 && Farm.activeId() != null; i++) Farm.tickForTest(server);
+			check(attempts[0] == Farm.MIN_LOAD_TICKS, "wall-clock timeout respects the loading grace period");
+			check(server.overworld().getForceLoadedChunks().contains(ChunkPos.pack(100 >> 4, 0)),
+				"clearing and timeout preserve pre-existing forced chunks");
+		} finally {
+			if (added) server.overworld().setChunkForced(100 >> 4, 0, false);
+		}
 		JsonObject timedOut = JsonParser.parseString(Farm.status()).getAsJsonObject();
 		check("slow-load".equals(timedOut.get("id").getAsString()) && "error".equals(timedOut.get("state").getAsString())
 			&& Farm.activeId() == null, "wall-clock loading timeout enters error state: " + timedOut);

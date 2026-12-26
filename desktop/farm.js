@@ -165,7 +165,8 @@ export function jobOf(s, id, q) {
   if (s.size[0] * s.size[1] * s.size[2] > 16_777_216)
     throw new Error('The test server takes builds of up to 16,777,216 blocks with the air');
   const rawForce = q.get('force');
-  if (rawForce && !['0', '1', 'false', 'true'].includes(rawForce)) throw new Error('Bad force flag');
+  if (rawForce !== null && (!['0', '1', 'false', 'true'].includes(rawForce) || q.getAll('force').length !== 1))
+    throw new Error('Bad force flag');
   const force = rawForce === '1' || rawForce === 'true';
   return {
     id,
@@ -193,9 +194,7 @@ export function jobOf(s, id, q) {
   };
 }
 
-/** The desktop notification for a finished or failed farm test, else null; a stopped test gets none (the player
- * stopped it, or Farm.start replaced it). `show` is false while the window has focus. A failure without its message is
- * the first of the two lines the mod prints (Farm.finish), so it waits for the second. */
+/** Notify for a finished or failed farm test. Older servers print the error message in a second report. */
 export function farmNotice(status, name, focused) {
   const show = !focused;
   if (status.state === 'done')
@@ -219,24 +218,14 @@ const LIVE = ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'r
 export const farmRunning = (status, server, sentTo) =>
   LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
 
-/** The farm test `status`, as failed with `error` once the server it runs on is gone without reporting its end. */
-export const unlessLost = (status, server, sentTo, error) =>
-  LIVE.includes(status.state) && !farmRunning(status, server, sentTo) ? { ...status, state: 'error', error } : status;
-
-/** Active test details when the server refused a run because another test is running, else null. */
-export function farmConflict(status) {
-  if (!status || (status.state !== 'busy' && !status.conflict)) return null;
-  return {
-    id: status.id ?? null,
-    error: status.error || 'Another farm test is already running',
-    active: status.active ?? null,
-  };
-}
-
-/** Attaches the LocalServer's current startup stage while a farm test is waiting for the server. */
-export function withServerStage(status, server) {
-  if (status?.state !== 'server' || !server?.stage) return status;
-  return { ...status, stage: server.stage };
+/** The window polls for one job. A refusal or loss of its server must end the wait for that job. */
+export function unlessLost(status, server, sentTo, error) {
+  if (status.state === 'server') return server.stage ? { ...status, stage: server.stage } : status;
+  const refusal = server.rejectedFarm;
+  if (refusal && sentTo === server.starts && refusal.id === status.id) return { ...refusal, state: 'error' };
+  return LIVE.includes(status.state) && !farmRunning(status, server, sentTo)
+    ? { ...status, state: 'error', error }
+    : status;
 }
 
 /**

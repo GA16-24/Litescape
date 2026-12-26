@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { get, install, installDeps, jars, mcBase, readSmallJar } from './instances.js';
 
 const JAVA = process.platform === 'win32' ? 'java.exe' : 'java';
-/** Default startup timeout for the local test server (covers cold launcher, Fabric API and Minecraft downloads). */
+/** Includes the launcher's first download of Minecraft and preparation of the test world. */
 export const DEFAULT_STARTUP_TIMEOUT_MS = 180_000;
 /** The system property that turns on the mod's farm test (Farm.java), which overwrites the world where a test goes. */
 const FARM_SERVER = 'litweb.farmServer';
@@ -326,14 +326,6 @@ export function parseServerStage(line) {
   return null;
 }
 
-function lastLogLine(log) {
-  for (let i = log.length - 1; i >= 0; i--) {
-    const text = log[i].trim();
-    if (text) return text.length > 160 ? `${text.slice(0, 159)}…` : text;
-  }
-  return null;
-}
-
 /**
  * One server process. `onChange` gets { state }, { stage } for startup progress, { line } per log line, and { farm } or
  * { load } from LITWEB-FARM / LITWEB-LOAD lines, also emitted as 'state', 'stage', 'farm', 'load' and 'crashed'.
@@ -343,10 +335,13 @@ export class LocalServer extends EventEmitter {
   stage = null;
   log = [];
   farm = null;
+  rejectedFarm = null;
   load = null;
   starts = 0; // processes started, so a farm test can tell its server from a later one
   #proc = null;
   #lastStage = null;
+  #lastLog = null;
+  #windowRun = false;
   #onChange;
 
   get running() {
@@ -383,16 +378,14 @@ export class LocalServer extends EventEmitter {
     const err = new Error(t('The test server stopped. Its log is in the Test Server window'));
     err.code = 'SERVER_STOPPED';
     err.stage = this.#lastStage?.stage ?? null;
-    err.lastLog = lastLogLine(this.log);
+    err.lastLog = this.#lastLog;
     return err;
   }
 
   #timeoutError(ms) {
     const wait = ms >= 1000 ? `${Math.ceil(ms / 1000)}s` : `${ms}ms`;
     const stage = this.stage ?? this.#lastStage;
-    const where = stage ? `stage: ${stage.stage}` : `state: ${this.state}`;
-    const tail = lastLogLine(this.log);
-    const detail = tail ? `${where}, last log: "${tail}"` : where;
+    const detail = stage?.message ?? this.state;
     const err = new Error(
       `The test server did not start within ${wait} (${detail}). Check its log in the Test Server window`,
     );
@@ -400,7 +393,7 @@ export class LocalServer extends EventEmitter {
     err.state = this.state;
     err.stage = stage?.stage ?? null;
     err.timeoutMs = ms;
-    err.lastLog = tail;
+    err.lastLog = this.#lastLog;
     return err;
   }
 
@@ -412,12 +405,19 @@ export class LocalServer extends EventEmitter {
     } catch {} // a chat message that looks like a report
     if (value) {
       const key = report[1].toLowerCase();
-      this[key] = value;
-      this.#onChange({ [key]: this[key] });
-      this.emit(key, this[key]);
+      if (key === 'farm' && value.state === 'busy') {
+        // The active test keeps publishing. Keep the refusal for the window's next poll.
+        if (this.#windowRun) this.rejectedFarm = value;
+        this.#windowRun = false;
+      } else {
+        this[key] = value;
+      }
+      this.#onChange({ [key]: value });
+      this.emit(key, value);
       return;
     }
     this.log.push(line);
+    if (line.trim()) this.#lastLog = line.trim().slice(0, 160);
     if (this.log.length > 1000) this.log.shift();
     this.#onChange({ line });
     if (this.state === 'starting') {
@@ -431,6 +431,9 @@ export class LocalServer extends EventEmitter {
     if (this.state !== 'stopped') return;
     this.stage = null;
     this.#lastStage = null;
+    this.#lastLog = null;
+    this.rejectedFarm = null;
+    this.#windowRun = false;
     this.#set('installing');
     let jar;
     try {
@@ -499,6 +502,11 @@ export class LocalServer extends EventEmitter {
       .replace(/^\//, '')
       .trim();
     if (!cmd) return;
+    // farmwindow clears farm just before sending a job. A manual console command leaves it alone.
+    if (/^litweb-farm\s+run\b/.test(cmd)) {
+      this.#windowRun = this.farm === null;
+      if (this.#windowRun) this.rejectedFarm = null;
+    }
     this.#line(`> ${cmd}`);
     if (/^stop\b/.test(cmd)) this.#set('stopping');
     this.#proc.stdin.write(`${cmd}\n`);

@@ -13,7 +13,6 @@ import {
   blocksDir,
   blocksOf,
   blockTable,
-  farmConflict,
   farmNotice,
   farmRunning,
   jobOf,
@@ -23,7 +22,6 @@ import {
   sectionsBody,
   unlessLost,
   viewOf,
-  withServerStage,
 } from './farm.js';
 
 const schematic = {
@@ -66,7 +64,8 @@ test('a farm job refuses what the viewer could not have sent', () => {
   assert.throws(() => job('ticks=72000&feed=0,64,0,minecraft:Raw Iron'), /Unknown item/);
   assert.throws(() => job('ticks=72000&feed=0,64,minecraft:coal'), /Bad coordinates/);
   assert.throws(() => job('ticks=5'), /between/);
-  assert.throws(() => job('ticks=72000&force=maybe'), /Bad force flag/);
+  for (const flag of ['maybe', '', 'true&force=false'])
+    assert.throws(() => job(`ticks=72000&force=${flag}`), /Bad force flag/);
 });
 
 test('a farm job sets force only when explicitly requested', () => {
@@ -222,20 +221,24 @@ test('a farm test that ends gets one notification naming the farm, shown only in
 test('a busy conflict exposes active test metadata without looking live or lost', () => {
   const active = { id: 'f1', state: 'running', ticks: 40, target: 72000 };
   const busy = { id: 'f2', state: 'busy', conflict: true, error: 'Already running', active };
-  assert.deepEqual(farmConflict(busy), { id: 'f2', error: 'Already running', active });
-  assert.equal(farmConflict({ id: 'f1', state: 'running' }), null);
-  assert.equal(farmConflict(null), null);
-  assert.equal(farmRunning(busy, { running: true, starts: 1 }, 1), false);
-  assert.equal(unlessLost(busy, { running: false, starts: 1 }, 1, 'gone'), busy);
+  const server = { running: true, starts: 1, rejectedFarm: busy };
+  const sent = { id: 'f2', state: 'sent' };
+  const error = unlessLost(sent, server, 1, 'gone');
+  assert.deepEqual(error, { ...busy, state: 'error' });
+  assert.equal(farmNotice(error, 'Iron farm', false).body, busy.error);
+  assert.equal(farmRunning(error, server, 1), false);
+  assert.equal(unlessLost(active, server, 1, 'gone'), active);
+  assert.equal(unlessLost(sent, server, 0, 'gone').error, 'gone');
 });
 
 test('server startup stages attach only while waiting on the server', () => {
   const stage = { stage: 'vanilla-server', message: 'Downloading Minecraft server…' };
   const waiting = { id: 'f1', state: 'server' };
-  assert.deepEqual(withServerStage(waiting, { stage }), { ...waiting, stage });
-  assert.equal(withServerStage(waiting, { stage: null }), waiting);
+  const server = { stage, running: true, starts: 1 };
+  assert.deepEqual(unlessLost(waiting, server), { ...waiting, stage });
+  assert.equal(unlessLost(waiting, { stage: null }), waiting);
   const running = { id: 'f1', state: 'running' };
-  assert.equal(withServerStage(running, { stage }), running);
+  assert.equal(unlessLost(running, server, 1), running);
 });
 
 // A fake powerSaveBlocker and LocalServer, and a farm test driven through the states farmStatus() reports. live() is the

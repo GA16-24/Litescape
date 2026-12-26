@@ -1,6 +1,7 @@
 // Run with: node --test desktop/localserver.test.mjs
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -530,6 +531,7 @@ done
   const server = new LocalServer((msg) => msg.stage && onChangeStages.push(msg.stage));
   server.on('stage', (s) => emittedStages.push(s));
 
+  t.after(() => server.stop(100));
   await server.start(dir, mod, bin);
   await server.whenRunning(5000);
   assert.deepEqual(emittedStages, onChangeStages);
@@ -551,9 +553,9 @@ done
   // Once running, later log lines do not overwrite the stage.
   const count = emittedStages.length;
   server.send('noise');
-  await new Promise((r) => setTimeout(r, 100));
-  assert.equal(emittedStages.length, count);
   await server.stop();
+  assert.ok(server.log.includes('Downloading Minecraft server...'));
+  assert.equal(emittedStages.length, count);
   assert.equal(server.stage, null);
 
   // Second boot reports cached launcher and API.
@@ -581,25 +583,22 @@ test('whenRunning times out with actionable stage and Test Server log details', 
     bin,
     `#!/bin/sh
 echo 'Downloading Minecraft server...'
-sleep 30
+while read line; do [ "$line" = stop ] && exit 0; done
 `,
   );
   fs.chmodSync(bin, 0o755);
 
   const server = new LocalServer(() => {});
   await server.start(dir, mod, bin);
-  await new Promise((resolve) => {
-    if (server.stage?.stage === 'vanilla-server') return resolve();
-    server.once('stage', (s) => s.stage === 'vanilla-server' && resolve());
-  });
+  t.after(() => server.stop(100));
+  if (server.stage?.stage !== 'vanilla-server') await once(server, 'stage', { signal: AbortSignal.timeout(5000) });
   await assert.rejects(server.whenRunning(80), (err) => {
     assert.equal(err.code, 'SERVER_START_TIMEOUT');
     assert.equal(err.stage, 'vanilla-server');
     assert.equal(err.state, 'starting');
     assert.equal(err.timeoutMs, 80);
     assert.equal(err.lastLog, 'Downloading Minecraft server...');
-    assert.match(err.message, /stage: vanilla-server/);
-    assert.match(err.message, /Downloading Minecraft server\.\.\./);
+    assert.match(err.message, /Downloading Minecraft server…/);
     assert.match(err.message, /Test Server window/);
     return true;
   });
@@ -624,7 +623,7 @@ test('whenRunning times out during slow downloads and rejects immediately if sto
     assert.equal(err.code, 'SERVER_START_TIMEOUT');
     assert.equal(err.state, 'installing');
     assert.equal(err.stage, 'fabric-server');
-    assert.match(err.message, /stage: fabric-server/);
+    assert.match(err.message, /Downloading Fabric server launcher/);
     assert.match(err.message, /Test Server window/);
     return true;
   });
@@ -637,4 +636,55 @@ test('whenRunning times out during slow downloads and rejects immediately if sto
     assert.match(err.message, /Test Server window/);
     return true;
   });
+});
+
+test('a refused desktop job survives later reports from the active farm until retry', {
+  skip,
+  timeout: 10000,
+}, async (t) => {
+  const { dir, mod } = fixture(t);
+  mockDownloads(t);
+  const bin = path.join(dir, 'busy-java');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh
+echo 'Done (1.234s)!'
+while read line; do
+  [ "$line" = stop ] && exit 0
+  if [ "$retry" = yes ]; then
+    echo 'LITWEB-FARM {"id":"f2","state":"clearing"}'
+    continue
+  fi
+  retry=yes
+  echo 'LITWEB-FARM {"id":"f2","state":"busy","conflict":true,"active":{"id":"f1"}}'
+  echo 'LITWEB-FARM {"id":"f1","state":"running","ticks":41}'
+done
+`,
+    { mode: 0o755 },
+  );
+  const server = new LocalServer(() => {});
+  t.after(() => server.stop(100));
+  await server.start(dir, mod, bin);
+  await server.whenRunning(5000);
+  const reports = [];
+  const active = new Promise((resolve) => {
+    server.on('farm', (report) => {
+      reports.push(report);
+      if (report.state === 'running') resolve();
+    });
+  });
+  server.farm = null;
+  server.send('litweb-farm run');
+  await active;
+  assert.deepEqual(
+    reports.map((r) => r.state),
+    ['busy', 'running'],
+  );
+  assert.equal(server.rejectedFarm.id, 'f2');
+  assert.equal(server.farm.id, 'f1');
+  server.farm = null;
+  server.send('litweb-farm run');
+  assert.equal(server.rejectedFarm, null);
+  await once(server, 'farm', { signal: AbortSignal.timeout(5000) });
+  assert.equal(server.farm.id, 'f2');
 });
