@@ -7318,6 +7318,8 @@ function voxelAtNdc(x, y) {
   return pickVoxel(ray, camera, ndc.set(x, y), S.data.sec, S.vis);
 }
 
+// Measure, heads and entities replace the same card. Reuse the markup only while its node is still there.
+let previousCardHTML, previousCardNode;
 function pick() {
   if (composing() || lastMouse.buttons || !S.data || !S.vis) {
     hideHover();
@@ -7352,7 +7354,7 @@ function pick() {
   const st = S.status ? S.status[hit.i] : 0;
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
-  card.innerHTML = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
+  const html = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
     ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${d.previewRadius ? t('Preview surroundings') : t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
@@ -7360,6 +7362,11 @@ function pick() {
     ${st ? `<div class="hc-status"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${STATUS[st].color}"></span>${STATUS[st].label}</div>` : ''}
     ${contentsHtml(hit.i, st, want)}
     ${placedHtml(st, placedAt(hit.i))}`;
+  if (html !== previousCardHTML || card.firstChild !== previousCardNode) {
+    card.innerHTML = html;
+    previousCardHTML = html;
+    previousCardNode = card.firstChild;
+  }
   placeCard(card);
 }
 
