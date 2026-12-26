@@ -25,6 +25,16 @@ final class MaterialClaims {
 	private final Map<String, Collector> rows = new HashMap<>();
 	private String generation = UUID.randomUUID().toString();
 
+	// A former operator may already have lost access just before a new invitation.
+	// Check both lists, but leave the board and release tokens alone until the index is saved.
+	Runnable accessChange(MinecraftServer server, LitWeb.Shared share) {
+		var revoked = rows.values().stream().filter(c -> !allowed(server, share, c)).toList();
+		return () -> {
+			rows.values().removeAll(revoked);
+			reconcile(server, share, true);
+		};
+	}
+
 	// An operator can gain or lose access without an edit to the share's player list.
 	void reconcile(MinecraftServer server, LitWeb.Shared share, boolean accessChanged) {
 		if (rows.values().removeIf(c -> !allowed(server, share, c)) || accessChanged) generation = UUID.randomUUID().toString();

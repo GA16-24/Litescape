@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "Open Litescape",
+  "key.litweb.zone_replay": "Locate focused construction zone",
+  "key.litweb.zone_outline": "Toggle focused zone outline",
   "litweb.chat.or_command": " (or /litweb)",
   "litweb.command.app_fallback": "Litescape app did not respond; opened %s",
   "litweb.command.not_running": "Litescape viewer is not running (check latest.log)",

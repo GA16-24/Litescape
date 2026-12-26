@@ -84,6 +84,9 @@ public final class LitWeb implements ModInitializer {
 	public static final String BUSY = "You've asked the server for a lot at once. Try again in a few seconds.";
 	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	// Skip the private roster entirely when constructing a player's list, even for older clients.
+	private static final Gson LIST = new GsonBuilder().registerTypeAdapter(ConstructionZones.class,
+		(com.google.gson.JsonSerializer<ConstructionZones>) (zones, type, context) -> com.google.gson.JsonNull.INSTANCE).create();
 
 	/** Metadata for one shared schematic; the blocks live in <id>.bin. */
 	public static final class Shared {
@@ -115,6 +118,7 @@ public final class LitWeb implements ModInitializer {
 		public List<String> positions = new ArrayList<>();
 		/** Notes the owner pinned to blocks, numbered in this order. */
 		public List<Pin> pins = new ArrayList<>();
+		private ConstructionZones construction = new ConstructionZones(List.of());
 		private transient MaterialClaims claims = new MaterialClaims();
 		private Map<String, Suggestion> suggestions = new LinkedHashMap<>(); // one pending suggestion per builder
 		private Map<String, String> acceptedSwaps = new LinkedHashMap<>(); // last accepted suggestion id per sender
@@ -153,6 +157,7 @@ public final class LitWeb implements ModInitializer {
 	/** What each share's containers should hold, from <id>.contents.json; absent for shares uploaded before contents were checked. */
 	private final Map<String, java.util.Optional<List<Contents.Want>>> wants = new HashMap<>();
 	private final Map<UUID, ByteArrayOutputStream> uploads = new HashMap<>();
+	private final Map<UUID, Boolean> zoneClients = new HashMap<>();
 	private final Map<UUID, Long> lastStatus = new HashMap<>();
 	private final Map<UUID, long[]> allowance = new HashMap<>(); // {blocks left, when last refilled}
 	private final Map<UUID, Long> lastPortals = new HashMap<>();
@@ -187,11 +192,19 @@ public final class LitWeb implements ModInitializer {
 		// Contribution counts change on every placed block; save and push them at most every 5 seconds.
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(s -> {
 			live.tick();
+			if (s.getTickCount() % 20 == 0) for (ServerPlayer player : s.getPlayerList().getPlayers()) {
+				Boolean manager = zoneClients.get(player.getUUID());
+				if (manager != null && manager != isOp(player)) {
+					zoneClients.put(player.getUUID(), !manager);
+					send(player, Net.PUSH_LIST, "", listJson(player));
+				}
+			}
 			if (s.getTickCount() % 100 == 0) flushContributors();
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> {
 			uploads.remove(h.player.getUUID());
 			lastStatus.remove(h.player.getUUID());
+			zoneClients.remove(h.player.getUUID());
 			if (allowance(h.player)[0] >= BURST) allowance.remove(h.player.getUUID()); // a partly spent allowance stays across a rejoin
 			lastPortals.remove(h.player.getUUID());
 			lastPlayers.keySet().removeIf(k -> k.startsWith(h.player.getStringUUID()));
@@ -212,6 +225,7 @@ public final class LitWeb implements ModInitializer {
 	private void load(MinecraftServer server) {
 		this.server = server;
 		claimScan = null;
+		zoneClients.clear();
 		index = null;
 		shared.clear();
 		loaded.clear();
@@ -254,6 +268,7 @@ public final class LitWeb implements ModInitializer {
 				if (s.positions == null) s.positions = new ArrayList<>(); // index.json from before player positions existed
 				if (s.acceptedSwaps == null) s.acceptedSwaps = new LinkedHashMap<>();
 				if (s.suggestions == null) s.suggestions = new LinkedHashMap<>();
+				if (s.construction == null) s.construction = new ConstructionZones(List.of());
 				if (s.pins == null) s.pins = new ArrayList<>(); // index.json from before pinned notes existed
 				if (s.name != null) s.name = text(s.name, MAX_NAME); // index.json from before names were limited
 				if (s.author != null) s.author = text(s.author, 64);
@@ -321,13 +336,18 @@ public final class LitWeb implements ModInitializer {
 
 	private void handle(MinecraftServer server, ServerPlayer player, Req req) throws IOException {
 		switch (req.op()) {
-			case "list" -> send(player, req.req(), "", listJson(player));
+			case "list" -> {
+				if ("zones-v1".equals(req.arg())) zoneClients.put(player.getUUID(), isOp(player));
+				else zoneClients.remove(player.getUUID());
+				send(player, req.req(), "", listJson(player));
+			}
 			case "config" -> {
 				JsonObject o = new JsonObject();
 				o.addProperty("capture", allowed(player, "terrain-capture"));
 				o.addProperty("maxMargin", maxMargin());
 				o.addProperty("version", VERSION); // older servers leave it out, which tells the client they are older
 				o.addProperty("materialClaims", true);
+				o.addProperty("zones", 1);
 				o.addProperty("positions", allowed(player, "player-positions"));
 				send(player, req.req(), "", GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
 			}
@@ -398,10 +418,20 @@ public final class LitWeb implements ModInitializer {
 				String id = swapRequest(server, player, req.op(), GSON.fromJson(req.arg(), JsonObject.class));
 				send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 			}
+			case "zones-v1" -> {
+				if (req.arg().length() > 4096) throw new IOException("Invalid construction zone");
+				JsonObject edited;
+				try {
+					edited = zones(server, player, GSON.fromJson(req.arg(), JsonObject.class));
+				} catch (IllegalArgumentException | IllegalStateException | NullPointerException | ClassCastException | com.google.gson.JsonParseException e) {
+					throw new IOException("Invalid construction zone");
+				}
+				send(player, req.req(), "", edited.toString().getBytes(StandardCharsets.UTF_8));
+			}
 			case "claims" -> {
 				if (req.arg().length() > 1024) throw new IOException("Invalid material");
 				JsonObject a = GSON.fromJson(req.arg(), JsonObject.class);
-				Shared s = claimShare(player, a);
+				Shared s = currentShare(player, a);
 				afford(player);
 				spend(player, a.has("row") ? 65536 : 4096);
 				if (s.placement && s.claims.needsPlacement(a)) {
@@ -409,7 +439,7 @@ public final class LitWeb implements ModInitializer {
 					indexPlacement(server, player, s, () -> {
 						if (server.getPlayerList().getPlayer(player.getUUID()) != player) return;
 						try {
-							replyClaim(server, player, id, a, claimShare(player, a));
+							replyClaim(server, player, id, a, currentShare(player, a));
 						} catch (IOException | RuntimeException e) {
 							send(player, id, e.getMessage() == null ? "Invalid material" : e.getMessage(), new byte[0]);
 						}
@@ -428,14 +458,7 @@ public final class LitWeb implements ModInitializer {
 					if (players.size() >= MAX_PLAYERS || !name.matches("[\\w.]{1,32}")) throw new IOException("Bad player list");
 					players.put(UUID.fromString(e.getKey()).toString(), name); // throws on a bad UUID
 				}
-				// A former operator may have lost access since the last poll, just before a new invitation.
-				s.claims.reconcile(server, s, false);
-				s.access = access;
-				s.players = players;
-				s.claims.reconcile(server, s, true);
-				// Someone who loses access chooses again whether to show themselves if they get it back.
-				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
-				saveIndexAndBroadcast(server);
+				changeAccess(server, s, access, players);
 				send(player, req.req(), "", new byte[0]);
 			}
 			case "notes" -> {
@@ -694,6 +717,9 @@ public final class LitWeb implements ModInitializer {
 		s.origin = new int[] {v.x0, v.y0, v.z0};
 		s.size = new int[] {v.sx, v.sy, v.sz};
 		s.hash = v.hash();
+		// A translation preserves the volume's axes. A fold or replacement may have an entirely different layout.
+		if (old != null && over.isEmpty() && old.dim.equals(s.dim) && Arrays.equals(old.size, s.size) && s.hash.equals(old.hash))
+			s.construction = new ConstructionZones(old.construction.entries());
 		int[] was = keep == null ? null : boxOf(keep), now = boxOf(s);
 		// Pins stay on their blocks: an update of the same size follows the placement (it may have moved), the rest stay put.
 		List<Shared> pinned = new ArrayList<>(over);
@@ -1135,7 +1161,56 @@ public final class LitWeb implements ModInitializer {
 		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
 	}
 
-	private Shared claimShare(ServerPlayer player, JsonObject a) throws IOException {
+	private void changeAccess(MinecraftServer server, Shared s, String access, Map<String, String> players) throws IOException {
+		String oldAccess = s.access;
+		var oldPlayers = s.players;
+		var oldPositions = s.positions;
+		var oldZones = s.construction;
+		var updateClaims = s.claims.accessChange(server, s);
+		try {
+			s.access = access;
+			s.players = players;
+			s.construction = oldZones.restrict(s);
+			// Players who regain access choose again whether to show their positions.
+			s.positions = new ArrayList<>(oldPositions);
+			s.positions.removeIf(id -> !listed(s, id));
+			saveIndexAndBroadcast(server);
+		} catch (IOException e) {
+			s.access = oldAccess;
+			s.players = oldPlayers;
+			s.positions = oldPositions;
+			s.construction = oldZones;
+			throw e;
+		}
+		updateClaims.run();
+	}
+
+	public static JsonObject zones(MinecraftServer server, ServerPlayer player, JsonObject request) throws IOException {
+		LitWeb w = instance;
+		if (w == null) throw new IOException("That schematic is no longer shared");
+		Shared s = w.currentShare(player, request);
+		if (!canManage(player, s)) throw new IOException("Only the owner or an operator can edit construction zones");
+		w.afford(player);
+		ConstructionZones before = s.construction;
+		s.construction = before.edit(request, s, id -> server.getPlayerList().getPlayer(id) != null);
+		try {
+			w.spend(player, 1 << 18);
+			w.saveIndexAndBroadcast(server);
+		} catch (IOException e) {
+			s.construction = before;
+			throw e;
+		}
+		JsonObject result = new JsonObject();
+		addZones(result, s, player, true);
+		return result;
+	}
+
+	private static void addZones(JsonObject result, Shared s, ServerPlayer player, boolean manage) {
+		result.addProperty("zoneRevision", s.construction.revision());
+		result.add("zones", GSON.toJsonTree(s.construction.visible(player.getStringUUID(), manage)));
+	}
+
+	private Shared currentShare(ServerPlayer player, JsonObject a) throws IOException {
 		Shared s = require(player, a.get("id").getAsString());
 		if (s.updated != a.get("updated").getAsLong()) throw new IOException("The shared copy changed. Check the new blocks first.");
 		return s;
@@ -1325,8 +1400,9 @@ public final class LitWeb implements ModInitializer {
 		com.google.gson.JsonArray list = new com.google.gson.JsonArray();
 		for (Shared s : shared.values()) {
 			if (!canSee(player, s)) continue;
-			JsonObject o = GSON.toJsonTree(s).getAsJsonObject();
+			JsonObject o = LIST.toJsonTree(s).getAsJsonObject();
 			boolean manage = canManage(player, s);
+			if (zoneClients.containsKey(player.getUUID())) addZones(o, s, player, manage);
 			o.addProperty("manage", manage);
 			if (manage) {
 				o.addProperty("swapBlocks", true);

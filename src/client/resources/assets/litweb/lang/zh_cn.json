@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "打开 Litescape",
+  "key.litweb.zone_replay": "定位当前施工区",
+  "key.litweb.zone_outline": "切换当前施工区的轮廓显示",
   "litweb.chat.or_command": " （或 /litweb）",
   "litweb.command.app_fallback": "Litescape 应用未响应，已打开 %s",
   "litweb.command.not_running": "Litescape 查看器未运行（请检查 latest.log）",

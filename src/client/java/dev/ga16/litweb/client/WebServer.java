@@ -155,7 +155,10 @@ final class WebServer {
 						if (phone) {
 							o.addProperty("phone", true);
 							o.remove("claimSession");
+							o.remove("zoneSession");
 							if (o.has("shared")) for (var share : o.getAsJsonArray("shared")) {
+								share.getAsJsonObject().remove("zones");
+								share.getAsJsonObject().remove("zoneRevision");
 								share.getAsJsonObject().remove("suggestions");
 								share.getAsJsonObject().remove("acceptedSwap");
 							}
@@ -243,6 +246,14 @@ final class WebServer {
 						body.addProperty("margin", margin(q));
 						await(Bridge.request("capture", body.toString(), new byte[0]));
 						json(ex, 200, new JsonObject());
+					}
+					case "/api/zones" -> {
+						if (phone || !post) throw new HttpError(405, "Use POST");
+						byte[] body = ex.getRequestBody().readNBytes(4097);
+						if (body.length > 4096) throw new HttpError(413, "Invalid construction zone");
+						JsonObject request = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+						byte[] reply = await(onClient(() -> Bridge.zones(request)));
+						json(ex, 200, JsonParser.parseString(new String(reply, StandardCharsets.UTF_8)).getAsJsonObject());
 					}
 					case "/api/claims" -> {
 						if (phone || !post) throw new HttpError(405, "Use POST");
@@ -447,6 +458,7 @@ final class WebServer {
 			//?} else
 			//t.add("y", ints(level.getMinBuildHeight(), level.getMaxBuildHeight() - 1)); // surroundings stop at the world's floor and ceiling
 			if (t.has("materialClaims") && t.get("materialClaims").getAsBoolean()) o.addProperty("claimSession", Bridge.session);
+			if (t.has("zones") && t.get("zones").getAsInt() == 1) o.addProperty("zoneSession", Bridge.session);
 			o.add("terrain", t);
 		}
 

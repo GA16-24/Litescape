@@ -167,7 +167,7 @@ public final class ServerLimits {
 	}
 
 	/** "ok:" and the reply, or "error:" and the server's message; Bridge is package-private, so it's reached reflectively. */
-	private static String request(EndToEndTest.Views v, String op, String arg, byte[] data) {
+	static String request(EndToEndTest.Views v, String op, String arg, byte[] data) {
 		return await(v, "request", new Class<?>[] {String.class, String.class, byte[].class}, op, arg, data);
 	}
 

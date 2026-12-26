@@ -43,6 +43,7 @@ export default {
   App: 'Application',
   Appearance: 'Apparence',
   'Aspect ratio': 'Format',
+  'Assign 1–16 players with access': 'Affecter 1 à 16 joueurs ayant accès',
   Author: 'Auteur',
   Back: 'Arrière',
   'Back or forward between views': 'Revenir ou avancer entre les vues',
@@ -94,6 +95,8 @@ export default {
   Changed: 'Modifié',
   Changes: 'Modifications',
   'Check again': 'Vérifier à nouveau',
+  'Check your connection and zone access, then try again.':
+    'Vérifiez votre connexion et votre accès à la zone, puis réessayez.',
   'Checking the world…': 'Vérification du monde…',
   'Checks only the blocks in this view.': 'Vérifie seulement les blocs de cette vue.',
   'Checks only the blocks in this view. Share it with surroundings to check the land around it.':
@@ -141,11 +144,13 @@ export default {
   'Compiling {name} for the browser…': 'Compilation de {name} pour le navigateur…',
   'Compiling {name}…': 'Compilation de {name}…',
   Complete: 'Terminé',
+  'Confirm deletion': 'Confirmer la suppression',
   Connect: 'Connecter',
   Connected: 'Connecté',
   'Connected parts': 'Parties connectées',
   'Connected to Minecraft': 'Connecté à Minecraft',
   'Connecting…': 'Connexion…',
+  'Construction zones': 'Zones de construction',
   'Containers to keep full': 'Conteneurs gardés pleins',
   'Contents not checked here. Share the build to have the server check them.':
     'Contenu non vérifié ici. Partagez la construction pour que le serveur le vérifie.',
@@ -230,6 +235,7 @@ export default {
     'Glisser pour pivoter · Glisser avec clic droit pour déplacer · Molette pour zoomer',
   'Each craft is rounded up. Left over: {items}': 'Chaque fabrication est arrondie au supérieur. Reste : {items}',
   'Edit note {n}': 'Modifier la note {n}',
+  'Edit zone': 'Modifier la zone',
   End: 'End',
   'End of build preview': 'Fin de l’aperçu de construction',
   'End platform': 'Plateforme de l’End',
@@ -364,22 +370,27 @@ export default {
   'Loaded in Litematica': 'Chargée dans Litematica',
   'Loading textures…': 'Chargement des textures…',
   'Loading…': 'Chargement…',
+  'Local coordinates': 'Coordonnées locales',
   'Local notes and ticks may be lost on reload.':
     'Les notes et cases cochées locales risquent d’être perdues au rechargement.',
   'Local preview is available in singleplayer only.': 'L’aperçu local est disponible uniquement en solo.',
   'Local preview only. Nothing is shared.': 'Aperçu local. Rien n’est partagé.',
+  'Locate in Minecraft': 'Repérer dans Minecraft',
   'Lock slot {slot}': 'Verrouiller l’emplacement {slot}',
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Créé avec <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marquer les blocs où des monstres peuvent apparaître',
   'Material suggestions': 'Suggestions de matériaux',
   Materials: 'Matériaux',
+  'Materials · Whole build': 'Matériaux · Construction entière',
   'Materials, build progress, sharing and shaders for the open view.':
     'Matériaux, progression de la construction, partage et shaders de la vue ouverte.',
   Measure: 'Mesurer',
   'Measure shows the build without shaders.': 'Pendant la mesure, la construction s’affiche sans shaders.',
   'Merge and share': 'Fusionner et partager',
   'Merge with your other shares?': 'Fusionner avec vos autres partages ?',
+  'Merging or changing blocks, size or dimension removes construction zones.':
+    'La fusion ou une modification des blocs, de la taille ou de la dimension supprime les zones de construction.',
   Midnight: 'Minuit',
   'Minecraft is not reachable. Retrying.': 'Minecraft est injoignable. Nouvelle tentative.',
   'Missing textures use the ones saved with the build.':
@@ -400,6 +411,7 @@ export default {
   Mouse: 'Souris',
   'Move closer and select the radius again.': 'Approchez-vous et sélectionnez à nouveau le rayon.',
   'Move older notes and ticks to this build': 'Déplacer les anciennes notes et coches vers cette construction',
+  'My area · {name}': 'Ma zone · {name}',
   'Namespaces alone can’t tell you which mods or versions you need.':
     'Les espaces de noms seuls ne précisent pas les mods ni les versions nécessaires.',
   Navigate: 'Naviguer',
@@ -410,6 +422,7 @@ export default {
   'New note': 'Nouvelle note',
   'New portal': 'Nouveau portail',
   'New share requests': 'Nouvelles demandes de partage',
+  'New zone': 'Nouvelle zone',
   'Next change': 'Modification suivante',
   'Next layer mode': 'Mode de couche suivant',
   'Next problem': 'Problème suivant',
@@ -555,6 +568,8 @@ export default {
   'Pick it again the next time you open this page.':
     'Choisissez-le à nouveau la prochaine fois que vous ouvrirez cette page.',
   'Pick it again to see your Minecraft textures.': 'Choisissez-le à nouveau pour voir vos textures Minecraft.',
+  'Pick opposite corners in the view or enter local X, Y, Z. Both ends count.':
+    'Choisissez deux coins opposés ou saisissez les coordonnées locales X, Y, Z. Les deux coins sont inclus.',
   'Pick the players who can see it.': 'Choisissez les joueurs qui peuvent le voir.',
   'Pin a note': 'Épingler une note',
   'Placed correctly': 'Bien placé',
@@ -614,6 +629,7 @@ export default {
   Reload: 'Recharger',
   'Reload view': 'Recharger la vue',
   Remaining: 'Restants',
+  'Remaining materials': 'Matériaux restants',
   Remove: 'Retirer',
   'Remove from Litematica': 'Retirer de Litematica',
   'Remove surroundings': 'Retirer les alentours',
@@ -656,6 +672,7 @@ export default {
     'Enregistre ou abandonne tes notes et annule les remplacements de blocs, puis recharge cette fenêtre pour changer de langue.',
   'Save screenshot': 'Enregistrer une capture d’écran',
   'Save view': 'Enregistrer la vue',
+  'Save zone': 'Enregistrer la zone',
   'Saved as a new file': 'Enregistré comme nouveau fichier',
   'Saved copy': 'Copie enregistrée',
   "Saved in Litematica's schematics folder": 'Enregistrée dans le dossier des schematics de Litematica',
@@ -742,10 +759,13 @@ export default {
   'Show it in your list again': 'L’afficher de nouveau dans votre liste',
   'Show missing blocks as ghosts': 'Afficher les blocs manquants en fantômes',
   'Show missing-block ghosts': 'Afficher les fantômes des blocs manquants',
+  'Show other crews': 'Afficher les autres équipes',
   'Show others where I am in this build': 'Montrer aux autres où je suis dans cette construction',
   'Show problems only': 'Afficher seulement les problèmes',
   'Show remaining blocks': 'Afficher les blocs restants',
   'Show surroundings': 'Afficher les alentours',
+  'Show the HUD, move near the zone in this dimension, then locate again.':
+    'Affichez l’interface, approchez-vous de la zone dans cette dimension et relancez le repérage.',
   'Show what changed': 'Afficher ce qui a changé',
   Showing: 'Affiché',
   'Showing only {name}': 'Affichage de {name} uniquement',
@@ -851,6 +871,7 @@ export default {
   'The server needs Litescape to share schematics.': 'Le serveur a besoin de Litescape pour partager des schématiques.',
   'The server only lets operators read areas. Ask an operator, or change region-read in config/litweb-server.properties.':
     'Sur ce serveur, seuls les opérateurs peuvent lire des zones. Demandez à un opérateur, ou modifiez region-read dans config/litweb-server.properties.',
+  'The shared zone changed. Refresh and try again.': 'La zone partagée a changé. Actualisez et réessayez.',
   'The test server takes builds of up to 16,777,216 blocks with the air':
     "Le serveur de test accepte les constructions jusqu'à 16,777,216 blocs avec l'air",
   'The view changed, so the recording stopped.': 'La vue a changé, l’enregistrement s’est donc arrêté.',
@@ -922,6 +943,8 @@ export default {
   'This view is gone': 'Cette vue n’existe plus',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Ce zip n’a pas de dossier shaders, ce n’est donc pas un pack de shaders',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    'Cette zone a changé. Conservez votre brouillon comme nouvelle zone ou annulez.',
   'Time of day': 'Heure de la journée',
   To: 'Arrivée',
   'Toggle details panel': 'Afficher ou masquer le panneau de détails',
@@ -938,6 +961,7 @@ export default {
   'Turn shaders off': 'Désactiver les shaders',
   'Turn shaders on': 'Activer les shaders',
   Turntable: 'Tour complet',
+  Unassigned: 'Non attribuée',
   'Unavailable in the browser': 'Indisponible dans le navigateur',
   'Under each material, how many you carry and how many you still need.':
     'Sous chaque matériau, combien vous en avez sur vous et combien il en manque.',
@@ -982,6 +1006,7 @@ export default {
   'What the designer wrote for builders.': 'Ce que le concepteur a écrit pour les bâtisseurs.',
   "Where the game's .jar is": 'Où se trouve le .jar du jeu',
   'Who can see it stays the same.': 'Ceux qui peuvent le voir restent les mêmes.',
+  'Whole build': 'Construction entière',
   'With the blocks replaced in this view: {list}': 'Avec les blocs remplacés dans cette vue : {list}',
   'Working out the build order…': 'Calcul de l’ordre de construction…',
   'World coordinates': 'Coordonnées du monde',
@@ -1010,6 +1035,7 @@ export default {
   'Your placements': 'Vos placements',
   'Your views, the server picker and search.': 'Vos vues, le sélecteur de serveur et la recherche.',
   'You’re collecting this': 'Tu t’en charges',
+  'Zone name': 'Nom de la zone',
   Zoom: 'Zoomer',
   'for {block}': 'à la place de {block}',
   'have {have}, need {need}': 'j’en ai {have}, il en faut {need}',

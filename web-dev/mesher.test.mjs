@@ -281,3 +281,24 @@ test('shader quads keep every attribute through buffer growth', async () => {
   assert.ok(g.mid.every((v) => v === 0.5));
   assert.ok(g.ent.every((v) => v === -1));
 });
+
+test('switching zones clips both sides of a chunk boundary and restores the original layer and colors', async () => {
+  const w = solid([66, 3, 4]);
+  const layer = { y0: 1, y1: 1 };
+  const east = { min: [63, 0, 1], max: [64, 2, 2] };
+  const west = { min: [0, 1, 1], max: [0, 1, 1] };
+  const status = new Uint8Array(66 * 3 * 4).fill(1);
+  status[(1 * 4 + 1) * 66] = 3;
+  const original = await mesh(w, 1, layer);
+  const gate = await mesh(w, 2, { zone: east });
+  assert.equal(facesOf(gate.chunks), 32);
+  assert.equal(gate.chunks.filter((c) => facesOf([c])).length, 2);
+  const single = await mesh(w, 3, { zone: west });
+  const wrong = await mesh(w, 4, { zone: west, status, statusVer: 1 });
+  assert.equal(facesOf(single.chunks), 6);
+  assert.equal(facesOf(wrong.chunks), 6);
+  assert.notDeepEqual(wrong.chunks[0].groups[0].col, single.chunks[0].groups[0].col);
+  const slice = await mesh(w, 5, { zone: east, status, statusVer: 1, ...layer });
+  assert.equal(facesOf(slice.chunks), 16);
+  assert.deepEqual((await mesh(w, 6, layer)).chunks, original.chunks);
+});

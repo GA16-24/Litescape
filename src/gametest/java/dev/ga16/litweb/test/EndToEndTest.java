@@ -566,6 +566,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
 				ClaimedMaterials.verify(views);
+				ConstructionZonesTest.verify(views);
 				views.ctx().runOnClient(dev.ga16.litweb.client.HandoffChecks::verify);
 				views.server().runOnServer(dev.ga16.litweb.LiveChecks::verify);
 				MaterialHudTest.verify(views);
@@ -578,6 +579,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				SwapSuggestions.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
+				views.ctx().runOnClient(dev.ga16.litweb.client.ZoneFeedbackChecks::verify);
 
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
 				call(ctx, "POST", "/api/load?id=" + shared);
@@ -1693,6 +1695,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		// A paired device reads.
 		Raw state = raw(ctx, addr, lanPort, "GET", "/api/state", host, null, cookie);
 		attack(state.code == 200 && json(state.body).get("phone").getAsBoolean() && json(state.body).has("inv"), "a paired device reads the state, the owner's inventory too, marked as a phone");
+		attack(!json(state.body).has("zoneSession") && !state.body.contains("\"zoneRevision\""), "construction zones stay off the phone");
 		attack(!json(state.body).has("viewAccount"), "the local saved view account stays off the phone");
 		attack(raw(ctx, addr, lanPort, "GET", "/", host, null, cookie).body.contains("<html"), "a paired device gets the page");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=selection", host, "http://" + host, cookie).code == 200, "a paired device opens a view");
@@ -1705,7 +1708,7 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", host, "http://evil.example", cookie).code == 403, "a foreign Origin is refused on the phone listener");
 		// A paired device can't change anything, see the shader packs or the pairing.
 		for (String w : List.of("POST /api/share?id=x", "POST /api/unshare?id=x", "POST /api/answer?id=x&accept=true", "POST /api/where?id=x&on=true", "POST /api/load?id=x", "POST /api/unload?id=x",
-			"POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
+			"POST /api/zones", "POST /api/notes", "POST /api/access", "POST /api/capture?id=x", "POST /api/link?id=x&other=y", "POST /api/phone?on=false", "GET /api/phone",
 			"GET /api/share?id=x", "GET /api/shaders", "GET /api/shaders/featured", "POST /api/shaders/install?slug=x", "POST /api/shaders/settings",
 			"POST /api/shaders/open-folder", "GET /api/shaders/file?pack=x&path=y", "PUT /api/state", "HEAD /api/state", "GET /export", "GET //api/share")) {
 			String[] mp = w.split(" ");
