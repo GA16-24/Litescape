@@ -7,8 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
+import { counts } from '../src/client/resources/web/sections.js';
 import { readNbt, readSchematic, stateKey } from './litematic.js';
-import { nbt, pack } from './nbt-fixture.mjs';
+import { nbt, overlap, pack } from './nbt-fixture.mjs';
 import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
@@ -35,6 +36,8 @@ async function fixture(context, name = 'original.litematic') {
     'minecraft:spruce_planks': { n: 'minecraft:spruce_planks', q: [] },
     'minecraft:chest': { be: 'minecraft:chest' },
   };
+  for (const n of ['minecraft:oak_log', 'minecraft:spruce_log'])
+    for (const p of ['axis=x', 'axis=z']) states[`${n}[${p}]`] = { n, p, q: [] };
   fs.writeFileSync(path.join(blocks, 'states.json.gz'), zlib.gzipSync(JSON.stringify({ states })));
   fs.writeFileSync(path.join(blocks, 'key.txt'), 'test');
   stub.userData = root;
@@ -278,11 +281,13 @@ async function studioFixture(context, bytes = cottage) {
   fs.utimesSync(f.source, 1, 1);
   const view = await (await f.api(`view?id=${f.id}`)).json();
   const oak = view.palette.findIndex((e) => e.n === 'minecraft:oak_planks');
-  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']]) => {
+  const raw = readSchematic(f.source);
+  const used = raw.storedCounts ?? counts(raw.blocks, raw.palette.length);
+  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']], stored = used[oak]) => {
     dialog.showSaveDialog = async () => ({ canceled: !filePath, filePath });
     const response = await f.api(`file/save?id=${f.id}&modified=${view.modified}`, {
       method: 'POST',
-      body: JSON.stringify({ states, revision: view.revision, studio: true }),
+      body: JSON.stringify({ states, stored, revision: view.revision, studio: true }),
     });
     const result = await response.json();
     if (!response.ok) {
@@ -439,6 +444,79 @@ test('Studio reads back the published file and rejects corrupt, stale and recomp
   }
   assert.deepEqual(fs.readFileSync(source), cottage);
 });
+
+const spruceX = [1, 'minecraft:spruce_log', 'axis=x'];
+const spruceZ = [2, 'minecraft:spruce_log', 'axis=z'];
+
+test('Studio refuses an incomplete material replacement even if the visible positions match', async (context) => {
+  const { dest, save } = await studioFixture(context, overlap());
+  for (const [states, stored] of [
+    [[spruceX], 1],
+    [[spruceX], 2],
+    [[spruceX, spruceZ], 1],
+    [[spruceX, spruceZ], undefined],
+    [[spruceX, [2, 'minecraft:spruce_planks', '']], 2],
+  ]) {
+    assert.equal((await save(dest, states, stored)).status, 409);
+    assert.equal(fs.existsSync(dest), false);
+  }
+});
+
+test('Studio checks packed positions under a cap even when writer bytes and merged view agree', async (context) => {
+  const bytes = overlap();
+  const { dest, save } = await studioFixture(context, bytes);
+  for (const change of [
+    ({ base }) => (base.BlockStates = pack([0, 0], 2)),
+    ({ base }) => (base.BlockStatePalette[1].Name = 'minecraft:oak_log'),
+    ({ base, cap }) => {
+      base.Position.x++;
+      cap.Position.x++;
+    },
+  ]) {
+    const wrong = readNbt(bytes);
+    for (const state of wrong.Regions.base.BlockStatePalette) state.Name = 'minecraft:spruce_log';
+    change(wrong.Regions);
+    const out = nbt(wrong);
+    const writer = context.mock.method(zlib, 'gzipSync', () => out);
+    const { status, result } = await save(dest, [spruceX, spruceZ], 2);
+    assert.equal(status, 409);
+    assert.equal(result.error, 'The copy did not match the preview');
+    writer.mock.restore();
+    fs.unlinkSync(dest);
+  }
+});
+
+test('Studio saves a covered property-only change after a material round trip', async (context) => {
+  const bytes = overlap();
+  const { dest, save } = await studioFixture(context, bytes);
+  const { status } = await save(dest, [[2, 'minecraft:oak_log', 'axis=x']], 1);
+  assert.equal(status, 200);
+  assert.deepEqual(readNbt(fs.readFileSync(dest)), readNbt(overlap({ axis: 'x' })));
+});
+
+for (const [name, options, stored] of [
+  ['covered variant', {}, 2],
+  ['same state twice', { axis: 'x' }, 2],
+  ['oak cap', { cap: 'minecraft:oak_log' }, 3],
+  ['air cap', { cap: 'minecraft:air' }, 2],
+  ['disjoint regions', { x: 2 }, 2],
+]) {
+  test(`Studio verifies all stored logs with ${name}`, async (context) => {
+    const bytes = overlap(options);
+    const { source, dest, save } = await studioFixture(context, bytes);
+    const states = options.axis === 'x' ? [spruceX] : [spruceX, spruceZ];
+    const { status, result } = await save(dest, states, stored);
+    assert.equal(status, 200);
+    const expected = readNbt(bytes);
+    for (const r of Object.values(expected.Regions)) {
+      for (const entry of r.BlockStatePalette)
+        if (entry.Name === 'minecraft:oak_log') entry.Name = 'minecraft:spruce_log';
+    }
+    assert.deepEqual(zlib.gunzipSync(fs.readFileSync(dest)), zlib.gunzipSync(nbt(expected)));
+    assert.equal(result.revision, hash('sha256', fs.readFileSync(dest)));
+    assert.deepEqual(fs.readFileSync(source), bytes);
+  });
+}
 
 test('Studio verifies a signed multi-region copy, lists it and rechecks bytes on explicit reopen', async (context) => {
   const region = (x, width, names, cells) => ({

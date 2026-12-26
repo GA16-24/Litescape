@@ -311,9 +311,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
       properties: ['showOverwriteConfirmation'],
     };
-    const { states: list, revision, studio } = (await req.json().catch(() => null)) ?? {};
+    const { states: list, revision, studio, stored } = (await req.json().catch(() => null)) ?? {};
     const request = { file: file.path, modified: q.get('modified'), revision, table: { states: known.states }, list };
-    if (studio === true) return withWork(() => saveStudioCopy(request, options)) ?? json({ canceled: true });
+    if (studio === true)
+      return withWork(() => saveStudioCopy({ ...request, stored }, options)) ?? json({ canceled: true });
     // Re-read in the reader process. The page's palette indices only fit the version it opened.
     const { out, changed } = await apart(request);
     if (changed) return json({ error: 'This file changed since you opened it' }, 409);
@@ -355,6 +356,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
     const expected = await apart({ ...request, studio: true });
     if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
     if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
     if (!expected.out) return json({ error: 'Unknown block in a swap' }, 400);
     const stale = () => !sameVersion(source, fs.statSync(request.file, { bigint: true, throwIfNoEntry: false }));

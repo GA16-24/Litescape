@@ -197,28 +197,20 @@ export function replaceBlocks(gz, states) {
   return zlib.gzipSync(Buffer.concat([b.subarray(0, root), ...body]));
 }
 
-/** Fingerprint every position in a disposable parse. Two palette entries can merge after a replacement. */
-export function blockDigest({ size, palette, blocks }, swaps = new Map()) {
-  const keys = new Map();
-  const changed = new Uint8Array(palette.length);
-  const indices = palette.map((entry, i) => {
-    const from = stateKey(entry);
-    const to = swaps.get(from);
-    const key = to ? (to.p ? `${to.n}[${to.p}]` : to.n) : from;
-    if (key !== from) changed[i] = 1;
-    if (!keys.has(key)) keys.set(key, keys.size);
-    return keys.get(key);
-  });
-  let count = 0;
-  const cells = blocks.data;
-  for (let i = 0; i < cells.length; i++) {
-    count += changed[cells[i]];
-    cells[i] = indices[cells[i]];
+const xyz = ({ x, y, z }) => [x, y, z];
+
+/** The signed regions, palette slots and packed indices determine every stored block, even under another region. */
+export function blockDigest({ regions }, swaps = new Map()) {
+  const digest = createHash('sha256');
+  for (const [name, region] of Object.entries(regions)) {
+    const palette = region.BlockStatePalette.map((entry) => {
+      const from = stateKey(entry);
+      const to = swaps.get(from);
+      return to ? (to.p ? `${to.n}[${to.p}]` : to.n) : from;
+    });
+    const words = region.BlockStates;
+    digest.update(JSON.stringify([name, xyz(region.Position), xyz(region.Size), palette, words.length]));
+    digest.update(words);
   }
-  if (swaps.size && !count) return null;
-  return createHash('sha256')
-    .update(JSON.stringify([size, [...keys.keys()]]))
-    .update(blocks.at)
-    .update(cells)
-    .digest('hex');
+  return digest.digest('hex');
 }
