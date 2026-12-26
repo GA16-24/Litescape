@@ -136,8 +136,9 @@ public final class MaterialHud {
 	private static void tick(Minecraft mc) {
 		if (mc.level == null || mc.player == null) return;
 		while (toggleKey != null && toggleKey.consumeClick()) {
-			if (enabled && mc.options.keyShift.isDown() && rows.size() > pageSize(mc)) {
-				page = (page + 1) % pages(mc);
+			int pages = Math.ceilDiv(rows.size(), pageSize(mc, panelTop(mc)));
+			if (enabled && mc.options.keyShift.isDown() && pages > 1) {
+				page = (page + 1) % pages;
 			} else {
 				setEnabled(!enabled);
 			}
@@ -276,13 +277,20 @@ public final class MaterialHud {
 			&& foot.hasProperty(BlockStateProperties.HORIZONTAL_FACING) && foot.getValue(BlockStateProperties.HORIZONTAL_FACING) == facing ? 0 : 1;
 	}
 
-	private static int pageSize(Minecraft mc) {
-		int available = mc.getWindow().getGuiScaledHeight() - MARGIN - BOTTOM_RESERVE - 3 * mc.font.lineHeight - 4 * PAD_Y - 4;
-		return Math.clamp(available / ROW_H, 1, 10);
+	private static int panelTop(Minecraft mc) {
+		// Vanilla draws helpful effects in row one and harmful ones in row two, even when row one is empty.
+		int rows = 0;
+		if (mc.player != null) {
+			for (var effect : mc.player.getActiveEffects()) {
+				if (effect.showIcon()) rows = Math.max(rows, effect.getEffect().value().isBeneficial() ? 1 : 2);
+			}
+		}
+		return MARGIN + (mc.isDemo() ? 15 : 0) + rows * 26;
 	}
 
-	private static int pages(Minecraft mc) {
-		return Math.ceilDiv(rows.size(), pageSize(mc));
+	private static int pageSize(Minecraft mc, int top) {
+		int available = mc.getWindow().getGuiScaledHeight() - top - BOTTOM_RESERVE - 3 * mc.font.lineHeight - 4 * PAD_Y - 4;
+		return Math.clamp(available / ROW_H, 1, 10);
 	}
 
 	//? if >=26.1 {
@@ -304,7 +312,7 @@ public final class MaterialHud {
 		int guiWidth = g.guiWidth();
 		int maxPanelW = guiWidth / 2 - MARGIN - 8;
 		int headerH = font.lineHeight + PAD_Y * 2;
-		int y = MARGIN;
+		int y = panelTop(mc);
 
 		if (schematicName == null || tooLarge || rows.isEmpty()) {
 			String title = schematicName != null ? schematicName : Component.translatable("litweb.hud.title").getString();
@@ -325,10 +333,11 @@ public final class MaterialHud {
 		boolean allDone = gatheredTypes == rows.size();
 		int subH = font.lineHeight + 4;
 		int footerH = font.lineHeight + PAD_Y * 2;
-		int pages = pages(mc);
+		int capacity = pageSize(mc, y);
+		int pages = Math.ceilDiv(rows.size(), capacity);
 		page = Math.min(page, pages - 1);
-		int first = page * pageSize(mc);
-		int shown = Math.min(rows.size() - first, pageSize(mc));
+		int first = page * capacity;
+		int shown = Math.min(rows.size() - first, capacity);
 		boolean hasFooter = pages > 1 || allDone;
 
 		int reqW = font.width(colReq), haveW = font.width(colHave), missW = font.width(colMiss), nameW = 64;
@@ -361,6 +370,8 @@ public final class MaterialHud {
 		int subY = y + headerH;
 		g.fill(x, subY, x + panelW, subY + subH, BG_SUB);
 		int subTextY = subY + 2;
+		String plan = Component.translatable("litweb.hud.plan").getString();
+		if (font.width(plan) <= reqRight - reqW - COL_GAP - x - PAD_X) drawText(g, font, plan, x + PAD_X, subTextY, TEXT_MUTED);
 		drawText(g, font, colReq, reqRight - font.width(colReq), subTextY, TEXT_MUTED);
 		drawText(g, font, colHave, haveRight - font.width(colHave), subTextY, TEXT_MUTED);
 		drawText(g, font, colMiss, missRight - font.width(colMiss), subTextY, TEXT_MUTED);

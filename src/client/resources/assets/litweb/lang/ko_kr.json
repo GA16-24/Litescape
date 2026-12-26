@@ -7,6 +7,7 @@
   "litweb.hud.none": "선택된 설계도 없음",
   "litweb.hud.too_large": "설계도가 너무 커서 HUD에 표시할 수 없음",
   "litweb.hud.empty": "설계도에 블록이 없음",
+  "litweb.hud.plan": "전체 설계도",
   "litweb.hud.col.required": "필요",
   "litweb.hud.col.on_hand": "보유",
   "litweb.hud.col.missing": "부족",

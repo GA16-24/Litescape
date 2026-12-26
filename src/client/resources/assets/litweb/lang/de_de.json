@@ -7,6 +7,7 @@
   "litweb.hud.none": "Kein Bauplan ausgewählt",
   "litweb.hud.too_large": "Bauplan zu groß für HUD",
   "litweb.hud.empty": "Keine Blöcke im Bauplan",
+  "litweb.hud.plan": "Bauplan",
   "litweb.hud.col.required": "Bed.",
   "litweb.hud.col.on_hand": "Da",
   "litweb.hud.col.missing": "Fehlt",

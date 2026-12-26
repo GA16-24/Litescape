@@ -7,6 +7,7 @@
   "litweb.hud.none": "Aucun schéma sélectionné",
   "litweb.hud.too_large": "Schéma trop grand pour le HUD",
   "litweb.hud.empty": "Aucun bloc dans le schéma",
+  "litweb.hud.plan": "Plan entier",
   "litweb.hud.col.required": "Req",
   "litweb.hud.col.on_hand": "En main",
   "litweb.hud.col.missing": "Manq.",

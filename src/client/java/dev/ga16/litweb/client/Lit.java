@@ -91,8 +91,10 @@ final class Lit {
 
 	private static Schematics.Placement toPlacement(SchematicPlacement p) {
 		List<int[]> boxes = boxes(p);
+		// Litematica's Break All Except updates the total without changing the modification time.
+		var metadata = p.getSchematic().getMetadata();
 		String version = boxes.stream().map(Arrays::toString).toList() + "" + p.getRotation() + p.getMirror() + p.getSchematic().hashCode()
-			+ ":" + p.getSchematic().getMetadata().getTimeModified();
+			+ ":" + metadata.getTimeModified() + ":" + metadata.getTotalBlocks();
 		BlockPos o = p.getOrigin();
 		return new Schematics.Placement(p.getHashId().toString(), p.getName(), p.isEnabled(), author(p), boxes, version, () -> volume(p),
 			new int[] {o.getX(), o.getY(), o.getZ()}, sharedIdOf(p));

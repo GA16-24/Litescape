@@ -7,6 +7,7 @@
   "litweb.hud.none": "Схема не выбрана",
   "litweb.hud.too_large": "Схема слишком велика для HUD",
   "litweb.hud.empty": "В схеме нет блоков",
+  "litweb.hud.plan": "Вся схема",
   "litweb.hud.col.required": "Нужно",
   "litweb.hud.col.on_hand": "Есть",
   "litweb.hud.col.missing": "Нет",

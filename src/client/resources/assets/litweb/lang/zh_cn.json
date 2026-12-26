@@ -7,6 +7,7 @@
   "litweb.hud.none": "未选择投影",
   "litweb.hud.too_large": "投影过大，无法在 HUD 中显示",
   "litweb.hud.empty": "投影中没有方块",
+  "litweb.hud.plan": "完整投影",
   "litweb.hud.col.required": "需求",
   "litweb.hud.col.on_hand": "已有",
   "litweb.hud.col.missing": "缺少",

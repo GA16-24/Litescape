@@ -90,6 +90,7 @@ final class MaterialHudTest {
 				MaterialHud.Row r = row(MaterialHud.rows(), Items.OAK_DOOR);
 				return r != null && r.onHand() == 0 && r.missing() == 1;
 			}, 60);
+			verifyEffects(v);
 			toggle(ctx, false);
 		} finally {
 			ctx.runOnClient(mc -> {
@@ -100,6 +101,21 @@ final class MaterialHudTest {
 		}
 		check(!ctx.computeOnClient(mc -> MaterialHud.enabled()) && ctx.computeOnClient(mc -> MaterialHud.rows().isEmpty()),
 			"material HUD clears state when toggled off");
+	}
+
+	private static void verifyEffects(EndToEndTest.Views v) {
+		var ctx = v.ctx();
+		v.server().runCommand("effect give @a speed 60");
+		v.server().runCommand("effect give @a weakness 60");
+		try {
+			ctx.waitFor(mc -> mc.player.getActiveEffects().stream().filter(e -> e.showIcon())
+				.map(e -> e.getEffect().value().isBeneficial()).distinct().count() == 2, 60);
+			ctx.waitTicks(3);
+			ctx.takeScreenshot("litweb-material-effects");
+		} finally {
+			v.server().runCommand("effect clear @a speed");
+			v.server().runCommand("effect clear @a weakness");
+		}
 	}
 
 	private static Screen dismissScreen(ClientGameTestContext ctx) {
@@ -130,15 +146,22 @@ final class MaterialHudTest {
 		var blocks = ctx.computeOnClient(mc -> schematic.getSubRegionContainer("Unnamed"));
 		var original = ctx.computeOnClient(mc -> blocks.get(0, 0, 0));
 		long modified = ctx.computeOnClient(mc -> schematic.getMetadata().getTimeModified());
+		int total = ctx.computeOnClient(mc -> schematic.getMetadata().getTotalBlocks());
 		try {
 			ctx.runOnClient(mc -> {
 				blocks.set(0, 0, 0, Blocks.OAK_PLANKS.defaultBlockState());
 				schematic.getMetadata().setTimeModified(modified + 1);
 			});
 			ctx.waitFor(mc -> row(MaterialHud.rows(), Items.OAK_PLANKS).required() == required + 1, 40);
+			ctx.runOnClient(mc -> {
+				blocks.set(0, 0, 0, Blocks.AIR.defaultBlockState());
+				schematic.getMetadata().setTotalBlocks(total - 1);
+			});
+			ctx.waitFor(mc -> row(MaterialHud.rows(), Items.OAK_PLANKS).required() == required, 40);
 		} finally {
 			ctx.runOnClient(mc -> {
 				blocks.set(0, 0, 0, original);
+				schematic.getMetadata().setTotalBlocks(total);
 				schematic.getMetadata().setTimeModified(modified);
 			});
 		}
