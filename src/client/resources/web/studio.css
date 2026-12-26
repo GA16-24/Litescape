@@ -156,7 +156,7 @@
   color: var(--muted);
   user-select: none;
 }
-#st-header .st-product img {
+#st-header img {
   margin-inline: -4px -1px;
 }
 .st-product strong {
@@ -297,7 +297,7 @@
     margin-right: 4px;
     font-size: 0;
   }
-  #st-header .st-product img {
+  #st-header img {
     margin: 0;
   }
 }
