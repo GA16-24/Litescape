@@ -5092,7 +5092,7 @@ function zonesHtml(sh) {
     h += `<div class="panel-head"><strong>${esc(focus.name)}</strong>${button('clear', t('Whole build'))}</div>
       <div class="updated">${focus.crew.map((id) => esc(names.get(id) || S.api.player)).join(', ') || t('Unassigned')} · ${spanText(blockSpan(focus.min, focus.max).size)}</div>
       <div class="updated">${t('Local coordinates')} · ${focus.min.join(', ')} → ${focus.max.join(', ')}</div>
-      <div class="updated">${t('World coordinates')} · ${esc(nameOf(sh.dim))}<br>${coords}</div>
+      <div class="updated">${t('World coordinates')} · ${esc(dimName(sh.dim))}<br>${coords}</div>
       <div class="btn-row">${button('locate', t('Locate in Minecraft'))}${sh.manage ? button('edit', ICON.pencil + t('Edit zone')) : ''}</div>
       ${zones.located === false ? `<p class="updated">${t('Show the HUD, move near the zone in this dimension, then locate again.')}</p>` : ''}`;
     if (report) {
