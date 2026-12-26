@@ -106,13 +106,19 @@ public final class ZoneFeedback {
 		return new Frame(box, locating ? (float) ((double) age / DURATION) : 1, outline);
 	}
 
-	// Frame-local motes can disappear immediately on F1 or access loss, unlike queued world particles.
 	public record Frame(AABB bounds, float phase, boolean outline) {
-		public Vec3 particle(int corner) {
-			double lift = 0.16 * Math.sin(phase * Math.PI * 2);
-			return new Vec3((corner & 1) == 0 ? bounds.minX - 0.035 : bounds.maxX + 0.035,
-				((corner & 2) == 0 ? bounds.minY : bounds.maxY) + lift,
-				(corner & 4) == 0 ? bounds.minZ - 0.035 : bounds.maxZ + 0.035);
+		public float emphasis() {
+			return Math.min(1, (1 - phase) * 2);
+		}
+
+		public float opacity() {
+			float resting = outline ? 0.36f : 0;
+			return resting + (0.95f - resting) * emphasis();
+		}
+
+		// Keep the outline just clear of coplanar block faces to prevent depth flicker.
+		public AABB edges() {
+			return bounds.inflate(0.002);
 		}
 	}
 

@@ -2,12 +2,10 @@ package dev.ga16.litweb.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Arrays;
-import java.util.HashSet;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 public final class ZoneFeedbackChecks {
 	public static void verify(Minecraft mc) {
@@ -30,12 +28,12 @@ public final class ZoneFeedbackChecks {
 
 			check(ZoneFeedback.set(east, true), "loaded locate starts a cue");
 			long now = System.nanoTime();
-			var cue = ZoneFeedback.frame(now + 1_800_000_000L);
-			check(cue != null && cue.phase() < 1, "locate lasts about two seconds");
-			HashSet<Vec3> corners = new HashSet<>();
-			for (int i = 0; i < 8; i++) corners.add(cue.particle(i));
-			check(corners.size() == 8, "distinct corners");
-			check(ZoneFeedback.frame(now + 2_000_000_000L).phase() == 1, "ends with only the outline");
+			var cue = ZoneFeedback.frame(now);
+			var fading = ZoneFeedback.frame(now + 1_800_000_000L);
+			var resting = ZoneFeedback.frame(now + 2_000_000_000L);
+			check(cue.edges().equals(fading.edges()) && cue.edges().equals(resting.edges()), "edges never move");
+			check(cue.opacity() > fading.opacity() && fading.opacity() > resting.opacity(), "fade in place");
+			check(resting.emphasis() == 0 && resting.opacity() == quiet.opacity(), "returns to quiet outline");
 
 			var replayKey = InputConstants.getKey("key.keyboard.f13");
 			var toggleKey = InputConstants.getKey("key.keyboard.f14");
@@ -55,7 +53,7 @@ public final class ZoneFeedbackChecks {
 			} finally {
 				toggleHud(mc);
 			}
-			check(ZoneFeedback.frame() == null, "showing the HUD never restarts particles");
+			check(ZoneFeedback.frame() == null, "showing the HUD never replays a cue");
 
 			ZoneFeedback.set(east, true);
 			ZoneFeedback.set(new ZoneFocus("gate", "west", "West Pier", dim, min, min), false);

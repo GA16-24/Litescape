@@ -23,15 +23,10 @@ abstract class ZoneFeedbackMixin {
 	private void litweb$zone(CallbackInfo ci) {
 		var frame = ZoneFeedback.frame();
 		if (frame == null) return;
-		if (frame.outline()) Gizmos.cuboid(frame.bounds().inflate(0.005), GizmoStyle.stroke(0x68FFCA55, 1.5f));
-		if (frame.phase() < 1) {
-			int alpha = Math.min(255, (int) ((1 - frame.phase()) * 1020)) << 24;
-			for (int i = 0; i < 8; i++) {
-				var corner = frame.particle(i);
-				Gizmos.point(corner, alpha | 0x30200E, 14);
-				Gizmos.point(corner, alpha | 0xFFCA35, 10);
-			}
-		}
+		var edges = frame.edges();
+		int shadow = Math.round(150 * frame.emphasis());
+		if (shadow > 0) Gizmos.cuboid(edges, GizmoStyle.stroke(shadow << 24 | 0x211B13, 3.5f));
+		Gizmos.cuboid(edges, GizmoStyle.stroke(Math.round(255 * frame.opacity()) << 24 | 0xFFDA79, 1.75f));
 	}
 	//?} else {
 	/*@Inject(method = "render", at = @At("HEAD"))
@@ -46,26 +41,15 @@ abstract class ZoneFeedbackMixin {
 		if (late) return;
 		var frame = ZoneFeedback.frame();
 		if (frame == null) return;
-		if (frame.phase() < 1) {
-			float alpha = Math.min(1, (1 - frame.phase()) * 4);
-			AABB[] corners = new AABB[8];
-			for (int i = 0; i < corners.length; i++) {
-				corners[i] = AABB.ofSize(frame.particle(i), 0.14, 0.14, 0.14).move(-x, -y, -z);
-				DebugRenderer.renderFilledBox(poses, buffers, corners[i], 1, 0.79f, 0.21f, alpha);
-			}
-			for (AABB corner : corners) litweb$box(poses, buffers, corner, 0.19f, 0.13f, 0.05f, alpha);
-		}
-		if (frame.outline()) litweb$box(poses, buffers, frame.bounds().inflate(0.005).move(-x, -y, -z), 1, 0.79f, 0.33f, 0.40f);
-	}
-
-	private static void litweb$box(PoseStack poses, MultiBufferSource buffers, AABB box, float r, float g, float b, float alpha) {
+		AABB box = frame.edges().move(-x, -y, -z);
+		float alpha = frame.opacity();
 		var lines = buffers.getBuffer(RenderType.lines());
 		//? if >=1.21.9 {
-		net.minecraft.client.renderer.ShapeRenderer.renderLineBox(poses.last(), lines, box, r, g, b, alpha);
+		net.minecraft.client.renderer.ShapeRenderer.renderLineBox(poses.last(), lines, box, 1, 0.855f, 0.475f, alpha);
 		//?} elif >=1.21.2 {
-		/^net.minecraft.client.renderer.ShapeRenderer.renderLineBox(poses, lines, box, r, g, b, alpha);
+		/^net.minecraft.client.renderer.ShapeRenderer.renderLineBox(poses, lines, box, 1, 0.855f, 0.475f, alpha);
 		^///?} else
-		//net.minecraft.client.renderer.LevelRenderer.renderLineBox(poses, lines, box, r, g, b, alpha);
+		//net.minecraft.client.renderer.LevelRenderer.renderLineBox(poses, lines, box, 1, 0.855f, 0.475f, alpha);
 	}
 	*///?}
 }
