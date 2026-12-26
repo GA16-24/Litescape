@@ -52,6 +52,7 @@ export default {
     'Download fehlgeschlagen. Prüfe Verbindung und freien Speicherplatz.',
   'Downloading the server…': 'Server wird heruntergeladen…',
   'Downloading…': 'Download läuft…',
+  'Drop schematic files to open': 'Schematic-Dateien zum Öffnen hier ablegen',
   Edit: 'Bearbeiten',
   Exit: 'Beenden',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric unterstützt Minecraft {mc} noch nicht',
@@ -96,6 +97,7 @@ export default {
     one: 'Litescape {version} funktioniert mit {ready} von {n} gefundener Instanz.',
     other: 'Litescape {version} funktioniert mit {ready} von {n} gefundenen Instanzen.',
   },
+  'Local schematics': 'Lokale Schematics',
   'Looking for Minecraft instances…': 'Suche nach Minecraft-Instanzen…',
   'Measure a farm’s hourly output on a local test server.':
     'Miss den stündlichen Ertrag einer Farm auf einem lokalen Testserver.',
@@ -120,11 +122,14 @@ export default {
   'Open a schematic': 'Schematic öffnen',
   'Open folder': 'Ordner öffnen',
   'Open installer': 'Installationsprogramm öffnen',
+  'Or drop .litematic, .schem or .nbt files onto this window.':
+    'Oder ziehe .litematic-, .schem- oder .nbt-Dateien in dieses Fenster.',
   Paste: 'Einfügen',
   'Paste and Match Style': 'Einfügen und Stil anpassen',
   'Preparing installation…': 'Installation wird vorbereitet…',
   Quit: 'Beenden',
   'Quit {app}': '{app} beenden',
+  'Recent schematics': 'Zuletzt geöffnete Schematics',
   Redo: 'Wiederholen',
   'Release notes · {notes}': 'Versionshinweise · {notes}',
   Reload: 'Neu laden',
@@ -148,6 +153,8 @@ export default {
   'Settings…': 'Einstellungen…',
   'Show All': 'Alle einblenden',
   'Show Substitutions': 'Ersetzungen einblenden',
+  'Show all ({n})': 'Alle anzeigen ({n})',
+  'Show fewer': 'Weniger anzeigen',
   'Smart Dashes': 'Intelligente Gedankenstriche',
   'Smart Quotes': 'Intelligente Anführungszeichen',
   Speech: 'Sprachausgabe',
@@ -167,6 +174,7 @@ export default {
   'Test a farm': 'Farm testen',
   'Test server': 'Testserver',
   'Text Replacement': 'Textersetzung',
+  'That schematic file is gone.': 'Diese Schematic-Datei gibt es nicht mehr.',
   'The instance changed. Check the list and try again.':
     'Die Instanz hat sich geändert. Prüfe die Liste und versuche es erneut.',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':

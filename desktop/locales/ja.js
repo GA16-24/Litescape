@@ -50,6 +50,7 @@ export default {
     'ダウンロードに失敗しました。接続と空き容量を確認してください。',
   'Downloading the server…': 'サーバーをダウンロード中…',
   'Downloading…': 'ダウンロード中…',
+  'Drop schematic files to open': '設計図ファイルをドロップして開く',
   Edit: '編集',
   Exit: '終了',
   "Fabric doesn't support Minecraft {mc} yet": 'Fabric はまだ Minecraft {mc} に対応していません',
@@ -93,6 +94,7 @@ export default {
   'Litescape {version} works with {ready} of the {n} instances found.': {
     other: '見つかった {n} 個のインスタンスのうち、{ready} 個で Litescape {version} が使えます。',
   },
+  'Local schematics': 'ローカルの設計図',
   'Looking for Minecraft instances…': 'Minecraft のインスタンスを探しています…',
   'Measure a farm’s hourly output on a local test server.':
     'ローカルのテストサーバーで装置の 1 時間あたりの生産量を測定します。',
@@ -116,11 +118,14 @@ export default {
   'Open a schematic': '設計図を開く',
   'Open folder': 'フォルダーを開く',
   'Open installer': 'インストーラを開く',
+  'Or drop .litematic, .schem or .nbt files onto this window.':
+    'または .litematic、.schem、.nbt ファイルをこのウィンドウにドロップしてください。',
   Paste: '貼り付け',
   'Paste and Match Style': 'スタイルを合わせて貼り付け',
   'Preparing installation…': 'インストールを準備中…',
   Quit: '終了',
   'Quit {app}': '{app}を終了',
+  'Recent schematics': '最近開いた設計図',
   Redo: 'やり直す',
   'Release notes · {notes}': 'リリースノート · {notes}',
   Reload: '再読み込み',
@@ -144,6 +149,8 @@ export default {
   'Settings…': '設定…',
   'Show All': 'すべてを表示',
   'Show Substitutions': '自動置換を表示',
+  'Show all ({n})': 'すべて表示（{n}）',
+  'Show fewer': '表示を減らす',
   'Smart Dashes': 'スマートダッシュ',
   'Smart Quotes': 'スマート引用符',
   Speech: 'スピーチ',
@@ -163,6 +170,7 @@ export default {
   'Test a farm': '装置をテスト',
   'Test server': 'テストサーバー',
   'Text Replacement': 'テキストの置換',
+  'That schematic file is gone.': 'その設計図ファイルは見つかりません。',
   'The instance changed. Check the list and try again.':
     'インスタンスが変更されました。一覧を確認して再試行してください。',
   'The server needs Java {java}. Start Minecraft {mc} once so your launcher downloads it, or install Java {java}':

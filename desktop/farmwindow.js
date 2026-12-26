@@ -2,6 +2,7 @@
 // Its API has no network port and isn't available to the app's other pages.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   app,
@@ -9,11 +10,14 @@ import {
   dialog,
   ipcMain,
   Notification,
+  nativeTheme,
   powerSaveBlocker,
   protocol,
+  screen,
   session,
   utilityProcess,
 } from 'electron';
+import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
 import {
   blockOf,
@@ -31,7 +35,7 @@ import {
   unlessLost,
   viewOf,
 } from './farm.js';
-import { lang, t } from './i18n.js';
+import { choose, lang, t, use } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
 import { acceptEula, eulaAccepted } from './localserver.js';
@@ -310,7 +314,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
       title: t('Open a schematic'),
       filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
-      properties: ['openFile'],
+      properties: ['openFile', 'multiSelections'],
     });
     if (!canceled) return openFiles(filePaths, show);
   }
@@ -415,6 +419,41 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   });
 
+  const boundsPath = (farm) => path.join(app.getPath('userData'), farm ? 'farm-window.json' : 'file-window.json');
+  function savedBounds(farm) {
+    try {
+      return JSON.parse(fs.readFileSync(boundsPath(farm), 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+  function keepBounds(w, farm) {
+    let timer;
+    let last = null;
+    const state = () => (w.isMinimized() ? null : { ...w.getNormalBounds(), maximized: w.isMaximized() });
+    const save = () => {
+      clearTimeout(timer);
+      if (w.isDestroyed() || w.isFullScreen()) return;
+      const bounds = state() ?? last;
+      if (!bounds) return;
+      try {
+        const target = boundsPath(farm);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, JSON.stringify(bounds));
+      } catch (e) {
+        console.warn("Couldn't save the window size:", e.message);
+      }
+    };
+    const later = () => {
+      if (!w.isFullScreen()) last = state() ?? last;
+      clearTimeout(timer);
+      timer = setTimeout(save, 500);
+    };
+    for (const event of ['resize', 'move', 'maximize', 'unmaximize']) w.on(event, later);
+    w.on('close', save);
+    w.on('closed', () => clearTimeout(timer));
+  }
+
   const openFarm = (id) => withWork(() => showWindow(true, id));
   const openViewer = (id) => showWindow(false, id);
 
@@ -426,13 +465,22 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       if (hash) existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
       return existing.focus();
     }
+    const saved = savedBounds(farm);
     const win = appWindow({
       width: 1280,
       height: 820,
+      ...(fits(saved, screen.getAllDisplays()) && {
+        x: saved.x,
+        y: saved.y,
+        width: saved.width,
+        height: saved.height,
+      }),
       title: farm ? t('Farm Test') : 'Litescape',
       backgroundColor: '#171a21',
       webPreferences: { partition: PARTITION },
     });
+    if (saved?.maximized === true) win.maximize();
+    keepBounds(win, farm);
     if (farm) {
       farmWin = win;
       win.on('page-title-updated', (e) => e.preventDefault());
@@ -528,6 +576,49 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return id;
   }
 
+  const folderLabel = (filePath, dirs) => {
+    for (const dir of dirs) {
+      const rel = path.relative(dir, filePath);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      const parts = rel.split(path.sep);
+      const isLitematica = parts[0] === 'schematics' && parts.length > 1;
+      const isWorldEdit =
+        parts[0] === 'config' && parts[1] === 'worldedit' && parts[2] === 'schematics' && parts.length > 3;
+      if (!isLitematica && !isWorldEdit) continue;
+      const base = path.basename(dir);
+      const parent = path.dirname(dir);
+      const parentName = path.basename(parent);
+      const name =
+        base === 'minecraft' || base === '.minecraft'
+          ? parent === os.homedir() || parentName === 'Application Support' || parentName === 'Roaming'
+            ? 'Minecraft'
+            : parentName || 'Minecraft'
+          : base;
+      return isWorldEdit ? `${name} · WorldEdit` : name;
+    }
+    return path.basename(path.dirname(filePath));
+  };
+  function homeSchematics() {
+    listed.at = 0;
+    const dirs = instanceDirs();
+    const all = files();
+    const byPath = new Map(all.map((f) => [f.path, f]));
+    const recentIds = new Set();
+    const recent = [];
+    for (const p of opened()) {
+      const f = byPath.get(p);
+      if (!f || recentIds.has(f.id)) continue;
+      recentIds.add(f.id);
+      recent.push({ id: f.id, name: f.name, folder: folderLabel(f.path, dirs), modified: f.modified });
+    }
+    const local = [];
+    for (const f of all) {
+      if (recentIds.has(f.id)) continue;
+      local.push({ id: f.id, name: f.name, folder: folderLabel(f.path, dirs), modified: f.modified });
+    }
+    return { recent, local };
+  }
+
   // A file dropped on any of the app's windows opens here: drop.cjs runs in every page of both sessions and sends the
   // paths of a real drop only, so no page can name a file the player didn't drop.
   for (const s of [session.defaultSession, session.fromPartition(PARTITION)])
@@ -539,6 +630,93 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const taken = (farm || e.sender === fileWin?.webContents) && !table();
     const rest = taken ? paths.filter((p) => !/\.(jar|zip)$/i.test(p)) : paths;
     if (rest.length) openFiles(rest, farm ? openFarm : openViewer);
+  });
+  const THEMES = ['system', 'light', 'dark'];
+  const isLocalWindow = (e) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    return (
+      w !== null &&
+      !w.isDestroyed() &&
+      (w === fileWin || w === farmWin) &&
+      Boolean(e.senderFrame?.url?.startsWith(`${ORIGIN}/`))
+    );
+  };
+  const isWaitingFrame = (e) => /^file:[^?#]*\/waiting\.html(?:[?#]|$)/i.test(e.senderFrame?.url ?? '');
+  ipcMain.on('farm-prefs', (e) => {
+    if (!isLocalWindow(e)) {
+      e.returnValue = null;
+      return;
+    }
+    e.returnValue = {
+      theme: nativeTheme.themeSource === 'light' || nativeTheme.themeSource === 'dark' ? nativeTheme.themeSource : '',
+      lang,
+    };
+  });
+  ipcMain.on('farm-theme', (e, theme) => {
+    if (!isLocalWindow(e)) return;
+    const source = theme === '' ? 'system' : theme;
+    if (!THEMES.includes(source) || source === nativeTheme.themeSource) return;
+    nativeTheme.themeSource = source;
+    try {
+      const target = path.join(app.getPath('userData'), 'theme.json');
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, JSON.stringify(source));
+    } catch (err) {
+      console.warn("Couldn't save the theme:", err.message);
+    }
+  });
+  let langSeq = 0;
+  let langQueue = Promise.resolve();
+  ipcMain.on('farm-lang', (e, code) => {
+    if (!isLocalWindow(e) || choose(code, []) !== code) return;
+    const seq = ++langSeq;
+    const task = langQueue.then(async () => {
+      if (seq !== langSeq) return;
+      if (code !== lang) {
+        await use(code);
+        if (seq !== langSeq) return;
+        if (farmWin && !farmWin.isDestroyed()) farmWin.setTitle(t('Farm Test'));
+        for (const w of BrowserWindow.getAllWindows())
+          if (!w.isDestroyed() && w.webContents.getURL().startsWith('file:')) w.webContents.reload();
+      }
+      if (seq !== langSeq) return;
+      const target = path.join(app.getPath('userData'), 'lang.json');
+      try {
+        let current = null;
+        try {
+          current = JSON.parse(fs.readFileSync(target, 'utf8'));
+        } catch {}
+        if (current !== code) {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, JSON.stringify(code));
+        }
+      } catch (err) {
+        console.warn("Couldn't save the language:", err.message);
+      }
+    });
+    langQueue = task.catch(() => {});
+    return task;
+  });
+  ipcMain.on('farm-focus', (e) => {
+    if (!isLocalWindow(e)) return;
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w.isMinimized()) w.restore();
+    w.show();
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    w.focus();
+  });
+  ipcMain.handle('home-schematics', (e) => {
+    if (!isWaitingFrame(e)) throw new Error('Not allowed from this page');
+    return homeSchematics();
+  });
+  ipcMain.handle('open-schematic-id', async (e, id) => {
+    if (!isWaitingFrame(e)) throw new Error('Not allowed from this page');
+    if (typeof id !== 'string' || !id) return { ok: false, missing: true };
+    listed.at = 0;
+    const file = files().find((f) => f.id === id);
+    if (!file) return { ok: false, missing: true };
+    const openedId = await openFiles([file.path], openViewer);
+    return { ok: Boolean(openedId), id: openedId ?? null };
   });
   return { openFarm, openFiles, pickSchematic };
 }
