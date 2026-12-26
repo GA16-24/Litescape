@@ -57,17 +57,20 @@ final class Bp {
 		String dim = level.dimension().identifier().toString();
 		var gathering = BuildprintPlacements.gathering();
 		Object target = gathering == null ? null : gathering.get("build");
-		int chosen = -1;
+		int chosen = -1, loaded = 0, last = -1;
 		for (int id : BuildprintPlacements.ids()) {
 			if (!dim.equals(BuildprintPlacements.dimension(id))) continue;
+			loaded++;
+			last = id;
 			if (Integer.valueOf(id).equals(target)) {
 				chosen = id;
 				break;
 			}
 			if (chosen == -1 && BuildprintPlacements.visible(id)) chosen = id;
 		}
-		if (chosen == -1) return null;
-		int id = chosen;
+		// BuildPrint may hide the preview automatically on slow clients. A sole build is still unambiguous.
+		int id = chosen == -1 && loaded == 1 ? last : chosen;
+		if (id == -1) return null;
 		int[] box = BuildprintPlacements.bounds(id);
 		return new Schematics.Placement("buildprint:" + dim + "/" + id, BuildprintPlacements.name(id), BuildprintPlacements.visible(id),
 			"", List.of(box), Integer.toString(BuildprintPlacements.version(id)), () -> volume(id, box), null, null);
