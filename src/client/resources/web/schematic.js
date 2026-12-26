@@ -518,7 +518,7 @@ function parseState(text) {
   const Properties = Object.create(null);
   for (const kv of m[2] ? m[2].split(',') : []) {
     const [k, v, extra] = kv.split('=');
-    if (!k || v === undefined || extra !== undefined) return null;
+    if (!k || v === undefined || extra !== undefined || Object.hasOwn(Properties, k)) return null;
     Properties[k] = v;
   }
   return { Name: m[1], ...(m[2] && { Properties }) };
@@ -526,6 +526,23 @@ function parseState(text) {
 
 export const readSponge = (nbt, max = MAX_SECTIONS) =>
   spongeOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())), max);
+
+const offsetXYZ = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n === (n | 0));
+
+// WorldEdit v2 stores the world minimum in Offset and the paste-relative minimum in WEOffsetX/Y/Z.
+// Its newer writers also save a copy under WorldEdit. A partial or conflicting offset cannot align two builds.
+function spongeOrigin(s) {
+  const offset = s.Offset ?? [0, 0, 0];
+  if (!offsetXYZ(offset)) return null;
+  if (s.Version === 3) return offset;
+  const m = s.Metadata;
+  const relative = [m?.WEOffsetX, m?.WEOffsetY, m?.WEOffsetZ];
+  if (relative.every((n) => n === undefined) && m?.WorldEdit === undefined) return offset;
+  if (!offsetXYZ(relative)) return null;
+  const copy = m?.WorldEdit?.Offset;
+  if (copy !== undefined && (!offsetXYZ(copy) || copy.some((n, i) => n !== relative[i]))) return null;
+  return relative;
+}
 
 /**
  * A Sponge .schem as readLitematic returns one. Version 3 nests everything under Schematic, palette and data under
@@ -551,7 +568,8 @@ function spongeOf(root, max) {
   const ids = new Array(entries.length);
   for (const [text, i] of entries) {
     const state = parseState(text);
-    if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
+    if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length || ids[i] !== undefined)
+      throw new Error(DAMAGED);
     ids[i] = add(state);
   }
   const blocks = sections(size, max);
@@ -577,13 +595,8 @@ function spongeOf(root, max) {
     }
   }
   // Version 2 entities sit at their world position, so take the Offset off as Litematica does.
-  const origin =
-    s.Offset === undefined
-      ? [0, 0, 0]
-      : Array.isArray(s.Offset) && s.Offset.length === 3 && s.Offset.every(Number.isInteger)
-        ? s.Offset
-        : null;
-  const off = !v3 && origin ? origin : [0, 0, 0];
+  const off =
+    !v3 && Array.isArray(s.Offset) && s.Offset.length === 3 && s.Offset.every(Number.isInteger) ? s.Offset : [0, 0, 0];
   const entities = entitiesOf(
     s.Entities,
     off.map((v) => -v),
@@ -591,7 +604,8 @@ function spongeOf(root, max) {
   const blockEntities = blockEntitiesOf(v3 ? s.Blocks?.BlockEntities : s.BlockEntities);
   return {
     ...metadata(s.Metadata, s.DataVersion),
-    origin,
+    origin: spongeOrigin(s),
+    incomplete: p !== data.length,
     size,
     palette,
     blocks: packed(blocks),

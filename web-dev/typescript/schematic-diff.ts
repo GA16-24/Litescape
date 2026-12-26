@@ -20,6 +20,7 @@ function normalize(entry: Input['palette'][number], states: Map<string, State>) 
   if (typeof name !== 'string' || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(name)) return undefined;
   const id = name.includes(':') ? name : `minecraft:${name}`;
   const props = entry.properties ?? entry.Properties ?? {};
+  if (entry.properties === null || entry.Properties === null) return undefined;
   if (typeof props !== 'object' || Array.isArray(props)) return undefined;
   const keys = Object.keys(props).sort();
   if (/^minecraft:((cave_|void_)?air|structure_void)$/.test(id)) return keys.length ? undefined : null;
@@ -70,7 +71,7 @@ export function compareSchematics(before: Input, after: Input, { limit = PAGE, o
     if (
       !Array.isArray(origin) ||
       origin.length !== 3 ||
-      !origin.every((n) => Number.isInteger(n) && Math.abs(n) <= 2 ** 32)
+      !Array.from(origin).every((n) => Number.isInteger(n) && Math.abs(n) <= 2 ** 32)
     ) {
       reasons.add('origin');
       return;

@@ -175,6 +175,78 @@ test('a crowd of entities, and ones a world away', () => {
   for (const e of read(structure(tag(9, 'entities', list(10, far)))).entities) assert.equal(e.pos, undefined);
 });
 
+test('the parser preserves signed origins and distinguishes missing block data from empty space', () => {
+  const offset = (...xyz) => tag(11, 'Offset', Buffer.concat([i32(xyz.length), ...xyz.map(i32)]));
+  assert.deepEqual(parse(sponge(offset(-12, 7, 2))).origin, [-12, 7, 2]);
+  assert.equal(parse(sponge(offset(1))).origin, null);
+  assert.deepEqual(parse(sponge()).origin, [0, 0, 0]);
+  const empty = file(sizeTag(1, 1, 1), palette('minecraft:air'), blocks());
+  assert.deepEqual(parse(empty).origin, [0, 0, 0]);
+  assert.equal(parse(empty).incomplete, false);
+  assert.equal(parse(file(sizeTag(1, 1, 1), palette('minecraft:air'))).incomplete, true);
+
+  const xyz = (...p) => compound(...p.map((v, k) => tag(3, 'xyz'[k], i32(v))));
+  const region = (x, word) =>
+    compound(
+      tag(10, 'Size', xyz(-2, 1, -3)),
+      tag(10, 'Position', xyz(x, -4, 7)),
+      tag(9, 'BlockStatePalette', list(10, [compound(tag(8, 'Name', str('minecraft:stone')))])),
+      tag(12, 'BlockStates', Buffer.concat([i32(1), i32(0), i32(word)])),
+    );
+  const lit = (word) =>
+    file(tag(10, 'Regions', compound(tag(10, 'first', region(12, 0)), tag(10, 'last', region(-2, word)))));
+  assert.deepEqual(parse(lit(0)).origin, [-3, -4, 5]);
+  assert.equal(parse(lit(0)).incomplete, false);
+  assert.equal(parse(lit(3)).incomplete, true);
+});
+
+test('ambiguous Sponge states cannot silently overwrite another state or property', () => {
+  const pal = (key, i) => tag(10, 'Palette', compound(tag(3, 'minecraft:air', i32(0)), tag(3, key, i32(i))));
+  assert.equal(read(sponge(pal('minecraft:lever[powered=true,powered=false]', 1))), DAMAGED);
+  const data = tag(7, 'BlockData', Buffer.concat([i32(8), Buffer.alloc(8)]));
+  assert.equal(read(sponge(pal('minecraft:stone', 0), data)), DAMAGED);
+  assert.equal(parse(sponge(tag(7, 'BlockData', Buffer.concat([i32(9), Buffer.alloc(9)])))).incomplete, true);
+});
+
+test('WorldEdit v2 aligns to the paste anchor while v3 and generic v2 keep Offset', () => {
+  const offset = (...xyz) => tag(11, 'Offset', Buffer.concat([i32(xyz.length), ...xyz.map(i32)]));
+  const metadata = (xyz, ...more) =>
+    tag(10, 'Metadata', compound(...xyz.map((v, i) => tag(3, `WEOffset${'XYZ'[i]}`, i32(v))), ...more));
+  const relative = [-2, 0, 1];
+  const copy = tag(10, 'WorldEdit', compound(offset(...relative)));
+  for (const min of [
+    [101, 64, -22],
+    [-49, 70, 38],
+  ]) {
+    assert.deepEqual(parse(sponge(offset(...min), metadata(relative, copy))).origin, relative);
+    assert.deepEqual(parse(sponge(offset(...min))).origin, min);
+  }
+  assert.deepEqual(parse(sponge(offset(101, 64, -22), metadata([-3, 0, 1]))).origin, [-3, 0, 1]);
+  for (const m of [
+    metadata([-2, 0]),
+    metadata([], copy),
+    metadata([-3, 0, 1], copy),
+    metadata([], tag(8, 'WEOffsetX', str('x'))),
+  ]) {
+    assert.equal(parse(sponge(offset(101, 64, -22), m)).origin, null);
+  }
+  const v3 = file(
+    tag(3, 'Version', i32(3)),
+    ...['Width', 'Height', 'Length'].map((k) => tag(2, k, i16(1))),
+    offset(...relative),
+    metadata([12, 13, 14]),
+    tag(
+      10,
+      'Blocks',
+      compound(
+        tag(10, 'Palette', compound(tag(3, 'minecraft:stone', i32(0)))),
+        tag(7, 'Data', Buffer.concat([i32(1), Buffer.from([0])])),
+      ),
+    ),
+  );
+  assert.deepEqual(parse(v3).origin, relative);
+});
+
 test('numbers and lists of the wrong kind', () => {
   // An int array where the entities belong isn't five entities with no id.
   const ones = Buffer.concat([i32(5), ...Array.from({ length: 5 }, () => i32(1))]);
