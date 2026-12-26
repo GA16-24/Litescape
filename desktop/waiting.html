@@ -18,10 +18,6 @@
   p { margin: 0; color: var(--muted); }
   section { border-top: 1px solid var(--line); padding: 22px 0; }
   .logo { display: block; width: 64px; height: 64px; margin: 0 auto; image-rendering: pixelated; }
-  .file-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
-  .file-actions button { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
-    font-size: 16px; font-weight: 550; }
-  .file-actions svg { flex: none; }
   .drop-hint { margin-top: 10px; font-size: 13px; color: var(--muted); }
   :root[data-drop-active='1'] .drop-hint { color: var(--accent); font-weight: 500; }
   #installer { margin-top: 20px; }
@@ -35,6 +31,10 @@
   .note.warn { color: var(--warn); }
   button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent;
     color: var(--fg); cursor: pointer; }
+  .file-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  .file-actions button { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
+    font-size: 16px; font-weight: 550; }
+  .file-actions svg { flex: none; }
   button:hover:enabled { border-color: var(--accent); }
   button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
