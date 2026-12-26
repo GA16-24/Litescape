@@ -154,7 +154,7 @@ export function viewMenu<D extends Data>({ icons, current, keyFor, capture, reca
   }
   return {
     close,
-    update(available: boolean) {
+    update(available: HTMLElement['hidden']) {
       button.hidden = !available || !menu.showPopover || !crypto.subtle;
       button.disabled = !current();
       if (button.hidden || button.disabled) close();
