@@ -18,9 +18,10 @@
   p { margin: 0; color: var(--muted); }
   section { border-top: 1px solid var(--line); padding: 22px 0; }
   .logo { display: block; width: 64px; height: 64px; margin: 0 auto; image-rendering: pixelated; }
-  #open { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px; margin-top: 18px;
+  .file-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  .file-actions button { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
     font-size: 16px; font-weight: 550; }
-  #open svg { flex: none; }
+  .file-actions svg { flex: none; }
   .drop-hint { margin-top: 10px; font-size: 13px; color: var(--muted); }
   :root[data-drop-active='1'] .drop-hint { color: var(--accent); font-weight: 500; }
   #installer { margin-top: 20px; }
@@ -102,12 +103,20 @@
     <img class="logo" src="logo.svg" alt="">
     <h1>Litescape</h1>
     <p>View a build in 3D and check its materials without Minecraft.</p>
-    <button id="open" class="primary" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 19V5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v3M3 19l3-9h16l-3 9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
-      </svg>
-      Open a schematic
-    </button>
+    <div class="file-actions">
+      <button id="open" class="primary" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 19V5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v3M3 19l3-9h16l-3 9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
+        </svg>
+        Open a schematic
+      </button>
+      <button id="compare" type="button" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 8h17l-4-4M21 16H4l4 4"/>
+        </svg>
+        Compare schematics
+      </button>
+    </div>
     <p class="drop-hint">Or drop .litematic, .schem or .nbt files onto this window.</p>
   </header>
   <section id="schematics" aria-label="Schematics" hidden>

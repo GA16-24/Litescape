@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': 'アップデートを確認…',
   'Checking for updates…': '更新を確認中…',
   'Choose a Minecraft instance folder': 'Minecraft のインスタンスフォルダーを選択',
+  'Choose the original schematic': '元の設計図を選択',
+  'Choose the revision to compare with {name}': '{name} と比較する改訂版を選択',
+  'Choose two different files.': '異なるファイルを 2 つ選んでください。',
   'Clear weather': '晴れにする',
   'Click to see what it made in the Farm Test window.': 'クリックすると、装置テストのウインドウで成果を確認できます。',
   Close: '閉じる',
@@ -28,6 +31,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     'ビューアとトラップのウィンドウを閉じ、テストサーバーを停止して、MOD の変更が終わるまでお待ちください。',
   'Command, like op Steve': 'コマンド（例：op Steve）',
+  'Compare schematics': '設計図を比較',
   Compatible: '対応',
   Copy: 'コピー',
   'Copy Link': 'リンクをコピー',
@@ -179,6 +183,7 @@ export default {
     'テストサーバーが停止しました。ログはテストサーバーのウインドウで確認できます',
   'These profiles share a mods folder. Changes affect all of them.':
     'これらのプロファイルは mods フォルダーを共有しています。変更はすべてのプロファイルに反映されます。',
+  'These schematics cannot be aligned.': 'この 2 つの設計図は位置を合わせられません。',
   'This build has more blocks than this device can show':
     'この建築には、この端末で表示できるより多くのブロックがあります',
   'This build has no mod jar': 'このビルドには MOD の jar がありません',

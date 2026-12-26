@@ -330,6 +330,7 @@ const server = new LocalServer(
 
 let openFarm = () => {};
 let openSchematic = () => {};
+let compareSchematics = null;
 function setupServer(mod, discover) {
   const startServer = () =>
     changing(async () => {
@@ -369,6 +370,11 @@ function setupServer(mod, discover) {
   const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside, withWork });
   openFarm = () => farm.openFarm();
   openSchematic = () => withWork(() => farm.pickSchematic());
+  if (farm.canCompare) {
+    compareSchematics = () => withWork(farm.compareFiles);
+    handle('compare-schematics', compareSchematics);
+    setupMenu();
+  }
   openFiles = farm.openFiles;
   if (pending.length) openFiles(pending);
   pending = [];
@@ -485,6 +491,11 @@ function setupMenu() {
   const settings = { label: t('Settings…'), accelerator: 'CmdOrCtrl+,', click: openSettings };
   const testServer = { label: t('Test Server…'), accelerator: 'CmdOrCtrl+Shift+S', click: openServer };
   const schematic = { label: `${t('Open a schematic')}…`, accelerator: 'CmdOrCtrl+O', click: () => openSchematic() };
+  const compare = {
+    label: `${t('Compare schematics')}…`,
+    visible: !!compareSchematics,
+    click: () => compareSchematics?.(),
+  };
   const farmTest = { label: t('Farm Test…'), accelerator: 'CmdOrCtrl+Shift+F', click: () => openFarm() };
   const updates = { label: t('Check for Updates…'), click: () => updater.open() };
   const newWindow = {
@@ -523,6 +534,7 @@ function setupMenu() {
         submenu: [
           newWindow,
           schematic,
+          compare,
           SEP,
           settings,
           farmTest,
@@ -531,7 +543,10 @@ function setupMenu() {
           process.platform === 'win32' ? role('quit', 'Exit') : role('quit', 'Quit'),
         ],
       };
-  const file = mac && { label: t('File'), submenu: [newWindow, schematic, SEP, role('close', 'Close Window')] };
+  const file = mac && {
+    label: t('File'),
+    submenu: [newWindow, schematic, compare, SEP, role('close', 'Close Window')],
+  };
   const edit = {
     ...role('editMenu', 'Edit'),
     submenu: [

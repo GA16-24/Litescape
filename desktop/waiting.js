@@ -208,6 +208,7 @@ async function loadSchematics() {
   if (!window.litescapeHome?.schematics) return;
   try {
     const data = await window.litescapeHome.schematics();
+    compare.hidden = !data.canCompare;
     schematics = {
       recent: Array.isArray(data?.recent) ? data.recent : [],
       local: Array.isArray(data?.local) ? data.local : [],
@@ -240,6 +241,15 @@ document.getElementById('open').onclick = async () => {
   if (errEl) errEl.textContent = '';
   await window.litescape.openSchematic();
   await loadSchematics();
+};
+const compare = document.getElementById('compare');
+compare.onclick = async () => {
+  compare.disabled = true;
+  try {
+    await window.litescape.compareSchematics();
+  } finally {
+    compare.disabled = false;
+  }
 };
 document.getElementById('create').onclick = () => act('createInstance');
 document.getElementById('search').onclick = () => act('searchLibrary');

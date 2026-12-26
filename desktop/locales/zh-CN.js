@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': '检查更新…',
   'Checking for updates…': '正在检查更新…',
   'Choose a Minecraft instance folder': '选择 Minecraft 实例文件夹',
+  'Choose the original schematic': '选择原始投影',
+  'Choose the revision to compare with {name}': '选择要与 {name} 对比的新版本',
+  'Choose two different files.': '请选择两个不同的文件。',
   'Clear weather': '晴天',
   'Click to see what it made in the Farm Test window.': '点击即可在农场测试窗口中查看产出。',
   Close: '关闭',
@@ -28,6 +31,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     '请关闭查看器和农场窗口，停止测试服务器，并等待模组操作完成。',
   'Command, like op Steve': '命令，如 op Steve',
+  'Compare schematics': '对比投影',
   Compatible: '兼容',
   Copy: '复制',
   'Copy Link': '复制链接',
@@ -174,6 +178,7 @@ export default {
   'The test server stopped. Its log is in the Test Server window': '测试服务器已停止。日志在测试服务器窗口中',
   'These profiles share a mods folder. Changes affect all of them.':
     '这些配置共用同一个模组文件夹。更改将影响所有这些配置。',
+  'These schematics cannot be aligned.': '这两个投影无法对齐。',
   'This build has more blocks than this device can show': '此建筑的方块数超过了此设备能显示的上限',
   'This build has no mod jar': '此版本没有模组 jar',
   'This build has no mod jar for Minecraft {mc}': '此版本没有适用于 Minecraft {mc} 的模组 jar',

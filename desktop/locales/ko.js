@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': '업데이트 확인…',
   'Checking for updates…': '업데이트 확인 중…',
   'Choose a Minecraft instance folder': 'Minecraft 인스턴스 폴더 선택',
+  'Choose the original schematic': '원본 설계도 선택',
+  'Choose the revision to compare with {name}': '{name} 파일과 비교할 수정본 선택',
+  'Choose two different files.': '서로 다른 파일 두 개를 선택하세요.',
   'Clear weather': '맑은 날씨',
   'Click to see what it made in the Farm Test window.': '클릭하면 농장 테스트 창에서 결과를 볼 수 있습니다.',
   Close: '닫기',
@@ -28,6 +31,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     '뷰어와 농장 창을 닫고 테스트 서버를 중지한 후 모드 변경이 끝날 때까지 기다리세요.',
   'Command, like op Steve': '명령어 (예: op Steve)',
+  'Compare schematics': '설계도 비교',
   Compatible: '호환됨',
   Copy: '복사',
   'Copy Link': '링크 복사',
@@ -176,6 +180,7 @@ export default {
     '테스트 서버가 멈췄습니다. 로그는 테스트 서버 창에 있습니다',
   'These profiles share a mods folder. Changes affect all of them.':
     '이 프로필들은 같은 모드 폴더를 사용합니다. 변경 사항은 모두에 적용됩니다.',
+  'These schematics cannot be aligned.': '두 설계도의 위치를 맞출 수 없습니다.',
   'This build has more blocks than this device can show': '이 건축물은 이 기기가 표시할 수 있는 것보다 블록이 많습니다',
   'This build has no mod jar': '이 빌드에는 모드 jar가 없습니다',
   'This build has no mod jar for Minecraft {mc}': '이 빌드에는 Minecraft {mc}용 모드 jar가 없습니다',

@@ -390,28 +390,135 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return json({ id, name: path.basename(dest), revision: copy.revision, modified: copy.modified });
   }
 
+  const schematicFilters = () => [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }];
+
   async function pickSchematic(show) {
     const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
       title: t('Open a schematic'),
-      filters: [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }],
+      filters: schematicFilters(),
       properties: ['openFile', 'multiSelections'],
     });
     if (!canceled) return openFiles(filePaths, show);
   }
+
+  let canCompare = false;
+  try {
+    canCompare = Boolean(
+      mod?.file &&
+        fs.existsSync(new URL('../src/client/resources/web/schematic-diff.js', import.meta.url)) &&
+        readZipEntry(mod.file, 'web/comparison.js'),
+    );
+  } catch {} // A missing or unreadable viewer must not stop Desktop from starting.
+  let comparing = false;
+  async function compareFiles() {
+    if (!canCompare || comparing) return;
+    comparing = true;
+    const parent = BrowserWindow.getFocusedWindow();
+    const chooseFile = async (title) => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
+        title,
+        message: title,
+        filters: schematicFilters(),
+        properties: ['openFile'],
+      });
+      if (canceled || parent?.isDestroyed()) return;
+      if (filePaths.length !== 1 || !SCHEMATIC.test(filePaths[0]))
+        throw new Error(
+          t('Litescape opens Litematica (.litematic), WorldEdit (.schem) and structure (.nbt) schematics.'),
+        );
+      return filePaths[0];
+    };
+    try {
+      const baseline = await chooseFile(t('Choose the original schematic'));
+      if (!baseline) return;
+      const candidate = await chooseFile(
+        t('Choose the revision to compare with {name}', { name: path.basename(baseline) }),
+      );
+      if (!candidate) return;
+      if (sameFile(fs.statSync(baseline, { bigint: true }), fs.statSync(candidate, { bigint: true })))
+        throw new Error(t('Choose two different files.'));
+      const { s, result } = await apart({ baseline, candidate });
+      if (parent?.isDestroyed()) return;
+      if (result.reasons.includes('origin')) throw new Error(t('These schematics cannot be aligned.'));
+      await showComparison(s, {
+        baseline: path.basename(baseline),
+        candidate: path.basename(candidate),
+        origin: s.origin,
+        result,
+      });
+    } catch (e) {
+      if (!parent?.isDestroyed())
+        await dialog.showMessageBox(parent, { type: 'warning', message: t('Compare schematics'), detail: reason(e) });
+    } finally {
+      comparing = false;
+    }
+  }
+
+  async function showComparison(s, comparison) {
+    const id = randomUUID();
+    // An in-memory session keeps the normal viewer's unsaved changes, storage, file drops and write APIs out.
+    const partition = `comparison-${id}`;
+    const { protocol } = session.fromPartition(partition);
+    const win = appWindow({
+      width: 1280,
+      height: 820,
+      title: t('Compare schematics'),
+      backgroundColor: '#171a21',
+      webPreferences: { partition },
+    });
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    win.on('closed', () => protocol.unhandle(SCHEME));
+    const candidate = { id, name: comparison.candidate, modified: s.modified };
+    protocol.handle(SCHEME, async (req) => {
+      const url = new URL(req.url);
+      if (url.host !== 'viewer' || req.method !== 'GET') return new Response(null, { status: 403 });
+      if (!url.pathname.startsWith('/api/')) return file(url, true);
+      if (url.pathname === '/api/names') return api(req, url);
+      if (url.pathname === '/api/state') return json({ ...state([candidate]), comparison: true });
+      if (url.searchParams.get('id') === id) {
+        if (url.pathname === '/api/view') return json({ ...(await viewData(candidate, s)), comparison });
+        if (url.pathname === '/api/view/sections') return sectionResponse(s);
+      }
+      return new Response(null, { status: 404 });
+    });
+    try {
+      await win.loadURL(`${ORIGIN}/index.html#/file/${id}`);
+    } catch (e) {
+      if (win.isDestroyed()) return;
+      win.close();
+      throw e;
+    }
+  }
+
+  const state = (files) => ({
+    app: true,
+    look: table() ? undefined : 'open',
+    inWorld: false,
+    version: mod?.version,
+    servers: [],
+    files,
+  });
+
+  async function viewData(file, s) {
+    const t = table() ?? (await openLook()).openTable(s.palette);
+    const palettes = s.palettes > 1 ? s.palettes : undefined;
+    const view = viewOf(s, t, file.id, s.modified);
+    view.sections += `&revision=${s.revision}`;
+    return { ...view, name: s.name || file.name, modified: s.modified, revision: s.revision, palettes };
+  }
+
+  const sectionResponse = (s) =>
+    new Response(sectionsBody(s), {
+      headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
+    });
 
   async function api(req, url) {
     const post = req.method === 'POST';
     const q = url.searchParams;
     switch (url.pathname) {
       case '/api/state':
-        return json({
-          app: true,
-          look: table() ? undefined : 'open',
-          inWorld: false,
-          version: mod?.version,
-          servers: [],
-          files: files().map(({ id, name, modified }) => ({ id, name, modified })),
-        });
+        return json(state(files().map(({ id, name, modified }) => ({ id, name, modified }))));
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
@@ -419,14 +526,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const s = await readOnce(file.path, q.has('revision')).s;
         if (q.has('revision') && q.get('revision') !== s.revision)
           return json({ error: 'This file changed since you opened it' }, 409);
-        const { modified } = s;
-        const t = table() ?? (await openLook()).openTable(s.palette);
-        // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
-        const palettes = s.palettes > 1 ? s.palettes : undefined;
-        const view = viewOf(s, t, file.id, modified);
-        view.canSaveReplacements = canSaveReplacements(file);
-        view.sections += `&revision=${s.revision}`;
-        return json({ ...view, name: s.name || file.name, modified, revision: s.revision, palettes });
+        return json({ ...(await viewData(file, s)), canSaveReplacements: canSaveReplacements(file) });
       }
       case '/api/view/sections': {
         const file = files().find((f) => f.id === q.get('id'));
@@ -434,11 +534,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         const s = await readOnce(file.path).s;
         if (String(s.modified) !== q.get('modified') || s.revision !== q.get('revision'))
           return json({ error: 'This file changed since you opened it' }, 409);
-        const body = sectionsBody(s);
         held = null;
-        return new Response(body, {
-          headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' },
-        });
+        return sectionResponse(s);
       }
       case '/api/blocks':
       case '/api/block': {
@@ -487,7 +584,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
-  async function file(url) {
+  async function file(url, comparison = false) {
     const farm = url.pathname === '/farm.html';
     const rel = farm || url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
     if (rel.includes('..')) return new Response('Not found', { status: 404 });
@@ -507,7 +604,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (!data) return new Response('Not found', { status: 404 });
     // The viewer opens in the app's language until the player picks one in this window (i18n.js).
     if (rel === '/index.html')
-      data = data.toString().replace('<html', `<html data-lang="${lang}"${farm ? ' data-farm' : ''}`);
+      data = data
+        .toString()
+        .replace(
+          '<html',
+          `<html data-lang="${lang}"${farm ? ' data-farm' : ''}${comparison ? ' data-comparison' : ''}`,
+        );
     return new Response(data, { headers: { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream' } });
   }
 
@@ -739,7 +841,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       if (recentIds.has(f.id)) continue;
       local.push({ id: f.id, name: f.name, folder: folderLabel(f.path, dirs), modified: f.modified });
     }
-    return { recent, local };
+    return { recent, local, canCompare };
   }
 
   // A file dropped on any of the app's windows opens here: drop.cjs runs in every page of both sessions and sends the
@@ -846,5 +948,5 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const openedId = await openFiles([file.path], openViewer);
     return { ok: Boolean(openedId), id: openedId ?? null };
   });
-  return { openFarm, openFiles, pickSchematic };
+  return { openFarm, openFiles, pickSchematic, canCompare, compareFiles };
 }

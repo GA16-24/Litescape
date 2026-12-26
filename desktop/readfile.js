@@ -1,14 +1,20 @@
-// Reads one schematic for farmwindow.js in a process of its own, or makes a copy of one with blocks replaced. A big
+// Reads, compares or replaces schematic blocks for farmwindow.js in a process of its own. A big
 // build's file takes hundreds of MB while it's read, and all of it goes back to the system when farmwindow.js ends this process.
 import { hash } from 'node:crypto';
 import { readLitematic } from '../src/client/resources/web/schematic.js';
 import { counts } from '../src/client/resources/web/sections.js';
 import { replacements } from './farm.js';
-import { blockId, gunzip, parse, readSchematicFile, stateKey } from './litematic.js';
+import { blockId, gunzip, parse, readSchematic, readSchematicFile, stateKey } from './litematic.js';
 import { blockDigest, replaceBlocks } from './replace.js';
 
-process.parentPort.once('message', ({ data }) => {
+process.parentPort.once('message', async ({ data }) => {
   try {
+    if (data.baseline) {
+      const { compareSchematics } = await import('../src/client/resources/web/schematic-diff.js');
+      const before = readSchematic(data.baseline);
+      const s = read(data.candidate);
+      return process.parentPort.postMessage({ s, result: compareSchematics(before, s) });
+    }
     if (typeof data === 'string') process.parentPort.postMessage({ s: read(data) });
     else if (data.verify) {
       const { gz, modified } = readSchematicFile(data.file);
