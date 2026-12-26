@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
 import { slots } from '../src/client/resources/web/atlas.js';
 import { readPack } from '../src/client/resources/web/pack.js';
@@ -27,6 +28,18 @@ test('reads textures out of a jar or pack by sprite id, packed or stored', async
   assert.ok(p.has('some_mod:block/cog'));
   assert.equal(p.has('minecraft:block/dirt'), false);
   assert.equal(await p.png('minecraft:block/dirt'), null);
+});
+
+test('the viewer unpacks the right texture for each namespace and falls back for missing sprites', async (t) => {
+  const assets = await import('../src/client/resources/web/assets.js?pack');
+  const mod = 'assets/some_mod/textures/block/stone.png';
+  assets.useLook('open');
+  assets.usePack(await pack({ [at('block/stone')]: RED, [mod]: BLUE }, [mod]));
+  t.after(() => assets.usePack(null));
+  await assets.unpack(['minecraft:block/stone', 'some_mod:block/stone', 'other:block/stone']);
+  assert.deepEqual(await bytes(resolveObjectURL(assets.textureUrl('minecraft:block/stone'))), RED);
+  assert.deepEqual(await bytes(resolveObjectURL(assets.textureUrl('some_mod:block/stone'))), BLUE);
+  assert.equal(assets.textureUrl('other:block/stone'), 'tex/other/block/stone.png');
 });
 
 test('a pack zipped with its folder works, and the pack itself comes before its overlays', async () => {

@@ -4,6 +4,7 @@
   "files": [
     "hash.ts",
     "i18n.ts",
+    "pack.ts",
     "translate.ts",
     "translate.typecheck.ts",
     "view-menu.ts",
