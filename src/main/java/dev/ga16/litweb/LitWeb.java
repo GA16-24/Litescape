@@ -458,15 +458,7 @@ public final class LitWeb implements ModInitializer {
 					if (players.size() >= MAX_PLAYERS || !name.matches("[\\w.]{1,32}")) throw new IOException("Bad player list");
 					players.put(UUID.fromString(e.getKey()).toString(), name); // throws on a bad UUID
 				}
-				// A former operator may have lost access since the last poll, just before a new invitation.
-				s.claims.reconcile(server, s, false);
-				s.access = access;
-				s.players = players;
-				s.construction = s.construction.restrict(s);
-				s.claims.reconcile(server, s, true);
-				// Someone who loses access chooses again whether to show themselves if they get it back.
-				s.positions.removeIf(u -> !u.equals(s.owner) && (access.equals("private") || access.equals("players") && !players.containsKey(u)));
-				saveIndexAndBroadcast(server);
+				changeAccess(server, s, access, players);
 				send(player, req.req(), "", new byte[0]);
 			}
 			case "notes" -> {
@@ -1167,6 +1159,30 @@ public final class LitWeb implements ModInitializer {
 
 	private static boolean inside(int[] at, int[] size) {
 		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2];
+	}
+
+	private void changeAccess(MinecraftServer server, Shared s, String access, Map<String, String> players) throws IOException {
+		String oldAccess = s.access;
+		var oldPlayers = s.players;
+		var oldPositions = s.positions;
+		var oldZones = s.construction;
+		var updateClaims = s.claims.accessChange(server, s);
+		try {
+			s.access = access;
+			s.players = players;
+			s.construction = oldZones.restrict(s);
+			// Players who regain access choose again whether to show their positions.
+			s.positions = new ArrayList<>(oldPositions);
+			s.positions.removeIf(id -> !listed(s, id));
+			saveIndexAndBroadcast(server);
+		} catch (IOException e) {
+			s.access = oldAccess;
+			s.players = oldPlayers;
+			s.positions = oldPositions;
+			s.construction = oldZones;
+			throw e;
+		}
+		updateClaims.run();
 	}
 
 	public static JsonObject zones(MinecraftServer server, ServerPlayer player, JsonObject request) throws IOException {

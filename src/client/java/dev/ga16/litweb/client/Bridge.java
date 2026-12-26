@@ -39,7 +39,8 @@ final class Bridge {
 	static volatile @org.jspecify.annotations.Nullable String terrainJson;
 	/** The server's Litescape version from its config reply: null until it answers, "" when it is too old to say (0.3.2 or older). */
 	static volatile @org.jspecify.annotations.Nullable String serverVersion;
-	private static @Nullable JsonObject focused;
+	private record ActiveZone(ZoneFocus target, boolean manage, long updated, String focusId) {}
+	private static @Nullable ActiveZone focused;
 	private static final ByteArrayOutputStream pushed = new ByteArrayOutputStream();
 	/** Serializes uploads: the server keeps one upload buffer per player. */
 	private static CompletableFuture<?> uploadChain = CompletableFuture.completedFuture(null);
@@ -115,7 +116,12 @@ final class Bridge {
 	private static void setShared(String json) {
 		sharedJson = json;
 		listed = true;
-		if (focused != null && target(focused) == null) clearZone();
+		// A different crew's edit rotates the share revision. Recheck the actual target and
+		// permissions without replaying it or accepting new requests from a stale viewer.
+		if (focused != null) {
+			ZoneFocus zone = focused.target();
+			if (!focused.equals(target(zone.shareId(), focused.updated(), zone.zoneId(), focused.focusId(), null))) clearZone();
+		}
 		Servers.remember(json);
 	}
 
@@ -141,17 +147,18 @@ final class Bridge {
 			Math.addExact(origin.get(2).getAsInt(), corner.get(2).getAsInt()));
 	}
 
-	private static @Nullable ZoneFocus target(JsonObject request) {
+	private static @Nullable ActiveZone target(String id, long updated, String zoneId, String focusId, @Nullable String revision) {
 		for (var entry : JsonParser.parseString(sharedJson).getAsJsonArray()) {
 			JsonObject share = entry.getAsJsonObject();
-			if (!share.get("id").equals(request.get("id")) || !share.get("updated").equals(request.get("updated"))
-				|| !share.has("zoneRevision") || !share.get("zoneRevision").equals(request.get("revision"))) continue;
+			if (!id.equals(share.get("id").getAsString()) || updated != share.get("updated").getAsLong()
+				|| !share.has("zoneRevision") || revision != null && !revision.equals(share.get("zoneRevision").getAsString())) continue;
 			JsonArray origin = share.getAsJsonArray("origin");
 			for (var item : share.getAsJsonArray("zones")) {
 				JsonObject zone = item.getAsJsonObject();
-				if (zone.get("id").equals(request.get("zoneId")))
-					return new ZoneFocus(share.get("id").getAsString(), zone.get("id").getAsString(), zone.get("name").getAsString(),
-						share.get("dim").getAsString(), world(origin, zone.getAsJsonArray("min")), world(origin, zone.getAsJsonArray("max")));
+				if (!zoneId.equals(zone.get("id").getAsString())) continue;
+				ZoneFocus target = new ZoneFocus(id, zoneId, zone.get("name").getAsString(), share.get("dim").getAsString(),
+					world(origin, zone.getAsJsonArray("min")), world(origin, zone.getAsJsonArray("max")));
+				return new ActiveZone(target, share.get("manage").getAsBoolean(), updated, focusId);
 			}
 		}
 		return null;
@@ -171,10 +178,11 @@ final class Bridge {
 				return request("zones-v1", body.toString(), new byte[0]);
 			}
 			case "focus", "locate" -> {
-				ZoneFocus target = target(body);
+				ActiveZone target = target(body.get("id").getAsString(), body.get("updated").getAsLong(),
+					body.get("zoneId").getAsString(), body.get("focusId").getAsString(), body.get("revision").getAsString());
 				if (target == null) throw new IllegalStateException("The shared zone changed. Refresh and try again.");
-				focused = body;
-				boolean located = ZoneFeedback.set(target, action.equals("locate"));
+				focused = target;
+				boolean located = ZoneFeedback.set(target.target(), action.equals("locate"));
 				if (action.equals("locate")) {
 					JsonObject result = new JsonObject();
 					result.addProperty("located", located);
@@ -182,8 +190,11 @@ final class Bridge {
 				}
 			}
 			case "clear" -> {
-				if (focused != null && focused.get("id").equals(body.get("id")) && focused.get("revision").equals(body.get("revision"))
-					&& focused.get("updated").equals(body.get("updated"))) clearZone();
+				// A delayed cleanup from another window must not cancel a newer locate, even on the same zone.
+				if (focused != null && focused.focusId().equals(body.get("focusId").getAsString())
+					&& focused.target().shareId().equals(body.get("id").getAsString())
+					&& focused.target().zoneId().equals(body.get("zoneId").getAsString())
+					&& focused.updated() == body.get("updated").getAsLong()) clearZone();
 			}
 			default -> throw new IllegalArgumentException("Invalid zone action");
 		}
