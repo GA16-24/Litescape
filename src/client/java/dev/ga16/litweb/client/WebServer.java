@@ -253,7 +253,7 @@ final class WebServer {
 						if (body.length > 4096) throw new HttpError(413, "Invalid construction zone");
 						JsonObject request = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
 						byte[] reply = await(onClient(() -> Bridge.zones(request)));
-						json(ex, 200, JsonParser.parseString(new String(reply, StandardCharsets.UTF_8)));
+						json(ex, 200, JsonParser.parseString(new String(reply, StandardCharsets.UTF_8)).getAsJsonObject());
 					}
 					case "/api/claims" -> {
 						if (phone || !post) throw new HttpError(405, "Use POST");
