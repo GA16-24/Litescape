@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -8,7 +9,7 @@ import { count } from '../website/count.js';
 const site = 'https://survey.example';
 const read = (path) => readFileSync(new URL(`../website/${path}`, import.meta.url), 'utf8');
 
-function fixture(t) {
+function fixture(t, handle = count) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(`CREATE TABLE counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
@@ -19,7 +20,7 @@ function fixture(t) {
     },
   };
   const post = (path, { ip = '192.0.2.1', origin = site, method = 'POST' } = {}) =>
-    count(
+    handle(
       new Request(`${site}/api/links/${path}`, { method, headers: { Origin: origin, 'CF-Connecting-IP': ip } }),
       env,
     );
@@ -56,6 +57,26 @@ function visit(search, post) {
   if (search) assert.equal(location.href, '/links');
   return { button, status, calls };
 }
+
+test('the Pages worker sends both the visit and the vote to the weekly counter', async (t) => {
+  // Node requires a JSON import attribute for the demo fixtures that Pages bundles.
+  const hooks = registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('.json')) return nextLoad(url, { ...context, importAttributes: { type: 'json' } });
+      return nextLoad(url, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { default: worker } = await import('../website/public/_worker.js');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-20T12:00Z') });
+  const { post, report } = fixture(t, (req, env) => worker.fetch(req, env));
+  const opened = await post('opened/export');
+  assert.equal(opened.status, 200);
+  const week = await opened.text();
+  assert.equal(week, '2027-01-18');
+  assert.equal((await post(`wanted/export/${week}`)).status, 204);
+  assert.deepEqual(report(), [[week, 'export', 1, 1, 100]]);
+});
 
 test('each entry divides first votes by its own loads and leaves the old totals alone', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T23:59:59Z') });
