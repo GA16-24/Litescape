@@ -179,6 +179,18 @@ test('a new viewer gets one history step per shortcut on each page', () => {
   }
 });
 
+test('Settings opens as a child of the focused viewer', () => {
+  const [first, second] = viewers();
+  for (const viewer of [second, first]) {
+    viewer.focus();
+    item('Settings…').click();
+    const settings = BrowserWindow.getAllWindows().at(-1);
+    const parent = settings.opts.parent;
+    settings.close();
+    assert.equal(parent, viewer);
+  }
+});
+
 test('Windows and Linux list the viewer windows in the Window menu', { skip: process.platform === 'darwin' }, () => {
   const windowMenu = stub.menu.template.find((m) => m.role === 'windowMenu').submenu;
   assert.deepEqual(
