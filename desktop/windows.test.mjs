@@ -1,13 +1,14 @@
 // Run with: node --test desktop/windows.test.mjs
 // Runs the real main.js under Node with stub-electron.mjs in place of Electron, which needs a GUI session to start.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { app, BrowserWindow, dialog, nativeTheme, stub } from './stub-electron.mjs';
-import { freeNumber, resume, VIEWERS, windowTitle } from './windows.js';
+import { argOpenTarget, freeNumber, openTarget, resume, VIEWERS, windowTitle } from './windows.js';
 
 test('window numbers fill the lowest gap', () => {
   assert.equal(freeNumber(new Set()), 1);
@@ -27,13 +28,47 @@ test('a window goes back to its view only on the same address', () => {
   assert.equal(resume(at, null), null);
 });
 
+test('openTarget accepts only litescape://open with a port in 8723-8732', () => {
+  assert.equal(openTarget('litescape://open?port=8723'), 'http://127.0.0.1:8723/');
+  assert.equal(openTarget('litescape://open?port=8732'), 'http://127.0.0.1:8732/');
+  assert.equal(openTarget('litescape://open/?port=8724'), 'http://127.0.0.1:8724/');
+  assert.equal(openTarget('LITESCAPE://open?port=8725&host=evil.test'), 'http://127.0.0.1:8725/');
+  for (const bad of [
+    null,
+    '',
+    'litescape://open',
+    'litescape://open?port=',
+    'litescape://open?port=8722',
+    'litescape://open?port=8733',
+    'litescape://open?port=8723abc',
+    'litescape://open?port=0x2213',
+    'litescape://open?port=+8723',
+    'litescape://open?port=8723&port=8724',
+    'litescape://other?port=8724',
+    'litescape://open/extra?port=8724',
+    'litescape://u:p@open?port=8724',
+    'litescape://open:8724/?port=8724',
+    'http://127.0.0.1:8724/',
+    'https://open?port=8724',
+  ]) {
+    assert.equal(openTarget(bad), null, String(bad));
+  }
+  assert.equal(argOpenTarget([process.execPath, '--flag', 'litescape://open?port=8724']), 'http://127.0.0.1:8724/');
+  assert.equal(argOpenTarget([process.execPath, 'litescape://open']), null);
+});
+
 const VIEWER = 'http://127.0.0.1:8723/';
-let serving = false; // whether the stub game answers on 8723, or 'stuck' when it takes too long
+const VIEWER2 = 'http://127.0.0.1:8724/';
+let serving = false; // false, true (8723), 'stuck', or a Set of viewer URLs
 let polls = 0;
 globalThis.fetch = async (url) => {
   polls++;
   if (serving === 'stuck') throw new DOMException('timed out', 'TimeoutError');
-  return { ok: serving && String(url).startsWith(VIEWER), json: async () => ({}) };
+  const ok =
+    serving instanceof Set
+      ? [...serving].some((base) => String(url).startsWith(base))
+      : serving && String(url).startsWith(VIEWER);
+  return { ok, json: async () => ({}) };
 };
 process.getSystemVersion = () => '1';
 // tick() polls every 2 s; the test makes that 5 ms. No timer keeps the test process alive.
@@ -319,6 +354,76 @@ test('a second launch with every viewer window closed opens one', () => {
   assert.equal(viewers().length, 0);
   app.emit('second-instance', {}, [process.execPath], os.tmpdir()); // Electron always passes argv and cwd
   assert.equal(viewers().length, 1);
+});
+
+test('open-url and second-instance route to the exact client port and fall back cleanly', async () => {
+  const [main] = viewers();
+  serving = new Set([VIEWER, VIEWER2]);
+  stub.focused = null;
+  stub.appFocus.length = 0;
+  app.emit('open-url', { preventDefault() {} }, 'litescape://open?port=8724');
+  await until(() => main.webContents.getURL() === VIEWER2);
+  assert.equal(stub.focused, main);
+  if (process.platform === 'darwin') assert.deepEqual(stub.appFocus, [{ steal: true }]);
+  const before = polls;
+  await until(() => polls > before + 3);
+  assert.equal(main.webContents.getURL(), VIEWER2);
+
+  // Invalid, dead, or omitted ports focus the window without dropping the active client.
+  stub.focused = null;
+  app.emit('open-url', { preventDefault() {} }, 'litescape://open?port=9999');
+  app.emit('open-url', { preventDefault() {} }, 'litescape://open?port=8729');
+  app.emit('open-url', { preventDefault() {} }, 'litescape://open');
+  const afterBad = polls;
+  await until(() => polls > afterBad + 2);
+  assert.equal(main.webContents.getURL(), VIEWER2);
+  assert.equal(stub.focused, main);
+
+  // A second-instance launch with Client 1's port switches back to 8723.
+  stub.focused = null;
+  stub.appFocus.length = 0;
+  app.emit('second-instance', {}, [process.execPath, 'litescape://open?port=8723'], os.tmpdir());
+  await until(() => main.webContents.getURL() === VIEWER);
+  assert.equal(stub.focused, main);
+  if (process.platform === 'darwin') assert.deepEqual(stub.appFocus, [{ steal: true }]);
+  serving = true;
+});
+
+test('a cold start with litescape://open?port=8724 connects to 8724 even when 8723 is running', () => {
+  const script = `
+    import fs from 'node:fs';
+    import { registerHooks } from 'node:module';
+    import os from 'node:os';
+    import path from 'node:path';
+    import { BrowserWindow, stub } from './stub-electron.mjs';
+    globalThis.fetch = async (url) => ({ ok: /^http:\\/\\/127\\.0\\.0\\.1:872[34]\\//.test(String(url)), json: async () => ({}) });
+    process.getSystemVersion = () => '1';
+    const later = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, ms, ...a) => later(fn, ms === 2000 ? 5 : ms, ...a).unref();
+    stub.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-cold-'));
+    registerHooks({ resolve: (s, c, n) => s === 'electron' ? { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true } : n(s, c) });
+    await import('./main.js');
+    for (let i = 0; i < 100; i++) {
+      const w = BrowserWindow.getAllWindows().find((x) => x.opts.title === 'Litescape');
+      if (w?.webContents.getURL() === 'http://127.0.0.1:8724/') {
+        fs.rmSync(stub.userData, { recursive: true, force: true });
+        process.stdout.write(w.webContents.getURL());
+        process.exit(0);
+      }
+      await new Promise((r) => later(r, 5));
+    }
+    fs.rmSync(stub.userData, { recursive: true, force: true });
+    process.exit(1);
+  `;
+  const out = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', script, '--', 'litescape://open?port=8724'],
+    {
+      cwd: import.meta.dirname,
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(out, VIEWER2);
 });
 
 test('a window closing while the app quits does not take over and save its bounds', () => {

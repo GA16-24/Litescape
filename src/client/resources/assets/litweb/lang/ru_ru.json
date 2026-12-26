@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Открыть Litescape",
   "litweb.chat.or_command": " (или /litweb)",
-  "litweb.command.opening_app": "Открываем приложение Litescape",
+  "litweb.command.app_fallback": "Приложение Litescape не ответило; открыто: %s",
+  "litweb.command.not_running": "Просмотрщик Litescape не запущен (проверьте latest.log)",
   "litweb.command.opened": "Открыто: %s",
+  "litweb.command.opening_app": "Открываем приложение Litescape",
   "key.litweb.material_hud": "Litescape · Показать/скрыть HUD материалов",
   "litweb.hud.title": "Материалы",
   "litweb.hud.none": "Схема не выбрана",

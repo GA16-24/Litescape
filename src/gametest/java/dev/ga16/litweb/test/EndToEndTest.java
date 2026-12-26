@@ -566,6 +566,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
 				ClaimedMaterials.verify(views);
+				views.ctx().runOnClient(dev.ga16.litweb.client.HandoffChecks::verify);
 				views.server().runOnServer(dev.ga16.litweb.LiveChecks::verify);
 				MaterialHudTest.verify(views);
 				Named.verify(views);

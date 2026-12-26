@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Litescape öffnen",
   "litweb.chat.or_command": " (oder /litweb)",
-  "litweb.command.opening_app": "Litescape-App wird geöffnet",
+  "litweb.command.app_fallback": "Litescape-App hat nicht geantwortet; %s geöffnet",
+  "litweb.command.not_running": "Litescape-Ansicht läuft nicht (siehe latest.log)",
   "litweb.command.opened": "%s geöffnet",
+  "litweb.command.opening_app": "Litescape-App wird geöffnet",
   "key.litweb.material_hud": "Litescape · Material-HUD umschalten",
   "litweb.hud.title": "Materialien",
   "litweb.hud.none": "Kein Bauplan ausgewählt",

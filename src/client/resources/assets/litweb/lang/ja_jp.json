@@ -1,7 +1,11 @@
 {
+  "key.category.litweb.litescape": "Litescape",
+  "key.litweb.open": "Litescape を開く",
   "litweb.chat.or_command": " （または /litweb）",
-  "litweb.command.opening_app": "Litescape アプリを開いています",
+  "litweb.command.app_fallback": "Litescape アプリから応答がなかったため %s を開きました",
+  "litweb.command.not_running": "Litescape ビューアーが起動していません（latest.log を確認してください）",
   "litweb.command.opened": "%s を開きました",
+  "litweb.command.opening_app": "Litescape アプリを開いています",
   "key.litweb.material_hud": "Litescape · 資材 HUD を切り替え",
   "litweb.hud.title": "資材リスト",
   "litweb.hud.none": "設計図が未選択です",
