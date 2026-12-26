@@ -191,6 +191,14 @@ test('substitutions stay literal and a missing variable keeps its placeholder', 
   assert.equal(t('Remove {name}', { name }), `Remove ${name}`);
 });
 
+test('the desktop app has a dictionary for every supported language except built-in English', async () => {
+  const { LANGS } = await import('../src/client/resources/web/translate.js');
+  const expected = Object.keys(LANGS)
+    .filter((code) => code !== 'en')
+    .map((code) => `${code}.js`);
+  assert.deepEqual(new Set(readdirSync(new URL('locales/', DESKTOP))), new Set(expected));
+});
+
 const langs = read('translate.js');
 for (const [dir, keys] of [
   [WEB, KEYS],
