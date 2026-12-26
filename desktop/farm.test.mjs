@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
-import { blockAt, fromBytes, fromDense, toDense } from '../src/client/resources/web/sections.js';
+import { blockAt, fromBytes, fromDense, packed, sections, set, toDense } from '../src/client/resources/web/sections.js';
 import {
   argFiles,
   blockOf,
@@ -48,6 +48,22 @@ test("a file's blocks reach the viewer as bytes, apart from its view, and come b
   // It takes up to 16,777,216 positions, air included.
   const big = { ...s, size: [256, 256, 257], blocks: fromDense([1, 1, 1], new Uint16Array(1)) };
   assert.throws(() => jobOf(big, 'f1', new URLSearchParams('ticks=20')), /up to 16,777,216 blocks/);
+});
+
+test('desktop section bytes preserve blocks when file regions arrive out of spatial order', async () => {
+  const size = [33, 17, 17];
+  const blocks = sections(size);
+  set(blocks, 32, 16, 16, 32767);
+  set(blocks, 16, 0, 0, 257);
+  set(blocks, 15, 0, 0, 513);
+  const body = sectionsBody({ blocks: packed(blocks) });
+  const back = fromBytes(size, await new Response(body).arrayBuffer());
+  const expected = new Uint16Array(33 * 17 * 17);
+  expected[15] = 513;
+  expected[16] = 257;
+  expected[expected.length - 1] = 32767;
+  assert.equal(back.used, 3);
+  assert.deepEqual(toDense(back), expected);
 });
 
 test('a farm job keeps the chosen containers full', () => {
