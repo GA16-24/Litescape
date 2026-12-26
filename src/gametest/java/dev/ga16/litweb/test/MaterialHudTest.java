@@ -2,6 +2,9 @@ package dev.ga16.litweb.test;
 
 import static dev.ga16.litweb.test.EndToEndTest.check;
 
+import com.buildprint.api.BuildprintPlacements;
+import com.buildprint.client.materials.Gathering;
+import com.buildprint.schematic.SchematicManager;
 import dev.ga16.litweb.client.MaterialHud;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
@@ -18,6 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 /** In-game material gathering HUD for the selected Litematica or BuildPrint schematic. */
 final class MaterialHudTest {
@@ -25,17 +29,11 @@ final class MaterialHudTest {
 		var ctx = v.ctx();
 		check(!ctx.computeOnClient(mc -> MaterialHud.enabled()), "material HUD starts hidden");
 		SchematicPlacement original = ctx.computeOnClient(mc -> DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement());
-		Screen previous = ctx.computeOnClient(mc -> {
-			//? if >=26.2 {
-			Screen screen = mc.gui.screen();
-			if (screen != null) mc.gui.setScreen(null);
-			//?} else {
-			/*Screen screen = mc.screen;
-			if (screen != null) mc.setScreen(null);
-			*///?}
+		Screen previous = dismissScreen(ctx);
+		ctx.runOnClient(mc -> {
+			KeyMapping.resetMapping();
 			var manager = DataManager.getSchematicPlacementManager();
 			manager.setSelectedSchematicPlacement(manager.getAllSchematicsPlacements().getFirst());
-			return screen;
 		});
 		try {
 			ctx.waitTicks(2);
@@ -69,6 +67,7 @@ final class MaterialHudTest {
 			check(lantern != null && lantern.required() == 2 && lantern.onHand() == 4 && lantern.missing() == 0,
 				"gathered lantern has zero missing: " + lantern);
 			checkSorted(rows);
+			verifyEdit(ctx, planks.required());
 
 			// Live update via client tick when the player gathers an item.
 			v.server().runCommand("give @a oak_door 1");
@@ -84,7 +83,7 @@ final class MaterialHudTest {
 			});
 			ctx.waitTicks(2);
 			ctx.runOnClient(mc -> mc.options.keyShift.setDown(false));
-			check(ctx.computeOnClient(mc -> MaterialHud.enabled()), "sneak + toggle pages without hiding the HUD");
+			check(ctx.computeOnClient(mc -> MaterialHud.enabled() && MaterialHud.page() == 1), "sneak + toggle advances to page two");
 			ctx.takeScreenshot("litweb-material-page");
 			v.server().runCommand("clear @a oak_door 1");
 			ctx.waitFor(mc -> {
@@ -96,17 +95,58 @@ final class MaterialHudTest {
 			ctx.runOnClient(mc -> {
 				mc.options.keyShift.setDown(false);
 				DataManager.getSchematicPlacementManager().setSelectedSchematicPlacement(original);
-				//? if >=26.2 {
-				if (previous != null) mc.gui.setScreen(previous);
-				//?} else
-				//if (previous != null) mc.setScreen(previous);
 			});
+			restoreScreen(ctx, previous);
 		}
 		check(!ctx.computeOnClient(mc -> MaterialHud.enabled()) && ctx.computeOnClient(mc -> MaterialHud.rows().isEmpty()),
 			"material HUD clears state when toggled off");
 	}
 
+	private static Screen dismissScreen(ClientGameTestContext ctx) {
+		return ctx.computeOnClient(mc -> {
+			//? if >=26.2 {
+			Screen screen = mc.gui.screen();
+			if (screen != null) mc.gui.setScreen(null);
+			//?} else {
+			/*Screen screen = mc.screen;
+			if (screen != null) mc.setScreen(null);
+			*///?}
+			return screen;
+		});
+	}
+
+	private static void restoreScreen(ClientGameTestContext ctx, Screen previous) {
+		if (previous == null) return;
+		ctx.runOnClient(mc -> {
+			//? if >=26.2 {
+			mc.gui.setScreen(previous);
+			//?} else
+			//mc.setScreen(previous);
+		});
+	}
+
+	private static void verifyEdit(ClientGameTestContext ctx, int required) {
+		var schematic = ctx.computeOnClient(mc -> DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement().getSchematic());
+		var blocks = ctx.computeOnClient(mc -> schematic.getSubRegionContainer("Unnamed"));
+		var original = ctx.computeOnClient(mc -> blocks.get(0, 0, 0));
+		long modified = ctx.computeOnClient(mc -> schematic.getMetadata().getTimeModified());
+		try {
+			ctx.runOnClient(mc -> {
+				blocks.set(0, 0, 0, Blocks.OAK_PLANKS.defaultBlockState());
+				schematic.getMetadata().setTimeModified(modified + 1);
+			});
+			ctx.waitFor(mc -> row(MaterialHud.rows(), Items.OAK_PLANKS).required() == required + 1, 40);
+		} finally {
+			ctx.runOnClient(mc -> {
+				blocks.set(0, 0, 0, original);
+				schematic.getMetadata().setTimeModified(modified);
+			});
+		}
+		ctx.waitFor(mc -> row(MaterialHud.rows(), Items.OAK_PLANKS).required() == required, 40);
+	}
+
 	static void verifyBuildPrint(ClientGameTestContext ctx) {
+		Screen previous = dismissScreen(ctx);
 		var original = ctx.computeOnClient(mc -> DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement());
 		ctx.runOnClient(mc -> DataManager.getSchematicPlacementManager().setSelectedSchematicPlacement(null));
 		toggle(ctx, true);
@@ -121,9 +161,18 @@ final class MaterialHudTest {
 				&& stairs != null && stairs.required() == 1 && stairs.missing() == 1
 				&& planks != null && planks.required() == 1 && planks.onHand() == 7 && planks.missing() == 0,
 				"BuildPrint material rows: " + rows);
+			ctx.runOnClient(mc -> Gathering.start(SchematicManager.get(BuildprintPlacements.ids()[0])));
+			try {
+				ctx.waitFor(mc -> BuildprintPlacements.gathering() != null && "Test tower".equals(MaterialHud.schematicName()), 40);
+				ctx.waitTicks(5);
+				ctx.takeScreenshot("litweb-material-gathering");
+			} finally {
+				ctx.runOnClient(mc -> Gathering.stop());
+			}
 		} finally {
 			toggle(ctx, false);
 			ctx.runOnClient(mc -> DataManager.getSchematicPlacementManager().setSelectedSchematicPlacement(original));
+			restoreScreen(ctx, previous);
 		}
 	}
 
@@ -136,6 +185,9 @@ final class MaterialHudTest {
 		for (KeyMapping key : mc.options.keyMappings) {
 			if (key.getName().equals("key.litweb.material_hud")) {
 				check(!key.isUnbound() && key.isDefault(), "HUD has a default Controls mapping");
+				for (KeyMapping other : mc.options.keyMappings) {
+					check(other == key || !other.same(key), "HUD shortcut conflicts with " + other.getName());
+				}
 				KeyMapping.click(key.getDefaultKey());
 				return;
 			}

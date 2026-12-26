@@ -80,7 +80,7 @@ public final class MaterialHud {
 		var category = KeyMapping.Category.MISC;
 		//?} else
 		//var category = KeyMapping.CATEGORY_MISC;
-		KeyMapping mapping = new KeyMapping("key.litweb.material_hud", InputConstants.KEY_H, category);
+		KeyMapping mapping = new KeyMapping("key.litweb.material_hud", InputConstants.KEY_U, category);
 		//? if >=26.1 {
 		toggleKey = KeyMappingHelper.registerKeyMapping(mapping);
 		//?} else
@@ -112,6 +112,10 @@ public final class MaterialHud {
 
 	public static @Nullable String schematicName() {
 		return schematicName;
+	}
+
+	public static int page() {
+		return page;
 	}
 
 	public static List<Row> rows() {
@@ -300,13 +304,14 @@ public final class MaterialHud {
 		int guiWidth = g.guiWidth();
 		int maxPanelW = guiWidth / 2 - MARGIN - 8;
 		int headerH = font.lineHeight + PAD_Y * 2;
-		int x = MARGIN, y = MARGIN;
+		int y = MARGIN;
 
 		if (schematicName == null || tooLarge || rows.isEmpty()) {
 			String title = schematicName != null ? schematicName : Component.translatable("litweb.hud.title").getString();
 			String message = Component.translatable(schematicName == null ? "litweb.hud.none" : tooLarge ? "litweb.hud.too_large" : "litweb.hud.empty").getString();
 			int bodyH = font.lineHeight + PAD_Y * 2;
 			int panelW = Math.min(maxPanelW, Math.max(font.width(title), font.width(message)) + PAD_X * 2);
+			int x = guiWidth - MARGIN - panelW;
 			drawPanel(g, x, y, panelW, headerH, bodyH);
 			drawText(g, font, fit(font, title, panelW - PAD_X * 2), x + PAD_X, y + PAD_Y, TEXT_WHITE);
 			drawText(g, font, fit(font, message, panelW - PAD_X * 2), x + PAD_X, y + headerH + PAD_Y, TEXT_MUTED);
@@ -339,6 +344,7 @@ public final class MaterialHud {
 		int numbersW = reqW + COL_GAP + haveW + COL_GAP + missW;
 		int contentW = Math.max(ICON_W + ICON_GAP + nameW + COL_GAP + numbersW, font.width(schematicName) + COL_GAP + font.width(summary));
 		int panelW = Math.max(2 * PAD_X + ICON_W + ICON_GAP + numbersW, Math.min(maxPanelW, contentW + PAD_X * 2));
+		int x = guiWidth - MARGIN - panelW;
 		int actualNameW = panelW - PAD_X * 2 - ICON_W - ICON_GAP - COL_GAP - numbersW;
 
 		int bodyH = subH + shown * ROW_H + (hasFooter ? footerH : PAD_Y);

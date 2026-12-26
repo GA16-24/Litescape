@@ -91,7 +91,8 @@ final class Lit {
 
 	private static Schematics.Placement toPlacement(SchematicPlacement p) {
 		List<int[]> boxes = boxes(p);
-		String version = boxes.stream().map(Arrays::toString).toList() + "" + p.getRotation() + p.getMirror() + p.getSchematic().hashCode();
+		String version = boxes.stream().map(Arrays::toString).toList() + "" + p.getRotation() + p.getMirror() + p.getSchematic().hashCode()
+			+ ":" + p.getSchematic().getMetadata().getTimeModified();
 		BlockPos o = p.getOrigin();
 		return new Schematics.Placement(p.getHashId().toString(), p.getName(), p.isEnabled(), author(p), boxes, version, () -> volume(p),
 			new int[] {o.getX(), o.getY(), o.getZ()}, sharedIdOf(p));
