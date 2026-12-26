@@ -17,14 +17,14 @@ public final class ZoneFeedback {
 	private static boolean locating;
 	private static long start;
 
-	static void set(@Nullable ZoneFocus next, boolean locate) {
+	static boolean set(@Nullable ZoneFocus next, boolean locate) {
 		Minecraft mc = Minecraft.getInstance();
 		if (next == null || mc.level == null || mc.player == null || !mc.level.dimension().identifier().toString().equals(next.dim())) {
 			level = null;
 			focus = null;
 			box = null;
 			locating = false;
-			return;
+			return false;
 		}
 		if (mc.level != level || !next.equals(focus)) {
 			level = mc.level;
@@ -35,6 +35,7 @@ public final class ZoneFeedback {
 			locating = false;
 		}
 		if (locate && visible(mc)) replay();
+		return locate && locating;
 	}
 
 	static void reset() {

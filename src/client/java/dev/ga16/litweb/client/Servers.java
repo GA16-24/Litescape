@@ -88,6 +88,8 @@ final class Servers {
 		JsonArray shares = JsonParser.parseString(sharedJson).getAsJsonArray();
 		for (var s : shares) {
 			s.getAsJsonObject().remove("suggestions"); // only the live manager should see the queue
+			s.getAsJsonObject().remove("zones");
+			s.getAsJsonObject().remove("zoneRevision");
 			s.getAsJsonObject().remove("suggested");
 			s.getAsJsonObject().remove("acceptedSwap");
 			ids.add(s.getAsJsonObject().get("id").getAsString());

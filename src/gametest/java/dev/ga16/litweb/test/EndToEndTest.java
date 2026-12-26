@@ -566,6 +566,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Views views = new Views(ctx, sp.getServer(), sel, vp, sv, placement, shared);
 				Builders.verify(views);
 				ClaimedMaterials.verify(views);
+				ConstructionZonesTest.verify(views);
 				views.ctx().runOnClient(dev.ga16.litweb.client.HandoffChecks::verify);
 				views.server().runOnServer(dev.ga16.litweb.LiveChecks::verify);
 				MaterialHudTest.verify(views);
@@ -578,6 +579,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				SwapSuggestions.verify(views);
 				WhatChanged.verify(views);
 				WidePalette.verify(views);
+				views.ctx().runOnClient(dev.ga16.litweb.client.ZoneFeedbackChecks::verify);
 
 				// A loaded share that stops being shared stays in Litematica, so it shows as a placement again, not nowhere.
 				call(ctx, "POST", "/api/load?id=" + shared);
