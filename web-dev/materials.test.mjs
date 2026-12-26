@@ -164,6 +164,33 @@ test('a late poll cannot undo a claim, double-click or send private data', async
   assert.equal(claims.visible().rows[row].token, 'new');
 });
 
+test('a stale release cannot target a newer claim on the same row and generation', async () => {
+  const row = 'block|minecraft:torch';
+  const sent = [];
+  const errors = [];
+  let token = 'first';
+  const claims = materialClaims(
+    () => ({ session: 'one', id: 'shared', updated: 3 }),
+    async (body) => {
+      sent.push(body);
+      return { generation: 'same', rows: body.row ? {} : { [row]: { name: 'Alice', token } } };
+    },
+    () => {},
+    (conflict) => errors.push(conflict),
+  );
+  await claims.poll();
+  const old = claims.visible().rows[row].token;
+  token = 'second';
+  await claims.poll();
+  await claims.change(row, 'same', old);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(errors, [true]);
+  assert.equal(claims.visible().rows[row].token, 'second');
+  await claims.change(row, 'same', 'second');
+  assert.equal(sent[2].expected, 'second');
+  assert.deepEqual(claims.visible().rows, {});
+});
+
 test('claims follow server conflicts and clear on failure, revoked access, changed copy or reconnect', async () => {
   const row = 'entity|minecraft:torch';
   const read = { generation: 'start', rows: {} };
