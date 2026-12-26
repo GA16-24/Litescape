@@ -4,7 +4,16 @@
 // On headless Linux, prefix the last command with xvfb-run -a -s "-screen 0 1280x1024x24" for the desktop layout.
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { copyFileSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
@@ -111,6 +120,7 @@ try {
   writeFileSync(join(home, 'schematics.json'), JSON.stringify([...recent, COTTAGE]));
   const other = join(home, 'cottage.litematic');
   copyFileSync(COTTAGE, other);
+  utimesSync(other, 1700000000, 1700000000);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
   }, other);
@@ -303,9 +313,13 @@ async function studioCopy(page, source, path) {
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await page.locator('#st-header [data-action=redo]:enabled').click();
   await app.evaluate(({ dialog }, filePath) => {
-    const choices = [null, filePath, `${filePath}.retry.litematic`];
+    const choices = [null, filePath, 'defer', `${filePath}.retry.litematic`];
     dialog.showSaveDialog = async () => {
       const filePath = choices.shift();
+      if (filePath === 'defer')
+        return new Promise((resolve) => {
+          globalThis.chooseCopy = (dest) => resolve({ filePath: dest, canceled: false });
+        });
       return { filePath, canceled: !filePath };
     };
   }, path);
@@ -323,16 +337,44 @@ async function studioCopy(page, source, path) {
   assert.equal(page.url(), url);
   assert.equal(hash('sha256', readFileSync(source)), original);
   assert.notEqual(hash('sha256', readFileSync(path)), original);
-  // Change a verified copy after save. A failed reopen must revoke the receipt, even after dismissal.
   const status = page.locator('#st-status');
-  const saved = await status.innerText();
-  writeFileSync(path, readFileSync(source));
-  await open.click();
+  const saved = await status.textContent();
+  assert.equal(await status.getAttribute('data-tone'), 'saved');
+  // A failed second save leaves the first receipt usable, without reporting another success.
+  await page.locator('#st-dialog [data-action=close]').click();
+  await save();
+  await app.evaluate(async () => {
+    for (let i = 0; !globalThis.chooseCopy && i < 500; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    if (!globalThis.chooseCopy) throw Error('Save dialog did not open');
+  });
+  const bytes = readFileSync(source);
+  const modified = Buffer.from(bytes);
+  modified[4] ^= 1;
+  const second = `${path}.second.litematic`;
+  try {
+    writeFileSync(source, modified);
+    utimesSync(source, 1700000000, 1700000000);
+    await app.evaluate((_, dest) => {
+      globalThis.chooseCopy(dest);
+      delete globalThis.chooseCopy;
+    }, second);
+    await page.locator('#toasts .error .t-close').click();
+    assert(!existsSync(second));
+    assert.equal(await status.getAttribute('data-tone'), 'error');
+    assert(await page.locator('#st-panel [data-action=reopen]').isEnabled());
+  } finally {
+    writeFileSync(source, bytes);
+    utimesSync(source, 1700000000, 1700000000);
+  }
+
+  // Change a verified copy after save. A failed reopen must revoke the receipt, even after dismissal.
+  writeFileSync(path, bytes);
+  await page.locator('#st-panel [data-action=reopen]').click();
   await page.locator('#toasts .error .t-close').click();
   await page.locator('#st-panel [data-action=review]:enabled').waitFor();
   assert.equal(page.url(), url);
   assert.equal(await page.locator('#studio [data-action=reopen]').count(), 0);
-  assert.notEqual(await status.innerText(), saved);
+  assert.notEqual(await status.textContent(), saved);
   await save();
   await open.click();
   await page.waitForURL((u) => u.href !== url);

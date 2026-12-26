@@ -122,9 +122,15 @@
 #st-header [data-action="exit"] {
   color: var(--muted);
 }
-#st-header #st-status {
+#st-status[role="status"] {
   color: var(--state);
   margin-right: auto;
+}
+#st-status[data-tone="saved"] {
+  color: var(--ok);
+}
+#st-status[data-tone="error"] {
+  color: var(--danger);
 }
 #st-header :is([data-action="undo"], [data-action="redo"]) {
   font-size: 19px;
@@ -164,7 +170,7 @@
   width: 32px;
   height: 32px;
 }
-#st-panel [data-action="review"]:enabled,
+#st-panel section:not(:has([data-action="reopen"])) [data-action="review"]:enabled,
 #st-dialog [data-action="save"],
 #studio [data-action="reopen"] {
   background: var(--text);

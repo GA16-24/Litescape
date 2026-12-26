@@ -23,6 +23,7 @@ export function workspace(host) {
   let session = studioSession(S.raw.data),
     source = S.raw.data,
     receipt = null,
+    saveFailed = false,
     busy = false,
     dead = false,
     stale = false;
@@ -121,6 +122,14 @@ export function workspace(host) {
     dialog.innerHTML = `<div class="st-row"><strong id="st-title">${esc(label)}</strong>${button('close', t('Close'), icon.x)}</div>${body}`;
     if (!dialog.open) dialog.showModal();
   }
+  function feedback() {
+    if (busy) return [t('Loading…'), ''];
+    if (saveFailed) return [t('Save failed'), 'error'];
+    if (stale) return [t('This file changed since you opened it'), 'error'];
+    if (session.comparing) return [t('Original view'), ''];
+    if (receipt) return [t('Saved as a new file'), 'saved'];
+    return [session.stored ? t('Unsaved changes') : '', ''];
+  }
   function render() {
     if (dead) return;
     const s = state(),
@@ -130,17 +139,10 @@ export function workspace(host) {
     local('name').innerHTML = file();
     local('file').innerHTML =
       `${icon.placement}<span>${file()}<small>${source.size.join(' × ')} · ${amount(S.data.nonAir)}</small></span>`;
-    local('status').textContent = stale
-      ? t('This file changed since you opened it')
-      : busy
-        ? t('Loading…')
-        : s.original
-          ? t('Original view')
-          : receipt
-            ? t('Saved as a new file')
-            : session.stored
-              ? t('Unsaved changes')
-              : '';
+    const status = local('status');
+    const [message, tone] = feedback();
+    status.textContent = message;
+    status.dataset.tone = tone;
     for (const id of ['undo', 'redo'])
       shell.querySelector(`[data-action="${id}"]`).disabled = busy || !(id === 'undo' ? s.canUndo : s.canRedo);
     for (const b of local('modes').children) b.setAttribute('aria-pressed', b.dataset.action === S.layerMode);
@@ -175,7 +177,7 @@ export function workspace(host) {
       : ''
   }
   <section><h3>${summary()}</h3>${delta() || `<small>${t('No changes to save')}</small>`}
-  ${receipt ? `<small>${esc(receipt.name)}</small>${button('reopen', t('Open checked copy'), icon.check + t('Open checked copy'), busy || s.original)}` : ''}
+  ${receipt ? `<small>${t('Last checked copy')}</small><strong>${esc(receipt.name)}</strong>${button('reopen', t('Open checked copy'), icon.check + t('Open checked copy'), busy || s.original)}` : ''}
   ${button('review', t('Review copy'), `${icon.download + t('Review copy')}<kbd>${host.mod} S</kbd>`, busy || !s.canSave)}</section>`;
     if (focus && !shell.contains(document.activeElement))
       local('panel').querySelector(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
@@ -214,7 +216,10 @@ export function workspace(host) {
   }
   async function update(change) {
     if (!change()) return;
-    if (!session.comparing && change !== session.compare) receipt = null;
+    if (change !== session.compare) {
+      receipt = null;
+      saveFailed = false;
+    }
     await host.draw(session.view());
     indexView();
   }
@@ -297,8 +302,15 @@ export function workspace(host) {
         dialog.close();
         if (!s.canSave) return;
         return run(async (current) => {
-          const result = await saveStudio(api, source, session);
+          let result;
+          try {
+            result = await saveStudio(api, source, session);
+          } catch (error) {
+            if (current()) saveFailed = true;
+            throw error;
+          }
           if (!result || !current() || stale) return;
+          saveFailed = false;
           receipt = result;
           modal(
             t('Saved as a new file'),
@@ -309,6 +321,7 @@ export function workspace(host) {
         if (!receipt || s.original) return;
         // Consume this receipt before any read. Failed or superseded reads leave the draft editable.
         const checked = receipt;
+        saveFailed = false;
         receipt = null;
         dialog.close();
         dialog.replaceChildren();
