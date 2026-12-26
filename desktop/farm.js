@@ -164,6 +164,10 @@ export function jobOf(s, id, q) {
   // The test server's Volume (Volume.java) takes one block per position, up to MAX_VOLUME of them.
   if (s.size[0] * s.size[1] * s.size[2] > 16_777_216)
     throw new Error('The test server takes builds of up to 16,777,216 blocks with the air');
+  const rawForce = q.get('force');
+  if (rawForce !== null && (!['0', '1', 'false', 'true'].includes(rawForce) || q.getAll('force').length !== 1))
+    throw new Error('Bad force flag');
+  const force = rawForce === '1' || rawForce === 'true';
   return {
     id,
     origin: originOf(s.size),
@@ -186,12 +190,11 @@ export function jobOf(s, id, q) {
     ticks,
     biome,
     dimension,
+    ...(force && { force: true }),
   };
 }
 
-/** The desktop notification for a finished or failed farm test, else null; a stopped test gets none (the player
- * stopped it, or Farm.start replaced it). `show` is false while the window has focus. A failure without its message is
- * the first of the two lines the mod prints (Farm.finish), so it waits for the second. */
+/** Notify for a finished or failed farm test. Older servers print the error message in a second report. */
 export function farmNotice(status, name, focused) {
   const show = !focused;
   if (status.state === 'done')
@@ -215,9 +218,13 @@ const LIVE = ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'r
 export const farmRunning = (status, server, sentTo) =>
   LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
 
-/** The farm test `status`, as failed with `error` once the server it runs on is gone without reporting its end. */
-export const unlessLost = (status, server, sentTo, error) =>
-  LIVE.includes(status.state) && !farmRunning(status, server, sentTo) ? { ...status, state: 'error', error } : status;
+/** The window polls for one job. Report startup progress or the loss of its server. */
+export function unlessLost(status, server, sentTo, error) {
+  if (status.state === 'server') return server.stage ? { ...status, stage: server.stage } : status;
+  return LIVE.includes(status.state) && !farmRunning(status, server, sentTo)
+    ? { ...status, state: 'error', error }
+    : status;
+}
 
 /**
  * Keeps the computer (not the display) awake while live() is true, through Electron's powerSaveBlocker. Call the

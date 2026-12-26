@@ -1,6 +1,7 @@
 // The file viewer and Farm Test share the bundled mod's viewer and a private litescape-app:// session.
 // Its API has no network port and isn't available to the app's other pages.
 
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -133,13 +134,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   let look = null;
   const openLook = () => (look ??= import('./openlook.js'));
   let run = null; // the test this window started: { id, name, modified, state, error }, until the server reports on it
-  // The server's report once it's about this window's test, else the window's own state for it
+  // A later console job can report while the window still shows the result of its own job.
   const latest = () =>
     run &&
     unlessLost(
-      run.state === 'sent' && server.farm && (server.farm.id === run.id || server.farm.state === 'error')
-        ? server.farm
-        : run,
+      run.report ?? run,
       server,
       run.sentTo,
       t('The test server stopped. Its log is in the Test Server window'),
@@ -161,7 +160,26 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     });
     note.show();
   }
-  server.on('farm', noticeEnd);
+  const stopAccepted = (execution) => server.send(`litweb-farm stop ${execution}`);
+  server.on('farm', (report) => {
+    if (run?.state !== 'sent' || run.sentTo !== server.starts) return;
+    const previous = run.report;
+    // Older servers deliver the error message in a second report.
+    const detail =
+      previous?.state === 'error' && previous.error == null && report.state === 'error' && report.error != null;
+    if (!detail && !farmRunning(latest(), server, run.sentTo)) return;
+    if (previous?.execution && previous.execution !== report.execution) return;
+    const refused = report.state === 'busy' || report.rejected;
+    if (report.id !== run.jobId && !(report.state === 'error' && report.id == null)) return;
+    if (refused && run.report) return;
+    run.report = { ...report, id: run.id, state: refused ? 'error' : report.state };
+    if (run.stopPending && report.execution && farmRunning(run.report, server, run.sentTo)) {
+      run.stopPending = false;
+      stopAccepted(report.execution);
+    }
+    noticeEnd();
+    awake();
+  });
   server.on('crashed', noticeEnd);
 
   const farmStatus = () => {
@@ -226,7 +244,21 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const s = await readApart(file.path);
     if (String(s.modified) !== q.get('modified') || s.revision !== q.get('revision'))
       return json({ error: 'This file changed since you opened it' }, 409);
-    const job = jobOf(s, file.id, q);
+    // Recheck after the asynchronous read, before another request can take over the window or job.json.
+    const active = latest();
+    if (active && farmRunning(active, server, run.sentTo))
+      return json(
+        {
+          id: file.id,
+          state: 'busy',
+          conflict: true,
+          active,
+          error: 'Another farm test is already running. Wait for it to finish or stop it first.',
+        },
+        409,
+      );
+    // Runs of the same schematic share a file ID. Match console reports by job ID instead.
+    const job = jobOf(s, randomUUID(), q);
     if (q.get('agree') === '1') acceptEula(serverDir());
     if (!eulaAccepted(serverDir())) return json({ error: 'Agree to the Minecraft EULA first' }, 409);
     run = { id: file.id, name: s.name || file.name, modified: s.modified, state: 'server' };
@@ -239,14 +271,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (run !== mine) return; // stopped or replaced while the server started
         fs.mkdirSync(path.join(serverDir(), 'litweb-farm'), { recursive: true });
         fs.writeFileSync(path.join(serverDir(), 'litweb-farm', 'job.json'), JSON.stringify(job));
-        server.farm = null;
         mine.state = 'sent';
+        mine.jobId = job.id;
         mine.sentTo = server.starts;
         server.send('litweb-farm run');
       } catch (e) {
         if (run !== mine) return;
         run = { ...mine, state: 'error', error: e.message };
         noticeEnd();
+        awake();
       }
     })();
     return json(farmStatus());
@@ -374,9 +407,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return post ? startFarm(q) : json(farmStatus());
       case '/api/farm/stop':
         if (!post) return json({ error: 'Use POST' }, 405);
-        if (run) run.noticed = true; // the player ended it, so nothing to tell them
-        if (run?.state === 'sent') server.send('litweb-farm stop');
-        else if (run) run = { ...run, state: 'stopped' };
+        if (!run || !farmRunning(latest(), server, run.sentTo)) return json(farmStatus());
+        run.noticed = true;
+        if (run.state === 'server') run = { ...run, state: 'stopped' };
+        else if (run.report?.execution) stopAccepted(run.report.execution);
+        else if (run.report) return json({ error: 'Run litweb-farm stop in the Test Server window.' }, 409);
+        else run.stopPending = true; // wait for acceptance so Stop cannot cancel someone else's job
+        awake();
         return json(farmStatus());
       case '/api/app/open':
         return post ? json({ id: await pickSchematic(null) }) : json({ error: 'Use POST' }, 405);

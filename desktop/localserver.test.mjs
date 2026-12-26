@@ -1,12 +1,22 @@
 // Run with: node --test desktop/localserver.test.mjs
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { zip } from '../web-dev/zip.mjs';
-import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer, setupServer } from './localserver.js';
+import {
+  acceptEula,
+  DEFAULT_STARTUP_TIMEOUT_MS,
+  eulaAccepted,
+  findJava,
+  javaDirs,
+  LocalServer,
+  parseServerStage,
+  setupServer,
+} from './localserver.js';
 
 // The fake Java is a shell script
 const skip = process.platform === 'win32';
@@ -460,4 +470,202 @@ test('sets up the server, runs commands and stops', { skip }, async (t) => {
   server.send('crash');
   await crashed;
   assert.equal(server.state, 'stopped');
+});
+
+test('parseServerStage classifies vanilla download, boot, world preparation and ready lines', () => {
+  assert.deepEqual(parseServerStage('Downloading Minecraft server...'), {
+    stage: 'vanilla-server',
+    message: 'Downloading Minecraft server…',
+  });
+  assert.deepEqual(parseServerStage('Downloading library com.mojang:logging:1.2.7'), {
+    stage: 'vanilla-server',
+    message: 'Downloading Minecraft server…',
+  });
+  assert.deepEqual(parseServerStage('[main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.20.1'), {
+    stage: 'booting',
+    message: 'Booting Minecraft server…',
+  });
+  assert.deepEqual(parseServerStage('[Server thread/INFO]: Preparing level "world"'), {
+    stage: 'preparing-world',
+    message: 'Preparing test world…',
+  });
+  assert.deepEqual(parseServerStage('[Server thread/INFO]: Preparing spawn area: 42%'), {
+    stage: 'preparing-world',
+    message: 'Preparing test world…',
+    progress: 0.42,
+  });
+  assert.deepEqual(parseServerStage('[Server thread/INFO]: Done (1.234s)! For help, type "help"'), {
+    stage: 'ready',
+    message: 'Test server ready',
+    progress: 1,
+  });
+  assert.equal(parseServerStage('[Server thread/INFO]: <Steve> hello'), null);
+  assert.equal(parseServerStage(''), null);
+});
+
+test('LocalServer emits structured download and boot stage progress without duplicates', { skip }, async (t) => {
+  const { dir, mod } = fixture(t);
+  mockDownloads(t);
+  const bin = path.join(dir, 'boot-java');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh
+echo 'Downloading Minecraft server...'
+echo 'Downloading library com.mojang:logging:1.2.7'
+echo '[main/INFO]: Loading Minecraft 26.3 with Fabric Loader 0.20.1'
+echo '[main/INFO]: Loading 42 mods:'
+echo '[Server thread/INFO]: Preparing level "world"'
+echo '[Server thread/INFO]: Preparing spawn area: 25%'
+echo '[Server thread/INFO]: Preparing spawn area: 100%'
+echo '[Server thread/INFO]: Done (0.987s)! For help, type "help"'
+while read line; do
+  [ "$line" = noise ] && echo 'Downloading Minecraft server again...'
+  [ "$line" = stop ] && exit 0
+done
+`,
+  );
+  fs.chmodSync(bin, 0o755);
+
+  const onChangeStages = [];
+  const emittedStages = [];
+  const server = new LocalServer((msg) => msg.stage && onChangeStages.push(msg.stage));
+  server.on('stage', (s) => emittedStages.push(s));
+
+  t.after(() => server.stop(100));
+  await server.start(dir, mod, bin);
+  await server.whenRunning(5000);
+  assert.deepEqual(emittedStages, onChangeStages);
+  assert.deepEqual(
+    emittedStages.map((s) => [s.stage, s.cached, s.progress]),
+    [
+      ['fabric-server', false, undefined],
+      ['fabric-api', false, undefined],
+      ['configuring', undefined, undefined],
+      ['launching', undefined, undefined],
+      ['vanilla-server', undefined, undefined],
+      ['booting', undefined, undefined],
+      ['preparing-world', undefined, undefined],
+      ['preparing-world', undefined, 0.25],
+      ['preparing-world', undefined, 1],
+      ['ready', undefined, 1],
+    ],
+  );
+  // Once running, later log lines do not overwrite the stage.
+  const count = emittedStages.length;
+  server.send('noise');
+  await server.stop();
+  assert.ok(server.log.includes('Downloading Minecraft server again...'));
+  assert.equal(emittedStages.length, count);
+  assert.equal(server.stage, null);
+
+  // Second boot reports cached launcher and API.
+  const warmStages = [];
+  server.on('stage', (s) => warmStages.push(s));
+  await server.start(dir, mod, bin);
+  await server.whenRunning(5000);
+  assert.deepEqual(
+    warmStages.slice(0, 3).map((s) => [s.stage, s.cached]),
+    [
+      ['fabric-server', true],
+      ['fabric-api', true],
+      ['configuring', undefined],
+    ],
+  );
+  await server.stop();
+});
+
+test('whenRunning times out with actionable stage and Test Server log details', { skip }, async (t) => {
+  assert.ok(DEFAULT_STARTUP_TIMEOUT_MS >= 60_000, 'default timeout allows cold downloads');
+  const { dir, mod } = fixture(t);
+  mockDownloads(t);
+  const bin = path.join(dir, 'hung-java');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh
+echo 'Downloading Minecraft server...'
+while read line; do [ "$line" = stop ] && exit 0; done
+`,
+  );
+  fs.chmodSync(bin, 0o755);
+
+  const server = new LocalServer(() => {});
+  await server.start(dir, mod, bin);
+  t.after(() => server.stop(100));
+  if (server.stage?.stage !== 'vanilla-server') await once(server, 'stage', { signal: AbortSignal.timeout(5000) });
+  await assert.rejects(server.whenRunning(80), (err) => {
+    assert.equal(err.code, 'SERVER_START_TIMEOUT');
+    assert.equal(err.stage, 'vanilla-server');
+    assert.equal(err.state, 'starting');
+    assert.equal(err.timeoutMs, 80);
+    assert.equal(err.lastLog, 'Downloading Minecraft server...');
+    assert.match(err.message, /Downloading Minecraft server…/);
+    assert.match(err.message, /Test Server window/);
+    return true;
+  });
+  assert.equal(server.listenerCount('state'), 0, 'cleans up state listener on timeout');
+  await server.stop(100);
+});
+
+test('whenRunning times out during slow downloads and rejects immediately if stopped', async (t) => {
+  const { dir, mod } = fixture(t);
+  let releaseDownload;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    () =>
+      new Promise((resolve) => {
+        releaseDownload = () => resolve(new Response('', { status: 500 }));
+      }),
+  );
+  const server = new LocalServer(() => {});
+  const starting = server.start(dir, mod, 'unused');
+  await assert.rejects(server.whenRunning(60), (err) => {
+    assert.equal(err.code, 'SERVER_START_TIMEOUT');
+    assert.equal(err.state, 'installing');
+    assert.equal(err.stage, 'fabric-server');
+    assert.match(err.message, /Downloading Fabric server launcher/);
+    assert.match(err.message, /Test Server window/);
+    return true;
+  });
+  const waiting = server.whenRunning(5000);
+  releaseDownload();
+  await assert.rejects(starting);
+  await assert.rejects(waiting, (err) => {
+    assert.equal(err.code, 'SERVER_STOPPED');
+    assert.equal(err.stage, 'fabric-server');
+    assert.match(err.message, /Test Server window/);
+    return true;
+  });
+});
+
+test('a rejected request emits a reply without overwriting the active farm', { skip }, async (t) => {
+  const { dir, mod } = fixture(t);
+  mockDownloads(t);
+  const bin = path.join(dir, 'busy-java');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh
+echo 'Done (1.234s)!'
+while read line; do
+  [ "$line" = stop ] && exit 0
+  echo 'LITWEB-FARM {"id":"f1","state":"running","ticks":41}'
+  echo 'LITWEB-FARM {"id":"f2","state":"busy","conflict":true,"active":{"id":"f1"}}'
+  echo 'LITWEB-FARM {"id":"f3","state":"error","rejected":true,"error":"Missing biome"}'
+done
+`,
+    { mode: 0o755 },
+  );
+  const server = new LocalServer(() => {});
+  t.after(() => server.stop(100));
+  await server.start(dir, mod, bin);
+  await server.whenRunning(5000);
+  const reports = [];
+  server.on('farm', (report) => reports.push(report));
+  server.send('litweb-farm run');
+  await server.stop();
+  assert.deepEqual(
+    reports.map((r) => r.state),
+    ['running', 'busy', 'error'],
+  );
+  assert.equal(server.farm.id, 'f1');
 });

@@ -960,6 +960,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			&& f.get("mobs").getAsInt() > 0, "mobs spawn around the stand-in: " + f);
 		String gone = sp.getServer().computeOnServer(server -> String.valueOf(server.overworld().getBlockState(new BlockPos(61, -59, 1)).getBlock()));
 		check(gone.equals("Block{minecraft:air}"), "the last test's build is cleared before the next one: " + gone);
+		sp.getServer().runOnServer(dev.ga16.litweb.FarmChecks::verify);
 	}
 
 	/** A job like the desktop app writes: blocks keyed "x,y,z" inside the box, a palette of block states. */

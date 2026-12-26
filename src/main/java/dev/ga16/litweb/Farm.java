@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import io.netty.channel.ChannelFutureListener;
@@ -29,10 +30,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -42,6 +45,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
@@ -91,6 +95,10 @@ public final class Farm {
 	private static final long PASTE_NANOS = 20_000_000L;
 	/** Ticks the server is timed for before the build goes in, fast-forwarded like the test so the two compare. */
 	private static final int BASELINE_TICKS = 200;
+	/** How long loading waits for every build chunk's entities to start ticking before failing. */
+	static final int LOAD_TIMEOUT_TICKS = 600;
+	static final long LOAD_TIMEOUT_NANOS = 30_000_000_000L;
+	static final int MIN_LOAD_TICKS = 20;
 	/** Mobs spawn up to 8 chunks from a player, so ticking further out only costs time. */
 	private static final int SPAWN_CHUNKS = 8;
 	private static final GameProfile STAND_IN = new GameProfile(UUID.nameUUIDFromBytes("litweb:farm_test".getBytes()), "Stand-in");
@@ -102,6 +110,8 @@ public final class Farm {
 	private final MinecraftServer server;
 	private final ServerLevel level;
 	private final String id;
+	// The console can replay the same job file before a desktop Stop reaches the server.
+	private final String execution = UUID.randomUUID().toString();
 	private final Volume v;
 	private final List<BlockPos> flips;
 	/** Containers kept full of an item, like a storage system feeding the farm; what they hold isn't the farm's output. */
@@ -109,13 +119,18 @@ public final class Farm {
 	private final @Nullable Vec3 afk;
 	private final ResourceKey<Biome> biome;
 	private final long target;
+	private final Predicate<ChunkPos> chunkReady;
+	private final int loadTimeoutTicks;
+	private final long loadTimeoutNanos;
 	private @Nullable StandIn stand;
 	/** The last test's build and what it left lying around, cleared first. */
 	private @Nullable ServerLevel lastLevel;
 	private @Nullable BoundingBox lastBox;
+	private record ForcedChunk(ServerLevel level, int x, int z) {}
+	private final List<ForcedChunk> forced = new ArrayList<>();
 	private String state = "clearing";
-	private int pasted, baselineTicks, clearingTicks;
-	private long ticks, baselineNanos, runNanos, runningSince, publishedAt;
+	private int pasted, baselineTicks, clearingTicks, loadingTicks;
+	private long ticks, baselineNanos, runNanos, loadingSince, runningSince, publishedAt;
 	private @Nullable Map<Item, Integer> before;
 
 	/**
@@ -131,18 +146,19 @@ public final class Farm {
 		if (!Boolean.getBoolean(PROPERTY)) return;
 		CommandRegistrationCallback.EVENT.register((dispatcher, registries, env) -> dispatcher.register(Commands.literal("litweb-farm")
 			.requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
-			.then(Commands.literal("run").executes(ctx -> {
-				try {
-					start(ctx.getSource().getServer(), Files.readString(JOB));
-				} catch (IOException | RuntimeException e) {
-					fail(e.getMessage() == null ? e.toString() : e.getMessage());
-				}
-				return Command.SINGLE_SUCCESS;
-			}))
-			.then(Commands.literal("stop").executes(ctx -> {
-				stop();
-				return Command.SINGLE_SUCCESS;
-			}))));
+			.then(Commands.literal("run")
+				.executes(ctx -> runCommand(ctx.getSource(), false))
+				.then(Commands.literal("force").executes(ctx -> runCommand(ctx.getSource(), true))))
+			.then(Commands.literal("stop")
+				.executes(ctx -> {
+					stop();
+					return Command.SINGLE_SUCCESS;
+				})
+				.then(Commands.argument("execution", StringArgumentType.word()).executes(ctx -> {
+					if (current == null || !current.execution.equals(StringArgumentType.getString(ctx, "execution"))) return 0;
+					stop();
+					return Command.SINGLE_SUCCESS;
+				})))));
 		ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
 		ServerTickEvents.END_SERVER_TICK.register(Farm::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(Farm::stopWithApp);
@@ -192,11 +208,74 @@ public final class Farm {
 		}
 	}
 
-	/** Replaces any running test with the job's: {id, origin, size, palette, dataVersion, blocks, afk, flips, feed: [[x, y, z, item]], ticks, biome, dimension}. */
-	public static void start(MinecraftServer server, String job) {
-		stop();
-		current = new Farm(server, JsonParser.parseString(job).getAsJsonObject());
-		current.publish();
+	private static int runCommand(CommandSourceStack source, boolean force) {
+		JsonObject result = runJob(source.getServer(), force);
+		if (!result.has("error")) return Command.SINGLE_SUCCESS;
+		source.sendFailure(Component.literal(result.get("error").getAsString()));
+		return 0;
+	}
+
+	static JsonObject runJob(MinecraftServer server, boolean force) {
+		JsonObject job = null;
+		try {
+			job = JsonParser.parseString(Files.readString(JOB)).getAsJsonObject();
+			return start(server, job, force, null, LOAD_TIMEOUT_TICKS, LOAD_TIMEOUT_NANOS);
+		} catch (IOException | RuntimeException e) {
+			JsonObject rejected = new JsonObject();
+			if (job != null && job.has("id") && job.get("id").isJsonPrimitive()) rejected.add("id", job.get("id"));
+			rejected.addProperty("state", "error");
+			rejected.addProperty("rejected", true);
+			rejected.addProperty("error", e.getMessage() == null ? e.toString() : e.getMessage());
+			if (current == null) status = rejected.toString();
+			LitWeb.LOG.info("LITWEB-FARM {}", rejected);
+			return rejected;
+		}
+	}
+
+	/** Starts the job unless another test is running; returns the status or a busy conflict with active test metadata. */
+	public static JsonObject start(MinecraftServer server, String job) {
+		return start(server, job, false);
+	}
+
+	/** Starts the job, replacing a running test only when {@code force} or the job's {@code force} flag is true. */
+	public static JsonObject start(MinecraftServer server, String job, boolean force) {
+		return start(server, JsonParser.parseString(job).getAsJsonObject(), force, null, LOAD_TIMEOUT_TICKS, LOAD_TIMEOUT_NANOS);
+	}
+
+	static JsonObject start(MinecraftServer server, JsonObject job, boolean force,
+		@Nullable Predicate<ChunkPos> ready, int timeoutTicks, long timeoutNanos) {
+		boolean replace = forceFlag(job) || force;
+		Farm active = current;
+		if (active != null && !replace) {
+			JsonElement idEl = job.get("id");
+			String requestedId = idEl != null && idEl.isJsonPrimitive() ? idEl.getAsString() : null;
+			JsonObject busy = active.conflict(requestedId);
+			LitWeb.LOG.warn("Refusing to start farm test {} while {} ({}) is running", requestedId, active.id, active.state);
+			LitWeb.LOG.info("LITWEB-FARM {}", busy);
+			return busy;
+		}
+		Farm next = new Farm(server, job, ready, timeoutTicks, timeoutNanos);
+		if (active != null) stop();
+		next.loadLast();
+		current = next;
+		return current.publishNow(null);
+	}
+
+	private static boolean forceFlag(JsonObject job) {
+		if (!job.has("force") || job.get("force").isJsonNull()) return false;
+		JsonElement flag = job.get("force");
+		if (!flag.isJsonPrimitive() || !flag.getAsJsonPrimitive().isBoolean())
+			throw new IllegalArgumentException("force must be a boolean");
+		return flag.getAsBoolean();
+	}
+
+	static @Nullable String activeId() {
+		return current == null ? null : current.id;
+	}
+
+	static void tickForTest(MinecraftServer server) {
+		tickStart = System.nanoTime();
+		tick(server);
 	}
 
 	/** Ends the running test; its last counts stay in {@link #status()}. */
@@ -205,15 +284,7 @@ public final class Farm {
 		if (f != null) f.finish("stopped", null);
 	}
 
-	private static void fail(String error) {
-		JsonObject o = new JsonObject();
-		o.addProperty("state", "error");
-		o.addProperty("error", error);
-		status = o.toString();
-		LitWeb.LOG.info("LITWEB-FARM {}", status);
-	}
-
-	private Farm(MinecraftServer server, JsonObject job) {
+	private Farm(MinecraftServer server, JsonObject job, @Nullable Predicate<ChunkPos> ready, int timeoutTicks, long timeoutNanos) {
 		this.server = server;
 		id = job.get("id").getAsString();
 		ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, Identifier.parse(job.get("dimension").getAsString()));
@@ -221,6 +292,7 @@ public final class Farm {
 		if (l == null) throw new IllegalArgumentException("No dimension " + dim.identifier());
 		level = l;
 		biome = ResourceKey.create(Registries.BIOME, Identifier.parse(job.get("biome").getAsString()));
+		level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome);
 		int[] o = ints(job.get("origin")), s = ints(job.get("size"));
 		v = new Volume(o[0], o[1], o[2], s[0], s[1], s[2]);
 		// Schematics from older versions name some blocks differently; the game's own upgrade renames them.
@@ -242,6 +314,13 @@ public final class Farm {
 		JsonElement a = job.get("afk");
 		afk = a == null || a.isJsonNull() ? null : Vec3.atBottomCenterOf(new BlockPos(ints(a)[0], ints(a)[1], ints(a)[2]));
 		target = job.get("ticks").getAsLong();
+		if (target <= 0) throw new IllegalArgumentException("The farm test needs a positive tick count");
+		chunkReady = ready != null ? ready : level::areEntitiesActuallyLoadedAndTicking;
+		loadTimeoutTicks = Math.max(1, timeoutTicks);
+		loadTimeoutNanos = Math.max(1L, timeoutNanos);
+	}
+
+	private void loadLast() {
 		try {
 			if (Files.exists(LAST)) {
 				JsonObject last = JsonParser.parseString(Files.readString(LAST)).getAsJsonObject();
@@ -252,6 +331,33 @@ public final class Farm {
 		} catch (IOException | RuntimeException e) {
 			LitWeb.LOG.warn("Could not read where the last farm test was", e);
 		}
+	}
+
+	private JsonObject conflict(@Nullable String requestedId) {
+		JsonObject o = new JsonObject();
+		o.addProperty("id", requestedId != null ? requestedId : id);
+		o.addProperty("state", "busy");
+		o.addProperty("conflict", true);
+		o.addProperty("error", "Another farm test is already running. Wait for it to finish or run litweb-farm stop in the Test Server window.");
+		JsonObject active = new JsonObject();
+		active.addProperty("id", id);
+		active.addProperty("state", state);
+		active.addProperty("progress", (double) pasted / v.blocks.length);
+		active.addProperty("ticks", ticks);
+		active.addProperty("target", target);
+		active.addProperty("dimension", level.dimension().identifier().toString());
+		JsonArray origin = new JsonArray();
+		origin.add(v.x0);
+		origin.add(v.y0);
+		origin.add(v.z0);
+		active.add("origin", origin);
+		JsonArray size = new JsonArray();
+		size.add(v.sx);
+		size.add(v.sy);
+		size.add(v.sz);
+		active.add("size", size);
+		o.add("active", active);
+		return o;
 	}
 
 	private BlockState state(JsonObject e, int from, int to) {
@@ -303,13 +409,13 @@ public final class Farm {
 				ServerLevel l = lastLevel;
 				BoundingBox box = lastBox;
 				if (l != null && box != null) {
-					if (clearingTicks++ == 0) forceLast(true);
+					if (clearingTicks++ == 0) forceLast(l, box);
 					// Its mobs load with its chunks, in the background; clear once they're in, or after 10 seconds.
 					if (!lastLoaded(l, box) && clearingTicks < 200) break;
 					for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()))
 						l.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 					for (Entity e : l.getEntities((Entity) null, AABB.of(box).inflate(32), e -> !(e instanceof Player))) e.discard();
-					forceLast(false);
+					releaseChunks();
 				}
 				state = "baseline";
 			}
@@ -319,7 +425,7 @@ public final class Farm {
 				else baselineNanos += took; // the first tick includes clearing the last test
 				if (baselineTicks > BASELINE_TICKS) {
 					server.tickRateManager().stopSprinting();
-					forceChunks(true);
+					forceChunks();
 					state = "pasting";
 				}
 			}
@@ -339,12 +445,29 @@ public final class Farm {
 						stand = new StandIn(server, level, afk);
 						level.addNewPlayer(stand);
 					}
+					loadingTicks = 0;
+					loadingSince = System.nanoTime();
 					state = "loading";
 				}
 			}
 			case "loading" -> {
 				// Hoppers wait for their chunk's entities, which load in the background; switch the farm on once all is in.
-				if (!loaded()) break;
+				int unloaded = unloadedChunks();
+				if (unloaded > 0) {
+					loadingTicks++;
+					boolean timedOut = loadingTicks >= loadTimeoutTicks
+						|| (loadingTicks >= MIN_LOAD_TICKS && System.nanoTime() - loadingSince >= loadTimeoutNanos);
+					if (timedOut) {
+						int total = chunkCount();
+						String message = "Timed out waiting for farm chunks to load (" + unloaded + " of " + total
+							+ " chunks not ticking). Check the Test Server log.";
+						LitWeb.LOG.warn("Farm test {} timed out in loading after {} ticks in {} ({} of {} chunks not ticking)",
+							id, loadingTicks, level.dimension().identifier(), unloaded, total);
+						finish("error", message);
+						return;
+					}
+					break;
+				}
 				feed();
 				before = count();
 				for (BlockPos p : flips) flip(p);
@@ -366,13 +489,20 @@ public final class Farm {
 		publish();
 	}
 
-	/** Loads or lets go of the last test's chunks and those around them, where its mobs may have wandered. */
-	private void forceLast(boolean on) {
-		ServerLevel l = lastLevel;
-		BoundingBox b = lastBox;
-		if (l == null || b == null) return;
+	// A chunk already forced by the player must stay forced when the test ends.
+	private void force(ServerLevel l, int x, int z) {
+		if (l.setChunkForced(x, z, true)) forced.add(new ForcedChunk(l, x, z));
+	}
+
+	private void releaseChunks() {
+		for (ForcedChunk c : forced) c.level.setChunkForced(c.x, c.z, false);
+		forced.clear();
+	}
+
+	/** Includes the chunks around the last test where its mobs may have wandered. */
+	private void forceLast(ServerLevel l, BoundingBox b) {
 		for (int cx = (b.minX() - 16) >> 4; cx <= (b.maxX() + 16) >> 4; cx++)
-			for (int cz = (b.minZ() - 16) >> 4; cz <= (b.maxZ() + 16) >> 4; cz++) l.setChunkForced(cx, cz, on);
+			for (int cz = (b.minZ() - 16) >> 4; cz <= (b.maxZ() + 16) >> 4; cz++) force(l, cx, cz);
 	}
 
 	private static boolean lastLoaded(ServerLevel l, BoundingBox b) {
@@ -382,9 +512,9 @@ public final class Farm {
 		return true;
 	}
 
-	private void forceChunks(boolean on) {
+	private void forceChunks() {
 		for (int cx = v.x0 >> 4; cx <= (v.x0 + v.sx - 1) >> 4; cx++)
-			for (int cz = v.z0 >> 4; cz <= (v.z0 + v.sz - 1) >> 4; cz++) level.setChunkForced(cx, cz, on);
+			for (int cz = v.z0 >> 4; cz <= (v.z0 + v.sz - 1) >> 4; cz++) force(level, cx, cz);
 	}
 
 	/** The chosen biome in and around the build, since what spawns depends on it. Done in slices under the game's /fillbiome limit. */
@@ -397,12 +527,17 @@ public final class Farm {
 					FillBiomeCommand.fill(level, new BlockPos(x, y, z), new BlockPos(Math.min(x + 31, x1 - 1), Math.min(y + 31, y1 - 1), Math.min(z + 31, z1 - 1)), holder);
 	}
 
-	/** Whether every chunk of the build has its entities loaded and ticks them and its block entities, like a farm a player stands by. */
-	private boolean loaded() {
+	private int chunkCount() {
+		return (((v.x0 + v.sx - 1) >> 4) - (v.x0 >> 4) + 1) * (((v.z0 + v.sz - 1) >> 4) - (v.z0 >> 4) + 1);
+	}
+
+	/** Chunks of the build whose entities are not loaded and ticking yet, like a farm a player stands by. */
+	private int unloadedChunks() {
+		int n = 0;
 		for (int cx = v.x0 >> 4; cx <= (v.x0 + v.sx - 1) >> 4; cx++)
 			for (int cz = v.z0 >> 4; cz <= (v.z0 + v.sz - 1) >> 4; cz++)
-				if (!level.areEntitiesActuallyLoadedAndTicking(new ChunkPos(cx, cz))) return false;
-		return true;
+				if (!chunkReady.test(new ChunkPos(cx, cz))) n++;
+		return n;
 	}
 
 	/** Pulls a lever or presses a button the way a player would. */
@@ -467,12 +602,16 @@ public final class Farm {
 	}
 
 	private void publish() {
+		if (System.nanoTime() - publishedAt < 500_000_000L) return;
+		publishNow(null);
+	}
+
+	private JsonObject publishNow(@Nullable String error) {
 		long now = System.nanoTime();
-		boolean live = state.equals("clearing") || state.equals("baseline") || state.equals("pasting") || state.equals("loading") || state.equals("running");
-		if (live && now - publishedAt < 500_000_000L) return;
 		publishedAt = now;
 		JsonObject o = new JsonObject();
 		o.addProperty("id", id);
+		o.addProperty("execution", execution);
 		o.addProperty("state", state);
 		o.addProperty("progress", (double) pasted / v.blocks.length);
 		o.addProperty("ticks", ticks);
@@ -502,23 +641,27 @@ public final class Farm {
 		o.add("fed", fed);
 		o.addProperty("afk", afk != null);
 		if (before != null) o.add("smelting", smelting());
+		if (error != null) o.addProperty("error", error);
 		status = o.toString();
 		LitWeb.LOG.info("LITWEB-FARM {}", status);
+		return o;
 	}
 
 	private void finish(String end, @Nullable String error) {
-		if (state.equals("running") && server.tickRateManager().isSprinting()) server.tickRateManager().stopSprinting();
+		if ((state.equals("running") || state.equals("baseline")) && server.tickRateManager().isSprinting())
+			server.tickRateManager().stopSprinting();
 		state = end;
-		publish();
-		if (error != null) {
-			JsonObject o = JsonParser.parseString(status).getAsJsonObject();
-			o.addProperty("error", error);
-			status = o.toString();
-			LitWeb.LOG.info("LITWEB-FARM {}", status);
-		}
+		publishNow(error);
 		current = null;
-		if (stand != null) level.removePlayerImmediately(stand, Entity.RemovalReason.DISCARDED);
-		forceChunks(false);
+		if (stand != null) {
+			level.removePlayerImmediately(stand, Entity.RemovalReason.DISCARDED);
+			stand = null;
+		}
+		releaseChunks();
+		if (pasted > 0) saveLast();
+	}
+
+	private void saveLast() {
 		JsonObject last = new JsonObject();
 		last.addProperty("dimension", level.dimension().identifier().toString());
 		JsonArray box = new JsonArray();

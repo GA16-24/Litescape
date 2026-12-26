@@ -64,6 +64,16 @@ test('a farm job refuses what the viewer could not have sent', () => {
   assert.throws(() => job('ticks=72000&feed=0,64,0,minecraft:Raw Iron'), /Unknown item/);
   assert.throws(() => job('ticks=72000&feed=0,64,minecraft:coal'), /Bad coordinates/);
   assert.throws(() => job('ticks=5'), /between/);
+  for (const flag of ['maybe', '', 'true&force=false'])
+    assert.throws(() => job(`ticks=72000&force=${flag}`), /Bad force flag/);
+});
+
+test('a farm job sets force only when explicitly requested', () => {
+  assert.equal('force' in job('ticks=72000'), false);
+  assert.equal('force' in job('ticks=72000&force=0'), false);
+  assert.equal('force' in job('ticks=72000&force=false'), false);
+  assert.equal(job('ticks=72000&force=1').force, true);
+  assert.equal(job('ticks=72000&force=true').force, true);
 });
 
 test("the block table's names, by language; one saved before it had them gives none", () => {
@@ -204,8 +214,18 @@ test('a farm test that ends gets one notification naming the farm, shown only in
   assert.equal(farmNotice({ state: 'done' }, 'Iron farm', true).show, false, 'the player is looking at the window');
   assert.equal(farmNotice({ state: 'error' }, 'Iron farm', false), null, 'the message comes in the next line');
   assert.equal(farmNotice({ state: 'error', error: '' }, 'Iron farm', false).show, true);
-  for (const state of ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'running', 'stopped'])
+  for (const state of ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'running', 'stopped', 'busy'])
     assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);
+});
+
+test('server startup stages attach only while waiting on the server', () => {
+  const stage = { stage: 'vanilla-server', message: 'Downloading Minecraft server…' };
+  const waiting = { id: 'f1', state: 'server' };
+  const server = { stage, running: true, starts: 1 };
+  assert.deepEqual(unlessLost(waiting, server), { ...waiting, stage });
+  assert.equal(unlessLost(waiting, { stage: null }), waiting);
+  const running = { id: 'f1', state: 'running' };
+  assert.equal(unlessLost(running, server, 1), running);
 });
 
 // A fake powerSaveBlocker and LocalServer, and a farm test driven through the states farmStatus() reports. live() is the
