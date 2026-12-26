@@ -56,7 +56,14 @@ test('Chinese demo links force Chinese while file links respect viewer preferenc
   try {
     const { lang, pickLanguage } = await import('../src/client/resources/web/i18n.js');
     assert.equal(lang, 'zh-CN');
-    for (const path of ['/demo/', '/demo/?lang=constructor', '/view/?lang=zh-CN', '/?lang=zh-CN']) {
+    for (const path of [
+      '/demo/',
+      '/demo/?lang=constructor',
+      '/demo/?lang=__proto__',
+      '/demo/?lang=fr%25s',
+      '/view/?lang=zh-CN',
+      '/?lang=zh-CN',
+    ]) {
       globalThis.location = new URL(path, demo);
       assert.equal(pickLanguage(), 'de', path);
     }

@@ -157,7 +157,6 @@ async function checkChineseDemo(browser, expect) {
   await p.close();
 }
 
-// Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkFileLanguage(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   p.setDefaultTimeout(15000);
@@ -184,6 +183,7 @@ async function checkFileLanguage(browser, expect) {
   await p.close();
 }
 
+// Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkHeldDraft(browser, expect) {
   const ctx = await browser.newContext({ locale: 'en-US' });
   const p = await ctx.newPage();
