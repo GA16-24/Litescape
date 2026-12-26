@@ -109,6 +109,41 @@ async function mesh(w, seq, o) {
 }
 const facesOf = (chunks) => chunks.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.idx.length / 6, 0), 0);
 
+test('plain faces keep their exact linear shades alongside block and status tints', async () => {
+  const w = mesher();
+  const q = PAL[1].q.slice();
+  q[2] = 0x4090ff;
+  q[25 + 2] = 0;
+  q[50 + 4] = -1;
+  w.send({
+    type: 'load',
+    sx: 1,
+    sy: 1,
+    sz: 1,
+    gen: 1,
+    blocks: fromDense([1, 1, 1], new Uint16Array([1])),
+    pal: [PAL[0], { ...PAL[1], q }],
+    rects: new Float32Array([0, 0, 1, 1]),
+  });
+  const face = (r, g = r, b = r) => Array(4).fill([r, g, b]).flat();
+  const colors = async (status) => {
+    const { chunks } = await mesh(w, status, { status: [status], statusVer: status });
+    return [...chunks[0].groups[0].col];
+  };
+  assert.deepEqual(await colors(1), [face(2, 15, 55), face(0), face(255), face(156), face(82), face(82)].flat());
+  assert.deepEqual(
+    await colors(3),
+    [
+      face(84, 19, 32),
+      face(68, 5, 4),
+      face(255, 92, 87),
+      face(207, 66, 61),
+      face(164, 44, 40),
+      face(164, 44, 40),
+    ].flat(),
+  );
+});
+
 function checkSphere(g) {
   if (!g.idx.length) return assert.equal(g.sphere, undefined);
   const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(g.pos, 3));

@@ -11,6 +11,9 @@ const DIRS = [
   [1, 0, 0],
 ];
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
+// Three.js treats vertex colors as linear. Minecraft multiplies in sRGB, so convert after shading.
+const linearByte = (s) => Math.min(255, s ** 2.2 * 255) | 0;
+const LINEAR_SHADE = SHADE.map(linearByte);
 // A quad's cull face for one that's never culled and glows, like glowing sign text (signs.js).
 const GLOW = -2;
 // Status codes from Volume.java: 1 ok, 2 missing, 3 wrong block, 4 wrong state, 5 not loaded, 6 wrong redstone setting.
@@ -802,6 +805,11 @@ function irisColor(tint, _shadeDir, statusTint, out) {
 }
 
 function shadeColor(tint, shadeDir, statusTint, out) {
+  if (tint < 0 && !statusTint) {
+    const value = LINEAR_SHADE[shadeDir] ?? 255;
+    out[0] = out[1] = out[2] = value;
+    return;
+  }
   const s = SHADE[shadeDir] ?? 1;
   let r = s,
     g = s,
@@ -816,10 +824,9 @@ function shadeColor(tint, shadeDir, statusTint, out) {
     g = g * 0.45 + statusTint[1] * 0.55;
     b = b * 0.45 + statusTint[2] * 0.55;
   }
-  // three.js treats vertex colors as linear; Minecraft multiplies in sRGB, so convert.
-  out[0] = Math.min(255, r ** 2.2 * 255) | 0;
-  out[1] = Math.min(255, g ** 2.2 * 255) | 0;
-  out[2] = Math.min(255, b ** 2.2 * 255) | 0;
+  out[0] = linearByte(r);
+  out[1] = linearByte(g);
+  out[2] = linearByte(b);
 }
 
 // Cube face for a fluid of height h, in the same [tex, cull, tint, layer, shade, verts...] layout.
