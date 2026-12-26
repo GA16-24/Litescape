@@ -19,6 +19,7 @@
     "menu.ts",
     "names.ts",
     "platform.ts",
-    "reload.ts"
+    "reload.ts",
+    "sections.ts"
   ]
 }
