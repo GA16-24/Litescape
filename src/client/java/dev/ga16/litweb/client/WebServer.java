@@ -574,7 +574,11 @@ final class WebServer {
 				source = "shared";
 				name = "";
 				Servers.Plan plan = onClient(() -> Servers.plan(serverKey, id));
-				if (plan == null) throw new HttpError(404, "That schematic is no longer shared");
+				if (plan == null) {
+					Servers.Id current = onClient(Servers::current);
+					if (!serverKey.isEmpty() && (current == null || !current.key().equals(serverKey))) throw new HttpError(404, "not-saved");
+					throw new HttpError(404, "That schematic is no longer shared");
+				}
 				spawnDim = plan.dim();
 				if (!plan.session().isEmpty()) {
 					withTerrain = sharedVolume(plan);
