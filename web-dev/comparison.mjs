@@ -108,6 +108,41 @@ async function pickBoth(page, panel, capture, sample) {
     assert.match(await panel.locator('[role=status]').textContent(), new RegExp(`X ${sample.changes[i].x} ·`));
   }
 }
+// The front marker is entirely ahead of the near plane after the viewer fits this long build and focuses X 0.
+async function clipped(page, panel, capture) {
+  const canvas = page.locator('#gl');
+  const selected = panel.locator('[role=status] .num');
+  const first = 'X 0 · Y 0 · Z 0';
+  assert.equal(await selected.textContent(), first);
+  await canvas.click({ position: { x: 480, y: 400 } });
+  assert.equal(await selected.textContent(), first);
+  await capture('clipped');
+  // At an angle the front face is 7.49 blocks deep but more than 8 blocks along the ray.
+  for (const [near, far, visible] of [
+    [8.6, 25, false],
+    [0.1, 7, false],
+    [0.1, 7.7, true],
+  ]) {
+    const position = await page.evaluate(
+      ([near, far]) => {
+        const { controls, camera, canvas, THREE, drawScene } = window.viewer;
+        camera.position.set(4, 5.5, 17.5);
+        controls.target.set(4, 5.5, 9.5);
+        controls.update();
+        camera.near = near;
+        camera.far = far;
+        camera.updateProjectionMatrix();
+        drawScene();
+        const { x } = new THREE.Vector3(7.5, 5.5, 9.5).project(camera);
+        return { x: ((1 + x) * canvas.clientWidth) / 2, y: canvas.clientHeight / 2 };
+      },
+      [near, far],
+    );
+    await canvas.click({ position });
+    assert.equal(await selected.textContent(), visible ? 'X 7 · Y 5 · Z 9' : first);
+  }
+}
+
 const result = compareSchematics(original, revised);
 assert.deepEqual(result.totals, { added: 1, removed: 1, changed: 2, state: 1 });
 const comparison = { baseline: 'Clock.litematic', candidate: 'Clock.litematic', origin, result };
@@ -263,7 +298,13 @@ try {
     }
   }
   await run('en', true, compareSchematics({ ...original, incomplete: true }, revised));
+  const long = { ...pair([1]), origin: [0, 0, 0], size: [1281, 6, 10] };
+  long.blocks = sections(long.size);
+  set(long.blocks, 0, 0, 0, 1);
+  set(long.blocks, 7, 5, 9, 1);
+  set(long.blocks, 1280, 0, 0, 1);
   for (const [before, after, check] of [
+    [long, { ...pair([0]), origin: [0, 0, 0] }, clipped],
     [{ ...pair([1]), origin: [64, -64, 64] }, { ...pair([1]), origin: [0, 0, 0] }, framing],
     [shell(1), shell(2), pickBoth],
     [{ ...pair([1, 2]), origin: [-2000000000, 2, -2] }, { ...pair([0]), origin: [2000000000, 2, -2] }, pickBoth],

@@ -207,7 +207,9 @@ export function comparisonView(data, { scene, focus, fit, t, lang, esc, cssVar, 
         camera,
       );
 
-      const hit = ray.intersectObjects(meshes.filter((mesh) => mesh.visible))[0];
+      // Test projected depth. Off-axis rays travel farther than the depth of the plane they reach.
+      const hits = ray.intersectObjects(meshes.filter((mesh) => mesh.visible));
+      const hit = hits.find(({ point }) => Math.abs(point.project(camera).z) <= 1);
       if (!hit) return;
       index = rows.indexOf(hit.object.userData.rows[hit.instanceId]);
       step(0);
