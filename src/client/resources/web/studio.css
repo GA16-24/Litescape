@@ -170,6 +170,9 @@
   width: 32px;
   height: 32px;
 }
+#studio kbd {
+  margin-left: auto;
+}
 #st-panel section:not(:has([data-action="reopen"])) [data-action="review"]:enabled,
 #st-dialog [data-action="save"],
 #studio [data-action="reopen"] {
@@ -258,7 +261,6 @@
 #app:not(.st-fold) #st-header [data-action="sidebar"] {
   display: none;
 }
-#studio kbd,
 #st-list small,
 #st-panel h3 button,
 #st-dialog .st-row button {
