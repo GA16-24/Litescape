@@ -80,14 +80,21 @@ final class Lit {
 
 	static List<Schematics.Placement> placements() {
 		List<Schematics.Placement> out = new ArrayList<>();
-		for (SchematicPlacement p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) {
-			List<int[]> boxes = boxes(p);
-			String version = boxes.stream().map(Arrays::toString).toList() + "" + p.getRotation() + p.getMirror() + p.getSchematic().hashCode();
-			BlockPos o = p.getOrigin();
-			out.add(new Schematics.Placement(p.getHashId().toString(), p.getName(), p.isEnabled(), author(p), boxes, version, () -> volume(p),
-				new int[] {o.getX(), o.getY(), o.getZ()}, sharedIdOf(p)));
-		}
+		for (SchematicPlacement p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) out.add(toPlacement(p));
 		return out;
+	}
+
+	static Schematics.@Nullable Placement selectedPlacement() {
+		SchematicPlacement p = DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement();
+		return p == null ? null : toPlacement(p);
+	}
+
+	private static Schematics.Placement toPlacement(SchematicPlacement p) {
+		List<int[]> boxes = boxes(p);
+		String version = boxes.stream().map(Arrays::toString).toList() + "" + p.getRotation() + p.getMirror() + p.getSchematic().hashCode();
+		BlockPos o = p.getOrigin();
+		return new Schematics.Placement(p.getHashId().toString(), p.getName(), p.isEnabled(), author(p), boxes, version, () -> volume(p),
+			new int[] {o.getX(), o.getY(), o.getZ()}, sharedIdOf(p));
 	}
 
 	private static @Nullable SchematicPlacement find(String id) {

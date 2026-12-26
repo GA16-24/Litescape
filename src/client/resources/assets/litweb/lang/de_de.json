@@ -1,5 +1,14 @@
 {
   "litweb.chat.or_command": " (oder /litweb)",
   "litweb.command.opening_app": "Litescape-App wird geöffnet",
-  "litweb.command.opened": "%s geöffnet"
+  "litweb.command.opened": "%s geöffnet",
+  "key.litweb.material_hud": "Litescape · Material-HUD umschalten",
+  "litweb.hud.title": "Materialien",
+  "litweb.hud.none": "Kein Bauplan ausgewählt",
+  "litweb.hud.too_large": "Bauplan zu groß für HUD",
+  "litweb.hud.empty": "Keine Blöcke im Bauplan",
+  "litweb.hud.col.required": "Bed.",
+  "litweb.hud.col.on_hand": "Da",
+  "litweb.hud.col.missing": "Fehlt",
+  "litweb.hud.complete": "Alle Materialien bereit"
 }

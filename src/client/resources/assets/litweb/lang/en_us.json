@@ -1,5 +1,14 @@
 {
   "litweb.chat.or_command": " (or /litweb)",
   "litweb.command.opening_app": "Opening the Litescape app",
-  "litweb.command.opened": "Opened %s"
+  "litweb.command.opened": "Opened %s",
+  "key.litweb.material_hud": "Litescape · Toggle material gathering HUD",
+  "litweb.hud.title": "Materials",
+  "litweb.hud.none": "No schematic selected",
+  "litweb.hud.too_large": "Schematic too large for HUD",
+  "litweb.hud.empty": "No blocks in schematic",
+  "litweb.hud.col.required": "Need",
+  "litweb.hud.col.on_hand": "Have",
+  "litweb.hud.col.missing": "Short",
+  "litweb.hud.complete": "All materials gathered"
 }

@@ -47,6 +47,7 @@ public final class LitWebClient implements ClientModInitializer {
 			LitWeb.LOG.warn("Neither Litematica nor BuildPrint is installed; the web viewer is disabled on this client");
 			return;
 		}
+		MaterialHud.init();
 		WebServer.start();
 		if (WebServer.port == 0) return;
 		Phone.startup();

@@ -1,5 +1,14 @@
 {
   "litweb.chat.or_command": " (또는 /litweb)",
   "litweb.command.opening_app": "Litescape 앱을 여는 중",
-  "litweb.command.opened": "%s 열림"
+  "litweb.command.opened": "%s 열림",
+  "key.litweb.material_hud": "Litescape · 재료 HUD 전환",
+  "litweb.hud.title": "재료 목록",
+  "litweb.hud.none": "선택된 설계도 없음",
+  "litweb.hud.too_large": "설계도가 너무 커서 HUD에 표시할 수 없음",
+  "litweb.hud.empty": "설계도에 블록이 없음",
+  "litweb.hud.col.required": "필요",
+  "litweb.hud.col.on_hand": "보유",
+  "litweb.hud.col.missing": "부족",
+  "litweb.hud.complete": "모든 재료 준비 완료"
 }
