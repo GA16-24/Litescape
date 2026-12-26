@@ -95,6 +95,22 @@ test('Blueprint picks the cell in front of the first visible layer from either s
   assert.deepEqual(pick(ray, blueprint(110, 1), 12, 64).front, [0, 11, 0]);
 });
 
+test('Blueprint picks a visible ghost before the solid block behind it until the ghost is hidden', () => {
+  const blocks = sections([1, 33, 1]);
+  set(blocks, 0, 32, 0, 1);
+  set(blocks, 0, 0, 0, 1);
+  const visible = new Uint8Array(blocks.data.length);
+  const ghost = slotXYZ(blocks, 0, 32, 0);
+  visible[ghost] = 2;
+  visible[slotXYZ(blocks, 0, 0, 0)] = 1;
+  const ray = new THREE.Raycaster();
+  const camera = blueprint(35, -1, 0, 60);
+  const hit = () => pickVoxel(ray, camera, center, blocks, visible);
+  assert.deepEqual(hit(), { x: 0, y: 32, z: 0, i: 32, front: [0, 33, 0] });
+  visible[ghost] = 0;
+  assert.deepEqual(hit(), { x: 0, y: 0, z: 0, i: 0, front: [0, 1, 0] });
+});
+
 test('perspective uses the face crossed at the hit, including when isolation hides nearer blocks', () => {
   const camera = new THREE.PerspectiveCamera();
   const blocks = sections([20, 1, 3]);

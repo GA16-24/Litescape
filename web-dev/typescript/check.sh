@@ -25,7 +25,7 @@ for config in tsconfig.json tsconfig.browser.json; do
 done
 cat "$temp"/*.list > "$temp/checked"
 
-outputs=(desktop/{bounds,menu,windows}.js src/client/resources/web/{atlas,block-report,clipping,hash,i18n,ime,keys,names,pack,reload,sections,translate,view-menu,viewpoints}.js website/count.js website/public/platform.js)
+outputs=(desktop/{bounds,menu,windows}.js src/client/resources/web/{atlas,block-report,clipping,hash,i18n,ime,keys,names,pack,picking,reload,sections,translate,view-menu,viewpoints}.js website/count.js website/public/platform.js)
 # Erase types without reprinting template literals. Finish every module before updating any shipped file.
 node web-dev/typescript/strip.mjs "$temp" "${outputs[@]}"
 biome=$(resolve_tool @biomejs/biome@2.6.6 biome)
