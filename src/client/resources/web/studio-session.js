@@ -4,13 +4,14 @@ import { applySwaps, keepsData } from './swap.js';
 const empty = Object.freeze([]);
 
 /** The save request and the inspector describe the same original-to-draft states, even after a merge. */
-function summary(original, palette, count) {
+function summary(original, palette, count, storedCounts) {
   const states = [];
   const changes = new Map();
   let total = 0;
+  let stored = 0;
   palette.forEach((to, i) => {
     const from = original[i];
-    if (!count[i] || from === to || (from.n === to.n && (from.p || '') === (to.p || ''))) return;
+    if (!storedCounts[i] || from === to || (from.n === to.n && (from.p || '') === (to.p || ''))) return;
     states.push(Object.freeze([i, to.n, to.p || '']));
     const pair = { from: from.n, to: to.n };
     if (from.n === to.n) {
@@ -18,23 +19,32 @@ function summary(original, palette, count) {
       pair.after = to.p || '';
     }
     const key = JSON.stringify(pair);
-    if (!changes.has(key)) changes.set(key, { ...pair, count: 0 });
-    changes.get(key).count += count[i];
+    if (!changes.has(key)) changes.set(key, { ...pair, count: 0, stored: 0 });
+    const row = changes.get(key);
+    row.count += count[i];
+    row.stored += storedCounts[i];
     total += count[i];
+    stored += storedCounts[i];
   });
-  return { total, states: Object.freeze(states), changes: Object.freeze([...changes.values()].map(Object.freeze)) };
+  return {
+    total,
+    stored,
+    states: Object.freeze(states),
+    changes: Object.freeze([...changes.values()].map(Object.freeze)),
+  };
 }
 
 /** One session per file read. A save belongs to both this session and its edit revision. */
 export function studioSession(raw) {
   const count = counts(raw.sec, raw.palette.length);
+  const storedCounts = raw.storedCounts ?? count;
   const palette = raw.palette.slice();
   let tex = raw.tex;
   const history = [];
   let cursor = 0;
   let revision = 0;
   let comparing = false;
-  let net = { total: 0, states: empty, changes: empty };
+  let net = { total: 0, stored: 0, states: empty, changes: empty };
 
   function step(forward) {
     const edit = history[forward ? cursor : cursor - 1];
@@ -43,7 +53,7 @@ export function studioSession(raw) {
     tex = forward ? tex.concat(edit.added) : tex.slice(0, tex.length - edit.added.length);
     cursor += forward ? 1 : -1;
     revision++;
-    net = summary(raw.palette, palette, count);
+    net = summary(raw.palette, palette, count, storedCounts);
     return true;
   }
 
@@ -54,7 +64,7 @@ export function studioSession(raw) {
       const [indices] = applySwaps(next, [{ from, to }], blocks);
       const entries = [];
       for (const i of indices) {
-        if (!count[i]) continue;
+        if (!storedCounts[i]) continue;
         const before = palette[i],
           after = next.palette[i];
         if (after.air || after.n !== to || (before.be && !keepsData(from, before.be, to, after.be))) return false;
@@ -74,7 +84,7 @@ export function studioSession(raw) {
     },
     view() {
       // prepare() assigns material indices to entries and show() appends textures to the list.
-      const original = comparing || !net.total;
+      const original = comparing || !net.stored;
       return {
         ...raw,
         palette: (original ? raw.palette : palette).map((e) => e && { ...e }),
@@ -93,6 +103,9 @@ export function studioSession(raw) {
     },
     get total() {
       return net.total;
+    },
+    get stored() {
+      return net.stored;
     },
     get canUndo() {
       return !comparing && cursor > 0;

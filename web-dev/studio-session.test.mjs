@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blockOf, replacements, viewOf } from '../desktop/farm.js';
-import { readLitematic } from '../desktop/litematic.js';
-import { nbt, pack } from '../desktop/nbt-fixture.mjs';
+import { gunzip, parse, readLitematic, stateKey } from '../desktop/litematic.js';
+import { nbt, overlap, pack } from '../desktop/nbt-fixture.mjs';
 import { openTable } from '../desktop/openlook.js';
 import { replaceBlocks } from '../desktop/replace.js';
+import { readLitematic as decode } from '../src/client/resources/web/schematic.js';
 import { blockXYZ, counts, fromDense } from '../src/client/resources/web/sections.js';
 import { allStates } from '../src/client/resources/web/shapes/index.js';
 import { studioSession } from '../src/client/resources/web/studio-session.js';
@@ -46,7 +47,8 @@ test('hidden roof edits round-trip through Desktop across regions without changi
   const session = studioSession(raw);
   assert.ok(session.replace(red, blue, blocks));
   assert.equal(session.total, 177);
-  assert.deepEqual(session.changes, [{ from: red, to: blue, count: 177 }]);
+  assert.equal(session.stored, 177);
+  assert.deepEqual(session.changes, [{ from: red, to: blue, count: 177, stored: 177 }]);
   assert.deepEqual(session.states, [[1, blue, '']]);
   const written = replaceBlocks(bytes, (palette) => replacements({ palette }, table, session.states));
   const copy = open(written);
@@ -97,8 +99,8 @@ test('merges and cascades count each position once and undo invalidates earlier 
   assert.ok(s.replace(blue, white, blocks));
   assert.equal(s.total, 178);
   assert.deepEqual(s.changes, [
-    { from: red, to: white, count: 177 },
-    { from: blue, to: white, count: 1 },
+    { from: red, to: white, count: 177, stored: 177 },
+    { from: blue, to: white, count: 1, stored: 1 },
   ]);
   assert.deepEqual(s.states, [
     [1, white, ''],
@@ -154,13 +156,13 @@ test('a round trip to the same material still counts lost properties, but skips 
     palette: [{ air: true }, ...['x', 'z', 'y'].map((axis) => logs.states[`${log}[axis=${axis}]`])],
   });
   assert.ok(s.replace(log, white, blocks));
-  assert.deepEqual(s.changes, [{ from: log, to: white, count: 3 }]);
+  assert.deepEqual(s.changes, [{ from: log, to: white, count: 3, stored: 3 }]);
   assert.equal(s.states.length, 2);
   assert.ok(s.replace(white, log, new Map([[log, reply]])));
   assert.equal(s.total, 3);
   assert.deepEqual(s.changes, [
-    { from: log, to: log, before: 'axis=x', after: 'axis=y', count: 2 },
-    { from: log, to: log, before: 'axis=z', after: 'axis=y', count: 1 },
+    { from: log, to: log, before: 'axis=x', after: 'axis=y', count: 2, stored: 2 },
+    { from: log, to: log, before: 'axis=z', after: 'axis=y', count: 1, stored: 1 },
   ]);
   assert.deepEqual(s.states, [
     [1, log, 'axis=y'],
@@ -183,4 +185,81 @@ test('a replacement that could drop container data does not enter history', () =
   assert.equal(s.replace(chest, white, blocks), false);
   assert.equal(s.canUndo, false);
   assert.deepEqual(s.states, []);
+});
+
+const oak = 'minecraft:oak_log';
+const spruce = 'minecraft:spruce_log';
+const logs = openTable(allStates(['oak_log', 'spruce_log', 'stone']));
+const targets = new Map([oak, spruce].map((n) => [n, blockOf(logs, n)]));
+
+for (const [title, options, positions, stored] of [
+  ['same state under stone', { axis: 'x' }, 1, 2],
+  ['different axis under stone', {}, 1, 2],
+  ['another oak on top', { cap: oak }, 2, 3],
+  ['air on top', { cap: 'minecraft:air' }, 2, 2],
+  ['disjoint regions', { x: 2 }, 2, 2],
+]) {
+  test(`Studio edits every stored log and counts each merged position once: ${title}`, () => {
+    const bytes = overlap(options);
+    const src = parse(bytes);
+    assert.equal(src.regions, undefined);
+    const raw = { ...viewOf(src, logs, 'logs', 42), sec: src.blocks };
+    const s = studioSession(raw);
+    assert.ok(s.replace(oak, spruce, targets));
+    const axis = options.axis || 'z';
+    const expected = [[1, spruce, 'axis=x']];
+    if (axis !== 'x') expected.push([2, spruce, 'axis=z']);
+    assert.deepEqual(s.states, expected);
+    assert.equal(s.total, positions);
+    assert.equal(s.stored, stored);
+    assert.equal(s.view().swapped, positions);
+    assert.deepEqual(s.changes, [{ from: oak, to: spruce, count: positions, stored }]);
+    const out = replaceBlocks(bytes, (palette) => replacements({ palette }, logs, s.states));
+    const { base, cap } = decode(gunzip(out), undefined, true).regions;
+    assert.deepEqual(base.BlockStatePalette.map(stateKey), [`${spruce}[axis=x]`, `${spruce}[axis=${axis}]`]);
+    assert.equal(
+      stateKey(cap.BlockStatePalette[0]),
+      options.cap === oak ? `${spruce}[axis=x]` : options.cap || 'minecraft:stone',
+    );
+    assert.ok(s.undo());
+    assert.deepEqual([s.total, s.stored, s.states], [0, 0, []]);
+    assert.deepEqual(s.view().palette, raw.palette);
+    assert.ok(s.redo());
+    assert.deepEqual(s.states, expected);
+    assert.deepEqual([s.total, s.stored], [positions, stored]);
+    assert.ok(s.replace(spruce, oak, targets));
+    assert.deepEqual([s.total, s.stored, s.states], [0, 0, []]);
+  });
+}
+
+test('only stored occurrences are eligible, even when an unused log shares the source name', () => {
+  const { base, cap } = decode(gunzip(overlap()), undefined, true).regions;
+  base.BlockStatePalette.push({ Name: oak, Properties: { axis: 'y' } });
+  for (const Regions of [{ base }, { base, cap }]) {
+    const src = parse(nbt({ Regions }));
+    if (!Regions.cap) assert.equal(src.storedCounts, undefined);
+    const s = studioSession({ ...viewOf(src, logs, 'logs', 42), sec: src.blocks });
+    assert.ok(s.replace(oak, spruce, targets));
+    assert.equal(s.stored, 2);
+    assert.deepEqual(s.states, [
+      [1, spruce, 'axis=x'],
+      [2, spruce, 'axis=z'],
+    ]);
+  }
+});
+
+test('a round trip can leave a property edit only in a covered region', () => {
+  const { regions } = decode(gunzip(overlap()), undefined, true);
+  regions.base.BlockStatePalette[0].Properties.axis = 'y';
+  const src = parse(nbt({ Regions: regions }));
+  const s = studioSession({ ...viewOf(src, logs, 'logs', 42), sec: src.blocks });
+  assert.ok(s.replace(oak, white, blocks));
+  assert.ok(s.replace(white, oak, targets));
+  assert.equal(s.total, 0);
+  assert.equal(s.stored, 1);
+  assert.deepEqual(s.states, [[2, oak, 'axis=y']]);
+  assert.deepEqual(s.changes, [{ from: oak, to: oak, before: 'axis=z', after: 'axis=y', count: 0, stored: 1 }]);
+  assert.equal(s.compare(), false);
+  assert.ok(s.undo());
+  assert.equal(s.stored, 2);
 });
