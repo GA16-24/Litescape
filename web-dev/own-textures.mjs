@@ -323,6 +323,8 @@ async function checkSharedViewLink(browser, expect) {
   await p.waitForSelector('#view-list [aria-label=PrivateName]');
   await p.keyboard.press('Escape');
   await p.click('[data-cam=""]');
+  await p.press('#layer-slider', 'ArrowLeft');
+  expect((await p.inputValue('#layer-slider')) !== layer, 'the live layer did not change');
   await p.click('[data-mode=all]');
   await p.click('#act-views');
   await p.getByRole('button', { name: 'Copy view link without the name' }).click();
