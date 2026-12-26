@@ -121,7 +121,7 @@ try {
   writeFileSync(join(home, 'schematics.json'), JSON.stringify([...recent, COTTAGE]));
   const other = join(home, 'cottage.litematic');
   copyFileSync(COTTAGE, other);
-  utimesSync(other, 1700000000, 1700000000);
+  utimesSync(other, 1699999900, 1699999900);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
   }, other);
@@ -290,11 +290,82 @@ function checkJars(input, bundled) {
   }
 }
 
+// Start the lazy import just as the poll returns a new listing. Try again with the refresh queued.
+async function studioRefresh(page, source) {
+  await page.evaluate(() => {
+    const get = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await get(...args);
+      if (args[0] !== 'api/state') return response;
+      const state = await response.json();
+      if (state.files.some((f) => location.hash === `#/file/${f.id}` && f.modified === 1700000000000)) {
+        window.fetch = get;
+        const enter = document.getElementById('studio-enter');
+        const entering = enter.onclick();
+        const delay = window.setTimeout;
+        window.setTimeout = (fn, ms, ...rest) => {
+          if (ms !== 450) return delay(fn, ms, ...rest);
+          window.setTimeout = delay;
+          const staleEntry = enter.onclick();
+          return delay(async () => {
+            await Promise.all([entering, staleEntry]);
+            window.refreshRan = !document.getElementById('studio');
+            fn();
+          }, ms);
+        };
+      }
+      return Response.json(state);
+    };
+  });
+  utimesSync(source, 1700000000, 1700000000);
+  await page.waitForFunction(() => window.refreshRan !== undefined);
+  assert.ok(await page.evaluate(() => window.refreshRan));
+  await page.locator('#studio-enter').waitFor();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+}
+
 // The regular Desktop entry must use the same file picker and leave the normal viewer untouched.
 async function studioCopy(page, source, path, farm) {
   const original = hash('sha256', readFileSync(source));
   const url = page.url();
   await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await studioRefresh(page, source);
+  const mesher = page.workers().find((worker) => worker.url().endsWith('/mesher.js'));
+  // Throw inside the real unlimited Desktop worker. Only its normal handler can release Studio.
+  const failMeshes = (count) =>
+    mesher.evaluate((left) => {
+      const chunk = self.chunk;
+      self.chunk = (opts, ...args) => {
+        if (!opts.studio || opts.maxFaces !== Infinity) return chunk(opts, ...args);
+        if (!--left) self.chunk = chunk;
+        throw new RangeError('Studio chunk fault');
+      };
+    }, count);
+  const order = page.locator('#layer-mode [data-mode=order]');
+  const stage = page.locator('#layer-slider');
+  // Capture one fresh stage per action, regardless of how many chunks the worker sends.
+  const stageMask = async (action) => {
+    await mesher.evaluate(() => {
+      const chunk = self.chunk;
+      self.stage = Promise.withResolvers();
+      self.chunk = (opts, vis, ...args) => {
+        if (opts.step === 1 && vis.includes(2)) {
+          self.chunk = chunk;
+          self.stage.resolve(vis.toString());
+        }
+        return chunk(opts, vis, ...args);
+      };
+    });
+    await action();
+    return mesher.evaluate(() => {
+      const { promise, reject } = self.stage;
+      const timer = setTimeout(() => reject(Error('Missing Order ghosts')), 5000);
+      return promise.finally(() => clearTimeout(timer));
+    });
+  };
+  await order.click();
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  const mask = await stageMask(() => stage.fill('1'));
   await page.locator('#studio-enter').click();
   const review = page.locator('#st-panel [data-action=review]');
   await review.waitFor();
@@ -315,7 +386,7 @@ async function studioCopy(page, source, path, farm) {
       }
     }
   };
-  const swap = async () => {
+  const swap = async (fail = false) => {
     await page.locator('#st-nav [data-action=search]').click();
     await input.fill('minecraft:lever');
     await compose();
@@ -324,8 +395,17 @@ async function studioCopy(page, source, path, farm) {
     await input.fill('minecraft:dirt');
     await compose();
     await input.press('Enter');
-    await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+    if (fail) await page.locator('#toasts .error .t-close').click();
+    else await page.locator('#st-panel [data-action=review]:enabled').waitFor();
   };
+  await failMeshes(1);
+  await swap(true);
+  assert.ok(await review.isDisabled());
+  assert.equal(await stageMask(() => page.locator('#st-header [data-action=exit]').click()), mask);
+  await page.locator('#layer-mode [data-mode=order][aria-checked=true]').waitFor();
+  await page.waitForFunction(() => document.getElementById('layer-slider').value === '1');
+  await page.locator('#layer-mode [data-mode=all]').click();
+  await page.locator('#studio-enter').click();
   await swap();
   // With no ordinary viewer draft, another window's language change must still leave Studio intact.
   for (const language of ['en', 'de']) {
@@ -334,14 +414,24 @@ async function studioCopy(page, source, path, farm) {
     assert.equal(await page.locator('html').getAttribute('lang'), 'de');
     assert.ok(await review.isEnabled());
   }
+  // Failing the undo and the restoration must leave a usable exit without offering a save.
+  await failMeshes(2);
+  await page.locator('#st-header [data-action=undo]').click();
+  await page.locator('#toasts .error .t-close').click();
+  assert.ok(await review.isDisabled());
   await page.locator('#st-header [data-action=exit]').click();
   await page.locator('#st-dialog [data-action=discard]').click();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
   await page.locator('#jump-mats').waitFor();
   const { x, y } = await cottage(page);
   await page.locator('[data-pin-add]').click();
   await page.mouse.click(x, y);
   await page.locator('#pin-text').fill('Source only');
+  await order.click();
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  await stage.fill('1');
   await page.locator('#studio-enter').click();
+  await page.locator('#st-modes [data-action=all][aria-pressed=true]').waitFor();
   await swap();
   await page.locator('#st-header [data-action=undo]').click();
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
@@ -425,16 +515,15 @@ async function studioCopy(page, source, path, farm) {
   for (const changeFile of [true, false]) {
     await save();
     await open.waitFor();
+    await failMeshes(1);
     await page.evaluate(() => {
       const post = Worker.prototype.postMessage;
-      let generation;
       Worker.prototype.postMessage = function (msg, ...args) {
-        if (msg.type === 'load') generation = msg.gen;
-        if (msg.type !== 'mesh' || !generation) return post.call(this, msg, ...args);
+        if (msg.type !== 'mesh' || !msg.opts.studio) return post.call(this, msg, ...args);
         Worker.prototype.postMessage = post;
         window.failCopy = () => {
           delete window.failCopy;
-          this.dispatchEvent(new MessageEvent('message', { data: { gen: generation, seq: msg.seq, failed: true } }));
+          post.call(this, msg, ...args);
         };
       };
     });

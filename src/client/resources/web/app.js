@@ -436,13 +436,14 @@ function eligibleStudio() {
     S.api?.app &&
     S.desc?.type === 'file' &&
     S.data?.canSaveReplacements &&
+    S.data.scope === viewScope(S.desc) &&
     S.raw?.data.sec === S.data.sec &&
     !S.data.swapped &&
     !activeSwaps().length &&
     !!S.data.revision
   );
 }
-function leaveStudio(next, original, isolated) {
+function leaveStudio(next, original, isolated, stage) {
   if (!$('palette').hidden) closePalette();
   studio.destroy();
   studio = null;
@@ -450,10 +451,18 @@ function leaveStudio(next, original, isolated) {
   setPickMode(null);
   hideHover();
   if (next) return open(next);
-  if (S.desc.id === original && isolated) {
-    S.iso = S.data.mats.findIndex((m) => m.n === isolated);
-    visibilityChanged();
+  if (S.desc.id === original) {
+    if (stage !== null) {
+      S.layerMode = 'order';
+      S.step = stage;
+    }
+    if (isolated) S.iso = S.data.mats.findIndex((m) => m.n === isolated);
   }
+  if (!S.vis) {
+    resize();
+    return open(S.desc, { force: true });
+  }
+  if (S.layerMode === 'order' || S.iso >= 0) visibilityChanged();
   renderAll();
   resize();
   enterStudio.focus();
@@ -500,9 +509,12 @@ async function drawStudio(data, listing) {
   } catch (error) {
     if (S.data !== previous) {
       previous.loadToken = token;
+      // A fresh worker load forgets the ranks transferred by Order. Rebuild them on demand.
+      previous.build = null;
+      previous.building = false;
       studioMesh = Promise.withResolvers();
-      prepare(previous, previous.atlas, false, false);
       try {
+        prepare(previous, previous.atlas, false, false);
         await studioMesh.promise;
       } catch (recovery) {
         S.vis = null;
@@ -526,8 +538,11 @@ function studioPreview(at, measuring) {
   drawMeasure(measuring && S.measure.length ? at : null);
   needsRender = true;
 }
+function canEnterStudio() {
+  return !studio && eligibleStudio() && !S.loadingKey && S.vis && !composing() && !take && !S.pendingSwaps;
+}
 enterStudio.onclick = async () => {
-  if (studio || !eligibleStudio() || S.loadingKey || !S.vis || composing() || take || S.pendingSwaps) return;
+  if (!canEnterStudio()) return;
   const before = S.data;
   try {
     if (!$('studio-css')) {
@@ -538,13 +553,13 @@ enterStudio.onclick = async () => {
       document.head.append(css);
     }
     const { workspace } = await import('./studio.js');
-    if (studio || before !== S.data || !eligibleStudio()) return;
-    clearTimeout(reloadTimer);
+    if (before !== S.data || !canEnterStudio()) return;
     hideHover();
     views.close();
     for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
     const original = S.desc.id;
     const isolated = before.mats[S.iso]?.n;
+    const stage = S.layerMode === 'order' ? S.step : null;
     studio = workspace({
       S,
       canvas,
@@ -564,7 +579,7 @@ enterStudio.onclick = async () => {
       endpoint: measureClick,
       preview: studioPreview,
       draw: drawStudio,
-      leave: (next) => leaveStudio(next, original, isolated),
+      leave: (next) => leaveStudio(next, original, isolated, stage),
       replacing: () => !!picking,
       search: () => openPalette(''),
       picker: openSwapPicker,
@@ -584,10 +599,13 @@ enterStudio.onclick = async () => {
         needsRender = true;
       },
     });
-    if (S.iso >= 0) {
+    // Order and isolation belong to Details. A late order reply must not remesh a checked copy.
+    if (S.iso >= 0 || stage !== null) {
+      if (stage !== null) S.layerMode = 'all';
       S.iso = -1;
       S.pendingFit = false;
       visibilityChanged();
+      studio.render();
     }
     resize();
   } catch (err) {
@@ -862,7 +880,7 @@ worker.onmessage = (e) => {
   const superseded = m.seq !== meshSeq || (S.loadingKey && S.loadingKey !== S.data.loadToken);
   if (m.failed) {
     if (superseded) return; // a newer request may fit; the mesher draws every chunk again for it
-    if (studioMesh) return studioMesh.reject(Error(t('Too many blocks to show at once')));
+    if (studioMesh) return studioMesh.reject(Error(t("Couldn't load this view")));
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -988,6 +1006,7 @@ function meshOpts() {
     iris: shaderWanted(),
     separateAo: !!iris?.separateAo,
     maxFaces: MAX_FACES,
+    studio: !!studioMesh,
     eye: camera.position.toArray(),
     ...lodView(),
   };

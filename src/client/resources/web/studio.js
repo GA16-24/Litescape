@@ -74,7 +74,7 @@ export function workspace(host) {
     replacing: host.replacing(),
     original: session.comparing,
     canCompare: !!session.total,
-    canReplace: !!material() && !stale,
+    canReplace: !!material() && !stale && !!S.vis,
     canSave: !busy && !!session.states.length && !stale && !!S.vis,
     canUndo: session.canUndo,
     canRedo: session.canRedo,
@@ -228,7 +228,7 @@ export function workspace(host) {
   }
   let next;
   function leave() {
-    if (next || !session.stored || session.comparing) return host.leave(next);
+    if (next || !S.vis || !session.stored || session.comparing) return host.leave(next);
     return run(async () => {
       await host.draw(session.view(true));
       host.leave();
@@ -345,6 +345,8 @@ export function workspace(host) {
             if (current() && !stale && S.vis) {
               receipt = checked;
               attempt = 'display';
+              app.classList.remove('st-hide');
+              if (width.matches) app.classList.add('st-fold');
             }
             throw result.displayError;
           }
@@ -393,7 +395,9 @@ export function workspace(host) {
     commands: () => [
       ...tools.commands(),
       ...Object.entries(modes).map(([id, label]) => ({ title: `${t('Layers')} · ${label}`, run: () => action(id) })),
-      ...materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) })),
+      ...(session.comparing
+        ? []
+        : materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) }))),
     ],
     replace: (from, to) =>
       run(async (current) => {
