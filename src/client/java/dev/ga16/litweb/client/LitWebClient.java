@@ -70,7 +70,7 @@ public final class LitWebClient implements ClientModInitializer {
 		}
 		MaterialHud.init();
 		WebServer.start();
-		openKey = registerOpenKey();
+		registerKeys();
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			boolean triggered = false;
 			while (openKey != null && openKey.consumeClick()) triggered = true;
@@ -162,12 +162,19 @@ public final class LitWebClient implements ClientModInitializer {
 		//return ClientCommandManager.literal(name);
 	}
 
-	private static KeyMapping registerOpenKey() {
+	private static void registerKeys() {
 		//? if >=1.21.9 {
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("litweb", "litescape"));
-		KeyMapping mapping = new KeyMapping("key.litweb.open", InputConstants.UNKNOWN.getValue(), category);
+		var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("litweb", "litescape"));
 		//?} else
-		//KeyMapping mapping = new KeyMapping("key.litweb.open", InputConstants.UNKNOWN.getValue(), "key.category.litweb.litescape");
+		//var category = "key.category.litweb.litescape";
+		openKey = register(new KeyMapping("key.litweb.open", InputConstants.UNKNOWN.getValue(), category));
+		var replay = register(new KeyMapping("key.litweb.zone_replay", InputConstants.KEY_K, category));
+		var outline = register(new KeyMapping("key.litweb.zone_outline", InputConstants.UNKNOWN.getValue(), category));
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> ZoneFeedback.tick(mc, replay, outline));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> ZoneFeedback.reset());
+	}
+
+	private static KeyMapping register(KeyMapping mapping) {
 		//? if >=26.1 {
 		return KeyMappingHelper.registerKeyMapping(mapping);
 		//?} else
