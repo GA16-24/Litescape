@@ -2,7 +2,8 @@
 // of the window navigating to them. Only trusted drops of files on disk count, so a page's script can't fake one.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
-// Local viewer and Farm Test pages run without preload.cjs, so only safe theme/language/focus IPC is exposed here.
+// Local viewer and Farm Test pages run without preload.cjs. Keep this bridge specific to their window.
+let studio = false;
 if (globalThis === globalThis.top) {
   if (globalThis.location?.protocol === 'litescape-app:' && globalThis.location.host === 'viewer') {
     // Align a freshly opened local window with the app's current theme/language before app.js reads localStorage.
@@ -20,6 +21,10 @@ if (globalThis === globalThis.top) {
       setTheme: (theme) => ipcRenderer.send('farm-theme', theme),
       setLang: (code) => ipcRenderer.send('farm-lang', code),
       focus: () => ipcRenderer.send('farm-focus'),
+      studioTitlebar(on) {
+        studio = on === true;
+        ipcRenderer.send('studio-titlebar', studio);
+      },
     });
   } else if (
     globalThis.location?.protocol === 'file:' &&
@@ -33,7 +38,10 @@ if (globalThis === globalThis.top) {
 }
 
 // For MAC_CHROME in chrome.js. Zooming changes the viewport's size in CSS pixels, so it fires resize.
-const zoom = () => document.documentElement.style.setProperty('--zoom', webFrame.getZoomFactor());
+const zoom = () => {
+  document.documentElement.style.setProperty('--zoom', webFrame.getZoomFactor());
+  if (studio) ipcRenderer.send('studio-titlebar', true);
+};
 addEventListener('DOMContentLoaded', zoom);
 addEventListener('resize', zoom);
 

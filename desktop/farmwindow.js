@@ -558,6 +558,14 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
 
   const openFarm = (id) => withWork(() => showWindow(true, id));
   const openViewer = (id) => showWindow(false, id);
+  let studioTitlebar = false;
+  function positionButtons() {
+    if (process.platform !== 'darwin' || !fileWin || fileWin.isDestroyed() || fileWin.isFullScreen()) return;
+    // Studio centers the native 14-point controls in its zoomed 52 CSS pixel row.
+    fileWin.setWindowButtonPosition(
+      studioTitlebar ? { x: 16, y: Math.round(26 * fileWin.webContents.getZoomFactor() - 7) } : { x: 18, y: 20 },
+    );
+  }
 
   function showWindow(farm, id) {
     const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
@@ -586,7 +594,16 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     if (farm) {
       farmWin = win;
       win.on('page-title-updated', (e) => e.preventDefault());
-    } else fileWin = win;
+    } else {
+      fileWin = win;
+      studioTitlebar = false;
+      win.on('leave-full-screen', positionButtons);
+      win.webContents.on('dom-ready', () => {
+        if (!studioTitlebar) return;
+        studioTitlebar = false;
+        positionButtons();
+      });
+    }
     win.webContents.setWindowOpenHandler(({ url }) => {
       openOutside(url);
       return { action: 'deny' };
@@ -802,6 +819,11 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     });
     langQueue = task.catch(() => {});
     return task;
+  });
+  ipcMain.on('studio-titlebar', (e, on) => {
+    if (!isLocalWindow(e) || e.sender !== fileWin?.webContents || typeof on !== 'boolean') return;
+    studioTitlebar = on;
+    positionButtons();
   });
   ipcMain.on('farm-focus', (e) => {
     if (!isLocalWindow(e)) return;

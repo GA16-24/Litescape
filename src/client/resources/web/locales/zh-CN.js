@@ -286,6 +286,8 @@ export default {
   'Getting ready…': '正在准备…',
   'Getting…': '正在获取…',
   Ghosts: '虚影',
+  'Go back': '后退',
+  'Go forward': '前进',
   'Ground grid': '地面网格',
   'Have and need counts': '已有和还需数量',
   'Helped build': '参与过建造',

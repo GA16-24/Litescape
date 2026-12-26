@@ -286,6 +286,8 @@ export default {
   'Getting ready…': '正在準備…',
   'Getting…': '取得中…',
   Ghosts: '虛影',
+  'Go back': '上一頁',
+  'Go forward': '下一頁',
   'Ground grid': '地面格線',
   'Have and need counts': '已有和還需數量',
   'Helped build': '參與過建造',

@@ -307,6 +307,8 @@ export default {
   'Getting ready…': 'Подготовка…',
   'Getting…': 'Скачивание…',
   Ghosts: 'Призраки',
+  'Go back': 'Назад',
+  'Go forward': 'Вперёд',
   'Ground grid': 'Сетка на земле',
   'Have and need counts': 'Есть и нужно',
   'Helped build': 'Помогали строить',

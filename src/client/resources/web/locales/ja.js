@@ -297,6 +297,8 @@ export default {
   'Getting ready…': '準備中…',
   'Getting…': '入手中…',
   Ghosts: 'ゴースト',
+  'Go back': '戻る',
+  'Go forward': '進む',
   'Ground grid': '地面のグリッド',
   'Have and need counts': '所持数と不足数',
   'Helped build': '建築に参加',

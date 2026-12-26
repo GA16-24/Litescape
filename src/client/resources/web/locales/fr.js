@@ -297,6 +297,8 @@ export default {
   'Getting ready…': 'Préparation…',
   'Getting…': 'Téléchargement…',
   Ghosts: 'Fantômes',
+  'Go back': 'Revenir en arrière',
+  'Go forward': 'Avancer',
   'Ground grid': 'Grille du sol',
   'Have and need counts': 'Quantités possédées et manquantes',
   'Helped build': 'Ont aidé à construire',

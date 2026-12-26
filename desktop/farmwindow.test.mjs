@@ -801,6 +801,24 @@ test('local windows sync prefs, theme, language and focus while rejecting unrela
   const fromCrash = { sender: fileWin.webContents, senderFrame: { url: 'data:text/html,crash' } };
   const fromOther = { sender: other.webContents, senderFrame: { url: 'litescape-app://viewer/index.html' } };
 
+  const positions = [];
+  fileWin.setWindowButtonPosition = (position) => positions.push(position);
+  fileWin.webContents.getZoomFactor = () => 1.25;
+  for (const sender of [fromFarm, fromOther, fromCrash]) stub.listeners['studio-titlebar'](sender, true);
+  stub.listeners['studio-titlebar'](fromFile, 'true');
+  assert.deepEqual(positions, []);
+  stub.listeners['studio-titlebar'](fromFile, true);
+  stub.listeners['studio-titlebar'](fromFile, false);
+  assert.deepEqual(
+    positions,
+    process.platform === 'darwin'
+      ? [
+          { x: 16, y: 26 },
+          { x: 18, y: 20 },
+        ]
+      : [],
+  );
+
   const badPrefs = { ...fromOther, returnValue: undefined };
   stub.listeners['farm-prefs'](badPrefs);
   assert.equal(badPrefs.returnValue, null);

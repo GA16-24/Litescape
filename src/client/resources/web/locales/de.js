@@ -297,6 +297,8 @@ export default {
   'Getting ready…': 'Wird vorbereitet…',
   'Getting…': 'Wird geholt…',
   Ghosts: 'Geisterblöcke',
+  'Go back': 'Zurück',
+  'Go forward': 'Vorwärts',
   'Ground grid': 'Bodenraster',
   'Have and need counts': 'Anzahl vorhanden und benötigt',
   'Helped build': 'Hat mitgebaut',

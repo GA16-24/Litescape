@@ -418,8 +418,9 @@ let needsRender = true;
 let pickQueued = false;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
-// Studio keeps the scene mounted. Only the explicit reopen swaps the selected file.
+// Studio keeps the scene mounted. Reopening a checked copy and following file history change the selection.
 let studio = null,
+  studioLoad = null,
   parentSearch = null,
   pointerAim = false;
 const enterStudio = document.createElement('button');
@@ -443,14 +444,14 @@ function eligibleStudio() {
     !!S.data.revision
   );
 }
-function leaveStudio(next, original, isolated, stage) {
+function leaveStudio(next, original, isolated, stage, resume) {
   if (!$('palette').hidden) closePalette();
   studio.destroy();
   studio = null;
   parentSearch = null;
   setPickMode(null);
   hideHover();
-  if (next) return open(next);
+  if (next) return open(next, { resume });
   if (S.desc.id === original) {
     if (stage !== null) {
       S.layerMode = 'order';
@@ -579,7 +580,11 @@ enterStudio.onclick = async () => {
       endpoint: measureClick,
       preview: studioPreview,
       draw: drawStudio,
-      leave: (next) => leaveStudio(next, original, isolated, stage),
+      leave: (next, resume) => leaveStudio(next, original, isolated, stage, resume),
+      historyFile: (hash) => {
+        const d = parseHash(hash);
+        return d?.type === 'file' && exists(d) ? d : null;
+      },
       replacing: () => !!picking,
       search: () => openPalette(''),
       picker: openSwapPicker,
@@ -964,7 +969,14 @@ worker.onmessage = (e) => {
     return;
   }
   hideOverlayIfLoaded();
-  if (m.done && !meshQueued) meshesShown++;
+  if (m.done && !meshQueued) {
+    meshesShown++;
+    // History opens the file through the normal viewer. Only resume Studio for that exact load.
+    if (studioLoad && studioLoad === S.data.loadToken) {
+      studioLoad = null;
+      enterStudio.onclick();
+    }
+  }
 };
 
 // The light that spawn marks and shader packs work out takes 7 bytes for every position of the box, air included.
@@ -1161,7 +1173,7 @@ const loadNames = () => {
 };
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
-async function open(desc, { force = false, replace = false, radius = null } = {}) {
+async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
   if (!desc) return;
   if (studio) {
     showHash(hashOf(S.desc), false);
@@ -1204,6 +1216,7 @@ async function open(desc, { force = false, replace = false, radius = null } = {}
   renderTop();
   clearChanges(); // a reload may bring another version
   const token = Symbol(key);
+  studioLoad = resume ? token : null;
   S.loadingKey = token;
   const big = S.data && !changedView;
   if (S.connected === false) {
@@ -9287,7 +9300,7 @@ if (pickLanguage() !== lang) applyLanguage();
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
-  if (EXPORT || FILES?.single) return;
+  if (EXPORT || FILES?.single || studio?.traverse()) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.

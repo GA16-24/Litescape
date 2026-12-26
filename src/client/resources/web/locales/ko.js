@@ -292,6 +292,8 @@ export default {
   'Getting ready…': '준비 중…',
   'Getting…': '받는 중…',
   Ghosts: '고스트',
+  'Go back': '뒤로 가기',
+  'Go forward': '앞으로 가기',
   'Ground grid': '바닥 격자',
   'Have and need counts': '보유 및 필요 수량',
   'Helped build': '건설 참여',

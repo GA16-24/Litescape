@@ -1,10 +1,10 @@
 @import "./studio-tools.css";
 #app.in-studio {
   display: grid;
-  --rail: 256px;
+  --rail: max(256px, var(--st-title-width, 0px));
   --panel: 292px;
   grid-template-columns: var(--rail) minmax(0, 1fr) var(--panel);
-  grid-template-rows: var(--mac-bar, 52px) minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr);
   background: var(--scene);
   transition: none;
 }
@@ -112,12 +112,9 @@
 }
 #st-header {
   grid-area: 1 / 1 / 2 / 4;
-  padding: 0 14px 0 10px;
+  padding-right: 14px;
   white-space: nowrap;
   -webkit-app-region: drag;
-}
-#st-header.st-mac {
-  padding-left: calc(92px / var(--zoom, 1));
 }
 #st-header :is(button, button *) {
   -webkit-app-region: no-drag;
@@ -125,16 +122,29 @@
 #st-header button {
   flex: none;
 }
-#studio #st-header [data-action="sidebar"] {
+#st-titlebar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 12px 0 10px;
+  color: var(--muted);
+}
+#st-header.st-mac #st-titlebar {
+  padding-left: calc(90px / var(--zoom, 1));
+}
+#st-titlebar button {
   width: 28px;
   height: 28px;
   min-height: 28px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   justify-content: center;
-  color: var(--muted);
+  color: inherit;
   background: transparent;
-  &:is(:hover, :focus-visible) {
+  &:disabled {
+    opacity: 0.64;
+  }
+  &:enabled:is(:hover, :focus-visible) {
     color: var(--text);
     background: var(--active);
   }
@@ -146,18 +156,27 @@
     display: none;
   }
 }
+#st-titlebar [data-action="forward"] svg {
+  transform: scaleX(-1);
+}
 .st-product {
   display: flex;
-  align-items: center;
-  flex: none;
+  align-items: baseline;
   gap: 4px;
-  margin: 0 12px 0 4px;
-  font: 400 14px / 20px var(--font);
-  color: var(--muted);
+  margin: 0 4px 0 12px;
+  font:
+    500 14px / 20px -apple-system,
+    BlinkMacSystemFont,
+    "Inter Variable",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.025em;
   user-select: none;
 }
-#st-header img {
-  margin-inline: -4px -1px;
+.st-product > * {
+  text-box: trim-both cap alphabetic;
+  padding-block: 4px;
 }
 .st-product strong {
   font-weight: 700;
@@ -165,6 +184,9 @@
 }
 #st-header [data-action="exit"] {
   color: var(--muted);
+}
+#st-header [data-action="exit"] svg {
+  display: none;
 }
 #st-status[role="status"] {
   color: var(--state);
@@ -256,7 +278,7 @@
 }
 @media (max-width: 1150px) {
   #app.in-studio:not(.st-fold) {
-    --rail: 228px;
+    --rail: max(228px, var(--st-title-width, 0px));
   }
   #app.in-studio:not(.st-hide) {
     --panel: 249px;
@@ -271,8 +293,8 @@
     position: absolute;
     z-index: 5;
     grid-area: auto;
-    top: var(--mac-bar, 52px);
-    max-height: calc(100% - var(--mac-bar, 52px) - 8px);
+    top: 52px;
+    max-height: calc(100% - 60px);
   }
   #st-nav {
     left: 0;
@@ -291,22 +313,12 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 800px) {
-  .st-product {
-    gap: 0;
-    margin-right: 4px;
-    font-size: 0;
-  }
-  #st-header img {
-    margin: 0;
-  }
-}
-@media (max-width: 680px) {
+@media (max-width: 740px) {
   #studio #st-header {
     gap: 4px;
     padding-right: 6px;
   }
-  #st-header button:not([data-action="sidebar"]) {
+  #st-header > button {
     width: 28px;
     padding-inline: 0;
     justify-content: center;
@@ -314,28 +326,34 @@
   .st-details-label {
     display: none;
   }
-  .st-product {
-    margin-right: 0;
+  #st-header [data-action="exit"] svg {
+    display: block;
   }
   #st-status {
     max-width: min(26vw, 135px);
   }
 }
 @media (width < 640px) {
-  #st-header:not(.st-mac) {
+  .st-product {
+    display: none;
+  }
+  #st-titlebar {
+    padding-right: 0;
+  }
+  #st-header:not(.st-mac) #st-titlebar {
     padding-left: 8px;
   }
   #studio #st-header:not(.st-mac) [data-action="sidebar"] {
     width: 32px;
     height: 32px;
   }
-}
-@media (max-width: 540px) {
-  .st-product {
-    display: none;
-  }
   #st-status {
     max-width: min(26vw, 104px);
+  }
+}
+@media (display-mode: fullscreen) {
+  #st-header.st-mac #st-titlebar {
+    padding-left: 10px;
   }
 }
 #app.in-studio :is(#sidebar, #inspector, .topbar, .scrim, #layers, #measure-card, #hint, #look-note, #cam-preset),

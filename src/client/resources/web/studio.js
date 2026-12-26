@@ -95,9 +95,13 @@ export function workspace(host) {
       .join('');
   const sidebarIcon = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
  <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path class="inset" d="m16 15-3-3 3-3"/></svg>`;
-  shell.innerHTML = `<header id="st-header" class="st-row">${button('sidebar', t('Toggle sidebar'), sidebarIcon)}
- <span class="st-product"><img src="logo.svg" alt="" draggable="false" width="28" height="28"><strong>Litescape</strong>${t('Studio')}</span>
- ${button('exit', t('Exit Studio'), `${icon.back}<span class="st-details-label">${t('Details')}</span>`)}
+  const arrow = `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M12 19 5 12l7-7M19 12H5"/></svg>`;
+  shell.innerHTML = `<header id="st-header" class="st-row">
+ <div id="st-titlebar">${button('sidebar', t('Toggle sidebar'), sidebarIcon)}
+ <span class="st-product"><strong>Litescape</strong><span>${t('Studio')}</span></span>
+ ${button('back', t('Go back'), arrow, true)}${button('forward', t('Go forward'), arrow, true)}</div>
+ ${button('exit', t('Exit Studio'), `${icon.x}<span class="st-details-label">${t('Details')}</span>`)}
  <strong id="st-name"></strong><small role="status" id="st-status"></small>
  ${button('undo', t('Undo'), '↶')}${button('redo', t('Redo'), '↷')}${button('inspector', t('Toggle inspector'), icon.panel)}</header>
  <aside id="st-nav">
@@ -116,6 +120,16 @@ export function workspace(host) {
   canvas.tabIndex = 0;
   app.classList.add('in-studio');
   const header = local('header');
+  const titlebar = local('titlebar');
+  const back = titlebar.querySelector('[data-action="back"]');
+  const forward = titlebar.querySelector('[data-action="forward"]');
+  back.title += host.mod === '⌘' ? ' (⌘[)' : ' (Alt+←)';
+  forward.title += host.mod === '⌘' ? ' (⌘])' : ' (Alt+→)';
+  const titleSize = new ResizeObserver(() => {
+    if (!dead) app.style.setProperty('--st-title-width', `${titlebar.offsetWidth + 1}px`);
+  });
+  titleSize.observe(titlebar);
+  window.litescape?.studioTitlebar?.(true);
   const sidebar = header.querySelector('[data-action="sidebar"]');
   const inspector = header.querySelector('[data-action="inspector"]');
   if (getComputedStyle(document.documentElement).getPropertyValue('--mac-inset')) header.classList.add('st-mac');
@@ -142,6 +156,53 @@ export function workspace(host) {
     dialog.innerHTML = `<div class="st-row"><strong id="st-title">${esc(label)}</strong>${button('close', t('Close'), icon.x)}</div>${body}`;
     if (!dialog.open) dialog.showModal();
   }
+  // Use the viewer's actual visits. A checked copy adds one entry, editing the draft adds none.
+  const nav = window.navigation;
+  function destination(entry) {
+    if (!entry?.sameDocument || !entry.url) return null;
+    const file = host.historyFile(new URL(entry.url).hash);
+    return file?.id !== source.id ? file : null;
+  }
+  function historyButtons() {
+    const entries = nav.entries();
+    const index = nav.currentEntry.index;
+    back.disabled = busy || !nav.canGoBack || !destination(entries[index - 1]);
+    forward.disabled = busy || !nav.canGoForward || !destination(entries[index + 1]);
+  }
+  let previous, restoring, approved;
+  function entryChanged(event) {
+    if (event.navigationType === 'traverse') previous = event.from;
+    historyButtons();
+  }
+  nav.addEventListener('currententrychange', entryChanged);
+  function traverse() {
+    if (!previous) return false;
+    const from = previous;
+    previous = null;
+    const entry = nav.currentEntry;
+    if (entry.key === restoring) {
+      restoring = null;
+      return true;
+    }
+    const file = destination(entry);
+    const blocked = busy || dialog.open || host.replacing();
+    const confirm = session.stored && !receipt && approved !== entry.key;
+    approved = null;
+    if (file && !blocked && !confirm) {
+      host.leave(file, true);
+      return true;
+    }
+    // Native keys and mouse buttons have already moved the cursor. Return without replacing
+    // either entry, so Cancel keeps the draft and Forward still reaches the same file.
+    restoring = from.key;
+    nav.traverseTo(from.key);
+    if (file && !blocked && confirm)
+      askDiscard(() => {
+        approved = entry.key;
+        nav.traverseTo(entry.key);
+      });
+    return true;
+  }
   function feedback() {
     if (busy) return [t('Loading…'), ''];
     if (attempt === 'failed') return [t('Save failed'), 'error'];
@@ -157,6 +218,7 @@ export function workspace(host) {
     const s = state(),
       m = material(),
       n = visible.get(m?.n) || 0;
+    historyButtons();
     const focus = document.activeElement?.dataset.action;
     local('name').innerHTML = file();
     local('file').innerHTML =
@@ -253,8 +315,12 @@ export function workspace(host) {
     indexView();
     host.grid(grid);
   }
-  let next;
-  function leave() {
+  let discard;
+  function askDiscard(proceed) {
+    discard = proceed;
+    modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
+  }
+  function leave(next) {
     if (next || !S.vis || !session.stored || session.comparing) return host.leave(next);
     return run(async () => {
       await host.draw(session.view(true));
@@ -266,6 +332,10 @@ export function workspace(host) {
     if (busy || dead) return;
     const s = state();
     switch (id) {
+      case 'back':
+        return history.back();
+      case 'forward':
+        return history.forward();
       case 'sidebar':
         panels(!navOpen(), !width.matches && panelOpen());
         break;
@@ -386,13 +456,11 @@ export function workspace(host) {
         });
       }
       case 'exit':
-        next = value;
-        if (session.stored && !receipt)
-          return modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
-        return leave();
+        if (session.stored && !receipt) return askDiscard(() => leave(value));
+        return leave(value);
       case 'discard':
         dialog.close();
-        return leave();
+        return discard();
     }
     render();
   }
@@ -415,6 +483,7 @@ export function workspace(host) {
   };
   return {
     tools,
+    traverse,
     render,
     action,
     commands: () => [
@@ -443,6 +512,10 @@ export function workspace(host) {
     },
     destroy() {
       dead = true;
+      nav.removeEventListener('currententrychange', entryChanged);
+      titleSize.disconnect();
+      app.style.removeProperty('--st-title-width');
+      window.litescape?.studioTitlebar?.(false);
       dialog.close();
       tools.destroy();
       shell.remove();
