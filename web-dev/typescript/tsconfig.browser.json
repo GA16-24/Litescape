@@ -9,6 +9,7 @@
     "translate.typecheck.ts",
     "view-menu.ts",
     "viewpoints.ts",
-    "viewpoints.typecheck.ts"
+    "viewpoints.typecheck.ts",
+    "windows.ts"
   ]
 }

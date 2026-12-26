@@ -229,6 +229,27 @@ try {
     return [view.label, label('resetzoom'), label('zoomin'), label('zoomout')];
   });
   assert.deepEqual(viewLabels, [de.View, de['Actual Size'], de['Zoom In'], de['Zoom Out']]);
+
+  // Closing the middle window leaves a gap. Its replacement must not share the third window's title.
+  const newWindow = async () => {
+    const [page] = await Promise.all([
+      app.waitForEvent('window'),
+      app.evaluate(({ Menu }, label) => {
+        const items = Menu.getApplicationMenu().items.flatMap((item) => item.submenu?.items ?? []);
+        items.find((item) => item.label === label).click();
+      }, de['New Window']),
+    ]);
+    await page.locator('html[lang="de"]').waitFor();
+    return page;
+  };
+  const second = await newWindow();
+  const third = await newWindow();
+  assert.equal(await title(second), 'Litescape (2)');
+  await second.close();
+  const replacement = await newWindow();
+  assert.equal(await title(replacement), 'Litescape (2)');
+  assert.equal(await title(third), 'Litescape (3)');
+  assert.equal(await title(restarted), 'Litescape');
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
