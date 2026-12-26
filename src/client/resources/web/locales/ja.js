@@ -763,6 +763,8 @@ export default {
   'Shared copy updated': '共有コピーを更新しました',
   'Shared on this server': 'このサーバーで共有中',
   'Shared on {server}': '{server} で共有中',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    '前回開いた共有設計図からの変更です。ワールドの状態は建築の進捗で別途確認できます。',
   'Shared schematics updated': '共有の設計図が更新されました',
   'Shared “{name}”': '「{name}」を共有しました',
   'Shared. Open it to choose who can see it': '共有済み。開いて閲覧できる人を選べます',
@@ -799,6 +801,7 @@ export default {
   Size: 'サイズ',
   'Size and blocks checked on save': '保存時にサイズとブロックを確認済み',
   Smelting: '精錬',
+  'Some blocks are unknown. The plans cannot be compared.': '不明なブロックがあるため、設計図を比較できません。',
   'Some fall without a block under them. Put temporary ones there.':
     '下にブロックがないと落ちるものがあります。仮ブロックを置いてください。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -811,6 +814,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     'ブロックの見た目を覚えるため、一度 Litescape を入れて Minecraft を起動してください',
   'Starting the test server…': 'テストサーバーを起動中…',
+  'State changed': '状態の変更',
   'Still missing': '未設置',
   'Stop accepting': '認めるのをやめる',
   'Stop accepting {placed} for {block}': '{block} の代わりの {placed} を認めるのをやめる',
@@ -886,6 +890,7 @@ export default {
     'この配置は削除されたか、共有が終了しました。サイドバーから別のものを選んでください。',
   "The placement's origin. Change it to share the schematic somewhere else.":
     '配置の原点です。変更すると別の場所に共有できます。',
+  'The plan changed. Reopen the shared build.': '設計図が変更されました。共有された建築物を開き直してください。',
   'The selection has no complete boxes yet': '選択範囲にまだ完成したボックスがありません',
   'The server does not run Litescape': 'サーバーで Litescape が動いていません',
   'The server needs Litescape to share': '共有するにはサーバーに Litescape が必要です',

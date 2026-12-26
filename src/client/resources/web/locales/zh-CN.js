@@ -737,6 +737,8 @@ export default {
   'Shared copy updated': '已更新共享副本',
   'Shared on this server': '此服务器上的共享',
   'Shared on {server}': '{server} 上的共享',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    '与上次打开的共享投影相比，以下方块有改动。建造进度会另行检查世界中的方块。',
   'Shared schematics updated': '共享的投影已更新',
   'Shared “{name}”': '已共享“{name}”',
   'Shared. Open it to choose who can see it': '已共享。打开它以选择谁可以查看',
@@ -772,6 +774,7 @@ export default {
   Size: '尺寸',
   'Size and blocks checked on save': '保存时已核对尺寸和方块',
   Smelting: '冶炼',
+  'Some blocks are unknown. The plans cannot be compared.': '有些方块无法识别，无法比较这两份投影。',
   'Some fall without a block under them. Put temporary ones there.': '有些方块下方没有方块会掉落。在下面放临时方块。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '有些方块还没有可以依附放置的方块。在旁边放临时方块。',
@@ -783,6 +786,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     '请先用装有 Litescape 的 Minecraft 启动一次，让应用了解方块的外观',
   'Starting the test server…': '正在启动测试服务器…',
+  'State changed': '状态变更',
   'Still missing': '仍缺少',
   'Stop accepting': '不再接受',
   'Stop accepting {placed} for {block}': '不再接受用 {placed} 代替 {block}',
@@ -853,6 +857,7 @@ export default {
     '该放置已被移除或不再共享。请从侧边栏选择其他放置。',
   "The placement's origin. Change it to share the schematic somewhere else.":
     '放置的原点。修改它即可把投影共享到别处。',
+  'The plan changed. Reopen the shared build.': '投影已更新，请重新打开共享建筑。',
   'The selection has no complete boxes yet': '选区中还没有完整的选框',
   'The server does not run Litescape': '服务器未运行 Litescape',
   'The server needs Litescape to share': '服务器需要安装 Litescape 才能共享',

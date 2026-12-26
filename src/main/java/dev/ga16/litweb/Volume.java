@@ -78,6 +78,10 @@ public final class Volume {
 	private final Map<@Nullable BlockState, Short> index = new HashMap<>();
 	boolean missingBlocks; // unknown states display as air, but must never be saved over the original palette
 
+	public boolean complete() {
+		return !missingBlocks && !palette.contains(null) && palette.getFirst().isAir();
+	}
+
 	public Volume(int x0, int y0, int z0, int sx, int sy, int sz) {
 		if (sx <= 0 || sy <= 0 || sz <= 0 || blocks(sx, sy, sz) > MAX_VOLUME) {
 			throw new IllegalArgumentException("Area is " + sx + "×" + sy + "×" + sz + "; the limit is " + MAX_VOLUME + " blocks");

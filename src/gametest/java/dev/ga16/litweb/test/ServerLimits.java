@@ -146,14 +146,14 @@ public final class ServerLimits {
 	}
 
 	/** The share as the list pushed to this player has it. */
-	private static JsonObject shared(EndToEndTest.Views v, String id) {
+	static JsonObject shared(EndToEndTest.Views v, String id) {
 		for (JsonElement e : json(call(v.ctx(), "GET", "/api/state")).getAsJsonArray("shared"))
 			if (e.getAsJsonObject().get("id").getAsString().equals(id)) return e.getAsJsonObject();
 		throw new AssertionError("Failed: share " + id + " is listed");
 	}
 
 	/** Volume.encode's format by hand: a box of one block state. */
-	private static byte[] encoded(int x, int y, int z, int sx, int sy, int sz, String state) throws IOException {
+	static byte[] encoded(int x, int y, int z, int sx, int sy, int sz, String state) throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
 			for (int n : new int[] {x, y, z, sx, sy, sz, 2}) out.writeInt(n);
@@ -171,7 +171,7 @@ public final class ServerLimits {
 		return await(v, "request", new Class<?>[] {String.class, String.class, byte[].class}, op, arg, data);
 	}
 
-	private static String upload(EndToEndTest.Views v, String key, String name, byte[] data) {
+	static String upload(EndToEndTest.Views v, String key, String name, byte[] data) {
 		return await(v, "upload", new Class<?>[] {String.class, String.class, String.class, int.class, int.class, int.class, byte[].class, JsonObject.class},
 			key, name, "", 0, 0, -1, data, new JsonObject());
 	}

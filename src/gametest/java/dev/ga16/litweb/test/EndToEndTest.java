@@ -1702,6 +1702,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=placement&id=x&margin=16", host, "http://" + host, cookie).code == 403,
 			"a paired device cannot request a local terrain preview");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/changes?id=x&revision=1", host, "http://" + host, cookie).code == 403,
+			"a paired device cannot request both plan copies");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");

@@ -768,6 +768,8 @@ export default {
   'Shared copy updated': 'Copia compartida actualizada',
   'Shared on this server': 'Compartido en este servidor',
   'Shared on {server}': 'Compartido en {server}',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    'Cambios en el plano compartido desde tu copia anterior. El progreso de construcción comprueba el mundo por separado.',
   'Shared schematics updated': 'Esquemas compartidos actualizados',
   'Shared “{name}”': 'Se compartió «{name}»',
   'Shared. Open it to choose who can see it': 'Compartido. Ábrelo para elegir quién puede verlo',
@@ -804,6 +806,8 @@ export default {
   Size: 'Tamaño',
   'Size and blocks checked on save': 'Tamaño y bloques verificados al guardar',
   Smelting: 'Fundición',
+  'Some blocks are unknown. The plans cannot be compared.':
+    'Hay bloques desconocidos. No se pueden comparar los planos.',
   'Some fall without a block under them. Put temporary ones there.':
     'Algunos se caen si no tienen un bloque debajo. Pon bloques temporales ahí.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -816,6 +820,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     'Inicia Minecraft con Litescape una vez para que la app aprenda cómo se ven los bloques',
   'Starting the test server…': 'Iniciando el servidor de prueba…',
+  'State changed': 'Estado modificado',
   'Still missing': 'Todavía falta',
   'Stop accepting': 'Dejar de aceptar',
   'Stop accepting {placed} for {block}': 'Dejar de aceptar {placed} en lugar de {block}',
@@ -892,6 +897,7 @@ export default {
     'La colocación se eliminó o ya no se comparte. Elige otra en la barra lateral.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     'El origen de la colocación. Cámbialo para compartir la schematic en otro lugar.',
+  'The plan changed. Reopen the shared build.': 'El plano ha cambiado. Vuelve a abrir la construcción compartida.',
   'The selection has no complete boxes yet': 'La selección aún no tiene ninguna caja completa',
   'The server does not run Litescape': 'El servidor no tiene Litescape',
   'The server needs Litescape to share': 'El servidor necesita Litescape para compartir',

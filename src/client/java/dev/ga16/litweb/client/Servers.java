@@ -113,11 +113,13 @@ final class Servers {
 				Files.move(tmp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 			}
 			// Drop saved copies of schematics that were unshared or are no longer visible to this player.
-			Path blobs = blobDir(id.key());
-			if (Files.isDirectory(blobs)) try (Stream<Path> files = Files.list(blobs)) {
-				for (Path f : (Iterable<Path>) files::iterator) {
-					String name = f.getFileName().toString();
-					if (!ids.contains(name.substring(0, name.indexOf('.') < 0 ? name.length() : name.indexOf('.')))) Files.delete(f);
+			synchronized (COPIES) {
+				Path blobs = blobDir(id.key());
+				if (Files.isDirectory(blobs)) try (Stream<Path> files = Files.list(blobs)) {
+					for (Path f : (Iterable<Path>) files::iterator) {
+						String name = f.getFileName().toString();
+						if (!ids.contains(name.substring(0, name.indexOf('.') < 0 ? name.length() : name.indexOf('.')))) Files.delete(f);
+					}
 				}
 			}
 		} catch (IOException ex) {
@@ -140,25 +142,56 @@ final class Servers {
 		return out;
 	}
 
-	/** The dimension a shared schematic is in, from the list saved for that server; null if it isn't there. */
-	static synchronized @Nullable String dim(String key, String id) {
-		Entry e = known.get(key);
-		if (e == null) return null;
-		for (var s : JsonParser.parseString(e.shared).getAsJsonArray())
-			if (s.getAsJsonObject().get("id").getAsString().equals(id)) return s.getAsJsonObject().get("dim").getAsString();
+	record Plan(String key, String id, String session, long updated, String dim, String hash, JsonArray origin, JsonArray size) {
+		boolean matches(Volume volume) {
+			return origin.equals(coordinates(volume.x0, volume.y0, volume.z0)) && size.equals(coordinates(volume.sx, volume.sy, volume.sz))
+				&& (hash.isEmpty() || hash.equals(volume.hash()));
+		}
+
+		private static JsonArray coordinates(int... values) {
+			JsonArray a = new JsonArray();
+			for (int n : values) a.add(n);
+			return a;
+		}
+
+		String revision(byte[] previous, String dimension) {
+			String pair = this + "|" + dimension + "|" + UUID.nameUUIDFromBytes(previous);
+			return UUID.nameUUIDFromBytes(pair.getBytes(StandardCharsets.UTF_8)).toString();
+		}
+	}
+
+	/** Client thread. The list for the current connection takes precedence over any remembered list. */
+	static synchronized @Nullable Plan plan(String serverKey, String id) {
+		Id current = current();
+		String key = serverKey.isEmpty() && current != null ? current.key() : serverKey;
+		boolean live = current != null && current.key().equals(key);
+		Entry entry = known.get(key);
+		if (!live && entry == null) return null;
+		return find(key, id, live ? Bridge.session : "", live ? Bridge.sharedJson : entry.shared);
+	}
+
+	private static @Nullable Plan find(String key, String id, String session, String list) {
+		for (var e : JsonParser.parseString(list).getAsJsonArray()) {
+			JsonObject s = e.getAsJsonObject();
+			if (s.get("id").getAsString().equals(id))
+				return new Plan(key, id, session, s.get("updated").getAsLong(), s.get("dim").getAsString(),
+					s.has("hash") ? s.get("hash").getAsString() : "", s.getAsJsonArray("origin"), s.getAsJsonArray("size"));
+		}
 		return null;
 	}
 
 	/** Saves the copy just downloaded. One with other blocks, another box or dimension keeps the copy before it as the previous one. */
-	static void saveBlob(String key, String id, byte[] blob, Volume v, String dim) {
+	static void saveBlob(Plan plan, byte[] blob, Volume v) {
+		String key = plan.key(), id = plan.id(), dim = plan.dim();
 		try {
 			Path dir = blobDir(key);
 			String u = UUID.fromString(id).toString();
 			Path bin = dir.resolve(u + ".bin"), dimFile = dir.resolve(u + ".dim");
 			Files.createDirectories(dir);
 			synchronized (COPIES) { // two windows loading the same update must not rotate twice and lose the earlier copy
+				if (!plan.equals(find(key, id, Bridge.session, Bridge.sharedJson))) return;
 				if (Files.exists(bin)) {
-					String oldDim = readOr(dimFile, dim); // copies from before this kept no dimension
+					String oldDim = readOr(dimFile, "");
 					if (!oldDim.equals(dim) || !same(Files.readAllBytes(bin), blob, v)) {
 						Files.move(bin, dir.resolve(u + ".prev.bin"), StandardCopyOption.REPLACE_EXISTING);
 						Files.writeString(dir.resolve(u + ".prev.dim"), oldDim);
@@ -180,33 +213,39 @@ final class Servers {
 		if (Arrays.equals(old, blob)) return true;
 		try {
 			Volume o = Volume.decode(old);
-			return o.x0 == v.x0 && o.y0 == v.y0 && o.z0 == v.z0 && o.sx == v.sx && o.sy == v.sy && o.sz == v.sz && o.hash().equals(v.hash());
-		} catch (IOException e) {
-			return true; // an unreadable copy is nothing to compare with
+			return o.complete() && v.complete() && o.x0 == v.x0 && o.y0 == v.y0 && o.z0 == v.z0 && o.sx == v.sx && o.sy == v.sy && o.sz == v.sz && o.hash().equals(v.hash());
+		} catch (IOException | IllegalArgumentException e) {
+			return false; // never skip past an unreadable version to a still older one
 		}
 	}
 
 	private static final Object COPIES = new Object();
 
-	record Versions(Volume was, String wasDim, Volume now, String nowDim) {}
+	record Versions(Volume was, String wasDim, Volume now, String nowDim, String revision) {}
 
-	/** The copy opened before the current one and the current one, or null when there's no earlier copy. */
-	static @Nullable Versions versions(String key, String id) throws IOException {
-		Path dir = blobDir(key);
-		String u = UUID.fromString(id).toString();
-		Path was = dir.resolve(u + ".prev.bin"), now = dir.resolve(u + ".bin");
+	static @Nullable Versions versions(Plan plan) throws IOException {
+		Path dir = blobDir(plan.key());
+		String u = UUID.fromString(plan.id()).toString();
 		synchronized (COPIES) {
+			Path was = dir.resolve(u + ".prev.bin"), now = dir.resolve(u + ".bin");
 			if (!Files.exists(was) || !Files.exists(now)) return null;
-			String nowDim = readOr(dir.resolve(u + ".dim"), "");
-			return new Versions(Volume.decode(Files.readAllBytes(was)), readOr(dir.resolve(u + ".prev.dim"), nowDim), Volume.decode(Files.readAllBytes(now)), nowDim);
+			String dim = Files.readString(dir.resolve(u + ".prev.dim"));
+			byte[] previous = Files.readAllBytes(was);
+			return new Versions(Volume.decode(previous), dim, Volume.decode(Files.readAllBytes(now)), Files.readString(dir.resolve(u + ".dim")),
+				plan.revision(previous, dim));
 		}
 	}
 
-	static boolean hasPrevious(String key, String id) {
+	static @Nullable String revision(Plan plan) {
 		try {
-			return Files.exists(blobDir(key).resolve(UUID.fromString(id) + ".prev.bin"));
-		} catch (IllegalArgumentException e) {
-			return false;
+			Path dir = blobDir(plan.key());
+			String u = UUID.fromString(plan.id()).toString();
+			synchronized (COPIES) {
+				Path was = dir.resolve(u + ".prev.bin");
+				return Files.exists(was) ? plan.revision(Files.readAllBytes(was), Files.readString(dir.resolve(u + ".prev.dim"))) : null;
+			}
+		} catch (IOException | IllegalArgumentException e) {
+			return null;
 		}
 	}
 

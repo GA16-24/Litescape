@@ -755,6 +755,8 @@ export default {
   'Shared copy updated': '공유 사본을 업데이트했어요',
   'Shared on this server': '이 서버에 공유됨',
   'Shared on {server}': '{server}에 공유됨',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    '지난번에 연 공유 설계도와 달라진 점입니다. 월드는 건축 진행 상황에서 별도로 확인합니다.',
   'Shared schematics updated': '공유 설계도가 업데이트됐어요',
   'Shared “{name}”': '“{name}” 공유됨',
   'Shared. Open it to choose who can see it': '공유됨. 열어서 볼 수 있는 사람을 고르세요',
@@ -791,6 +793,7 @@ export default {
   Size: '크기',
   'Size and blocks checked on save': '저장 시 크기와 블록 확인 완료',
   Smelting: '제련',
+  'Some blocks are unknown. The plans cannot be compared.': '알 수 없는 블록이 있어 설계도를 비교할 수 없습니다.',
   'Some fall without a block under them. Put temporary ones there.':
     '아래에 블록이 없으면 떨어지는 것이 있습니다. 임시 블록을 놓으세요.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -803,6 +806,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     '앱이 블록 모양을 알 수 있도록 Litescape를 설치한 Minecraft를 한 번 실행하세요',
   'Starting the test server…': '테스트 서버 시작 중…',
+  'State changed': '상태 변경',
   'Still missing': '아직 없음',
   'Stop accepting': '허용 중지',
   'Stop accepting {placed} for {block}': '{block} 대신 {placed} 허용 중지',
@@ -877,6 +881,7 @@ export default {
     '배치가 삭제되었거나 더 이상 공유되지 않아요. 사이드바에서 다른 항목을 고르세요.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     '배치의 원점입니다. 바꾸면 설계도를 다른 위치에 공유합니다.',
+  'The plan changed. Reopen the shared build.': '설계도가 변경되었습니다. 공유 건축물을 다시 여세요.',
   'The selection has no complete boxes yet': '선택 영역에 아직 완성된 박스가 없어요',
   'The server does not run Litescape': '서버에 Litescape가 없어요',
   'The server needs Litescape to share': '공유하려면 서버에 Litescape가 필요해요',

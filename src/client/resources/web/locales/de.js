@@ -770,6 +770,8 @@ export default {
   'Shared copy updated': 'Geteilte Kopie aktualisiert',
   'Shared on this server': 'Auf diesem Server geteilt',
   'Shared on {server}': 'Auf {server} geteilt',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    'Änderungen am geteilten Bauplan seit deiner letzten Kopie. Der Baufortschritt prüft die Welt separat.',
   'Shared schematics updated': 'Geteilte Schematics aktualisiert',
   'Shared “{name}”': '„{name}“ geteilt',
   'Shared. Open it to choose who can see it': 'Geteilt. Öffne sie, um festzulegen, wer sie sehen kann',
@@ -806,6 +808,8 @@ export default {
   Size: 'Größe',
   'Size and blocks checked on save': 'Größe und Blöcke beim Speichern geprüft',
   Smelting: 'Schmelzen',
+  'Some blocks are unknown. The plans cannot be compared.':
+    'Einige Blöcke sind unbekannt. Die Baupläne können nicht verglichen werden.',
   'Some fall without a block under them. Put temporary ones there.':
     'Manche fallen ohne Block darunter. Setze dort vorübergehend welche hin.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -818,6 +822,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     'Starte Minecraft einmal mit Litescape, damit die App lernt, wie Blöcke aussehen',
   'Starting the test server…': 'Testserver wird gestartet…',
+  'State changed': 'Zustand geändert',
   'Still missing': 'Fehlt noch',
   'Stop accepting': 'Nicht mehr akzeptieren',
   'Stop accepting {placed} for {block}': '{placed} statt {block} nicht mehr akzeptieren',
@@ -896,6 +901,7 @@ export default {
     'Die Platzierung wurde entfernt oder wird nicht mehr geteilt. Wähle eine andere in der Seitenleiste.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     'Der Ursprung der Platzierung. Ändere ihn, um die Schematic woanders zu teilen.',
+  'The plan changed. Reopen the shared build.': 'Der Bauplan hat sich geändert. Öffne das geteilte Bauwerk erneut.',
   'The selection has no complete boxes yet': 'Die Auswahl hat noch keine vollständigen Boxen',
   'The server does not run Litescape': 'Auf dem Server läuft Litescape nicht',
   'The server needs Litescape to share': 'Zum Teilen braucht der Server Litescape',

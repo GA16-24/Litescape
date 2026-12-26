@@ -3,6 +3,9 @@ package dev.ga16.litweb.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.ga16.litweb.Volume;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -24,6 +27,11 @@ public final class Changes {
 	 * Otherwise only the per-material counts can be compared, and the reply says `apart`.
 	 */
 	public static JsonObject between(Volume was, Volume now, boolean sameDim) {
+		return between(was, now, sameDim, false);
+	}
+
+	static JsonObject between(Volume was, Volume now, boolean sameDim, boolean plans) {
+		if (!was.complete() || !now.complete()) throw new IllegalArgumentException("Some blocks are unknown. The plans cannot be compared.");
 		JsonObject out = new JsonObject();
 		Map<String, Integer> mats = new TreeMap<>();
 		tally(was, -1, mats);
@@ -52,6 +60,11 @@ public final class Changes {
 			out.addProperty("apart", true);
 			return out;
 		}
+		if (plans && fits(was) && fits(now)) {
+			out.add("before", plan(was, was.x0 + dx, was.y0 + dy, was.z0 + dz));
+			out.add("after", plan(now, now.x0, now.y0, now.z0));
+			return out;
+		}
 		JsonArray states = new JsonArray(), at = new JsonArray(), from = new JsonArray(), to = new JsonArray();
 		Map<BlockState, Integer> index = new HashMap<>();
 		states.add("minecraft:air");
@@ -77,6 +90,34 @@ public final class Changes {
 		out.add("at", at);
 		out.add("was", from);
 		out.add("now", to);
+		return out;
+	}
+
+	// Bound sparse expansion even for a one-block-wide plan. Larger plans keep the existing summary and walk.
+	private static boolean fits(Volume v) {
+		if (((v.sx + 15L) / 16) * ((v.sy + 15L) / 16) * ((v.sz + 15L) / 16) > 1024 || v.palette.size() > 8192) return false;
+		for (BlockState state : v.palette) if (BlockStateParser.serialize(state).length() > 1024) return false;
+		return true;
+	}
+
+	private static JsonObject plan(Volume v, int x, int y, int z) {
+		JsonObject out = new JsonObject();
+		JsonArray origin = new JsonArray(), size = new JsonArray(), palette = new JsonArray();
+		origin.add(x);
+		origin.add(y);
+		origin.add(z);
+		size.add(v.sx);
+		size.add(v.sy);
+		size.add(v.sz);
+		boolean[] used = new boolean[v.palette.size()];
+		for (short block : v.blocks) used[block & 0xffff] = true;
+		for (int i = 0; i < used.length; i++) palette.add(used[i] ? BlockStateParser.serialize(v.palette.get(i)) : "minecraft:air");
+		ByteBuffer bytes = ByteBuffer.allocate(v.blocks.length * 2).order(ByteOrder.LITTLE_ENDIAN);
+		bytes.asShortBuffer().put(v.blocks);
+		out.add("origin", origin);
+		out.add("size", size);
+		out.add("palette", palette);
+		out.addProperty("blocks", Base64.getEncoder().encodeToString(bytes.array()));
 		return out;
 	}
 

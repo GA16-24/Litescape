@@ -2733,6 +2733,7 @@ function onState() {
   }
   const sig = viewScope(S.desc);
   if (sig !== S.sig) {
+    if (S.changes) clearChanges();
     // The selection or placement changed in game (or a failed load may now work): reload once it settles.
     clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => open(S.desc, { force: true }), 450);
@@ -4853,8 +4854,9 @@ const CHANGE_KINDS = [
   { label: t('Added'), color: '--ok', n: 'added' },
   { label: t('Removed'), color: '--wrong', n: 'removed' },
   { label: t('Changed'), color: '--state', n: 'changed' },
+  { label: t('State changed'), color: '--accent', n: 'state' },
 ];
-const changeKind = (x, k) => (!x.was[k] ? 0 : !x.now[k] ? 1 : 2);
+const changeKind = (x, k) => (!x.was[k] ? 0 : !x.now[k] ? 1 : x.kinds?.[k] === 'state' ? 3 : 2);
 /** "minecraft:oak_stairs[facing=east]" as its name and its properties, the way the walk shows a block. */
 const stateParts = (s) => [
   nameOf(s.split('[')[0]),
@@ -4877,7 +4879,13 @@ async function showChanges() {
   renderInspector();
   try {
     const saved = isLive() ? '' : `&server=${encodeURIComponent(viewServer())}`;
-    c.data = await api(`api/changes?id=${encodeURIComponent(S.desc.id)}${saved}`);
+    const revision = S.data.revision ? `&revision=${encodeURIComponent(S.data.revision)}` : '';
+    const reply = await api(`api/changes?id=${encodeURIComponent(S.desc.id)}${saved}${revision}`);
+    const { planChanges } = await import('./plan-changes.js');
+    if (S.changes !== c) return;
+    if (!S.data || S.data.scope !== viewScope(S.desc)) throw new Error(t('The plan changed. Reopen the shared build.'));
+    c.data = planChanges(reply, b64);
+    if (!c.data) throw new Error(t('Some blocks are unknown. The plans cannot be compared.'));
   } catch (err) {
     c.err = err.message;
   }
@@ -4966,13 +4974,19 @@ function changesHtml() {
   const p = (text, role = '') => `<p class="updated" ${role} style="margin:0 0 10px">${text}</p>`;
   if (!x)
     return `${h}${p(t('This build is different from the copy you opened before.'))}${c?.err ? p(esc(c.err), 'role="alert"') : ''}<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="changes-show" data-changes ${c?.busy ? 'disabled' : ''}>${ICON.eye}${t('Show what changed')}</button></div></section>`;
-  const total = (x.added || 0) + (x.removed || 0) + (x.changed || 0);
+  h += p(t('Shared plan changes since your previous copy. Build progress checks the world separately.'));
+  const total = (x.added || 0) + (x.removed || 0) + (x.changed || 0) + (x.state || 0);
   if (x.apart)
     h += p(t("It moved and changed size, so its blocks can't be lined up. Only the materials are compared."));
   else {
     if (x.moved) h += p(t('It moved, so the two copies are lined up by their corner.'));
     h += total
-      ? `<dl class="facts">${CHANGE_KINDS.map((k) => `<dt><span class="sw" style="background:var(${k.color})"></span>${k.label}</dt><dd>${fmt.format(x[k.n])}</dd>`).join('')}</dl>`
+      ? `<dl class="facts">${CHANGE_KINDS.filter((k) => k.n in x)
+          .map(
+            (k) =>
+              `<dt><span class="sw" style="background:var(${k.color})"></span>${k.label}</dt><dd>${fmt.format(x[k.n])}</dd>`,
+          )
+          .join('')}</dl>`
       : p(t('No blocks changed.'));
     if (total && !x.at) h += p(t('Too many changes to outline one by one.'));
   }
