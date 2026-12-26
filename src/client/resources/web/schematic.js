@@ -545,7 +545,10 @@ function spongeOf(root, max) {
   // The file's index for each state, which must be a whole number below the palette's length.
   const entries = Object.entries(pal);
   const ids = new Array(entries.length);
-  for (const [text, i] of entries) {
+  for (const [key, i] of entries) {
+    // Sponge defaults a missing domain to minecraft. Keep long unknown states within the reader's existing limit.
+    const bare = /^[a-z0-9_./-]+(?:\[|$)/.test(key);
+    const text = bare && key.length + 'minecraft:'.length <= MAX_STATE ? `minecraft:${key}` : key;
     const state = parseState(text);
     if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
     ids[i] = add(state);
