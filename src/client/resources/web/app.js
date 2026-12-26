@@ -466,18 +466,24 @@ async function drawStudio(data, listing) {
   S.loadingKey = token;
   const desc = listing ? { type: 'file', id: data.id } : S.desc;
   const raw = { ...data };
+  const checkCopy = async () => {
+    const check = await api(
+      `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
+    );
+    if (check.revision !== data.revision || studioMesh.done !== meshSeq || meshQueued)
+      throw Error(t('This file changed since you opened it'));
+  };
+  let drawing = false;
   showOverlay(loadingHtml(desc));
   try {
     await show(desc, data, token, false);
     if (S.data !== data) throw Error(t('This file changed since you opened it'));
     studioMesh = Promise.withResolvers();
+    drawing = true;
     await studioMesh.promise;
+    drawing = false;
     if (listing) {
-      const check = await api(
-        `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
-      );
-      if (check.revision !== data.revision || studioMesh.done !== meshSeq || meshQueued)
-        throw Error(t('This file changed since you opened it'));
+      await checkCopy();
       if (S.pinDraft) {
         S.pinDraft.held = true;
         lists.holdDraft(keyOf(S.desc), S.pinDraft);
@@ -501,6 +507,11 @@ async function drawStudio(data, listing) {
       } catch (recovery) {
         S.vis = null;
         throw recovery;
+      }
+      // Only a failed mesh with a fully restored draft and unchanged file can offer another attempt.
+      if (listing && drawing && S.vis) {
+        await checkCopy();
+        return { displayError: error };
       }
     }
     throw error;

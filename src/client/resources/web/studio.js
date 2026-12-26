@@ -126,6 +126,7 @@ export function workspace(host) {
   function feedback() {
     if (busy) return [t('Loading…'), ''];
     if (attempt === 'failed') return [t('Save failed'), 'error'];
+    if (attempt === 'display') return [t("Couldn't load this view"), 'error'];
     if (stale) return [t('This file changed since you opened it'), 'error'];
     if (session.comparing) return [t('Original view'), ''];
     if (attempt === 'canceled') return [t('Save canceled'), ''];
@@ -339,7 +340,14 @@ export function workspace(host) {
           const copy = await readStudioCopy(api, host.sectionsOf, checked, current, t);
           if (!copy || !current()) return;
           const n = material()?.n;
-          await host.draw(copy.data, copy.listing);
+          const result = await host.draw(copy.data, copy.listing);
+          if (result?.displayError) {
+            if (current() && !stale && S.vis) {
+              receipt = checked;
+              attempt = 'display';
+            }
+            throw result.displayError;
+          }
           if (dead) return;
           source = S.raw.data;
           session = studioSession(source);

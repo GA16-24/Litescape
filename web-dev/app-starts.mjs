@@ -347,7 +347,7 @@ async function studioCopy(page, source, path, farm) {
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await page.locator('#st-header [data-action=redo]:enabled').click();
   await app.evaluate(({ dialog }, filePath) => {
-    const choices = [null, filePath, null, 'defer', `${filePath}.retry.litematic`];
+    const choices = [null, filePath, null, 'defer', `${filePath}.late.litematic`, `${filePath}.retry.litematic`];
     dialog.showSaveDialog = async () => {
       const filePath = choices.shift();
       if (filePath === 'defer')
@@ -420,8 +420,44 @@ async function studioCopy(page, source, path, farm) {
   assert.equal(await page.locator('#studio [data-action=reopen]').count(), 0);
   assert.notEqual(await status.textContent(), saved);
   assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
-  await save();
-  await open.click();
+
+  // Fail only the copy's mesh. The restored draft can offer a retry only after another disk check.
+  for (const changeFile of [true, false]) {
+    await save();
+    await open.waitFor();
+    await page.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      let generation;
+      Worker.prototype.postMessage = function (msg, ...args) {
+        if (msg.type === 'load') generation = msg.gen;
+        if (msg.type !== 'mesh' || !generation) return post.call(this, msg, ...args);
+        Worker.prototype.postMessage = post;
+        window.failCopy = () => {
+          delete window.failCopy;
+          this.dispatchEvent(new MessageEvent('message', { data: { gen: generation, seq: msg.seq, failed: true } }));
+        };
+      };
+    });
+    await open.click();
+    await page.waitForFunction(() => !!window.failCopy);
+    if (changeFile) {
+      const late = `${path}.late.litematic`;
+      const time = await page.evaluate(async () => {
+        const { files } = await (await fetch('api/state')).json();
+        return files.find((f) => f.name === 'studio-copy.litematic.late').modified / 1000;
+      });
+      writeFileSync(replacement, bytes, { flag: 'wx' });
+      utimesSync(replacement, time, time);
+      renameSync(replacement, late);
+    }
+    await page.evaluate(() => window.failCopy());
+    await page.locator('#toasts .error .t-close').click();
+    assert.equal(page.url(), url);
+    assert.ok(await review.isEnabled());
+    assert.equal(await page.locator('#st-panel [data-action=reopen]').count(), changeFile ? 0 : 1);
+  }
+  assert.equal(await status.getAttribute('data-tone'), 'error');
+  await page.locator('#st-panel [data-action=reopen]').click();
   await page.waitForURL((u) => u.href !== url);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await page.locator('#st-header [data-action=exit]').click();
