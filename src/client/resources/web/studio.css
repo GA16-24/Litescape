@@ -152,12 +152,12 @@
 #st-panel section h3 {
   margin: 0 0 9px;
 }
-#st-panel section > button {
+#st-panel :where(section) > button {
   margin-top: 8px;
   width: 100%;
   background: var(--hover);
 }
-#st-panel section > small {
+#st-panel :where(section) > small {
   margin: 5px 0;
 }
 #st-panel img {

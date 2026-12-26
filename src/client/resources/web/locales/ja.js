@@ -1100,6 +1100,8 @@ export default {
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.":
     '{n}個のチャンクがサーバーで読み込まれていなかったため、空で表示されます。ゲーム内で近くに行ってから取り込み直してください。',
   '{n} downloads': '{n}ダウンロード',
+  '{n} edits in the file, including {covered} covered by other regions':
+    'ファイル内の変更は {n} 個（他の領域に覆われた {covered} 個を含む）',
   '{n} effects unavailable': '{n}個のエフェクトが使用不可',
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     other: 'かまど {n} 基、最高速度 {top}／時間の {pct}%です。',
@@ -1113,6 +1115,7 @@ export default {
   '{n} more': 'ほか {n} 件',
   '{n} more. Filter to find them.': '他に{n}種類あります。絞り込んで探してください。',
   '{n} more. Keep typing to narrow it down.': '他に{n}件あります。入力を続けて絞り込んでください。',
+  '{n} of {total} block positions changed': '変更した位置：{n} / {total}',
   '{n} of {total} blocks go elsewhere': '{total} 中 {n} ブロックは別の場所へ',
   '{n} placed': '{n}個設置',
   '{n} problems': '問題 {n} 件',

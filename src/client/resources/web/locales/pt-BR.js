@@ -1115,6 +1115,8 @@ export default {
       '{n} chunks não estavam carregados no servidor, então aparecem vazios. Chegue perto deles no jogo e capture de novo.',
   },
   '{n} downloads': '{n} downloads',
+  '{n} edits in the file, including {covered} covered by other regions':
+    '{n} alterações no arquivo, incluindo {covered} cobertas por outras regiões',
   '{n} effects unavailable': { one: '{n} efeito indisponível', other: '{n} efeitos indisponíveis' },
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     one: '{n} fornalha, {pct}% da velocidade máxima dela, {top} por hora.',
@@ -1129,6 +1131,7 @@ export default {
   '{n} more': 'Mais {n}',
   '{n} more. Filter to find them.': 'Mais {n}. Filtre para encontrá-los.',
   '{n} more. Keep typing to narrow it down.': 'Mais {n}. Continue digitando para refinar.',
+  '{n} of {total} block positions changed': 'Posições alteradas: {n} de {total}',
   '{n} of {total} blocks go elsewhere': '{n} de {total} blocos levam a outro lugar',
   '{n} placed': 'Colocados: {n}',
   '{n} problems': { one: '{n} problema', other: '{n} problemas' },

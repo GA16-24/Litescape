@@ -1130,6 +1130,8 @@ export default {
     other: '{n} чанка не были загружены на сервере, поэтому они пустые. Подойдите к ним в игре и захватите заново.',
   },
   '{n} downloads': 'Скачиваний: {n}',
+  '{n} edits in the file, including {covered} covered by other regions':
+    'Изменений в файле: {n}, из них {covered} перекрыты другими областями',
   '{n} effects unavailable': {
     few: '{n} эффекта недоступны',
     many: '{n} эффектов недоступно',
@@ -1156,6 +1158,7 @@ export default {
   '{n} more': 'Ещё: {n}',
   '{n} more. Filter to find them.': 'Ещё {n}. Воспользуйтесь фильтром, чтобы их найти.',
   '{n} more. Keep typing to narrow it down.': 'Ещё {n}. Продолжайте вводить, чтобы сузить поиск.',
+  '{n} of {total} block positions changed': 'Изменено позиций: {n} из {total}',
   '{n} of {total} blocks go elsewhere': '{n} из {total} блоков ведут в другое место',
   '{n} placed': 'Поставлено: {n}',
   '{n} problems': { few: '{n} ошибки', many: '{n} ошибок', one: '{n} ошибка', other: '{n} ошибки' },

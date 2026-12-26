@@ -217,6 +217,8 @@ try {
   );
   const bundled = await app.evaluate(() => process.resourcesPath);
   checkJars(join(import.meta.dirname, '../build/libs'), join(bundled, 'mod'));
+  assert.equal(await farm.locator('#studio-enter').isVisible(), false);
+  await studioCopy(reopened, other, join(home, 'studio-copy.litematic'));
 
   // A fresh process builds the native menu with the language saved by the viewer.
   await app.close();
@@ -275,4 +277,66 @@ function checkJars(input, bundled) {
     const digest = (dir) => hash('sha256', readFileSync(join(dir, name)));
     assert.equal(digest(bundled), digest(input), `Wrong packaged bytes for ${name}`);
   }
+}
+
+// The regular Desktop entry must use the same file picker and leave the normal viewer untouched.
+async function studioCopy(page, source, path) {
+  const original = hash('sha256', readFileSync(source));
+  const url = page.url();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await page.locator('#studio-enter').click();
+  const review = page.locator('#st-panel [data-action=review]');
+  await review.waitFor();
+  assert(await review.isDisabled());
+  const lever = await page.evaluate(async () => {
+    const file = location.hash.split('/').at(-1);
+    const data = await (await fetch(`api/view?type=file&id=${file}`)).json();
+    return data.palette.findIndex((entry) => entry?.n === 'minecraft:lever');
+  });
+  assert.ok(lever >= 0);
+  await page.locator(`#st-list [data-index="${lever}"]`).click();
+  await page.locator('#st-panel [data-action=replace]').click();
+  await page.locator('#palette-input').fill('minecraft:dirt');
+  await page.locator('#palette-list').getByText('minecraft:dirt', { exact: true }).click();
+  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  await page.locator('#st-header [data-action=undo]').click();
+  await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  await page.locator('#st-header [data-action=redo]:enabled').click();
+  await app.evaluate(({ dialog }, filePath) => {
+    const choices = [null, filePath, `${filePath}.retry.litematic`];
+    dialog.showSaveDialog = async () => {
+      const filePath = choices.shift();
+      return { filePath, canceled: !filePath };
+    };
+  }, path);
+  const save = async () => {
+    await review.click();
+    await page.locator('#st-dialog [data-action=save]').click();
+  };
+  await save();
+  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  assert.equal(page.url(), url);
+  assert(!existsSync(path));
+  await save();
+  const open = page.locator('#st-dialog [data-action=reopen]');
+  await open.waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(hash('sha256', readFileSync(source)), original);
+  assert.notEqual(hash('sha256', readFileSync(path)), original);
+  // Change a verified copy after save. A failed reopen must revoke the receipt, even after dismissal.
+  const status = page.locator('#st-status');
+  const saved = await status.innerText();
+  writeFileSync(path, readFileSync(source));
+  await open.click();
+  await page.locator('#toasts .error .t-close').click();
+  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(await page.locator('#studio [data-action=reopen]').count(), 0);
+  assert.notEqual(await status.innerText(), saved);
+  await save();
+  await open.click();
+  await page.waitForURL((u) => u.href !== url);
+  await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  await page.locator('#st-header [data-action=exit]').click();
+  await page.locator('#jump-mats').waitFor();
 }

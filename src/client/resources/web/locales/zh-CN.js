@@ -1057,6 +1057,8 @@ export default {
   "{n} chunks weren't loaded on the server, so they show empty. Go near them in game and recapture.":
     '有 {n} 个区块未在服务器上加载，因此显示为空。请在游戏中靠近它们后重新捕获。',
   '{n} downloads': '{n} 次下载',
+  '{n} edits in the file, including {covered} covered by other regions':
+    '文件内共改动 {n} 处，含其他区域覆盖的 {covered} 处',
   '{n} effects unavailable': '{n} 项效果不可用',
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     other: '{n} 个熔炉，达到最高速度（每小时 {top} 个）的 {pct}%。',
@@ -1070,6 +1072,7 @@ export default {
   '{n} more': '还有 {n} 个',
   '{n} more. Filter to find them.': '还有 {n} 种。请使用筛选查找。',
   '{n} more. Keep typing to narrow it down.': '还有 {n} 项。继续输入以缩小范围。',
+  '{n} of {total} block positions changed': '改动位置：{n} / {total}',
   '{n} of {total} blocks go elsewhere': '{total} 个方块中有 {n} 个通往别处',
   '{n} placed': '已放置 {n} 个',
   '{n} problems': '{n} 个问题',

@@ -1121,6 +1121,8 @@ export default {
       '{n} tronçons n’étaient pas chargés sur le serveur, ils apparaissent donc vides. Approchez-vous-en en jeu et recapturez.',
   },
   '{n} downloads': '{n} téléchargements',
+  '{n} edits in the file, including {covered} covered by other regions':
+    '{n} modifications dans le fichier, dont {covered} recouvertes par d’autres régions',
   '{n} effects unavailable': { one: '{n} effet indisponible', other: '{n} effets indisponibles' },
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     one: '{n} fourneau, {pct} % de sa vitesse maximale de {top} par heure.',
@@ -1135,6 +1137,7 @@ export default {
   '{n} more': '{n} de plus',
   '{n} more. Filter to find them.': 'Encore {n}. Filtrez pour les trouver.',
   '{n} more. Keep typing to narrow it down.': 'Encore {n}. Continuez à taper pour affiner.',
+  '{n} of {total} block positions changed': 'Positions modifiées : {n} sur {total}',
   '{n} of {total} blocks go elsewhere': '{n} blocs sur {total} mènent ailleurs',
   '{n} placed': 'Placés : {n}',
   '{n} problems': { one: '{n} problème', other: '{n} problèmes' },

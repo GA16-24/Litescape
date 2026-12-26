@@ -1089,6 +1089,8 @@ export default {
     other: '청크 {n}개가 서버에 로드되지 않아 비어 보여요. 게임에서 그 근처로 가서 다시 담으세요.',
   },
   '{n} downloads': '다운로드 {n}회',
+  '{n} edits in the file, including {covered} covered by other regions':
+    '파일에서 {n}개 변경, 다른 영역에 가려진 {covered}개 포함',
   '{n} effects unavailable': { other: '효과 {n}개 사용 불가' },
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     other: '화로 {n}개, 최고 속도 시간당 {top}개의 {pct}%입니다.',
@@ -1102,6 +1104,7 @@ export default {
   '{n} more': '{n}개 더',
   '{n} more. Filter to find them.': '{n}개 더 있어요. 필터로 찾아보세요.',
   '{n} more. Keep typing to narrow it down.': '{n}개 더 있어요. 계속 입력해서 좁혀 보세요.',
+  '{n} of {total} block positions changed': '변경한 위치: {n} / {total}',
   '{n} of {total} blocks go elsewhere': '{total}블록 중 {n}블록은 다른 곳으로',
   '{n} placed': '{n}개 배치',
   '{n} problems': { other: '문제 {n}개' },

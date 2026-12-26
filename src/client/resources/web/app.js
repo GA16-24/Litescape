@@ -421,7 +421,6 @@ let take = null; // the video being recorded, which draws at its own size: { can
 // Studio keeps the scene mounted. Only the explicit reopen swaps the selected file.
 let studio = null,
   parentSearch = null,
-  pointerPending = false,
   pointerAim = false;
 const enterStudio = document.createElement('button');
 enterStudio.type = 'button';
@@ -499,6 +498,7 @@ enterStudio.onclick = async () => {
     clearTimeout(reloadTimer);
     hideHover();
     views.close();
+    for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
     studio = workspace({
       S,
       canvas,
@@ -592,8 +592,7 @@ const orderSpace = new ResizeObserver(() => {
 });
 for (const id of ['order-card', 'layers', 'cam-preset']) orderSpace.observe($(id));
 controls.addEventListener('change', () => {
-  if(studio){
-    if(pointerAim)pointerPending=true;
+  if (studio) {
     studio.tools.render();
   }
   pickQueued = true;
@@ -6508,7 +6507,11 @@ function isolate(idx) {
   S.iso = S.iso === idx ? -1 : idx;
   S.pendingFit = true;
   visibilityChanged();
-  if (S.iso >= 0) toast(t('Showing only {name}', { name: S.data.mats[idx].name }), t('Press Esc to show everything'));
+  if (S.iso >= 0)
+    toast(
+      t('Showing only {name}', { name: S.data.mats[idx].name }),
+      t('Press Esc to show everything'),
+    ).dataset.isolation = '';
 }
 
 // Resolves true once the player agrees to merge `shares` into the one they're sharing.
@@ -7394,7 +7397,6 @@ let lastMouse = null,
   downAt = null;
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
-  pointerPending = true;
   pointerAim = true;
   shiftHeld = e.shiftKey;
   pickQueued = true;
@@ -7475,8 +7477,7 @@ function voxelAtNdc(x, y) {
 
 function pick() {
   if (studio) {
-    if (!pointerPending) return;
-    pointerPending = false;
+    if (!pointerAim) return;
     camera.updateMatrixWorld();
     const hit = !lastMouse.buttons && voxelAt(lastMouse);
     studio.tools.hover(hit ? worldPoint([hit.x, hit.y, hit.z]) : null);
@@ -8538,7 +8539,7 @@ function paletteItems(q) {
   if (studio)
     return studio
       .commands()
-      .filter((it) => (it.title + ' ' + (it.sub || '')).toLowerCase().includes(q.toLowerCase()))
+      .filter((it) => `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()))
       .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];
@@ -8600,7 +8601,10 @@ let palSel = 0,
 function openPalette(q, pick = null) {
   picking = pick;
   palReturn = document.activeElement;
-  if (studio) { $('app').inert = true; $('pal-new-window').hidden = true; }
+  if (studio) {
+    $('app').inert = true;
+    $('pal-new-window').hidden = true;
+  }
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
@@ -8613,12 +8617,18 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
-  if (studio) { $('app').inert = false; $('pal-new-window').hidden = !canPopOut; }
+  if (studio) {
+    $('app').inert = false;
+    $('pal-new-window').hidden = !canPopOut;
+  }
   const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
   studio?.tools.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
-  const restore = studio && !palReturn?.isConnected && palReturn?.dataset.action ? document.querySelector('#st-panel [data-action="replace"]') : palReturn;
+  const restore =
+    studio && !palReturn?.isConnected
+      ? document.querySelector(`#st-panel [data-action="${palReturn?.dataset.action}"]`) || canvas
+      : palReturn;
   (swap || restore)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
@@ -8948,7 +8958,7 @@ document.addEventListener('keydown', (e) => {
         closePalette();
         if (back) {
           openPalette(back.query);
-          palSel=back.index;
+          palSel = back.index;
           renderPalette();
         }
         parentSearch = null;
@@ -8956,7 +8966,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (k === 'Escape' && e.target.id === 'st-layer') return canvas.focus();
-    pointerAim = false;
+    if (['m', 'Enter', 'PageUp', 'PageDown'].includes(k) || k.startsWith('Arrow')) pointerAim = false;
     if (!studio.tools.keydown(e) && k === 'Escape') studio.action('exit');
     return;
   }

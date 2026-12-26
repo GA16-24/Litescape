@@ -13,7 +13,7 @@ export function workspace(host) {
   shell.id = 'studio';
   const dock = document.createElement('div');
   dock.id = 'studio-tools';
-  const local = (id) => shell.querySelector('#st-' + id);
+  const local = (id) => shell.querySelector(`#st-${id}`);
   const button = (id, label, html, disabled = false) =>
     `<button type="button" data-action="${id}" aria-label="${esc(label)}" title="${esc(label)}" ${disabled ? 'disabled' : ''}>${html ?? esc(label)}</button>`;
   const image = (m) => `<img width="20" height="20" alt="" src="${matIcon(m)}">`;
@@ -43,14 +43,14 @@ export function workspace(host) {
   let indexed, rendered;
   function indexView() {
     const d = S.data;
-    if(indexed!==d.mats){
-    indexed=d.mats;
-    materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
-    if (!material()?.cells) selected = (materials.find((m) => m === d.mats[S.iso]) || materials[0])?.pal[0];
+    if (indexed !== d.mats) {
+      indexed = d.mats;
+      materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
+      if (!material()?.cells) selected = (materials.find((m) => m === d.mats[S.iso]) || materials[0])?.pal[0];
     }
     first = new Map();
     visible = new Map();
-    if(!S.vis)return;
+    if (!S.vis) return;
     eachBlock(d.sec, (_, p, k, x, y, z) => {
       if (!S.vis?.[k]) return;
       const n = d.palette[p]?.n;
@@ -77,13 +77,18 @@ export function workspace(host) {
     canUndo: session.canUndo,
     canRedo: session.canRedo,
   });
-  const file = () => esc(host.file()) + '.litematic';
+  const file = () => `${esc(host.file())}.litematic`;
   const amount = (n) => t('{n} blocks', { n });
+  const summary = () => t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
+  const covered = (count, stored) =>
+    stored > count
+      ? `<small>${t('{n} edits in the file, including {covered} covered by other regions', { n: stored, covered: stored - count })}</small>`
+      : '';
   const delta = () =>
     session.changes
       .map(
-        ({ from, to, before, after, count }) =>
-          `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}</span><b>${fmt.format(count)}</b></div>`,
+        ({ from, to, before, after, count, stored }) =>
+          `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
       )
       .join('');
   const narrow = () => {
@@ -94,14 +99,14 @@ export function workspace(host) {
   width.addEventListener('change', narrow);
   shell.innerHTML = `<aside id="st-nav">
  <div class="st-row">${button('sidebar', t('Toggle sidebar'), icon.sidebar)}<strong>Litescape</strong> ${t('Studio')}</div>
- ${button('search', t('Search commands'), icon.cmd + t('Search') + '<kbd>' + host.mod + ' K</kbd>')}
+ ${button('search', t('Search commands'), `${icon.cmd + t('Search')}<kbd>${host.mod} K</kbd>`)}
  <h3>${t('Schematic files')}</h3><div id="st-file"></div>
  <h3>${t('Layers')}</h3><div id="st-modes">${Object.entries(modes)
    .map(([id, label]) => button(id, label))
    .join('')}</div>
  <label class="st-row"><input aria-label="${t('Layer')}" type="range" id="st-layer" min="0" max="${source.size[1] - 1}"><output id="st-height"></output></label>
  <h3>${t('Materials')}</h3><div id="st-list"></div>
- ${button('shortcuts', t('Keyboard shortcuts'), t('Keyboard shortcuts') + '<kbd>?</kbd>')}</aside>
+ ${button('shortcuts', t('Keyboard shortcuts'), `${t('Keyboard shortcuts')}<kbd>?</kbd>`)}</aside>
  <header id="st-header" class="st-row">${button('sidebar', t('Toggle sidebar'), icon.sidebar)}${button('exit', t('Exit Studio'), icon.back + t('Details'))}
  <strong id="st-name"></strong><small role="status" id="st-status"></small>
  ${button('undo', t('Undo'), '↶')}${button('redo', t('Redo'), '↷')}${button('inspector', t('Toggle inspector'), icon.panel)}</header>
@@ -133,14 +138,14 @@ export function workspace(host) {
           ? t('Original view')
           : receipt
             ? t('Saved as a new file')
-            : session.total
+            : session.stored
               ? t('Unsaved changes')
               : '';
     for (const id of ['undo', 'redo'])
-      shell.querySelector('[data-action="' + id + '"]').disabled = busy || !(id === 'undo' ? s.canUndo : s.canRedo);
+      shell.querySelector(`[data-action="${id}"]`).disabled = busy || !(id === 'undo' ? s.canUndo : s.canRedo);
     for (const b of local('modes').children) b.setAttribute('aria-pressed', b.dataset.action === S.layerMode);
     local('layer').value = S.layerY;
-    local('height').textContent = 'Y ' + (source.origin[1] + S.layerY);
+    local('height').textContent = `Y ${source.origin[1] + S.layerY}`;
     const list = local('list');
     if (rendered !== materials) {
       list.innerHTML = materials
@@ -152,13 +157,13 @@ export function workspace(host) {
       rendered = materials;
     }
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', false);
-    if (m) list.querySelector('[data-index="' + m.pal[0] + '"]')?.setAttribute('aria-pressed', true);
+    if (m) list.querySelector(`[data-index="${m.pal[0]}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
     local('panel').innerHTML = `<section><h3>${t('Selection')}</h3>
   ${
     m
       ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>
-  ${button('replace', t('Replace material'), icon.swap + t('Replace material') + '<kbd>R</kbd>', busy || s.original || !s.canReplace)}
+  ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
   <small>${t('All matching blocks, including {n} hidden', { n: m.cells - n })}</small>`
       : t('Select material')
   }</section>
@@ -166,16 +171,14 @@ export function workspace(host) {
     a
       ? `<section><h3 class="st-row">${t('Measure')}${button('clear', t('Clear measurement'), icon.x)}</h3>
    ${b ? `<strong>${blockSpan(a, b).size.join(' × ')}</strong><small>${t('Both ends included')}</small>` : ''}
-   <small>${t('From')}　${a.join(', ')}</small>${b ? '<small>' + t('To') + '　' + b.join(', ') + '</small>' : ''}</section>`
+   <small>${t('From')}　${a.join(', ')}</small>${b ? `<small>${t('To')}　${b.join(', ')}</small>` : ''}</section>`
       : ''
   }
-  <section><h3>${t('Changes')} · ${amount(session.total)}</h3>${delta() || '<small>' + t('No changes to save') + '</small>'}
+  <section><h3>${summary()}</h3>${delta() || `<small>${t('No changes to save')}</small>`}
   ${receipt ? `<small>${esc(receipt.name)}</small>${button('reopen', t('Open checked copy'), icon.check + t('Open checked copy'), busy || s.original)}` : ''}
-  ${button('review', t('Review copy'), icon.download + t('Review copy') + '<kbd>' + host.mod + ' S</kbd>', busy || !s.canSave)}</section>`;
+  ${button('review', t('Review copy'), `${icon.download + t('Review copy')}<kbd>${host.mod} S</kbd>`, busy || !s.canSave)}</section>`;
     if (focus && !shell.contains(document.activeElement))
-      local('panel')
-        .querySelector('[data-action="' + focus + '"]')
-        ?.focus({ preventScroll: true });
+      local('panel').querySelector(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
     tools?.render();
   }
   indexView();
@@ -276,8 +279,8 @@ export function workspace(host) {
         break;
       case 'replace':
         if (s.canReplace && !s.original) {
-          const opener=document.activeElement;
-          return run(() => host.picker(material().n,opener));
+          const opener = document.activeElement;
+          return run(() => host.picker(material().n, opener));
         }
         return;
       case 'undo':
@@ -288,7 +291,7 @@ export function workspace(host) {
         if (!s.canSave) return;
         return modal(
           t('Review copy'),
-          `<p>${file()} · ${source.size.join(' × ')} · ${amount(session.total)}</p>${delta()}<p>${t('The file you opened is unchanged.')}</p><p>${t('Notes stay here and are not included in the copy.')}</p>${button('save', t('Save a copy…'))}`,
+          `<p>${file()} · ${source.size.join(' × ')}</p><strong>${summary()}</strong>${session.changes.length > 1 ? covered(session.total, session.stored) : ''}${delta()}<p>${t('The file you opened is unchanged.')}</p><p>${t('Notes stay here and are not included in the copy.')}</p>${button('save', t('Save a copy…'))}`,
         );
       case 'save':
         dialog.close();
@@ -302,25 +305,29 @@ export function workspace(host) {
             `<p>${esc(receipt.name)}</p><p>${icon.check} ${t('Size and blocks checked on save')}</p>${button('reopen', t('Open checked copy'))}`,
           );
         });
-      case 'reopen':
-        dialog.close();
+      case 'reopen': {
         if (!receipt || s.original) return;
+        // Consume this receipt before any read. Failed or superseded reads leave the draft editable.
+        const checked = receipt;
+        receipt = null;
+        dialog.close();
+        dialog.replaceChildren();
         return run(async (current) => {
-          const copy = await readStudioCopy(api, host.sectionsOf, receipt, current, t);
+          const copy = await readStudioCopy(api, host.sectionsOf, checked, current, t);
           if (!copy || !current()) return;
           const n = material()?.n;
           await host.draw(copy.data, copy.listing);
           if (dead) return;
           source = S.raw.data;
           session = studioSession(source);
-          receipt = null;
           stale = false;
           selected = S.data.mats.find((m) => m.n === n)?.pal[0];
           indexView();
         });
+      }
       case 'exit':
         next = value;
-        if (session.total && !receipt)
+        if (session.stored && !receipt)
           return modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
         return host.leave(next);
       case 'discard':
@@ -353,7 +360,7 @@ export function workspace(host) {
     action,
     commands: () => [
       ...tools.commands(),
-      ...Object.entries(modes).map(([id, label]) => ({ title: t('Layers') + ' · ' + label, run: () => action(id) })),
+      ...Object.entries(modes).map(([id, label]) => ({ title: `${t('Layers')} · ${label}`, run: () => action(id) })),
       ...materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(m.pal[0]) })),
     ],
     replace: (from, to) =>

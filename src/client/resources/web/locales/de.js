@@ -1117,6 +1117,8 @@ export default {
       '{n} Chunks waren auf dem Server nicht geladen und erscheinen daher leer. Geh im Spiel in ihre Nähe und erfasse neu.',
   },
   '{n} downloads': '{n} Downloads',
+  '{n} edits in the file, including {covered} covered by other regions':
+    '{n} Änderungen in der Datei, davon {covered} durch andere Bereiche verdeckt',
   '{n} effects unavailable': { one: '{n} Effekt nicht verfügbar', other: '{n} Effekte nicht verfügbar' },
   '{n} furnaces, {pct}% of their top speed of {top} an hour.': {
     one: '{n} Ofen, {pct} % seiner Höchstgeschwindigkeit von {top} pro Stunde.',
@@ -1131,6 +1133,7 @@ export default {
   '{n} more': '{n} weitere',
   '{n} more. Filter to find them.': '{n} weitere. Filtere, um sie zu finden.',
   '{n} more. Keep typing to narrow it down.': '{n} weitere. Tippe weiter, um die Suche einzugrenzen.',
+  '{n} of {total} block positions changed': 'Geänderte Positionen: {n} von {total}',
   '{n} of {total} blocks go elsewhere': '{n} von {total} Blöcken führen woandershin',
   '{n} placed': '{n} platziert',
   '{n} problems': { one: '{n} Problem', other: '{n} Probleme' },
