@@ -49,11 +49,21 @@ test('Chinese demo links force Chinese while file links respect viewer preferenc
   globalThis.document = { documentElement: { dataset: {} } };
   t.mock.getter(navigator, 'languages', () => ['en-US']);
   let saved = 'de';
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => saved } });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key) => (key === 'litweb.lang' ? saved : null) },
+  });
   try {
     const { lang, pickLanguage } = await import('../src/client/resources/web/i18n.js');
     assert.equal(lang, 'zh-CN');
-    for (const path of ['/demo/', '/demo/?lang=constructor', '/view/?lang=zh-CN', '/?lang=zh-CN']) {
+    for (const path of [
+      '/demo/',
+      '/demo/?lang=constructor',
+      '/demo/?lang=__proto__',
+      '/demo/?lang=fr%25s',
+      '/view/?lang=zh-CN',
+      '/?lang=zh-CN',
+    ]) {
       globalThis.location = new URL(path, demo);
       assert.equal(pickLanguage(), 'de', path);
     }
@@ -62,14 +72,25 @@ test('Chinese demo links force Chinese while file links respect viewer preferenc
     assert.equal(files.length, 2);
     assert.equal(files[0], files[1]);
     globalThis.location = new URL(files[0], demo);
+    document.documentElement.dataset.lang = 'ja';
     saved = 'en';
     assert.equal(pickLanguage(), 'en');
     saved = null;
+    assert.equal(pickLanguage(), 'ja');
+    delete document.documentElement.dataset.lang;
     assert.equal(pickLanguage(), 'zh-CN');
     for (const path of ['/view/', '/view/?lang=constructor', '/?lang=zh-CN']) {
       globalThis.location = new URL(path, demo);
       assert.equal(pickLanguage(), 'en', path);
     }
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage blocked');
+      },
+    });
+    t.mock.getter(navigator, 'languages', () => ['xx', 'fr-CA']);
+    assert.equal(pickLanguage(), 'fr');
   } finally {
     delete globalThis.location;
     delete globalThis.document;
