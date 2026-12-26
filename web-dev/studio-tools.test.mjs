@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blockSpan, pickVoxel } from '../src/client/resources/web/picking.js';
 import { sections, set } from '../src/client/resources/web/sections.js';
-import { stepTarget } from '../src/client/resources/web/studio-tools.js';
+import { stepTarget, studioKey } from '../src/client/resources/web/studio-tools.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
 
 const origin = [-6, 64, -3];
@@ -50,4 +50,46 @@ test('a lower, adjacent hit at an oblique angle can be corrected one axis at a t
   assert.deepEqual(stepTarget(up, 'ArrowLeft', origin, roof.size), pickCorner(1.05, 0));
   assert.deepEqual(stepTarget(up, 'PageDown', origin, roof.size), miss);
   assert.deepEqual(stepTarget(up, 'ArrowUp', origin, roof.size), [-5, 71, 2]);
+});
+
+test('only the canvas captures aim and pick keys, leaving native controls their Enter and arrow keys', () => {
+  const state = { points: [], measuring: true };
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Enter']) {
+    assert.equal(studioKey({ key }, state, true), key === 'Enter' ? 'pick' : key);
+    assert.equal(studioKey({ key }, state, false), undefined);
+  }
+  assert.equal(studioKey({ key: 'Escape' }, state, true), 'clear');
+  const comparing = { points: [pickCorner(0.47, 0), pickCorner(0.47, 12)], original: true };
+  assert.equal(studioKey({ key: 'Escape' }, comparing, true), 'compare');
+  assert.equal(studioKey({ key: 'Escape' }, { points: [] }, true), undefined);
+});
+
+test('typing, IME confirmation, dialogs and the replacement picker suppress Studio shortcuts', () => {
+  for (const key of ['r', 'm', 'c', 'Enter', 'PageDown', 'Escape', '/', 'k', 'z', 's']) {
+    const e = { key, ctrlKey: ['k', 'z', 's'].includes(key) };
+    for (const options of [
+      { target: { isContentEditable: true } },
+      { target: { closest: (selector) => selector.includes('input') } },
+      { target: { closest: (selector) => selector.includes('dialog') } },
+      { altKey: true },
+      { isComposing: true },
+      { keyCode: 229 },
+      { defaultPrevented: true },
+    ])
+      assert.equal(studioKey({ ...e, ...options }, { points: [], measuring: true }, true), undefined);
+    assert.equal(studioKey(e, { replacing: true }, true), undefined);
+    assert.equal(studioKey(e, { busy: true }, true), undefined);
+  }
+});
+
+test('Studio shortcuts follow the viewer layout and support both Mac and Ctrl modifiers', () => {
+  assert.equal(studioKey({ key: 'м', code: 'KeyV' }, {}, true), 'select');
+  for (const modifier of ['metaKey', 'ctrlKey']) {
+    const mod = { [modifier]: true };
+    assert.equal(studioKey({ ...mod, key: 'k' }, {}, true), 'search');
+    assert.equal(studioKey({ ...mod, key: 'z' }, {}, true), 'undo');
+    assert.equal(studioKey({ ...mod, key: 'Z', shiftKey: true }, {}, true), 'redo');
+    assert.equal(studioKey({ ...mod, key: 's' }, {}, true), 'review');
+    assert.equal(studioKey({ ...mod, key: 'r' }, {}, true), undefined);
+  }
 });

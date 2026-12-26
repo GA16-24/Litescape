@@ -52,8 +52,8 @@ export function studioKey(e, state, onCanvas) {
   if (e.metaKey || e.ctrlKey) return e.shiftKey ? (k === 'z' ? 'redo' : null) : modified[k];
   if (e.shiftKey && k !== '+' && k !== '?') return;
   if (k === 'Escape') {
+    if (state.original && !state.measuring) return 'compare';
     if (state.measuring || state.points.length) return 'clear';
-    if (state.original) return 'compare';
     return;
   }
   if (onCanvas && Object.hasOwn(steps, k)) return k;
@@ -93,6 +93,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
   function button(id, text = false) {
     const b = document.createElement('button');
     b.type = 'button';
+    b.dataset.tool = id;
     b.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
     if (text) b.append(document.createElement('span'));
     b.onclick = () => run(id);
@@ -147,6 +148,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
     if (!enabled(id, s)) return;
     if (id === 'in' || id === 'out') return action('zoom', id === 'in' ? 1 : -1);
     if (id === 'measure' || id === 'select' || id === 'clear') focus();
+    if (id === 'clear') aim = null;
     action(id);
   }
 
@@ -170,13 +172,15 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
 
   function readout(s) {
     const [from, to] = s.points;
-    const at = aim || from;
+    const solid = aim && occupied(aim);
+    line.classList.toggle('aiming', s.measuring && !s.replacing);
     if (s.replacing) {
       title.textContent = t('Replace {block} with…', { block: s.selected });
       hint.textContent = '';
     } else if (s.measuring) {
       title.textContent = from ? t('Pick the second block') : t('Pick the first block');
-      hint.textContent = `X ← →   Z ↑ ↓   Y Page Up / Down   Enter · ${t('Set endpoint')}`;
+      const confirm = solid ? `   Enter · ${t('Set endpoint')}` : '';
+      hint.textContent = `X ← →   Z ↑ ↓   Y Page Up / Page Down${confirm}`;
     } else if (s.original) {
       title.textContent = t('Original view');
       hint.textContent = `C · ${t('Show edits')}`;
@@ -188,10 +192,8 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
       hint.textContent = t('Click a block to select its material');
     }
     target.textContent =
-      at && !s.replacing
-        ? [s.measuring && from && span(from, at), coords(at), aim && !occupied(aim) && t('Empty space')]
-            .filter(Boolean)
-            .join(' · ')
+      aim && !s.replacing
+        ? [s.measuring && from && span(from, aim), coords(aim), !solid && t('Empty space')].filter(Boolean).join(' · ')
         : '';
   }
 
@@ -220,6 +222,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
   }
 
   function hover(at) {
+    if (aim === at || (at && aim && at.every((v, i) => v === aim[i]))) return;
     aim = at;
     preview(at);
     readout(state());
@@ -229,7 +232,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
     const s = state();
     if (!at || !occupied(at) || s.busy || s.replacing || (s.original && !s.measuring)) return;
     focus();
-    aim = at;
+    hover(at);
     action(s.measuring ? 'endpoint' : 'select', at);
   }
 
@@ -242,8 +245,9 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
       const at = aim || s.points[0] || start();
       if (at) hover(stepTarget(at, id, s.origin, s.size));
     } else if (!e.repeat || id === 'out' || id === 'in') {
-      if (id === 'pick') pick(aim || s.points[0] || start());
-      else run(id);
+      if (id !== 'pick') run(id);
+      else if (aim) pick(aim);
+      else hover(s.points[0] || start());
     }
     return true;
   }
