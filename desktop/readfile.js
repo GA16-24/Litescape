@@ -26,7 +26,10 @@ function read(file) {
   return { ...parse(gz), modified, revision: hash('sha256', gz) };
 }
 
-const storedFile = (gz) => readLitematic(gunzip(gz), undefined, true);
+function storedFile(gz) {
+  const raw = gunzip(gz);
+  return { ...readLitematic(raw, undefined, true), raw };
+}
 
 // A material has one final block ID across all its used states. A round trip can change just some properties.
 function preview(gz, table, list, stored) {
@@ -51,7 +54,8 @@ function preview(gz, table, list, stored) {
     targets.set(from, target);
   }
   if (edits !== stored) return { invalid: true };
-  return { swaps, blocks: blockDigest(source, swaps) };
+  const blocks = blockDigest(source, swaps, table);
+  return blocks ? { swaps, blocks } : { unsafeEntity: true };
 }
 
 /** The .litematic at `file` with the swaps `list` (see replacements) as gzipped bytes, if it's still the same file. */

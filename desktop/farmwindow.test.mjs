@@ -34,7 +34,19 @@ async function fixture(context, name = 'original.litematic') {
   const states = {
     'minecraft:oak_planks': { n: 'minecraft:oak_planks', q: [] },
     'minecraft:spruce_planks': { n: 'minecraft:spruce_planks', q: [] },
-    'minecraft:chest': { be: 'minecraft:chest' },
+    'minecraft:stone': { n: 'minecraft:stone', q: [] },
+    'minecraft:chest[facing=north,type=single,waterlogged=false]': {
+      n: 'minecraft:chest',
+      p: 'facing=north,type=single,waterlogged=false',
+      be: 'minecraft:chest',
+      q: [],
+    },
+    'minecraft:barrel[facing=north,open=false]': {
+      n: 'minecraft:barrel',
+      p: 'facing=north,open=false',
+      be: 'minecraft:barrel',
+      q: [],
+    },
   };
   for (const n of ['minecraft:oak_log', 'minecraft:spruce_log'])
     for (const p of ['axis=x', 'axis=z']) states[`${n}[${p}]`] = { n, p, q: [] };
@@ -443,6 +455,89 @@ test('Studio reads back the published file and rejects corrupt, stale and recomp
     fs.unlinkSync(dest);
   }
   assert.deepEqual(fs.readFileSync(source), cottage);
+});
+
+const drawer = 'storagedrawers:oak_full_drawers_1';
+const chest = { Name: 'minecraft:chest', Properties: { facing: 'north', type: 'single', waterlogged: 'false' } };
+const barrel = [1, 'minecraft:barrel', 'facing=north,open=false'];
+
+// The cap covers the second cell of a negative-width region. Both entities use region-local coordinates.
+function storage(covered, first = { Name: drawer, Properties: { facing: 'north' } }) {
+  const item = { Slot: 0, id: 'minecraft:diamond', count: 19, components: { 'minecraft:custom_name': 'Keep me' } };
+  const entity = (id, x) => ({ x, y: 0, z: 0, id, Items: [item], Custom: { serial: 42n } });
+  const base = {
+    Position: { x: 1, y: 0, z: 0 },
+    Size: { x: -2, y: 1, z: 1 },
+    BlockStatePalette: [first, { Name: drawer, Properties: { facing: 'south' } }],
+    BlockStates: pack([0, 1], 2),
+    TileEntities: [entity('storagedrawers:standard_drawers_1', 1)],
+  };
+  if (first.Name === chest.Name) base.TileEntities.push(entity(chest.Name, 0));
+  const cap = {
+    Position: base.Position,
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:stone' }],
+    BlockStates: pack([0], 2),
+  };
+  return { Version: 6, MinecraftDataVersion: 3953, Regions: covered ? { base, cap } : { base } };
+}
+
+for (const covered of [false, true]) {
+  test(`Studio refuses an unknown drawer with items before writing (covered = ${covered})`, async (context) => {
+    const bytes = nbt(storage(covered));
+    const { source, dest, save } = await studioFixture(context, bytes);
+    for (const [n, p] of [['minecraft:stone', ''], barrel.slice(1)]) {
+      const states = [1, 2].map((i) => [i, n, p]);
+      const { status } = await save(dest, states, 2);
+      assert.ok(status === 400 || status === 409);
+      assert.equal(fs.existsSync(dest), false);
+    }
+    assert.deepEqual(fs.readFileSync(source), bytes);
+  });
+}
+
+test('Studio refuses an entity whose type disagrees with the source block table', async (context) => {
+  const root = storage(true, chest);
+  root.Regions.base.TileEntities[1].id = 'example:locked_chest';
+  const bytes = nbt(root);
+  const { source, dest, save } = await studioFixture(context, bytes);
+  const { status } = await save(dest, [barrel], 1);
+  assert.ok(status === 400 || status === 409);
+  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readFileSync(source), bytes);
+});
+
+test('Studio transfers chest items to a barrel without touching a covered drawer', async (context) => {
+  const expected = storage(true, chest);
+  const bytes = nbt(expected);
+  const { source, dest, save } = await studioFixture(context, bytes);
+  const { status, result } = await save(dest, [barrel], 1);
+  assert.equal(status, 200);
+  expected.Regions.base.BlockStatePalette[0] = { Name: barrel[1], Properties: { facing: 'north', open: 'false' } };
+  expected.Regions.base.TileEntities[1].id = barrel[1];
+  const saved = fs.readFileSync(dest);
+  assert.equal(result.revision, hash('sha256', saved));
+  assert.deepEqual(zlib.gunzipSync(saved), zlib.gunzipSync(nbt(expected)));
+  assert.deepEqual(fs.readFileSync(source), bytes);
+});
+
+test('Studio rejects writer output that loses transferred or unrelated block entity data', async (context) => {
+  const bytes = nbt(storage(true, chest));
+  const { source, dest, save } = await studioFixture(context, bytes);
+  const gzip = zlib.gzipSync;
+  for (const i of [0, 1]) {
+    const writer = context.mock.method(zlib, 'gzipSync', (data) => {
+      const wrong = readNbt(gzip(data));
+      wrong.Regions.base.TileEntities[i].Items = [];
+      writer.mock.restore();
+      return nbt(wrong);
+    });
+    const { status, result } = await save(dest, [barrel], 1);
+    assert.equal(status, 409);
+    assert.equal(result.error, 'The copy did not match the preview');
+    fs.unlinkSync(dest);
+  }
+  assert.deepEqual(fs.readFileSync(source), bytes);
 });
 
 const spruceX = [1, 'minecraft:spruce_log', 'axis=x'];
