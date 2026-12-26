@@ -24,7 +24,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** What the server bounds for each player: share names, decoded shares kept in memory, heavy requests, and contribution saves that fail. */
-final class ServerLimits {
+public final class ServerLimits {
+	private static volatile long allowanceMillis;
+
+	public static long allowanceTime() {
+		long now = allowanceMillis;
+		return now == 0 ? System.currentTimeMillis() : now;
+	}
+
 	static void verify(EndToEndTest.Views v, EndToEndTest test) throws IOException {
 		var ctx = v.ctx();
 		LinkedHashMap<String, Volume> cache = new LinkedHashMap<>(16, 0.75f, true);
@@ -77,19 +84,18 @@ final class ServerLimits {
 			read = request(v, "region", "", apart);
 			check(read.contains("too large"), "a region read sizes the union without overflowing: " + read);
 
-			// Each share of the largest size spends half the burst: Update copy works a few times in a row, then waits.
 			byte[] big = encoded(1000, -64, 1000, 256, 256, 256, "minecraft:air");
-			int passed = 0;
-			String refused = "";
-			for (int i = 0; i < 12 && refused.isEmpty(); i++) {
-				String r = upload(v, "limits-big", "Big", big);
-				if (r.startsWith("ok:")) passed++;
-				else refused = r;
-			}
 			String busy = "error:" + LitWeb.BUSY;
-			check(passed >= 2 && refused.equals(busy), "shares of the largest size: " + passed + " passed, then " + refused);
 			byte[] one = LitWeb.writeBoxes(List.of(new int[] {0, -60, 0, 0, -60, 0}));
-			refill(v, one, busy);
+			// Start fully refilled, then hold the allowance clock still even across slow uploads.
+			long start = System.currentTimeMillis() + 60_000;
+			allowanceMillis = start;
+			ok(upload(v, "limits-big", "Big", big));
+			ok(upload(v, "limits-big", "Big", big));
+			check(upload(v, "limits-big", "Big", big).equals(busy), "a third maximum share exceeds the burst");
+			// The two decoded volumes use the entire burst. Their compressed bytes put us in debt.
+			refill(v, one, busy, start, 2L * big.length);
+			allowanceMillis++; // cover the one-block probe even if the balance reached exactly zero
 			check(upload(v, "limits-big", "Big", big).startsWith("ok:"), "once refilled, a share of the largest size goes through");
 			check(request(v, "region", "", one).equals(busy), "a region read waits for the allowance");
 			check(request(v, "get", small, new byte[0]).equals(busy), "downloading a share waits for the allowance");
@@ -97,12 +103,11 @@ final class ServerLimits {
 			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 429, "a busy share download can be retried");
 			check(request(v, "capture", "{\"id\":\"" + small + "\",\"margin\":0}", new byte[0]).equals(busy), "a capture waits for the allowance");
 			check(request(v, "recipes", "", new byte[0]).equals(busy), "a recipe table waits for the allowance");
-			refill(v, one, busy);
-			// The allowance refills by two million units per second. Leave four million for the following swap checks.
-			long recovered = System.currentTimeMillis();
-			ctx.waitFor(unused -> System.currentTimeMillis() - recovered >= 2000, 100);
+			refill(v, one, busy, start, 3L * big.length + Volume.MAX_VOLUME + 1);
+			allowanceMillis += 2000; // leave four million units for the following swap checks
 			check(EndToEndTest.send(ctx, "GET", view, null).statusCode() == 200, "the share downloads once the allowance recovers");
 		} finally {
+			allowanceMillis = 0;
 			op(v, false);
 		}
 
@@ -126,13 +131,12 @@ final class ServerLimits {
 		});
 	}
 
-	/** Waits until a one-block region read goes through again. */
-	private static void refill(EndToEndTest.Views v, byte[] one, String busy) {
+	private static void refill(EndToEndTest.Views v, byte[] one, String busy, long start, long spentOverBurst) {
+		long recovered = start + Math.ceilDiv(spentOverBurst, 2000L);
+		allowanceMillis = recovered - 1;
+		check(request(v, "region", "", one).equals(busy), "still in debt one millisecond before refill");
+		allowanceMillis = recovered;
 		String again = request(v, "region", "", one);
-		for (int i = 0; i < 160 && again.equals(busy); i++) {
-			v.ctx().waitTicks(5);
-			again = request(v, "region", "", one);
-		}
 		check(again.startsWith("ok:"), "the allowance refills: " + again);
 	}
 
