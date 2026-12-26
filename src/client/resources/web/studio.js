@@ -40,12 +40,17 @@ export function workspace(host) {
     const p = xyz(at);
     return p.every((v, i) => v >= 0 && v < source.size[i]) && !!S.vis?.[slotXYZ(source.sec, ...p)];
   };
+  let indexed, rendered;
   function indexView() {
     const d = S.data;
+    if(indexed!==d.mats){
+    indexed=d.mats;
     materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
     if (!material()?.cells) selected = (materials.find((m) => m === d.mats[S.iso]) || materials[0])?.pal[0];
+    }
     first = new Map();
     visible = new Map();
+    if(!S.vis)return;
     eachBlock(d.sec, (_, p, k, x, y, z) => {
       if (!S.vis?.[k]) return;
       const n = d.palette[p]?.n;
@@ -137,14 +142,14 @@ export function workspace(host) {
     local('layer').value = S.layerY;
     local('height').textContent = 'Y ' + (source.origin[1] + S.layerY);
     const list = local('list');
-    if (list.dataset.generation !== String(generation)) {
+    if (rendered !== materials) {
       list.innerHTML = materials
         .map(
           (m) =>
             `<button type="button" data-index="${m.pal[0]}">${image(m)}<span>${esc(m.name)}</span><small>${fmt.format(m.cells)}</small></button>`,
         )
         .join('');
-      list.dataset.generation = generation;
+      rendered = materials;
     }
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', false);
     if (m) list.querySelector('[data-index="' + m.pal[0] + '"]')?.setAttribute('aria-pressed', true);
@@ -173,7 +178,6 @@ export function workspace(host) {
         ?.focus({ preventScroll: true });
     tools?.render();
   }
-  let generation = 0;
   indexView();
   tools = studioTools({
     root: dock,
@@ -209,7 +213,7 @@ export function workspace(host) {
     if (!change()) return;
     if (!session.comparing && change !== session.compare) receipt = null;
     await host.draw(session.view());
-    generation++;
+    indexView();
   }
   let next;
   function action(id, value) {
@@ -312,7 +316,6 @@ export function workspace(host) {
           receipt = null;
           stale = false;
           selected = S.data.mats.find((m) => m.n === n)?.pal[0];
-          generation++;
           indexView();
         });
       case 'exit':

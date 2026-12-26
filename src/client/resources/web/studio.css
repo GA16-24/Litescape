@@ -252,3 +252,7 @@
 #st-dialog .st-row button {
   margin-left: auto;
 }
+#app.in-studio #nav-cube {
+  top: 4px;
+  bottom: auto;
+}

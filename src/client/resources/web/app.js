@@ -421,7 +421,8 @@ let take = null; // the video being recorded, which draws at its own size: { can
 // Studio keeps the scene mounted. Only the explicit reopen swaps the selected file.
 let studio = null,
   parentSearch = null,
-  pointerPending = false;
+  pointerPending = false,
+  pointerAim = false;
 const enterStudio = document.createElement('button');
 enterStudio.type = 'button';
 enterStudio.id = 'studio-enter';
@@ -591,6 +592,10 @@ const orderSpace = new ResizeObserver(() => {
 });
 for (const id of ['order-card', 'layers', 'cam-preset']) orderSpace.observe($(id));
 controls.addEventListener('change', () => {
+  if(studio){
+    if(pointerAim)pointerPending=true;
+    studio.tools.render();
+  }
   pickQueued = true;
   needsRender = true;
   if (camera === ortho) syncPreset();
@@ -7390,6 +7395,7 @@ let lastMouse = null,
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
   pointerPending = true;
+  pointerAim = true;
   shiftHeld = e.shiftKey;
   pickQueued = true;
 });
@@ -8594,7 +8600,7 @@ let palSel = 0,
 function openPalette(q, pick = null) {
   picking = pick;
   palReturn = document.activeElement;
-  if (studio) $('app').inert = true;
+  if (studio) { $('app').inert = true; $('pal-new-window').hidden = true; }
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
@@ -8607,17 +8613,17 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
-  if (studio) $('app').inert = false;
+  if (studio) { $('app').inert = false; $('pal-new-window').hidden = !canPopOut; }
   const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
   studio?.tools.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
-  const restore = studio && palReturn?.dataset.action ? document.querySelector('#st-panel [data-action="replace"]') : palReturn;
+  const restore = studio && !palReturn?.isConnected && palReturn?.dataset.action ? document.querySelector('#st-panel [data-action="replace"]') : palReturn;
   (swap || restore)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
 function runPalette(it, e) {
-  if (studio) parentSearch = picking ? null : { query: $('palette-input').value, index: palSel };
+  if (studio) parentSearch = picking ? null : { query: $('palette-input').value, index: palItems.indexOf(it) };
   closePalette();
   if (it?.desc && popKey(e)) openInNewWindow(it.desc);
   else it?.run();
@@ -8950,6 +8956,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (k === 'Escape' && e.target.id === 'st-layer') return canvas.focus();
+    pointerAim = false;
     if (!studio.tools.keydown(e) && k === 'Escape') studio.action('exit');
     return;
   }
