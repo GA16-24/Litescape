@@ -939,6 +939,8 @@ export default {
   'This view is gone': 'Diese Ansicht gibt es nicht mehr',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Diese ZIP-Datei hat keinen shaders-Ordner und ist daher kein Shaderpack',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    'Diese Zone wurde geändert. Behalte deinen Entwurf als neue Zone oder brich ab.',
   'Time of day': 'Tageszeit',
   To: 'Bis',
   'Toggle details panel': 'Detailbereich ein-/ausblenden',

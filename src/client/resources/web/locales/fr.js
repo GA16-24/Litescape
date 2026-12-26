@@ -943,6 +943,8 @@ export default {
   'This view is gone': 'Cette vue n’existe plus',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Ce zip n’a pas de dossier shaders, ce n’est donc pas un pack de shaders',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    'Cette zone a changé. Conservez votre brouillon comme nouvelle zone ou annulez.',
   'Time of day': 'Heure de la journée',
   To: 'Arrivée',
   'Toggle details panel': 'Afficher ou masquer le panneau de détails',

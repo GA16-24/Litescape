@@ -947,6 +947,8 @@ export default {
     'На этом сервере старая версия Litescape, поэтому прогресс постройки всё ещё сравнивает мир с исходными блоками.',
   'This view is gone': 'Этого вида больше нет',
   "This zip has no shaders folder, so it isn't a shader pack": 'В этом zip нет папки shaders, так что это не шейдерпак',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    'Зона изменилась. Сохраните черновик как новую зону или нажмите «Отмена».',
   'Time of day': 'Время суток',
   To: 'До',
   'Toggle details panel': 'Показать или скрыть панель сведений',

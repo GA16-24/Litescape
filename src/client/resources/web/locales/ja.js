@@ -925,6 +925,8 @@ export default {
   'This view is gone': 'このビューはなくなりました',
   "This zip has no shaders folder, so it isn't a shader pack":
     'この zip には shaders フォルダーがないため、シェーダーパックではありません',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    'この区域は変更されました。下書きを新しい区域として残すか、キャンセルしてください。',
   'Time of day': '時刻',
   To: '終点',
   'Toggle details panel': '詳細パネルの表示切り替え',

@@ -17,13 +17,91 @@ export function sceneBounds(zone, share, view) {
 export function crewOptions(share, api, editing) {
   const names = new Map([[share.owner, share.ownerName]]);
   if (share.access === 'players') for (const [id, name] of Object.entries(share.players || {})) names.set(id, name);
-  if (share.access === 'everyone') {
+  if ((share.access ?? 'everyone') === 'everyone') {
     for (const player of api.online || []) names.set(player.uuid, player.name);
     names.set(api.me.uuid, api.player);
     const zone = share.zones.find((z) => z.id === editing);
     for (const id of zone?.crew || []) if (!names.has(id)) names.set(id, share.contributors?.[id]?.name || id);
   }
   return names;
+}
+
+// The server projects only authorized rows. Crew changes alone need not interrupt a walk.
+function sameTarget(a, b) {
+  return !!b && a.id === b.id && a.name === b.name && a.min.every((v, i) => v === b.min[i] && a.max[i] === b.max[i]);
+}
+
+// A revision covers all crews. Only leave focus when this player's visible target changed or went away.
+// Replace the request base so a late save response cannot undo a newer poll.
+export function refreshZones(state, share) {
+  const target = state.focus || state.locating;
+  const current = target && share.zones.find((z) => z.id === target.id);
+  if (target && !sameTarget(target, current)) return false;
+  if (state.base.revision === share.zoneRevision) return true;
+  state.base = { ...state.base, revision: share.zoneRevision };
+  if (state.focus) state.focus = current;
+  const draft = state.draft;
+  if (draft) {
+    draft.confirm = false;
+    if (draft.id) {
+      const latest = share.zones.find((z) => z.id === draft.id);
+      draft.conflict = !sameTarget(draft.original, latest) || draft.original.crew.join() !== latest.crew.join();
+    }
+  }
+  return true;
+}
+
+export function zonePayload(sh, api, draft) {
+  const { id, name, values } = draft;
+  const crew = [...draft.crew.keys()];
+  if (draft.conflict || (!id && sh.zones.length >= 32)) return null;
+  const bounds = zoneBounds(values, sh.size);
+  const allowed = crewOptions(sh, api, id);
+  if (!bounds || !name.trim() || !crew.length || crew.length > 16 || crew.some((uuid) => !allowed.has(uuid)))
+    return null;
+  return { id, name: name.trim(), crew, ...bounds };
+}
+
+// Keep the original stage ranks for the mesh worker and drop stages with no blocks in this zone.
+export function zoneOrder(build, [sx, , sz], { min, max }) {
+  const limit = Math.min(
+    build.order.length,
+    max.reduce((n, v, i) => n * (v - min[i] + 1), 1),
+  );
+  const order = new Int32Array(limit),
+    flags = new Uint8Array(limit);
+  const starts = [0],
+    values = [],
+    ranks = [];
+  let n = 0;
+  for (let s = 0; s < build.values.length; s++) {
+    for (let k = build.starts[s]; k < build.starts[s + 1]; k++) {
+      const i = build.order[k],
+        x = i % sx,
+        z = Math.floor(i / sx) % sz,
+        y = Math.floor(i / (sx * sz));
+      if (x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2]) continue;
+      order[n] = i;
+      flags[n++] = build.flags[k];
+    }
+    if (n > starts[starts.length - 1]) {
+      starts.push(n);
+      values.push(build.values[s]);
+      ranks.push(s);
+    }
+  }
+  ranks.push(build.values.length);
+  return { order: order.subarray(0, n), flags: flags.subarray(0, n), starts, values, ranks };
+}
+
+export function zoneTop(data, { min, max }, iso) {
+  for (let y = max[1]; y >= min[1]; y--)
+    for (let z = min[2]; z <= max[2]; z++)
+      for (let x = min[0]; x <= max[0]; x++) {
+        const entry = data.palette[blockXYZ(data.sec, x, y, z)];
+        if (entry && !entry.air && !entry.t && (iso < 0 || entry.mid === iso)) return y;
+      }
+  return min[1];
 }
 
 // Keep the whole-build material rows, claims and inventory allocations independent of focus.

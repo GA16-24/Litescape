@@ -64,7 +64,16 @@ import {
 } from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
-import { crewOptions, sceneBounds, zoneBounds, zoneReport } from './zones.js';
+import {
+  crewOptions,
+  refreshZones,
+  sceneBounds,
+  zoneBounds,
+  zoneOrder,
+  zonePayload,
+  zoneReport,
+  zoneTop,
+} from './zones.js';
 
 holdImeKeys(window);
 
@@ -688,7 +697,7 @@ worker.onmessage = (e) => {
     // The top layer of the box is often sky: start on the highest one with blocks.
     return setLayer(
       'single',
-      topY(S.data.sec, (p) => !S.data.palette[p]?.air),
+      zones?.bounds ? zoneTop(S.data, zones.bounds, S.iso) : topY(S.data.sec, (p) => !S.data.palette[p]?.air),
     );
   }
   if (m.vis) {
@@ -777,8 +786,8 @@ function meshOpts() {
   return {
     y0,
     y1,
-    step: order ? S.step : -1,
-    steps: order ? order.values.length : 0,
+    step: order ? (order.ranks?.[S.step] ?? S.step) : -1,
+    steps: order ? S.data.build.values.length : 0,
     filter: S.status && !order ? S.filter : 'all',
     ghosts: S.ghosts,
     iso: order ? -1 : S.iso,
@@ -879,7 +888,7 @@ orderWorker.onmessage = (e) => {
   if (d !== S.data) return;
   d.build = e.data;
   worker.postMessage({ type: 'order', rank: e.data.rank }, [e.data.rank.buffer]);
-  S.step = S.jump ? firstToDo() : Math.min(S.step, d.build.values.length);
+  S.step = S.jump ? firstToDo() : Math.min(S.step, steps().values.length);
   S.jump = false;
   const pending = d.pendingView;
   d.pendingView = null;
@@ -902,6 +911,10 @@ function steps() {
     const [sx, sy, sz] = d.size;
     const palette = d.palette.map((e) => e && { n: e.n, p: e.p, air: e.air, t: e.t });
     orderWorker.postMessage({ id, sx, sy, sz, blocks: d.sec, palette });
+  }
+  if (d.build && zones?.bounds) {
+    if (zones.order?.source !== d.build) zones.order = { source: d.build, ...zoneOrder(d.build, d.size, zones.bounds) };
+    return zones.order;
   }
   return d.build || null;
 }
@@ -1481,8 +1494,9 @@ function walkStage() {
   const d = S.data;
   d.walkStage = !d.build;
   if (!d.build) return steps(); // the order worker calls back here when it's done
-  const k = d.build.order.indexOf(walkIndex()); // blocks the game places by itself aren't in the order: they show last
-  const stage = k < 0 ? d.build.values.length : seek(d.build.starts, k + 1) - 1;
+  const build = steps();
+  const k = build.order.indexOf(walkIndex()); // blocks the game places by itself aren't in the order: they show last
+  const stage = k < 0 ? build.values.length : seek(build.starts, k + 1) - 1;
   if (stage > S.step) setStep(stage);
 }
 
@@ -3267,7 +3281,7 @@ function renderTop() {
     }
     const asked = d.type === 'shared' && isLive() && findShared(d.id);
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
-    if (S.layerMode === 'order' && S.step === data.build?.values.length) renderOrderEnd();
+    if (S.layerMode === 'order' && data.build && S.step === steps().values.length) renderOrderEnd();
     if (S.counts && S.connected && isLive() && !S.statusErr)
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t(S.demo ? 'Simulated' : 'Live')}</span>`;
     if (d.type === 'shared' && !isLive())
@@ -4869,16 +4883,26 @@ function zonePost(base, fields) {
   });
 }
 
+function clearZoneTarget(state, target) {
+  if (target) zonePost(state.base, { action: 'clear', ...target }).catch(() => {});
+}
+
 function syncZones() {
   const sh = zoneShare();
   const base = sh && { session: S.api.zoneSession, id: sh.id, updated: sh.updated, revision: sh.zoneRevision };
-  const key = sh && JSON.stringify([base, sh.manage, S.api.me.uuid, S.data.scope]);
-  if (key === (zones?.key ?? null)) return false;
+  const key =
+    sh && JSON.stringify([base.session, sh.id, sh.updated, sh.manage, sh.dim, sh.origin, S.api.me.uuid, S.data.scope]);
   const old = zones;
+  if (key === (old?.key ?? null)) {
+    if (!old) return false;
+    const changed = old.base.revision !== base.revision;
+    if (refreshZones(old, sh)) return changed;
+  }
   zones = sh && { key, base, others: false };
-  if (old?.focus && old.scope === S.data?.scope) restoreZoneView(old);
-  if (old?.focus || old?.locating) {
-    zonePost(old.base, { action: 'clear' }).catch(() => {});
+  clearZoneTarget(old, old?.active);
+  clearZoneTarget(old, old?.pending);
+  if (old?.focus) {
+    if (old.scope === S.data?.scope) restoreZoneView(old);
     S.walk = null;
     syncWalkBox();
     remesh();
@@ -4886,7 +4910,7 @@ function syncZones() {
   if (old?.draft) {
     S.measure = [];
     if (S.pickMode === 'measure') setPickMode(null);
-    if (!old.busy && sh) toast(t('The shared zone changed. Refresh and try again.'), '', { error: true });
+    if (sh) toast(t('The shared zone changed. Refresh and try again.'), '', { error: true });
   }
   renderMeasure();
   return true;
@@ -4928,13 +4952,21 @@ function focusZone(sh, zone, located) {
     if (S.pickMode) setPickMode(null);
   }
   const bounds = zone && sceneBounds(zone, sh, S.data);
-  Object.assign(zones, { focus: zone, bounds, located, report: null });
+  Object.assign(zones, { focus: zone, bounds, located, report: null, order: null });
   countZone(S.status && S.shortfalls ? stateShortfalls(S.status, b64(S.shortfalls)) : null);
   S.walk = null;
   syncWalkBox();
   drawZone();
   if (zone) {
-    Object.assign(S, { pendingFit: true, iso: -1, filter: 'all', layerMode: 'all', jump: false });
+    Object.assign(S, {
+      pendingFit: true,
+      iso: -1,
+      filter: 'all',
+      layerMode: 'all',
+      layerChosen: false,
+      layerY: zoneTop(S.data, bounds, -1),
+      jump: false,
+    });
     renderLayers();
   } else restoreZoneView(zones);
   visibilityChanged();
@@ -4943,9 +4975,17 @@ function focusZone(sh, zone, located) {
 function startZone(sh, zone) {
   if (!sh.manage || !zones || zones.busy || syncZones() || (!zone && sh.zones.length >= 32)) return;
   const values = zone ? [...zone.min, ...zone.max] : measuredCorners(sh);
-  zones.draft = { id: zone?.id, name: zone?.name || '', crew: new Set(zone?.crew || []), values };
+  const names = crewOptions(sh, S.api, zone?.id);
+  zones.draft = {
+    original: zone,
+    id: zone?.id,
+    name: zone?.name || '',
+    crew: new Map(zone?.crew.map((id) => [id, names.get(id) || id])),
+    values,
+  };
   if (zones.focus) {
-    zonePost(zones.base, { action: 'clear' }).catch(() => {});
+    clearZoneTarget(zones, zones.active);
+    zones.active = null;
     focusZone(sh, null);
   }
   if (zone) S.measure = [];
@@ -4957,41 +4997,56 @@ function startZone(sh, zone) {
   else if (narrow.matches) toggle('inspector', false);
 }
 
-function zonePayload(sh) {
-  const { id, name, crew, values } = zones.draft;
-  const bounds = zoneBounds(values, sh.size);
-  const allowed = crewOptions(sh, S.api, id);
-  if (!bounds || !name.trim() || !crew.size || crew.size > 16 || [...crew].some((uuid) => !allowed.has(uuid)))
-    return null;
-  return { id, name: name.trim(), crew: [...crew], ...bounds };
-}
-
-async function changeZone(sh, fields, zone) {
+async function changeZone(fields, zone) {
   const state = zones;
   if (state.busy) return;
+  const base = state.base;
   state.busy = true;
-  state.locating = fields.action === 'locate';
+  state.locating = zone;
+  // A replay in any window supersedes the previous activation, even on the same zone.
+  const pending = zone && { zoneId: zone.id, focusId: crypto.randomUUID() };
+  state.pending = pending;
   renderInspector();
   try {
-    const result = await zonePost(state.base, fields);
-    if (zones !== state || !zoneShare()) return;
+    const result = await zonePost(
+      base,
+      fields.action === 'clear' ? { ...fields, ...state.active } : { ...fields, ...pending },
+    );
+    const current = zoneShare();
+    if (zones !== state || !current) {
+      clearZoneTarget(state, pending);
+      return;
+    }
     if (fields.action === 'locate' || fields.action === 'clear') {
-      if (zone && zone === state.focus) state.located = result.located;
-      else focusZone(sh, zone, result.located);
+      state.active = pending;
+      if (zone && state.focus) state.located = result.located;
+      else focusZone(current, zone && current.zones.find((z) => z.id === zone.id), result.located);
     } else {
       state.draft = null;
       setPickMode(null);
-      const current = zoneShare();
-      current.zones = result.zones;
-      current.zoneRevision = result.zoneRevision;
-      syncZones();
+      // A poll may already have observed this edit or a later one. Never roll it back.
+      if (base === state.base) {
+        current.zones = result.zones;
+        current.zoneRevision = result.zoneRevision;
+        syncZones();
+      }
       if (zones && fields.zone && !fields.zone.crew.includes(S.api.me.uuid)) zones.others = true;
     }
   } catch (err) {
+    clearZoneTarget(state, pending);
     if (zones === state)
-      toast(t('Check your connection and zone access, then try again.'), err.message, { error: true });
+      toast(
+        t(
+          base !== state.base && state.draft
+            ? 'The shared zone changed. Refresh and try again.'
+            : 'Check your connection and zone access, then try again.',
+        ),
+        err.message,
+        { error: true },
+      );
   } finally {
-    state.busy = state.locating = false;
+    state.busy = false;
+    state.pending = state.locating = null;
     renderInspector();
   }
 }
@@ -5005,13 +5060,13 @@ function zoneClick(button) {
   const sh = zoneShare();
   if (!sh || !zones || zones.busy || syncZones()) return;
   const zone = sh.zones.find((z) => z.id === button.dataset.zone);
-  if (zone) return changeZone(sh, { action: 'locate', zoneId: zone.id }, zone);
+  if (zone) return changeZone({ action: 'locate' }, zone);
   const focus = zones.focus;
   switch (button.id) {
     case 'zone-clear':
-      return changeZone(sh, { action: 'clear' }, null);
+      return changeZone({ action: 'clear' }, null);
     case 'zone-locate':
-      return changeZone(sh, { action: 'locate', zoneId: focus.id }, focus);
+      return changeZone({ action: 'locate' }, focus);
     case 'zone-edit':
       return startZone(sh, focus);
     case 'zone-new':
@@ -5023,12 +5078,16 @@ function zoneClick(button) {
       if (narrow.matches) toggle('inspector', false);
       return setPickMode('measure');
     case 'zone-save': {
-      const payload = zonePayload(sh);
-      if (payload) return changeZone(sh, { action: 'save', zone: payload });
+      const payload = zonePayload(sh, S.api, zones.draft);
+      if (payload) return changeZone({ action: 'save', zone: payload });
       break;
     }
+    case 'zone-copy':
+      Object.assign(zones.draft, { id: undefined, original: undefined, conflict: false });
+      return renderInspector();
     case 'zone-delete':
-      if (zones.draft.confirm) return changeZone(sh, { action: 'delete', zoneId: zones.draft.id });
+      if (zones.draft.conflict) return;
+      if (zones.draft.confirm) return changeZone({ action: 'delete', zoneId: zones.draft.id });
       zones.draft.confirm = true;
       renderInspector();
   }
@@ -5045,8 +5104,10 @@ function zoneInput(el) {
   if (!draft) return;
   if (el.id === 'zone-name') draft.name = el.value;
   if (el.dataset.crew) {
-    if (el.checked) draft.crew.add(el.dataset.crew);
+    if (el.checked)
+      draft.crew.set(el.dataset.crew, crewOptions(sh, S.api, draft.id).get(el.dataset.crew) || el.dataset.crew);
     else draft.crew.delete(el.dataset.crew);
+    return renderInspector();
   }
   if (el.dataset.zoneAxis) {
     if (S.pickMode === 'measure') {
@@ -5056,7 +5117,7 @@ function zoneInput(el) {
     draft.values[+el.dataset.zoneAxis] = el.valueAsNumber;
     drawZone();
   }
-  $('zone-save').disabled = !zonePayload(sh);
+  if ($('zone-save')) $('zone-save').disabled = !zonePayload(sh, S.api, zones.draft);
 }
 
 function zonesHtml(sh) {
@@ -5069,6 +5130,7 @@ function zonesHtml(sh) {
   const names = (draft || focus) && crewOptions(sh, S.api, draft?.id ?? focus?.id);
   let h = `<section class="panel" id="zones"><div class="panel-head"><h3>${t('Construction zones')}</h3>${add ? button('new', t('New zone')) : ''}</div>`;
   if (draft) {
+    for (const [id, name] of draft.crew) if (!names.has(id)) names.set(id, `${name} · ${t('Offline')}`);
     const coords = [t('From'), t('To')]
       .map(
         (label, row) =>
@@ -5085,8 +5147,9 @@ function zonesHtml(sh) {
       <input class="mat-filter" id="zone-name" maxlength="48" placeholder="${t('Zone name')}" aria-label="${t('Zone name')}" value="${esc(draft.name)}" ${off}>
       <div class="updated">${t('Assign 1–16 players with access')}</div>
       <div class="zone-list">${[...names].map(([id, name]) => `<label class="mat-hide"><input type="checkbox" data-crew="${esc(id)}" ${draft.crew.has(id) ? 'checked' : ''} ${off}>${esc(name)}</label>`).join('')}</div>
-      <div class="btn-row">${button('save', t('Save zone'), true, !zonePayload(sh))}${button('cancel', t('Cancel'))}
-        ${draft.id ? button('delete', t(draft.confirm ? 'Confirm deletion' : 'Remove')) : ''}</div>`;
+      ${draft.conflict ? `<p class="updated" role="alert">${t('This zone changed. Keep your draft as a new zone or cancel.')}</p>` : ''}
+      <div class="btn-row">${draft.conflict ? button('copy', t('New zone'), true, sh.zones.length >= 32) : button('save', t('Save zone'), true, !zonePayload(sh, S.api, zones.draft))}${button('cancel', t('Cancel'))}
+        ${draft.id && !draft.conflict ? button('delete', t(draft.confirm ? 'Confirm deletion' : 'Remove')) : ''}</div>`;
   } else if (focus) {
     const coords = [focus.min, focus.max].map((at) => at.map((v, i) => v + sh.origin[i]).join(', ')).join(' → ');
     h += `<div class="panel-head"><strong>${esc(focus.name)}</strong>${button('clear', t('Whole build'))}</div>
@@ -5529,12 +5592,13 @@ function renderLayers() {
   if (!data) return;
   $('layers').hidden = $('overlay').hidden === false;
   views.update($('overlay').hidden);
-  const top = data.size[1] - 1;
+  const top = zones?.bounds?.max[1] ?? data.size[1] - 1;
   for (const b of $('layer-mode').children) b.setAttribute('aria-checked', String(b.dataset.mode === S.layerMode));
   const sl = $('layer-slider');
   const wrap = $('layer-slider-wrap');
   if (S.layerMode === 'order') {
     const n = steps()?.values.length ?? 0;
+    sl.min = '0';
     sl.max = String(n);
     sl.value = String(S.step);
     sl.setAttribute('aria-label', t('Stage'));
@@ -5542,12 +5606,13 @@ function renderLayers() {
     $('layer-value').textContent = String(Math.min(S.step + 1, n));
     wrap.hidden = n === 0;
   } else {
+    sl.min = String(zones?.bounds?.min[1] ?? 0);
     sl.max = String(top);
     sl.value = String(S.layerY);
     sl.setAttribute('aria-label', t('Layer'));
     wrap.setAttribute('aria-disabled', String(S.layerMode === 'all'));
     $('layer-value').textContent = `y ${data.origin[1] + S.layerY}`; // a coordinate, the same in every language
-    wrap.hidden = top === 0;
+    wrap.hidden = top === +sl.min;
   }
   renderStep();
 }
@@ -5652,7 +5717,13 @@ const views = viewMenu({
     return S.layerMode === 'order' && !S.data.build ? null : S.data;
   },
   keyFor: (data) => (data.viewKey ??= viewpointKey(data.scope, data)),
-  capture: () => snapshot(camera, controls.target, orthoH, S),
+  capture: () =>
+    snapshot(
+      camera,
+      controls.target,
+      orthoH,
+      zones?.order && S.layerMode === 'order' ? { ...S, step: zones.order.ranks[S.step] } : S,
+    ),
   recall: restoreView,
   share: () => S.desc?.type === 'shared' && !S.data?.swapped && publicShare(S.desc.id),
 });
@@ -5680,6 +5751,10 @@ function restoreView(view, shared = false) {
   S.focus = S.walk = null;
   syncWalkBox();
   Object.assign(S, { layerMode, layerY, layerChosen, step, filter, ghosts, terrain, spawn, iso });
+  if (zones?.bounds) {
+    if (layerMode === 'order') S.step = steps().ranks.findIndex((rank) => rank >= step);
+    if (layerY < zones.bounds.min[1] || layerY > zones.bounds.max[1]) S.layerY = zoneTop(S.data, zones.bounds, iso);
+  }
   camera = restoreCamera(view, controls, persp, ortho);
   orthoH = view.halfHeight;
   resize();
@@ -5694,20 +5769,23 @@ function restoreView(view, shared = false) {
 function setLayer(mode, y) {
   if (!S.data) return;
   S.data.pendingView = null;
-  const top = S.data.size[1] - 1;
+  const bounds = zones?.bounds;
+  const top = bounds?.max[1] ?? S.data.size[1] - 1;
   if (mode === 'order' && S.layerMode !== 'order') {
     if (steps()) S.step = firstToDo();
     else S.jump = true;
   }
   if (mode === 'single' && y == null && !S.layerChosen) {
-    y = topY(S.data.sec, (p) => {
-      const block = S.data.palette[p];
-      return block && !block.air && !block.t && (S.iso < 0 || block.mid === S.iso);
-    });
+    y = bounds
+      ? zoneTop(S.data, bounds, S.iso)
+      : topY(S.data.sec, (p) => {
+          const block = S.data.palette[p];
+          return block && !block.air && !block.t && (S.iso < 0 || block.mid === S.iso);
+        });
   }
   if (mode) S.layerMode = mode;
   if (y != null) {
-    S.layerY = Math.max(0, Math.min(top, y));
+    S.layerY = Math.max(bounds?.min[1] ?? 0, Math.min(top, y));
     S.layerChosen = true;
   }
   renderLayers();
@@ -8736,7 +8814,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (!S.data) return;
   if ((k === 'PageUp' || k === 'PageDown') && (S.layerMode === 'all' || S.layerMode === 'order')) return;
-  const top = S.data.size[1] - 1;
+  const top = zones?.bounds?.max[1] ?? S.data.size[1] - 1;
   const act = {
     f: fit,
     r: () => e.repeat || open(S.desc, { force: true }),

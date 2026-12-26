@@ -886,6 +886,7 @@ export default {
     '此服务器的 Litescape 版本较旧，建造进度仍按原来的方块与世界比较。',
   'This view is gone': '此视图已不存在',
   "This zip has no shaders folder, so it isn't a shader pack": '此 zip 中没有 shaders 文件夹，因此不是光影包',
+  'This zone changed. Keep your draft as a new zone or cancel.': '区域已更改。你可以将草稿保留为新区域，也可以取消。',
   'Time of day': '时间',
   To: '终点',
   'Toggle details panel': '切换详情面板',

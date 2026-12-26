@@ -913,6 +913,8 @@ export default {
     '이 서버의 Litescape가 오래되어 건축 진행도는 여전히 원래 블록과 월드를 비교합니다.',
   'This view is gone': '이 보기는 더 이상 없어요',
   "This zip has no shaders folder, so it isn't a shader pack": '이 zip에는 shaders 폴더가 없어서 셰이더 팩이 아니에요',
+  'This zone changed. Keep your draft as a new zone or cancel.':
+    '이 구역이 변경되었습니다. 초안을 새 구역으로 유지하거나 취소하세요.',
   'Time of day': '시간대',
   To: '끝점',
   'Toggle details panel': '세부 정보 패널 열기/닫기',
