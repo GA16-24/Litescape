@@ -3445,7 +3445,7 @@ function renderInspector() {
   }
   if (unknownCount) facts.push([t('Unknown blocks'), fmt.format(unknownCount)]);
   if (data.palettes > 1) facts.push([t('Palettes'), t('Showing the first of {n}', { n: data.palettes })]);
-  h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}</h3>${S.counts ? '' : matShortcut}</div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
+  h += `<section class="panel"><div class="panel-head"><h3>${t('Overview')}${zones?.focus ? ` · ${t('Whole build')}` : ''}</h3>${S.counts ? '' : matShortcut}</div><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('')}</dl>`;
   h += blockReportHtml(data.blockReport);
   if (pl && !readOnly) {
     const busy = S.busy.has(pl.id) || !validAt(pl);
@@ -4876,7 +4876,7 @@ function syncZones() {
   if (key === (zones?.key ?? null)) return false;
   const old = zones;
   zones = sh && { key, base, others: false };
-  if (old?.focus && old.view === S.data) restoreZoneView(old);
+  if (old?.focus && old.scope === S.data?.scope) restoreZoneView(old);
   if (old?.focus || old?.locating) {
     zonePost(old.base, { action: 'clear' }).catch(() => {});
     S.walk = null;
@@ -4924,7 +4924,7 @@ function focusZone(sh, zone, located) {
   if (zone) {
     const { layerMode, layerY, layerChosen, filter, iso, step, jump } = S;
     zones.previous = { layerMode, layerY, layerChosen, filter, iso, step, jump };
-    zones.view = S.data;
+    zones.scope = S.data.scope;
     if (S.pickMode) setPickMode(null);
   }
   const bounds = zone && sceneBounds(zone, sh, S.data);
@@ -4941,7 +4941,7 @@ function focusZone(sh, zone, located) {
 }
 
 function startZone(sh, zone) {
-  if (!sh.manage || !zones || zones.busy || (!zone && sh.zones.length >= 32)) return;
+  if (!sh.manage || !zones || zones.busy || syncZones() || (!zone && sh.zones.length >= 32)) return;
   const values = zone ? [...zone.min, ...zone.max] : measuredCorners(sh);
   zones.draft = { id: zone?.id, name: zone?.name || '', crew: new Set(zone?.crew || []), values };
   if (zones.focus) {
@@ -4954,6 +4954,7 @@ function startZone(sh, zone) {
   toggle('inspector', true);
   $('zones')?.scrollIntoView({ block: 'nearest' });
   if (values.length === 6) $('zone-name')?.focus();
+  else if (narrow.matches) toggle('inspector', false);
 }
 
 function zonePayload(sh) {
@@ -4995,6 +4996,11 @@ async function changeZone(sh, fields, zone) {
   }
 }
 
+function cancelZone() {
+  zones.draft = null;
+  setPickMode(null);
+}
+
 function zoneClick(button) {
   const sh = zoneShare();
   if (!sh || !zones || zones.busy || syncZones()) return;
@@ -5011,10 +5017,10 @@ function zoneClick(button) {
     case 'zone-new':
       return startZone(sh);
     case 'zone-cancel':
-      zones.draft = null;
-      return setPickMode(null);
+      return cancelZone();
     case 'zone-pick':
       S.measure = [];
+      if (narrow.matches) toggle('inspector', false);
       return setPickMode('measure');
     case 'zone-save': {
       const payload = zonePayload(sh);
@@ -5060,7 +5066,7 @@ function zonesHtml(sh) {
   const button = (id, label, primary = false, disabled = false) =>
     `<button type="button" class="btn sm ${primary ? 'primary' : ''}" id="zone-${id}" ${disabled ? 'disabled' : off}>${label}</button>`;
   const add = sh.manage && !draft && !focus && sh.zones.length < 32;
-  const names = crewOptions(sh, S.api, draft?.id ?? focus?.id);
+  const names = (draft || focus) && crewOptions(sh, S.api, draft?.id ?? focus?.id);
   let h = `<section class="panel" id="zones"><div class="panel-head"><h3>${t('Construction zones')}</h3>${add ? button('new', t('New zone')) : ''}</div>`;
   if (draft) {
     const coords = [t('From'), t('To')]
@@ -8710,7 +8716,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (S.pinPick) return cancelPin();
-    if (zones?.draft && !zones.busy) return zoneClick($('zone-cancel') || { id: 'zone-cancel' });
+    if (zones?.draft && !zones.busy) return cancelZone();
     if (S.pickMode) return setPickMode(null);
     if (narrow.matches && !e.defaultPrevented) {
       const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));

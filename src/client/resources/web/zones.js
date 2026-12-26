@@ -1,4 +1,4 @@
-import { eachBlock } from './sections.js';
+import { blockXYZ } from './sections.js';
 import { isProblem, placedItems } from './walk.js';
 
 export function zoneBounds(values, size) {
@@ -28,19 +28,41 @@ export function crewOptions(share, api, editing) {
 
 // Keep the whole-build material rows, claims and inventory allocations independent of focus.
 export function zoneReport(data, status, shortfalls, { min, max }) {
-  const counts = Array(9).fill(0),
-    remaining = new Map(),
-    walk = [];
-  eachBlock(data.sec, (i, p, _slot, x, y, z) => {
-    if (x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2]) return;
+  const counts = Array(9).fill(0);
+  const remaining = new Map();
+  const [width, , depth] = data.sec.size;
+  const [x0, y0, z0] = min,
+    [x1, y1, z1] = max;
+  // Dense status order keeps Next problem bottom-up without sorting or scanning the rest of the share.
+  const rows = (visit) => {
+    for (let y = y0; y <= y1; y++)
+      for (let z = z0; z <= z1; z++) {
+        const start = (y * depth + z) * width;
+        for (let x = x0; x <= x1; x++) visit(start + x, x, y, z);
+      }
+  };
+  const block = (x, y, z) => {
+    const p = blockXYZ(data.sec, x, y, z);
     const entry = data.palette[p];
-    if (!entry || entry.air || entry.t) return;
+    return entry && !entry.air && !entry.t ? p : 0;
+  };
+  let problems = 0;
+  rows((i, x, y, z) => {
+    const p = block(x, y, z);
+    if (!p) return;
+    const entry = data.palette[p];
     const state = status[i] || 5;
     counts[state]++;
-    if (isProblem(state)) walk.push(i);
+    if (isProblem(state)) problems++;
     const amount = data.itemAmount(p, x, y, z);
     const left = amount - placedItems(state, amount, shortfalls?.[i]);
     if (left) remaining.set(entry.mid, (remaining.get(entry.mid) || 0) + left);
   });
-  return { counts, remaining: [...remaining].sort((a, b) => b[1] - a[1]), walk: Uint32Array.from(walk).sort() };
+  const walk = new Uint32Array(problems);
+  let next = 0;
+  if (problems)
+    rows((i, x, y, z) => {
+      if (isProblem(status[i]) && block(x, y, z)) walk[next++] = i;
+    });
+  return { counts, remaining: [...remaining].sort((a, b) => b[1] - a[1]), walk };
 }
