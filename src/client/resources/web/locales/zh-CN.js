@@ -738,7 +738,7 @@ export default {
   'Shared on this server': '此服务器上的共享',
   'Shared on {server}': '{server} 上的共享',
   'Shared plan changes since your previous copy. Build progress checks the world separately.':
-    '与上次打开的共享投影相比，以下方块有改动。建造进度会另行检查世界中的方块。',
+    '这里比较的是共享投影与上次打开的副本。建造进度会另行检查世界中的方块。',
   'Shared schematics updated': '共享的投影已更新',
   'Shared “{name}”': '已共享“{name}”',
   'Shared. Open it to choose who can see it': '已共享。打开它以选择谁可以查看',

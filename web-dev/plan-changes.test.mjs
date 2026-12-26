@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import zh from '../src/client/resources/web/locales/zh-CN.js';
 import { planChanges } from '../src/client/resources/web/plan-changes.js';
 
 const decode = (text) => Uint8Array.from(Buffer.from(text, 'base64'));
@@ -32,6 +33,17 @@ test('an aligned plan swap walks both world coordinates despite identical materi
     [dirt, stone],
   );
   assert.deepEqual(pair, original);
+});
+
+test('movement alone keeps the aligned plan unchanged and the Chinese introduction neutral', () => {
+  const aligned = { ...before, origin: [11, 64, 5] };
+  const result = planChanges({ before: aligned, after: aligned, moved: true, materials: {} }, decode);
+  assert.equal(result.moved, true);
+  assert.equal(result.added + result.removed + result.changed + result.state, 0);
+  assert.deepEqual(result.at, []);
+  const intro = zh['Shared plan changes since your previous copy. Build progress checks the world separately.'];
+  assert.match(intro, /共享投影.*上次打开的副本/);
+  assert.doesNotMatch(intro, /有改动|有变化|已更改/);
 });
 
 test('a placed repeater retains its transformed facing and one delay change', () => {
