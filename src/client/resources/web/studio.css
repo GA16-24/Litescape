@@ -175,6 +175,12 @@
 #studio [data-action="reopen"] {
   background: var(--text);
   color: var(--bg);
+  &:hover:enabled {
+    background: color-mix(in srgb, var(--text) 88%, var(--bg));
+  }
+  & kbd {
+    color: inherit;
+  }
 }
 .st-diff {
   justify-content: space-between;
