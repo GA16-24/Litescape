@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { dbl, nbt, overlap, pack, short } from '../desktop/nbt-fixture.mjs';
+import { DAMAGED, parse, readLitematic } from '../src/client/resources/web/schematic.js';
 import { compareSchematics } from '../src/client/resources/web/schematic-diff.js';
 import { fromDense, sections, set } from '../src/client/resources/web/sections.js';
 
@@ -123,6 +126,7 @@ test('unsupported or missing data can never prove equality', () => {
     [line([3]), 'unknown-state'],
     [line([1], [stone, dirt]), 'unknown-state'],
     [line([1], [air, { n: 'minecraft:stone' }]), 'unknown-state'],
+    [line([1], [air, { ...stone, properties: new Uint8Array() }]), 'unknown-state'],
     [line([1], [air, { id: 'minecraft:lever', properties: { powered: true } }]), 'unknown-state'],
   ]) {
     const result = compareSchematics(input, input);
@@ -133,4 +137,99 @@ test('unsupported or missing data can never prove equality', () => {
   const partial = compareSchematics(line([1, 3]), line([2, 1]));
   assert.equal(partial.complete, false);
   assert.deepEqual(partial.totals, { added: 0, removed: 0, changed: 1, state: 0 });
+});
+
+const structure = (palette, state, pos = [0, 0, 0]) =>
+  parse(gunzipSync(nbt({ size: [1, 1, 1], palette, blocks: [{ pos, state }] })));
+const litematic = (palette, state) =>
+  parse(
+    gunzipSync(
+      nbt({
+        Regions: {
+          one: {
+            Position: { x: 0, y: 0, z: 0 },
+            Size: { x: 1, y: 1, z: 1 },
+            BlockStatePalette: palette,
+            BlockStates: pack([state], 2),
+          },
+        },
+      }),
+    ),
+  );
+
+test('a malformed entry cannot borrow a valid palette key in either order or format', () => {
+  const valid = { Name: 'minecraft:repeater', Properties: { delay: '1' } };
+  const literal = { Name: 'minecraft:repeater[delay=1]' };
+  for (const read of [structure, litematic]) {
+    const reference = read([valid], 0);
+    for (const input of [
+      read([valid, literal], 1),
+      read([literal, valid], 0),
+      read(
+        [
+          { Name: 'mod:a', Properties: { a: '1,b=2' } },
+          { Name: 'mod:a', Properties: { a: '1', b: '2' } },
+        ],
+        1,
+      ),
+    ]) {
+      assert.equal(compareSchematics(input, reference).complete, false);
+      assert.equal(compareSchematics(input, input).complete, false);
+    }
+  }
+});
+
+test('conflicting aliases cannot hide an unknown state before or after parsing', () => {
+  for (const state of [
+    { ...stone, Name: 'minecraft:dirt' },
+    { ...stone, Properties: { facing: 'north' } },
+  ]) {
+    for (const input of [line([1], [air, state]), structure([state], 0), litematic([state], 0)]) {
+      assert.equal(compareSchematics(input, line([1])).complete, false);
+    }
+  }
+});
+
+test('overlapping empty states preserve the earlier log and the original stored palette', () => {
+  const base = parse(gunzipSync(overlap({ cap: 'minecraft:air' })));
+  for (const cap of ['air', 'minecraft:cave_air', 'void_air', 'minecraft:structure_void']) {
+    const raw = readLitematic(gunzipSync(overlap({ cap })), undefined, true);
+    assert.equal(raw.regions.cap.BlockStatePalette[0].Name, cap);
+    assert.equal(raw.palette[3].Name, cap);
+    assert.deepEqual(raw.storedCounts, [0, 1, 1, 1]);
+    const result = compareSchematics(base, raw);
+    assert.equal(result.complete, true);
+    assert.deepEqual(result.changes, []);
+  }
+});
+
+test('structure positions and state indices cannot wrap into valid Int32 slots', () => {
+  for (const n of [2 ** 32, -(2 ** 32)]) {
+    assert.throws(() => structure([stone], 0, dbl(n, 0, 0)), { message: DAMAGED });
+    assert.throws(() => structure([stone], dbl(n)[0]), { message: DAMAGED });
+  }
+});
+
+test('Sponge dimensions accept signed shorts without wrapping wider numbers', () => {
+  for (const Version of [2, 3]) {
+    const sponge = (Width, n = 1) => {
+      const Palette = { 'minecraft:stone': 0 };
+      const Data = Buffer.alloc(n);
+      return parse(
+        gunzipSync(
+          nbt({
+            Version,
+            Width,
+            Height: 1,
+            Length: 1,
+            ...(Version === 2 ? { Palette, BlockData: Data } : { Blocks: { Palette, Data } }),
+          }),
+        ),
+      );
+    };
+    for (const n of [65537, -65535]) assert.throws(() => sponge(n), { message: DAMAGED });
+    const wide = sponge(short(-1), 65535);
+    assert.deepEqual(wide.size, [65535, 1, 1]);
+    assert.equal(compareSchematics(wide, sponge(65535, 65535)).complete, true);
+  }
 });

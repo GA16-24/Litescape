@@ -14,18 +14,35 @@ type Change = { x: number; y: number; z: number; kind: Kind; before: State | nul
 type Reason = 'origin' | 'multiple-palettes' | 'incomplete' | 'unknown-state';
 const PAGE = 10_000;
 
+const record = (v: Properties) =>
+  v !== null &&
+  typeof v === 'object' &&
+  (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+
 // Match fileview's empty cells. Compare saved states directly, before any approximation for display.
 function normalize(entry: Input['palette'][number], states: Map<string, State>) {
   const name = entry?.id ?? entry?.Name;
+  if (entry?.id !== undefined && entry.Name !== undefined && entry.id !== entry.Name) return undefined;
   if (typeof name !== 'string' || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(name)) return undefined;
   const id = name.includes(':') ? name : `minecraft:${name}`;
   const props = entry.properties ?? entry.Properties ?? {};
   if (entry.properties === null || entry.Properties === null) return undefined;
-  if (typeof props !== 'object' || Array.isArray(props)) return undefined;
+  if (!record(props)) return undefined;
   const keys = Object.keys(props).sort();
+  const other = entry.Properties;
+  if (
+    entry.properties !== undefined &&
+    other !== undefined &&
+    (!record(other) ||
+      Object.keys(other).length !== keys.length ||
+      keys.some((k) => !Object.hasOwn(other, k) || other[k] !== props[k]))
+  )
+    return undefined;
   if (/^minecraft:((cave_|void_)?air|structure_void)$/.test(id)) return keys.length ? undefined : null;
+  const reserved = /[[\],=]/;
+  if (keys.some((k) => !k || reserved.test(k) || typeof props[k] !== 'string' || !props[k] || reserved.test(props[k])))
+    return undefined;
   const properties = Object.fromEntries(keys.map((k) => [k, props[k]]));
-  if (keys.some((k) => !k || typeof props[k] !== 'string' || !props[k])) return undefined;
   const key = JSON.stringify([id, properties]);
   if (!states.has(key)) states.set(key, { id, properties });
   return states.get(key);
