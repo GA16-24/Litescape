@@ -93,14 +93,14 @@ export function workspace(host) {
           `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
       )
       .join('');
-  const narrow = () => {
-    app.classList.toggle('st-fold', width.matches);
-    app.classList.toggle('st-hide', width.matches);
-  };
-  narrow();
-  width.addEventListener('change', narrow);
-  shell.innerHTML = `<aside id="st-nav">
- <div class="st-row">${button('sidebar', t('Toggle sidebar'), icon.sidebar)}<strong>Litescape</strong> ${t('Studio')}</div>
+  const sidebarIcon = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+ <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path class="inset" d="m16 15-3-3 3-3"/></svg>`;
+  shell.innerHTML = `<header id="st-header" class="st-row">${button('sidebar', t('Toggle sidebar'), sidebarIcon)}
+ <span class="st-product"><img src="logo.svg" alt="" draggable="false" width="28" height="28"><strong>Litescape</strong>${t('Studio')}</span>
+ ${button('exit', t('Exit Studio'), `${icon.back}<span class="st-details-label">${t('Details')}</span>`)}
+ <strong id="st-name"></strong><small role="status" id="st-status"></small>
+ ${button('undo', t('Undo'), '↶')}${button('redo', t('Redo'), '↷')}${button('inspector', t('Toggle inspector'), icon.panel)}</header>
+ <aside id="st-nav">
  ${button('search', t('Search commands'), `${icon.cmd + t('Search')}<kbd>${host.mod} K</kbd>`)}
  <h3>${t('Schematic files')}</h3><div id="st-file"></div>
  <h3>${t('Layers')}</h3><div id="st-modes">${Object.entries(modes)
@@ -109,15 +109,34 @@ export function workspace(host) {
  <label class="st-row"><input aria-label="${t('Layer')}" type="range" id="st-layer" min="0" max="${source.size[1] - 1}"><output id="st-height"></output></label>
  <h3>${t('Materials')}</h3><div id="st-list"></div>
  ${button('shortcuts', t('Keyboard shortcuts'), `${t('Keyboard shortcuts')}<kbd>?</kbd>`)}</aside>
- <header id="st-header" class="st-row">${button('sidebar', t('Toggle sidebar'), icon.sidebar)}${button('exit', t('Exit Studio'), icon.back + t('Details'))}
- <strong id="st-name"></strong><small role="status" id="st-status"></small>
- ${button('undo', t('Undo'), '↶')}${button('redo', t('Redo'), '↷')}${button('inspector', t('Toggle inspector'), icon.panel)}</header>
  <aside id="st-panel"></aside>
  <dialog id="st-dialog" aria-labelledby="st-title"></dialog>`;
   app.append(shell);
   canvas.parentElement.append(dock);
   canvas.tabIndex = 0;
   app.classList.add('in-studio');
+  const header = local('header');
+  const sidebar = header.querySelector('[data-action="sidebar"]');
+  const inspector = header.querySelector('[data-action="inspector"]');
+  if (getComputedStyle(document.documentElement).getPropertyValue('--mac-inset')) header.classList.add('st-mac');
+  sidebar.title += `   ${host.mod} B`;
+  sidebar.setAttribute('aria-controls', 'st-nav');
+  inspector.setAttribute('aria-controls', 'st-panel');
+  function panels(nav, panel) {
+    if (!nav && local('nav').contains(document.activeElement)) sidebar.focus({ preventScroll: true });
+    if (!panel && local('panel').contains(document.activeElement)) inspector.focus({ preventScroll: true });
+    app.classList.toggle('st-fold', !nav);
+    app.classList.toggle('st-hide', !panel);
+    sidebar.setAttribute('aria-expanded', nav);
+    sidebar.setAttribute('aria-pressed', nav);
+    inspector.setAttribute('aria-expanded', panel);
+  }
+  const navOpen = () => !app.classList.contains('st-fold');
+  const panelOpen = () => !app.classList.contains('st-hide');
+  const showPanel = () => panels(!width.matches && navOpen(), true);
+  const narrow = () => panels(!width.matches, !width.matches);
+  narrow();
+  width.addEventListener('change', narrow);
   const dialog = local('dialog');
   function modal(label, body) {
     dialog.innerHTML = `<div class="st-row"><strong id="st-title">${esc(label)}</strong>${button('close', t('Close'), icon.x)}</div>${body}`;
@@ -202,6 +221,8 @@ export function workspace(host) {
 
   async function run(fn) {
     if (dead || busy) return;
+    // Disabling the history buttons during a redraw blurs the one just clicked.
+    const historyButton = header.querySelector('[data-action="undo"]:focus, [data-action="redo"]:focus');
     busy = true;
     const active = session,
       rev = session.revision;
@@ -215,6 +236,12 @@ export function workspace(host) {
     } finally {
       busy = false;
       render();
+      if (historyButton && !dead && document.activeElement === document.body) {
+        const target = historyButton.disabled
+          ? header.querySelector('[data-action="undo"]:enabled, [data-action="redo"]:enabled')
+          : historyButton;
+        (target || canvas).focus({ preventScroll: true });
+      }
     }
   }
   async function update(change) {
@@ -240,12 +267,10 @@ export function workspace(host) {
     const s = state();
     switch (id) {
       case 'sidebar':
-        app.classList.toggle('st-fold');
-        if (width.matches) app.classList.add('st-hide');
+        panels(!navOpen(), !width.matches && panelOpen());
         break;
       case 'inspector':
-        app.classList.toggle('st-hide');
-        if (width.matches) app.classList.add('st-fold');
+        panels(!width.matches && navOpen(), !panelOpen());
         break;
       case 'shortcuts':
         return modal(
@@ -345,8 +370,7 @@ export function workspace(host) {
             if (current() && !stale && S.vis) {
               receipt = checked;
               attempt = 'display';
-              app.classList.remove('st-hide');
-              if (width.matches) app.classList.add('st-fold');
+              showPanel();
               // The live status already reports the failure. A sticky toast would cover Retry.
               return;
             }
@@ -375,8 +399,7 @@ export function workspace(host) {
   function choose(i) {
     if (busy || session.comparing) return;
     selected = i;
-    if (width.matches) app.classList.add('st-fold');
-    app.classList.remove('st-hide');
+    showPanel();
     render();
   }
   shell.onclick = (e) => {

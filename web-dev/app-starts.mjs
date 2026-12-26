@@ -435,7 +435,23 @@ async function studioCopy(page, source, path, farm) {
   await swap();
   await page.locator('#st-header [data-action=undo]').click();
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
-  await page.locator('#st-header [data-action=redo]:enabled').click();
+  const redo = page.locator('#st-header [data-action=redo]:enabled');
+  await redo.waitFor();
+  assert.ok(await redo.evaluate((button) => button === document.activeElement), 'Undo should focus Redo');
+  await redo.click();
+  const undo = page.locator('#st-header [data-action=undo]:enabled');
+  await undo.waitFor();
+  assert.ok(await undo.evaluate((button) => button === document.activeElement), 'Redo should focus Undo');
+
+  const toggle = page.locator('#studio [data-action=sidebar]');
+  assert.equal(await toggle.getAttribute('aria-controls'), 'st-nav');
+  await page.locator('#st-nav [data-action=search]').press('ControlOrMeta+b');
+  assert.ok(await page.locator('#st-nav').isHidden());
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(await toggle.evaluate((button) => button === document.activeElement));
+  await page.keyboard.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.ok(await page.locator('#st-nav').isVisible());
   await app.evaluate(({ dialog }, filePath) => {
     const choices = [null, filePath, null, 'defer', `${filePath}.late.litematic`, `${filePath}.retry.litematic`];
     dialog.showSaveDialog = async () => {
