@@ -168,7 +168,9 @@ public final class LitWebClient implements ClientModInitializer {
 		//?} else
 		//var category = "key.category.litweb.litescape";
 		openKey = register(new KeyMapping("key.litweb.open", InputConstants.UNKNOWN.getValue(), category));
-		var replay = register(new KeyMapping("key.litweb.zone_replay", InputConstants.KEY_K, category));
+		// BuildPrint binds K to focus the held block.
+		int replayKey = Schematics.BUILDPRINT ? InputConstants.KEY_Y : InputConstants.KEY_K;
+		var replay = register(new KeyMapping("key.litweb.zone_replay", replayKey, category));
 		var outline = register(new KeyMapping("key.litweb.zone_outline", InputConstants.UNKNOWN.getValue(), category));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> ZoneFeedback.tick(mc, replay, outline));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> ZoneFeedback.reset());

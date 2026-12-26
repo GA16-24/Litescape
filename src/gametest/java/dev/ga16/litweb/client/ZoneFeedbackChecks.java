@@ -12,6 +12,7 @@ public final class ZoneFeedbackChecks {
 		KeyMapping replay = key(mc, "key.litweb.zone_replay");
 		KeyMapping outline = key(mc, "key.litweb.zone_outline");
 		check(replay.isDefault() && !replay.isUnbound() && outline.isUnbound(), "default bindings");
+		check(replay.getDefaultKey().equals(InputConstants.getKey(Schematics.BUILDPRINT ? "key.keyboard.y" : "key.keyboard.k")), "replay default");
 		for (KeyMapping other : mc.options.keyMappings)
 			check(other == replay || !other.same(replay), "replay conflicts with " + other.getName());
 		String dim = mc.level.dimension().identifier().toString();
