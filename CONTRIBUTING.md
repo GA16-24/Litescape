@@ -44,11 +44,20 @@ Observed: The four windows disappeared at layer 3 and reappeared at layer 4.
 Motion, timing or camera: no
 ```
 
-- For any change under `src/client/resources/web/` or `desktop/`, including a move out of either directory, show the same state and viewport on `main` and your branch. Copy the template table out of its comment and keep a **Before | After** pair for each affected surface. Use distinct GitHub uploads in Markdown image cells. For the viewer, `node web-dev/serve.mjs` serves game test fixtures on port 8194.
+- For any change under `src/client/resources/web/` or `desktop/`, including a move out of either directory, show the same state and viewport on `main` and your branch. Copy the template table out of its comment and keep a **Before | After** pair for each affected surface. Use distinct GitHub uploads in Markdown image cells.
 - Answer the motion, timing or camera question for every PR. If yes, add a short recording showing the interaction. Put `Recording: ` and the GitHub attachment URL on one line.
 - Test multiplayer changes on a dedicated server with at least two clients or explain why you couldn't. For shaders, name the packs you tried.
 
 Upload media to the PR. Keep it out of git. If a fixture misses the state, extend the game test. Describe any remaining gaps for the maintainer to resolve before merge.
+
+#### Viewer captures from two worktrees
+
+Choose one game test recording that works with both revisions. Look for `state-3.json` in `versions/26.3/build/run/clientGameTest/litweb-fixtures`. In both terminals, set `fixtures='/absolute/path/to/litweb-fixtures'` using that same directory. Start each server from its own checkout.
+
+- **Before** on `main` — `node web-dev/serve.mjs 18194 "$fixtures"`
+- **After** on your branch — `node web-dev/serve.mjs 18195 "$fixtures"`
+
+Use the URL each process prints after it starts. If a port is busy, leave its listener alone and retry that command on another unused port. Match the viewer state, browser settings and viewport across the two URLs. Stop your servers with Ctrl+C when done.
 
 ### Independent review
 
