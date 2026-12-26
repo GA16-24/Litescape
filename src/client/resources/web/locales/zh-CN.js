@@ -325,6 +325,7 @@ export default {
     '它会以 Litematica 放置的形式显示在游戏中。所有者更新后请重新加载。',
   'Its schematic file stays in your schematics folder.': '投影文件仍保留在你的 schematics 文件夹中。',
   'Join a world': '进入世界',
+  'Join the server and open the updated build.': '请加入服务器并打开更新后的共享建筑。',
   'Keep on when Minecraft restarts': 'Minecraft 重启后保持开启',
   'Keep {name} full of': '让{name}一直装满',
   'Kept in this browser.': '保存在这个浏览器里。',
@@ -887,7 +888,6 @@ export default {
   'This browser no longer has {name}': '此浏览器中已没有 {name}',
   "This build doesn't exist. Check that the link is complete.": '此建筑不存在。请检查链接是否完整。',
   'This build has more blocks than this device can show': '此建筑的方块数超过了此设备能显示的上限',
-  'This build is different from the copy you opened before.': '这个建筑和你之前打开的副本不同。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建筑一次显示的方块太多，这台设备无法承受。请尝试较小的部分，或使用 Litescape 应用。',
   'This build was removed': '此建筑已被移除',

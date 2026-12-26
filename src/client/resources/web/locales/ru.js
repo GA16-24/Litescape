@@ -348,6 +348,7 @@ export default {
     'В игре она видна как размещение Litematica. Загрузите её снова, когда владелец обновит копию.',
   'Its schematic file stays in your schematics folder.': 'Файл схематики остаётся в папке schematics.',
   'Join a world': 'Войдите в мир',
+  'Join the server and open the updated build.': 'Зайдите на сервер и откройте обновлённую постройку.',
   'Keep on when Minecraft restarts': 'Не выключать при перезапуске Minecraft',
   'Keep {name} full of': 'Держать {name} полным',
   'Kept in this browser.': 'Хранятся в этом браузере.',
@@ -945,8 +946,6 @@ export default {
   "This build doesn't exist. Check that the link is complete.": 'Такой постройки нет. Проверьте, что ссылка полная.',
   'This build has more blocks than this device can show':
     'В этой постройке больше блоков, чем может показать это устройство',
-  'This build is different from the copy you opened before.':
-    'Эта постройка отличается от копии, которую вы открывали раньше.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'В этой постройке видно слишком много блоков сразу для этого устройства. Попробуйте часть поменьше или приложение Litescape.',
   'This build was removed': 'Эта постройка удалена',

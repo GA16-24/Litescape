@@ -336,6 +336,7 @@ export default {
     'ゲーム内に Litematica の配置として表示されます。所有者が更新したら、もう一度読み込んでください。',
   'Its schematic file stays in your schematics folder.': 'ファイルは schematics フォルダーに残ります。',
   'Join a world': 'ワールドに参加',
+  'Join the server and open the updated build.': 'サーバーに参加して、更新された建築を開いてください。',
   'Keep on when Minecraft restarts': 'Minecraft の再起動後もオンのままにする',
   'Keep {name} full of': '{name}を満タンにするアイテム',
   'Kept in this browser.': 'このブラウザーに保存されます。',
@@ -923,7 +924,6 @@ export default {
     'この建築は存在しません。リンクが途中で切れていないか確認してください。',
   'This build has more blocks than this device can show':
     'この建築には、この端末で表示できるより多くのブロックがあります',
-  'This build is different from the copy you opened before.': 'この建築は、前に開いたコピーと違います。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'この建築は、この端末で一度に表示するにはブロックが多すぎます。もっと小さい部分か、Litescape アプリで試してください。',
   'This build was removed': 'この建築は削除されました',

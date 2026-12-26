@@ -1654,7 +1654,7 @@ function focusBlock() {
   if (!f || f.key !== keyOf(S.desc) || !S.data) return;
   S.focus = null;
   const { origin, size } = S.data;
-  if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
+  if (!f.change && f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
   S.data.pendingView = null;
   const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
@@ -4877,17 +4877,20 @@ async function showChanges() {
   const c = { key: keyOf(S.desc), busy: true, on: true, k: -1 };
   S.changes = c;
   renderInspector();
+  const view = S.data;
   try {
-    const saved = isLive() ? '' : `&server=${encodeURIComponent(viewServer())}`;
-    const revision = S.data.revision ? `&revision=${encodeURIComponent(S.data.revision)}` : '';
-    const reply = await api(`api/changes?id=${encodeURIComponent(S.desc.id)}${saved}${revision}`);
-    const { planChanges } = await import('./plan-changes.js');
+    const { readChanges } = await import('./plan-changes.js');
     if (S.changes !== c) return;
-    if (!S.data || S.data.scope !== viewScope(S.desc)) throw new Error(t('The plan changed. Reopen the shared build.'));
-    c.data = planChanges(reply, b64);
-    if (!c.data) throw new Error(t('Some blocks are unknown. The plans cannot be compared.'));
+    c.data = await readChanges(api, S.desc.id, isLive() ? '' : viewServer(), view, b64);
+    if (S.data !== view || view.scope !== viewScope(S.desc)) c.stale = true;
+    else if (!c.data) c.err = t('Some blocks are unknown. The plans cannot be compared.');
   } catch (err) {
+    c.stale = err.status === 409;
     c.err = err.message;
+  }
+  if (c.stale) {
+    c.data = null;
+    c.err = isLive() ? t('The plan changed. Reopen the shared build.') : t('Join the server and open the updated build.');
   }
   if (S.changes !== c) return;
   c.busy = false;
@@ -4943,7 +4946,7 @@ function stepChange(dir) {
   if (!n) return;
   c.k = c.k < 0 ? (dir > 0 ? 0 : n - 1) : (c.k + dir + n) % n;
   S.pendingFit = false;
-  S.focus = { key: c.key, at: c.data.at.slice(3 * c.k, 3 * c.k + 3) };
+  S.focus = { key: c.key, change: true, at: c.data.at.slice(3 * c.k, 3 * c.k + 3) };
   focusBlock();
   syncChangeBox();
   renderInspector();
@@ -4972,9 +4975,13 @@ function changesHtml() {
   const x = c?.data;
   let h = `<section class="panel" id="changes" tabindex="-1"><div class="panel-head"><h3>${t('What changed')}</h3>${c?.busy ? `<span class="row-meta">${t('Comparing…')}</span>` : ''}</div>`;
   const p = (text, role = '') => `<p class="updated" ${role} style="margin:0 0 10px">${text}</p>`;
-  if (!x)
-    return `${h}${p(t('This build is different from the copy you opened before.'))}${c?.err ? p(esc(c.err), 'role="alert"') : ''}<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="changes-show" data-changes ${c?.busy ? 'disabled' : ''}>${ICON.eye}${t('Show what changed')}</button></div></section>`;
-  h += p(t('Shared plan changes since your previous copy. Build progress checks the world separately.'));
+  h += c?.err
+    ? p(esc(c.err), 'role="alert"')
+    : p(t('Shared plan changes since your previous copy. Build progress checks the world separately.'));
+  if (!x) {
+    if (c?.stale && !isLive()) return `${h}</section>`;
+    return `${h}<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="changes-show" data-changes ${c?.busy ? 'disabled' : ''}>${c?.stale ? ICON.retry + t('Reload view') : ICON.eye + t('Show what changed')}</button></div></section>`;
+  }
   const total = (x.added || 0) + (x.removed || 0) + (x.changed || 0) + (x.state || 0);
   if (x.apart)
     h += p(t("It moved and changed size, so its blocks can't be lined up. Only the materials are compared."));
@@ -6352,7 +6359,7 @@ $('inspector').addEventListener('click', (e) => {
   }
   const un = t.closest('[data-unsubstitute]');
   if (un) return substitute(un.dataset.for, un.dataset.unsubstitute, false);
-  if (t.closest('[data-changes]')) return showChanges();
+  if (t.closest('[data-changes]')) return S.changes?.stale ? open(S.desc, { force: true }) : showChanges();
   if (t.closest('[data-changes-toggle]') && S.changes) {
     S.changes.on = !S.changes.on;
     drawChanges();

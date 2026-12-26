@@ -339,6 +339,7 @@ export default {
   'Its schematic file stays in your schematics folder.':
     'Le fichier de la schematic reste dans votre dossier schematics.',
   'Join a world': 'Rejoignez un monde',
+  'Join the server and open the updated build.': 'Rejoins le serveur et ouvre la construction mise à jour.',
   'Keep on when Minecraft restarts': 'Garder activé au redémarrage de Minecraft',
   'Keep {name} full of': 'Garder {name} plein de',
   'Kept in this browser.': 'Gardées dans ce navigateur.',
@@ -940,8 +941,6 @@ export default {
     "Cette construction n'existe pas. Vérifiez que le lien est complet.",
   'This build has more blocks than this device can show':
     'Cette construction a plus de blocs que cet appareil ne peut en afficher',
-  'This build is different from the copy you opened before.':
-    'Cette construction diffère de la copie que vous avez ouverte avant.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     "Cette construction affiche trop de blocs à la fois pour cet appareil. Essayez une partie plus petite, ou l'application Litescape.",
   'This build was removed': 'Cette construction a été supprimée',

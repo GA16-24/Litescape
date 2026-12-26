@@ -23,6 +23,15 @@ function plan({ size, origin, palette, blocks }, decode) {
   return { origin, palette: palette.map(parseState), blocks: fromDense(size, dense) };
 }
 
+// A stale phone poll must not select a newer pair just because another window opened it.
+export async function readChanges(api, id, server, view, decode) {
+  const key = view.revision ? 'revision' : 'summary';
+  if (!view[key]) return null;
+  const query = new URLSearchParams({ id, [key]: view[key] });
+  if (server) query.set('server', server);
+  return planChanges(await api(`api/changes?${query}`), decode);
+}
+
 /** Adapt the shared engine's result to the existing outline and walk, keeping only displayed states. */
 export function planChanges(reply, decode) {
   if (!('before' in reply || 'after' in reply)) return reply;
@@ -44,6 +53,7 @@ export function planChanges(reply, decode) {
     was = [],
     now = [],
     kinds = [];
+  result.changes.sort((a, b) => a.y - b.y || a.z - b.z || a.x - b.x);
   for (const change of result.changes) {
     at.push(change.x, change.y, change.z);
     was.push(index(change.before));

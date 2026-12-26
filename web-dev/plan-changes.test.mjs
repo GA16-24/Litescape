@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import zh from '../src/client/resources/web/locales/zh-CN.js';
-import { planChanges } from '../src/client/resources/web/plan-changes.js';
+import { planChanges, readChanges } from '../src/client/resources/web/plan-changes.js';
 
 const decode = (text) => Uint8Array.from(Buffer.from(text, 'base64'));
 const row = (indices, ...states) => ({
@@ -82,4 +82,31 @@ test('a partial page shows only totals, and legacy material summaries pass throu
   assert.equal(summary.at, undefined);
   const legacy = { apart: true, materials: { [stone]: 1 } };
   assert.equal(planChanges(legacy, decode), legacy);
+});
+
+test('a delayed phone or hashless view must identify its own pair and cannot request raw plans', async () => {
+  const stale = Object.assign(new Error('stale'), { status: 409 });
+  const api = async (path) => {
+    assert.equal(path, 'api/changes?id=share&summary=AB&server=server%3Aone');
+    throw stale;
+  };
+  await assert.rejects(readChanges(api, 'share', 'server:one', { summary: 'AB' }, decode), stale);
+  assert.equal(await readChanges(() => assert.fail('unversioned request'), 'share', '', {}, decode), null);
+  const summary = { changed: 2, materials: {} };
+  assert.equal(await readChanges(async (path) => {
+    assert.equal(path, 'api/changes?id=share&summary=BC');
+    return summary;
+  }, 'share', '', { summary: 'BC' }, decode), summary);
+});
+
+test('changes walk by Y, Z, X across additions and removals and include distant removals', () => {
+  const pair = (a, b) => planChanges({before:a, after:b, materials:{}}, decode);
+  const layers = (ids) => ({ ...row(ids, stone), size: [1, 2, 2] });
+  assert.deepEqual(pair(layers([0,1,1,0]),layers([1,0,0,1])).at, [-20,64,5,-20,64,6,-20,65,5,-20,65,6]);
+  const long = new Array(100).fill(0);
+  long[0] = long[99] = 1;
+  assert.deepEqual(pair(row(long,stone),row([1],stone)).at, [79,64,5]);
+  const marker = pair(row([1,2],stone,'minecraft:structure_void'),row([1,0],stone));
+  assert.deepEqual(marker.at, []);
+  assert.deepEqual(marker.materials, {});
 });

@@ -337,6 +337,7 @@ export default {
     'Sie erscheint im Spiel als Litematica-Platzierung. Lade sie erneut, nachdem der Besitzer sie aktualisiert hat.',
   'Its schematic file stays in your schematics folder.': 'Die Schematic-Datei bleibt in deinem Schematics-Ordner.',
   'Join a world': 'Betritt eine Welt',
+  'Join the server and open the updated build.': 'Tritt dem Server bei und öffne das aktualisierte Bauwerk.',
   'Keep on when Minecraft restarts': 'Beim Neustart von Minecraft eingeschaltet lassen',
   'Keep {name} full of': '{name} voll halten mit',
   'Kept in this browser.': 'Nur in diesem Browser gespeichert.',
@@ -937,8 +938,6 @@ export default {
   "This build doesn't exist. Check that the link is complete.":
     'Diesen Bau gibt es nicht. Prüfe, ob der Link vollständig ist.',
   'This build has more blocks than this device can show': 'Dieser Bau hat mehr Blöcke, als dieses Gerät anzeigen kann',
-  'This build is different from the copy you opened before.':
-    'Dieser Bau unterscheidet sich von der Kopie, die du vorher geöffnet hast.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'Dieser Bau zeigt für dieses Gerät zu viele Blöcke auf einmal. Versuch es mit einem kleineren Teil oder mit der Litescape-App.',
   'This build was removed': 'Dieser Bau wurde entfernt',
