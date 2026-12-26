@@ -4,7 +4,17 @@
 // On headless Linux, prefix the last command with xvfb-run -a -s "-screen 0 1280x1024x24" for the desktop layout.
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { copyFileSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
@@ -111,6 +121,7 @@ try {
   writeFileSync(join(home, 'schematics.json'), JSON.stringify([...recent, COTTAGE]));
   const other = join(home, 'cottage.litematic');
   copyFileSync(COTTAGE, other);
+  utimesSync(other, 1699999900, 1699999900);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
   }, other);
@@ -217,6 +228,8 @@ try {
   );
   const bundled = await app.evaluate(() => process.resourcesPath);
   checkJars(join(import.meta.dirname, '../build/libs'), join(bundled, 'mod'));
+  assert.equal(await farm.locator('#studio-enter').isVisible(), false);
+  await studioCopy(reopened, other, join(home, 'studio-copy.litematic'), farm);
 
   // A fresh process builds the native menu with the language saved by the viewer.
   await app.close();
@@ -275,4 +288,381 @@ function checkJars(input, bundled) {
     const digest = (dir) => hash('sha256', readFileSync(join(dir, name)));
     assert.equal(digest(bundled), digest(input), `Wrong packaged bytes for ${name}`);
   }
+}
+
+// Start the lazy import just as the poll returns a new listing. Try again with the refresh queued.
+async function studioRefresh(page, source) {
+  await page.evaluate(() => {
+    const get = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await get(...args);
+      if (args[0] !== 'api/state') return response;
+      const state = await response.json();
+      if (state.files.some((f) => location.hash === `#/file/${f.id}` && f.modified === 1700000000000)) {
+        window.fetch = get;
+        const enter = document.getElementById('studio-enter');
+        const entering = enter.onclick();
+        const delay = window.setTimeout;
+        window.setTimeout = (fn, ms, ...rest) => {
+          if (ms !== 450) return delay(fn, ms, ...rest);
+          window.setTimeout = delay;
+          const staleEntry = enter.onclick();
+          return delay(async () => {
+            await Promise.all([entering, staleEntry]);
+            window.refreshRan = !document.getElementById('studio');
+            fn();
+          }, ms);
+        };
+      }
+      return Response.json(state);
+    };
+  });
+  utimesSync(source, 1700000000, 1700000000);
+  await page.waitForFunction(() => window.refreshRan !== undefined);
+  assert.ok(await page.evaluate(() => window.refreshRan));
+  await page.locator('#studio-enter').waitFor();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+}
+
+// The regular Desktop entry must use the same file picker and leave the normal viewer untouched.
+async function studioCopy(page, source, path, farm) {
+  const original = hash('sha256', readFileSync(source));
+  const url = page.url();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await studioRefresh(page, source);
+  const mesher = page.workers().find((worker) => worker.url().endsWith('/mesher.js'));
+  // Throw inside the real unlimited Desktop worker. Only its normal handler can release Studio.
+  const failMeshes = (count) =>
+    mesher.evaluate((left) => {
+      const chunk = self.chunk;
+      self.chunk = (opts, ...args) => {
+        if (!opts.studio || opts.maxFaces !== Infinity) return chunk(opts, ...args);
+        if (!--left) self.chunk = chunk;
+        throw new RangeError('Studio chunk fault');
+      };
+    }, count);
+  const order = page.locator('#layer-mode [data-mode=order]');
+  const stage = page.locator('#layer-slider');
+  // Capture one fresh stage per action, regardless of how many chunks the worker sends.
+  const stageMask = async (action) => {
+    await mesher.evaluate(() => {
+      const chunk = self.chunk;
+      self.stage = Promise.withResolvers();
+      self.chunk = (opts, vis, ...args) => {
+        if (opts.step === 1 && vis.includes(2)) {
+          self.chunk = chunk;
+          self.stage.resolve(vis.toString());
+        }
+        return chunk(opts, vis, ...args);
+      };
+    });
+    await action();
+    return mesher.evaluate(() => {
+      const { promise, reject } = self.stage;
+      const timer = setTimeout(() => reject(Error('Missing Order ghosts')), 5000);
+      return promise.finally(() => clearTimeout(timer));
+    });
+  };
+  await order.click();
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  const mask = await stageMask(() => stage.fill('1'));
+  await page.locator('#studio-enter').click();
+  const review = page.locator('#st-panel [data-action=review]');
+  await review.waitFor();
+  assert(await review.isDisabled());
+  const input = page.locator('#palette-input');
+  const compose = async () => {
+    const selected = await input.getAttribute('aria-activedescendant');
+    assert.ok(selected);
+    for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+      for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+        const allowed = await input.evaluate(
+          (el, init) => el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })),
+          { key, ...ime },
+        );
+        assert.ok(allowed);
+        assert.ok(await input.isVisible());
+        assert.equal(await input.getAttribute('aria-activedescendant'), selected);
+      }
+    }
+  };
+  const swap = async (fail = false) => {
+    await page.locator('#st-nav [data-action=search]').click();
+    await input.fill('minecraft:lever');
+    await compose();
+    await input.press('Enter');
+    await page.locator('#st-panel [data-action=replace]').click();
+    await input.fill('minecraft:dirt');
+    await compose();
+    await input.press('Enter');
+    if (fail) await page.locator('#toasts .error .t-close').click();
+    else await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  };
+  await failMeshes(1);
+  await swap(true);
+  assert.ok(await review.isDisabled());
+  assert.equal(await stageMask(() => page.locator('#st-header [data-action=exit]').click()), mask);
+  await page.locator('#layer-mode [data-mode=order][aria-checked=true]').waitFor();
+  await page.waitForFunction(() => document.getElementById('layer-slider').value === '1');
+  await page.locator('#layer-mode [data-mode=all]').click();
+  await page.locator('#studio-enter').click();
+  await swap();
+  // With no ordinary viewer draft, another window's language change must still leave Studio intact.
+  for (const language of ['en', 'de']) {
+    await farm.evaluate((code) => localStorage.setItem('litweb.lang', code), language);
+    await page.waitForFunction((code) => document.getElementById('set-lang').value === code, language);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'de');
+    assert.ok(await review.isEnabled());
+  }
+  // Failing the undo and the restoration must leave a usable exit without offering a save.
+  await failMeshes(2);
+  await page.locator('#st-header [data-action=undo]').click();
+  await page.locator('#toasts .error .t-close').click();
+  assert.ok(await review.isDisabled());
+  await page.locator('#st-header [data-action=exit]').click();
+  await page.locator('#st-dialog [data-action=discard]').click();
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await page.locator('#jump-mats').waitFor();
+  const { x, y } = await cottage(page);
+  await page.locator('[data-pin-add]').click();
+  await page.mouse.click(x, y);
+  await page.locator('#pin-text').fill('Source only');
+  await order.click();
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  await stage.fill('1');
+  await page.locator('#studio-enter').click();
+  await page.locator('#st-modes [data-action=all][aria-pressed=true]').waitFor();
+  await swap();
+  await page.locator('#st-header [data-action=undo]').click();
+  await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  const redo = page.locator('#st-header [data-action=redo]:enabled');
+  await redo.waitFor();
+  assert.ok(await redo.evaluate((button) => button === document.activeElement), 'Undo should focus Redo');
+  await redo.click();
+  const undo = page.locator('#st-header [data-action=undo]:enabled');
+  await undo.waitFor();
+  assert.ok(await undo.evaluate((button) => button === document.activeElement), 'Redo should focus Undo');
+
+  const toggle = page.locator('#studio [data-action=sidebar]');
+  assert.equal(await toggle.getAttribute('aria-controls'), 'st-nav');
+  await page.locator('#st-nav [data-action=search]').press('ControlOrMeta+b');
+  assert.ok(await page.locator('#st-nav').isHidden());
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.ok(await toggle.evaluate((button) => button === document.activeElement));
+  await page.keyboard.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.ok(await page.locator('#st-nav').isVisible());
+  await app.evaluate(({ dialog }, filePath) => {
+    const choices = [null, filePath, null, 'defer', `${filePath}.late.litematic`, `${filePath}.retry.litematic`];
+    dialog.showSaveDialog = async () => {
+      const filePath = choices.shift();
+      if (filePath === 'defer')
+        return new Promise((resolve) => {
+          globalThis.chooseCopy = (dest) => resolve({ filePath: dest, canceled: false });
+        });
+      return { filePath, canceled: !filePath };
+    };
+  }, path);
+  const save = async () => {
+    await review.click();
+    await page.locator('#st-dialog [data-action=save]').click();
+  };
+  const schematics = () => globSync('*.litematic', { cwd: home }).sort();
+  const beforeCancel = schematics();
+  await save();
+  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  assert.equal(page.url(), url);
+  assert.deepEqual(schematics(), beforeCancel);
+  await save();
+  const open = page.locator('#st-dialog [data-action=reopen]');
+  await open.waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(hash('sha256', readFileSync(source)), original);
+  assert.notEqual(hash('sha256', readFileSync(path)), original);
+  const status = page.locator('#st-status');
+  const saved = await status.textContent();
+  assert.equal(await status.getAttribute('data-tone'), 'saved');
+  // Both cancellation and a failed retry keep the first receipt without reporting another success.
+  await page.locator('#st-dialog [data-action=close]').click();
+  const afterSave = schematics();
+  await save();
+  await page.locator('#st-panel [data-action=reopen]:enabled').waitFor();
+  assert.deepEqual(schematics(), afterSave);
+  assert.equal(await status.getAttribute('data-tone'), '');
+  assert.notEqual(await status.textContent(), saved);
+  await save();
+  await app.evaluate(async () => {
+    for (let i = 0; !globalThis.chooseCopy && i < 500; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    if (!globalThis.chooseCopy) throw Error('Save dialog did not open');
+  });
+  const bytes = readFileSync(source);
+  const modified = Buffer.from(bytes);
+  modified[4] ^= 1;
+  const second = `${path}.second.litematic`;
+  try {
+    writeFileSync(source, modified);
+    utimesSync(source, 1700000000, 1700000000);
+    await app.evaluate((_, dest) => {
+      globalThis.chooseCopy(dest);
+      delete globalThis.chooseCopy;
+    }, second);
+    await page.locator('#toasts .error .t-close').click();
+    assert(!existsSync(second));
+    assert.equal(await status.getAttribute('data-tone'), 'error');
+    assert(await page.locator('#st-panel [data-action=reopen]').isEnabled());
+  } finally {
+    writeFileSync(source, bytes);
+    utimesSync(source, 1700000000, 1700000000);
+  }
+
+  // Change a verified copy after save. A failed reopen must revoke the receipt, even after dismissal.
+  const replacement = join(home, 'replacement.tmp');
+  writeFileSync(replacement, bytes, { flag: 'wx' });
+  renameSync(replacement, path);
+  await page.locator('#st-panel [data-action=reopen]').click();
+  await page.locator('#toasts .error .t-close').click();
+  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(await page.locator('#studio [data-action=reopen]').count(), 0);
+  assert.notEqual(await status.textContent(), saved);
+  assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
+
+  // Fail only the copy's mesh. The restored draft can offer a retry only after another disk check.
+  const win = await app.browserWindow(page);
+  const size = await win.evaluate((w) => w.getContentSize());
+  const retry = page.locator('#st-panel [data-action=reopen]:enabled');
+  for (const changeFile of [true, false]) {
+    if (!changeFile) {
+      await page.locator('#gl').focus();
+      for (const key of ['m', 'Enter', 'Enter']) await page.keyboard.press(key);
+      await page.locator('#st-panel [data-action=clear]').waitFor();
+    }
+    await save();
+    await open.waitFor();
+    if (!changeFile) {
+      await win.evaluate((w) => w.setContentSize(960, 660));
+      await page.waitForFunction(() => innerWidth <= 960);
+    }
+    await failMeshes(1);
+    await page.evaluate(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (msg, ...args) {
+        if (msg.type !== 'mesh' || !msg.opts.studio) return post.call(this, msg, ...args);
+        Worker.prototype.postMessage = post;
+        window.failCopy = () => {
+          delete window.failCopy;
+          post.call(this, msg, ...args);
+        };
+      };
+    });
+    await open.click();
+    await page.waitForFunction(() => !!window.failCopy);
+    if (changeFile) {
+      const late = `${path}.late.litematic`;
+      const time = await page.evaluate(async () => {
+        const { files } = await (await fetch('api/state')).json();
+        return files.find((f) => f.name === 'studio-copy.litematic.late').modified / 1000;
+      });
+      writeFileSync(replacement, bytes, { flag: 'wx' });
+      utimesSync(replacement, time, time);
+      renameSync(replacement, late);
+    }
+    await page.evaluate(() => window.failCopy());
+    if (changeFile) await page.locator('#toasts .error .t-close').click();
+    else await retry.waitFor();
+    assert.equal(page.url(), url);
+    assert.ok(await review.isEnabled());
+    assert.equal(await page.locator('#st-panel [data-action=reopen]').count(), changeFile ? 0 : 1);
+  }
+  // A second recoverable error must not stack over the action or survive a successful retry.
+  await failMeshes(1);
+  await retry.click();
+  await retry.waitFor();
+  assert.equal(await status.getAttribute('data-tone'), 'error');
+  // Parking the source pin can independently warn about unsaved local notes.
+  const previewErrors = page.locator('#toasts .error').filter({ hasText: await status.textContent() });
+  assert.equal(await previewErrors.count(), 0);
+  await retry.click();
+  await page.waitForURL((u) => u.href !== url);
+  await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  assert.equal(await status.textContent(), '');
+  assert.equal(await previewErrors.count(), 0);
+  await win.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
+  await page.waitForFunction(() => innerWidth > 960);
+  const back = page.locator('#st-header [data-action=back]');
+  const forward = page.locator('#st-header [data-action=forward]');
+  const copyUrl = page.url();
+  const visits = () => page.evaluate(() => navigation.entries().map((entry) => entry.key));
+  const keys = await visits();
+  assert.equal(await forward.count(), 1, 'Studio needs real file navigation');
+  assert.ok(await forward.isDisabled());
+  await back.click();
+  await page.waitForURL(url);
+  await page.locator('#st-header [data-action=forward]:enabled').waitFor();
+  await swap();
+  await forward.click();
+  await page.locator('#st-dialog [data-action=close]').first().click();
+  await page.waitForURL(url);
+  assert.ok(await review.isEnabled());
+  assert.deepEqual(await visits(), keys);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+]' : 'Alt+ArrowRight');
+  await page.locator('#st-dialog [data-action=discard]').click();
+  await page.waitForURL(copyUrl);
+  await page.locator('#st-header [data-action=back]:enabled').waitFor();
+  assert.ok(await forward.isDisabled());
+  assert.ok(await review.isDisabled());
+  assert.deepEqual(await visits(), keys);
+  assert.equal(hash('sha256', readFileSync(source)), original);
+  await page.locator('#st-header [data-action=exit]').click();
+  await page.locator('#jump-mats').waitFor();
+  assert.equal(await page.locator('#pin-text').count(), 0);
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(url).hash);
+  await page.locator('#pin-text').waitFor();
+  assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
+  await page.locator('[data-pin-cancel]').click();
+  await delayedOrderRecall(page);
+}
+
+async function delayedOrderRecall(page) {
+  await page.click('#layer-mode [data-mode=order]');
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  await page.locator('#layer-slider').fill('1');
+  await page.click('#act-views');
+  await page.fill('#view-name', 'Saved stage');
+  await page.click('#view-save');
+  const saved = page.locator('#view-list [aria-label="Saved stage"]');
+  await saved.waitFor();
+
+  // Reload without cached ranks. Let the real Order job finish only after Studio owns the view.
+  await page.reload();
+  await page.click('#act-views');
+  await saved.evaluate((item) => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.blocks && message.palette) {
+        window.releaseOrder = () => post.call(this, message, ...args);
+        return;
+      }
+      if (message.type === 'order') {
+        Worker.prototype.postMessage = post;
+        window.ranksReady = true;
+      }
+      post.call(this, message, ...args);
+    };
+    item.click();
+  });
+  await page.click('#studio-enter');
+  await page.click('#studio-tools [data-tool=in]');
+  await page.evaluate(() => window.releaseOrder());
+  await page.waitForFunction(() => window.ranksReady);
+  assert.equal(await page.getAttribute('#layer-mode [aria-checked=true]', 'data-mode'), 'all');
+
+  // Cancel only the pending recall. The saved stage still works in Details.
+  await page.click('#st-header [data-action=exit]');
+  await page.click('#act-views');
+  await saved.click();
+  await page.locator('#layer-mode [data-mode=order][aria-checked=true]').waitFor();
+  assert.equal(await page.inputValue('#layer-slider'), '1');
 }

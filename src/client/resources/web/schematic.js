@@ -372,8 +372,12 @@ const entitiesOf = (list, by = [0, 0, 0]) =>
  * A .litematic as { name, author, dataVersion, size, palette, blocks, entities }, regions merged (later ones win),
  * blocks in 16³ sections (sections.js) like the viewer keeps them, palette entry 0 air, entities as entityOf gives them.
  */
-export const readLitematic = (nbt, max = MAX_SECTIONS) =>
-  litematicOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())), max);
+export function readLitematic(nbt, max = MAX_SECTIONS, keepRegions = false) {
+  const root = readNbt(nbt, SKIP, {}, lists(blockEntityReader()));
+  const result = litematicOf(root, max);
+  if (keepRegions) result.regions = root.Regions;
+  return result;
+}
 
 function litematicOf(root, max) {
   if (!compound(root.Regions)) throw new Error(DAMAGED);
@@ -414,12 +418,15 @@ function litematicOf(root, max) {
   if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
   const blocks = sections(size, max);
   const { palette, add } = paletteBuilder();
+  // A whole-file replacement also writes states that a later region covers in the merged view.
+  const storedCounts = regions.length > 1 ? [0] : null;
   for (const {
     r,
     size: [rx, ry, rz],
     min,
   } of regions) {
     const ids = r.BlockStatePalette.map(add);
+    if (storedCounts) while (storedCounts.length < palette.length) storedCounts.push(0);
     // Litematica packs entries back to back, so one can span two words.
     const bits = Math.max(2, 32 - Math.clz32(r.BlockStatePalette.length - 1));
     const mask = 2 ** bits - 1;
@@ -434,7 +441,10 @@ function litematicOf(root, max) {
           if (off + bits > 32) v |= words[word + 1] << (32 - off);
           start += bits;
           const id = ids[v & mask];
-          if (id) set(blocks, x + min[0] - lo[0], y + min[1] - lo[1], z + min[2] - lo[2], id);
+          if (id) {
+            if (storedCounts) storedCounts[id]++;
+            set(blocks, x + min[0] - lo[0], y + min[1] - lo[1], z + min[2] - lo[2], id);
+          }
         }
   }
   const entities = regions.flatMap((g) =>
@@ -452,6 +462,7 @@ function litematicOf(root, max) {
   );
   return {
     ...metadata(root.Metadata, root.MinecraftDataVersion),
+    ...(storedCounts && { storedCounts }),
     size,
     palette,
     blocks: packed(blocks),

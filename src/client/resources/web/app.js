@@ -418,12 +418,213 @@ let needsRender = true;
 let pickQueued = false;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
+// Studio keeps the scene mounted. Reopening a checked copy and following file history change the selection.
+let studio = null,
+  studioLoad = null,
+  parentSearch = null,
+  pointerAim = false;
+const enterStudio = document.createElement('button');
+enterStudio.type = 'button';
+enterStudio.id = 'studio-enter';
+enterStudio.className = 'btn sm';
+enterStudio.hidden = true;
+enterStudio.textContent = t('Studio');
+$('act-measure').before(enterStudio);
+function eligibleStudio() {
+  return (
+    !NO_GAME &&
+    !FARM_TEST &&
+    S.api?.app &&
+    S.desc?.type === 'file' &&
+    S.data?.canSaveReplacements &&
+    S.data.scope === viewScope(S.desc) &&
+    S.raw?.data.sec === S.data.sec &&
+    !S.data.swapped &&
+    !activeSwaps().length &&
+    !!S.data.revision
+  );
+}
+function leaveStudio(next, original, isolated, stage, resume) {
+  if (!$('palette').hidden) closePalette();
+  studio.destroy();
+  studio = null;
+  parentSearch = null;
+  setPickMode(null);
+  hideHover();
+  if (next) return open(next, { resume });
+  if (S.desc.id === original) {
+    if (stage !== null) {
+      S.layerMode = 'order';
+      S.step = stage;
+    }
+    if (isolated) S.iso = S.data.mats.findIndex((m) => m.n === isolated);
+  }
+  if (!S.vis) {
+    resize();
+    return open(S.desc, { force: true });
+  }
+  if (S.layerMode === 'order' || S.iso >= 0) visibilityChanged();
+  renderAll();
+  resize();
+  enterStudio.focus();
+}
+// Hold the old selection until all chunks have arrived and the checked copy still matches disk.
+let studioMesh = null;
+async function drawStudio(data, listing) {
+  const previous = S.data;
+  const token = Symbol('studio');
+  S.loadingKey = token;
+  const desc = listing ? { type: 'file', id: data.id } : S.desc;
+  const raw = { ...data };
+  const checkCopy = async () => {
+    const check = await api(
+      `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
+    );
+    if (check.revision !== data.revision || studioMesh.done !== meshSeq || meshQueued)
+      throw Error(t('This file changed since you opened it'));
+  };
+  let drawing = false;
+  showOverlay(loadingHtml(desc));
+  try {
+    await show(desc, data, token, false);
+    if (S.data !== data) throw Error(t('This file changed since you opened it'));
+    studioMesh = Promise.withResolvers();
+    drawing = true;
+    await studioMesh.promise;
+    drawing = false;
+    if (listing) {
+      await checkCopy();
+      if (S.pinDraft) {
+        S.pinDraft.held = true;
+        lists.holdDraft(keyOf(S.desc), S.pinDraft);
+      }
+      resetPins();
+      S.api = listing;
+      S.desc = desc;
+      S.sig = data.scope = raw.scope = viewScope(desc);
+      S.raw = { key: keyOf(desc), data: raw };
+      showHash(hashOf(desc), true);
+      clearChanges();
+      renderAll();
+    }
+  } catch (error) {
+    if (S.data !== previous) {
+      previous.loadToken = token;
+      // A fresh worker load forgets the ranks transferred by Order. Rebuild them on demand.
+      previous.build = null;
+      previous.building = false;
+      studioMesh = Promise.withResolvers();
+      try {
+        prepare(previous, previous.atlas, false, false);
+        await studioMesh.promise;
+      } catch (recovery) {
+        S.vis = null;
+        throw recovery;
+      }
+      // Only a failed mesh with a fully restored draft and unchanged file can offer another attempt.
+      if (listing && drawing && S.vis) {
+        await checkCopy();
+        return { displayError: error };
+      }
+    }
+    throw error;
+  } finally {
+    studioMesh = null;
+    if (S.loadingKey === token) hideOverlayIfLoaded();
+  }
+}
+function studioPreview(at, measuring) {
+  cursor.visible = !!at;
+  if (at) cursor.position.set(...at.map((v, i) => v - S.data.origin[i] + 0.5));
+  drawMeasure(measuring && S.measure.length ? at : null);
+  needsRender = true;
+}
+function canEnterStudio() {
+  return !studio && eligibleStudio() && !S.loadingKey && S.vis && !composing() && !take && !S.pendingSwaps;
+}
+enterStudio.onclick = async () => {
+  if (!canEnterStudio()) return;
+  const before = S.data;
+  try {
+    if (!$('studio-css')) {
+      const css = document.createElement('link');
+      css.id = 'studio-css';
+      css.rel = 'stylesheet';
+      css.href = 'studio.css';
+      document.head.append(css);
+    }
+    const { workspace } = await import('./studio.js');
+    if (before !== S.data || !canEnterStudio()) return;
+    hideHover();
+    views.close();
+    for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
+    const original = S.desc.id;
+    const isolated = before.mats[S.iso]?.n;
+    const stage = S.layerMode === 'order' ? S.step : null;
+    studio = workspace({
+      S,
+      canvas,
+      t,
+      esc,
+      icon: ICON,
+      mod: MOD,
+      matIcon,
+      nameOf,
+      blockInfo,
+      api,
+      sectionsOf,
+      file: () => viewName(S.desc) || S.data.name,
+      fit,
+      layer: setLayer,
+      measure: (on) => setPickMode(on ? 'measure' : null),
+      endpoint: measureClick,
+      preview: studioPreview,
+      draw: drawStudio,
+      leave: (next, resume) => leaveStudio(next, original, isolated, stage, resume),
+      historyFile: (hash) => {
+        const d = parseHash(hash);
+        return d?.type === 'file' && exists(d) ? d : null;
+      },
+      replacing: () => !!picking,
+      search: () => openPalette(''),
+      picker: openSwapPicker,
+      error: (err) => toast(t('Studio'), err.message, { error: true }),
+      grid: (on) => {
+        if (gridHelper) gridHelper.visible = on;
+        needsRender = true;
+      },
+      scale: () => (camera === ortho ? ortho.zoom / orthoH : 1 / controls.getDistance()),
+      zoom: (sign) => {
+        const factor = 1.15 ** sign;
+        if (camera === ortho) {
+          ortho.zoom *= factor;
+          ortho.updateProjectionMatrix();
+        } else camera.position.lerp(controls.target, 1 - 1 / factor);
+        controls.update();
+        needsRender = true;
+      },
+    });
+    before.pendingView = null; // Keep the ranks, but don't let a delayed Details recall move the Studio camera.
+    // Order and isolation belong to Details. A late order reply must not remesh a checked copy.
+    if (S.iso >= 0 || stage !== null) {
+      if (stage !== null) S.layerMode = 'all';
+      S.iso = -1;
+      S.pendingFit = false;
+      visibilityChanged();
+      studio.render();
+    }
+    resize();
+  } catch (err) {
+    toast(t('Studio'), err.message, { error: true });
+  }
+};
+
 let turn = null; // the camera's animated turn to a side: { from, dTheta, dPhi, t0, done }
 function resize() {
   if (take) return; // e.g. the details card growing with a status poll; the take resizes when it ends
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
-  const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
+  const w = studio ? 0 : $('inspector').offsetWidth; // not its rect: that moves while the card animates in
   inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
   const measure = $('measure-card').classList;
@@ -466,6 +667,9 @@ const orderSpace = new ResizeObserver(() => {
 });
 for (const id of ['order-card', 'layers', 'cam-preset']) orderSpace.observe($(id));
 controls.addEventListener('change', () => {
+  if (studio) {
+    studio.tools.render();
+  }
   pickQueued = true;
   needsRender = true;
   if (camera === ortho) syncPreset();
@@ -682,6 +886,7 @@ worker.onmessage = (e) => {
   const superseded = m.seq !== meshSeq || (S.loadingKey && S.loadingKey !== S.data.loadToken);
   if (m.failed) {
     if (superseded) return; // a newer request may fit; the mesher draws every chunk again for it
+    if (studioMesh) return studioMesh.reject(Error(t("Couldn't load this view")));
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -703,6 +908,7 @@ worker.onmessage = (e) => {
   if (m.vis) {
     S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current
     pickQueued = true;
+    if (!studioMesh) studio?.changed();
     syncPins(); // markers need to know which blocks show
     spawnMarks.geometry.dispose();
     spawnMarks.geometry = new THREE.BufferGeometry();
@@ -755,8 +961,22 @@ worker.onmessage = (e) => {
     frameBlocks();
   }
   focusBlock();
+  if (studioMesh) {
+    if (m.done && !meshQueued && S.vis) {
+      studioMesh.done = m.seq;
+      studioMesh.resolve();
+    }
+    return;
+  }
   hideOverlayIfLoaded();
-  if (m.done && !meshQueued) meshesShown++;
+  if (m.done && !meshQueued) {
+    meshesShown++;
+    // History opens the file through the normal viewer. Only resume Studio for that exact load.
+    if (studioLoad && studioLoad === S.data.loadToken) {
+      studioLoad = null;
+      enterStudio.onclick();
+    }
+  }
 };
 
 // The light that spawn marks and shader packs work out takes 7 bytes for every position of the box, air included.
@@ -799,6 +1019,7 @@ function meshOpts() {
     iris: shaderWanted(),
     separateAo: !!iris?.separateAo,
     maxFaces: MAX_FACES,
+    studio: !!studioMesh,
     eye: camera.position.toArray(),
     ...lodView(),
   };
@@ -818,7 +1039,7 @@ function lodSoon() {
   if (!(S.data?.nonAir > LOD_BLOCKS)) return;
   clearTimeout(lodTimer);
   lodTimer = setTimeout(() => {
-    if (S.data && !meshQueued) worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
+    if (S.data && !meshQueued && !studioMesh) worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
   }, 250);
 }
 
@@ -952,8 +1173,13 @@ const loadNames = () => {
 };
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
-async function open(desc, { force = false, replace = false, radius = null } = {}) {
+async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
   if (!desc) return;
+  if (studio) {
+    showHash(hashOf(S.desc), false);
+    if (!force && keyOf(desc) !== keyOf(S.desc)) studio.action('exit', desc);
+    return;
+  }
   if (!force) FILES?.cancelAutoOpen();
   const { at, viewpoint, ...view } = desc;
   desc = view;
@@ -990,6 +1216,7 @@ async function open(desc, { force = false, replace = false, radius = null } = {}
   renderTop();
   clearChanges(); // a reload may bring another version
   const token = Symbol(key);
+  studioLoad = resume ? token : null;
   S.loadingKey = token;
   const big = S.data && !changedView;
   if (S.connected === false) {
@@ -1160,6 +1387,8 @@ function prepare(data, atlas, refit, local) {
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
   entityMeshes = new THREE.Group();
+  // Each chunk's UVs belong to the atlas it was built with.
+  if (studio) for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   if (atlasTex) atlasTex.dispose();
   atlasTex = new THREE.CanvasTexture(atlas.canvas);
   atlasTex.magFilter = THREE.NearestFilter;
@@ -1965,8 +2194,10 @@ async function saveSwapped() {
 }
 
 let picking = null; // the view and options for replacing a block while the palette is open
-async function openSwapPicker(from) {
-  const d = S.data;
+async function openSwapPicker(from, opener) {
+  const parent = parentSearch;
+  const d = S.data,
+    owner = studio;
   let rows;
   try {
     rows = await blocksToPick();
@@ -1974,14 +2205,15 @@ async function openSwapPicker(from) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (d !== S.data || !canEditSwaps()) return;
+  if (owner !== studio || d !== S.data || !canEditSwaps()) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
   const fromBe = d.palette[m.pal[0]].be;
   // Files and shared copies without placement extras may hold data the viewer cannot see.
   const held = S.desc.type === 'file' || (S.desc.type === 'shared' && !d.contents) ? !!fromBe : withData(d, from);
-  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows });
+  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows, parent });
+  if (opener) palReturn = opener;
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
@@ -2006,7 +2238,9 @@ function swapItems(q) {
       hit,
       run: lost
         ? () => toast(t("Can't replace with {block}", { block: title }), why, { error: true })
-        : () => swapTo(from, n, loadToken),
+        : studio
+          ? () => studio.replace(from, n)
+          : () => swapTo(from, n, loadToken),
     });
   }
   const order = (x) => group.indexOf(x.group);
@@ -2406,6 +2640,10 @@ function onState() {
   renderConn();
   renderNav();
   renderFoot();
+  if (studio) {
+    studio.poll();
+    return;
+  }
   if (a.app && !a.files.length) {
     S.desc = null;
     S.data = null;
@@ -2508,17 +2746,21 @@ function clearScene() {
   hideHover();
   walkBox.visible = false;
   clearChanges();
+  resetPins();
+  S.here = [];
+  S.headsSig = '';
+  S.hereSig = '';
+  heads.set([], 0);
+  needsRender = true;
+}
+
+function resetPins() {
   S.pinPick = false;
   S.pinDraft = null;
   S.pinOpen = -1;
   pinLayer.replaceChildren();
   pinMarks = [];
   pinSig = '';
-  S.here = [];
-  S.headsSig = '';
-  S.hereSig = '';
-  heads.set([], 0);
-  needsRender = true;
 }
 
 let lastOverlay = null;
@@ -3303,6 +3545,7 @@ function renderTop() {
           : `<button type="button" class="chip accent" data-open-shaders data-tip="${t('Open shader settings')}">${ICON.sparkle}${esc(name)}</button>`;
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
+  enterStudio.hidden = !eligibleStudio();
   const has = !!data;
   if (!has && composing()) closeShot();
   for (const id of ['act-refresh', 'act-fit', 'act-measure', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
@@ -5240,7 +5483,7 @@ const spanText = (size) => size.map((v) => fmt.format(v)).join(' × ');
 
 function renderMeasure() {
   const on = S.pickMode === 'measure';
-  if (!on) S.measure = [];
+  if (!on && !studio) S.measure = [];
   $('act-measure').setAttribute('aria-pressed', String(on));
   drawMeasure();
   drawZone();
@@ -6361,7 +6604,11 @@ function isolate(idx) {
   S.iso = S.iso === idx ? -1 : idx;
   S.pendingFit = true;
   visibilityChanged();
-  if (S.iso >= 0) toast(t('Showing only {name}', { name: S.data.mats[idx].name }), t('Press Esc to show everything'));
+  if (S.iso >= 0)
+    toast(
+      t('Showing only {name}', { name: S.data.mats[idx].name }),
+      t('Press Esc to show everything'),
+    ).dataset.isolation = '';
 }
 
 // Resolves true once the player agrees to merge `shares` into the one they're sharing.
@@ -7247,11 +7494,13 @@ let lastMouse = null,
   downAt = null;
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
+  pointerAim = true;
   shiftHeld = e.shiftKey;
   pickQueued = true;
 });
 canvas.addEventListener('pointerleave', () => {
   lastMouse = null;
+  studio?.tools.hover(null);
   hideHover();
 });
 canvas.addEventListener('pointerdown', (e) => {
@@ -7264,6 +7513,11 @@ canvas.addEventListener('pointerup', (e) => {
     pickQueued = true;
   }
   if (composing() || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
+  if (studio) {
+    const target = voxelAt(e);
+    studio.tools.pick(target && worldPoint([target.x, target.y, target.z]));
+    return;
+  }
   if (narrow.matches && e.isPrimary && !S.pinPick && !S.pickMode && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
   const hit = voxelAt(e);
@@ -7321,6 +7575,13 @@ function voxelAtNdc(x, y) {
 // Measure, heads and entities replace the same card. Reuse the markup only while its node is still there.
 let previousCardHTML, previousCardNode;
 function pick() {
+  if (studio) {
+    if (!pointerAim) return;
+    camera.updateMatrixWorld();
+    const hit = !lastMouse.buttons && voxelAt(lastMouse);
+    studio.tools.hover(hit ? worldPoint([hit.x, hit.y, hit.z]) : null);
+    return;
+  }
   if (composing() || lastMouse.buttons || !S.data || !S.vis) {
     hideHover();
     return;
@@ -8351,7 +8612,7 @@ function setLang(code) {
 }
 
 function canReloadWindow() {
-  return !lists.hasPending() && canReload(S);
+  return !studio && !lists.hasPending() && canReload(S);
 }
 
 function syncLangButton() {
@@ -8379,6 +8640,11 @@ function applyLanguage() {
 
 function paletteItems(q) {
   if (picking) return swapItems(q.toLowerCase());
+  if (studio)
+    return studio
+      .commands()
+      .filter((it) => `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()))
+      .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];
   if (isLive()) {
@@ -8439,6 +8705,10 @@ let palSel = 0,
 function openPalette(q, pick = null) {
   picking = pick;
   palReturn = document.activeElement;
+  if (studio) {
+    $('app').inert = true;
+    $('pal-new-window').hidden = true;
+  }
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
@@ -8451,16 +8721,27 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
-  const swap = picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
+  if (studio) {
+    $('app').inert = false;
+    $('pal-new-window').hidden = !canPopOut;
+  }
+  const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
+  studio?.tools.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
-  (swap || palReturn)?.focus?.();
+  const restore =
+    studio && !palReturn?.isConnected
+      ? document.querySelector(`#st-panel [data-action="${palReturn?.dataset.action}"]`) || canvas
+      : palReturn;
+  (swap || restore)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
 function runPalette(it, e) {
+  if (studio) parentSearch = picking ? null : { query: $('palette-input').value, index: palItems.indexOf(it) };
   closePalette();
   if (it?.desc && popKey(e)) openInNewWindow(it.desc);
   else it?.run();
+  parentSearch = null;
 }
 function renderPalette() {
   palItems = paletteItems($('palette-input').value.trim());
@@ -8485,6 +8766,7 @@ $('palette-input').addEventListener('input', () => {
   renderPalette();
 });
 $('palette-input').addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     palSel = (palSel + (e.key === 'ArrowDown' ? 1 : -1) + palItems.length) % Math.max(1, palItems.length);
@@ -8772,6 +9054,27 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // any open dialog owns the keyboard; Esc still closes it natively
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = shortcutKey(e);
+  if (studio) {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (!$('palette').hidden) {
+      if (k === 'Escape' || (mod && k === 'k')) {
+        e.preventDefault();
+        const back = picking?.parent;
+        closePalette();
+        if (back) {
+          openPalette(back.query);
+          palSel = back.index;
+          renderPalette();
+        }
+        parentSearch = null;
+      }
+      return;
+    }
+    if (k === 'Escape' && e.target.id === 'st-layer') return canvas.focus();
+    if (['m', 'Enter', 'PageUp', 'PageDown'].includes(k) || k.startsWith('Arrow')) pointerAim = false;
+    if (!studio.tools.keydown(e) && k === 'Escape') studio.action('exit');
+    return;
+  }
   if (mod && k === 'k') {
     e.preventDefault();
     $('palette').hidden ? openPalette('') : closePalette();
@@ -9004,7 +9307,7 @@ if (pickLanguage() !== lang) applyLanguage();
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
-  if (EXPORT || FILES?.single) return;
+  if (EXPORT || FILES?.single || studio?.traverse()) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.

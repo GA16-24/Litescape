@@ -369,8 +369,16 @@ test('the file name works on every system', () => {
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 
+test('inline styles lose indentation but keep whitespace inside continued strings', async () => {
+  const css = '.note::before {\n  content: "a\\\n  b";\n  color: red;\n}';
+  const read = async (f) => (f === 'style.css' ? css : readFileSync(new URL(f, WEB), 'utf8'));
+  const { page } = await exportOf({ read });
+  assert.ok(page.html.includes('.note::before {\ncontent: "a\\\n  b";\ncolor: red;\n}'));
+});
+
 test('the page carries every file the viewer loads, and a typical build stays small', async () => {
   const { page, data } = await exportOf();
+  assert.ok(!data.files['studio.js']);
   for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
     assert.ok(data.files[f], `${f} is missing`);
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));

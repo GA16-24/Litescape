@@ -1,0 +1,102 @@
+#studio-tools {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 48px), 736px);
+  padding: 10px 12px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  font: 13px / 19px var(--font);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+  user-select: none;
+}
+#studio-tools .st-readout,
+#studio-tools .st-actions,
+#studio-tools button {
+  display: flex;
+  align-items: center;
+}
+#studio-tools .st-readout {
+  padding: 2px 5px 0;
+  margin-bottom: 8px;
+  min-height: 23px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+#studio-tools strong {
+  color: var(--text);
+  font-weight: 500;
+}
+#studio-tools .st-readout span {
+  white-space: pre-wrap;
+}
+#studio-tools small {
+  font-size: 12px;
+  margin-left: auto;
+  white-space: pre-wrap;
+}
+#studio-tools .st-readout.aiming span {
+  order: 1;
+  flex-basis: 100%;
+}
+#studio-tools .aiming small {
+  color: var(--text);
+  font-weight: 500;
+}
+#studio-tools .st-actions {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+#studio-tools button {
+  padding: 4px 8px;
+  min-height: 29px;
+  gap: 8px;
+  font: inherit;
+  color: inherit;
+  border-radius: 8px;
+}
+#studio-tools button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--selected);
+  font-weight: 500;
+}
+#studio-tools button:hover:enabled {
+  color: var(--text);
+  background: var(--hover);
+}
+#studio-tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#studio-tools .st-actions small {
+  margin: 0;
+  min-width: 42px;
+  text-align: center;
+}
+#studio-tools [data-tool="grid"] {
+  margin-left: auto;
+}
+#studio-tools [data-tool="out"] {
+  margin-left: 6px;
+}
+@container (width < 620px) {
+  #studio-tools button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #studio-tools [data-tool="replace"] span,
+  #studio-tools [data-tool="compare"] span {
+    display: none;
+  }
+}
+@container (width < 460px) {
+  #studio-tools button span {
+    display: none;
+  }
+}

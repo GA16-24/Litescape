@@ -1,6 +1,7 @@
 // A copy of a .litematic with some block states replaced, for the viewer's material swaps. Palette entries change, the
 // block entities under them follow, and every other byte is copied as it was, so nothing the app doesn't read is lost.
 
+import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import { DAMAGED, gunzip, stateKey } from './litematic.js';
 
@@ -118,13 +119,29 @@ function paletteOf(b, regions) {
   return [...out.values()];
 }
 
+function entityIndex(b, f, count) {
+  const size = tags(b, f.get('Size').at);
+  const [sx, sy, sz] = ['x', 'y', 'z'].map((k) => Math.abs(int(b, size.get(k))));
+  // Litematica packs palette indices back to back, so one can span two longs.
+  const bits = BigInt(Math.max(2, 32 - Math.clz32(count - 1)));
+  const longs = f.get('BlockStates').at + 4;
+  return (t) => {
+    const [x, y, z] = ['x', 'y', 'z'].map((k) => int(b, t.get(k)));
+    if (x == null || y == null || z == null || x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
+    const start = BigInt((y * sz + z) * sx + x) * bits;
+    const word = Number(start >> 6n);
+    const off = start & 63n;
+    let v = b.readBigUInt64BE(longs + word * 8) >> off;
+    if (off + bits > 64n) v |= b.readBigUInt64BE(longs + word * 8 + 8) << (64n - off);
+    return Number(v & ((1n << bits) - 1n));
+  };
+}
+
 /** A region with its palette entries replaced and its block entities following them; undefined when nothing changed. */
 function region(b, p, states) {
   const f = tags(b, p);
-  const size = f.get('Size') && tags(b, f.get('Size').at);
   const palette = f.get('BlockStatePalette');
-  if (!size || palette?.type !== 9 || f.get('BlockStates')?.type !== 12) throw new Error(DAMAGED);
-  const [sx, sy, sz] = ['x', 'y', 'z'].map((k) => Math.abs(int(b, size.get(k))));
+  if (!f.has('Size') || palette?.type !== 9 || f.get('BlockStates')?.type !== 12) throw new Error(DAMAGED);
   const changed = new Map();
   const entries = compounds(b, palette.at).map(([q, e], i) => {
     const { id, props, state } = stateOf(b, tags(b, q));
@@ -139,25 +156,14 @@ function region(b, p, states) {
     return Buffer.concat([...kept.slice(0, -1), properties, Buffer.from([0])]);
   });
   if (!changed.size) return undefined;
-  // Litematica packs palette indices back to back, so one can span two longs.
-  const bits = BigInt(Math.max(2, 32 - Math.clz32(entries.length - 1)));
-  const longs = f.get('BlockStates').at + 4;
-  const at = (x, y, z) => {
-    const start = BigInt((y * sz + z) * sx + x) * bits;
-    const word = Number(start >> 6n);
-    const off = start & 63n;
-    let v = b.readBigUInt64BE(longs + word * 8) >> off;
-    if (off + bits > 64n) v |= b.readBigUInt64BE(longs + word * 8 + 8) << (64n - off);
-    return Number(v & ((1n << bits) - 1n));
-  };
+  const index = entityIndex(b, f, entries.length);
   const be = f.get('TileEntities');
   const blockEntities =
     be?.type === 9 &&
+    b.readInt32BE(be.at + 1) > 0 && // Preserve the original element type of an empty list.
     compounds(b, be.at).flatMap(([q, e]) => {
       const t = tags(b, q);
-      const [x, y, z] = ['x', 'y', 'z'].map((k) => int(b, t.get(k)));
-      const inside = [x, y, z].every(Number.isInteger) && x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz;
-      const to = inside && changed.get(at(x, y, z));
+      const to = changed.get(index(t));
       if (!to) return [b.subarray(q, e)];
       // A block without a block entity keeps none; one with a different kind (a chest made a barrel) is renamed.
       if (!to.be) return [];
@@ -193,4 +199,67 @@ export function replaceBlocks(gz, states) {
       : undefined,
   );
   return zlib.gzipSync(Buffer.concat([b.subarray(0, root), ...body]));
+}
+
+// Match the 27-slot transfers allowed by keepsData in the viewer.
+const containers = new Set(['minecraft:chest', 'minecraft:trapped_chest', 'minecraft:barrel']);
+
+// The viewer skips Items and retains only some block entities. Check each original list directly, permitting
+// only the id field to change on a supported transfer. On readback hash the actual lists without edits.
+function entityDigest(digest, b, swaps, table) {
+  const regions = tags(b, 3 + b.readUInt16BE(1)).get('Regions');
+  for (const [name, r] of tags(b, regions.at)) {
+    const f = tags(b, r.at);
+    const be = f.get('TileEntities');
+    if (!be) continue;
+    if (be.type !== 9) return false;
+    digest.update(JSON.stringify(name));
+    const keys =
+      swaps.size && b.readInt32BE(be.at + 1) > 0
+        ? compounds(b, f.get('BlockStatePalette').at).map(([q]) => stateKey(stateOf(b, tags(b, q)).state))
+        : [];
+    if (!keys.some((key) => swaps.has(key))) {
+      digest.update(b.subarray(be.head, be.end));
+      continue;
+    }
+
+    const index = entityIndex(b, f, keys.length);
+    let start = be.head;
+    for (const [q] of compounds(b, be.at)) {
+      const t = tags(b, q);
+      const key = keys[index(t)];
+      if (key === undefined) return false;
+      const to = swaps.get(key);
+      if (!to) continue;
+      const id = t.get('id');
+      if (id?.type !== 8 || !to.be) return false;
+      const from = b.toString('utf8', id.at + 2, id.end);
+      const source = table.states[key];
+      if (source?.be !== from) return false;
+      if (from === to.be) continue;
+      if (!containers.has(source.n) || !containers.has(to.n)) return false;
+      digest.update(b.subarray(start, id.at)).update(str(to.be));
+      start = id.end;
+    }
+    digest.update(b.subarray(start, be.end));
+  }
+  return true;
+}
+
+const xyz = ({ x, y, z }) => [x, y, z];
+
+/** The signed regions, palette slots and packed indices determine every stored block, even under another region. */
+export function blockDigest({ regions, raw }, swaps = new Map(), table) {
+  const digest = createHash('sha256');
+  for (const [name, region] of Object.entries(regions)) {
+    const palette = region.BlockStatePalette.map((entry) => {
+      const from = stateKey(entry);
+      const to = swaps.get(from);
+      return to ? (to.p ? `${to.n}[${to.p}]` : to.n) : from;
+    });
+    const words = region.BlockStates;
+    digest.update(JSON.stringify([name, xyz(region.Position), xyz(region.Size), palette, words.length]));
+    digest.update(words);
+  }
+  return entityDigest(digest, raw, swaps, table) ? digest.digest('hex') : null;
 }

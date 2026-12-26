@@ -138,6 +138,7 @@ export function replacements(s, table, list) {
  */
 export function viewOf(s, table, id, modified) {
   const { blocks, ...view } = fileView(s, table, id);
+  if (s.storedCounts) view.storedCounts = s.storedCounts;
   return { ...view, sections: `api/view/sections?id=${encodeURIComponent(id)}&modified=${modified}` };
 }
 

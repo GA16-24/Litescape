@@ -102,6 +102,11 @@ const SERVER = [
 
 const KEYS = new Set([
   ...sourceKeys(read('app.js')),
+  ...sourceKeys(read('studio.js')),
+  ...sourceKeys(read('studio-tools.js')),
+  ...sourceKeys(read('studio-copy.js')),
+  'The copy did not match the preview',
+  'This swap would lose block data. Choose another material.',
   ...sourceKeys(read('connection.js')),
   ...sourceKeys(read('view-menu.js')),
   ...sourceKeys(read('files.js')),
