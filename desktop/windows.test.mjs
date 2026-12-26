@@ -7,6 +7,7 @@ import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { app, BrowserWindow, dialog, nativeTheme, stub } from './stub-electron.mjs';
 import { argOpenTarget, freeNumber, openTarget, resume, VIEWERS, windowTitle } from './windows.js';
 
@@ -151,6 +152,31 @@ test('File > New Window opens the front viewer window on its view', async () => 
   assert.equal(second.getTitle(), 'Litescape (2)');
   main.emit('page-title-updated', { preventDefault() {} }, 'Litescape');
   assert.equal(main.getTitle(), 'Litescape');
+});
+
+test('a new viewer gets one history step per shortcut on each page', () => {
+  const { webContents } = viewers()[1];
+  const mac = process.platform === 'darwin';
+  for (let page = 0; page < 2; page++) {
+    const steps = [];
+    const window = new EventTarget();
+    window.history = { go: (n) => steps.push(n) };
+    webContents.executeJavaScript = async (script) => runInNewContext(script, { window });
+    webContents.emit('dom-ready');
+    const press = (side, modified) => {
+      const event = new Event('keydown', { cancelable: true });
+      Object.assign(
+        event,
+        mac ? { code: `Bracket${side}`, metaKey: modified } : { key: `Arrow${side}`, altKey: modified },
+      );
+      window.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, modified);
+    };
+    press('Left', false);
+    press('Left', true);
+    press('Right', true);
+    assert.deepEqual(steps, [-1, 1]);
+  }
 });
 
 test('Windows and Linux list the viewer windows in the Window menu', { skip: process.platform === 'darwin' }, () => {
