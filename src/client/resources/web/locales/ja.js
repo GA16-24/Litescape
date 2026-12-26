@@ -678,6 +678,7 @@ export default {
   'Save a copy…': 'コピーを保存…',
   'Save as a new file…': '新しいファイルとして保存…',
   'Save as a new schematic': '新しい設計図として保存',
+  'Save canceled': '保存をキャンセルしました',
   'Save failed': '保存に失敗しました',
   'Save file': 'ファイルを保存',
   'Save note': 'メモを保存',
@@ -861,6 +862,7 @@ export default {
     '建築が使うブロックテクスチャ（{n}個）。表示中のリソースパックのもので、Minecraftまたはパックのゲームテクスチャです。',
   "The build's block textures ({n}), in Litescape's own look":
     '建築が使うブロックテクスチャ（{n}個）。Litescape独自の見た目です。',
+  'This swap would lose block data. Choose another material.': '置換するとブロックのデータが失われます。別の素材を選んでください。',
   'The copy did not match the preview': 'コピーがプレビューと一致しません',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '前回の訪問時にダウンロードしたコピーです。建築の進捗は、このサーバーにいる間だけリアルタイムで更新されます。',

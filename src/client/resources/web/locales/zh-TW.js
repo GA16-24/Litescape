@@ -656,6 +656,7 @@ export default {
   'Save a copy…': '儲存副本…',
   'Save as a new file…': '另存為新檔案…',
   'Save as a new schematic': '另存為新投影',
+  'Save canceled': '已取消儲存',
   'Save failed': '儲存失敗',
   'Save file': '儲存檔案',
   'Save note': '儲存備註',
@@ -830,6 +831,7 @@ export default {
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建築用到的方塊材質（{n} 個），來自你正在使用的資源包。這些是 Minecraft 或該資源包的遊戲材質。',
   "The build's block textures ({n}), in Litescape's own look": '建築用到的方塊材質（{n} 個），採用 Litescape 自帶外觀',
+  'This swap would lose block data. Choose another material.': '替換會遺失方塊資料。請選擇其他材料。',
   'The copy did not match the preview': '副本與預覽不符',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',

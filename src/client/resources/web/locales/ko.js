@@ -672,6 +672,7 @@ export default {
   'Save a copy…': '사본 저장…',
   'Save as a new file…': '새 파일로 저장…',
   'Save as a new schematic': '새 설계도로 저장',
+  'Save canceled': '저장 취소됨',
   'Save failed': '저장 실패',
   'Save file': '파일 저장',
   'Save note': '메모 저장',
@@ -852,6 +853,7 @@ export default {
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '건축물이 쓰는 블록 텍스처({n}개). 보고 있는 리소스 팩의 것이며, Minecraft나 팩의 게임 텍스처입니다.',
   "The build's block textures ({n}), in Litescape's own look": '건축물의 블록 텍스처({n}개), Litescape 자체 스타일',
+  'This swap would lose block data. Choose another material.': '교체하면 블록 데이터가 손실됩니다. 다른 재료를 선택하세요.',
   'The copy did not match the preview': '사본이 미리보기와 일치하지 않습니다',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',

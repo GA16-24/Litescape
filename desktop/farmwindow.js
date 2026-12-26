@@ -355,6 +355,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const source = fs.statSync(request.file, { bigint: true, throwIfNoEntry: false });
     if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
     const expected = await apart({ ...request, studio: true });
+    if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
     if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
     if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
     if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
@@ -449,6 +450,21 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/names': {
         const names = namesOf(table(), q.get('lang'));
         return names ? json(names) : json({ error: 'Unknown language' }, 404);
+      }
+      case '/api/file/check': {
+        // Texture and mesh preparation can outlive the sections read. Check the bytes again at handoff.
+        const file = files().find((f) => f.id === q.get('id'));
+        if (!file) return json({ error: 'That schematic file is gone' }, 404);
+        const before = entry(file.path);
+        const current = before?.isFile() && (await apart({ file: file.path, verify: true }).catch(() => null));
+        if (
+          !current ||
+          current.revision !== q.get('revision') ||
+          String(current.modified) !== q.get('modified') ||
+          !sameVersion(before, entry(file.path))
+        )
+          return json({ error: 'This file changed since you opened it' }, 409);
+        return json({ revision: current.revision });
       }
       case '/api/file/save':
         return post ? saveReplaced(req, q) : json({ error: 'Use POST' }, 405);

@@ -683,6 +683,7 @@ export default {
   'Save a copy…': 'Salvar uma cópia…',
   'Save as a new file…': 'Salvar como novo arquivo…',
   'Save as a new schematic': 'Salvar como nova schematic',
+  'Save canceled': 'Salvamento cancelado',
   'Save failed': 'Falha ao salvar',
   'Save file': 'Salvar arquivo',
   'Save note': 'Salvar nota',
@@ -867,6 +868,7 @@ export default {
     'As texturas de blocos da construção ({n}), do pacote de recursos que você está usando para vê-la. São texturas do jogo, do Minecraft ou do pacote.',
   "The build's block textures ({n}), in Litescape's own look":
     'As texturas dos blocos da construção ({n}), no visual próprio do Litescape',
+  'This swap would lose block data. Choose another material.': 'A troca apagaria dados de blocos. Escolha outro material.',
   'The copy did not match the preview': 'A cópia não corresponde à prévia',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'A cópia que você baixou na sua última visita. O progresso só fica ao vivo enquanto você está neste servidor.',

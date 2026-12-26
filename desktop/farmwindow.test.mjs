@@ -558,6 +558,19 @@ test('Studio verifies a signed multi-region copy, lists it and rechecks bytes on
   assert.equal((await reopen()).status, 409);
 });
 
+test('Studio checks the disk again after preparing a copy, even when the timestamp is restored', async (context) => {
+  const { dest, save, api, source } = await studioFixture(context);
+  const { result: copy } = await save(dest);
+  fs.utimesSync(dest, 2, 2);
+  const view = await (await api(`view?id=${copy.id}&revision=${copy.revision}`)).json();
+  assert.equal((await api(view.sections.slice(4))).status, 200);
+  const check = () => api(`file/check?id=${copy.id}&revision=${copy.revision}&modified=${view.modified}`);
+  assert.equal((await check()).status, 200);
+  fs.copyFileSync(source, dest);
+  fs.utimesSync(dest, 2, 2);
+  assert.equal((await check()).status, 409);
+});
+
 test('a partial write leaves the existing copy intact and no temporary files', async (context) => {
   const { dest, dir, save } = await fixture(context);
   fs.writeFileSync(dest, 'keep');
