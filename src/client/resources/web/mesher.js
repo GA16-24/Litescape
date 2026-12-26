@@ -98,6 +98,35 @@ class Buf {
 // them back), texture coordinates as fractions of 65,535, so a face takes 72 bytes in place of 132.
 const POS_SCALE = 256;
 
+// Match Three.js on the packed positions. The center also determines the order of transparent meshes.
+function boundingSphere(pos) {
+  let x0 = Infinity,
+    y0 = Infinity,
+    z0 = Infinity;
+  let x1 = -Infinity,
+    y1 = -Infinity,
+    z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    x0 = Math.min(x0, pos[i]);
+    x1 = Math.max(x1, pos[i]);
+    y0 = Math.min(y0, pos[i + 1]);
+    y1 = Math.max(y1, pos[i + 1]);
+    z0 = Math.min(z0, pos[i + 2]);
+    z1 = Math.max(z1, pos[i + 2]);
+  }
+  const x = (x0 + x1) / 2,
+    y = (y0 + y1) / 2,
+    z = (z0 + z1) / 2;
+  let radiusSq = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const dx = pos[i] - x,
+      dy = pos[i + 1] - y,
+      dz = pos[i + 2] - z;
+    radiusSq = Math.max(radiusSq, dx * dx + dy * dy + dz * dz);
+  }
+  return new Float64Array([x, y, z, Math.sqrt(radiusSq)]);
+}
+
 function group(iris) {
   const g = {
     pos: new Buf(iris ? Float32Array : Int16Array),
@@ -492,6 +521,7 @@ function chunk(o, vis, light, at, size, lod, count) {
     groups: groups.map((G) => {
       const out = {};
       for (const [k, b] of Object.entries(G)) if (b instanceof Buf) out[k] = b.done();
+      if (!iris && G.verts) out.sphere = boundingSphere(out.pos);
       if (!iris && G.verts <= 65536) out.idx = Uint16Array.from(out.idx);
       return out;
     }),

@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fromDense } from '../src/client/resources/web/sections.js';
+import { BufferAttribute, BufferGeometry } from '../src/client/resources/web/vendor/three.module.min.js';
 
 const SRC = readFileSync(new URL('../src/client/resources/web/mesher.js', import.meta.url), 'utf8');
 
 /** The mesher as a page runs it, a classic worker, with what it posts kept in `out`. */
 function mesher() {
   const out = [];
-  const self = { postMessage: (m) => out.push(m) };
+  const self = { postMessage: (m, transfer) => out.push(structuredClone(m, { transfer })) };
   new Function('self', SRC)(self);
   return { send: (data) => self.onmessage({ data }), out };
 }
@@ -108,6 +109,38 @@ async function mesh(w, seq, o) {
 }
 const facesOf = (chunks) => chunks.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.idx.length / 6, 0), 0);
 
+function checkSphere(g) {
+  if (!g.idx.length) return assert.equal(g.sphere, undefined);
+  const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(g.pos, 3));
+  geo.computeBoundingSphere();
+  assert.deepEqual([...g.sphere], [...geo.boundingSphere.center.toArray(), geo.boundingSphere.radius]);
+}
+
+test('solid, translucent and ghost groups match Three.js bounds even outside the block', async () => {
+  const w = mesher();
+  const q = PAL[1].q.slice(0, 25);
+  q[3] = 2;
+  q.set([-0.127, 0, 0.5], 5);
+  q.set([0.5, 0, 0], 10);
+  q.set([1.127, 0, 0.5], 15);
+  q.set([0.5, 0, 1], 20);
+  const blocks = fromDense([3, 1, 1], new Uint16Array([2, 1, 1]));
+  w.send({
+    type: 'load',
+    sx: 3,
+    sy: 1,
+    sz: 1,
+    gen: 1,
+    blocks,
+    pal: [...PAL, { ...PAL[1], opaque: false, q }],
+    rects: new Float32Array([0, 0, 1, 1]),
+  });
+  const { chunks } = await mesh(w, 1, { status: new Uint8Array([1, 2, 1]), ghosts: true });
+  const { groups } = chunks[0];
+  assert.ok(groups.every((g) => g.idx.length));
+  for (const g of groups) checkSphere(g);
+});
+
 test('a box that is no multiple of 64 meshes to its outside faces, each chunk from its own corner', async () => {
   const [sx, sy, sz] = [70, 20, 66];
   const { chunks } = await mesh(solid([sx, sy, sz]), 1, {});
@@ -116,6 +149,7 @@ test('a box that is no multiple of 64 meshes to its outside faces, each chunk fr
   // Positions come in 1/256 of a block, texture coordinates in 1/65,535, and indices fit in 16 bits.
   for (const c of chunks)
     for (const g of c.groups) {
+      checkSphere(g);
       assert.ok(g.pos instanceof Int16Array && g.pos.every((v) => v >= 0 && v <= 64 * 256));
       assert.ok(g.uv instanceof Uint16Array && g.idx instanceof Uint16Array);
     }
@@ -186,6 +220,7 @@ test('coarse cells stop where the layer cut and an odd-sized box end, not a bloc
   const w = solid([21, 21, 21]);
   // Up to y 10: the top cell holds one layer of blocks, and the last cell along x and z one row.
   const { chunks } = await mesh(w, 1, { lod: true, px: 2, y1: 10 });
+  checkSphere(chunks[0].groups[0]);
   const pos = chunks[0].groups[0].pos;
   assert.deepEqual(
     [0, 1, 2].map((a) => Math.max(...pos.filter((_, i) => i % 3 === a)) / 256),
@@ -237,6 +272,7 @@ test('shader lighting crosses sections under a roof and returns after a layer cu
 test('shader quads keep every attribute through buffer growth', async () => {
   const { chunks } = await mesh(solid([18, 19, 23]), 1, { iris: true });
   const [g] = chunks[0].groups;
+  assert.equal(g.sphere, undefined);
   const n = 8 * (18 * 19 + 18 * 23 + 19 * 23);
   for (const [field, width] of Object.entries({ pos: 3, uv: 2, nrm: 3, col: 4, tan: 4, mid: 2, lm: 2, mb: 4, ent: 1 }))
     assert.equal(g[field].length, width * n, field);
