@@ -245,7 +245,15 @@ try {
   const second = await newWindow();
   const third = await newWindow();
   assert.equal(await title(second), 'Litescape (2)');
-  await second.close();
+  // The main process releases the number on BrowserWindow's closed event, after the page can be gone.
+  const middle = await app.browserWindow(second);
+  await middle.evaluate(
+    (win) =>
+      new Promise((resolve) => {
+        win.once('closed', () => resolve());
+        win.close();
+      }),
+  );
   const replacement = await newWindow();
   assert.equal(await title(replacement), 'Litescape (2)');
   assert.equal(await title(third), 'Litescape (3)');
