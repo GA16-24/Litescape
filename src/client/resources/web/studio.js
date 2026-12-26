@@ -347,6 +347,8 @@ export function workspace(host) {
               attempt = 'display';
               app.classList.remove('st-hide');
               if (width.matches) app.classList.add('st-fold');
+              // The live status already reports the failure. A sticky toast would cover Retry.
+              return;
             }
             throw result.displayError;
           }

@@ -512,9 +512,21 @@ async function studioCopy(page, source, path, farm) {
   assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
 
   // Fail only the copy's mesh. The restored draft can offer a retry only after another disk check.
+  const win = await app.browserWindow(page);
+  const size = await win.evaluate((w) => w.getContentSize());
+  const retry = page.locator('#st-panel [data-action=reopen]:enabled');
   for (const changeFile of [true, false]) {
+    if (!changeFile) {
+      await page.locator('#gl').focus();
+      for (const key of ['m', 'Enter', 'Enter']) await page.keyboard.press(key);
+      await page.locator('#st-panel [data-action=clear]').waitFor();
+    }
     await save();
     await open.waitFor();
+    if (!changeFile) {
+      await win.evaluate((w) => w.setContentSize(960, 660));
+      await page.waitForFunction(() => innerWidth <= 960);
+    }
     await failMeshes(1);
     await page.evaluate(() => {
       const post = Worker.prototype.postMessage;
@@ -540,15 +552,24 @@ async function studioCopy(page, source, path, farm) {
       renameSync(replacement, late);
     }
     await page.evaluate(() => window.failCopy());
-    await page.locator('#toasts .error .t-close').click();
+    if (changeFile) await page.locator('#toasts .error .t-close').click();
+    else await retry.waitFor();
     assert.equal(page.url(), url);
     assert.ok(await review.isEnabled());
     assert.equal(await page.locator('#st-panel [data-action=reopen]').count(), changeFile ? 0 : 1);
   }
+  // A second recoverable error must not stack over the action or survive a successful retry.
+  await failMeshes(1);
+  await retry.click();
+  await retry.waitFor();
   assert.equal(await status.getAttribute('data-tone'), 'error');
-  await page.locator('#st-panel [data-action=reopen]').click();
+  assert.equal(await page.locator('#toasts .error').count(), 0);
+  await retry.click();
   await page.waitForURL((u) => u.href !== url);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  assert.equal(await status.textContent(), '');
+  assert.equal(await page.locator('#toasts .error').count(), 0);
+  await win.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
   await page.locator('#st-header [data-action=exit]').click();
   await page.locator('#jump-mats').waitFor();
   assert.equal(await page.locator('#pin-text').count(), 0);
