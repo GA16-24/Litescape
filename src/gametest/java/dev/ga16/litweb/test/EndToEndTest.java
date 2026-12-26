@@ -1450,7 +1450,8 @@ public class EndToEndTest implements FabricClientGameTest {
 			for (JsonElement q : look.getValue())
 				for (int k = 5; k < 25; k++) {
 					float v = q.getAsJsonArray().get(k).getAsFloat();
-					check(Math.abs(v) <= 0.5001f || (k - 5) % 5 >= 3 && v >= -1e-4 && v <= 1.0001f, look.getKey() + " quad outside the item's block or sprite: " + q);
+					boolean ok = (k - 5) % 5 < 3 ? Math.abs(v) <= 0.5001f : v >= -1e-4 && v <= 1.0001f;
+					check(ok, look.getKey() + " quad outside the item's block or sprite: " + q);
 				}
 		check(held.get("minecraft:diamond").size() > 2, "a flat item is extruded: " + held.get("minecraft:diamond").size() + " quads");
 		check(held.get("minecraft:light_blue_stained_glass").asList().stream().allMatch(q -> q.getAsJsonArray().get(3).getAsInt() == 2), "stained glass is translucent: " + held.get("minecraft:light_blue_stained_glass"));
