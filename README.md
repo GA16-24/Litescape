@@ -202,7 +202,7 @@ The Shaders tab asks Modrinth for icons and download counts, and downloads the p
 ```sh
 ./gradlew build                       # one mod jar per Minecraft version in build/libs/
 ./gradlew :26.3:runClientGameTest     # boots the real client and tests the whole thing
-./gradlew productionTest -Ptest_minecraft=1.21.7  # the release jar in a real client on 1.21.7, plus a server boot
+./gradlew :1.21.6:productionTest -Ptest_minecraft=1.21.7 --configure-on-demand  # test the 1.21.6 project's release jar in a 1.21.7 client and boot a server
 node web-dev/serve.mjs                # web app on :8194 from the game test's fixtures
 ./gradlew :26.3:shaderDev -Ppacks=<folder>  # shader API on :8195 without Minecraft
 node web-dev/expr.test.mjs            # custom-uniform expression tests
