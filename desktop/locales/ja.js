@@ -191,6 +191,8 @@ export default {
   'This build of the app has no mod to install.': 'このビルドのアプリにはインストールする MOD がありません。',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    'このバージョンを開けませんでした。ダウンロードする前に、ブラウザーで共有リンクをもう一度確認してください。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':

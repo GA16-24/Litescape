@@ -194,6 +194,8 @@ export default {
   'This build of the app has no mod to install.': 'Dieser Build der App enthält keine Mod zum Installieren.',
   "This file is damaged, or it isn't a schematic": 'Diese Datei ist beschädigt oder keine Schematic',
   'This file is too large to open': 'Diese Datei ist zu groß zum Öffnen',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    'Diese Version konnte nicht geöffnet werden. Prüfe den geteilten Link vor dem Herunterladen erneut im Browser.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Diese Schematic hat mehr als 32.768 Blockarten, mehr kann Litescape nicht anzeigen',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':

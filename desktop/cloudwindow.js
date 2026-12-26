@@ -1,0 +1,90 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { dialog, session } from 'electron';
+import { appWindow } from './chrome.js';
+import { enabled, original } from './cloud.js';
+import { lang, t } from './i18n.js';
+import { readZipEntry } from './instances.js';
+import { VIEWERS } from './windows.js';
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const SCHEME = 'litescape-app';
+const PAGE = `${SCHEME}://cloud/index.html`;
+let count = 0;
+let notice;
+
+function unavailable() {
+  if (notice) return;
+  notice = dialog
+    .showMessageBox({
+      type: 'warning',
+      message: t('This revision could not be opened. Check the shared link again in your browser before downloading.'),
+    })
+    .finally(() => {
+      notice = null;
+    });
+}
+
+// Use the bundled viewer's single-file mode. Never serve the local file or Farm Test APIs here.
+async function asset(mod, pathname, id) {
+  const texture = /^\/tex\/minecraft\/([a-z0-9_/-]+)\.png$/.exec(pathname);
+  if (texture) {
+    const png = (await import('./openlook.js')).drawPng(texture[1]);
+    return new Response(png, { headers: { 'Content-Type': 'image/png' } });
+  }
+  const type = TYPES[path.extname(pathname)];
+  let data = type && readZipEntry(mod.file, `web${pathname}`);
+  if (!data) return new Response(null, { status: 404 });
+  if (pathname === '/index.html') {
+    const meta = `<meta name="litescape-files" content="/original"><meta name="litescape-name" content="Litescape Cloud · ${id}">`;
+    data = data.toString().replace('<html', `<html data-lang="${lang}"`).replace('</head>', `${meta}</head>`);
+  }
+  return new Response(data, {
+    headers: {
+      'Content-Type': type,
+      'Content-Security-Policy':
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
+    },
+  });
+}
+
+export function openCloud(mod, target) {
+  if (!enabled || !mod || count >= VIEWERS) return unavailable();
+  const isolated = session.fromPartition(`cloud-${randomUUID()}`, { cache: false });
+  isolated.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
+  const closed = new AbortController();
+  const win = appWindow({
+    title: 'Litescape Cloud',
+    width: 1280,
+    height: 820,
+    webPreferences: { session: isolated, sandbox: true },
+  });
+  count++;
+  win.on('closed', () => {
+    count--;
+    closed.abort();
+    isolated.protocol.unhandle(SCHEME);
+  });
+  const fail = () => {
+    if (win.isDestroyed()) return;
+    win.close();
+    unavailable();
+  };
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  isolated.protocol.handle(SCHEME, async (request) => {
+    const url = new URL(request.url);
+    if (url.host !== 'cloud' || request.method !== 'GET') return new Response(null, { status: 404 });
+    if (url.pathname !== '/original') return asset(mod, url.pathname, target.id);
+    const bytes = await original(target, closed.signal);
+    if (!bytes) {
+      fail();
+      return new Response(null, { status: 404 });
+    }
+    return new Response(bytes, {
+      headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream' },
+    });
+  });
+  win.loadURL(PAGE).catch(fail);
+  return win;
+}

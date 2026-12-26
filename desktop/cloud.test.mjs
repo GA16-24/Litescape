@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { cloudLaunch, cloudTarget, enabled, original } from './cloud.js';
+import { app, BrowserWindow, dialog, session, stub } from './stub-electron.mjs';
+
+const id = 'abcdefghijklmnop';
+const key = 'abcdefghijklmnopqrstuvwxyz234567';
+const uri = `litescape://open/${id}/${key}`;
+const target = { id, key };
+const closed = new AbortController().signal;
+
+test('only one literal Cloud pair, separate from game ports and file paths', () => {
+  assert.deepEqual(cloudTarget(uri), target);
+  assert.deepEqual(cloudLaunch(['app', '--flag', uri]), target);
+  for (const extra of [uri, 'a.schem', 'litescape://open?port=8724'])
+    assert.equal(cloudLaunch(['app', extra, uri]), null);
+  for (const raw of [
+    null,
+    [uri],
+    'litescape://open?port=8724',
+    uri.toUpperCase(),
+    uri.slice(0, -1),
+    `${uri}a`,
+    uri.replace(id, `${id}2`),
+    uri.replace('a', '%61'),
+    uri.replace(id, `a/../${id}`),
+    uri.replace(key, `0${key.slice(1)}`),
+    uri.replace('open', 'user@open'),
+    uri.replace('open', 'open:443'),
+    uri.replace('open', 'open.test'),
+    `${uri}/`,
+    `${uri}?port=8724`,
+    `${uri}#`,
+    `${uri}\n`,
+    ` ${uri}`,
+    'file:///a.schem',
+    `https://cloud.test/${id}`,
+  ])
+    assert.equal(cloudTarget(raw), null, String(raw));
+});
+
+// Enable only a copy of the module with intercepted fetch. The endpoint stays pinned.
+const source = fs.readFileSync(new URL('./cloud.js', import.meta.url), 'utf8');
+const fixture = new URL(
+  `data:text/javascript,${encodeURIComponent(source.replace('enabled = false', 'enabled = true'))}`,
+).href;
+const origin = 'https://cloud.litescapemc.com';
+const trusted = await import(fixture);
+test('the disabled release makes no request', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw new Error('unexpected network request');
+  });
+  assert.equal(enabled, false);
+  assert.equal(await original(target, closed), null);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+const bytes = new Uint8Array([31, 139, 8]);
+const file = (ext = 'schem', extra = {}) =>
+  new Response(bytes, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${id}.${ext}"`,
+      'Content-Length': '3',
+      ...extra,
+    },
+  });
+const version = () => new Response(null, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+
+test('one fresh GET and a final HEAD for this pair, in order, before returning the exact bytes', async (t) => {
+  for (const ext of ['schem', 'litematic', 'nbt']) {
+    const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => (options.method ? version() : file(ext)));
+    assert.deepEqual(await trusted.original(target, closed), bytes);
+    const calls = fetch.mock.calls.map((c) => c.arguments);
+    assert.deepEqual(
+      calls.map(([url, o]) => [url, o.method ?? 'GET']),
+      [
+        [`${origin}/${id}/file/${key}`, 'GET'],
+        [`${origin}/${id}/v/${key}`, 'HEAD'],
+      ],
+    );
+    for (const [, options] of calls) {
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
+    }
+    fetch.mock.restore();
+  }
+});
+
+test('bad responses never reach the viewer or fall back to another version', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  const refused = [
+    ...[302, 404, 410, 429, 503].map((status) => () => new Response(null, { status })),
+    () => {
+      throw new Error('offline');
+    },
+  ];
+  for (const fail of [
+    ...refused,
+    version,
+    () => file('zip'),
+    () => file('nbt', { 'Content-Disposition': 'attachment; filename="other.nbt"' }),
+    ...['0', '2', '4', '+3', '5242881'].map((length) => () => file('schem', { 'Content-Length': length })),
+  ]) {
+    fetch.mock.mockImplementation(fail);
+    assert.equal(await trusted.original(target, closed), null);
+    assert.equal(fetch.mock.callCount(), 1);
+    fetch.mock.resetCalls();
+  }
+  for (const deny of [
+    ...refused,
+    () => new Response(null, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+    () => file(),
+  ]) {
+    fetch.mock.mockImplementation((_url, options) => (options.method ? deny() : file()));
+    assert.equal(await trusted.original(target, closed), null);
+    assert.equal(fetch.mock.callCount(), 2);
+    fetch.mock.resetCalls();
+  }
+});
+
+test('a Cloud window has its own in-memory session, no local API, and drops the file on revocation', async (t) => {
+  const hooks = registerHooks({
+    resolve(spec, ctx, next) {
+      if (spec === 'electron') return { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true };
+      if (spec === './cloud.js') return { url: fixture, shortCircuit: true };
+      return next(spec, ctx);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { openCloud } = await import('./cloudwindow.js');
+  const notice = t.mock.method(dialog, 'showMessageBox');
+  const sessions = new Set();
+  t.mock.method(session, 'fromPartition', (name, options) => {
+    assert.ok(!name.startsWith('persist:') && !sessions.has(name));
+    sessions.add(name);
+    assert.equal(options.cache, false);
+    return {
+      setPermissionRequestHandler() {},
+      protocol: {
+        handle(_scheme, fn) {
+          this.request = fn;
+        },
+        unhandle() {
+          this.request = null;
+        },
+      },
+    };
+  });
+  let current = true;
+  t.mock.method(globalThis, 'fetch', (_url, options) =>
+    options.method ? (current ? version() : new Response(null, { status: 404 })) : file(),
+  );
+  const first = openCloud({}, target);
+  const other = openCloud({}, target);
+  const request = (w, path) =>
+    w.opts.webPreferences.session.protocol.request(new Request(`litescape-app://cloud/${path}`));
+  assert.equal((await request(first, 'api/state')).status, 404);
+  assert.deepEqual(new Uint8Array(await (await request(first, 'original')).arrayBuffer()), bytes);
+  current = false;
+  assert.equal((await request(other, 'original')).status, 404);
+  assert.ok(other.isDestroyed());
+  assert.equal(notice.mock.callCount(), 1);
+  assert.ok(!first.isDestroyed());
+  first.close();
+  assert.equal(first.opts.webPreferences.session.protocol.request, null);
+});
+
+test('closing the window while the version check runs discards a successful response', async (t) => {
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', (_url, options) => {
+    if (!options.method) return file();
+    controller.abort();
+    return version();
+  });
+  assert.equal(await trusted.original(target, controller.signal), null);
+});
+
+test('cold argv, macOS open-url and second-instance each reach the receiver once', async (t) => {
+  const hooks = registerHooks({
+    resolve(spec, ctx, next) {
+      if (spec === 'electron') return { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true };
+      if (spec === './cloudwindow.js')
+        return {
+          url: 'data:text/javascript,export function openCloud(mod,target){process.emit("test-cloud",target)}',
+          shortCircuit: true,
+        };
+      return next(spec, ctx);
+    },
+  });
+  stub.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-launch-'));
+  const argv = process.argv;
+  const version = process.getSystemVersion;
+  const opened = [];
+  const capture = (target) => opened.push(target);
+  t.after(() => {
+    app.emit('before-quit', { preventDefault() {} });
+    process.off('test-cloud', capture);
+    process.argv = argv;
+    process.getSystemVersion = version;
+    hooks.deregister();
+    fs.rmSync(stub.userData, { recursive: true, force: true });
+  });
+  process.on('test-cloud', capture);
+  process.getSystemVersion = () => '1';
+  process.argv = [process.execPath, uri];
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: false }));
+  await import('./main.js');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(opened, [target]);
+  const main = BrowserWindow.getAllWindows().at(-1);
+  const url = main.webContents.getURL();
+  app.emit('open-url', { preventDefault() {} }, uri);
+  app.emit('second-instance', {}, [process.execPath, '--flag', uri], stub.userData);
+  app.emit('open-url', { preventDefault() {} }, `${uri}/`);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(opened, [target, target, target]);
+  assert.equal(main.webContents.getURL(), url);
+  assert.equal(BrowserWindow.getAllWindows().length, 1);
+});
