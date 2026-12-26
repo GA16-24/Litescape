@@ -136,7 +136,10 @@ async function checkTranslatedMaterials(p) {
     await p.fill('#mat-filter', query);
     const rows = await p.locator('#inspector .mat-row .m-name').allTextContents();
     assert.equal(rows.length, 3, query);
-    assert.ok(rows.every((row) => row.startsWith('Eichenholzbretter')), query);
+    assert.ok(
+      rows.every((row) => row.startsWith('Eichenholzbretter')),
+      query,
+    );
   }
   await p.fill('#mat-filter', '');
 }
