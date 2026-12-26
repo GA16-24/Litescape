@@ -108,3 +108,23 @@ export function pack(values, bits) {
   });
   return new BigInt64Array(longs.buffer);
 }
+
+export function overlap({ axis = 'z', cap = 'minecraft:stone', x = 1 } = {}) {
+  const log = (axis) => ({ Name: 'minecraft:oak_log', Properties: { axis } });
+  return nbt({
+    Regions: {
+      base: {
+        Position: { x: 1, y: 0, z: 0 },
+        Size: { x: -2, y: 1, z: 1 },
+        BlockStatePalette: [log('x'), log(axis)],
+        BlockStates: pack([0, 1], 2),
+      },
+      cap: {
+        Position: { x, y: 0, z: 0 },
+        Size: { x: 1, y: 1, z: 1 },
+        BlockStatePalette: [cap === 'minecraft:oak_log' ? log('x') : { Name: cap }],
+        BlockStates: pack([0], 2),
+      },
+    },
+  });
+}
