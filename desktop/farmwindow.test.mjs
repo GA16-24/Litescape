@@ -488,8 +488,9 @@ for (const covered of [false, true]) {
     const { source, dest, save } = await studioFixture(context, bytes);
     for (const [n, p] of [['minecraft:stone', ''], barrel.slice(1)]) {
       const states = [1, 2].map((i) => [i, n, p]);
-      const { status } = await save(dest, states, 2);
-      assert.ok(status === 400 || status === 409);
+      const { status, result } = await save(dest, states, 2);
+      assert.equal(status, 409);
+      assert.equal(result.error, 'This swap would lose block data. Choose another material.');
       assert.equal(fs.existsSync(dest), false);
     }
     assert.deepEqual(fs.readFileSync(source), bytes);
@@ -501,8 +502,9 @@ test('Studio refuses an entity whose type disagrees with the source block table'
   root.Regions.base.TileEntities[1].id = 'example:locked_chest';
   const bytes = nbt(root);
   const { source, dest, save } = await studioFixture(context, bytes);
-  const { status } = await save(dest, [barrel], 1);
-  assert.ok(status === 400 || status === 409);
+  const { status, result } = await save(dest, [barrel], 1);
+  assert.equal(status, 409);
+  assert.equal(result.error, 'This swap would lose block data. Choose another material.');
   assert.equal(fs.existsSync(dest), false);
   assert.deepEqual(fs.readFileSync(source), bytes);
 });

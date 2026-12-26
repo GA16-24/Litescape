@@ -229,7 +229,7 @@ try {
   const bundled = await app.evaluate(() => process.resourcesPath);
   checkJars(join(import.meta.dirname, '../build/libs'), join(bundled, 'mod'));
   assert.equal(await farm.locator('#studio-enter').isVisible(), false);
-  await studioCopy(reopened, other, join(home, 'studio-copy.litematic'));
+  await studioCopy(reopened, other, join(home, 'studio-copy.litematic'), farm);
 
   // A fresh process builds the native menu with the language saved by the viewer.
   await app.close();
@@ -291,7 +291,7 @@ function checkJars(input, bundled) {
 }
 
 // The regular Desktop entry must use the same file picker and leave the normal viewer untouched.
-async function studioCopy(page, source, path) {
+async function studioCopy(page, source, path, farm) {
   const original = hash('sha256', readFileSync(source));
   const url = page.url();
   await page.locator('#overlay').waitFor({ state: 'hidden' });
@@ -299,22 +299,55 @@ async function studioCopy(page, source, path) {
   const review = page.locator('#st-panel [data-action=review]');
   await review.waitFor();
   assert(await review.isDisabled());
-  const lever = await page.evaluate(async () => {
-    const file = location.hash.split('/').at(-1);
-    const data = await (await fetch(`api/view?type=file&id=${file}`)).json();
-    return data.palette.findIndex((entry) => entry?.n === 'minecraft:lever');
-  });
-  assert.ok(lever >= 0);
-  await page.locator(`#st-list [data-index="${lever}"]`).click();
-  await page.locator('#st-panel [data-action=replace]').click();
-  await page.locator('#palette-input').fill('minecraft:dirt');
-  await page.locator('#palette-list').getByText('minecraft:dirt', { exact: true }).click();
-  await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  const input = page.locator('#palette-input');
+  const compose = async () => {
+    const selected = await input.getAttribute('aria-activedescendant');
+    assert.ok(selected);
+    for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+      for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+        const allowed = await input.evaluate(
+          (el, init) => el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })),
+          { key, ...ime },
+        );
+        assert.ok(allowed);
+        assert.ok(await input.isVisible());
+        assert.equal(await input.getAttribute('aria-activedescendant'), selected);
+      }
+    }
+  };
+  const swap = async () => {
+    await page.locator('#st-nav [data-action=search]').click();
+    await input.fill('minecraft:lever');
+    await compose();
+    await input.press('Enter');
+    await page.locator('#st-panel [data-action=replace]').click();
+    await input.fill('minecraft:dirt');
+    await compose();
+    await input.press('Enter');
+    await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+  };
+  await swap();
+  // With no ordinary viewer draft, another window's language change must still leave Studio intact.
+  for (const language of ['en', 'de']) {
+    await farm.evaluate((code) => localStorage.setItem('litweb.lang', code), language);
+    await page.waitForFunction((code) => document.getElementById('set-lang').value === code, language);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'de');
+    assert.ok(await review.isEnabled());
+  }
+  await page.locator('#st-header [data-action=exit]').click();
+  await page.locator('#st-dialog [data-action=discard]').click();
+  await page.locator('#jump-mats').waitFor();
+  const { x, y } = await cottage(page);
+  await page.locator('[data-pin-add]').click();
+  await page.mouse.click(x, y);
+  await page.locator('#pin-text').fill('Source only');
+  await page.locator('#studio-enter').click();
+  await swap();
   await page.locator('#st-header [data-action=undo]').click();
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await page.locator('#st-header [data-action=redo]:enabled').click();
   await app.evaluate(({ dialog }, filePath) => {
-    const choices = [null, filePath, 'defer', `${filePath}.retry.litematic`];
+    const choices = [null, filePath, null, 'defer', `${filePath}.retry.litematic`];
     dialog.showSaveDialog = async () => {
       const filePath = choices.shift();
       if (filePath === 'defer')
@@ -343,8 +376,14 @@ async function studioCopy(page, source, path) {
   const status = page.locator('#st-status');
   const saved = await status.textContent();
   assert.equal(await status.getAttribute('data-tone'), 'saved');
-  // A failed second save leaves the first receipt usable, without reporting another success.
+  // Both cancellation and a failed retry keep the first receipt without reporting another success.
   await page.locator('#st-dialog [data-action=close]').click();
+  const afterSave = schematics();
+  await save();
+  await page.locator('#st-panel [data-action=reopen]:enabled').waitFor();
+  assert.deepEqual(schematics(), afterSave);
+  assert.equal(await status.getAttribute('data-tone'), '');
+  assert.notEqual(await status.textContent(), saved);
   await save();
   await app.evaluate(async () => {
     for (let i = 0; !globalThis.chooseCopy && i < 500; i++) await new Promise((resolve) => setTimeout(resolve, 10));
@@ -380,10 +419,18 @@ async function studioCopy(page, source, path) {
   assert.equal(page.url(), url);
   assert.equal(await page.locator('#studio [data-action=reopen]').count(), 0);
   assert.notEqual(await status.textContent(), saved);
+  assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
   await save();
   await open.click();
   await page.waitForURL((u) => u.href !== url);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await page.locator('#st-header [data-action=exit]').click();
   await page.locator('#jump-mats').waitFor();
+  assert.equal(await page.locator('#pin-text').count(), 0);
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(url).hash);
+  await page.locator('#pin-text').waitFor();
+  assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
+  await page.locator('[data-pin-cancel]').click();
 }
