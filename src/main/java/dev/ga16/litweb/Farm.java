@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import io.netty.channel.ChannelFutureListener;
@@ -109,6 +110,8 @@ public final class Farm {
 	private final MinecraftServer server;
 	private final ServerLevel level;
 	private final String id;
+	// The console can replay the same job file before a desktop Stop reaches the server.
+	private final String execution = UUID.randomUUID().toString();
 	private final Volume v;
 	private final List<BlockPos> flips;
 	/** Containers kept full of an item, like a storage system feeding the farm; what they hold isn't the farm's output. */
@@ -146,10 +149,16 @@ public final class Farm {
 			.then(Commands.literal("run")
 				.executes(ctx -> runCommand(ctx.getSource(), false))
 				.then(Commands.literal("force").executes(ctx -> runCommand(ctx.getSource(), true))))
-			.then(Commands.literal("stop").executes(ctx -> {
-				stop();
-				return Command.SINGLE_SUCCESS;
-			}))));
+			.then(Commands.literal("stop")
+				.executes(ctx -> {
+					stop();
+					return Command.SINGLE_SUCCESS;
+				})
+				.then(Commands.argument("execution", StringArgumentType.word()).executes(ctx -> {
+					if (current == null || !current.execution.equals(StringArgumentType.getString(ctx, "execution"))) return 0;
+					stop();
+					return Command.SINGLE_SUCCESS;
+				})))));
 		ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
 		ServerTickEvents.END_SERVER_TICK.register(Farm::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(Farm::stopWithApp);
@@ -602,6 +611,7 @@ public final class Farm {
 		publishedAt = now;
 		JsonObject o = new JsonObject();
 		o.addProperty("id", id);
+		o.addProperty("execution", execution);
 		o.addProperty("state", state);
 		o.addProperty("progress", (double) pasted / v.blocks.length);
 		o.addProperty("ticks", ticks);

@@ -203,10 +203,32 @@ test('busy and invalid force replies survive other reports and never stop the ot
   assert.equal((await status()).error, 'Missing biome');
   await start(b);
   await stop();
-  report({ state: 'clearing' });
-  report({ state: 'stopped' });
+  report({ state: 'clearing', execution: 'original' });
+  report({ state: 'running', execution: 'replacement' });
+  assert.equal((await status()).state, 'clearing');
+  report({ state: 'stopped', execution: 'original' });
   assert.equal((await status()).state, 'stopped');
-  assert.deepEqual(commands, ['litweb-farm run', 'litweb-farm run', 'litweb-farm run', 'litweb-farm stop']);
+  assert.deepEqual(commands, ['litweb-farm run', 'litweb-farm run', 'litweb-farm run', 'litweb-farm stop original']);
+});
+
+test('Stop targets only the accepted execution and older servers can finish reporting an error', async (context) => {
+  const {
+    start,
+    status,
+    stop,
+    report,
+    commands,
+    files: [a],
+  } = await farmFixture(context);
+  await start(a);
+  report({ state: 'running', execution: 'first' });
+  await stop();
+  assert.equal(commands.at(-1), 'litweb-farm stop first');
+  report({ state: 'stopped', execution: 'first' });
+  await start(a);
+  report({ state: 'error' });
+  report({ state: 'error', error: 'Details from the older server' });
+  assert.equal((await status()).error, 'Details from the older server');
 });
 
 test('Save as refuses the original and its other names', async (context) => {

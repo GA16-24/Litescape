@@ -156,15 +156,22 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     });
     note.show();
   }
+  const stopAccepted = (execution) => server.send(`litweb-farm stop ${execution}`);
   server.on('farm', (report) => {
-    if (run?.state !== 'sent' || !farmRunning(latest(), server, run.sentTo)) return;
+    if (run?.state !== 'sent' || run.sentTo !== server.starts) return;
+    const previous = run.report;
+    // Older servers deliver the error message in a second report.
+    const detail =
+      previous?.state === 'error' && previous.error == null && report.state === 'error' && report.error != null;
+    if (!detail && !farmRunning(latest(), server, run.sentTo)) return;
+    if (previous?.execution && previous.execution !== report.execution) return;
     const refused = report.state === 'busy' || report.rejected;
     if (report.id !== run.jobId && !(report.state === 'error' && report.id == null)) return;
     if (refused && run.report) return;
     run.report = { ...report, id: run.id, state: refused ? 'error' : report.state };
-    if (run.stopPending && farmRunning(run.report, server, run.sentTo)) {
+    if (run.stopPending && report.execution && farmRunning(run.report, server, run.sentTo)) {
       run.stopPending = false;
-      server.send('litweb-farm stop');
+      stopAccepted(report.execution);
     }
     noticeEnd();
     awake();
@@ -399,7 +406,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         if (!run || !farmRunning(latest(), server, run.sentTo)) return json(farmStatus());
         run.noticed = true;
         if (run.state === 'server') run = { ...run, state: 'stopped' };
-        else if (run.report) server.send('litweb-farm stop');
+        else if (run.report?.execution) stopAccepted(run.report.execution);
+        else if (run.report) return json({ error: 'Run litweb-farm stop in the Test Server window.' }, 409);
         else run.stopPending = true; // wait for acceptance so Stop cannot cancel someone else's job
         awake();
         return json(farmStatus());

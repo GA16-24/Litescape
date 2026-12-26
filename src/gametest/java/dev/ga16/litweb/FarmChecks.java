@@ -78,8 +78,18 @@ public final class FarmChecks {
 		server.getCommands().performPrefixedCommand(console, "litweb-farm run force");
 		check("second-farm".equals(Farm.activeId()), "litweb-farm run force replaces active test");
 
-		Farm.stop();
-		check(Farm.activeId() == null, "stop clears active test");
+		String previous = JsonParser.parseString(Farm.status()).getAsJsonObject().get("execution").getAsString();
+		server.getCommands().performPrefixedCommand(console, "litweb-farm run force");
+		String replacement = JsonParser.parseString(Farm.status()).getAsJsonObject().get("execution").getAsString();
+		check(!previous.equals(replacement), "replaying a job gets a new execution");
+		server.getCommands().performPrefixedCommand(console, "litweb-farm stop " + previous);
+		check("second-farm".equals(Farm.activeId()), "delayed stop cannot cancel a replay of the same job");
+		server.getCommands().performPrefixedCommand(console, "litweb-farm stop " + replacement);
+		check(Farm.activeId() == null, "matching stop clears the active test");
+		server.getCommands().performPrefixedCommand(console, "litweb-farm run");
+		check("second-farm".equals(Farm.activeId()), "job can start again");
+		server.getCommands().performPrefixedCommand(console, "litweb-farm stop");
+		check(Farm.activeId() == null, "manual console stop still works");
 	}
 
 	private static void verifyLoadingTimeout(MinecraftServer server) {
