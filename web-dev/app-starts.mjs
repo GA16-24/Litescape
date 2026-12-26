@@ -563,12 +563,14 @@ async function studioCopy(page, source, path, farm) {
   await retry.click();
   await retry.waitFor();
   assert.equal(await status.getAttribute('data-tone'), 'error');
-  assert.equal(await page.locator('#toasts .error').count(), 0);
+  // Parking the source pin can independently warn about unsaved local notes.
+  const previewErrors = page.locator('#toasts .error').filter({ hasText: await status.textContent() });
+  assert.equal(await previewErrors.count(), 0);
   await retry.click();
   await page.waitForURL((u) => u.href !== url);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   assert.equal(await status.textContent(), '');
-  assert.equal(await page.locator('#toasts .error').count(), 0);
+  assert.equal(await previewErrors.count(), 0);
   await win.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
   await page.locator('#st-header [data-action=exit]').click();
   await page.locator('#jump-mats').waitFor();
