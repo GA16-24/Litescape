@@ -207,6 +207,13 @@ function withTicks(records, id, { changes, moving }) {
   return result;
 }
 
+// A lone qualified tick could cover just the old qualified row or the whole open-look row.
+export function materialChecked(ticks, item, legacy, names) {
+  const checked = ticks.has(item) || ticks.has(legacy);
+  if (!names?.length) return checked;
+  return (names.length === 1 && checked) || names.every((n) => ticks.has(`block|${n}`) || ticks.has(n));
+}
+
 export function localLists(warn, storage = () => localStorage) {
   const pins = { changes: new Map(), moving: new Set() };
   const ticks = { changes: new Map(), moving: new Set() };
@@ -336,12 +343,16 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
-    setGathered(id, item, on, legacy) {
+    setGathered(id, item, on, legacy, names) {
       const changes = queue(ticks, id).actions;
       if (!changes.at(-1)?.items) changes.push({ items: new Map() });
       const { items } = changes.at(-1);
       items.set(item, on);
       if (!on && legacy) items.set(legacy, false);
+      for (const n of names ?? []) {
+        items.set(`block|${n}`, on);
+        if (!on) items.set(n, false);
+      }
       save();
     },
     move(from, to) {

@@ -7,6 +7,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
 import { viewOf } from '../src/client/resources/web/fileview.js';
+import { localLists, materialChecked } from '../src/client/resources/web/local-lists.js';
+import { materialTickKeys } from '../src/client/resources/web/materials.js';
 import { itemAmounts } from '../src/client/resources/web/quantities.js';
 import { toDense } from '../src/client/resources/web/sections.js';
 import {
@@ -343,6 +345,69 @@ test('only bare Sponge paths share a palette index with their explicit Minecraft
     'sample:oak_slab[type=double]',
     'Bad Name',
   ]);
+});
+
+test('Sponge needs both gathered marks before hiding a merged row, then remembers a fresh check', () => {
+  const log = 'minecraft:oak_log';
+  const Palette = {
+    'minecraft:oak_log[axis=y]': 0,
+    'oak_log[axis=x]': 1,
+    'minecraft:dirt': 2,
+    'sample:stone': 3,
+    air: 4,
+  };
+  const Data = varints([0, 1, 1, 2, 3, 4]);
+  const size = { Width: short(6), Height: short(1), Length: short(1), DataVersion: 5023 };
+  const file = 'file:logs';
+  const states = {
+    'minecraft:air': { n: 'minecraft:air', air: true },
+    'minecraft:dirt': { n: 'minecraft:dirt', p: '', q: [] },
+    'minecraft:oak_log[axis=y]': { n: log, p: 'axis=y', q: [] },
+    'minecraft:oak_log[axis=x]': { n: log, p: 'axis=x', q: [] },
+  };
+  for (const root of [
+    { Version: 2, ...size, Palette, BlockData: Data },
+    { Schematic: { Version: 3, ...size, Blocks: { Palette, Data } } },
+  ]) {
+    const s = parse(nbt(root));
+    for (const table of [{ states }, openTable(s.palette)]) {
+      const view = viewOf(s, table, file);
+      const row = { n: log, total: 3 };
+      const legacy = materialTickKeys({ mats: [row], emats: [], cmats: [] }).get(row.tick);
+      const names = view.spongeTicks[row.tick];
+      const kept = ['block|minecraft:dirt', 'entity|minecraft:oak_log', 'pin:0,0,0'];
+      const full = 'block|minecraft:oak_log';
+      const bare = 'block|oak_log';
+      for (const marks of [[], [full], [bare], [full, bare], [log], [log, 'oak_log']]) {
+        const disk = new Map([['litweb.gathered', JSON.stringify({ [file]: [...kept, ...marks] })]]);
+        const open = () =>
+          localLists(assert.fail, () => ({ getItem: (k) => disk.get(k), setItem: (k, v) => disk.set(k, v) }));
+        const checked = () => materialChecked(open().gathered(file), row.tick, legacy, names);
+        assert.equal(checked(), marks.length === 2);
+        open().setGathered(file, row.tick, true, legacy, names);
+        assert.ok(checked());
+        open().setGathered(file, row.tick, false, legacy, names);
+        assert.ok(!checked());
+        assert.deepEqual([...open().gathered(file)], kept);
+      }
+    }
+  }
+});
+
+test('Sponge tracks both spellings of the same state only when both are placed', () => {
+  const Palette = { stone: 0, 'minecraft:stone': 1 };
+  const size = { Version: 2, Width: short(2), Height: short(1), Length: short(1) };
+  const names = (cells) => {
+    const s = parse(nbt({ ...size, Palette, BlockData: varints(cells) }));
+    return viewOf(s, openTable(s.palette), 'test').spongeTicks?.['block|minecraft:stone'];
+  };
+  assert.deepEqual(names([0, 1]), ['stone', 'minecraft:stone']);
+  assert.equal(names([1, 1]), undefined);
+  const bare = names([0, 0]);
+  assert.deepEqual(bare, ['stone']);
+  for (const mark of ['block|stone', 'block|minecraft:stone']) {
+    assert.ok(materialChecked(new Set([mark]), 'block|minecraft:stone', 'minecraft:stone', bare));
+  }
 });
 
 test('all three schematic formats preserve placement quantities', () => {

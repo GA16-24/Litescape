@@ -600,15 +600,20 @@ function spongeOf(root, max) {
   // The file's index for each state, which must be a whole number below the palette's length.
   const entries = Object.entries(pal);
   const ids = new Array(entries.length);
+  const shortened = new Uint8Array(entries.length);
   for (const [key, i] of entries) {
     // Sponge defaults a missing domain to minecraft. Keep long unknown states within the reader's existing limit.
-    const bare = /^[a-z0-9_./-]+(?:\[|$)/.test(key);
-    const text = bare && key.length + 'minecraft:'.length <= MAX_STATE ? `minecraft:${key}` : key;
+    const path = /^[a-z0-9_./-]+(?:\[|$)/.test(key);
+    const text = path && key.length + 'minecraft:'.length <= MAX_STATE ? `minecraft:${key}` : key;
     const state = parseState(text);
     if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length || ids[i] !== undefined)
       throw new Error(DAMAGED);
     ids[i] = add(state);
+    shortened[i] = Number(text !== key);
   }
+  // Different file indices can share one state. Only spellings used by placed blocks had a Materials row.
+  const bare = new Uint8Array(palette.length);
+  const qualified = new Uint8Array(palette.length);
   const blocks = sections(size, max);
   let p = 0;
   for (let n = 0, x = 0, y = 0, z = 0; n < total; n++) {
@@ -622,6 +627,7 @@ function spongeOf(root, max) {
       if (!(b & 0x80)) break;
     }
     if (ids[v] === undefined) throw new Error(DAMAGED);
+    (shortened[v] ? bare : qualified)[ids[v]] = 1;
     set(blocks, x, y, z, ids[v]);
     if (++x === size[0]) {
       x = 0;
@@ -648,6 +654,7 @@ function spongeOf(root, max) {
     blocks: packed(blocks),
     entities,
     blockEntities,
+    ...(bare.includes(1) && { spongeNames: { bare, qualified } }),
   };
 }
 
