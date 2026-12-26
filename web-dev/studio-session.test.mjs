@@ -263,3 +263,55 @@ test('a round trip can leave a property edit only in a covered region', () => {
   assert.ok(s.undo());
   assert.equal(s.stored, 2);
 });
+
+test('selection tracks a used log across swaps, original comparison and history', () => {
+  const session = studioSession({
+    sec: fromDense([4, 1, 1], [2, 3, 3, 3]),
+    tex: blockOf(logs, oak).tex,
+    palette: [
+      { air: true },
+      logs.states[`${oak}[axis=x]`],
+      logs.states[`${oak}[axis=z]`],
+      logs.states['minecraft:stone'],
+    ],
+  });
+  const selected = session.occupiedIndex({ pal: [1, 2] });
+  const name = () => session.view().palette[selected].n;
+  assert.equal(selected, 2);
+  assert.ok(session.replace(oak, spruce, targets));
+  assert.equal(name(), spruce);
+  assert.ok(session.compare());
+  assert.equal(name(), oak);
+  assert.ok(session.compare());
+  assert.equal(name(), spruce);
+  assert.ok(session.undo());
+  assert.equal(name(), oak);
+  assert.ok(session.redo());
+  assert.equal(name(), spruce);
+});
+
+test('a rejected preview preserves the draft, comparison, undo and the previous redo branch', async () => {
+  const s = studioSession(open(gate()));
+  const fail = async () => {
+    throw Error('atlas');
+  };
+  const draw = async (view) => assert.equal(at(view, 7), blue);
+  const replace = () => s.replace(red, blue, blocks);
+  await assert.rejects(s.preview(replace, fail), /atlas/);
+  assert.deepEqual([s.revision, s.canUndo, s.canRedo, s.states], [0, false, false, []]);
+  await s.preview(replace, draw);
+  const edits = s.states;
+  await assert.rejects(s.preview(s.undo, fail), /atlas/);
+  assert.equal(s.states, edits);
+  assert.equal(s.revision, 1);
+  assert.equal(at(s.view(), 7), blue);
+  await assert.rejects(s.preview(s.compare, fail), /atlas/);
+  assert.equal(s.comparing, false);
+  assert.ok(s.undo());
+  await assert.rejects(
+    s.preview(() => s.replace(red, white, blocks), fail),
+    /atlas/,
+  );
+  assert.ok(await s.preview(s.redo, draw));
+  assert.deepEqual(s.states, edits);
+});

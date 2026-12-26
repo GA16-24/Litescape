@@ -884,7 +884,6 @@ export default {
     'Текстуры блоков постройки ({n}) из пакета ресурсов, с которым вы её смотрите. Это игровые текстуры Minecraft или пакета.',
   "The build's block textures ({n}), in Litescape's own look":
     'Текстуры блоков постройки ({n}) в собственном стиле Litescape',
-  'This swap would lose block data. Choose another material.': 'При замене будут потеряны данные блоков. Выберите другой материал.',
   'The copy did not match the preview': 'Копия не совпадает с предпросмотром',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'Копия, загруженная в ваш прошлый визит. Прогресс постройки обновляется вживую, только пока вы на этом сервере.',
@@ -978,6 +977,8 @@ export default {
     'На этом сервере Litescape старее вашего {mine}. Обновите его, чтобы вернуть недостающие функции.',
   'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
     'На этом сервере старая версия Litescape, поэтому прогресс постройки всё ещё сравнивает мир с исходными блоками.',
+  'This swap would lose block data. Choose another material.':
+    'При замене будут потеряны данные блоков. Выберите другой материал.',
   'This view is gone': 'Этого вида больше нет',
   "This zip has no shaders folder, so it isn't a shader pack": 'В этом zip нет папки shaders, так что это не шейдерпак',
   'This zone changed. Keep your draft as a new zone or cancel.':

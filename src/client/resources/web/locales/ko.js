@@ -853,7 +853,6 @@ export default {
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '건축물이 쓰는 블록 텍스처({n}개). 보고 있는 리소스 팩의 것이며, Minecraft나 팩의 게임 텍스처입니다.',
   "The build's block textures ({n}), in Litescape's own look": '건축물의 블록 텍스처({n}개), Litescape 자체 스타일',
-  'This swap would lose block data. Choose another material.': '교체하면 블록 데이터가 손실됩니다. 다른 재료를 선택하세요.',
   'The copy did not match the preview': '사본이 미리보기와 일치하지 않습니다',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '마지막 방문 때 내려받은 사본이에요. 건설 진행 상황은 이 서버에 있을 때만 실시간으로 표시돼요.',
@@ -944,6 +943,8 @@ export default {
     '이 서버의 Litescape는 내 {mine}보다 오래된 버전이에요. 업데이트하면 빠진 기능을 쓸 수 있어요.',
   'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
     '이 서버의 Litescape가 오래되어 건축 진행도는 여전히 원래 블록과 월드를 비교합니다.',
+  'This swap would lose block data. Choose another material.':
+    '교체하면 블록 데이터가 손실됩니다. 다른 재료를 선택하세요.',
   'This view is gone': '이 보기는 더 이상 없어요',
   "This zip has no shaders folder, so it isn't a shader pack": '이 zip에는 shaders 폴더가 없어서 셰이더 팩이 아니에요',
   'This zone changed. Keep your draft as a new zone or cancel.':

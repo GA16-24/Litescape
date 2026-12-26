@@ -873,7 +873,6 @@ export default {
     'Les textures de blocs de la construction ({n}), issues du pack de ressources avec lequel vous la regardez. Ce sont des textures du jeu, de Minecraft ou du pack.',
   "The build's block textures ({n}), in Litescape's own look":
     'Les textures des blocs de la construction ({n}), dans le style propre à Litescape',
-  'This swap would lose block data. Choose another material.': 'Ce remplacement supprimerait des données de bloc. Choisissez un autre matériau.',
   'The copy did not match the preview': 'La copie ne correspond pas à l’aperçu',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     'La copie téléchargée lors de votre dernière visite. La progression n’est en direct que lorsque vous êtes sur ce serveur.',
@@ -973,6 +972,8 @@ export default {
     'Ce serveur utilise un Litescape plus ancien que votre {mine}. Mettez-le à jour pour retrouver les fonctions manquantes.',
   'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
     'Ce serveur utilise un Litescape plus ancien, donc la progression compare toujours le monde aux blocs d’origine.',
+  'This swap would lose block data. Choose another material.':
+    'Ce remplacement supprimerait des données de bloc. Choisissez un autre matériau.',
   'This view is gone': 'Cette vue n’existe plus',
   "This zip has no shaders folder, so it isn't a shader pack":
     'Ce zip n’a pas de dossier shaders, ce n’est donc pas un pack de shaders',

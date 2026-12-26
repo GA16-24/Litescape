@@ -38,9 +38,9 @@ function summary(original, palette, count, storedCounts) {
 export function studioSession(raw) {
   const count = counts(raw.sec, raw.palette.length);
   const storedCounts = raw.storedCounts ?? count;
-  const palette = raw.palette.slice();
+  let palette = raw.palette.slice();
   let tex = raw.tex;
-  const history = [];
+  let history = [];
   let cursor = 0;
   let revision = 0;
   let comparing = false;
@@ -58,6 +58,19 @@ export function studioSession(raw) {
   }
 
   return {
+    occupiedIndex: (material) => material?.pal.find((i) => count[i]),
+    // Keep redo entries and texture references intact until the viewer accepts the new mesh.
+    async preview(change, draw) {
+      const previous = [palette.slice(), tex, history.slice(), cursor, revision, comparing, net];
+      try {
+        if (!change()) return false;
+        await draw(this.view());
+        return true;
+      } catch (error) {
+        [palette, tex, history, cursor, revision, comparing, net] = previous;
+        throw error;
+      }
+    },
     replace(from, to, blocks) {
       if (comparing || from === to || !blocks.get(to)) return false;
       const next = { palette, tex, terrainFrom: raw.terrainFrom };
@@ -82,9 +95,8 @@ export function studioSession(raw) {
       comparing = !comparing;
       return true;
     },
-    view() {
+    view(original = comparing || !net.stored) {
       // prepare() assigns material indices to entries and show() appends textures to the list.
-      const original = comparing || !net.stored;
       return {
         ...raw,
         palette: (original ? raw.palette : palette).map((e) => e && { ...e }),

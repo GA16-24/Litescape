@@ -23,7 +23,7 @@ export function workspace(host) {
   let session = studioSession(S.raw.data),
     source = S.raw.data,
     receipt = null,
-    saveFailed = false,
+    attempt = null,
     busy = false,
     dead = false,
     stale = false;
@@ -47,7 +47,8 @@ export function workspace(host) {
     if (indexed !== d.mats) {
       indexed = d.mats;
       materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
-      if (!material()?.cells) selected = (materials.find((m) => m === d.mats[S.iso]) || materials[0])?.pal[0];
+      if (!material()?.cells)
+        selected = session.occupiedIndex(materials.find((m) => m === d.mats[S.iso]) || materials[0]);
     }
     first = new Map();
     visible = new Map();
@@ -74,7 +75,7 @@ export function workspace(host) {
     original: session.comparing,
     canCompare: !!session.total,
     canReplace: !!material() && !stale,
-    canSave: !!session.states.length && !stale,
+    canSave: !busy && !!session.states.length && !stale && !!S.vis,
     canUndo: session.canUndo,
     canRedo: session.canRedo,
   });
@@ -124,9 +125,10 @@ export function workspace(host) {
   }
   function feedback() {
     if (busy) return [t('Loading…'), ''];
-    if (saveFailed) return [t('Save failed'), 'error'];
+    if (attempt === 'failed') return [t('Save failed'), 'error'];
     if (stale) return [t('This file changed since you opened it'), 'error'];
     if (session.comparing) return [t('Original view'), ''];
+    if (attempt === 'canceled') return [t('Save canceled'), ''];
     if (receipt) return [t('Saved as a new file'), 'saved'];
     return [session.stored ? t('Unsaved changes') : '', ''];
   }
@@ -153,13 +155,13 @@ export function workspace(host) {
       list.innerHTML = materials
         .map(
           (m) =>
-            `<button type="button" data-index="${m.pal[0]}">${image(m)}<span>${esc(m.name)}</span><small>${fmt.format(m.cells)}</small></button>`,
+            `<button type="button" data-index="${session.occupiedIndex(m)}">${image(m)}<span>${esc(m.name)}</span><small>${fmt.format(m.cells)}</small></button>`,
         )
         .join('');
       rendered = materials;
     }
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', false);
-    if (m) list.querySelector(`[data-index="${m.pal[0]}"]`)?.setAttribute('aria-pressed', true);
+    if (m) list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
     local('panel').innerHTML = `<section><h3>${t('Selection')}</h3>
   ${
@@ -215,15 +217,22 @@ export function workspace(host) {
     }
   }
   async function update(change) {
-    if (!change()) return;
+    if (!(await session.preview(change, host.draw))) return;
     if (change !== session.compare) {
       receipt = null;
-      saveFailed = false;
+      attempt = null;
     }
-    await host.draw(session.view());
     indexView();
+    host.grid(grid);
   }
   let next;
+  function leave() {
+    if (next || !session.stored || session.comparing) return host.leave(next);
+    return run(async () => {
+      await host.draw(session.view(true));
+      host.leave();
+    });
+  }
   function action(id, value) {
     if (id === 'close') return dialog.close();
     if (busy || dead) return;
@@ -306,11 +315,12 @@ export function workspace(host) {
           try {
             result = await saveStudio(api, source, session);
           } catch (error) {
-            if (current()) saveFailed = true;
+            if (current()) attempt = 'failed';
             throw error;
           }
-          if (!result || !current() || stale) return;
-          saveFailed = false;
+          if (!current() || stale) return;
+          attempt = result ? 'saved' : 'canceled';
+          if (!result) return;
           receipt = result;
           modal(
             t('Saved as a new file'),
@@ -321,7 +331,7 @@ export function workspace(host) {
         if (!receipt || s.original) return;
         // Consume this receipt before any read. Failed or superseded reads leave the draft editable.
         const checked = receipt;
-        saveFailed = false;
+        attempt = null;
         receipt = null;
         dialog.close();
         dialog.replaceChildren();
@@ -334,18 +344,19 @@ export function workspace(host) {
           source = S.raw.data;
           session = studioSession(source);
           stale = false;
-          selected = S.data.mats.find((m) => m.n === n)?.pal[0];
+          selected = session.occupiedIndex(S.data.mats.find((m) => m.n === n));
           indexView();
+          host.grid(grid);
         });
       }
       case 'exit':
         next = value;
         if (session.stored && !receipt)
           return modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
-        return host.leave(next);
+        return leave();
       case 'discard':
         dialog.close();
-        return host.leave(next);
+        return leave();
     }
     render();
   }
@@ -374,7 +385,7 @@ export function workspace(host) {
     commands: () => [
       ...tools.commands(),
       ...Object.entries(modes).map(([id, label]) => ({ title: `${t('Layers')} · ${label}`, run: () => action(id) })),
-      ...materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(m.pal[0]) })),
+      ...materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) })),
     ],
     replace: (from, to) =>
       run(async (current) => {

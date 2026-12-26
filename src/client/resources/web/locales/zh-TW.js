@@ -831,7 +831,6 @@ export default {
   "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.":
     '建築用到的方塊材質（{n} 個），來自你正在使用的資源包。這些是 Minecraft 或該資源包的遊戲材質。',
   "The build's block textures ({n}), in Litescape's own look": '建築用到的方塊材質（{n} 個），採用 Litescape 自帶外觀',
-  'This swap would lose block data. Choose another material.': '替換會遺失方塊資料。請選擇其他材料。',
   'The copy did not match the preview': '副本與預覽不符',
   "The copy you downloaded on your last visit. Build progress is live only while you're on this server.":
     '你上次造訪時下載的副本。只有在此伺服器上時，建造進度才會即時更新。',
@@ -917,6 +916,7 @@ export default {
     '此伺服器執行的 Litescape 比你的 {mine} 舊。更新它即可使用缺少的功能。',
   'This server runs an older Litescape, so build progress still compares the world with the original blocks.':
     '此伺服器的 Litescape 版本較舊，建造進度仍以原本的方塊與世界比較。',
+  'This swap would lose block data. Choose another material.': '替換會遺失方塊資料。請選擇其他材料。',
   'This view is gone': '此檢視已不存在',
   "This zip has no shaders folder, so it isn't a shader pack": '此 zip 檔中沒有 shaders 資料夾，因此不是光影包',
   'This zone changed. Keep your draft as a new zone or cancel.': '區域已變更。你可以將草稿保留為新區域，也可以取消。',

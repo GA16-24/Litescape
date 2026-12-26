@@ -442,8 +442,7 @@ function eligibleStudio() {
     !!S.data.revision
   );
 }
-function leaveStudio(next) {
-  const changed = S.data?.swapped;
+function leaveStudio(next, original, isolated) {
   if (!$('palette').hidden) closePalette();
   studio.destroy();
   studio = null;
@@ -451,29 +450,63 @@ function leaveStudio(next) {
   setPickMode(null);
   hideHover();
   if (next) return open(next);
-  if (changed) reswap();
+  if (S.desc.id === original && isolated) {
+    S.iso = S.data.mats.findIndex((m) => m.n === isolated);
+    visibilityChanged();
+  }
   renderAll();
   resize();
   enterStudio.focus();
 }
+// Hold the old selection until all chunks have arrived and the checked copy still matches disk.
+let studioMesh = null;
 async function drawStudio(data, listing) {
+  const previous = S.data;
   const token = Symbol('studio');
   S.loadingKey = token;
   const desc = listing ? { type: 'file', id: data.id } : S.desc;
   const raw = { ...data };
+  showOverlay(loadingHtml(desc));
   try {
-    await show(desc, data, token, false, false, () => {
-      if (!listing) return;
+    await show(desc, data, token, false);
+    if (S.data !== data) throw Error(t('This file changed since you opened it'));
+    studioMesh = Promise.withResolvers();
+    await studioMesh.promise;
+    if (listing) {
+      const check = await api(
+        `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
+      );
+      if (check.revision !== data.revision || studioMesh.done !== meshSeq || meshQueued)
+        throw Error(t('This file changed since you opened it'));
+      if (S.pinDraft) {
+        S.pinDraft.held = true;
+        lists.holdDraft(keyOf(S.desc), S.pinDraft);
+      }
+      resetPins();
       S.api = listing;
       S.desc = desc;
       S.sig = data.scope = raw.scope = viewScope(desc);
       S.raw = { key: keyOf(desc), data: raw };
       showHash(hashOf(desc), true);
       clearChanges();
-    });
+      renderAll();
+    }
   } catch (error) {
-    if (S.loadingKey === token) hideOverlayIfLoaded();
+    if (S.data !== previous) {
+      previous.loadToken = token;
+      studioMesh = Promise.withResolvers();
+      prepare(previous, previous.atlas, false, false);
+      try {
+        await studioMesh.promise;
+      } catch (recovery) {
+        S.vis = null;
+        throw recovery;
+      }
+    }
     throw error;
+  } finally {
+    studioMesh = null;
+    if (S.loadingKey === token) hideOverlayIfLoaded();
   }
 }
 function studioPreview(at, measuring) {
@@ -499,6 +532,8 @@ enterStudio.onclick = async () => {
     hideHover();
     views.close();
     for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
+    const original = S.desc.id;
+    const isolated = before.mats[S.iso]?.n;
     studio = workspace({
       S,
       canvas,
@@ -518,7 +553,7 @@ enterStudio.onclick = async () => {
       endpoint: measureClick,
       preview: studioPreview,
       draw: drawStudio,
-      leave: leaveStudio,
+      leave: (next) => leaveStudio(next, original, isolated),
       replacing: () => !!picking,
       search: () => openPalette(''),
       picker: openSwapPicker,
@@ -538,6 +573,11 @@ enterStudio.onclick = async () => {
         needsRender = true;
       },
     });
+    if (S.iso >= 0) {
+      S.iso = -1;
+      S.pendingFit = false;
+      visibilityChanged();
+    }
     resize();
   } catch (err) {
     toast(t('Studio'), err.message, { error: true });
@@ -811,6 +851,7 @@ worker.onmessage = (e) => {
   const superseded = m.seq !== meshSeq || (S.loadingKey && S.loadingKey !== S.data.loadToken);
   if (m.failed) {
     if (superseded) return; // a newer request may fit; the mesher draws every chunk again for it
+    if (studioMesh) return studioMesh.reject(Error(t('Too many blocks to show at once')));
     if (S.layerMode === 'single' || S.data.size[1] === 1) {
       S.data = null;
       clearScene();
@@ -832,7 +873,7 @@ worker.onmessage = (e) => {
   if (m.vis) {
     S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current
     pickQueued = true;
-    studio?.changed();
+    if (!studioMesh) studio?.changed();
     syncPins(); // markers need to know which blocks show
     spawnMarks.geometry.dispose();
     spawnMarks.geometry = new THREE.BufferGeometry();
@@ -885,6 +926,13 @@ worker.onmessage = (e) => {
     frameBlocks();
   }
   focusBlock();
+  if (studioMesh) {
+    if (m.done && !meshQueued && S.vis) {
+      studioMesh.done = m.seq;
+      studioMesh.resolve();
+    }
+    return;
+  }
   hideOverlayIfLoaded();
   if (m.done && !meshQueued) meshesShown++;
 };
@@ -948,7 +996,7 @@ function lodSoon() {
   if (!(S.data?.nonAir > LOD_BLOCKS)) return;
   clearTimeout(lodTimer);
   lodTimer = setTimeout(() => {
-    if (S.data && !meshQueued) worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
+    if (S.data && !meshQueued && !studioMesh) worker.postMessage({ type: 'mesh', seq: ++meshSeq, opts: meshOpts() });
   }, 250);
 }
 
@@ -1173,7 +1221,7 @@ async function withSwaps(data, swaps) {
 }
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
-async function show(desc, data, token, changedView, local = false, commit) {
+async function show(desc, data, token, changedView, local = false) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {
@@ -1228,7 +1276,6 @@ async function show(desc, data, token, changedView, local = false, commit) {
     S.walk = null;
     syncWalkBox();
   }
-  commit?.();
   prepare(data, atlas, !local && (changedView || !S.data || String(S.data.size) !== String(data.size)), local);
   if (local) {
     // A poll still in flight for the previous volume will discard its reply.
@@ -1296,6 +1343,8 @@ function prepare(data, atlas, refit, local) {
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
   entityMeshes = new THREE.Group();
+  // Each chunk's UVs belong to the atlas it was built with.
+  if (studio) for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   if (atlasTex) atlasTex.dispose();
   atlasTex = new THREE.CanvasTexture(atlas.canvas);
   atlasTex.magFilter = THREE.NearestFilter;
@@ -2653,17 +2702,21 @@ function clearScene() {
   hideHover();
   walkBox.visible = false;
   clearChanges();
+  resetPins();
+  S.here = [];
+  S.headsSig = '';
+  S.hereSig = '';
+  heads.set([], 0);
+  needsRender = true;
+}
+
+function resetPins() {
   S.pinPick = false;
   S.pinDraft = null;
   S.pinOpen = -1;
   pinLayer.replaceChildren();
   pinMarks = [];
   pinSig = '';
-  S.here = [];
-  S.headsSig = '';
-  S.hereSig = '';
-  heads.set([], 0);
-  needsRender = true;
 }
 
 let lastOverlay = null;
@@ -8508,7 +8561,7 @@ function setLang(code) {
 }
 
 function canReloadWindow() {
-  return !lists.hasPending() && canReload(S);
+  return !studio && !lists.hasPending() && canReload(S);
 }
 
 function syncLangButton() {
@@ -8662,6 +8715,7 @@ $('palette-input').addEventListener('input', () => {
   renderPalette();
 });
 $('palette-input').addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     palSel = (palSel + (e.key === 'ArrowDown' ? 1 : -1) + palItems.length) % Math.max(1, palItems.length);
@@ -8950,7 +9004,7 @@ document.addEventListener('keydown', (e) => {
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = shortcutKey(e);
   if (studio) {
-    if (e.defaultPrevented || e.isComposing) return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     if (!$('palette').hidden) {
       if (k === 'Escape' || (mod && k === 'k')) {
         e.preventDefault();
