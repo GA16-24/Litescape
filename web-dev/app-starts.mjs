@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
+import de from '../desktop/locales/de.js';
 import { cottage } from './cottage.mjs';
 
 const APP = {
@@ -27,16 +28,19 @@ writeFileSync(join(home, 'lang.json'), '"en"');
 const linux = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
 // Keep the startup check offline until the manual check below supplies the packaged version.
 writeFileSync(join(home, 'update.json'), JSON.stringify({ checked: Date.now(), latest: '0.0.0' }));
+const errors = [];
 let app;
-try {
+async function launch(...files) {
   app = await _electron.launch({
     executablePath: join(dist, exe),
-    args: [`--user-data-dir=${home}`, ...linux, COTTAGE],
+    args: [`--user-data-dir=${home}`, ...linux, ...files],
     env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: home },
     timeout: 60_000,
   });
-  const errors = [];
   app.on('window', (w) => w.on('pageerror', (e) => errors.push(e.message)));
+}
+try {
+  await launch(COTTAGE);
   // Either window can open first.
   const windowAt = async (part) => {
     for (let k = 0; k < 600; k++, await new Promise((r) => setTimeout(r, 100))) {
@@ -213,6 +217,18 @@ try {
   );
   const bundled = await app.evaluate(() => process.resourcesPath);
   checkJars(join(import.meta.dirname, '../build/libs'), join(bundled, 'mod'));
+
+  // A fresh process builds the native menu with the language saved by the viewer.
+  await app.close();
+  await launch();
+  const restarted = await windowAt('waiting.html');
+  await restarted.locator('html[lang="de"]').waitFor();
+  const viewLabels = await app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu().items.find((item) => item.role === 'viewmenu');
+    const label = (role) => view.submenu.items.find((item) => item.visible && item.role === role).label;
+    return [view.label, label('resetzoom'), label('zoomin'), label('zoomout')];
+  });
+  assert.deepEqual(viewLabels, [de.View, de['Actual Size'], de['Zoom In'], de['Zoom Out']]);
   assert.deepEqual(errors, []);
   console.log(`${exe} opens schematics separately from Farm Test`);
 } finally {
