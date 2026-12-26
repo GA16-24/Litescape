@@ -10,6 +10,7 @@ import {
   globSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -327,10 +328,12 @@ async function studioCopy(page, source, path) {
     await review.click();
     await page.locator('#st-dialog [data-action=save]').click();
   };
+  const schematics = () => globSync('*.litematic', { cwd: home }).sort();
+  const beforeCancel = schematics();
   await save();
   await page.locator('#st-panel [data-action=review]:enabled').waitFor();
   assert.equal(page.url(), url);
-  assert(!existsSync(path));
+  assert.deepEqual(schematics(), beforeCancel);
   await save();
   const open = page.locator('#st-dialog [data-action=reopen]');
   await open.waitFor();
@@ -368,7 +371,9 @@ async function studioCopy(page, source, path) {
   }
 
   // Change a verified copy after save. A failed reopen must revoke the receipt, even after dismissal.
-  writeFileSync(path, bytes);
+  const replacement = join(home, 'replacement.tmp');
+  writeFileSync(replacement, bytes, { flag: 'wx' });
+  renameSync(replacement, path);
   await page.locator('#st-panel [data-action=reopen]').click();
   await page.locator('#toasts .error .t-close').click();
   await page.locator('#st-panel [data-action=review]:enabled').waitFor();
