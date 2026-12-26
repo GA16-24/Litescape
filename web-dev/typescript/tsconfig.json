@@ -18,6 +18,7 @@
     "keys.ts",
     "menu.ts",
     "names.ts",
+    "picking.ts",
     "platform.ts",
     "reload.ts",
     "sections.ts"
