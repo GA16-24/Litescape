@@ -131,6 +131,16 @@ async function checkBlockReport(browser, dir) {
   await p.close();
 }
 
+async function checkTranslatedMaterials(p) {
+  for (const query of ['Eichenholz', 'oak planks', 'oak_planks']) {
+    await p.fill('#mat-filter', query);
+    const rows = await p.locator('#inspector .mat-row .m-name').allTextContents();
+    assert.equal(rows.length, 3, query);
+    assert.ok(rows.every((row) => row.startsWith('Eichenholzbretter')), query);
+  }
+  await p.fill('#mat-filter', '');
+}
+
 async function checkTranslatedViews(p) {
   const name = 'Überblick <b>A</b> & $& {name}';
   assert.equal(await p.getAttribute('html', 'lang'), 'de');
@@ -164,7 +174,10 @@ async function check(name, browserType, executablePath) {
   try {
     await checkBlockReport(browser, dir);
     problems.push(...(await redrawProblems(await browser.newPage())));
-    const page = await fixturePage({ swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']] });
+    const page = await fixturePage({
+      swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']],
+      readNames: async (code) => (code === 'de_de' ? { 'minecraft:oak_planks': 'Eichenholzbretter' } : null),
+    });
     const file = join(dir, 'Cottage.html');
     writeFileSync(file, page.html);
     // Inside another site's frame the page has no storage and can't name its view in the address bar.
@@ -285,7 +298,8 @@ async function check(name, browserType, executablePath) {
       const swaps = scheme === 'light' ? 'In dieser Ansicht ersetzt' : 'Replaced in this view';
       if (ui.heading !== swaps)
         problems.push(`${scheme}: the details panel starts with ${JSON.stringify(ui.heading)}, not ${swaps}`);
-      if (ui.swap !== 'Oak Planks → Spruce Planks')
+      const planks = scheme === 'light' ? 'Eichenholzbretter' : 'Oak Planks';
+      if (ui.swap !== `${planks} → Spruce Planks`)
         problems.push(`${scheme}: the swap shows as ${JSON.stringify(ui.swap)}`);
       if (ui.undo) problems.push(`${scheme}: the swaps can be undone, but the page holds only the swapped blocks`);
       if (ui.title !== 'Cottage <b>copy</b> · Litescape') problems.push(`title is ${JSON.stringify(ui.title)}`);
@@ -304,7 +318,10 @@ async function check(name, browserType, executablePath) {
         mkdirSync(shots, { recursive: true });
         await p.screenshot({ path: join(shots, `${name}-${scheme}.png`) });
       }
-      if (scheme === 'light') await checkTranslatedViews(p);
+      if (scheme === 'light') {
+        await checkTranslatedViews(p);
+        await checkTranslatedMaterials(p);
+      }
       for (const [from, key, to] of [
         ['jump-mats', 'Enter', 'materials'],
         ['back-mats', 'Space', 'jump-mats'],
