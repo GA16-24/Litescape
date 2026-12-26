@@ -32,7 +32,7 @@
   button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent;
     color: var(--fg); cursor: pointer; }
   .file-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
-  .file-actions button { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
+  .file-actions button:not([hidden]) { display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px;
     font-size: 16px; font-weight: 550; }
   .file-actions svg { flex: none; }
   button:hover:enabled { border-color: var(--accent); }
