@@ -22,6 +22,7 @@ import {
   TOO_MANY_BLOCKS,
 } from './litematic.js';
 import { dbl, nbt, pack, short } from './nbt-fixture.mjs';
+import { openTable } from './openlook.js';
 import { replaceBlocks } from './replace.js';
 
 test('reads emoji the way Java writes them, and plain UTF-8', () => {
@@ -298,6 +299,50 @@ test('reads Sponge schematics version 3, with the version-3 wrapper and Blocks c
     JSON.stringify(s.palette[2]),
     '{"Name":"minecraft:lever","Properties":{"face":"floor","facing":"east","powered":"false"}}',
   );
+});
+
+test('Sponge v2 and v3 count bare stone but not air with either the game table or the open look', () => {
+  const states = {
+    'minecraft:air': { n: 'minecraft:air', air: true },
+    'minecraft:stone': { n: 'minecraft:stone', p: '', q: [] },
+  };
+  const size = { Width: short(2), Height: short(1), Length: short(1), DataVersion: 5023 };
+  const Palette = { air: 0, stone: 1 };
+  const Data = varints([1, 0]);
+  for (const root of [
+    { Version: 2, ...size, Palette, BlockData: Data },
+    { Schematic: { Version: 3, ...size, Blocks: { Palette, Data } } },
+  ]) {
+    const s = parse(nbt(root));
+    for (const table of [{ states }, openTable(s.palette)]) {
+      const view = viewOf(s, table, 'test');
+      const amount = itemAmounts({ palette: view.palette, sec: view.blocks });
+      const [stone, air] = toDense(view.blocks);
+      assert.deepEqual(view.unknown, []);
+      assert.equal(view.palette[stone].n, 'minecraft:stone');
+      assert.equal(amount(stone), 1);
+      assert.equal(air, 0);
+    }
+  }
+});
+
+test('only bare Sponge paths share a palette index with their explicit Minecraft state', () => {
+  const Palette = {
+    'oak_slab[type=double]': 0,
+    'minecraft:oak_slab[type=double]': 1,
+    'sample:oak_slab[type=double]': 2,
+    'Bad Name': 3,
+  };
+  const s = readSponge(
+    nbt({ Version: 2, Width: short(4), Height: short(1), Length: short(1), Palette, BlockData: varints([0, 1, 2, 3]) }),
+  );
+  assert.deepEqual([...toDense(s.blocks)], [1, 1, 2, 3]);
+  assert.deepEqual(s.palette.map(stateKey), [
+    'minecraft:air',
+    'minecraft:oak_slab[type=double]',
+    'sample:oak_slab[type=double]',
+    'Bad Name',
+  ]);
 });
 
 test('all three schematic formats preserve placement quantities', () => {
