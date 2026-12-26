@@ -396,8 +396,10 @@ async function check(name, browserType, executablePath) {
         // Hover the middle of the build: the card names the block at a position inside the 20×14×19 build.
         const box = await p.locator('#gl').boundingBox();
         let pos = null;
+        let hoverY;
         for (let dy = 0; dy < 120 && !pos; dy += 12) {
-          await p.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2 + dy);
+          hoverY = box.y + box.height / 2 + dy;
+          await p.mouse.move(box.x + box.width * 0.4, hoverY);
           await p.waitForTimeout(120);
           pos = await p.evaluate(() => {
             const h = document.getElementById('hover');
@@ -413,6 +415,14 @@ async function check(name, browserType, executablePath) {
         if (!xyz || xyz.some((v, k) => !(v >= 0 && v < [20, 14, 19][k])))
           problems.push(`hovering a block shows ${JSON.stringify(pos)}, not a position in the build`);
         else {
+          // Returning to the same block must show the card again without rebuilding its contents.
+          const position = await p.waitForSelector('#hover .hc-pos');
+          await p.hover('#mat-filter');
+          await p.waitForSelector('#hover', { state: 'hidden' });
+          await p.mouse.move(box.x + box.width * 0.4, hoverY);
+          await p.waitForSelector('#hover .hc-pos');
+          if (!(await position.evaluate((node) => node.isConnected)))
+            problems.push('returning to the same block replaced the hover card contents');
           await p.evaluate(
             (layer) => {
               document.querySelector('[data-mode=single]').click();
@@ -432,6 +442,13 @@ async function check(name, browserType, executablePath) {
             pos,
           );
           await p.focus('#act-measure');
+          await p.keyboard.press('m');
+          await p.waitForSelector('#hover .num');
+          await p.keyboard.press('m');
+          await p.waitForFunction(
+            (before) => document.querySelector('#hover:not([hidden]) .hc-pos')?.textContent === before,
+            pos,
+          );
           await p.keyboard.press('m');
           const click = async () => {
             await p.mouse.down();
