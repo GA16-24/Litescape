@@ -195,9 +195,13 @@ test('the parser preserves signed origins and distinguishes missing block data f
     );
   const lit = (word) =>
     file(tag(10, 'Regions', compound(tag(10, 'first', region(12, 0)), tag(10, 'last', region(-2, word)))));
-  assert.deepEqual(parse(lit(0)).origin, [-3, -4, 5]);
-  assert.equal(parse(lit(0)).incomplete, false);
-  assert.equal(parse(lit(3)).incomplete, true);
+  const valid = parse(lit(0));
+  assert.deepEqual(valid.origin, [-3, -4, 5]);
+  assert.deepEqual(valid.storedCounts, [0, 12]);
+  assert.equal(valid.incomplete, false);
+  const damaged = parse(lit(3));
+  assert.deepEqual(damaged.storedCounts, [0, 11]);
+  assert.equal(damaged.incomplete, true);
 });
 
 test('ambiguous Sponge states cannot silently overwrite another state or property', () => {
