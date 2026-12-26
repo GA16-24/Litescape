@@ -828,6 +828,7 @@ worker.onmessage = (e) => {
   if (m.vis) {
     S.vis = m.vis; // sent only when what shows changes, in order, so the last one is current
     pickQueued = true;
+    studio?.changed();
     syncPins(); // markers need to know which blocks show
     spawnMarks.geometry.dispose();
     spawnMarks.geometry = new THREE.BufferGeometry();
@@ -882,7 +883,6 @@ worker.onmessage = (e) => {
   focusBlock();
   hideOverlayIfLoaded();
   if (m.done && !meshQueued) meshesShown++;
-  if (studio && m.vis) studio.changed();
 };
 
 // The light that spawn marks and shader packs work out takes 7 bytes for every position of the box, air included.
@@ -2097,7 +2097,8 @@ async function saveSwapped() {
 }
 
 let picking = null; // the view and options for replacing a block while the palette is open
-async function openSwapPicker(from) {
+async function openSwapPicker(from, opener) {
+  const parent = parentSearch;
   const d = S.data,
     owner = studio;
   let rows;
@@ -2114,7 +2115,8 @@ async function openSwapPicker(from) {
   const fromBe = d.palette[m.pal[0]].be;
   // Files and shared copies without placement extras may hold data the viewer cannot see.
   const held = S.desc.type === 'file' || (S.desc.type === 'shared' && !d.contents) ? !!fromBe : withData(d, from);
-  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows });
+  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows, parent });
+  if (opener) palReturn = opener;
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
@@ -8592,6 +8594,7 @@ let palSel = 0,
 function openPalette(q, pick = null) {
   picking = pick;
   palReturn = document.activeElement;
+  if (studio) $('app').inert = true;
   $('palette').hidden = false;
   const input = $('palette-input');
   input.value = q;
@@ -8604,18 +8607,21 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
+  if (studio) $('app').inert = false;
   const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
   studio?.tools.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
-  (swap || palReturn)?.focus?.();
+  const restore = studio && palReturn?.dataset.action ? document.querySelector('#st-panel [data-action="replace"]') : palReturn;
+  (swap || restore)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
 function runPalette(it, e) {
-  if (studio) parentSearch = picking ? null : $('palette-input').value;
+  if (studio) parentSearch = picking ? null : { query: $('palette-input').value, index: palSel };
   closePalette();
   if (it?.desc && popKey(e)) openInNewWindow(it.desc);
   else it?.run();
+  parentSearch = null;
 }
 function renderPalette() {
   palItems = paletteItems($('palette-input').value.trim());
@@ -8932,13 +8938,18 @@ document.addEventListener('keydown', (e) => {
     if (!$('palette').hidden) {
       if (k === 'Escape' || (mod && k === 'k')) {
         e.preventDefault();
-        const back = picking && parentSearch !== null;
+        const back = picking?.parent;
         closePalette();
-        if (back) openPalette(parentSearch);
+        if (back) {
+          openPalette(back.query);
+          palSel=back.index;
+          renderPalette();
+        }
         parentSearch = null;
       }
       return;
     }
+    if (k === 'Escape' && e.target.id === 'st-layer') return canvas.focus();
     if (!studio.tools.keydown(e) && k === 'Escape') studio.action('exit');
     return;
   }

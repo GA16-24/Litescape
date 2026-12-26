@@ -268,9 +268,13 @@ export function workspace(host) {
         if (!measuring) return;
         host.endpoint(value);
         measuring = S.measure.length === 1;
+        if (!measuring) host.measure(false);
         break;
       case 'replace':
-        if (s.canReplace && !s.original) return run(() => host.picker(material().n));
+        if (s.canReplace && !s.original) {
+          const opener=document.activeElement;
+          return run(() => host.picker(material().n,opener));
+        }
         return;
       case 'undo':
       case 'redo':

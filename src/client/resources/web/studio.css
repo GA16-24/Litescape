@@ -1,5 +1,6 @@
 @import "./studio-tools.css";
 #app.in-studio {
+  display: grid;
   --rail: 256px;
   --panel: 292px;
   grid-template-columns: var(--rail) minmax(0, 1fr) var(--panel);
