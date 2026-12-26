@@ -11,7 +11,7 @@ import { counts } from '../src/client/resources/web/sections.js';
 import { zip } from '../web-dev/zip.mjs';
 import { sectionsBody } from './farm.js';
 import { readNbt, readSchematic, stateKey } from './litematic.js';
-import { nbt, overlap, pack } from './nbt-fixture.mjs';
+import { nbt, overlap, pack, short } from './nbt-fixture.mjs';
 import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
@@ -100,6 +100,7 @@ test('Compare snapshots both files in order and keeps the original window, stora
   }
   const state = await (await get('api/state')).json();
   assert.equal(state.comparison, true);
+  assert.equal(state.inWorld, false);
   assert.equal(state.files.length, 1);
   const [{ id }] = state.files;
   assert.equal(win.webContents.getURL(), `litescape-app://viewer/index.html#/file/${id}`);
@@ -115,6 +116,7 @@ test('Compare snapshots both files in order and keeps the original window, stora
   assert.ok(!view.canSaveReplacements);
   assert.ok(!JSON.stringify([view, state]).includes(root));
   assert.equal((await get('api/view?id=another')).status, 404);
+  assert.equal((await get(`api/file/check?id=${id}`)).status, 404);
   for (const api of ['file/save', 'app/open', 'farm', 'farm/stop'])
     assert.equal((await get(`api/${api}?id=${id}`, 'POST')).status, 403);
   assert.deepEqual(fs.readFileSync(baseline), cottage);
@@ -140,11 +142,26 @@ test('Compare cancels at either picker and rejects missing, unsupported, damaged
   await compare(candidate, baseline);
   await compare(baseline, candidate);
   await compare(baseline, baseline);
+  const partial = path.join(root, 'partial.schem');
+  fs.writeFileSync(
+    partial,
+    nbt({
+      Version: 2,
+      Width: short(1),
+      Height: short(1),
+      Length: short(1),
+      Metadata: { WEOffsetX: 1 },
+      Palette: { 'minecraft:stone': 0 },
+      BlockData: Buffer.from([0]),
+    }),
+  );
+  await compare(baseline, partial);
   assert.match(warnings[0], /can't read/);
   assert.match(warnings[1], /Litematica/);
   assert.match(warnings[2], /damaged/);
   assert.match(warnings[3], /damaged/);
   assert.match(warnings[4], /different files/);
+  assert.match(warnings[5], /cannot be aligned/);
   assert.equal(BrowserWindow.getAllWindows().length, 0);
   assert.equal(fs.existsSync(path.join(root, 'schematics.json')), false);
   assert.deepEqual(fs.readFileSync(baseline), cottage);
