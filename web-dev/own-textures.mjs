@@ -301,6 +301,41 @@ async function checkNavigation(browser, expect) {
   await p.close();
 }
 
+async function checkSharedViewLink(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const state = fixture('state');
+  const [share] = state.shared;
+  share.access = 'everyone';
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: fixture('view-shared') }));
+  await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-shared') }));
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } });
+  });
+  await p.goto(`${ORIGIN}/#/shared/${share.id}`);
+  await p.click('[data-cam=on]');
+  await p.click('[data-mode=single]');
+  await p.press('#layer-slider', 'ArrowLeft');
+  const layer = await p.inputValue('#layer-slider');
+  await p.click('#act-views');
+  await p.fill('#view-name', 'PrivateName');
+  await p.click('#view-save');
+  await p.waitForSelector('#view-list [aria-label=PrivateName]');
+  await p.keyboard.press('Escape');
+  await p.click('[data-cam=""]');
+  await p.click('[data-mode=all]');
+  await p.click('#act-views');
+  await p.getByRole('button', { name: 'Copy view link without the name' }).click();
+  const link = await p.evaluate(() => window.copied);
+  if (!link?.startsWith(`${ORIGIN}/?server=#/shared/${share.id}/view1/`)) throw new Error('wrong shared view URL');
+  expect(!decodeURIComponent(link).includes('PrivateName'), 'the copied link includes the local name');
+  await p.goto(link);
+  await p.waitForSelector('[data-cam=on][aria-checked=true]');
+  expect(await p.isVisible('[data-mode=single][aria-checked=true]'), 'the link lost the saved layer mode');
+  expect((await p.inputValue('#layer-slider')) === layer, 'the link opened a different layer');
+  await p.close();
+}
+
 async function checkSharedSwap(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const state = fixture('state');
@@ -540,6 +575,7 @@ async function check(name, browserType, executablePath) {
       await checkShaderShot(browser, expect);
     }
     await checkNavigation(browser, expect);
+    await checkSharedViewLink(browser, expect);
     await checkFileLanguage(browser, expect);
     await checkHeldDraft(browser, expect);
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
