@@ -93,6 +93,15 @@ test('shapes follow the state', () => {
   assert.equal(entry('oak_slab[type=top]').opaque, false);
 });
 
+test('waxing a cut copper slab preserves its oxidation on every face', () => {
+  const slabs = ['cut_copper_slab', 'oxidized_cut_copper_slab', 'waxed_oxidized_cut_copper_slab'];
+  const { states, tex } = tableFor(slabs.map(state));
+  const faces = (id) => states[`minecraft:${id}`].q.map(([index]) => tex[index].id);
+  assert.deepEqual(faces('cut_copper_slab'), Array(6).fill('minecraft:block/cut_copper'));
+  assert.deepEqual(faces('oxidized_cut_copper_slab'), Array(6).fill('minecraft:block/oxidized_cut_copper'));
+  assert.deepEqual(faces('waxed_oxidized_cut_copper_slab'), faces('oxidized_cut_copper_slab'));
+});
+
 test('a shape turns with its block', () => {
   // An extended piston's body lies away from where it faces, and a wall torch reaches toward it.
   assert.deepEqual(bounds(entry('piston[facing=east,extended=true]').q), [0, 0, 0, 12, 16, 16]);

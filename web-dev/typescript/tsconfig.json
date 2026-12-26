@@ -19,6 +19,7 @@
     "materials.ts",
     "menu.ts",
     "names.ts",
+    "palette.ts",
     "picking.ts",
     "platform.ts",
     "reload.ts",
