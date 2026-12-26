@@ -4,7 +4,7 @@
 // The desktop app (desktop/litematic.js) and web pages both run this, so it uses nothing of Node's or the DOM's.
 
 import { blockEntityReader } from './blockentities.js';
-import { packed, sections, set, TOO_BIG } from './sections.js';
+import { blockXYZ, packed, sections, set, TOO_BIG } from './sections.js';
 
 // The readers' messages for the player. The app's dialog and the viewer's api() translate them, so keep them in step
 // with reason() in desktop/farmwindow.js and SERVER in web-dev/i18n.test.mjs.
@@ -379,6 +379,8 @@ export function readLitematic(nbt, max = MAX_SECTIONS, keepRegions = false) {
   return result;
 }
 
+const int32 = (v) => Number.isInteger(v) && v === (v | 0);
+
 function litematicOf(root, max) {
   if (!compound(root.Regions)) throw new Error(DAMAGED);
   let volume = 0;
@@ -389,8 +391,7 @@ function litematicOf(root, max) {
     const { Size, Position, BlockStatePalette: palette } = r;
     const xyz = ['x', 'y', 'z'];
     // Ints only: a long would be a BigInt, which the sums below can't mix with numbers, and they'd lose a big double's ones.
-    const int = (v) => Number.isInteger(v) && v === (v | 0);
-    if (![...xyz.map((k) => Size[k]), ...xyz.map((k) => Position[k])].every(int)) throw new Error(DAMAGED);
+    if (![...xyz.map((k) => Size[k]), ...xyz.map((k) => Position[k])].every(int32)) throw new Error(DAMAGED);
     const size = xyz.map((k) => Math.abs(Size[k]));
     // A negative size grows the region the other way from its position.
     const min = xyz.map((k) => Position[k] + (Size[k] < 0 ? Size[k] + 1 : 0));
@@ -417,16 +418,24 @@ function litematicOf(root, max) {
   const total = size[0] * size[1] * size[2];
   if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
   const blocks = sections(size, max);
-  const { palette, add } = paletteBuilder();
+  const { palette, add, ambiguous } = paletteBuilder();
   // A whole-file replacement also writes states that a later region covers in the merged view.
   const storedCounts = regions.length > 1 ? [0] : null;
+  const empty = new Set();
+  let incomplete = false;
   for (const {
     r,
     size: [rx, ry, rz],
     min,
   } of regions) {
     const ids = r.BlockStatePalette.map(add);
-    if (storedCounts) while (storedCounts.length < palette.length) storedCounts.push(0);
+    if (storedCounts) {
+      while (storedCounts.length < palette.length) {
+        const index = storedCounts.length;
+        if (/^(minecraft:)?((cave_|void_)?air|structure_void)$/.test(stateKey(palette[index]))) empty.add(index);
+        storedCounts.push(0);
+      }
+    }
     // Litematica packs entries back to back, so one can span two words.
     const bits = Math.max(2, 32 - Math.clz32(r.BlockStatePalette.length - 1));
     const mask = 2 ** bits - 1;
@@ -441,9 +450,17 @@ function litematicOf(root, max) {
           if (off + bits > 32) v |= words[word + 1] << (32 - off);
           start += bits;
           const id = ids[v & mask];
-          if (id) {
-            if (storedCounts) storedCounts[id]++;
-            set(blocks, x + min[0] - lo[0], y + min[1] - lo[1], z + min[2] - lo[2], id);
+          if (id === undefined) incomplete = true;
+          else if (id) {
+            const bx = x + min[0] - lo[0],
+              by = y + min[1] - lo[1],
+              bz = z + min[2] - lo[2];
+            if (storedCounts) {
+              storedCounts[id]++;
+              // Like palette zero, empty aliases leave an earlier region's block in place.
+              if (empty.has(id) && blockXYZ(blocks, bx, by, bz)) continue;
+            }
+            set(blocks, bx, by, bz, id);
           }
         }
   }
@@ -463,6 +480,8 @@ function litematicOf(root, max) {
   return {
     ...metadata(root.Metadata, root.MinecraftDataVersion),
     ...(storedCounts && { storedCounts }),
+    origin: lo,
+    incomplete: incomplete || ambiguous(),
     size,
     palette,
     blocks: packed(blocks),
@@ -481,6 +500,21 @@ const metadata = (m, dataVersion) => ({
   dataVersion: Number.isInteger(dataVersion) ? dataVersion : 0,
 });
 
+// stateKey uses delimiters and picks one spelling. Check before it can merge two distinct source entries.
+function ambiguousState(s, props) {
+  const reserved = /[[\],=]/;
+  if (reserved.test(blockId(s)) || (s.id !== undefined && s.Name !== undefined && s.id !== s.Name)) return true;
+  if (!props) return false;
+  const keys = Object.keys(props);
+  if (keys.some((k) => reserved.test(k) || reserved.test(props[k]))) return true;
+  if (s.properties === undefined || s.Properties === undefined) return false;
+  return (
+    !compound(s.Properties) ||
+    Object.keys(s.Properties).length !== keys.length ||
+    keys.some((k) => props[k] !== s.Properties[k])
+  );
+}
+
 /**
  * The palette every reader builds: air, then one entry per state key; add(state) returns its index. Entries keep only
  * id and properties, named as in the file so the game can upgrade them; other tags would break the test server's JSON.
@@ -488,14 +522,16 @@ const metadata = (m, dataVersion) => ({
 function paletteBuilder() {
   const palette = [{ id: 'minecraft:air' }];
   const index = new Map([['minecraft:air', 0]]);
+  let ambiguous = false;
   const add = (s) => {
+    const props = s.properties ?? s.Properties;
+    ambiguous ||= ambiguousState(s, props);
     const key = stateKey(s);
     if (key.length > MAX_STATE) throw new Error(DAMAGED);
     if (!index.has(key)) {
       // The farm test's server (Volume) numbers block states with signed shorts.
       if (palette.length === 32768) throw new Error(TOO_MANY_KINDS);
       index.set(key, palette.length);
-      const props = s.properties ?? s.Properties;
       palette.push(
         s.id !== undefined
           ? { id: s.id, ...(props && { properties: props }) }
@@ -504,7 +540,7 @@ function paletteBuilder() {
     }
     return index.get(key);
   };
-  return { palette, add };
+  return { palette, add, ambiguous: () => ambiguous };
 }
 
 /** "minecraft:lever[face=floor,powered=false]" as { Name, Properties }, or null if it isn't one. */
@@ -514,7 +550,7 @@ function parseState(text) {
   const Properties = Object.create(null);
   for (const kv of m[2] ? m[2].split(',') : []) {
     const [k, v, extra] = kv.split('=');
-    if (!k || v === undefined || extra !== undefined) return null;
+    if (!k || v === undefined || extra !== undefined || Object.hasOwn(Properties, k)) return null;
     Properties[k] = v;
   }
   return { Name: m[1], ...(m[2] && { Properties }) };
@@ -522,6 +558,23 @@ function parseState(text) {
 
 export const readSponge = (nbt, max = MAX_SECTIONS) =>
   spongeOf(readNbt(nbt, SKIP, {}, lists(blockEntityReader())), max);
+
+const offsetXYZ = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n === (n | 0));
+
+// WorldEdit v2 stores the world minimum in Offset and the paste-relative minimum in WEOffsetX/Y/Z.
+// Its newer writers also save a copy under WorldEdit. A partial or conflicting offset cannot align two builds.
+function spongeOrigin(s) {
+  const offset = s.Offset ?? [0, 0, 0];
+  if (!offsetXYZ(offset)) return null;
+  if (s.Version === 3) return offset;
+  const m = s.Metadata;
+  const relative = [m?.WEOffsetX, m?.WEOffsetY, m?.WEOffsetZ];
+  if (relative.every((n) => n === undefined) && m?.WorldEdit === undefined) return offset;
+  if (!offsetXYZ(relative)) return null;
+  const copy = m?.WorldEdit?.Offset;
+  if (copy !== undefined && (!offsetXYZ(copy) || copy.some((n, i) => n !== relative[i]))) return null;
+  return relative;
+}
 
 /**
  * A Sponge .schem as readLitematic returns one. Version 3 nests everything under Schematic, palette and data under
@@ -537,17 +590,20 @@ function spongeOf(root, max) {
       : {}
     : { Palette: s.Palette, Data: s.BlockData };
   // Shorts, which go up to 65,535, so read unsigned.
-  const size = [s.Width, s.Height, s.Length].map((v) => (Number.isInteger(v) ? v & 0xffff : 0));
+  const size = [s.Width, s.Height, s.Length].map((v) =>
+    Number.isInteger(v) && v >= -32768 && v <= 65535 ? v & 0xffff : 0,
+  );
   if (!size.every((v) => v >= 1) || !compound(pal) || !(data instanceof Uint8Array)) throw new Error(DAMAGED);
   const total = size[0] * size[1] * size[2];
   if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
-  const { palette, add } = paletteBuilder();
+  const { palette, add, ambiguous } = paletteBuilder();
   // The file's index for each state, which must be a whole number below the palette's length.
   const entries = Object.entries(pal);
   const ids = new Array(entries.length);
   for (const [text, i] of entries) {
     const state = parseState(text);
-    if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length) throw new Error(DAMAGED);
+    if (!state || !Number.isInteger(i) || i < 0 || i >= entries.length || ids[i] !== undefined)
+      throw new Error(DAMAGED);
     ids[i] = add(state);
   }
   const blocks = sections(size, max);
@@ -580,7 +636,16 @@ function spongeOf(root, max) {
     off.map((v) => -v),
   );
   const blockEntities = blockEntitiesOf(v3 ? s.Blocks?.BlockEntities : s.BlockEntities);
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks: packed(blocks), entities, blockEntities };
+  return {
+    ...metadata(s.Metadata, s.DataVersion),
+    origin: spongeOrigin(s),
+    incomplete: p !== data.length || ambiguous(),
+    size,
+    palette,
+    blocks: packed(blocks),
+    entities,
+    blockEntities,
+  };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name, in at most `max` sections. */
@@ -597,7 +662,7 @@ export function parse(nbt, max = MAX_SECTIONS) {
  * Vanilla writes fields in hash order, so the list may come before the size and palette it refers to.
  */
 function structureBlocks(blockEntityOf) {
-  const list = { raw: new Int32Array(0), count: 0, blockEntities: [] };
+  const list = { raw: null, count: 0, blockEntities: [] };
   list.start = (n, t, left) => {
     // An entry takes at least 24 bytes (pos, three bytes, state, their names and the end), so the 16 bytes each gets
     // here are never more than the file itself.
@@ -607,8 +672,7 @@ function structureBlocks(blockEntityOf) {
     list.blockEntities = [];
     return (b) => {
       const { pos, state } = b;
-      if (!Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isInteger) || !Number.isInteger(state))
-        throw new Error(DAMAGED);
+      if (!Array.isArray(pos) || pos.length !== 3 || !pos.every(int32) || !int32(state)) throw new Error(DAMAGED);
       list.raw.set(pos, list.count * 4);
       list.raw[list.count * 4 + 3] = state;
       list.count++;
@@ -632,7 +696,7 @@ function structureOf(root, { raw, count, blockEntities }, max) {
   const palettes = Array.isArray(root.palettes) ? root.palettes : [root.palette];
   const first = palettes[0];
   if (!Array.isArray(first) || !first.every(isState)) throw new Error(DAMAGED);
-  const { palette, add } = paletteBuilder();
+  const { palette, add, ambiguous } = paletteBuilder();
   const ids = first.map(add);
   const blocks = sections(size, max);
   for (let i = 0; i < count * 4; i += 4) {
@@ -644,6 +708,8 @@ function structureOf(root, { raw, count, blockEntities }, max) {
   const entities = entitiesOf(root.entities);
   return {
     ...metadata(undefined, root.DataVersion),
+    origin: [0, 0, 0],
+    incomplete: raw === null || ambiguous(),
     size,
     palette,
     blocks: packed(blocks),
