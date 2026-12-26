@@ -102,8 +102,8 @@ You need JDK 25 and Node 24. Gradle downloads JDK 21 for the 1.21.x tests if you
 ./gradlew build compileGametestJava --init-script .github/ci.init.gradle --warning-mode=fail
 
 # Run the end-to-end test with the release jar in a real Minecraft client, and boot a dedicated server with it.
-# One Minecraft version per run; CI runs every test.<version> line in versions/*/gradle.properties.
-./gradlew productionTest -Ptest_minecraft=26.3 --init-script .github/ci.init.gradle --warning-mode=fail
+# Configure only the project that owns this Minecraft version. CI runs every test.<version> entry.
+./gradlew :26.3:productionTest -Ptest_minecraft=26.3 --configure-on-demand --init-script .github/ci.init.gradle --warning-mode=fail
 
 # Web app: lint, format, import order (warnings fail), strict types and shipped JS, then unit tests
 npx @biomejs/biome@2.6.6 ci --error-on-warnings .
@@ -115,6 +115,8 @@ node .github/comments.mjs
 ```
 
 `npx @biomejs/biome@2.6.6 check --write .` fixes most Biome findings for you.
+
+For another Minecraft version, find its `test.<version>` entry in `versions/*/gradle.properties`. Use the folder name in the task and the exact Minecraft version in `-Ptest_minecraft`. For example, `test.1.21.7` lives in `versions/1.21.6/`, so use `:1.21.6:productionTest -Ptest_minecraft=1.21.7`. A mismatched project can finish successfully without running either test.
 
 A docs-only PR, one that changes nothing but markdown at the root or in `.github/`, files in `.github/ISSUE_TEMPLATE/`, `.agents/` or `docs/`, and `LICENSE`, skips the Minecraft builds and game tests, the Stonecutter switch, dependency review, the browser export test and the CodeQL Java analysis. `.github/docs-only.sh` holds the list. The secret scan, workflow lint, Biome, Node tests and comment check still run.
 

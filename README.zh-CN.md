@@ -185,7 +185,7 @@ macOS 版本暂时还没做公证（notarized）。用 cask 装会自动清掉�
 ```sh
 ./gradlew build                       # 在 build/libs/ 里为每个 Minecraft 版本构建 mod jar
 ./gradlew :26.3:runClientGameTest     # 启动真实客户端并跑一遍全套游戏测试
-./gradlew productionTest -Ptest_minecraft=1.21.7  # 在 1.21.7 真实客户端里测发行版 jar，顺便测一下开服
+./gradlew :1.21.6:productionTest -Ptest_minecraft=1.21.7 --configure-on-demand  # 在 1.21.7 客户端里测试 1.21.6 子项目的发行版 jar，再启动服务端
 node web-dev/serve.mjs                # 用游戏测试的夹具数据在 :8194 端口启动 Web 应用
 ./gradlew :26.3:shaderDev -Ppacks=<folder>  # 不用开 Minecraft，直接在 :8195 端口起光影 API
 node web-dev/expr.test.mjs            # 跑自定义 uniform 表达式测试
