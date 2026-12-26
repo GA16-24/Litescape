@@ -54,6 +54,10 @@ final class ConstructionZonesTest {
 		check(first.get("name").getAsString().equals("East Gate 东门") && first.get("min").toString().equals("[0,0,1]")
 			&& first.get("max").toString().equals("[3,2,5]"), "inclusive corners normalized per axis");
 		check(shared(v).get("zones").equals(saved.get("zones")), "edits pushed to the manager");
+		String legacy = ServerLimits.request(v, "list", "", new byte[0]);
+		check(legacy.startsWith("ok:") && !legacy.contains("zoneRevision") && !legacy.contains("East Gate")
+			&& !legacy.contains("construction"), "older clients receive no zone data");
+		check(ServerLimits.request(v, "list", "zones-v1", new byte[0]).contains("East Gate"), "joining again restores assignments");
 		var index = v.server().computeOnServer(server -> server.getWorldPath(LevelResource.ROOT).resolve("litweb/index.json"));
 		check(Files.readString(index).contains(first.get("id").getAsString()), "assignment persisted");
 		request.remove("zone");

@@ -42,6 +42,7 @@ record ConstructionZones(String revision, List<Zone> entries) {
 		if (create && entries.size() >= 32) throw new IOException("A shared build can have at most 32 zones");
 		String id = create ? UUID.randomUUID().toString() : zone.get("id").getAsString();
 		int at = create ? entries.size() : index(id);
+		if (!zone.getAsJsonPrimitive("name").isString()) throw new IOException("Use a name for this zone");
 		String name = zone.get("name").getAsString().strip();
 		if (name.isEmpty() || name.length() > 48 || !name.equals(LitWeb.text(name, 48))) throw new IOException("Use 1 to 48 characters on one line");
 		int[] min = corner(zone.getAsJsonArray("min"), share.size), max = corner(zone.getAsJsonArray("max"), share.size);

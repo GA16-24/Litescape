@@ -84,6 +84,9 @@ public final class LitWeb implements ModInitializer {
 	public static final String BUSY = "You've asked the server for a lot at once. Try again in a few seconds.";
 	private static final java.lang.reflect.@org.jspecify.annotations.Nullable Method VANISHED = vanishCheck();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	// Skip the private roster entirely when constructing a player's list, even for older clients.
+	private static final Gson LIST = new GsonBuilder().registerTypeAdapter(ConstructionZones.class,
+		(com.google.gson.JsonSerializer<ConstructionZones>) (zones, type, context) -> com.google.gson.JsonNull.INSTANCE).create();
 
 	/** Metadata for one shared schematic; the blocks live in <id>.bin. */
 	public static final class Shared {
@@ -335,6 +338,7 @@ public final class LitWeb implements ModInitializer {
 		switch (req.op()) {
 			case "list" -> {
 				if ("zones-v1".equals(req.arg())) zoneClients.put(player.getUUID(), isOp(player));
+				else zoneClients.remove(player.getUUID());
 				send(player, req.req(), "", listJson(player));
 			}
 			case "config" -> {
@@ -415,6 +419,7 @@ public final class LitWeb implements ModInitializer {
 				send(player, req.req(), "", id.getBytes(StandardCharsets.UTF_8));
 			}
 			case "zones-v1" -> {
+				if (req.arg().length() > 4096) throw new IOException("Invalid construction zone");
 				JsonObject edited;
 				try {
 					edited = zones(server, player, GSON.fromJson(req.arg(), JsonObject.class));
@@ -1379,9 +1384,8 @@ public final class LitWeb implements ModInitializer {
 		com.google.gson.JsonArray list = new com.google.gson.JsonArray();
 		for (Shared s : shared.values()) {
 			if (!canSee(player, s)) continue;
-			JsonObject o = GSON.toJsonTree(s).getAsJsonObject();
+			JsonObject o = LIST.toJsonTree(s).getAsJsonObject();
 			boolean manage = canManage(player, s);
-			o.remove("construction");
 			if (zoneClients.containsKey(player.getUUID())) addZones(o, s, player, manage);
 			o.addProperty("manage", manage);
 			if (manage) {
