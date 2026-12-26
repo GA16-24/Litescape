@@ -27,6 +27,10 @@ public final class ZoneFeedbackChecks {
 			check(quiet.bounds().equals(new AABB(min.getX(), min.getY(), min.getZ(),
 				min.getX() + 2, min.getY() + 3, min.getZ() + 3)), "inclusive bounds");
 
+			KeyMapping.click(replay.getDefaultKey());
+			ZoneFeedback.tick(mc, replay, outline);
+			check(ZoneFeedback.frame().emphasis() == 1, "default key replays the boundary");
+
 			check(ZoneFeedback.set(east, true), "loaded locate starts a cue");
 			long now = System.nanoTime();
 			var cue = ZoneFeedback.frame(now);
