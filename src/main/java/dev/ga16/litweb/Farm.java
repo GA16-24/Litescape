@@ -200,19 +200,26 @@ public final class Farm {
 	}
 
 	private static int runCommand(CommandSourceStack source, boolean force) {
+		JsonObject result = runJob(source.getServer(), force);
+		if (!result.has("error")) return Command.SINGLE_SUCCESS;
+		source.sendFailure(Component.literal(result.get("error").getAsString()));
+		return 0;
+	}
+
+	static JsonObject runJob(MinecraftServer server, boolean force) {
+		JsonObject job = null;
 		try {
-			JsonObject result = start(source.getServer(), Files.readString(JOB), force);
-			if ("busy".equals(result.get("state").getAsString())) {
-				source.sendFailure(Component.literal(result.get("error").getAsString()));
-				return 0;
-			}
-			return Command.SINGLE_SUCCESS;
+			job = JsonParser.parseString(Files.readString(JOB)).getAsJsonObject();
+			return start(server, job, force, null, LOAD_TIMEOUT_TICKS, LOAD_TIMEOUT_NANOS);
 		} catch (IOException | RuntimeException e) {
-			String message = e.getMessage() == null ? e.toString() : e.getMessage();
-			source.sendFailure(Component.literal(message));
-			if (current == null) fail(message);
-			else LitWeb.LOG.warn("Could not start farm test while {} is running: {}", current.id, message);
-			return 0;
+			JsonObject rejected = new JsonObject();
+			if (job != null && job.has("id") && job.get("id").isJsonPrimitive()) rejected.add("id", job.get("id"));
+			rejected.addProperty("state", "error");
+			rejected.addProperty("rejected", true);
+			rejected.addProperty("error", e.getMessage() == null ? e.toString() : e.getMessage());
+			if (current == null) status = rejected.toString();
+			LitWeb.LOG.info("LITWEB-FARM {}", rejected);
+			return rejected;
 		}
 	}
 
@@ -266,14 +273,6 @@ public final class Farm {
 	public static void stop() {
 		Farm f = current;
 		if (f != null) f.finish("stopped", null);
-	}
-
-	private static void fail(String error) {
-		JsonObject o = new JsonObject();
-		o.addProperty("state", "error");
-		o.addProperty("error", error);
-		status = o.toString();
-		LitWeb.LOG.info("LITWEB-FARM {}", status);
 	}
 
 	private Farm(MinecraftServer server, JsonObject job, @Nullable Predicate<ChunkPos> ready, int timeoutTicks, long timeoutNanos) {

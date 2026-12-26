@@ -335,13 +335,11 @@ export class LocalServer extends EventEmitter {
   stage = null;
   log = [];
   farm = null;
-  rejectedFarm = null;
   load = null;
   starts = 0; // processes started, so a farm test can tell its server from a later one
   #proc = null;
   #lastStage = null;
   #lastLog = null;
-  #windowRun = false;
   #onChange;
 
   get running() {
@@ -405,13 +403,8 @@ export class LocalServer extends EventEmitter {
     } catch {} // a chat message that looks like a report
     if (value) {
       const key = report[1].toLowerCase();
-      if (key === 'farm' && value.state === 'busy') {
-        // The active test keeps publishing. Keep the refusal for the window's next poll.
-        if (this.#windowRun) this.rejectedFarm = value;
-        this.#windowRun = false;
-      } else {
-        this[key] = value;
-      }
+      // Refusals belong to the caller. The active job keeps reporting separately.
+      if (key !== 'farm' || (value.state !== 'busy' && !value.rejected)) this[key] = value;
       this.#onChange({ [key]: value });
       this.emit(key, value);
       return;
@@ -432,8 +425,7 @@ export class LocalServer extends EventEmitter {
     this.stage = null;
     this.#lastStage = null;
     this.#lastLog = null;
-    this.rejectedFarm = null;
-    this.#windowRun = false;
+    this.farm = null;
     this.#set('installing');
     let jar;
     try {
@@ -502,11 +494,6 @@ export class LocalServer extends EventEmitter {
       .replace(/^\//, '')
       .trim();
     if (!cmd) return;
-    // farmwindow clears farm just before sending a job. A manual console command leaves it alone.
-    if (/^litweb-farm\s+run\b/.test(cmd)) {
-      this.#windowRun = this.farm === null;
-      if (this.#windowRun) this.rejectedFarm = null;
-    }
     this.#line(`> ${cmd}`);
     if (/^stop\b/.test(cmd)) this.#set('stopping');
     this.#proc.stdin.write(`${cmd}\n`);

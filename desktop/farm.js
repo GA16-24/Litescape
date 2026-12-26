@@ -218,11 +218,9 @@ const LIVE = ['server', 'sent', 'clearing', 'baseline', 'pasting', 'loading', 'r
 export const farmRunning = (status, server, sentTo) =>
   LIVE.includes(status.state) && (status.state === 'server' || (server.running && server.starts === sentTo));
 
-/** The window polls for one job. A refusal or loss of its server must end the wait for that job. */
+/** The window polls for one job. Report startup progress or the loss of its server. */
 export function unlessLost(status, server, sentTo, error) {
   if (status.state === 'server') return server.stage ? { ...status, stage: server.stage } : status;
-  const refusal = server.rejectedFarm;
-  if (refusal && sentTo === server.starts && refusal.id === status.id) return { ...refusal, state: 'error' };
   return LIVE.includes(status.state) && !farmRunning(status, server, sentTo)
     ? { ...status, state: 'error', error }
     : status;

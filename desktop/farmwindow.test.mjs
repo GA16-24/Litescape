@@ -98,6 +98,117 @@ test('Farm Test refuses a different schematic even when its timestamp is preserv
   assert.deepEqual(await run.json(), { error: 'This file changed since you opened it' });
 });
 
+async function farmFixture(context) {
+  const { BrowserWindow, powerSaveBlocker } = await import('./stub-electron.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-farm-'));
+  stub.userData = root;
+  fs.mkdirSync(path.join(root, 'schematics'));
+  for (const name of ['first', 'second']) fs.writeFileSync(path.join(root, 'schematics', `${name}.litematic`), cottage);
+  fs.writeFileSync(path.join(root, 'eula.txt'), 'eula=true');
+  const server = Object.assign(new EventEmitter(), { running: true, starts: 1, whenRunning: async () => {} });
+  const commands = [];
+  server.send = (command) => commands.push(command);
+  let handle;
+  session.fromPartition = () => ({
+    registerPreloadScript() {},
+    protocol: {
+      handle: (_scheme, handler) => {
+        handle = handler;
+      },
+    },
+  });
+  const blocker = context.mock.method(powerSaveBlocker, 'stop');
+  const farm = setupFarm({ mod: { mc: '26.3' }, server, serverDir: () => root, instanceDirs: () => [root] });
+  farm.openFarm();
+  const win = BrowserWindow.getAllWindows().at(-1);
+  win.isFocused = () => true;
+  context.after(() => {
+    win.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const api = (route, method = 'GET') => handle(new Request(`litescape-app://viewer/api/${route}`, { method }));
+  const { files } = await (await api('state')).json();
+  const start = ({ id, modified }, extra = '') =>
+    api(`farm?id=${id}&modified=${modified}&revision=${hash('sha256', cottage)}&ticks=12000${extra}`, 'POST');
+  const status = async () => (await api('farm')).json();
+  const stop = () => api('farm/stop', 'POST');
+  const job = () => JSON.parse(fs.readFileSync(path.join(root, 'litweb-farm', 'job.json'), 'utf8'));
+  const report = (value) => server.emit('farm', { id: job().id, ...value });
+  return { server, commands, blocker, start, status, stop, report, files, job };
+}
+
+test('competing submissions during startup and after dispatch preserve the first test and its results', async (context) => {
+  const {
+    server,
+    commands,
+    blocker,
+    start,
+    status,
+    stop,
+    report,
+    files: [a, b],
+  } = await farmFixture(context);
+  const ready = Promise.withResolvers();
+  server.whenRunning = () => ready.promise;
+  server.stage = { stage: 'booting' };
+  assert.equal((await start(a)).status, 200);
+  assert.deepEqual((await status()).stage, server.stage);
+  const busy = await start(b);
+  assert.equal(busy.status, 409);
+  assert.equal((await busy.json()).active.id, a.id);
+  assert.deepEqual(commands, []);
+  ready.resolve();
+  await ready.promise;
+  assert.equal((await start(b)).status, 409);
+  report({ state: 'running', ticks: 123 });
+  const conflict = await start(b);
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).active.ticks, 123);
+  assert.equal(blocker.mock.callCount(), 0);
+  report({ state: 'done', ticks: 12000, items: [['minecraft:iron_ingot', 'Iron Ingot', 42]] });
+  assert.equal(blocker.mock.callCount(), 1);
+  report({ id: b.id, state: 'error', error: 'Another command failed' });
+  await stop();
+  assert.equal((await status()).items[0][2], 42);
+  assert.deepEqual(commands, ['litweb-farm run']);
+  assert.equal((await start(b)).status, 200);
+  assert.equal((await status()).id, b.id);
+  assert.equal(commands.length, 2);
+});
+
+test('busy and invalid force replies survive other reports and never stop the other farm', async (context) => {
+  const {
+    commands,
+    job,
+    start,
+    status,
+    stop,
+    report,
+    files: [a, b],
+  } = await farmFixture(context);
+  await start(b);
+  const refused = job().id;
+  await stop();
+  report({ state: 'busy', conflict: true, active: { id: a.id }, error: 'Another farm is running' });
+  report({ id: a.id, state: 'error', error: 'Loading timed out' });
+  assert.equal((await status()).active.id, a.id);
+  assert.equal((await status()).state, 'error');
+  assert.deepEqual(commands, ['litweb-farm run']);
+  await start(b, '&force=1&biome=minecraft:missing');
+  assert.notEqual(job().id, refused);
+  report({ id: refused, state: 'running' });
+  assert.equal((await status()).state, 'sent');
+  report({ state: 'error', rejected: true, error: 'Missing biome' });
+  report({ id: a.id, state: 'done' });
+  assert.equal((await status()).error, 'Missing biome');
+  await start(b);
+  await stop();
+  report({ state: 'clearing' });
+  report({ state: 'stopped' });
+  assert.equal((await status()).state, 'stopped');
+  assert.deepEqual(commands, ['litweb-farm run', 'litweb-farm run', 'litweb-farm run', 'litweb-farm stop']);
+});
+
 test('Save as refuses the original and its other names', async (context) => {
   const { source, dest, bare, save } = await fixture(context);
   fs.linkSync(source, dest);

@@ -55,12 +55,12 @@ public final class FarmChecks {
 		check(threw && "active-farm".equals(Farm.activeId()), "invalid force job keeps active farm running");
 		JsonObject badBiome = second.deepCopy();
 		badBiome.addProperty("biome", "minecraft:missing");
-		try {
-			Farm.start(server, badBiome.toString(), true);
-			throw new AssertionError("accepted a missing biome");
-		} catch (RuntimeException expected) {
-			check("active-farm".equals(Farm.activeId()), "missing biome keeps active farm running");
-		}
+		writeJob(badBiome);
+		String prior = Farm.status();
+		JsonObject rejected = Farm.runJob(server, true);
+		check(rejected.get("rejected").getAsBoolean() && "second-farm".equals(rejected.get("id").getAsString())
+			&& rejected.has("error"), "invalid forced command reports its own failure: " + rejected);
+		check("active-farm".equals(Farm.activeId()) && prior.equals(Farm.status()), "missing biome keeps active farm running");
 
 		// Console command refuses without force and preserves the active test.
 		writeJob(second);

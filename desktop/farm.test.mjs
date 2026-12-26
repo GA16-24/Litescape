@@ -218,19 +218,6 @@ test('a farm test that ends gets one notification naming the farm, shown only in
     assert.equal(farmNotice({ state }, 'Iron farm', false), null, state);
 });
 
-test('a busy conflict exposes active test metadata without looking live or lost', () => {
-  const active = { id: 'f1', state: 'running', ticks: 40, target: 72000 };
-  const busy = { id: 'f2', state: 'busy', conflict: true, error: 'Already running', active };
-  const server = { running: true, starts: 1, rejectedFarm: busy };
-  const sent = { id: 'f2', state: 'sent' };
-  const error = unlessLost(sent, server, 1, 'gone');
-  assert.deepEqual(error, { ...busy, state: 'error' });
-  assert.equal(farmNotice(error, 'Iron farm', false).body, busy.error);
-  assert.equal(farmRunning(error, server, 1), false);
-  assert.equal(unlessLost(active, server, 1, 'gone'), active);
-  assert.equal(unlessLost(sent, server, 0, 'gone').error, 'gone');
-});
-
 test('server startup stages attach only while waiting on the server', () => {
   const stage = { stage: 'vanilla-server', message: 'Downloading Minecraft server…' };
   const waiting = { id: 'f1', state: 'server' };

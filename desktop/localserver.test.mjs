@@ -519,7 +519,7 @@ echo '[Server thread/INFO]: Preparing spawn area: 25%'
 echo '[Server thread/INFO]: Preparing spawn area: 100%'
 echo '[Server thread/INFO]: Done (0.987s)! For help, type "help"'
 while read line; do
-  [ "$line" = noise ] && echo 'Downloading Minecraft server...'
+  [ "$line" = noise ] && echo 'Downloading Minecraft server again...'
   [ "$line" = stop ] && exit 0
 done
 `,
@@ -554,7 +554,7 @@ done
   const count = emittedStages.length;
   server.send('noise');
   await server.stop();
-  assert.ok(server.log.includes('Downloading Minecraft server...'));
+  assert.ok(server.log.includes('Downloading Minecraft server again...'));
   assert.equal(emittedStages.length, count);
   assert.equal(server.stage, null);
 
@@ -638,10 +638,7 @@ test('whenRunning times out during slow downloads and rejects immediately if sto
   });
 });
 
-test('a refused desktop job survives later reports from the active farm until retry', {
-  skip,
-  timeout: 10000,
-}, async (t) => {
+test('a rejected request emits a reply without overwriting the active farm', { skip }, async (t) => {
   const { dir, mod } = fixture(t);
   mockDownloads(t);
   const bin = path.join(dir, 'busy-java');
@@ -651,13 +648,9 @@ test('a refused desktop job survives later reports from the active farm until re
 echo 'Done (1.234s)!'
 while read line; do
   [ "$line" = stop ] && exit 0
-  if [ "$retry" = yes ]; then
-    echo 'LITWEB-FARM {"id":"f2","state":"clearing"}'
-    continue
-  fi
-  retry=yes
-  echo 'LITWEB-FARM {"id":"f2","state":"busy","conflict":true,"active":{"id":"f1"}}'
   echo 'LITWEB-FARM {"id":"f1","state":"running","ticks":41}'
+  echo 'LITWEB-FARM {"id":"f2","state":"busy","conflict":true,"active":{"id":"f1"}}'
+  echo 'LITWEB-FARM {"id":"f3","state":"error","rejected":true,"error":"Missing biome"}'
 done
 `,
     { mode: 0o755 },
@@ -667,24 +660,12 @@ done
   await server.start(dir, mod, bin);
   await server.whenRunning(5000);
   const reports = [];
-  const active = new Promise((resolve) => {
-    server.on('farm', (report) => {
-      reports.push(report);
-      if (report.state === 'running') resolve();
-    });
-  });
-  server.farm = null;
+  server.on('farm', (report) => reports.push(report));
   server.send('litweb-farm run');
-  await active;
+  await server.stop();
   assert.deepEqual(
     reports.map((r) => r.state),
-    ['busy', 'running'],
+    ['running', 'busy', 'error'],
   );
-  assert.equal(server.rejectedFarm.id, 'f2');
   assert.equal(server.farm.id, 'f1');
-  server.farm = null;
-  server.send('litweb-farm run');
-  assert.equal(server.rejectedFarm, null);
-  await once(server, 'farm', { signal: AbortSignal.timeout(5000) });
-  assert.equal(server.farm.id, 'f2');
 });
