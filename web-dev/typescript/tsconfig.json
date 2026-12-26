@@ -9,5 +9,15 @@
     "verbatimModuleSyntax": true,
     "types": []
   },
-  "files": ["atlas.ts", "block-report.ts", "bounds.ts", "clipping.ts", "ime.ts", "keys.ts", "platform.ts", "reload.ts"]
+  "files": [
+    "atlas.ts",
+    "block-report.ts",
+    "bounds.ts",
+    "clipping.ts",
+    "ime.ts",
+    "keys.ts",
+    "names.ts",
+    "platform.ts",
+    "reload.ts"
+  ]
 }
