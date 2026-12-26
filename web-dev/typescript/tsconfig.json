@@ -25,6 +25,7 @@
     "picking.ts",
     "platform.ts",
     "reload.ts",
+    "schematic-diff.ts",
     "sections.ts"
   ]
 }

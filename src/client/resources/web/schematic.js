@@ -420,6 +420,7 @@ function litematicOf(root, max) {
   const { palette, add } = paletteBuilder();
   // A whole-file replacement also writes states that a later region covers in the merged view.
   const storedCounts = regions.length > 1 ? [0] : null;
+  let incomplete = false;
   for (const {
     r,
     size: [rx, ry, rz],
@@ -441,7 +442,8 @@ function litematicOf(root, max) {
           if (off + bits > 32) v |= words[word + 1] << (32 - off);
           start += bits;
           const id = ids[v & mask];
-          if (id) {
+          if (id === undefined) incomplete = true;
+          else if (id) {
             if (storedCounts) storedCounts[id]++;
             set(blocks, x + min[0] - lo[0], y + min[1] - lo[1], z + min[2] - lo[2], id);
           }
@@ -463,6 +465,8 @@ function litematicOf(root, max) {
   return {
     ...metadata(root.Metadata, root.MinecraftDataVersion),
     ...(storedCounts && { storedCounts }),
+    origin: lo,
+    incomplete,
     size,
     palette,
     blocks: packed(blocks),
@@ -573,14 +577,27 @@ function spongeOf(root, max) {
     }
   }
   // Version 2 entities sit at their world position, so take the Offset off as Litematica does.
-  const off =
-    !v3 && Array.isArray(s.Offset) && s.Offset.length === 3 && s.Offset.every(Number.isInteger) ? s.Offset : [0, 0, 0];
+  const origin =
+    s.Offset === undefined
+      ? [0, 0, 0]
+      : Array.isArray(s.Offset) && s.Offset.length === 3 && s.Offset.every(Number.isInteger)
+        ? s.Offset
+        : null;
+  const off = !v3 && origin ? origin : [0, 0, 0];
   const entities = entitiesOf(
     s.Entities,
     off.map((v) => -v),
   );
   const blockEntities = blockEntitiesOf(v3 ? s.Blocks?.BlockEntities : s.BlockEntities);
-  return { ...metadata(s.Metadata, s.DataVersion), size, palette, blocks: packed(blocks), entities, blockEntities };
+  return {
+    ...metadata(s.Metadata, s.DataVersion),
+    origin,
+    size,
+    palette,
+    blocks: packed(blocks),
+    entities,
+    blockEntities,
+  };
 }
 
 /** Any of the three formats, told apart by what's inside rather than the file's name, in at most `max` sections. */
@@ -597,7 +614,7 @@ export function parse(nbt, max = MAX_SECTIONS) {
  * Vanilla writes fields in hash order, so the list may come before the size and palette it refers to.
  */
 function structureBlocks(blockEntityOf) {
-  const list = { raw: new Int32Array(0), count: 0, blockEntities: [] };
+  const list = { raw: null, count: 0, blockEntities: [] };
   list.start = (n, t, left) => {
     // An entry takes at least 24 bytes (pos, three bytes, state, their names and the end), so the 16 bytes each gets
     // here are never more than the file itself.
@@ -644,6 +661,8 @@ function structureOf(root, { raw, count, blockEntities }, max) {
   const entities = entitiesOf(root.entities);
   return {
     ...metadata(undefined, root.DataVersion),
+    origin: [0, 0, 0],
+    incomplete: raw === null,
     size,
     palette,
     blocks: packed(blocks),
