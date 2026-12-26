@@ -1,6 +1,7 @@
 // A copy of a .litematic with some block states replaced, for the viewer's material swaps. Palette entries change, the
 // block entities under them follow, and every other byte is copied as it was, so nothing the app doesn't read is lost.
 
+import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import { DAMAGED, gunzip, stateKey } from './litematic.js';
 
@@ -193,4 +194,30 @@ export function replaceBlocks(gz, states) {
       : undefined,
   );
   return zlib.gzipSync(Buffer.concat([b.subarray(0, root), ...body]));
+}
+
+/** Fingerprint every position in a disposable parse. Two palette entries can merge after a replacement. */
+export function blockDigest({ size, palette, blocks }, swaps = new Map()) {
+  const keys = new Map();
+  const changed = new Uint8Array(palette.length);
+  const indices = palette.map((entry, i) => {
+    const from = stateKey(entry);
+    const to = swaps.get(from);
+    const key = to ? (to.p ? `${to.n}[${to.p}]` : to.n) : from;
+    if (key !== from) changed[i] = 1;
+    if (!keys.has(key)) keys.set(key, keys.size);
+    return keys.get(key);
+  });
+  let count = 0;
+  const cells = blocks.data;
+  for (let i = 0; i < cells.length; i++) {
+    count += changed[cells[i]];
+    cells[i] = indices[cells[i]];
+  }
+  if (swaps.size && !count) return null;
+  return createHash('sha256')
+    .update(JSON.stringify([size, [...keys.keys()]]))
+    .update(blocks.at)
+    .update(cells)
+    .digest('hex');
 }

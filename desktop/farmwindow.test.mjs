@@ -7,8 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
-import { readSchematic, stateKey } from './litematic.js';
-import { BrowserWindow, dialog, nativeTheme, screen, session, stub } from './stub-electron.mjs';
+import { readNbt, readSchematic, stateKey } from './litematic.js';
+import { nbt, pack } from './nbt-fixture.mjs';
+import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -29,7 +30,11 @@ async function fixture(context, name = 'original.litematic') {
   context.mock.method(os, 'homedir', () => root);
   const blocks = path.join(root, '.litescape', 'blocks', '26.3');
   fs.mkdirSync(blocks, { recursive: true });
-  const states = { 'minecraft:spruce_planks': {}, 'minecraft:chest': { be: 'minecraft:chest' } };
+  const states = {
+    'minecraft:oak_planks': { n: 'minecraft:oak_planks', q: [] },
+    'minecraft:spruce_planks': { n: 'minecraft:spruce_planks', q: [] },
+    'minecraft:chest': { be: 'minecraft:chest' },
+  };
   fs.writeFileSync(path.join(blocks, 'states.json.gz'), zlib.gzipSync(JSON.stringify({ states })));
   fs.writeFileSync(path.join(blocks, 'key.txt'), 'test');
   stub.userData = root;
@@ -265,6 +270,213 @@ test('Save as opens the complete copy and only replaces the exact name confirmed
   const replaced = await save(bare, dest);
   assert.equal(replaced.result.id, created.result.id);
   assert.ok(readSchematic(dest).palette.some((block) => stateKey(block) === 'minecraft:spruce_planks'));
+});
+
+async function studioFixture(context, bytes = cottage) {
+  const f = await fixture(context);
+  fs.writeFileSync(f.source, bytes);
+  fs.utimesSync(f.source, 1, 1);
+  const view = await (await f.api(`view?id=${f.id}`)).json();
+  const oak = view.palette.findIndex((e) => e.n === 'minecraft:oak_planks');
+  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']]) => {
+    dialog.showSaveDialog = async () => ({ canceled: !filePath, filePath });
+    const response = await f.api(`file/save?id=${f.id}&modified=${view.modified}`, {
+      method: 'POST',
+      body: JSON.stringify({ states, revision: view.revision, studio: true }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      assert.ok(result.error);
+      assert.equal(result.id, undefined);
+      assert.equal(result.revision, undefined);
+    }
+    return { status: response.status, result };
+  };
+  return { ...f, oak, save };
+}
+
+test('Studio cancel returns no receipt and zero net edits create no file', async (context) => {
+  const { save, oak, dir, dest, source } = await studioFixture(context);
+  assert.deepEqual((await save(null)).result, { canceled: true });
+  for (const states of [[], [[oak, 'minecraft:oak_planks', '']], [[0, 'minecraft:spruce_planks', '']]]) {
+    assert.equal((await save(dest, states)).status, 400);
+  }
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+  assert.deepEqual(fs.readFileSync(source), cottage);
+});
+
+test('Studio never overwrites the source, aliases, existing files or a concurrent creator', async (context) => {
+  const { source, dest, bare, save } = await studioFixture(context);
+  assert.equal((await save(source)).status, 409);
+  fs.linkSync(source, dest);
+  assert.equal((await save(bare)).status, 409);
+  fs.unlinkSync(dest);
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(source, dest);
+    assert.equal((await save(dest)).status, 409);
+    fs.unlinkSync(dest);
+  }
+  fs.writeFileSync(dest, 'keep');
+  assert.equal((await save(dest)).status, 409);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'keep');
+  fs.unlinkSync(dest);
+  const link = fs.linkSync;
+  context.mock.method(fs, 'linkSync', (tmp, target) => {
+    fs.writeFileSync(target, 'first', { flag: 'wx' });
+    link(tmp, target);
+  });
+  assert.equal((await save(dest)).status, 409);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'first');
+  assert.deepEqual(fs.readFileSync(source), cottage);
+});
+
+test('Studio rechecks source bytes even at the same timestamp and leaves failed writes unpublished', async (context) => {
+  const { source, dest, save, dir } = await studioFixture(context);
+  const write = fs.writeFileSync;
+  const partial = context.mock.method(fs, 'writeFileSync', (file, data, options) => {
+    write(file, data.subarray(0, 10), options);
+    throw new Error('Disk full');
+  });
+  assert.equal((await save(dest)).status, 500);
+  partial.mock.restore();
+  assert.deepEqual(fs.readFileSync(source), cottage);
+  fs.writeFileSync(source, zlib.gzipSync(zlib.gunzipSync(cottage), { level: 0 }));
+  fs.utimesSync(source, 1, 1);
+  assert.equal((await save(dest)).status, 409);
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+});
+
+test('Studio stops before publication if the source changes during the write', async (context) => {
+  const { source, dest, save } = await studioFixture(context);
+  const write = fs.writeFileSync;
+  context.mock.method(fs, 'writeFileSync', (...args) => {
+    write(...args);
+    write(source, 'new source');
+    fs.utimesSync(source, 1, 1);
+  });
+  assert.equal((await save(dest)).status, 409);
+  assert.equal(fs.readFileSync(source, 'utf8'), 'new source');
+  assert.equal(fs.existsSync(dest), false);
+});
+
+test('Studio rejects a writer that puts the right block counts in the wrong positions', async (context) => {
+  const pair = (wood, cells) =>
+    nbt({
+      Regions: {
+        pair: {
+          Position: { x: 0, y: 0, z: 0 },
+          Size: { x: 2, y: 1, z: 1 },
+          BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: wood }],
+          BlockStates: pack(cells, 2),
+        },
+      },
+    });
+  const { dest, save } = await studioFixture(context, pair('minecraft:oak_planks', [1, 0]));
+  const wrong = pair('minecraft:spruce_planks', [0, 1]);
+  context.mock.method(zlib, 'gzipSync', () => wrong);
+  const { status, result } = await save(dest);
+  assert.equal(status, 409);
+  assert.equal(result.error, 'The copy did not match the preview');
+});
+
+test('Studio waits for disk verification and never navigates away from a new selection', async (context) => {
+  const { root, source, save, farm, api } = await studioFixture(context);
+  const dest = path.join(root, 'outside.litematic');
+  const other = path.join(root, 'other.litematic');
+  fs.writeFileSync(other, cottage);
+  const otherId = await farm.openFiles([other], null);
+  await farm.openFiles([source]);
+  const win = BrowserWindow.getAllWindows().at(-1);
+  const reading = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const fork = utilityProcess.fork;
+  context.mock.method(utilityProcess, 'fork', (file) => {
+    const child = fork(file);
+    const post = child.postMessage;
+    child.postMessage = async (data) => {
+      if (data.file === dest) {
+        reading.resolve();
+        await resume.promise;
+      }
+      return post(data);
+    };
+    return child;
+  });
+  let finished = false;
+  const pending = save(dest).finally(() => {
+    finished = true;
+  });
+  await reading.promise;
+  assert.ok(fs.existsSync(dest));
+  assert.ok(!(await (await api('state')).json()).files.some((f) => f.name === 'outside'));
+  const selected = `litescape-app://viewer/index.html#/file/${otherId}`;
+  await win.loadURL(selected);
+  assert.equal(finished, false);
+  resume.resolve();
+  const { result: copy } = await pending;
+  assert.equal(copy.revision, hash('sha256', fs.readFileSync(dest)));
+  assert.ok((await (await api('state')).json()).files.some((f) => f.id === copy.id));
+  assert.equal(win.webContents.getURL(), selected);
+  assert.deepEqual(fs.readFileSync(source), cottage);
+  assert.deepEqual(fs.readFileSync(other), cottage);
+});
+
+test('Studio reads back the published file and rejects corrupt, stale and recompressed output', async (context) => {
+  const { source, dest, save } = await studioFixture(context);
+  const link = fs.linkSync;
+  for (const substitute of [
+    () => 'corrupt',
+    () => cottage,
+    (out) => zlib.gzipSync(zlib.gunzipSync(out), { level: 0 }),
+  ]) {
+    const change = context.mock.method(fs, 'linkSync', (tmp, target) => {
+      link(tmp, target);
+      fs.writeFileSync(target, substitute(fs.readFileSync(tmp)));
+    });
+    assert.equal((await save(dest)).status, 409);
+    change.mock.restore();
+    fs.unlinkSync(dest);
+  }
+  assert.deepEqual(fs.readFileSync(source), cottage);
+});
+
+test('Studio verifies a signed multi-region copy, lists it and rechecks bytes on explicit reopen', async (context) => {
+  const region = (x, width, names, cells) => ({
+    Position: { x, y: 1, z: 0 },
+    Size: { x: width, y: 1, z: 1 },
+    BlockStatePalette: names.map((n) => ({ Name: `minecraft:${n}` })),
+    BlockStates: pack(cells, 2),
+    Extra: 'keep',
+  });
+  const bytes = nbt({
+    Metadata: { Name: 'Test' },
+    Regions: {
+      a: region(-2, 3, ['air', 'oak_planks', 'spruce_planks'], [1, 0, 2]),
+      b: region(8, -4, ['air', 'stone', 'oak_planks'], [1, 2, 1, 2]),
+    },
+  });
+  const { source, dest, bare, save, api, id } = await studioFixture(context, bytes);
+  const { result: copy } = await save(bare);
+  assert.equal(copy.name, 'copy.litematic');
+  assert.notEqual(copy.id, id);
+  assert.equal(copy.revision, hash('sha256', fs.readFileSync(dest)));
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  const expected = readNbt(bytes);
+  expected.Regions.a.BlockStatePalette[1].Name = 'minecraft:spruce_planks';
+  expected.Regions.b.BlockStatePalette[2].Name = 'minecraft:spruce_planks';
+  assert.deepEqual(readNbt(fs.readFileSync(dest)), expected);
+  const { files } = await (await api('state')).json();
+  assert.ok(files.some((f) => f.id === copy.id && f.modified === copy.modified));
+  const reopen = () => api(`view?id=${copy.id}&revision=${copy.revision}`);
+  const view = await (await reopen()).json();
+  assert.equal(view.revision, copy.revision);
+  assert.equal((await api(view.sections.slice(4))).status, 200);
+  fs.utimesSync(dest, 2, 2);
+  const fresh = await (await reopen()).json();
+  fs.copyFileSync(source, dest);
+  fs.utimesSync(dest, 2, 2);
+  assert.equal((await api(fresh.sections.slice(4))).status, 409);
+  assert.equal((await reopen()).status, 409);
 });
 
 test('a partial write leaves the existing copy intact and no temporary files', async (context) => {

@@ -65,17 +65,21 @@ const json = (body, status = 200) =>
   });
 
 const sameFile = (first, second) => first?.dev === second?.dev && first?.ino === second?.ino;
+const sameVersion = (a, b) => sameFile(a, b) && a.ctimeNs === b.ctimeNs && a.mtimeNs === b.mtimeNs && a.size === b.size;
 const canSaveReplacements = (file) => /\.litematic$/i.test(file.path);
 const entry = (file) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
 
-function writeCopy(dest, previous, out) {
+function writeCopy(dest, previous, out, publish) {
   if (previous) fs.accessSync(dest, fs.constants.W_OK);
   const dir = fs.mkdtempSync(path.join(path.dirname(dest), '.litescape-'));
   try {
     const tmp = path.join(dir, 'copy');
     fs.writeFileSync(tmp, out, { flag: 'wx', flush: true, mode: previous ? Number(previous.mode & 0o777n) : 0o666 });
-    if (!sameFile(previous, entry(dest))) throw new Error('Destination changed');
-    fs.renameSync(tmp, dest);
+    if (publish) publish(tmp);
+    else {
+      if (!sameFile(previous, entry(dest))) throw new Error('Destination changed');
+      fs.renameSync(tmp, dest);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -200,15 +204,15 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     () => farmWin !== null && !farmWin.isDestroyed() && farmRunning(farmStatus(), server, run?.sentTo),
   );
 
-  // The file read last, { path, modified, s: a promise of it }, so opening one (checked, then its view, then its
+  // The file read last, { path, stat, s: a promise of it }, so opening one (checked, then its view, then its
   // blocks) reads it once. Let go once its blocks are sent, or after a minute if they never are: they can be 512 MB.
   let held = null;
   let release;
-  function readOnce(p) {
-    const modified = fs.statSync(p).mtimeMs;
-    if (held?.path !== p || held.modified !== modified) {
+  function readOnce(p, fresh = false) {
+    const stat = fs.statSync(p, { bigint: true });
+    if (fresh || held?.path !== p || !sameVersion(held.stat, stat)) {
       const s = readApart(p);
-      held = { path: p, modified, s };
+      held = { path: p, stat, s };
       s.catch(() => {
         if (held?.s === s) held = null; // the next try reads it again
       });
@@ -298,18 +302,6 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     // A table from before block entity types were saved would drop every swapped block's items and text.
     if (!Object.values(known.states).some((e) => e.be))
       return json({ error: 'Start Minecraft with Litescape once, so the app learns how blocks look' }, 409);
-    const { states: list, revision } = (await req.json().catch(() => null)) ?? {};
-    // Read again, the listing is cached and the page's palette indices only fit the version it opened. In a process of
-    // its own, so a big build's blocks aren't still in this one while the copy opens in the next.
-    const { out, changed } = await apart({
-      file: file.path,
-      modified: q.get('modified'),
-      revision,
-      table: { states: known.states },
-      list,
-    });
-    if (changed) return json({ error: 'This file changed since you opened it' }, 409);
-    if (!out) return json({ error: 'Unknown block in a swap' }, 400);
     const options = {
       title: t('Save with replaced blocks'),
       defaultPath: path.join(
@@ -319,6 +311,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
       properties: ['showOverwriteConfirmation'],
     };
+    const { states: list, revision, studio } = (await req.json().catch(() => null)) ?? {};
+    const request = { file: file.path, modified: q.get('modified'), revision, table: { states: known.states }, list };
+    if (studio === true) return withWork(() => saveStudioCopy(request, options)) ?? json({ canceled: true });
+    // Re-read in the reader process. The page's palette indices only fit the version it opened.
+    const { out, changed } = await apart(request);
+    if (changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (!out) return json({ error: 'Unknown block in a swap' }, 400);
     for (;;) {
       const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), options);
       if (canceled || !filePath) return json({});
@@ -341,6 +340,51 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       }
       return json({ id: await openFiles([dest], null) });
     }
+  }
+
+  async function saveStudioCopy(request, options) {
+    if (!Array.isArray(request.list) || !request.list.length) return json({ error: 'No blocks changed.' }, 400);
+    if (request.list.some((row) => !Array.isArray(row) || row.length !== 3))
+      return json({ error: 'Unknown block in a swap' }, 400);
+    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), options);
+    if (canceled || !filePath) return json({ canceled: true });
+    const dest = /\.litematic$/i.test(filePath) ? filePath : `${filePath}.litematic`;
+    const collision = () => json({ error: 'Choose a different name' }, 409);
+    if (entry(dest)) return collision();
+    const source = fs.statSync(request.file, { bigint: true, throwIfNoEntry: false });
+    if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
+    const expected = await apart({ ...request, studio: true });
+    if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
+    if (!expected.out) return json({ error: 'Unknown block in a swap' }, 400);
+    const stale = () => !sameVersion(source, fs.statSync(request.file, { bigint: true, throwIfNoEntry: false }));
+    try {
+      writeCopy(dest, null, expected.out, (tmp) => {
+        if (stale()) throw new Error('Source changed');
+        // A hard link publishes the complete file only if nobody else has claimed the name.
+        fs.linkSync(tmp, dest);
+      });
+    } catch (e) {
+      if (e.code === 'EEXIST') return collision();
+      if (stale()) return json({ error: 'This file changed since you opened it' }, 409);
+      return json({ error: "Litescape can't save there. Choose another folder." }, 500);
+    }
+    // Check the final path in a fresh process, without retaining another build in the window.
+    const written = entry(dest);
+    const copy = await apart({ file: dest, verify: true }).catch(() => null);
+    const now = entry(dest);
+    if (stale()) return json({ error: 'This file changed since you opened it' }, 409);
+    if (
+      !Number.isFinite(copy?.modified) ||
+      copy.revision !== expected.revision ||
+      copy.blocks !== expected.blocks ||
+      !written?.isFile() ||
+      !sameVersion(written, now)
+    )
+      return json({ error: 'The copy did not match the preview' }, 409);
+    const id = remember([dest]);
+    if (!id) return json({ error: "Couldn't open the file" }, 500);
+    return json({ id, name: path.basename(dest), revision: copy.revision, modified: copy.modified });
   }
 
   async function pickSchematic(show) {
@@ -368,7 +412,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       case '/api/view': {
         const file = files().find((f) => f.id === q.get('id'));
         if (!file) return json({ error: 'That schematic file is gone' }, 404);
-        const s = await readOnce(file.path).s;
+        // A checked copy may have been replaced with another file bearing the same timestamp.
+        const s = await readOnce(file.path, q.has('revision')).s;
+        if (q.has('revision') && q.get('revision') !== s.revision)
+          return json({ error: 'This file changed since you opened it' }, 409);
         const { modified } = s;
         const t = table() ?? (await openLook()).openTable(s.palette);
         // palettes: a structure file with several (one per variant) draws the first, and the viewer says so.
@@ -569,6 +616,12 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     return withWork(() => readFiles(paths, show));
   }
 
+  function remember(paths) {
+    writeList(OPENED(), [...new Set([...paths, ...readList(OPENED())])].slice(0, 50));
+    listed.at = 0;
+    return files().find((f) => f.path === paths[0])?.id;
+  }
+
   async function readFiles(paths, show) {
     const ok = [];
     const failed = [];
@@ -587,9 +640,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     let id;
     if (ok.length)
       try {
-        writeList(OPENED(), [...new Set([...ok, ...readList(OPENED())])].slice(0, 50));
-        listed.at = 0;
-        id = files().find((f) => f.path === ok[0])?.id;
+        id = remember(ok);
       } catch (e) {
         failed.push(...ok.map((p) => [p, e.message]));
       }
