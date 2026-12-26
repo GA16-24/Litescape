@@ -1,0 +1,102 @@
+import { counts } from './sections.js';
+import { applySwaps, keepsData } from './swap.js';
+
+const empty = Object.freeze([]);
+
+/** The save request and the inspector describe the same original-to-draft states, even after a merge. */
+function summary(original, palette, count) {
+  const states = [];
+  const changes = new Map();
+  let total = 0;
+  palette.forEach((to, i) => {
+    const from = original[i];
+    if (!count[i] || from === to || (from.n === to.n && (from.p || '') === (to.p || ''))) return;
+    states.push(Object.freeze([i, to.n, to.p || '']));
+    const key = JSON.stringify([from.n, to.n]);
+    if (!changes.has(key)) changes.set(key, { from: from.n, to: to.n, count: 0 });
+    changes.get(key).count += count[i];
+    total += count[i];
+  });
+  return { total, states: Object.freeze(states), changes: Object.freeze([...changes.values()].map(Object.freeze)) };
+}
+
+/** One session per file read. A save belongs to both this session and its edit revision. */
+export function studioSession(raw) {
+  const count = counts(raw.sec, raw.palette.length);
+  const palette = raw.palette.slice();
+  let tex = raw.tex;
+  const history = [];
+  let cursor = 0;
+  let revision = 0;
+  let comparing = false;
+  let net = { total: 0, states: empty, changes: empty };
+
+  function step(forward) {
+    const edit = history[forward ? cursor : cursor - 1];
+    if (comparing || !edit) return false;
+    for (const { i, before, after } of edit.entries) palette[i] = forward ? after : before;
+    tex = forward ? tex.concat(edit.added) : tex.slice(0, tex.length - edit.added.length);
+    cursor += forward ? 1 : -1;
+    revision++;
+    net = summary(raw.palette, palette, count);
+    return true;
+  }
+
+  return {
+    replace(from, to, blocks) {
+      if (comparing || from === to || !blocks.get(to)) return false;
+      const next = { palette, tex, terrainFrom: raw.terrainFrom };
+      const [indices] = applySwaps(next, [{ from, to }], blocks);
+      const entries = [];
+      for (const i of indices) {
+        if (!count[i]) continue;
+        const before = palette[i],
+          after = next.palette[i];
+        if (after.air || after.n !== to || (before.be && !keepsData(from, before.be, to, after.be))) return false;
+        entries.push({ i, before, after });
+      }
+      if (!entries.length) return false;
+      history.length = cursor;
+      history.push({ entries, added: next.tex.slice(tex.length) });
+      return step(true);
+    },
+    undo: () => step(false),
+    redo: () => step(true),
+    compare() {
+      if (!net.total) return false;
+      comparing = !comparing;
+      return true;
+    },
+    view() {
+      // prepare() assigns material indices to entries and show() appends textures to the list.
+      const original = comparing || !net.total;
+      return {
+        ...raw,
+        palette: (original ? raw.palette : palette).map((e) => e && { ...e }),
+        tex: (original ? raw.tex : tex).slice(),
+        swapped: original ? 0 : net.total,
+      };
+    },
+    get revision() {
+      return revision;
+    },
+    get states() {
+      return comparing ? empty : net.states;
+    },
+    get changes() {
+      return net.changes;
+    },
+    get total() {
+      return net.total;
+    },
+    get canUndo() {
+      return !comparing && cursor > 0;
+    },
+    get canRedo() {
+      return !comparing && cursor < history.length;
+    },
+    get comparing() {
+      return comparing;
+    },
+  };
+}
