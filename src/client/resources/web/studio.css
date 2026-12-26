@@ -188,6 +188,9 @@
 #st-header [data-action="exit"] svg {
   display: none;
 }
+.st-current {
+  display: contents;
+}
 #st-status[role="status"] {
   color: var(--state);
   margin-right: auto;
@@ -329,8 +332,13 @@
   #st-header [data-action="exit"] svg {
     display: block;
   }
+  .st-current {
+    display: grid;
+    min-width: 0;
+    margin-right: auto;
+  }
   #st-status {
-    max-width: min(26vw, 135px);
+    max-width: 100%;
   }
 }
 @media (width < 640px) {
@@ -346,9 +354,6 @@
   #studio #st-header:not(.st-mac) [data-action="sidebar"] {
     width: 32px;
     height: 32px;
-  }
-  #st-status {
-    max-width: min(26vw, 104px);
   }
 }
 @media (display-mode: fullscreen) {

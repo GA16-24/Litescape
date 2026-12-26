@@ -102,7 +102,7 @@ export function workspace(host) {
  <span class="st-product"><strong>Litescape</strong><span>${t('Studio')}</span></span>
  ${button('back', t('Go back'), arrow, true)}${button('forward', t('Go forward'), arrow, true)}</div>
  ${button('exit', t('Exit Studio'), `${icon.x}<span class="st-details-label">${t('Details')}</span>`)}
- <strong id="st-name"></strong><small role="status" id="st-status"></small>
+ <div class="st-current"><strong id="st-name"></strong><small role="status" id="st-status"></small></div>
  ${button('undo', t('Undo'), '↶')}${button('redo', t('Redo'), '↷')}${button('inspector', t('Toggle inspector'), icon.panel)}</header>
  <aside id="st-nav">
  ${button('search', t('Search commands'), `${icon.cmd + t('Search')}<kbd>${host.mod} K</kbd>`)}
@@ -142,7 +142,6 @@ export function workspace(host) {
     app.classList.toggle('st-fold', !nav);
     app.classList.toggle('st-hide', !panel);
     sidebar.setAttribute('aria-expanded', nav);
-    sidebar.setAttribute('aria-pressed', nav);
     inspector.setAttribute('aria-expanded', panel);
   }
   const navOpen = () => !app.classList.contains('st-fold');
@@ -220,7 +219,8 @@ export function workspace(host) {
       n = visible.get(m?.n) || 0;
     historyButtons();
     const focus = document.activeElement?.dataset.action;
-    local('name').innerHTML = file();
+    const name = local('name');
+    name.textContent = name.title = `${host.file()}.litematic`;
     local('file').innerHTML =
       `${icon.placement}<span>${file()}<small>${source.size.join(' × ')} · ${amount(S.data.nonAir)}</small></span>`;
     const status = local('status');
