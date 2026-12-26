@@ -693,9 +693,12 @@ function structureOf(root, { raw, count, blockEntities }, max) {
   const [sx, sy, sz] = size;
   const total = sx * sy * sz;
   if (total > MAX_BOX) throw new Error(TOO_MANY_BLOCKS);
-  const palettes = Array.isArray(root.palettes) ? root.palettes : [root.palette];
+  const variants = Array.isArray(root.palettes);
+  const palettes = variants ? root.palettes : [root.palette];
   const first = palettes[0];
   if (!Array.isArray(first) || !first.every(isState)) throw new Error(DAMAGED);
+  // Keep the viewer’s first choice, but a fallback or conflicting declaration cannot prove equality.
+  const uncertainPalette = root.palettes !== undefined && (!variants || root.palette !== undefined || !first.length);
   const { palette, add, ambiguous } = paletteBuilder();
   const ids = first.map(add);
   const blocks = sections(size, max);
@@ -709,7 +712,7 @@ function structureOf(root, { raw, count, blockEntities }, max) {
   return {
     ...metadata(undefined, root.DataVersion),
     origin: [0, 0, 0],
-    incomplete: raw === null || ambiguous(),
+    incomplete: raw === null || uncertainPalette || ambiguous(),
     size,
     palette,
     blocks: packed(blocks),

@@ -233,3 +233,40 @@ test('Sponge dimensions accept signed shorts without wrapping wider numbers', ()
     assert.equal(compareSchematics(wide, sponge(65535, 65535)).complete, true);
   }
 });
+
+test('structure palette precedence is for display only when declarations conflict or are malformed', () => {
+  const read = (tags, blocks = [{ pos: [0, 0, 0], state: 0 }]) =>
+    parse(gunzipSync(nbt({ size: [1, 1, 1], ...tags, blocks })));
+  const palette = [stone];
+  const palettes = [[dirt]];
+  const reference = read({ palette: [dirt] });
+  const single = compareSchematics(reference, read({ palettes }));
+  assert.equal(single.complete, true);
+  assert.deepEqual(single.changes, []);
+  for (const tags of [
+    { palette, palettes },
+    { palettes, palette },
+    { palette: 'bad', palettes },
+    { palette: [dirt], palettes },
+    { palette: [dirt], palettes: 'bad' },
+  ]) {
+    const input = read(tags);
+    assert.equal(input.palette[1].id, dirt.id);
+    for (const [a, b] of [
+      [input, reference],
+      [reference, input],
+      [input, input],
+    ]) {
+      const diff = compareSchematics(a, b);
+      assert.deepEqual(diff.reasons, ['incomplete']);
+      assert.equal(diff.complete, false);
+    }
+  }
+  const variants = read({ palettes: [[dirt], palette] });
+  assert.equal(variants.palette[1].id, dirt.id);
+  assert.deepEqual(compareSchematics(reference, variants).reasons, ['multiple-palettes']);
+  for (const invalid of [[], [[]], ['bad'], 'bad'])
+    assert.throws(() => read({ palettes: invalid }), { message: DAMAGED });
+  const empty = read({ palettes: [[]] }, []);
+  assert.equal(compareSchematics(empty, empty).complete, false);
+});
