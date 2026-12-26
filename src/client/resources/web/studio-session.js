@@ -12,8 +12,13 @@ function summary(original, palette, count) {
     const from = original[i];
     if (!count[i] || from === to || (from.n === to.n && (from.p || '') === (to.p || ''))) return;
     states.push(Object.freeze([i, to.n, to.p || '']));
-    const key = JSON.stringify([from.n, to.n]);
-    if (!changes.has(key)) changes.set(key, { from: from.n, to: to.n, count: 0 });
+    const pair = { from: from.n, to: to.n };
+    if (from.n === to.n) {
+      pair.before = from.p || '';
+      pair.after = to.p || '';
+    }
+    const key = JSON.stringify(pair);
+    if (!changes.has(key)) changes.set(key, { ...pair, count: 0 });
     changes.get(key).count += count[i];
     total += count[i];
   });

@@ -158,6 +158,10 @@ test('a round trip to the same material still counts lost properties, but skips 
   assert.equal(s.states.length, 2);
   assert.ok(s.replace(white, log, new Map([[log, reply]])));
   assert.equal(s.total, 3);
+  assert.deepEqual(s.changes, [
+    { from: log, to: log, before: 'axis=x', after: 'axis=y', count: 2 },
+    { from: log, to: log, before: 'axis=z', after: 'axis=y', count: 1 },
+  ]);
   assert.deepEqual(s.states, [
     [1, log, 'axis=y'],
     [2, log, 'axis=y'],
