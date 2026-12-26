@@ -1335,7 +1335,10 @@ function frameBlocks() {
   const [sx, sy, sz] = S.data.size;
   const lo = [sx, sy, sz],
     hi = [-1, -1, -1];
-  if (S.vis) {
+  if (zones?.bounds && S.filter === 'all' && S.iso < 0 && S.layerMode === 'all') {
+    lo.splice(0, 3, ...zones.bounds.min);
+    hi.splice(0, 3, ...zones.bounds.max);
+  } else if (S.vis) {
     const tf = S.data.terrainFrom ?? Infinity; // frame the build, not the land captured around it
     eachBlock(S.data.sec, (_i, b, k, ...p) => {
       if (!S.vis[k] || b >= tf) return;
@@ -4873,6 +4876,7 @@ function syncZones() {
   if (key === (zones?.key ?? null)) return false;
   const old = zones;
   zones = sh && { key, base, others: false };
+  if (old?.focus && old.view === S.data) restoreZoneView(old);
   if (old?.focus || old?.locating) {
     zonePost(old.base, { action: 'clear' }).catch(() => {});
     S.walk = null;
@@ -4881,6 +4885,7 @@ function syncZones() {
   }
   if (old?.draft) {
     S.measure = [];
+    if (S.pickMode === 'measure') setPickMode(null);
     if (!old.busy && sh) toast(t('The shared zone changed. Refresh and try again.'), '', { error: true });
   }
   renderMeasure();
@@ -4894,6 +4899,7 @@ function measuredCorners(sh) {
 function drawZone() {
   const sh = zoneShare();
   const local = sh && (zones?.draft ? zoneBounds(zones.draft.values, sh.size) : zones?.focus);
+  if (boxLines) boxLines.visible = !local;
   zoneBox.visible = !!local;
   if (local) {
     const { min, max } = sceneBounds(local, sh, S.data);
@@ -4908,24 +4914,34 @@ function countZone(shortfalls) {
   zones.report = S.status ? zoneReport(S.data, S.status, shortfalls, zones.bounds) : null;
 }
 
+function restoreZoneView(state) {
+  Object.assign(S, state.previous);
+  S.pendingFit = true;
+  renderLayers();
+}
+
 function focusZone(sh, zone, located) {
+  if (zone) {
+    const { layerMode, layerY, layerChosen, filter, iso, step, jump } = S;
+    zones.previous = { layerMode, layerY, layerChosen, filter, iso, step, jump };
+    zones.view = S.data;
+    if (S.pickMode) setPickMode(null);
+  }
   const bounds = zone && sceneBounds(zone, sh, S.data);
   Object.assign(zones, { focus: zone, bounds, located, report: null });
   countZone(S.status && S.shortfalls ? stateShortfalls(S.status, b64(S.shortfalls)) : null);
   S.walk = null;
   syncWalkBox();
   drawZone();
-  S.pendingFit = true;
-  S.iso = -1;
-  S.filter = 'all';
-  S.layerMode = 'all';
-  S.jump = false;
-  renderLayers();
+  if (zone) {
+    Object.assign(S, { pendingFit: true, iso: -1, filter: 'all', layerMode: 'all', jump: false });
+    renderLayers();
+  } else restoreZoneView(zones);
   visibilityChanged();
 }
 
 function startZone(sh, zone) {
-  if (!sh.manage || zones.busy || (!zone && sh.zones.length >= 32)) return;
+  if (!sh.manage || !zones || zones.busy || (!zone && sh.zones.length >= 32)) return;
   const values = zone ? [...zone.min, ...zone.max] : measuredCorners(sh);
   zones.draft = { id: zone?.id, name: zone?.name || '', crew: new Set(zone?.crew || []), values };
   if (zones.focus) {
@@ -4943,7 +4959,7 @@ function startZone(sh, zone) {
 function zonePayload(sh) {
   const { id, name, crew, values } = zones.draft;
   const bounds = zoneBounds(values, sh.size);
-  const allowed = crewOptions(sh, S.api);
+  const allowed = crewOptions(sh, S.api, id);
   if (!bounds || !name.trim() || !crew.size || crew.size > 16 || [...crew].some((uuid) => !allowed.has(uuid)))
     return null;
   return { id, name: name.trim(), crew: [...crew], ...bounds };
@@ -5027,6 +5043,10 @@ function zoneInput(el) {
     else draft.crew.delete(el.dataset.crew);
   }
   if (el.dataset.zoneAxis) {
+    if (S.pickMode === 'measure') {
+      S.measure = [];
+      renderMeasure();
+    }
     draft.values[+el.dataset.zoneAxis] = el.valueAsNumber;
     drawZone();
   }
@@ -5040,7 +5060,7 @@ function zonesHtml(sh) {
   const button = (id, label, primary = false, disabled = false) =>
     `<button type="button" class="btn sm ${primary ? 'primary' : ''}" id="zone-${id}" ${disabled ? 'disabled' : off}>${label}</button>`;
   const add = sh.manage && !draft && !focus && sh.zones.length < 32;
-  const names = crewOptions(sh, S.api);
+  const names = crewOptions(sh, S.api, draft?.id ?? focus?.id);
   let h = `<section class="panel" id="zones"><div class="panel-head"><h3>${t('Construction zones')}</h3>${add ? button('new', t('New zone')) : ''}</div>`;
   if (draft) {
     const coords = [t('From'), t('To')]
@@ -5064,7 +5084,9 @@ function zonesHtml(sh) {
   } else if (focus) {
     const coords = [focus.min, focus.max].map((at) => at.map((v, i) => v + sh.origin[i]).join(', ')).join(' → ');
     h += `<div class="panel-head"><strong>${esc(focus.name)}</strong>${button('clear', t('Whole build'))}</div>
-      <div class="updated">${esc(nameOf(sh.dim))} · ${coords}</div>
+      <div class="updated">${focus.crew.map((id) => esc(names.get(id) || S.api.player)).join(', ') || t('Unassigned')} · ${spanText(blockSpan(focus.min, focus.max).size)}</div>
+      <div class="updated">${t('Local coordinates')} · ${focus.min.join(', ')} → ${focus.max.join(', ')}</div>
+      <div class="updated">${t('World coordinates')} · ${esc(nameOf(sh.dim))}<br>${coords}</div>
       <div class="btn-row">${button('locate', t('Locate in Minecraft'))}${sh.manage ? button('edit', ICON.pencil + t('Edit zone')) : ''}</div>
       ${zones.located === false ? `<p class="updated">${t('Show the HUD, move near the zone in this dimension, then locate again.')}</p>` : ''}`;
     if (report) {
@@ -5080,7 +5102,7 @@ function zonesHtml(sh) {
   } else {
     const mine = (z) => z.crew.includes(S.api.me.uuid);
     const rows = sh.zones.filter((z) => mine(z) || (sh.manage && others));
-    h += `<div class="zone-list">${rows.map((z) => `<button type="button" class="btn zone-row ${mine(z) ? 'primary' : ''}" data-zone="${esc(z.id)}" ${off}><span>${esc(mine(z) ? t('My area · {name}', { name: z.name }) : z.name)}</span>${ICON.selection}</button>`).join('')}</div>`;
+    h += `<div class="zone-list">${rows.map((z) => `<button type="button" class="btn zone-row ${mine(z) ? 'primary' : ''}" data-zone="${esc(z.id)}" data-tip="${t('Locate in Minecraft')}" ${off}><span>${esc(mine(z) ? t('My area · {name}', { name: z.name }) : z.name)}</span>${ICON.selection}</button>`).join('')}</div>`;
     if (sh.manage && sh.zones.some((z) => !mine(z)))
       h += `<label class="mat-hide"><input type="checkbox" id="zone-others" ${others ? 'checked' : ''} ${off}>${t('Show other crews')}</label>`;
   }
@@ -5120,10 +5142,13 @@ const worldPoint = (at) => at.map((v, i) => v + S.data.origin[i]);
 function measureClick(at) {
   if (S.measure.length === 2) S.measure = [];
   S.measure.push(at);
-  if (zones?.draft && !zones.busy) {
+  if (zones?.draft && !zones.busy && zoneShare()) {
     zones.draft.values = measuredCorners(zoneShare());
     renderInspector();
-    if (S.measure.length === 2 && narrow.matches) toggle('inspector', true);
+    if (S.measure.length === 2) {
+      if (narrow.matches) toggle('inspector', true);
+      $('zone-name')?.focus();
+    }
   }
   renderMeasure();
   say([...$('measure-result').children].map((el) => el.textContent).join('. '));
@@ -8685,6 +8710,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (S.pinPick) return cancelPin();
+    if (zones?.draft && !zones.busy) return zoneClick($('zone-cancel') || { id: 'zone-cancel' });
     if (S.pickMode) return setPickMode(null);
     if (narrow.matches && !e.defaultPrevented) {
       const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));
