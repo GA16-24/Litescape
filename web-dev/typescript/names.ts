@@ -1,7 +1,7 @@
 // Readable names of blocks, items, biomes and entities, and the items a schematic's entities need.
 
 type Entity = { id: string; items?: readonly (readonly [id: string, count: number])[] };
-type Slot = readonly [slot: number, count: number, name: string, sprite: string, id?: string];
+type Slot = readonly [slot: number, count: number, name: string, sprite?: string, id?: string];
 
 /** "minecraft:oak_log" -> "Oak Log". Empty words ("mod:pipe_", "mod:a__b") are skipped, since ids may have them. */
 export const pretty = (n: string) =>
@@ -49,7 +49,7 @@ export function entityItems(entities: readonly Entity[] = []) {
 /** What a view's containers hold, most first, as [[id, count, icon sprite, name], ...]. Items without
  * an id, in pages exported with an older mod, count by name. */
 export function containerItems(contents: Record<string, readonly Slot[]> = {}) {
-  const n = new Map<string, [id: string | null, count: number, sprite: string, name: string]>();
+  const n = new Map<string, [id: string | null, count: number, sprite: string | undefined, name: string]>();
   for (const items of Object.values(contents))
     for (const [, k, name, sprite, id] of items) {
       const key = id || name;
