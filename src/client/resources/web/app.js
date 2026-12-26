@@ -418,12 +418,137 @@ let needsRender = true;
 let pickQueued = false;
 let inset = 0; // pixels at the stage's right edge that the floating details card covers
 let take = null; // the video being recorded, which draws at its own size: { cancelled }
+// Studio keeps the scene mounted. Only the explicit reopen swaps the selected file.
+let studio = null,
+  parentSearch = null,
+  pointerPending = false;
+const enterStudio = document.createElement('button');
+enterStudio.type = 'button';
+enterStudio.id = 'studio-enter';
+enterStudio.className = 'btn sm';
+enterStudio.hidden = true;
+enterStudio.textContent = t('Studio');
+$('act-measure').before(enterStudio);
+function eligibleStudio() {
+  return (
+    !NO_GAME &&
+    !FARM_TEST &&
+    S.api?.app &&
+    S.desc?.type === 'file' &&
+    S.data?.canSaveReplacements &&
+    S.raw?.data.sec === S.data.sec &&
+    !S.data.swapped &&
+    !activeSwaps().length &&
+    !!S.data.revision
+  );
+}
+function leaveStudio(next) {
+  const changed = S.data?.swapped;
+  if (!$('palette').hidden) closePalette();
+  studio.destroy();
+  studio = null;
+  parentSearch = null;
+  setPickMode(null);
+  hideHover();
+  if (next) return open(next);
+  if (changed) reswap();
+  renderAll();
+  resize();
+  enterStudio.focus();
+}
+async function drawStudio(data, listing) {
+  const token = Symbol('studio');
+  S.loadingKey = token;
+  const desc = listing ? { type: 'file', id: data.id } : S.desc;
+  const raw = { ...data };
+  try {
+    await show(desc, data, token, false, false, () => {
+      if (!listing) return;
+      S.api = listing;
+      S.desc = desc;
+      S.sig = data.scope = raw.scope = viewScope(desc);
+      S.raw = { key: keyOf(desc), data: raw };
+      showHash(hashOf(desc), true);
+      clearChanges();
+    });
+  } catch (error) {
+    if (S.loadingKey === token) hideOverlayIfLoaded();
+    throw error;
+  }
+}
+function studioPreview(at, measuring) {
+  cursor.visible = !!at;
+  if (at) cursor.position.set(...at.map((v, i) => v - S.data.origin[i] + 0.5));
+  drawMeasure(measuring && S.measure.length ? at : null);
+  needsRender = true;
+}
+enterStudio.onclick = async () => {
+  if (studio || !eligibleStudio() || S.loadingKey || !S.vis || composing() || take || S.pendingSwaps) return;
+  const before = S.data;
+  try {
+    if (!$('studio-css')) {
+      const css = document.createElement('link');
+      css.id = 'studio-css';
+      css.rel = 'stylesheet';
+      css.href = 'studio.css';
+      document.head.append(css);
+    }
+    const { workspace } = await import('./studio.js');
+    if (studio || before !== S.data || !eligibleStudio()) return;
+    clearTimeout(reloadTimer);
+    hideHover();
+    views.close();
+    studio = workspace({
+      S,
+      canvas,
+      t,
+      esc,
+      icon: ICON,
+      mod: MOD,
+      matIcon,
+      nameOf,
+      blockInfo,
+      api,
+      sectionsOf,
+      file: () => viewName(S.desc) || S.data.name,
+      fit,
+      layer: setLayer,
+      measure: (on) => setPickMode(on ? 'measure' : null),
+      endpoint: measureClick,
+      preview: studioPreview,
+      draw: drawStudio,
+      leave: leaveStudio,
+      replacing: () => !!picking,
+      search: () => openPalette(''),
+      picker: openSwapPicker,
+      error: (err) => toast(t('Studio'), err.message, { error: true }),
+      grid: (on) => {
+        if (gridHelper) gridHelper.visible = on;
+        needsRender = true;
+      },
+      scale: () => (camera === ortho ? ortho.zoom / orthoH : 1 / controls.getDistance()),
+      zoom: (sign) => {
+        const factor = 1.15 ** sign;
+        if (camera === ortho) {
+          ortho.zoom *= factor;
+          ortho.updateProjectionMatrix();
+        } else camera.position.lerp(controls.target, 1 - 1 / factor);
+        controls.update();
+        needsRender = true;
+      },
+    });
+    resize();
+  } catch (err) {
+    toast(t('Studio'), err.message, { error: true });
+  }
+};
+
 let turn = null; // the camera's animated turn to a side: { from, dTheta, dPhi, t0, done }
 function resize() {
   if (take) return; // e.g. the details card growing with a status poll; the take resizes when it ends
   const r = $('stage').getBoundingClientRect();
   if (!r.width || !r.height) return;
-  const w = $('inspector').offsetWidth; // not its rect: that moves while the card animates in
+  const w = studio ? 0 : $('inspector').offsetWidth; // not its rect: that moves while the card animates in
   inset = !narrow.matches && w ? w + 24 : 0; // the card, its right margin and a gutter
   $('stage').style.setProperty('--inset', `${inset}px`);
   const measure = $('measure-card').classList;
@@ -757,6 +882,7 @@ worker.onmessage = (e) => {
   focusBlock();
   hideOverlayIfLoaded();
   if (m.done && !meshQueued) meshesShown++;
+  if (studio && m.vis) studio.changed();
 };
 
 // The light that spawn marks and shader packs work out takes 7 bytes for every position of the box, air included.
@@ -954,6 +1080,11 @@ const loadNames = () => {
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false, radius = null } = {}) {
   if (!desc) return;
+  if (studio) {
+    showHash(hashOf(S.desc), false);
+    if (!force && keyOf(desc) !== keyOf(S.desc)) studio.action('exit', desc);
+    return;
+  }
   if (!force) FILES?.cancelAutoOpen();
   const { at, viewpoint, ...view } = desc;
   desc = view;
@@ -1038,7 +1169,7 @@ async function withSwaps(data, swaps) {
 }
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
-async function show(desc, data, token, changedView, local = false) {
+async function show(desc, data, token, changedView, local = false, commit) {
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {
@@ -1093,6 +1224,7 @@ async function show(desc, data, token, changedView, local = false) {
     S.walk = null;
     syncWalkBox();
   }
+  commit?.();
   prepare(data, atlas, !local && (changedView || !S.data || String(S.data.size) !== String(data.size)), local);
   if (local) {
     // A poll still in flight for the previous volume will discard its reply.
@@ -1966,7 +2098,8 @@ async function saveSwapped() {
 
 let picking = null; // the view and options for replacing a block while the palette is open
 async function openSwapPicker(from) {
-  const d = S.data;
+  const d = S.data,
+    owner = studio;
   let rows;
   try {
     rows = await blocksToPick();
@@ -1974,7 +2107,7 @@ async function openSwapPicker(from) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (d !== S.data || !canEditSwaps()) return;
+  if (owner !== studio || d !== S.data || !canEditSwaps()) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
@@ -2006,7 +2139,9 @@ function swapItems(q) {
       hit,
       run: lost
         ? () => toast(t("Can't replace with {block}", { block: title }), why, { error: true })
-        : () => swapTo(from, n, loadToken),
+        : studio
+          ? () => studio.replace(from, n)
+          : () => swapTo(from, n, loadToken),
     });
   }
   const order = (x) => group.indexOf(x.group);
@@ -2406,6 +2541,10 @@ function onState() {
   renderConn();
   renderNav();
   renderFoot();
+  if (studio) {
+    studio.poll();
+    return;
+  }
   if (a.app && !a.files.length) {
     S.desc = null;
     S.data = null;
@@ -3303,6 +3442,7 @@ function renderTop() {
           : `<button type="button" class="chip accent" data-open-shaders data-tip="${t('Open shader settings')}">${ICON.sparkle}${esc(name)}</button>`;
   }
   if (chips !== lastChips) $('chips').innerHTML = lastChips = chips; // polls re-render every second
+  enterStudio.hidden = !eligibleStudio();
   const has = !!data;
   if (!has && composing()) closeShot();
   for (const id of ['act-refresh', 'act-fit', 'act-measure', 'act-shot', 'act-record', 'act-export', 'act-shaders'])
@@ -5240,7 +5380,7 @@ const spanText = (size) => size.map((v) => fmt.format(v)).join(' × ');
 
 function renderMeasure() {
   const on = S.pickMode === 'measure';
-  if (!on) S.measure = [];
+  if (!on && !studio) S.measure = [];
   $('act-measure').setAttribute('aria-pressed', String(on));
   drawMeasure();
   drawZone();
@@ -7247,11 +7387,13 @@ let lastMouse = null,
   downAt = null;
 canvas.addEventListener('pointermove', (e) => {
   lastMouse = e;
+  pointerPending = true;
   shiftHeld = e.shiftKey;
   pickQueued = true;
 });
 canvas.addEventListener('pointerleave', () => {
   lastMouse = null;
+  studio?.tools.hover(null);
   hideHover();
 });
 canvas.addEventListener('pointerdown', (e) => {
@@ -7264,6 +7406,11 @@ canvas.addEventListener('pointerup', (e) => {
     pickQueued = true;
   }
   if (composing() || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
+  if (studio) {
+    const target = voxelAt(e);
+    studio.tools.pick(target && worldPoint([target.x, target.y, target.z]));
+    return;
+  }
   if (narrow.matches && e.isPrimary && !S.pinPick && !S.pickMode && !$('app').classList.contains('no-inspector'))
     return toggle('inspector', false);
   const hit = voxelAt(e);
@@ -7319,6 +7466,14 @@ function voxelAtNdc(x, y) {
 }
 
 function pick() {
+  if (studio) {
+    if (!pointerPending) return;
+    pointerPending = false;
+    camera.updateMatrixWorld();
+    const hit = !lastMouse.buttons && voxelAt(lastMouse);
+    studio.tools.hover(hit ? worldPoint([hit.x, hit.y, hit.z]) : null);
+    return;
+  }
   if (composing() || lastMouse.buttons || !S.data || !S.vis) {
     hideHover();
     return;
@@ -8372,6 +8527,11 @@ function applyLanguage() {
 
 function paletteItems(q) {
   if (picking) return swapItems(q.toLowerCase());
+  if (studio)
+    return studio
+      .commands()
+      .filter((it) => (it.title + ' ' + (it.sub || '')).toLowerCase().includes(q.toLowerCase()))
+      .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];
   if (isLive()) {
@@ -8444,13 +8604,15 @@ function openPalette(q, pick = null) {
 }
 function closePalette() {
   $('palette').hidden = true;
-  const swap = picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
+  const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
+  studio?.tools.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
   (swap || palReturn)?.focus?.();
 }
 /** Runs a palette row. ⌘/Ctrl with Enter or a click shows a view in a new window instead, in the desktop app. */
 function runPalette(it, e) {
+  if (studio) parentSearch = picking ? null : $('palette-input').value;
   closePalette();
   if (it?.desc && popKey(e)) openInNewWindow(it.desc);
   else it?.run();
@@ -8765,6 +8927,21 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // any open dialog owns the keyboard; Esc still closes it natively
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = shortcutKey(e);
+  if (studio) {
+    if (e.defaultPrevented || e.isComposing) return;
+    if (!$('palette').hidden) {
+      if (k === 'Escape' || (mod && k === 'k')) {
+        e.preventDefault();
+        const back = picking && parentSearch !== null;
+        closePalette();
+        if (back) openPalette(parentSearch);
+        parentSearch = null;
+      }
+      return;
+    }
+    if (!studio.tools.keydown(e) && k === 'Escape') studio.action('exit');
+    return;
+  }
   if (mod && k === 'k') {
     e.preventDefault();
     $('palette').hidden ? openPalette('') : closePalette();
