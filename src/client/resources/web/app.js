@@ -599,6 +599,7 @@ enterStudio.onclick = async () => {
         needsRender = true;
       },
     });
+    before.pendingView = null; // Keep the ranks, but don't let a delayed Details recall move the Studio camera.
     // Order and isolation belong to Details. A late order reply must not remesh a checked copy.
     if (S.iso >= 0 || stage !== null) {
       if (stage !== null) S.layerMode = 'all';

@@ -581,4 +581,47 @@ async function studioCopy(page, source, path, farm) {
   await page.locator('#pin-text').waitFor();
   assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
   await page.locator('[data-pin-cancel]').click();
+  await delayedOrderRecall(page);
+}
+
+async function delayedOrderRecall(page) {
+  await page.click('#layer-mode [data-mode=order]');
+  await page.waitForFunction(() => +document.getElementById('layer-slider').max > 1);
+  await page.locator('#layer-slider').fill('1');
+  await page.click('#act-views');
+  await page.fill('#view-name', 'Saved stage');
+  await page.click('#view-save');
+  const saved = page.locator('#view-list [aria-label="Saved stage"]');
+  await saved.waitFor();
+
+  // Reload without cached ranks. Let the real Order job finish only after Studio owns the view.
+  await page.reload();
+  await page.click('#act-views');
+  await saved.evaluate((item) => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.blocks && message.palette) {
+        window.releaseOrder = () => post.call(this, message, ...args);
+        return;
+      }
+      if (message.type === 'order') {
+        Worker.prototype.postMessage = post;
+        window.ranksReady = true;
+      }
+      post.call(this, message, ...args);
+    };
+    item.click();
+  });
+  await page.click('#studio-enter');
+  await page.click('#studio-tools [data-tool=in]');
+  await page.evaluate(() => window.releaseOrder());
+  await page.waitForFunction(() => window.ranksReady);
+  assert.equal(await page.getAttribute('#layer-mode [aria-checked=true]', 'data-mode'), 'all');
+
+  // Cancel only the pending recall. The saved stage still works in Details.
+  await page.click('#st-header [data-action=exit]');
+  await page.click('#act-views');
+  await saved.click();
+  await page.locator('#layer-mode [data-mode=order][aria-checked=true]').waitFor();
+  assert.equal(await page.inputValue('#layer-slider'), '1');
 }
