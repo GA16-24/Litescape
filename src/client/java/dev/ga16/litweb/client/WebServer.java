@@ -24,6 +24,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,6 +45,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
@@ -355,10 +358,16 @@ final class WebServer {
 		}
 	}
 
-	private static void count(ItemStack s, JsonObject inv) {
+	/** Counts items in the player's inventory, including nested shulker boxes and bundles. */
+	static Map<Item, Integer> countInventory(Inventory items) {
+		Map<Item, Integer> out = new LinkedHashMap<>();
+		for (int i = 0; i < items.getContainerSize(); i++) count(items.getItem(i), out);
+		return out;
+	}
+
+	private static void count(ItemStack s, Map<Item, Integer> inv) {
 		if (s.isEmpty()) return;
-		String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-		inv.addProperty(id, (inv.has(id) ? inv.get(id).getAsInt() : 0) + s.getCount());
+		inv.merge(s.getItem(), s.getCount(), Integer::sum);
 		var box = s.get(DataComponents.CONTAINER);
 		//? if >=26.1 {
 		if (box != null) box.nonEmptyItemCopyStream().forEach(in -> count(in, inv));
@@ -408,8 +417,7 @@ final class WebServer {
 		o.addProperty("player", mc.player.getName().getString());
 		// The player's own items; only this computer and its paired phone see them, never the server.
 		JsonObject inv = new JsonObject();
-		var items = mc.player.getInventory();
-		for (int i = 0; i < items.getContainerSize(); i++) count(items.getItem(i), inv);
+		countInventory(mc.player.getInventory()).forEach((item, n) -> inv.addProperty(BuiltInRegistries.ITEM.getKey(item).toString(), n));
 		o.add("inv", inv);
 		o.addProperty("dim", level.dimension().identifier().toString());
 		// Where the player stands, for the "you are here" head; it goes to this computer and its paired phone only.

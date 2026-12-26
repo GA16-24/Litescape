@@ -1,5 +1,15 @@
 {
   "litweb.chat.or_command": " （或 /litweb）",
   "litweb.command.opening_app": "正在開啟 Litescape 應用程式",
-  "litweb.command.opened": "已開啟 %s"
+  "litweb.command.opened": "已開啟 %s",
+  "key.litweb.material_hud": "Litescape · 切換備料 HUD",
+  "litweb.hud.title": "備料清單",
+  "litweb.hud.none": "未選擇投影",
+  "litweb.hud.too_large": "投影過大，無法在 HUD 中顯示",
+  "litweb.hud.empty": "投影中沒有方塊",
+  "litweb.hud.plan": "完整投影",
+  "litweb.hud.col.required": "需求",
+  "litweb.hud.col.on_hand": "已有",
+  "litweb.hud.col.missing": "缺少",
+  "litweb.hud.complete": "材料已備齊"
 }

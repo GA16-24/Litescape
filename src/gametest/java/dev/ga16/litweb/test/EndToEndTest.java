@@ -567,6 +567,7 @@ public class EndToEndTest implements FabricClientGameTest {
 				Builders.verify(views);
 				ClaimedMaterials.verify(views);
 				views.server().runOnServer(dev.ga16.litweb.LiveChecks::verify);
+				MaterialHudTest.verify(views);
 				Named.verify(views);
 				Pinned.verify(views);
 				PlacedItems.verify(views);
@@ -1043,6 +1044,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			c = json(call(ctx, "GET", "/api/status?type=placement&id=" + id)).getAsJsonArray("counts");
 		}
 		check(c.get(1).getAsInt() == 1 && c.get(2).getAsInt() == 1 && c.get(4).getAsInt() == 1, "BuildPrint status counts " + c);
+		MaterialHudTest.verifyBuildPrint(ctx);
 
 		// The same build loaded a second time in the same spot gets its own row.
 		ctx.runOnClient(unused -> check(BuildprintBlueprints.set("litweb-test-2", "Test tower", new int[] {50, -60, 1, 50, -59, 1, 51, -60, 1},

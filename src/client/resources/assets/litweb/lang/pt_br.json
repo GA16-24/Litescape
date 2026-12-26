@@ -1,5 +1,15 @@
 {
   "litweb.chat.or_command": " (ou /litweb)",
   "litweb.command.opening_app": "Abrindo o app Litescape",
-  "litweb.command.opened": "Aberto: %s"
+  "litweb.command.opened": "Aberto: %s",
+  "key.litweb.material_hud": "Litescape · Alternar HUD de materiais",
+  "litweb.hud.title": "Materiais",
+  "litweb.hud.none": "Nenhum esquema selecionado",
+  "litweb.hud.too_large": "Esquema grande demais para o HUD",
+  "litweb.hud.empty": "Sem blocos no esquema",
+  "litweb.hud.plan": "Plano todo",
+  "litweb.hud.col.required": "Nec.",
+  "litweb.hud.col.on_hand": "Tem",
+  "litweb.hud.col.missing": "Falta",
+  "litweb.hud.complete": "Todos os materiais reunidos"
 }

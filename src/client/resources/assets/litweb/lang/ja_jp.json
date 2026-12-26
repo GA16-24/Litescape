@@ -1,5 +1,15 @@
 {
   "litweb.chat.or_command": " （または /litweb）",
   "litweb.command.opening_app": "Litescape アプリを開いています",
-  "litweb.command.opened": "%s を開きました"
+  "litweb.command.opened": "%s を開きました",
+  "key.litweb.material_hud": "Litescape · 資材 HUD を切り替え",
+  "litweb.hud.title": "資材リスト",
+  "litweb.hud.none": "設計図が未選択です",
+  "litweb.hud.too_large": "設計図が大きすぎて HUD に表示できません",
+  "litweb.hud.empty": "設計図にブロックがありません",
+  "litweb.hud.plan": "設計図全体",
+  "litweb.hud.col.required": "必要",
+  "litweb.hud.col.on_hand": "所持",
+  "litweb.hud.col.missing": "不足",
+  "litweb.hud.complete": "資材がすべて揃いました"
 }

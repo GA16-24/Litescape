@@ -51,6 +51,31 @@ final class Bp {
 		return out;
 	}
 
+	static Schematics.@Nullable Placement selectedPlacement() {
+		var level = Minecraft.getInstance().level;
+		if (level == null || !BuildprintPlacements.isAvailable()) return null;
+		String dim = level.dimension().identifier().toString();
+		var gathering = BuildprintPlacements.gathering();
+		Object target = gathering == null ? null : gathering.get("build");
+		int chosen = -1, loaded = 0, last = -1;
+		for (int id : BuildprintPlacements.ids()) {
+			if (!dim.equals(BuildprintPlacements.dimension(id))) continue;
+			loaded++;
+			last = id;
+			if (Integer.valueOf(id).equals(target)) {
+				chosen = id;
+				break;
+			}
+			if (chosen == -1 && BuildprintPlacements.visible(id)) chosen = id;
+		}
+		// BuildPrint may hide the preview automatically on slow clients. A sole build is still unambiguous.
+		int id = chosen == -1 && loaded == 1 ? last : chosen;
+		if (id == -1) return null;
+		int[] box = BuildprintPlacements.bounds(id);
+		return new Schematics.Placement("buildprint:" + dim + "/" + id, BuildprintPlacements.name(id), BuildprintPlacements.visible(id),
+			"", List.of(box), Integer.toString(BuildprintPlacements.version(id)), () -> volume(id, box), null, null);
+	}
+
 	/** The author saved in the build's file, or "". */
 	private static String author(int id) {
 		return authors.computeIfAbsent(id, i -> {

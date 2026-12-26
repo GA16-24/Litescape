@@ -1,5 +1,15 @@
 {
   "litweb.chat.or_command": " (или /litweb)",
   "litweb.command.opening_app": "Открываем приложение Litescape",
-  "litweb.command.opened": "Открыто: %s"
+  "litweb.command.opened": "Открыто: %s",
+  "key.litweb.material_hud": "Litescape · Показать/скрыть HUD материалов",
+  "litweb.hud.title": "Материалы",
+  "litweb.hud.none": "Схема не выбрана",
+  "litweb.hud.too_large": "Схема слишком велика для HUD",
+  "litweb.hud.empty": "В схеме нет блоков",
+  "litweb.hud.plan": "Вся схема",
+  "litweb.hud.col.required": "Нужно",
+  "litweb.hud.col.on_hand": "Есть",
+  "litweb.hud.col.missing": "Нет",
+  "litweb.hud.complete": "Все материалы собраны"
 }

@@ -39,5 +39,18 @@ final class Schematics {
 		return null;
 	}
 
+	/** Prefer an explicit Litematica selection, then BuildPrint's gathering target or first visible build. */
+	static @Nullable Placement selected() {
+		if (LITEMATICA) {
+			Placement p = Lit.selectedPlacement();
+			if (p != null) return p;
+		}
+		if (BUILDPRINT) {
+			Placement p = Bp.selectedPlacement();
+			if (p != null) return p;
+		}
+		return null;
+	}
+
 	private Schematics() {}
 }
