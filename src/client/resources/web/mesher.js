@@ -65,7 +65,17 @@ self.onmessage = (e) => {
         if (!next) return;
         const { seq, opts } = next;
         next = null;
-        run(seq, opts);
+        const me = gen;
+        const mine = ++job;
+        const result = run(seq, opts, me, mine);
+        if (opts.studio)
+          result.catch(() => {
+            if (gen !== me || job !== mine) return;
+            // Studio waits for a terminal reply even on Desktop, where there is no face limit.
+            V.shown = null;
+            built.clear();
+            self.postMessage({ gen: me, seq, failed: true, error: true });
+          });
       });
     next = m;
   }
@@ -153,11 +163,9 @@ function group(iris) {
 }
 
 /** Builds the chunks whose blocks or neighbors changed, nearest the camera first, and sends each as it's done. */
-async function run(seq, o) {
-  const mine = ++job;
-  const me = gen;
+async function run(seq, o, me, mine) {
   // A request that differs only in where the camera is (for coarse chunks) keeps what shows, which the page has.
-  const { eye, px, pxAt1, status, maxFaces, ...shows } = o;
+  const { eye, px, pxAt1, status, maxFaces, studio, ...shows } = o;
   const key = JSON.stringify(shows);
   if (V.shown?.key !== key) {
     const vis = visOf(o);
@@ -239,7 +247,7 @@ async function run(seq, o) {
     if (performance.now() - last > 50) {
       flush(false);
       await new Promise((r) => setTimeout(r)); // lets a newer request in
-      if (job !== mine || gen !== me) return;
+      if (job !== mine || gen !== me || (studio && next)) return;
     }
   }
   flush(true);
