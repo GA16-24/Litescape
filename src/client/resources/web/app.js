@@ -64,6 +64,8 @@ import {
 } from './viewpoints.js';
 import { built, contentsLines, placedItems, problems, seek, stateShortfalls, stepFrom } from './walk.js';
 
+import { crewOptions, sceneBounds, zoneBounds, zoneReport } from './zones.js';
+
 holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
@@ -324,6 +326,10 @@ changeBox.renderOrder = 10;
 scene.add(changeBox);
 // Measure's two ends and the line between them, drawn through the blocks in front like the walk's box.
 const measureMat = walkBox.material.clone();
+const zoneBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), measureMat);
+zoneBox.visible = false;
+zoneBox.renderOrder = 10;
+scene.add(zoneBox);
 const measureEnds = [0, 1].map(() => new THREE.LineSegments(cursor.geometry, measureMat));
 const measureLine = new THREE.Line(new THREE.BufferGeometry(), measureMat);
 for (const o of [...measureEnds, measureLine]) {
@@ -780,6 +786,7 @@ function meshOpts() {
     terrain: S.data?.previewRadius ? 'faded' : S.terrain,
     status: S.status,
     statusVer: S.statusVer,
+    zone: zones?.bounds,
     iris: shaderWanted(),
     separateAo: !!iris?.separateAo,
     maxFaces: MAX_FACES,
@@ -837,7 +844,7 @@ function showEntities(y0, y1, order) {
   const d = S.data;
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
-  const hidden = order || S.iso >= 0 || (S.status && S.filter !== 'all');
+  const hidden = zones?.focus || order || S.iso >= 0 || (S.status && S.filter !== 'all');
   const keep = (e) => {
     const y = Math.floor(e.pos[1] - d.origin[1] + 1e-6);
     return y >= y0 && y <= y1;
@@ -1400,6 +1407,7 @@ let walkFor = null,
   walkCache = new Uint32Array(0);
 /** The view's problem blocks in walk order, worked out once per status update. */
 function walkList() {
+  if (zones?.focus) return zones.report?.walk ?? [];
   if (walkFor !== S.status) {
     walkFor = S.status;
     walkCache = S.status ? problems(S.status) : new Uint32Array(0);
@@ -2095,10 +2103,8 @@ function syncHeads() {
   }
 }
 
-function claimScope() {
-  const session = S.api?.claimSession;
+function liveShare() {
   if (
-    !session ||
     readOnly ||
     !S.connected ||
     !isLive() ||
@@ -2110,7 +2116,13 @@ function claimScope() {
     return null;
   const share = findShared(S.desc.id);
   if (!share || isPending(share) || isHidden(share) || S.data.scope !== viewScope(S.desc)) return null;
-  return { session, id: share.id, updated: share.updated };
+  return share;
+}
+
+function claimScope() {
+  const session = S.api?.claimSession;
+  const share = session && liveShare();
+  return share ? { session, id: share.id, updated: share.updated } : null;
 }
 
 const claims = materialClaims(
@@ -2184,6 +2196,7 @@ function countMaterials() {
   }
   const st = S.status;
   const shortfalls = st && S.shortfalls ? stateShortfalls(st, b64(S.shortfalls)) : null;
+  countZone(shortfalls);
   d.act = 0;
   d.actBad = 0;
   d.notLoaded = 0;
@@ -2303,6 +2316,7 @@ async function pollState() {
     S.stateAt = Date.now();
     S.connected = true;
     onState();
+    if (syncZones() || (zones?.draft && !pressing())) renderInspector();
     if (!wasConnected && S.data) {
       remesh();
       pollStatus();
@@ -2468,6 +2482,7 @@ function parseHash(hash = location.hash) {
 }
 
 function clearScene() {
+  syncZones();
   for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   clearFarmMarks();
   canvas.style.cursor = '';
@@ -3282,6 +3297,7 @@ function renderTop() {
 // Status polls re-render every 2 s; rewriting unchanged HTML would close open dropdowns and drop clicks.
 let lastInspector = null;
 function renderInspector() {
+  syncZones();
   if ($('settings').open) syncLangButton();
   const el = $('inspector');
   const d = S.desc,
@@ -3328,12 +3344,13 @@ function renderInspector() {
       ${answerButtons(asked.id)}</section>`;
   if (showLoadFirst) h += `<section class="panel">${load}</section>`;
 
-  const matShortcut = hasMaterials(data)
-    ? `<button type="button" class="btn sm" id="jump-mats">${t('Materials')}${ICON.down}</button>`
-    : '';
-  h += suggestionsHtml(asked) + swapsHtml();
-  if (S.counts) {
-    const c = S.counts;
+  const matShortcut =
+    !zones?.focus && hasMaterials(data)
+      ? `<button type="button" class="btn sm" id="jump-mats">${t('Materials')}${ICON.down}</button>`
+      : '';
+  h += suggestionsHtml(asked) + swapsHtml() + zonesHtml(zoneShare());
+  const c = zones?.focus ? zones.report?.counts : S.counts;
+  if (c) {
     const total = c[1] + c[2] + c[3] + c[4] + c[5] + c[6] + (c[7] || 0) + (c[8] || 0);
     const pct = total ? (100 * (c[1] + (c[7] || 0))) / total : 0;
     h += `<section class="panel"><div class="panel-head"><h3>${t('Build progress')}</h3><span class="row-meta num">${fmt.format(c[1] + (c[7] || 0))} / ${fmt.format(total)}</span></div>
@@ -3347,7 +3364,7 @@ function renderInspector() {
         )
         .join('')}</div>
       ${
-        S.status && data.act
+        !zones?.focus && S.status && data.act
           ? `<div class="ready${data.actBad ? '' : ' ok'}">${data.actBad ? ICON.alert : ICON.check}<span>${
               data.actBad
                 ? t('Not ready to activate: {bad} of {n} redstone and container blocks are missing or wrong.', {
@@ -3372,7 +3389,7 @@ function renderInspector() {
       <div class="sh-field"><span>${t('Show missing blocks as ghosts')}</span><button type="button" class="switch" role="switch" id="ghosts" aria-checked="${S.ghosts}" aria-label="${t('Show missing blocks as ghosts')}" data-tip="${t('Ghosts')}" data-key="G"></button></div>
       <div class="updated" id="updated-at">${esc(progressText(S, t))}</div>
     </section>`;
-    h += substitutesHtml();
+    if (!zones?.focus) h += substitutesHtml();
   } else if (d.type !== 'selection' && d.type !== 'file') {
     const why = !isLive()
       ? t("Build progress shows while you're on {server}.", { server: esc(serverInfo()?.name || t('its server')) })
@@ -4834,6 +4851,242 @@ function farmClick(hit) {
   renderInspector();
 }
 
+let zones = null;
+function zoneShare() {
+  if (!S.api?.zoneSession || !S.api.me?.uuid) return null;
+  const sh = liveShare();
+  return Array.isArray(sh?.zones) && typeof sh.zoneRevision === 'string' ? sh : null;
+}
+
+function zonePost(base, fields) {
+  return api('api/zones', {
+    method: 'POST',
+    body: JSON.stringify({ ...base, ...fields }),
+    signal: AbortSignal.timeout(10000),
+  });
+}
+
+function syncZones() {
+  const sh = zoneShare();
+  const base = sh && { session: S.api.zoneSession, id: sh.id, updated: sh.updated, revision: sh.zoneRevision };
+  const key = sh && JSON.stringify([base, sh.manage, S.api.me.uuid, S.data.scope]);
+  if (key === (zones?.key ?? null)) return false;
+  const old = zones;
+  zones = sh && { key, base, others: false };
+  if (old?.focus || old?.locating) {
+    zonePost(old.base, { action: 'clear' }).catch(() => {});
+    S.walk = null;
+    syncWalkBox();
+    remesh();
+  }
+  if (old?.draft) {
+    S.measure = [];
+    if (!old.busy && sh) toast(t('The shared zone changed. Refresh and try again.'), '', { error: true });
+  }
+  renderMeasure();
+  return true;
+}
+
+function measuredCorners(sh) {
+  return S.measure.flatMap((at) => at.map((v, i) => v - sh.origin[i]));
+}
+
+function drawZone() {
+  const sh = zoneShare();
+  const local = sh && (zones?.draft ? zoneBounds(zones.draft.values, sh.size) : zones?.focus);
+  zoneBox.visible = !!local;
+  if (local) {
+    const { min, max } = sceneBounds(local, sh, S.data);
+    zoneBox.position.set(...min.map((v, i) => (v + max[i] + 1) / 2));
+    zoneBox.scale.set(...min.map((v, i) => max[i] - v + 1));
+  }
+  needsRender = true;
+}
+
+function countZone(shortfalls) {
+  if (!zones?.focus) return;
+  zones.report = S.status ? zoneReport(S.data, S.status, shortfalls, zones.bounds) : null;
+}
+
+function focusZone(sh, zone, located) {
+  const bounds = zone && sceneBounds(zone, sh, S.data);
+  Object.assign(zones, { focus: zone, bounds, located, report: null });
+  countZone(S.status && S.shortfalls ? stateShortfalls(S.status, b64(S.shortfalls)) : null);
+  S.walk = null;
+  syncWalkBox();
+  drawZone();
+  S.pendingFit = true;
+  S.iso = -1;
+  S.filter = 'all';
+  S.layerMode = 'all';
+  S.jump = false;
+  renderLayers();
+  visibilityChanged();
+}
+
+function startZone(sh, zone) {
+  if (!sh.manage || zones.busy || (!zone && sh.zones.length >= 32)) return;
+  const values = zone ? [...zone.min, ...zone.max] : measuredCorners(sh);
+  zones.draft = { id: zone?.id, name: zone?.name || '', crew: new Set(zone?.crew || []), values };
+  if (zones.focus) {
+    zonePost(zones.base, { action: 'clear' }).catch(() => {});
+    focusZone(sh, null);
+  }
+  if (zone) S.measure = [];
+  setPickMode(values.length === 6 ? null : 'measure');
+  setTab('details');
+  toggle('inspector', true);
+  $('zones')?.scrollIntoView({ block: 'nearest' });
+  if (values.length === 6) $('zone-name')?.focus();
+}
+
+function zonePayload(sh) {
+  const { id, name, crew, values } = zones.draft;
+  const bounds = zoneBounds(values, sh.size);
+  const allowed = crewOptions(sh, S.api);
+  if (!bounds || !name.trim() || !crew.size || crew.size > 16 || [...crew].some((uuid) => !allowed.has(uuid)))
+    return null;
+  return { id, name: name.trim(), crew: [...crew], ...bounds };
+}
+
+async function changeZone(sh, fields, zone) {
+  const state = zones;
+  if (state.busy) return;
+  state.busy = true;
+  state.locating = fields.action === 'locate';
+  renderInspector();
+  try {
+    const result = await zonePost(state.base, fields);
+    if (zones !== state || !zoneShare()) return;
+    if (fields.action === 'locate' || fields.action === 'clear') {
+      if (zone && zone === state.focus) state.located = result.located;
+      else focusZone(sh, zone, result.located);
+    } else {
+      state.draft = null;
+      setPickMode(null);
+      const current = zoneShare();
+      current.zones = result.zones;
+      current.zoneRevision = result.zoneRevision;
+      syncZones();
+      if (zones && fields.zone && !fields.zone.crew.includes(S.api.me.uuid)) zones.others = true;
+    }
+  } catch (err) {
+    if (zones === state)
+      toast(t('Check your connection and zone access, then try again.'), err.message, { error: true });
+  } finally {
+    state.busy = state.locating = false;
+    renderInspector();
+  }
+}
+
+function zoneClick(button) {
+  const sh = zoneShare();
+  if (!sh || !zones || zones.busy || syncZones()) return;
+  const zone = sh.zones.find((z) => z.id === button.dataset.zone);
+  if (zone) return changeZone(sh, { action: 'locate', zoneId: zone.id }, zone);
+  const focus = zones.focus;
+  switch (button.id) {
+    case 'zone-clear':
+      return changeZone(sh, { action: 'clear' }, null);
+    case 'zone-locate':
+      return changeZone(sh, { action: 'locate', zoneId: focus.id }, focus);
+    case 'zone-edit':
+      return startZone(sh, focus);
+    case 'zone-new':
+      return startZone(sh);
+    case 'zone-cancel':
+      zones.draft = null;
+      return setPickMode(null);
+    case 'zone-pick':
+      S.measure = [];
+      return setPickMode('measure');
+    case 'zone-save': {
+      const payload = zonePayload(sh);
+      if (payload) return changeZone(sh, { action: 'save', zone: payload });
+      break;
+    }
+    case 'zone-delete':
+      if (zones.draft.confirm) return changeZone(sh, { action: 'delete', zoneId: zones.draft.id });
+      zones.draft.confirm = true;
+      renderInspector();
+  }
+}
+
+function zoneInput(el) {
+  const sh = zoneShare();
+  if (!zones || !sh || zones.busy) return;
+  if (el.id === 'zone-others') {
+    zones.others = el.checked;
+    return renderInspector();
+  }
+  const draft = zones.draft;
+  if (!draft) return;
+  if (el.id === 'zone-name') draft.name = el.value;
+  if (el.dataset.crew) {
+    if (el.checked) draft.crew.add(el.dataset.crew);
+    else draft.crew.delete(el.dataset.crew);
+  }
+  if (el.dataset.zoneAxis) {
+    draft.values[+el.dataset.zoneAxis] = el.valueAsNumber;
+    drawZone();
+  }
+  $('zone-save').disabled = !zonePayload(sh);
+}
+
+function zonesHtml(sh) {
+  if (!sh || !zones || (!sh.manage && !sh.zones.length)) return '';
+  const { draft, focus, busy, others, report } = zones;
+  const off = busy ? 'disabled' : '';
+  const button = (id, label, primary = false, disabled = false) =>
+    `<button type="button" class="btn sm ${primary ? 'primary' : ''}" id="zone-${id}" ${disabled ? 'disabled' : off}>${label}</button>`;
+  const add = sh.manage && !draft && !focus && sh.zones.length < 32;
+  const names = crewOptions(sh, S.api);
+  let h = `<section class="panel" id="zones"><div class="panel-head"><h3>${t('Construction zones')}</h3>${add ? button('new', t('New zone')) : ''}</div>`;
+  if (draft) {
+    const coords = [t('From'), t('To')]
+      .map(
+        (label, row) =>
+          `<div class="zone-coords"><span>${label}</span>${sh.size
+            .map((size, i) => {
+              const k = row * 3 + i;
+              return `<input type="number" class="mat-filter" data-zone-axis="${k}" min="0" max="${size - 1}" value="${Number.isInteger(draft.values[k]) ? draft.values[k] : ''}" placeholder="${'XYZ'[i]}" aria-label="${label} ${'XYZ'[i]}" ${off}>`;
+            })
+            .join('')}</div>`,
+      )
+      .join('');
+    h += `<p class="updated">${t('Pick opposite corners in the view or enter local X, Y, Z. Both ends count.')}</p>
+      ${coords}<div class="btn-row">${button('pick', ICON.ruler + t('Measure'))}</div>
+      <input class="mat-filter" id="zone-name" maxlength="48" placeholder="${t('Zone name')}" aria-label="${t('Zone name')}" value="${esc(draft.name)}" ${off}>
+      <div class="updated">${t('Assign 1–16 players with access')}</div>
+      <div class="zone-list">${[...names].map(([id, name]) => `<label class="mat-hide"><input type="checkbox" data-crew="${esc(id)}" ${draft.crew.has(id) ? 'checked' : ''} ${off}>${esc(name)}</label>`).join('')}</div>
+      <div class="btn-row">${button('save', t('Save zone'), true, !zonePayload(sh))}${button('cancel', t('Cancel'))}
+        ${draft.id ? button('delete', t(draft.confirm ? 'Confirm deletion' : 'Remove')) : ''}</div>`;
+  } else if (focus) {
+    const coords = [focus.min, focus.max].map((at) => at.map((v, i) => v + sh.origin[i]).join(', ')).join(' → ');
+    h += `<div class="panel-head"><strong>${esc(focus.name)}</strong>${button('clear', t('Whole build'))}</div>
+      <div class="updated">${esc(nameOf(sh.dim))} · ${coords}</div>
+      <div class="btn-row">${button('locate', t('Locate in Minecraft'))}${sh.manage ? button('edit', ICON.pencil + t('Edit zone')) : ''}</div>
+      ${zones.located === false ? `<p class="updated">${t('Show the HUD, move near the zone in this dimension, then locate again.')}</p>` : ''}`;
+    if (report) {
+      h += `<div class="panel-head"><h3>${t('Remaining materials')}</h3></div><div id="zone-materials" class="zone-list">${
+        report.remaining
+          .map(([mid, left]) => {
+            const m = S.data.mats[mid];
+            return `<div class="mat"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}</span><b class="num">${fmt.format(left)}</b></div>`;
+          })
+          .join('') || t('None')
+      }</div>`;
+    }
+  } else {
+    const mine = (z) => z.crew.includes(S.api.me.uuid);
+    const rows = sh.zones.filter((z) => mine(z) || (sh.manage && others));
+    h += `<div class="zone-list">${rows.map((z) => `<button type="button" class="btn zone-row ${mine(z) ? 'primary' : ''}" data-zone="${esc(z.id)}" ${off}><span>${esc(mine(z) ? t('My area · {name}', { name: z.name }) : z.name)}</span>${ICON.selection}</button>`).join('')}</div>`;
+    if (sh.manage && sh.zones.some((z) => !mine(z)))
+      h += `<label class="mat-hide"><input type="checkbox" id="zone-others" ${others ? 'checked' : ''} ${off}>${t('Show other crews')}</label>`;
+  }
+  return `${h}</section>`;
+}
+
 function setPickMode(mode) {
   const wasShaded = shaderWanted();
   S.pinPick = false;
@@ -4867,6 +5120,11 @@ const worldPoint = (at) => at.map((v, i) => v + S.data.origin[i]);
 function measureClick(at) {
   if (S.measure.length === 2) S.measure = [];
   S.measure.push(at);
+  if (zones?.draft && !zones.busy) {
+    zones.draft.values = measuredCorners(zoneShare());
+    renderInspector();
+    if (S.measure.length === 2 && narrow.matches) toggle('inspector', true);
+  }
   renderMeasure();
   say([...$('measure-result').children].map((el) => el.textContent).join('. '));
   pickQueued = true;
@@ -4891,6 +5149,7 @@ function renderMeasure() {
   if (!on) S.measure = [];
   $('act-measure').setAttribute('aria-pressed', String(on));
   drawMeasure();
+  drawZone();
   const card = $('measure-card');
   card.hidden = !on;
   if (!on) return;
@@ -4907,9 +5166,10 @@ function renderMeasure() {
     `<div class="measure-end"><span>${label}</span> <span class="num">${at.join(', ')}</span>${navigator.clipboard ? `<button type="button" class="icon-btn sm" data-copy-at="${at.join(' ')}" aria-label="${t('Copy coordinates')}" data-tip="${t('Copy coordinates')}">${ICON.copy}</button>` : ''}</div>`;
   $('measure-result').innerHTML =
     `<div class="hc-title">${ICON.ruler}${t('Measure')}<button type="button" class="icon-btn sm" id="measure-close" aria-label="${t('Stop measuring')}" data-tip="${t('Stop measuring')}" data-key="Esc">${ICON.x}</button></div>
-    ${result}${from ? row(t('From'), from) : ''}${to ? row(t('To'), to) : ''}`;
+    ${result}${from ? row(t('From'), from) : ''}${to ? row(t('To'), to) : ''}${to && zoneShare()?.manage && !zones?.draft && !zones?.focus && zoneShare().zones.length < 32 ? `<button id="measure-zone" type="button" class="btn sm primary">${t('New zone')}</button>` : ''}`;
 }
 $('measure-card').addEventListener('click', (e) => {
+  if (e.target.closest('#measure-zone') && zoneShare()?.manage) return startZone(zoneShare());
   if (e.target.closest('#measure-close')) return setPickMode(null);
   const b = e.target.closest('[data-copy-at]');
   if (b) copyToast(b, b.dataset.copyAt);
@@ -5161,9 +5421,9 @@ function matHeadHtml(n, extra = '') {
   const actions = `
     <button class="link" id="copy-mats" data-tip="${t('Copy as text')}">${ICON.copy}${t('Copy')}</button>
     <button class="link" id="json-mats" aria-label="${download}" data-tip="${download}">${ICON.download}JSON</button>`;
-  return `<div class="panel-head mat-head"><h3 id="materials" tabindex="-1">${t('Materials')}</h3>
+  return `<div class="panel-head mat-head"><h3 id="materials" tabindex="-1">${t(zones?.focus ? 'Materials · Whole build' : 'Materials')}</h3>
     <div class="mat-actions">
-      ${hasMaterials(S.data) ? `<button type="button" class="icon-btn sm" id="back-mats" aria-label="${back}" data-tip="${back}">${ICON.up}</button>` : ''}
+      ${!zones?.focus && hasMaterials(S.data) ? `<button type="button" class="icon-btn sm" id="back-mats" aria-label="${back}" data-tip="${back}">${ICON.up}</button>` : ''}
       ${n == null ? '' : actions}
     </div></div>
     ${
@@ -5650,6 +5910,8 @@ $('inspector').addEventListener('click', (e) => {
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
   if (t.closest('#close-inspector')) return toggle('inspector', false);
+  const zoneButton = t.closest('#zones button');
+  if (zoneButton) return zoneClick(zoneButton);
   const claim = t.closest('[data-claim]')?.dataset;
   if (claim) return claims.change(claim.claim, claim.generation, claim.expected);
   if (pinClick(t)) return;
@@ -5874,6 +6136,7 @@ $('nav').addEventListener('input', (e) => {
   renderNav();
 });
 $('inspector').addEventListener('input', (e) => {
+  if (e.target.closest('#zones')) return zoneInput(e.target);
   if (e.target.id === 'mat-filter') {
     S.matQuery = e.target.value;
     renderInspector();
@@ -5993,12 +6256,17 @@ function isolate(idx) {
 }
 
 // Resolves true once the player agrees to merge `shares` into the one they're sharing.
-function confirmMerge(shares) {
+function confirmMerge(shares, hasZones) {
   const d = $('merge-dialog');
   $('merge-text').textContent = t(
     "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.",
     { names: new Intl.ListFormat(lang).format(shares.map((s) => `“${s.name}”`)) },
   );
+  $('merge-title').textContent = t(shares.length ? 'Merge with your other shares?' : 'Update copy');
+  d.querySelector('[value="merge"]').textContent = t(shares.length ? 'Merge and share' : 'Update copy');
+  if (!shares.length) $('merge-text').textContent = '';
+  if (hasZones)
+    $('merge-text').textContent += ` ${t('Merging or changing blocks, size or dimension removes construction zones.')}`;
   d.returnValue = '';
   d.showModal(); // Cancel comes first, so it has the focus
   return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'merge'), { once: true }));
@@ -6016,7 +6284,8 @@ async function sharePlacement(id, swaps = []) {
         sharedList().filter((s) => s.mine && s.dim === S.api.dim && s.id !== p.sharedId),
       )
     : [];
-  if (merges.length && !(await confirmMerge(merges))) return;
+  const hasZones = [...merges, findShared(p?.sharedId)].some((s) => s?.zones?.length);
+  if ((merges.length || hasZones) && !(await confirmMerge(merges, hasZones))) return;
   S.busy.add(id);
   renderNav();
   renderInspector();

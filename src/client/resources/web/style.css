@@ -3810,3 +3810,48 @@ details.more:not([open]) > summary {
     gap: 6px;
   }
 }
+
+.panel#zones .btn-row {
+  flex-wrap: wrap;
+}
+#zones :is(.mat-hide, .btn-row, .updated, #zone-name, .zone-list) {
+  margin: 6px 0;
+}
+#zones :is(strong, .mat-hide, .zone-row) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#zones .panel-head {
+  flex-wrap: wrap;
+}
+.zone-list {
+  max-height: 180px;
+  overflow: auto;
+}
+.zone-row {
+  width: 100%;
+  justify-content: space-between;
+  height: auto;
+  min-height: 34px;
+  text-align: left;
+  padding: 6px 10px;
+}
+.zone-row + .zone-row {
+  margin-top: 4px;
+}
+.zone-coords {
+  display: grid;
+  grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0;
+  font-size: 12px;
+}
+.zone-coords .mat-filter {
+  min-width: 0;
+  padding: 4px;
+  margin: 0;
+}
+.zone-coords input:invalid {
+  border-color: var(--danger);
+}

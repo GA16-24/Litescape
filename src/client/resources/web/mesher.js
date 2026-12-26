@@ -169,7 +169,7 @@ async function run(seq, o) {
   const { vis, light } = V.shown;
   // Views for finding blocks (a picked material, a filter, Order mode, build status) and single layers stay fine:
   // cells would hide or grey the few blocks they show, and a layer's cells hold 4 blocks at most.
-  const finding = o.iso >= 0 || o.filter !== 'all' || o.step >= 0 || !!status || o.y0 === o.y1;
+  const finding = o.zone || o.iso >= 0 || o.filter !== 'all' || o.step >= 0 || !!status || o.y0 === o.y1;
   const coarse = (d) => !!o.lod && !o.iris && !finding && (px ?? pxAt1 / Math.max(d, 1)) < LOD_PX;
   const [nx, ny, nz] = o.iris ? [1, 1, 1] : V.chunks;
   const size = o.iris ? [V.sx, V.sy, V.sz] : [CHUNK, CHUNK, CHUNK];
@@ -192,6 +192,7 @@ async function run(seq, o) {
     o.ghosts,
     o.iso,
     o.terrain,
+    o.zone,
     o.statusVer,
     !!o.status,
     o.iris,
@@ -246,11 +247,13 @@ function visOf(o) {
   const { blocks, pal } = V;
   const st = o.status;
   const vis = new Uint8Array(blocks.data.length);
+  const zone = o.zone;
   eachSection((s, x0, y0, z0, x1, y1, z1) => {
     for (let y = y0; y < y1; y++) {
-      if (y < o.y0 || y > o.y1) continue;
+      if (y < o.y0 || y > o.y1 || (zone && (y < zone.min[1] || y > zone.max[1]))) continue;
       for (let z = z0; z < z1; z++)
         for (let x = x0, k = (s << 12) | ((y & 15) << 8) | ((z & 15) << 4); x < x1; x++, k++) {
+          if (zone && (x < zone.min[0] || x > zone.max[0] || z < zone.min[2] || z > zone.max[2])) continue;
           const p = blocks.data[k];
           const e = pal[p];
           if (!e || e.air) continue;
