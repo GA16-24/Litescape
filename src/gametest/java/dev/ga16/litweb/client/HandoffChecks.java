@@ -1,5 +1,6 @@
 package dev.ga16.litweb.client;
 
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -10,6 +11,26 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public final class HandoffChecks {
+	/** Simulate a listing from a different registry or a server without grouping hashes. Client thread. */
+	public static String listingHash(String id, String hash) {
+		var list = JsonParser.parseString(Bridge.sharedJson).getAsJsonArray();
+		for (var entry : list) {
+			var share = entry.getAsJsonObject();
+			if (!share.get("id").getAsString().equals(id)) continue;
+			var old = share.remove("hash");
+			if (!hash.isEmpty()) share.addProperty("hash", hash);
+			Bridge.sharedJson = list.toString();
+			if (hash.isEmpty()) {
+				var plan = Servers.plan("", id);
+				byte[] first = {1}, second = {2}, third = {3};
+				if (plan == null || plan.revision(first, plan.dim(), second).equals(plan.revision(first, plan.dim(), third)))
+					throw new AssertionError("a hashless revision must include the displayed copy");
+			}
+			return old == null ? "" : old.getAsString();
+		}
+		throw new AssertionError("share missing");
+	}
+
 	public static void verify(Minecraft mc) {
 		if (LitWebClient.openKey == null || !Arrays.asList(mc.options.keyMappings).contains(LitWebClient.openKey))
 			throw new AssertionError("Open Litescape keybind not registered");

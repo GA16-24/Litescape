@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -133,7 +134,11 @@ public final class Changes {
 		z -= v.z0;
 		if (x < 0 || y < 0 || z < 0 || x >= v.sx || y >= v.sy || z >= v.sz) return null;
 		BlockState s = v.state(v.at(x, y, z));
-		return s == null || s.isAir() ? null : s;
+		return s == null || empty(s) ? null : s;
+	}
+
+	private static boolean empty(BlockState s) {
+		return s.isAir() || s.is(Blocks.STRUCTURE_VOID);
 	}
 
 	private static void tally(Volume v, int sign, Map<String, Integer> mats) {
@@ -141,7 +146,7 @@ public final class Changes {
 		for (short b : v.blocks) n[b & 0xFFFF]++;
 		for (int i = 0; i < n.length; i++) {
 			BlockState s = v.palette.get(i);
-			if (n[i] > 0 && s != null && !s.isAir()) mats.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(), sign * n[i], Integer::sum);
+			if (n[i] > 0 && s != null && !empty(s)) mats.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(), sign * n[i], Integer::sum);
 		}
 	}
 }

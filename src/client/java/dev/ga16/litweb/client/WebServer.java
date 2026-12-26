@@ -81,7 +81,9 @@ final class WebServer {
 		//?} else {
 		/*dir -> mc.execute(() -> net.minecraft.util.Util.getPlatform().openPath(dir)));
 		*///?}
-	private static volatile @Nullable Cached placementCache, sharedCache;
+	private static volatile @Nullable Cached placementCache;
+	private record SharedView(Cached view, @Nullable String revision) {}
+	private static volatile @Nullable SharedView sharedCache;
 	// A large edit can exhaust the player's allowance between downloads. Keep just the last unfinished revision.
 	private record Partial(String key, byte[] blocks, byte @Nullable [] terrain) {}
 	private static volatile @Nullable Partial partial;
@@ -180,7 +182,8 @@ final class WebServer {
 					}
 					case "/api/changes" -> {
 						if (phone && q.containsKey("revision")) throw new HttpError(403, "Local preview only");
-						json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", ""), q.get("revision")));
+						json(ex, 200, changes(q.getOrDefault("id", ""), q.getOrDefault("server", ""),
+							q.getOrDefault("revision", q.get("summary")), q.containsKey("revision")));
 					}
 					case "/api/status" -> json(ex, 200, status(q.getOrDefault("type", ""), q.getOrDefault("id", ""), q.containsKey("counts"), q.get("swaps")));
 					case "/api/blocks" -> json(ex, 200, onClient(WebServer::blocks));
@@ -580,8 +583,11 @@ final class WebServer {
 					throw new HttpError(404, "That schematic is no longer shared");
 				}
 				spawnDim = plan.dim();
+				String revision;
 				if (!plan.session().isEmpty()) {
-					withTerrain = sharedVolume(plan);
+					SharedView opened = sharedVolume(plan);
+					withTerrain = opened.view();
+					revision = opened.revision();
 					v = withTerrain.volume();
 					extras = withTerrain.extras();
 					dim = plan.dim();
@@ -590,11 +596,12 @@ final class WebServer {
 					byte[] blob = Servers.blob(serverKey, id);
 					if (blob == null) throw new HttpError(404, "not-saved");
 					v = Volume.decode(blob);
+					revision = Servers.revision(plan, blob);
 				}
-				String revision = Servers.revision(plan);
+				if (!plan.equals(onClient(() -> Servers.plan(serverKey, id)))) throw stale();
 				if (revision != null) {
 					out.addProperty("changed", true);
-					if (!phone && !plan.hash().isEmpty()) out.addProperty("revision", revision);
+					out.addProperty(phone || plan.hash().isEmpty() ? "summary" : "revision", revision);
 				}
 			}
 			default -> throw new HttpError(400, "Unknown view type");
@@ -726,7 +733,8 @@ final class WebServer {
 						JsonArray o = s.getAsJsonArray("origin"), size = s.getAsJsonArray("size");
 						String dim = s.get("dim").getAsString();
 						byte[] fst = st;
-						java.util.function.IntFunction<@Nullable BlockState> want = schematicAt(sharedCache, id);
+						SharedView cached = sharedCache;
+						java.util.function.IntFunction<@Nullable BlockState> want = schematicAt(cached == null ? null : cached.view(), id);
 						placed = onClient(() -> mc.level == null || !mc.level.dimension().identifier().toString().equals(dim) ? null
 							: placed(fst, o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt(), size.get(0).getAsInt(), size.get(2).getAsInt(), want));
 					}
@@ -1046,7 +1054,7 @@ final class WebServer {
 	}
 
 	/** What changed in a share since the copy of it this player opened before; `server` for a remembered server's copies. */
-	private static JsonObject changes(String id, String serverKey, @Nullable String revision) throws Exception {
+	private static JsonObject changes(String id, String serverKey, @Nullable String revision, boolean plans) throws Exception {
 		Servers.Plan plan = onClient(() -> Servers.plan(serverKey, id));
 		if (plan == null) throw new HttpError(404, "That schematic is no longer shared");
 		Servers.Versions c;
@@ -1056,11 +1064,11 @@ final class WebServer {
 			c = null;
 		}
 		if (c == null || c.wasDim().isEmpty()) throw new HttpError(404, "No earlier copy of this build");
+		if (plans && plan.hash().isEmpty() || revision != null && !revision.equals(c.revision())) throw stale();
 		if (!c.was().complete() || !c.now().complete()) throw new HttpError(422, "Some blocks are unknown. The plans cannot be compared.");
-		if (revision != null && (plan.hash().isEmpty() || !revision.equals(c.revision()))
-			|| !plan.dim().equals(c.nowDim()) || !plan.matches(c.now())) throw stale();
-		JsonObject result = Changes.between(c.was(), c.now(), c.wasDim().equals(c.nowDim()), revision != null);
-		if (!plan.equals(onClient(() -> Servers.plan(serverKey, id))) || !c.revision().equals(Servers.revision(plan))) throw stale();
+		if (!plan.dim().equals(c.nowDim()) || !plan.matches(c.now())) throw stale();
+		JsonObject result = Changes.between(c.was(), c.now(), c.wasDim().equals(c.nowDim()), plans);
+		if (!plan.equals(onClient(() -> Servers.plan(serverKey, id))) || !c.revision().equals(Servers.revision(plan, null))) throw stale();
 		return result;
 	}
 
@@ -1069,7 +1077,7 @@ final class WebServer {
 	}
 
 	/** The shared schematic, set into its captured surroundings when it has them. */
-	private static Cached sharedVolume(Servers.Plan plan) throws Exception {
+	private static SharedView sharedVolume(Servers.Plan plan) throws Exception {
 		String id = plan.id();
 		String version = "";
 		int margin = 0;
@@ -1082,8 +1090,8 @@ final class WebServer {
 			version = s.has("captured") ? s.get("captured").getAsString() : "";
 		}
 		String key = id + plan + ":" + version;
-		Cached c = sharedCache;
-		if (c == null || !c.key.equals(key)) {
+		SharedView cached = sharedCache;
+		if (cached == null || !cached.view().key.equals(key)) {
 			Partial prior = partial;
 			if (prior != null && !prior.key.equals(key)) prior = null;
 			byte[] blob = prior == null ? null : prior.blocks, terrain = prior == null ? null : prior.terrain;
@@ -1099,17 +1107,17 @@ final class WebServer {
 			}
 			partial = null;
 			Volume v = Volume.decode(blob);
-			c = new Cached(key, v, -1, null, extras);
+			Cached c = new Cached(key, v, -1, null, extras);
 			if (terrain != null) {
 				Volume t = Volume.decode(terrain);
 				c = around(c, t);
 			}
 			// shortcut: saved copies for other servers keep only the schematic; cache the terrain too if people miss it offline.
-			if (!plan.equals(onClient(() -> Servers.plan("", id))) || v.complete() && !plan.matches(v)) throw stale();
-			Servers.saveBlob(plan, blob, v);
-			sharedCache = c;
+			if (!plan.equals(onClient(() -> Servers.plan("", id))) || !plan.sameBox(v)) throw stale();
+			cached = new SharedView(c, Servers.saveBlob(plan, blob, v));
+			sharedCache = cached;
 		}
-		return c;
+		return cached;
 	}
 
 	private static @Nullable JsonObject sharedExtras(String id) throws Exception {

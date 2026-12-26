@@ -1759,10 +1759,10 @@ public class EndToEndTest implements FabricClientGameTest {
 	record Views(ClientGameTestContext ctx, TestServerContext server, JsonObject selection, JsonObject placement, JsonObject shared, String placementId, String sharedId) {}
 
 	/** A response read off the wire; code -1 when nothing accepted the connection. */
-	private record Raw(int code, String head, String body) {}
+	record Raw(int code, String head, String body) {}
 
 	/** One HTTP request written by hand, so the test can send any Host, Origin and Cookie, as another device could. */
-	private static Raw raw(ClientGameTestContext ctx, InetAddress addr, int port, String method, String path, String host, String origin, String cookie) {
+	static Raw raw(ClientGameTestContext ctx, InetAddress addr, int port, String method, String path, String host, String origin, String cookie) {
 		CompletableFuture<Raw> f = CompletableFuture.supplyAsync(() -> {
 			try (Socket s = new Socket()) {
 				try {

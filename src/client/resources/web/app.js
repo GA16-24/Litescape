@@ -4890,7 +4890,9 @@ async function showChanges() {
   }
   if (c.stale) {
     c.data = null;
-    c.err = isLive() ? t('The plan changed. Reopen the shared build.') : t('Join the server and open the updated build.');
+    c.err = isLive()
+      ? t('The plan changed. Reopen the shared build.')
+      : t('Join the server and open the updated build.');
   }
   if (S.changes !== c) return;
   c.busy = false;

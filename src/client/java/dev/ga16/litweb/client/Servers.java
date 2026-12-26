@@ -143,9 +143,12 @@ final class Servers {
 	}
 
 	record Plan(String key, String id, String session, long updated, String dim, String hash, JsonArray origin, JsonArray size) {
+		boolean sameBox(Volume volume) {
+			return origin.equals(coordinates(volume.x0, volume.y0, volume.z0)) && size.equals(coordinates(volume.sx, volume.sy, volume.sz));
+		}
+
 		boolean matches(Volume volume) {
-			return origin.equals(coordinates(volume.x0, volume.y0, volume.z0)) && size.equals(coordinates(volume.sx, volume.sy, volume.sz))
-				&& (hash.isEmpty() || hash.equals(volume.hash()));
+			return sameBox(volume) && (hash.isEmpty() || hash.equals(volume.hash()));
 		}
 
 		private static JsonArray coordinates(int... values) {
@@ -154,8 +157,8 @@ final class Servers {
 			return a;
 		}
 
-		String revision(byte[] previous, String dimension) {
-			String pair = this + "|" + dimension + "|" + UUID.nameUUIDFromBytes(previous);
+		String revision(byte[] previous, String dimension, byte[] current) {
+			String pair = this + "|" + dimension + "|" + UUID.nameUUIDFromBytes(previous) + "|" + UUID.nameUUIDFromBytes(current);
 			return UUID.nameUUIDFromBytes(pair.getBytes(StandardCharsets.UTF_8)).toString();
 		}
 	}
@@ -181,7 +184,9 @@ final class Servers {
 	}
 
 	/** Saves the copy just downloaded. One with other blocks, another box or dimension keeps the copy before it as the previous one. */
-	static void saveBlob(Plan plan, byte[] blob, Volume v) {
+	static @Nullable String saveBlob(Plan plan, byte[] blob, Volume v) {
+		// A restored registry may resolve a block the server hashed as air. Show it without rotating history.
+		if (v.complete() && !plan.matches(v)) return null;
 		String key = plan.key(), id = plan.id(), dim = plan.dim();
 		try {
 			Path dir = blobDir(key);
@@ -189,7 +194,7 @@ final class Servers {
 			Path bin = dir.resolve(u + ".bin"), dimFile = dir.resolve(u + ".dim");
 			Files.createDirectories(dir);
 			synchronized (COPIES) { // two windows loading the same update must not rotate twice and lose the earlier copy
-				if (!plan.equals(find(key, id, Bridge.session, Bridge.sharedJson))) return;
+				if (!plan.equals(find(key, id, Bridge.session, Bridge.sharedJson))) return null;
 				if (Files.exists(bin)) {
 					String oldDim = readOr(dimFile, "");
 					if (!oldDim.equals(dim) || !same(Files.readAllBytes(bin), blob, v)) {
@@ -199,9 +204,11 @@ final class Servers {
 				}
 				Files.write(bin, blob);
 				Files.writeString(dimFile, dim);
+				return revision(plan, blob);
 			}
 		} catch (IOException | IllegalArgumentException e) {
 			LitWeb.LOG.warn("Could not save a copy of shared schematic {}", id, e);
+			return null;
 		}
 	}
 
@@ -230,19 +237,21 @@ final class Servers {
 			Path was = dir.resolve(u + ".prev.bin"), now = dir.resolve(u + ".bin");
 			if (!Files.exists(was) || !Files.exists(now)) return null;
 			String dim = Files.readString(dir.resolve(u + ".prev.dim"));
-			byte[] previous = Files.readAllBytes(was);
-			return new Versions(Volume.decode(previous), dim, Volume.decode(Files.readAllBytes(now)), Files.readString(dir.resolve(u + ".dim")),
-				plan.revision(previous, dim));
+			byte[] previous = Files.readAllBytes(was), current = Files.readAllBytes(now);
+			return new Versions(Volume.decode(previous), dim, Volume.decode(current), Files.readString(dir.resolve(u + ".dim")),
+				plan.revision(previous, dim, current));
 		}
 	}
 
-	static @Nullable String revision(Plan plan) {
+	static @Nullable String revision(Plan plan, byte @Nullable [] current) {
 		try {
 			Path dir = blobDir(plan.key());
 			String u = UUID.fromString(plan.id()).toString();
 			synchronized (COPIES) {
 				Path was = dir.resolve(u + ".prev.bin");
-				return Files.exists(was) ? plan.revision(Files.readAllBytes(was), Files.readString(dir.resolve(u + ".prev.dim"))) : null;
+				if (!Files.exists(was)) return null;
+				if (current == null) current = Files.readAllBytes(dir.resolve(u + ".bin"));
+				return plan.revision(Files.readAllBytes(was), Files.readString(dir.resolve(u + ".prev.dim")), current);
 			}
 		} catch (IOException | IllegalArgumentException e) {
 			return null;

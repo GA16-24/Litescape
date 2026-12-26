@@ -8,7 +8,11 @@ import static dev.ga16.litweb.test.EndToEndTest.send;
 import com.google.gson.JsonObject;
 import dev.ga16.litweb.Volume;
 import dev.ga16.litweb.client.Changes;
+import dev.ga16.litweb.client.HandoffChecks;
+import dev.ga16.litweb.client.Phone;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.core.BlockPos;
@@ -90,6 +94,14 @@ final class WhatChanged {
 			check(SwapSuggestions.as(v, "Alice", "swaps", edit).contains("operator"), "teammate cannot overwrite the plan");
 			check(ServerLimits.upload(v, "plan-test", "Plan", row(-1, dirt, stone).encode()).equals(reply), "same share updated");
 			check(SwapSuggestions.as(v, "Alice", "suggest", edit).contains("shared copy changed"), "stale suggestion refused");
+			// The server hashed air before the missing block was restored. A stable, authorized view still opens.
+			String hash = ctx.computeOnClient(mc -> HandoffChecks.listingHash(id, row(-1, Blocks.AIR.defaultBlockState(), stone).hash()));
+			try {
+				JsonObject restored = json(call(ctx, "GET", view));
+				check(restored.has("blocks") && !restored.has("changed") && send(ctx, "GET", changes, null).statusCode() == 404, "unverified view did not rotate the first copy");
+			} finally {
+				ctx.runOnClient(mc -> HandoffChecks.listingHash(id, hash));
+			}
 			String swap = changes + "&revision=" + json(call(ctx, "GET", view)).get("revision").getAsString();
 			JsonObject pair = json(call(ctx, "GET", swap));
 			check(pair.keySet().equals(java.util.Set.of("materials", "before", "after")) && pair.getAsJsonObject("materials").isEmpty(), "only plan data: " + pair);
@@ -98,9 +110,35 @@ final class WhatChanged {
 			check(!json(call(ctx, "GET", changes)).has("before"), "legacy routes get no raw plan");
 			check(send(ctx, "GET", swap + "&server=elsewhere", null).statusCode() == 404, "same id on a different server has no history");
 			BlockState placed = repeater.mirror(Mirror.LEFT_RIGHT).rotate(Rotation.CLOCKWISE_90);
-			check(ServerLimits.upload(v, "plan-test", "Plan", row(-1, placed).encode()).equals(reply), "placed repeater");
-			check(send(ctx, "GET", swap, null).statusCode() == 409, "earlier window is stale before the next download");
-			call(ctx, "GET", view);
+			ctx.runOnClient(mc -> HandoffChecks.listingHash(id, ""));
+			try {
+				JsonObject hashless = json(call(ctx, "GET", view));
+				check(!hashless.has("revision") && hashless.has("summary"), "hashless view offers a summary only");
+				String token = hashless.get("summary").getAsString();
+				check(!json(call(ctx, "GET", changes + "&summary=" + token)).has("before")
+					&& send(ctx, "GET", changes + "&revision=" + token, null).statusCode() == 409, "a hashless token cannot request raw plans");
+			} finally {
+				ctx.runOnClient(mc -> HandoffChecks.listingHash(id, hash));
+			}
+			boolean phone = Phone.lanAddress() != null;
+			try {
+				var get = phone ? paired(v) : null;
+				String summary = "";
+				if (get != null) {
+					JsonObject opened = json(get.apply(view).body());
+					check(opened.has("summary") && !opened.has("revision"), "paired view only gets the summary token");
+					summary = changes + "&summary=" + opened.get("summary").getAsString();
+					JsonObject result = json(get.apply(summary).body());
+					check(!result.has("before") && !result.has("after") && result.get("changed").getAsInt() == 2, "paired summary, no copies");
+					check(get.apply(swap).code() == 403, "paired request with a real raw token is forbidden");
+				}
+				check(ServerLimits.upload(v, "plan-test", "Plan", row(-1, placed).encode()).equals(reply), "placed repeater");
+				check(send(ctx, "GET", swap, null).statusCode() == 409, "earlier window is stale before the next download");
+				call(ctx, "GET", view);
+				if (get != null) check(get.apply(summary).code() == 409, "paired window delayed across another window's download");
+			} finally {
+				if (phone) call(ctx, "POST", "/api/phone?on=false");
+			}
 			check(ServerLimits.upload(v, "plan-test", "Plan", row(-1, placed.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.DELAY, 4)).encode()).equals(reply), "delay update");
 			String delay = changes + "&revision=" + json(call(ctx, "GET", view)).get("revision").getAsString();
 			JsonObject result = json(call(ctx, "GET", delay));
@@ -110,6 +148,15 @@ final class WhatChanged {
 			check(send(ctx, "GET", swap, null).statusCode() == 409, "another window opened a new pair");
 			call(ctx, "POST", "/api/access", access.replace("everyone", "private"));
 			check(SwapSuggestions.as(v, "Alice", "suggest", edit).contains("no longer shared"), "revoked teammate");
+			for (BlockState marker : new BlockState[] {Blocks.STRUCTURE_VOID.defaultBlockState(), Blocks.AIR.defaultBlockState()}) {
+				check(ServerLimits.upload(v, "plan-test", "Plan", row(-1, stone, marker).encode()).equals(reply), "structure void fixture");
+				String token = json(call(ctx, "GET", view)).get("revision").getAsString();
+				if (marker.isAir()) {
+					JsonObject legacy = json(call(ctx, "GET", changes)), raw = json(call(ctx, "GET", changes + "&revision=" + token));
+					check(legacy.getAsJsonArray("at").isEmpty() && legacy.getAsJsonObject("materials").isEmpty()
+						&& raw.has("before") && raw.getAsJsonObject("materials").isEmpty(), "structure void is empty in both paths");
+				}
+			}
 			for (String unknown : new String[] {"?", "absentmod:roof"}) {
 				check(ServerLimits.upload(v, "plan-test", "Plan", ServerLimits.encoded(-1, 0, 0, 1, 1, 1, unknown)).equals(reply), "unknown block");
 				String token = json(call(ctx, "GET", view)).get("revision").getAsString();
@@ -120,6 +167,16 @@ final class WhatChanged {
 			call(ctx, "POST", "/api/unshare?id=" + id);
 		}
 		check(send(ctx, "GET", changes, null).statusCode() == 404, "removed share is unavailable");
+	}
+
+	private static java.util.function.Function<String, EndToEndTest.Raw> paired(EndToEndTest.Views v) throws IOException {
+		var ctx = v.ctx();
+		JsonObject on = json(call(ctx, "POST", "/api/phone?on=true"));
+		String host = on.get("address").getAsString(), link = on.get("url").getAsString();
+		InetAddress addr = InetAddress.getByName(host.substring(0, host.lastIndexOf(':')));
+		int port = URI.create("http://" + host).getPort();
+		String cookie = "litescape=" + link.substring(link.indexOf("?pair=") + 6);
+		return path -> EndToEndTest.raw(ctx, addr, port, "GET", path, host, "http://" + host, cookie);
 	}
 
 	/** One row of blocks along x from (x0, 0, 0). */
