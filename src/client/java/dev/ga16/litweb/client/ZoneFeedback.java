@@ -58,7 +58,7 @@ public final class ZoneFeedback {
 	}
 
 	private static boolean visible(Minecraft mc) {
-		if (level == null || mc.level != level || mc.player == null || focus == null) {
+		if (level == null || mc.level != level || mc.player == null || focus == null || box == null) {
 			set(null, false);
 			return false;
 		}
@@ -66,11 +66,21 @@ public final class ZoneFeedback {
 		boolean hidden = mc.gui.hud.isHidden();
 		//?} else
 		//boolean hidden = mc.options.hideGui;
-		if (hidden || !loaded(level, focus)) {
+		if (hidden || !loaded(level, focus) || !inRange(mc, box)) {
 			locating = false;
 			return false;
 		}
 		return true;
+	}
+
+	// The client caches chunks beyond the fog distance, including every height in a loaded column.
+	private static boolean inRange(Minecraft mc, AABB bounds) {
+		Vec3 eye = mc.player.getEyePosition();
+		double dx = Math.min(Math.abs(bounds.minX - eye.x), Math.abs(bounds.maxX - eye.x));
+		double dy = Math.min(Math.abs(bounds.minY - eye.y), Math.abs(bounds.maxY - eye.y));
+		double dz = Math.min(Math.abs(bounds.minZ - eye.z), Math.abs(bounds.maxZ - eye.z));
+		double range = mc.options.getEffectiveRenderDistance() * 16.0;
+		return dx * dx + dy * dy + dz * dz <= range * range;
 	}
 
 	// ClientLevel.hasChunk always returns true. Inspect at most four columns, never the volume.

@@ -28,7 +28,7 @@ public final class ZoneFeedbackChecks {
 			check(quiet.bounds().equals(new AABB(min.getX(), min.getY(), min.getZ(),
 				min.getX() + 2, min.getY() + 3, min.getZ() + 3)), "inclusive bounds");
 
-			ZoneFeedback.set(east, true);
+			check(ZoneFeedback.set(east, true), "loaded locate starts a cue");
 			long now = System.nanoTime();
 			var cue = ZoneFeedback.frame(now + 1_800_000_000L);
 			check(cue != null && cue.phase() < 1, "locate lasts about two seconds");
@@ -51,7 +51,7 @@ public final class ZoneFeedbackChecks {
 			toggleHud(mc);
 			try {
 				check(ZoneFeedback.frame() == null, "F1 hides all feedback");
-				ZoneFeedback.set(east, true);
+				check(!ZoneFeedback.set(east, true), "no locate acknowledgement while HUD hidden");
 			} finally {
 				toggleHud(mc);
 			}
@@ -64,10 +64,17 @@ public final class ZoneFeedbackChecks {
 			ZoneFeedback.set(east, true);
 			ZoneFeedback.set(new ZoneFocus("gate", "east", "East Gate", dim, min, min), false);
 			check(ZoneFeedback.frame().phase() == 1 && ZoneFeedback.frame().bounds().equals(new AABB(min)), "changed bounds");
-			ZoneFeedback.set(new ZoneFocus("gate", "east", "East Gate", "other:dimension", min, max), true);
-			check(ZoneFeedback.frame() == null, "wrong dimension");
-			ZoneFeedback.set(new ZoneFocus("gate", "east", "East Gate", dim, min, max.offset(500_000, 0, 500_000)), true);
-			check(ZoneFeedback.frame() == null, "unloaded corners");
+			ZoneFocus elsewhere = new ZoneFocus("gate", "east", "East Gate", "other:dimension", min, max);
+			check(!ZoneFeedback.set(elsewhere, true) && ZoneFeedback.frame() == null, "wrong dimension");
+			ZoneFocus high = new ZoneFocus("gate", "east", "East Gate", dim, min.above(2048), max.above(2048));
+			check(!ZoneFeedback.set(high, true) && ZoneFeedback.frame() == null, "distant despite loaded columns");
+			ZoneFocus partial = new ZoneFocus("gate", "east", "East Gate", dim, min, max.offset(500_000, 0, 0));
+			check(!ZoneFeedback.set(partial, true), "unloaded far corner rejects locate");
+			KeyMapping.click(replayKey);
+			ZoneFeedback.tick(mc, replay, outline);
+			check(ZoneFeedback.frame() == null, "partial loads also suppress replay");
+			ZoneFeedback.set(east, false);
+			check(ZoneFeedback.frame().phase() == 1, "no delayed cue when available again");
 			ZoneFeedback.set(east, true);
 			ZoneFeedback.set(null, false);
 			KeyMapping.click(replayKey);
