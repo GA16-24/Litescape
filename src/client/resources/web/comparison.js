@@ -19,6 +19,20 @@ export function setupComparison() {
     );
 }
 
+export function retry(showOverlay, pollState, t) {
+  showOverlay(`<div class="empty" role="alert">
+    <h2>${t("Couldn't load this view")}</h2>
+    <div class="btn-row"><button class="btn primary" data-retry>${t('Try again')}</button>
+    <button class="btn" data-close>${t('Close')}</button></div></div>`);
+  const retry = document.querySelector('#overlay [data-retry]');
+  retry.disabled = false;
+  retry.onclick = () => {
+    retry.disabled = true;
+    pollState();
+  };
+  document.querySelector('#overlay [data-close]').onclick = () => window.close();
+}
+
 export function comparisonPage({ origin, result }) {
   const total = Object.values(result.totals).reduce((sum, count) => sum + count, 0);
   const changes = result.changes.map(({ x, y, z, ...change }) => ({
@@ -58,13 +72,19 @@ function markers(rows, glyph, color) {
   map.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1.015, 1.015, 1.015),
-    new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map, transparent: true }),
     rows.length,
   );
   mesh.renderOrder = 5;
+  // Each kind comes from one file, at most 2^24 blocks across. Centering its bounds keeps
+  // half-block offsets exact in Float32 even when the other file is billions of blocks away.
+  const bounds = new THREE.Box3();
+  const point = new THREE.Vector3();
+  for (const row of rows) bounds.expandByPoint(point.fromArray(row.local));
+  bounds.getCenter(mesh.position).addScalar(0.5);
   const matrix = new THREE.Matrix4();
   rows.forEach(({ local: [x, y, z] }, i) => {
-    mesh.setMatrixAt(i, matrix.makeTranslation(x + 0.5, y + 0.5, z + 0.5));
+    mesh.setMatrixAt(i, matrix.makeTranslation(point.set(x, y, z).addScalar(0.5).sub(mesh.position)));
   });
   mesh.userData.rows = rows;
   return mesh;
@@ -81,12 +101,21 @@ export function comparisonView(data, { scene, focus, fit, t, lang, esc, cssVar, 
   };
   const groups = new Map([['all', changes]]);
   const meshes = [];
+  // Match the raycaster: a solid shell must not hide a clickable change. Keep depth between markers.
+  let frame = -1;
+  function startMarkers(renderer) {
+    if (frame === renderer.info.render.frame) return;
+    frame = renderer.info.render.frame;
+    renderer.state.buffers.depth.setMask(true); // the preceding translucent pass may have disabled depth writes
+    renderer.clearDepth();
+  }
   let filters = '';
   for (const [kind, [label, glyph, token]] of Object.entries(kinds)) {
     const rows = changes.filter((row) => row.kind === kind);
     groups.set(kind, rows);
     if (rows.length) {
       const mesh = markers(rows, glyph, cssVar(token));
+      mesh.onBeforeRender = startMarkers;
       meshes.push(mesh);
       scene.add(mesh);
     }
@@ -127,7 +156,7 @@ export function comparisonView(data, { scene, focus, fit, t, lang, esc, cssVar, 
   };
   let rows = changes;
   let index = 0;
-  function step(dir) {
+  function step(dir, reveal = true) {
     if (!rows.length) return;
     index = (index + dir + rows.length) % rows.length;
     const { kind, xyz, local, before, after } = rows[index];
@@ -140,6 +169,7 @@ export function comparisonView(data, { scene, focus, fit, t, lang, esc, cssVar, 
       <span class="num">X ${xyz[0]} · Y ${xyz[1]} · Z ${xyz[2]}</span></div>
       <dl>${side(labelFor('Before'), before, after)}${side(labelFor('After'), after, before)}</dl>`;
     focus(local);
+    if (reveal) find('[role=status]').scrollIntoView({ block: 'nearest' });
   }
   for (const button of panel.querySelectorAll('[data-kind]'))
     button.onclick = () => {
@@ -156,7 +186,7 @@ export function comparisonView(data, { scene, focus, fit, t, lang, esc, cssVar, 
   find('[data-close]').onclick = () => window.close();
   find('[data-fit]').onclick = fit;
   return {
-    step,
+    start: () => step(0, false),
     extendBounds(lo, hi) {
       for (const { local } of changes) {
         for (let a = 0; a < 3; a++) {

@@ -962,7 +962,7 @@ worker.onmessage = (e) => {
   if (S.pendingFit) {
     S.pendingFit = false;
     frameBlocks();
-    comparison?.step(0);
+    comparison?.start();
   }
   focusBlock();
   if (studioMesh) {
@@ -1623,11 +1623,12 @@ function frameBlocks() {
   const radius = Math.max(2.5, Math.hypot(hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1) / 2);
   const aspect = (canvas.clientWidth - inset) / canvas.clientHeight;
   const fov = 2 * Math.atan(TAN * Math.min(1, aspect)); // portrait screens are width-bound
-  const dist = (radius / Math.sin(fov / 2)) * 0.95;
+  const dist = (radius / Math.sin(fov / 2)) * (COMPARISON ? 1.05 : 0.95);
   const dir =
     camera === ortho
       ? camera.position.clone().sub(controls.target).normalize() // Blueprint keeps its preset or the angle it was turned to
       : new THREE.Vector3(1, 0.75, 1.25).normalize();
+  if (COMPARISON) stopGlide(controls);
   controls.target.copy(center);
   camera.position.copy(center).addScaledVector(dir, dist);
   ortho.near = -dist * 20;
@@ -1664,6 +1665,7 @@ function focusBlock() {
 function focusCenter(c) {
   turn = null;
   const off = camera.position.clone().sub(controls.target); // keep the angle the view had
+  if (COMPARISON) stopGlide(controls);
   const dist = Math.min(COMPARISON ? Math.max(4, off.length()) : off.length(), 14); // close enough to see a whole portal frame
   controls.target.copy(c);
   camera.position.copy(c).addScaledVector(off.normalize(), dist);
@@ -2833,6 +2835,7 @@ function loadingHtml(desc) {
   return `<div class="loading"><div class="spinner"></div><div class="loading-text">${what}</div></div>`;
 }
 function showOffline() {
+  if (COMPARISON) return COMPARISON.retry(showOverlay, pollState, t);
   if (S.demo) return showOverlay(`<div class="empty"><h2>${t('Offline')}</h2><p>${t('Retrying…')}</p></div>`);
   showOverlay(`<div class="empty">
     <div class="empty-icon">${ICON.plug}</div>

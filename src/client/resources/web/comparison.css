@@ -61,8 +61,12 @@
   padding: 7px 10px;
   border-radius: 6px;
 }
-.comparison-filters button:hover {
+.comparison-filters button:enabled:hover {
   background: var(--hover);
+}
+.comparison-filters button:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 .comparison-filters button[aria-pressed="true"] {
   background: var(--accent-soft);
@@ -78,6 +82,9 @@
   text-align: center;
   font-size: 16px;
 }
+.comparison-filters button:disabled b {
+  opacity: 0.5;
+}
 .comparison-nav {
   display: flex;
   gap: 6px;
@@ -88,6 +95,9 @@
   justify-content: center;
   white-space: normal;
   height: auto;
+}
+.comparison [role="status"] {
+  scroll-margin-block: 12px;
 }
 .comparison [role="status"] strong {
   color: var(--text);

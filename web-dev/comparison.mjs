@@ -30,8 +30,83 @@ function circuit(revised) {
 const original = circuit(false);
 const revised = circuit(true);
 function pair(ids) {
-  const size = [2, 1, 1];
+  const size = [ids.length, 1, 1];
   return { ...revised, size, blocks: fromDense(size, Uint16Array.from(ids)) };
+}
+function shell(id) {
+  const size = [5, 5, 5];
+  const blocks = fromDense(size, new Uint16Array(125).fill(1));
+  for (const x of [2, 3]) set(blocks, x, 2, 2, id);
+  return { ...revised, size, blocks };
+}
+
+async function framing(page) {
+  for (const width of [1280, 760]) {
+    await page.setViewportSize({ width, height: 800 });
+    const result = await page.evaluate(() => {
+      const { controls, camera, changeBox, resize, THREE } = window.viewer;
+      resize();
+      function panThen(button, target) {
+        camera.position.copy(controls.target).add(new THREE.Vector3(0, 0, 140));
+        controls.update();
+        controls._pan(120, 0);
+        document.querySelector(button).click();
+        for (let i = 0; i < 60; i++) controls.update();
+        return controls.target.distanceTo(target);
+      }
+      const next = panThen('[data-next]', changeBox.position);
+      const fit = panThen('[data-fit]', new THREE.Vector3(32.5, -31.5, 32.5));
+      camera.updateMatrixWorld();
+      let edge = 0;
+      for (const d of [0, 64])
+        for (let i = 0; i < 8; i++) {
+          const corner = new THREE.Vector3(d + (i & 1), -d + ((i >> 1) & 1), d + (i >> 2)).project(camera);
+          edge = Math.max(edge, Math.abs(corner.x), Math.abs(corner.y));
+        }
+      return { next, fit, edge };
+    });
+    assert.ok(result.next < 1e-5 && result.fit < 1e-5 && result.edge < 1, JSON.stringify(result));
+  }
+}
+
+// Look straight at two adjacent changes. Check the rendered symbols as well as the stored coordinates.
+async function pickBoth(page, panel, capture, sample) {
+  const points = await page.evaluate(() => {
+    const { controls, camera, scene, drawScene, canvas, THREE } = window.viewer;
+    camera.position.copy(controls.target).add(new THREE.Vector3(0, 0, 7));
+    controls.update();
+    const mesh = scene.children.find((m) => m.isInstancedMesh && m.userData.rows);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.canvas.width = canvas.clientWidth;
+    ctx.canvas.height = canvas.clientHeight;
+    function pixels(visible) {
+      mesh.visible = visible;
+      drawScene();
+      ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+    }
+    const hidden = pixels(false);
+    const shown = pixels(true);
+    return mesh.userData.rows.map(({ local }, i) => {
+      const matrix = new THREE.Matrix4();
+      mesh.getMatrixAt(i, matrix);
+      const center = new THREE.Vector3(...local).addScalar(0.5);
+      const error = new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld).distanceTo(center);
+      const x = Math.round(((1 + center.project(camera).x) * canvas.clientWidth) / 2);
+      const y = canvas.clientHeight / 2;
+      const pos = (y * canvas.clientWidth + x) * 4;
+      const visible = shown.slice(pos - 48, pos + 48).some((v, k) => Math.abs(v - hidden[pos - 48 + k]) > 30);
+      return { x, y, error, visible };
+    });
+  });
+  await capture(sample.changes[0].kind === 'removed' ? 'distant' : 'interior');
+  for (const i of [1, 0]) {
+    const { x, y, error, visible } = points[i];
+    assert.ok(visible && !error, JSON.stringify(points));
+    // The first click recenters the camera on the second block.
+    await page.locator('#gl').click({ position: { x: i ? x : x - (points[1].x - x), y } });
+    assert.match(await panel.locator('[role=status]').textContent(), new RegExp(`X ${sample.changes[i].x} ·`));
+  }
 }
 const result = compareSchematics(original, revised);
 assert.deepEqual(result.totals, { added: 1, removed: 1, changed: 2, state: 1 });
@@ -48,11 +123,11 @@ const state = {
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
   const errors = [];
-  async function run(lang, compare, sample = result, model = revised) {
+  async function run(lang, compare, sample = result, model = revised, check) {
     const view = viewOf(model, openTable(model.palette), 'clock', 1);
     const assets = compare || !process.argv[3] ? web : pathToFileURL(`${process.argv[3]}/`);
     const viewport = { width: sample.truncated ? 340 : 1280, height: 800 };
-    const record = shots && compare && lang === 'en' && sample === result;
+    const record = shots && compare && !check && lang === 'en' && sample === result;
     const page = await browser.newPage({
       viewport,
       locale: lang,
@@ -61,12 +136,24 @@ try {
     });
     page.setDefaultTimeout(7000);
     page.on('pageerror', (e) => errors.push(e.message));
+    let failState = check === framing;
     await page.route('**/*', (route) => {
       const path = new URL(route.request().url()).pathname;
       assert.equal(route.request().method(), 'GET');
+      if (path === '/api/state' && failState) {
+        failState = false;
+        return route.abort();
+      }
       if (path === '/api/state') return route.fulfill({ json: state });
+      if (check && path === '/app.js')
+        return route.fulfill({
+          contentType: 'text/javascript',
+          body: `${readFileSync(new URL('app.js', web))}\nwindow.viewer = { controls, camera, changeBox, resize, scene, drawScene, canvas, THREE };`,
+        });
       if (path === '/api/view')
-        return route.fulfill({ json: { ...view, comparison: { ...comparison, result: sample } } });
+        return route.fulfill({
+          json: { ...view, comparison: { ...comparison, origin: model.origin, result: sample } },
+        });
       if (path === '/api/view/sections') return route.fulfill({ body: sectionsBody(model) });
       if (path.startsWith('/api/')) return route.fulfill({ json: {} });
       if (path.startsWith('/tex/minecraft/'))
@@ -81,6 +168,7 @@ try {
       return route.fulfill({ path: decodeURIComponent(new URL(path.slice(1), assets).pathname) });
     });
     await page.goto('http://localhost/#/file/clock');
+    if (check === framing) await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await page
       .locator(compare ? '.comparison' : '#inspector .facts')
       .waitFor()
@@ -94,11 +182,13 @@ try {
       await page.waitForTimeout(500);
       await page.screenshot({ path: join(shots, `${name}.png`) });
     };
-    if (!compare) await capture('before');
+    if (check) await check(page, panel, capture, sample);
+    else if (!compare) await capture('before');
     else if (sample.truncated) {
       const added = panel.locator('[data-kind=added]');
       const shown = sample.totals.added === 1 ? 0 : 1;
       assert.equal(await added.isDisabled(), shown === 0);
+      if (!shown) assert.equal(await added.evaluate((el) => getComputedStyle(el).cursor), 'default');
       assert.equal(
         await added.locator('span').textContent(),
         lang === 'en' ? `${shown} of ${sample.totals.added} shown` : `显示 ${shown}/${sample.totals.added} 处`,
@@ -148,6 +238,16 @@ try {
   if (shots) await run('en', false);
   for (const lang of ['en', 'zh-CN']) {
     await run(lang, true);
+    await run(lang, true, result, revised, async (page, panel, capture) => {
+      await page.setViewportSize({ width: 340, height: 800 });
+      for (const kind of ['changed', 'state']) {
+        await panel.locator(`[data-kind=${kind}]`).click();
+        if (kind === 'changed') await page.keyboard.press('n');
+        const box = await panel.locator('[role=status]').boundingBox();
+        assert.ok(box.y + box.height <= 800, JSON.stringify({ lang, kind, box }));
+      }
+      await capture(`narrow-${lang}`);
+    });
     for (const [before, after] of [
       [
         [0, 1],
@@ -163,6 +263,12 @@ try {
     }
   }
   await run('en', true, compareSchematics({ ...original, incomplete: true }, revised));
+  for (const [before, after, check] of [
+    [{ ...pair([1]), origin: [64, -64, 64] }, { ...pair([1]), origin: [0, 0, 0] }, framing],
+    [shell(1), shell(2), pickBoth],
+    [{ ...pair([1, 2]), origin: [-2000000000, 2, -2] }, { ...pair([0]), origin: [2000000000, 2, -2] }, pickBoth],
+  ])
+    await run('en', true, compareSchematics(before, after), after, check);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
