@@ -718,8 +718,8 @@ worker.onmessage = (e) => {
       geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, true));
       geo.setAttribute('pid', new THREE.BufferAttribute(g.pid, 1));
       geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3().fromArray(g.sphere), g.sphere[3]);
       // The graphics card keeps the only copy: nothing reads a chunk's vertices back (picking walks the blocks).
-      geo.computeBoundingSphere();
       for (const a of [...Object.values(geo.attributes), geo.index]) a.onUpload(dropArray);
       const mesh = new THREE.Mesh(geo, materials[i]);
       mesh.position.fromArray(at);
