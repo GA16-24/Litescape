@@ -23,7 +23,7 @@ registerHooks({
 const { setupFarm } = await import('./farmwindow.js');
 const cottage = fs.readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
 
-function comparisonFixture(context, viewer = true) {
+function comparisonFixture(context, missing) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-compare-'));
   stub.userData = root;
   context.mock.method(os, 'homedir', () => root);
@@ -37,7 +37,8 @@ function comparisonFixture(context, viewer = true) {
     file,
     zip({
       'web/index.html': Buffer.from('<html>'),
-      ...(viewer && { 'web/comparison.js': Buffer.from('export {}') }),
+      ...(missing !== 'js' && { 'web/comparison.js': Buffer.from('export {}') }),
+      ...(missing !== 'css' && { 'web/comparison.css': Buffer.from('.comparison {}') }),
     }),
   );
   const sessions = new Map();
@@ -144,12 +145,13 @@ test('Compare cancels at either picker and rejects missing, unsupported, damaged
   assert.deepEqual(fs.readFileSync(baseline), cottage);
 });
 
-test('an older bundled viewer cannot start a comparison', async (context) => {
-  const { farm, picker } = comparisonFixture(context, false);
-  assert.equal(farm.canCompare, false);
-  await farm.compareFiles();
-  assert.equal(picker.mock.callCount(), 0);
-});
+for (const missing of ['js', 'css'])
+  test(`a viewer without comparison.${missing} cannot start a comparison`, async (context) => {
+    const { farm, picker } = comparisonFixture(context, missing);
+    assert.equal(farm.canCompare, false);
+    await farm.compareFiles();
+    assert.equal(picker.mock.callCount(), 0);
+  });
 
 async function fixture(context, name = 'original.litematic') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-copy-'));
