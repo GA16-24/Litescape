@@ -154,6 +154,7 @@ function region(b, p, states) {
   const be = f.get('TileEntities');
   const blockEntities =
     be?.type === 9 &&
+    b.readInt32BE(be.at + 1) > 0 && // Preserve the original element type of an empty list.
     compounds(b, be.at).flatMap(([q, e]) => {
       const t = tags(b, q);
       const [x, y, z] = ['x', 'y', 'z'].map((k) => int(b, t.get(k)));

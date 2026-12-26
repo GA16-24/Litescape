@@ -446,6 +446,7 @@ test('Studio verifies a signed multi-region copy, lists it and rechecks bytes on
     Size: { x: width, y: 1, z: 1 },
     BlockStatePalette: names.map((n) => ({ Name: `minecraft:${n}` })),
     BlockStates: pack(cells, 2),
+    TileEntities: [],
     Extra: 'keep',
   });
   const bytes = nbt({
@@ -464,7 +465,7 @@ test('Studio verifies a signed multi-region copy, lists it and rechecks bytes on
   const expected = readNbt(bytes);
   expected.Regions.a.BlockStatePalette[1].Name = 'minecraft:spruce_planks';
   expected.Regions.b.BlockStatePalette[2].Name = 'minecraft:spruce_planks';
-  assert.deepEqual(readNbt(fs.readFileSync(dest)), expected);
+  assert.deepEqual(zlib.gunzipSync(fs.readFileSync(dest)), zlib.gunzipSync(nbt(expected)));
   const { files } = await (await api('state')).json();
   assert.ok(files.some((f) => f.id === copy.id && f.modified === copy.modified));
   const reopen = () => api(`view?id=${copy.id}&revision=${copy.revision}`);
