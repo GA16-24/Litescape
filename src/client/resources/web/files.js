@@ -12,6 +12,16 @@ const address = meta('litescape-files');
 /** Whether the page shows one file its host named, so there's nothing to open and no list. */
 export const single = !!address;
 
+// Only Desktop's temporary Cloud window supplies these localized labels. Keep the old view on a refused reload.
+const temporary = single && document.querySelector('meta[name="litescape-temporary"]')?.dataset;
+export const retention = temporary?.notes;
+let reloadError;
+export function recoverReload(error, toast) {
+  if (!temporary || !error.refused) return false;
+  reloadError = toast(temporary.title, temporary.recovery, { error: true });
+  return true;
+}
+
 export const hooks = { progress: () => {}, listed: () => {}, updated: () => {}, refused: () => {} };
 
 const files = new Map();
@@ -95,6 +105,7 @@ function read(file) {
         return fail(
           // Reading a file again gives the same answer: only a download can go better the next time.
           Object.assign(new Error(t(error)), {
+            refused: !!temporary,
             again: error.startsWith("Couldn't download"),
             app: !single && [TOO_BIG, TOO_LARGE].includes(error),
           }),
@@ -112,7 +123,7 @@ function read(file) {
               ? t("Couldn't download this build. Check your connection and try again.")
               : t("This file couldn't be read. It may be too large for this device."),
           ),
-          { again, app: !single },
+          { again, app: !single, refused: !!temporary },
         ),
       );
     };
@@ -151,7 +162,10 @@ export async function api(path) {
   const file = files.get(url.searchParams.get('id'));
   if (url.pathname === '/api/state')
     return { app: true, look: 'open', inWorld: false, servers: [], files: listedFiles() };
-  if (url.pathname === '/api/view' && file) return read(file);
+  if (url.pathname === '/api/view' && file) {
+    reloadError?.remove();
+    return read(file);
+  }
   if (url.pathname === '/api/app/open' && !single) {
     input.click();
     return {};

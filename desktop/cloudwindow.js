@@ -34,11 +34,17 @@ async function asset(mod, pathname, id) {
   let data = type && readZipEntry(mod.file, `web${pathname}`);
   if (!data) return new Response(null, { status: 404 });
   if (pathname === '/index.html') {
+    // Only this in-memory session needs these labels. Keep them out of standalone HTML exports.
+    const attribute = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    const temporary = `<meta name="litescape-temporary"
+      data-title="${attribute(t("Couldn't reload this revision"))}"
+      data-recovery="${attribute(t('Still showing the previous view. Check the shared link again in your browser.'))}"
+      data-notes="${attribute(t('Notes and material checks last only until you close this window.'))}">`;
     const meta = `<meta name="litescape-files" content="/original"><meta name="litescape-name" content="Litescape Cloud · ${id}">`;
     data = data
       .toString()
-      .replace('<html', `<html data-temporary data-lang="${lang}"`)
-      .replace('</head>', `${meta}</head>`);
+      .replace('<html', `<html data-lang="${lang}"`)
+      .replace('</head>', () => `${meta}${temporary}</head>`);
   }
   return new Response(data, {
     headers: {

@@ -23,12 +23,16 @@ globalThis.Worker = class {
 };
 
 let session = 0;
-async function page(address = '') {
+async function page(address = '', temporary) {
   const input = {};
   const listeners = {};
   globalThis.document = {
     documentElement: { dataset: { lang: 'en' }, classList: { toggle() {} } },
-    querySelector: (selector) => (selector.includes('litescape-files') ? { content: address } : null),
+    querySelector: (selector) => {
+      if (selector.includes('litescape-files')) return { content: address };
+      if (selector.includes('litescape-temporary')) return { dataset: temporary };
+      return null;
+    },
     createElement: () => input,
   };
   globalThis.addEventListener = (name, listener) => {
@@ -250,4 +254,26 @@ test('a hosted file still uses its address and ignores local drops', async () =>
   );
   assert.deepEqual(viewer.legacyRecords('https://example.com/s/build'), []);
   assert.deepEqual(viewer.opened, []);
+});
+
+test('only a temporary file session recovers a refused reload and clears the warning on retry', async (t) => {
+  globalThis.location = 'https://example.com/view';
+  const labels = { title: 'Unavailable', recovery: 'Inspect again', notes: 'Until closed' };
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+  for (const temporary of [undefined, labels]) {
+    const viewer = await page('/original', temporary);
+    const remove = t.mock.fn();
+    const toast = t.mock.fn(() => ({ remove }));
+    const reload = () => viewer.api('/api/view?id=https://example.com/original');
+    assert.equal(viewer.retention, temporary?.notes);
+    assert.equal(viewer.recoverReload(new Error('unrelated'), toast), false);
+    await assert.rejects(reload(), (error) => {
+      assert.equal(viewer.recoverReload(error, toast), !!temporary);
+      return true;
+    });
+    if (temporary) assert.deepEqual(toast.mock.calls[0].arguments, [labels.title, labels.recovery, { error: true }]);
+    else assert.equal(toast.mock.callCount(), 0);
+    await assert.rejects(reload(), /doesn't exist/);
+    assert.equal(remove.mock.callCount(), Number(!!temporary));
+  }
 });

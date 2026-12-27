@@ -82,7 +82,6 @@ const EXPORT = globalThis.litescapeExport || null;
 if (EXPORT) useNames(EXPORT.names[lang]);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
-const TEMPORARY = FILES?.single && document.documentElement.hasAttribute('data-temporary');
 const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
 const NO_GAME = !!(EXPORT || FILES || COMPARISON);
 let comparison;
@@ -1177,7 +1176,6 @@ const loadNames = () => {
   return namesLoad;
 };
 
-let reloadError;
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
   if (!desc) return;
@@ -1230,8 +1228,6 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     if (!S.data) return readOnly ? showUnpaired() : showOffline();
     return;
   }
-  reloadError?.remove();
-  const previous = S.data;
   showOverlay(loadingHtml(desc), big);
   try {
     const local = radius !== null;
@@ -1252,15 +1248,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
-    if (TEMPORARY && previous && S.data === previous) {
-      hideOverlayIfLoaded();
-      reloadError = toast(
-        t("Couldn't reload this revision"),
-        t('Still showing the previous view. Check the shared link again in your browser.'),
-        { error: true },
-      );
-      return;
-    }
+    if (S.data && FILES?.recoverReload(err, toast)) return hideOverlayIfLoaded();
     if (retryView(S, err)) {
       if (S.data) return hideOverlayIfLoaded();
       return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
@@ -4860,11 +4848,7 @@ function pinsHtml() {
     h += `<p class="updated" role="status" style="margin:0 0 8px">${t('Click a block to pin the note to.')}</p><div class="btn-row" style="margin:0 0 6px"><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
   else
     h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= MAX_PINS ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
-  const storage = sh
-    ? t('Everyone who can see it reads these.')
-    : TEMPORARY
-      ? t('Notes and material checks last only until you close this window.')
-      : t('Kept in this browser.');
+  const storage = sh ? t('Everyone who can see it reads these.') : esc(FILES?.retention || t('Kept in this browser.'));
   return `${h}<p class="updated" style="margin:0 0 12px">${storage}</p></section>`;
 }
 

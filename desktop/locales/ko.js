@@ -47,6 +47,7 @@ export default {
   "Couldn't open some of the files": '일부 파일을 열 수 없습니다',
   "Couldn't open {name}": '{name}을(를) 열 수 없습니다',
   "Couldn't reach {host}": '{host}에 연결할 수 없습니다',
+  "Couldn't reload this revision": '이 버전을 다시 불러올 수 없습니다',
   'Create Litescape instance': 'Litescape 인스턴스 만들기',
   Cut: '잘라내기',
   Day: '낮',
@@ -119,6 +120,8 @@ export default {
   'No folders added yet.': '아직 추가한 폴더가 없습니다.',
   'No new instances found in this library.': '이 라이브러리에서 새 인스턴스를 찾지 못했습니다.',
   'Not a Fabric instance': 'Fabric 인스턴스가 아님',
+  'Notes and material checks last only until you close this window.':
+    '이 창을 닫으면 메모와 재료 목록의 체크 표시가 사라집니다.',
   'Open a schematic': '설계도 열기',
   'Open folder': '폴더 열기',
   'Open installer': '설치 프로그램 열기',
@@ -164,6 +167,8 @@ export default {
     'Litescape가 설치된 Minecraft를 실행하면 여기에 배치가 표시됩니다.',
   'Start Speaking': '말하기 시작',
   'Starting…': '시작 중…',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    '이전 화면을 계속 표시합니다. 브라우저에서 공유 링크를 다시 확인하세요.',
   Stop: '중지',
   'Stop Speaking': '말하기 중단',
   Stopped: '중지됨',

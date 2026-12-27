@@ -47,6 +47,7 @@ export default {
   "Couldn't open some of the files": 'Не удалось открыть некоторые файлы',
   "Couldn't open {name}": 'Не удалось открыть {name}',
   "Couldn't reach {host}": 'Не удалось подключиться к {host}',
+  "Couldn't reload this revision": 'Не удалось перезагрузить эту версию',
   'Create Litescape instance': 'Создать сборку Litescape',
   Cut: 'Вырезать',
   Day: 'День',
@@ -126,6 +127,8 @@ export default {
   'No folders added yet.': 'Папки пока не добавлены.',
   'No new instances found in this library.': 'В этой библиотеке нет новых сборок.',
   'Not a Fabric instance': 'Не сборка Fabric',
+  'Notes and material checks last only until you close this window.':
+    'При закрытии этого окна заметки и отметки в списке материалов исчезнут.',
   'Open a schematic': 'Открыть схему',
   'Open folder': 'Открыть папку',
   'Open installer': 'Открыть установщик',
@@ -171,6 +174,8 @@ export default {
     'Запустите Minecraft с Litescape, чтобы увидеть здесь свои размещения.',
   'Start Speaking': 'Начать воспроизведение',
   'Starting…': 'Запуск…',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    'По-прежнему показан предыдущий вид. Снова проверьте общую ссылку в браузере.',
   Stop: 'Остановить',
   'Stop Speaking': 'Остановить воспроизведение',
   Stopped: 'Остановлен',
