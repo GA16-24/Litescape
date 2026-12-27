@@ -42,7 +42,6 @@ export default {
   'Anyone with the mod gets a request to add it to their list.': '所有装有此模组的玩家都会收到添加到列表的请求。',
   App: '应用',
   Appearance: '外观',
-  Apply: '应用',
   'Aspect ratio': '宽高比',
   'Assign 1–16 players with access': '分配给 1–16 名已有访问权限的玩家',
   Author: '作者',
@@ -118,7 +117,6 @@ export default {
   'Claim {material}': '认领{material}',
   Clear: '晴天',
   'Clear measurement': '清除测量',
-  'Clear selection': '清除选区',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '点击起点方块。按住 Shift 点击可选择方块表面前的一格。',
   'Click a block to pin the note to.': '点击一个方块，把备注钉在上面。',
@@ -379,7 +377,6 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '由 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 制作',
   'Mark blocks mobs can spawn on': '标出生物能生成的方块',
-  'Matches \u00b7 {n} of {total}': '匹配 {n} / {total}',
   'Material suggestions': '材料替换建议',
   Materials: '材料',
   'Materials · Whole build': '材料 · 整个建筑',
@@ -525,7 +522,6 @@ export default {
   'Open on the same server with Litescape.': '请在同一服务器上使用 Litescape 打开。',
   'Open shader settings': '打开光影设置',
   'Operators can always see shared schematics.': '管理员始终可以查看共享的投影。',
-  'Opposite corner': '选择对角',
   Orbit: '旋转',
   Order: '顺序',
   'Order: previous or next stage': '顺序：上一个或下一个阶段',
@@ -699,7 +695,6 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     '用你自己 Minecraft 的纹理查看建筑：选择游戏的 .jar 文件，或资源包 .zip。',
   Select: '选择',
-  'Select a block': '选择方块',
   'Select an area in Minecraft': '在 Minecraft 中选择区域',
   'Select material': '选择材料',
   'Select the items you farm to add up their rate.': '选择你要刷的物品，即可合计它们的效率。',
@@ -901,7 +896,6 @@ export default {
     '这个农场让每刻多花 {ms} 毫秒，占一刻允许的 50 毫秒的 {pct}%。',
   'This file changed since you opened it': '这个文件在你打开后已被改动',
   "This file couldn't be read. It may be too large for this device.": '无法读取此文件。对这台设备来说它可能太大了。',
-  'This file has overlapping regions.': '此文件中的区域有重叠。',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -910,7 +904,6 @@ export default {
     '此页面由 Litescape 模组提供。启动装有该模组的 Minecraft 后，页面会自动重新连接。',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     '此放置与 {names} 重叠，共享后它们会合并为一个共享。可见范围、备注、贡献者和连接的部分都会保留。合并后无法再拆分。',
-  'This replacement could lose block data.': '此次替换可能导致方块数据丢失。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超过 32,768 种方块，这是 Litescape 能显示的上限',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -918,7 +911,6 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     '这个投影共享时没有附带 Litematica 放置。请让所有者更新副本。',
   'This screen is empty.': '此页面为空。',
-  'This selection would change too many blocks.': '此选区内要更改的方块过多。',
   "This server doesn't let you capture surroundings": '此服务器不允许你捕获周边环境',
   "This server doesn't let you see build progress.": '此服务器不允许你查看建造进度。',
   "This server doesn't let you show where you are.": '此服务器不允许显示你的位置。',

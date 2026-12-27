@@ -1,11 +1,18 @@
 // The shell owns the draft. The viewer keeps its camera, canvas, live section data and native picker.
-import { fmt, t } from './i18n.js';
+import { fmt, lang, t as shared } from './i18n.js';
 import { blockSpan } from './picking.js';
 import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
+import labels from './studio-locales.js';
 import { selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
 import { replacementRequest, studioTools } from './studio-tools.js';
+
+import { translator } from './translate.js';
+
+const localLabels = labels[lang] ?? {};
+const { t: labelFor } = translator(lang, localLabels, {});
+const t = (key, vars) => (Object.hasOwn(localLabels, key) ? labelFor(key, vars) : shared(key, vars));
 
 export function workspace(host) {
   const { S, canvas, icon, esc, matIcon, nameOf, api } = host;
@@ -353,7 +360,7 @@ export function workspace(host) {
     try {
       await fn(current);
     } catch (error) {
-      if (!dead) host.error(error);
+      if (!dead) host.error(Object.hasOwn(localLabels, error.message) ? Error(t(error.message)) : error);
     } finally {
       busy = false;
       render();

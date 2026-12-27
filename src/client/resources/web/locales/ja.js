@@ -44,7 +44,6 @@ export default {
     'Mod を入れている全員に、リストへ追加するリクエストが届きます。',
   App: 'アプリ',
   Appearance: '外観',
-  Apply: '適用',
   'Aspect ratio': '縦横比',
   'Assign 1–16 players with access': 'アクセス権のあるプレイヤーを 1～16 人割り当てる',
   Author: '作成者',
@@ -124,7 +123,6 @@ export default {
   'Claim {material}': '{material}を担当する',
   Clear: '晴れ',
   'Clear measurement': '測定をクリア',
-  'Clear selection': '選択を解除',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '始点のブロックをクリックします。Shift キーを押しながらクリックすると、手前のマスを選べます。',
   'Click a block to pin the note to.': 'メモを付けるブロックをクリックしてください。',
@@ -390,7 +388,6 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>で作成',
   'Mark blocks mobs can spawn on': 'モブがスポーンできるブロックを表示',
-  'Matches \u00b7 {n} of {total}': '一致 · {total} 個中 {n} 個',
   'Material suggestions': '素材の提案',
   Materials: '資材',
   'Materials · Whole build': '材料 · 建築全体',
@@ -544,7 +541,6 @@ export default {
   'Open on the same server with Litescape.': '同じサーバーで Litescape を使って開いてください。',
   'Open shader settings': 'シェーダー設定を開く',
   'Operators can always see shared schematics.': 'オペレーターは共有された設計図をいつでも閲覧できます。',
-  'Opposite corner': '対角の頂点',
   Orbit: '回転',
   Order: '建築順',
   'Order: previous or next stage': '建築順：前または次の段階',
@@ -723,7 +719,6 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     '自分のMinecraftのテクスチャで建築を見られます。ゲームの.jarファイルか、リソースパックの.zipを選んでください。',
   Select: '選択',
-  'Select a block': 'ブロックを選択',
   'Select an area in Minecraft': 'Minecraft で範囲を選択',
   'Select material': '素材を選択',
   'Select the items you farm to add up their rate.': '集めたいアイテムを選ぶと、その合計の効率が表示されます。',
@@ -939,7 +934,6 @@ export default {
   'This file changed since you opened it': '開いた後にこのファイルが変更されました',
   "This file couldn't be read. It may be too large for this device.":
     'このファイルを読み込めませんでした。この端末には大きすぎるのかもしれません。',
-  'This file has overlapping regions.': 'このファイルには重なっている領域があります。',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -948,7 +942,6 @@ export default {
     'このページは Litescape MOD が配信しています。MOD を導入した Minecraft を起動すると、自動で再接続します。',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'この配置は {names} と重なっているため、共有すると 1 つの共有に統合されます。公開範囲、メモ、協力者、接続されたパーツは引き継がれます。統合後は元に戻せません。',
-  'This replacement could lose block data.': 'この置換でブロックのデータが失われるおそれがあります。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -956,7 +949,6 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'この設計図は Litematica の配置なしで共有されています。所有者にコピーの更新を頼んでください。',
   'This screen is empty.': 'この画面には何もありません。',
-  'This selection would change too many blocks.': 'この範囲では変更するブロックが多すぎます。',
   "This server doesn't let you capture surroundings": 'このサーバーでは周辺を取り込めません',
   "This server doesn't let you see build progress.": 'このサーバーでは建築の進捗を見られません。',
   "This server doesn't let you show where you are.": 'このサーバーでは居場所を表示できません。',

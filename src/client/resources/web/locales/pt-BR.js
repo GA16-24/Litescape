@@ -43,7 +43,6 @@ export default {
     'Quem tem o mod recebe um pedido para adicioná-lo à lista.',
   App: 'Aplicativo',
   Appearance: 'Aparência',
-  Apply: 'Aplicar',
   'Aspect ratio': 'Proporção',
   'Assign 1–16 players with access': 'Atribuir de 1 a 16 jogadores com acesso',
   Author: 'Autor',
@@ -122,7 +121,6 @@ export default {
   'Claim {material}': 'Assumir {material}',
   Clear: 'Limpo',
   'Clear measurement': 'Limpar medição',
-  'Clear selection': 'Limpar seleção',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Clique no bloco inicial. Use Shift + clique para selecionar o espaço logo à frente dele.',
   'Click a block to pin the note to.': 'Clique em um bloco para fixar a nota nele.',
@@ -393,7 +391,6 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Feito com <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Marcar blocos onde criaturas podem surgir',
-  'Matches \u00b7 {n} of {total}': 'Correspondências · {n} de {total}',
   'Material suggestions': 'Sugestões de materiais',
   Materials: 'Materiais',
   'Materials · Whole build': 'Materiais · Construção inteira',
@@ -549,7 +546,6 @@ export default {
   'Open on the same server with Litescape.': 'Abra com o Litescape no mesmo servidor.',
   'Open shader settings': 'Abrir configurações de shaders',
   'Operators can always see shared schematics.': 'Operadores sempre podem ver esquemáticos compartilhados.',
-  'Opposite corner': 'Canto oposto',
   Orbit: 'Orbitar',
   Order: 'Ordem',
   'Order: previous or next stage': 'Ordem: etapa anterior ou próxima',
@@ -728,7 +724,6 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     'Veja as construções com as texturas do seu próprio Minecraft: escolha o arquivo .jar do jogo ou um pacote de recursos .zip.',
   Select: 'Selecionar',
-  'Select a block': 'Selecionar um bloco',
   'Select an area in Minecraft': 'Selecione uma área no Minecraft',
   'Select material': 'Selecionar material',
   'Select the items you farm to add up their rate.': 'Selecione os itens que você farma para somar a taxa deles.',
@@ -951,7 +946,6 @@ export default {
   'This file changed since you opened it': 'O arquivo mudou desde que você o abriu',
   "This file couldn't be read. It may be too large for this device.":
     'Não foi possível ler este arquivo. Talvez ele seja grande demais para este dispositivo.',
-  'This file has overlapping regions.': 'Este arquivo tem regiões sobrepostas.',
   "This file is damaged, or it isn't a schematic": 'Este arquivo está danificado ou não é um esquemático',
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -960,7 +954,6 @@ export default {
     'Esta página é servida pelo mod Litescape. Abra o Minecraft com o mod instalado e a página se reconecta sozinha.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'Esta colocação se sobrepõe a {names}, então compartilhá-la junta tudo em um só compartilhamento. Quem pode ver, notas, colaboradores e partes conectadas são mantidos. Não dá para separá-los depois.',
-  'This replacement could lose block data.': 'Esta substituição pode causar perda de dados dos blocos.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Este esquemático tem mais de 32.768 tipos de blocos, o máximo que o Litescape consegue mostrar',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -968,7 +961,6 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'Esta schematic foi compartilhada sem o posicionamento do Litematica. Peça ao dono para atualizar a cópia.',
   'This screen is empty.': 'Esta tela está vazia.',
-  'This selection would change too many blocks.': 'Esta seleção alteraria blocos demais.',
   "This server doesn't let you capture surroundings": 'Este servidor não permite que você capture os arredores',
   "This server doesn't let you see build progress.": 'Este servidor não deixa você ver o progresso da construção.',
   "This server doesn't let you show where you are.": 'Este servidor não deixa você mostrar onde está.',
