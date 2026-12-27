@@ -3,6 +3,7 @@ import { checkedScope, eachSelected } from './studio-selection.js';
 import { applySwaps, keepsData } from './swap.js';
 
 const empty = Object.freeze([]);
+const emptyBlock = /^(minecraft:)?((cave_|void_)?air|structure_void)$/;
 const tooMany = 'This selection would change too many blocks.';
 
 /** Split palette entries keep their original index through later whole-build swaps and merges. */
@@ -29,7 +30,7 @@ function summary(raw, { palette, origin, count, spatial }) {
     total += count[i];
     stored += storedCounts[i];
   });
-  if (spatial && total > 1048576) throw Error(tooMany);
+  if (spatial && total > 1_048_576) throw Error(tooMany);
   return {
     total,
     stored,
@@ -64,7 +65,7 @@ function cellGroups(sec, { origin, net }) {
 /** One session per file read. A save belongs to both this session and its edit revision. */
 export function studioSession(raw) {
   const count = Array.from(counts(raw.sec, raw.palette.length));
-  const overlap = raw.storedCounts?.some((n, i) => i && n !== count[i]);
+  const overlap = raw.storedCounts?.some((n, i) => n !== count[i] && !emptyBlock.test(raw.palette[i]?.n));
   const initial = {
     palette: raw.palette,
     tex: raw.tex,
@@ -97,7 +98,17 @@ export function studioSession(raw) {
     const edit = history[forward ? cursor : cursor - 1];
     if (comparing || !edit) return false;
     const next = forward ? edit.after : edit.before;
-    sec = next.spatial ? remap(sec, edit.moves, forward) : raw.sec;
+    if (!next.spatial) sec = raw.sec;
+    else if (!forward && draft === initial) {
+      // Undoing a full reversal needs the splits that were discarded when the draft became clean.
+      let start = cursor - 1;
+      while (start && history[start - 1].after.spatial) start--;
+      sec = remap(
+        raw.sec,
+        history.slice(start, cursor - 1).flatMap((e) => e.moves),
+        true,
+      );
+    } else sec = remap(sec, edit.moves, forward);
     draft = next;
     cursor += forward ? 1 : -1;
     revision++;
@@ -112,14 +123,20 @@ export function studioSession(raw) {
     if (box && overlap) throw Error('This file has overlapping regions.');
     const swapped = { palette: draft.palette, tex: draft.tex, terrainFrom: raw.terrainFrom };
     const [indices] = applySwaps(swapped, [{ from, to }], blocks);
-    const selected = box ? new Uint32Array(draft.palette.length) : (raw.storedCounts ?? draft.count);
+    const available = draft.spatial ? draft.count : (raw.storedCounts ?? draft.count);
+    const selected = box ? new Uint32Array(draft.palette.length) : available;
     if (box) eachSelected(sec, scope, (p) => selected[p]++);
     const next = { ...draft, palette: draft.palette.slice(), tex: swapped.tex, spatial: box || draft.spatial };
     const moves = [];
+    const targets = new Map();
+    const key = (i, e) => `${draft.origin[i]}:${e.p || ''}`;
     let matches = 0;
     if (box) {
       next.count = draft.count.slice();
       next.origin = draft.origin.slice();
+      draft.palette.forEach((e, i) => {
+        if (e?.n === to) targets.set(key(i, e), i);
+      });
     }
     for (const i of indices) {
       if (!selected[i]) continue;
@@ -128,17 +145,17 @@ export function studioSession(raw) {
       if (after.air || after.n !== to) return null;
       if (before.be && !keepsData(from, before.be, to, after.be))
         throw Error('This replacement could lose block data.');
-      matches += selected[i];
-      if (!box) {
+      matches += box ? selected[i] : draft.count[i];
+      if (!box || selected[i] === draft.count[i]) {
         next.palette[i] = after;
         continue;
       }
-      let target = next.palette.findIndex(
-        (e, j) => next.origin[j] === draft.origin[i] && e.n === to && e.p === after.p,
-      );
-      if (target < 0) {
-        if (next.palette.length >= 65536) throw Error(tooMany);
+      const state = key(i, after);
+      let target = targets.get(state);
+      if (target === undefined) {
+        if (next.palette.length >= 65_536) throw Error(tooMany);
         target = next.palette.push(after) - 1;
+        targets.set(state, target);
         next.origin.push(draft.origin[i]);
         next.count.push(0);
       }
@@ -148,7 +165,8 @@ export function studioSession(raw) {
     }
     if (!matches) return null;
     next.net = summary(raw, next);
-    if (box) {
+    if (!next.net.stored) moves.length = 0;
+    if (moves.length) {
       const byIndex = [];
       for (const move of moves) {
         move.slots = new Uint32Array(selected[move.before]);
@@ -159,9 +177,10 @@ export function studioSession(raw) {
         if (move) move.slots[--selected[p]] = k;
       });
     }
-    const sections = remap(sec, moves, true);
-    const token = Object.freeze({ count: matches, view: () => view(next, sections) });
-    pending = { token, sections, edit: { before: draft, after: next, moves } };
+    const after = next.net.stored ? next : initial;
+    const sections = after.spatial ? remap(sec, moves, true) : raw.sec;
+    const token = Object.freeze({ count: matches, view: () => view(after, sections) });
+    pending = { token, sections, edit: { before: draft, after, moves } };
     return token;
   }
 
@@ -205,12 +224,17 @@ export function studioSession(raw) {
     },
     async preview(change, draw) {
       const previous = [draft, sec, history, cursor, revision, comparing];
+      if (!change()) return false;
+      const current = revision,
+        original = comparing;
       try {
-        if (!change()) return false;
         await draw(this.view());
         return true;
       } catch (error) {
-        [draft, sec, history, cursor, revision, comparing] = previous;
+        if (current === revision && original === comparing) {
+          pending = undefined;
+          [draft, sec, history, cursor, revision, comparing] = previous;
+        }
         throw error;
       }
     },
