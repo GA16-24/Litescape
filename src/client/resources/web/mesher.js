@@ -165,7 +165,7 @@ function group(iris) {
 /** Builds the chunks whose blocks or neighbors changed, nearest the camera first, and sends each as it's done. */
 async function run(seq, o, me, mine) {
   // A request that differs only in where the camera is (for coarse chunks) keeps what shows, which the page has.
-  const { eye, px, pxAt1, status, maxFaces, studio, ...shows } = o;
+  const { eye, px, pxAt1, status, maxFaces, studio, detail, ...shows } = o;
   const key = JSON.stringify(shows);
   if (V.shown?.key !== key) {
     const vis = visOf(o);
@@ -224,7 +224,8 @@ async function run(seq, o, me, mine) {
     last = performance.now();
   };
   for (const { c, at, d } of list) {
-    const lod = coarse(d);
+    // A Studio selection needs exact cells even at a distance. It never clips the rest of the build.
+    const lod = coarse(d) && !detail?.min.every((v, i) => v < at[i] + size[i] && detail.max[i] >= at[i]);
     const lo = at[1] - (lod ? 2 : 1), // a coarse chunk reads one 2×2×2 cell past its edges
       hi = at[1] + size[1] + (lod ? 1 : 0);
     const sig = `${common}${Math.max(lo, Math.min(hi, o.y0))},${Math.max(lo, Math.min(hi, o.y1))}`;
