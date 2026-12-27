@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { viewOf } from '../src/client/resources/web/fileview.js';
 import { localLists, materialChecked } from '../src/client/resources/web/local-lists.js';
 import { materialTickKeys } from '../src/client/resources/web/materials.js';
+import { entityItems } from '../src/client/resources/web/names.js';
 import { itemAmounts } from '../src/client/resources/web/quantities.js';
 import { toDense } from '../src/client/resources/web/sections.js';
 import {
@@ -391,6 +392,39 @@ test('Sponge needs both gathered marks before hiding a merged row, then remember
         assert.deepEqual([...open().gathered(file)], kept);
       }
     }
+  }
+});
+
+test('a bare Sponge block cannot take an old ID-only mark from an item frame', () => {
+  const id = 'minecraft:stone';
+  const size = { Width: short(1), Height: short(1), Length: short(1) };
+  const Palette = { stone: 0 };
+  const Data = varints([0]);
+  const frame = { Id: 'minecraft:item_frame', Item: { id, count: 1 } };
+  for (const root of [
+    { Version: 2, ...size, Palette, BlockData: Data, Entities: [frame] },
+    { Schematic: { Version: 3, ...size, Blocks: { Palette, Data }, Entities: [{ Id: frame.Id, Data: frame }] } },
+  ]) {
+    const file = 'file:frame';
+    const s = parse(nbt(root));
+    const view = viewOf(s, openTable(s.palette), file);
+    const block = { n: view.palette[1].n, total: 1 };
+    const emats = entityItems(view.entities).map(([id, total]) => ({ id, total }));
+    const item = emats.find((row) => row.id === id);
+    const legacy = materialTickKeys({ ...view, mats: [block], emats, cmats: [] });
+    const disk = new Map([['litweb.gathered', JSON.stringify({ [file]: [id] })]]);
+    const open = () =>
+      localLists(assert.fail, () => ({ getItem: (k) => disk.get(k), setItem: (k, v) => disk.set(k, v) }));
+    const checked = ({ tick }) =>
+      materialChecked(open().gathered(file), tick, legacy.get(tick), view.spongeTicks[tick]);
+    const mark = ({ tick }, on) => open().setGathered(file, tick, on, legacy.get(tick), view.spongeTicks[tick]);
+    assert.ok(!checked(block) && checked(item));
+    mark(block, true);
+    assert.ok(checked(block) && checked(item));
+    mark(block, false);
+    assert.ok(!checked(block) && checked(item));
+    mark(item, false);
+    assert.ok(!checked(block) && !checked(item));
   }
 });
 

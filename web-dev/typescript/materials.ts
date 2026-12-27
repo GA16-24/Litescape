@@ -8,10 +8,12 @@ export function materialTickKeys({
   mats,
   emats,
   cmats,
+  spongeTicks,
 }: {
   mats: readonly Block[];
   emats: readonly Item[];
   cmats: readonly Item[];
+  spongeTicks?: Readonly<Record<string, readonly string[]>>;
 }) {
   const seen = new Set<string>();
   const legacy = new Map<string, string>();
@@ -21,9 +23,16 @@ export function materialTickKeys({
     seen.add(id);
     legacy.set(row.tick, id);
   }
-  for (const row of mats) assign(row, 'block', row.n);
+  // A newly qualified block must not take an old ID-only tick from a frame holding that item.
+  const renamed: Block[] = [];
+  for (const row of mats) {
+    const names = spongeTicks?.[`block|${row.n}`];
+    if (names && !names.includes(row.n)) renamed.push(row);
+    else assign(row, 'block', row.n);
+  }
   for (const row of emats) assign(row, 'entity', row.id);
   for (const row of cmats) assign(row, 'container', row.id);
+  for (const row of renamed) assign(row, 'block', row.n);
   return legacy;
 }
 
