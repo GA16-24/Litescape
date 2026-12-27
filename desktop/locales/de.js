@@ -9,6 +9,8 @@ export default {
   'Add missing mods': 'Fehlende Mods hinzufügen',
   'Add {mods} manually from Modrinth.': 'Füge {mods} manuell von Modrinth hinzu.',
   'Agree to the Minecraft EULA first': 'Stimme zuerst der Minecraft-EULA zu',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    'Alle {n} Cloud-Fenster sind geöffnet. Schließe eines und versuche die übrigen Links erneut.',
   'App version': 'App-Version',
   'Bring All to Front': 'Alle nach vorne bringen',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { cloudLaunch, cloudTarget, original } from './cloud.js';
 import { app, BrowserWindow, dialog, session, stub } from './stub-electron.mjs';
+import { VIEWERS } from './windows.js';
 
 const id = 'abcdefghijklmnop';
 const key = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -138,7 +139,7 @@ test('bad responses never reach the viewer or fall back to another version', asy
   }
 });
 
-test('a Cloud window has its own in-memory session, no local API, and drops the file on revocation', async (t) => {
+async function receiver(t) {
   const hooks = registerHooks({
     resolve(spec, ctx, next) {
       if (spec === 'electron') return { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true };
@@ -166,23 +167,79 @@ test('a Cloud window has its own in-memory session, no local API, and drops the 
       },
     };
   });
-  let current = true;
-  t.mock.method(globalThis, 'fetch', (_url, options) =>
-    options.method ? (current ? version() : new Response(null, { status: 404 })) : file(),
-  );
+  t.after(() => {
+    for (const w of BrowserWindow.getAllWindows()) w.close();
+  });
+  return { openCloud, notice };
+}
+
+const request = (w, path = 'original') =>
+  w.opts.webPreferences.session.protocol.request(new Request(`litescape-app://cloud/${path}`));
+
+test('initial refusal closes only the empty window, failed reloads keep the first session without returning bytes', async (t) => {
+  const { openCloud, notice } = await receiver(t);
+  const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => (options.method ? version() : file()));
   const first = openCloud({}, target);
   const other = openCloud({}, target);
-  const request = (w, path) =>
-    w.opts.webPreferences.session.protocol.request(new Request(`litescape-app://cloud/${path}`));
   assert.equal((await request(first, 'api/state')).status, 404);
-  assert.deepEqual(new Uint8Array(await (await request(first, 'original')).arrayBuffer()), bytes);
-  current = false;
-  assert.equal((await request(other, 'original')).status, 404);
+  assert.deepEqual(new Uint8Array(await (await request(first)).arrayBuffer()), bytes);
+  fetch.mock.mockImplementation((_url, options) => (options.method ? new Response(null, { status: 404 }) : file()));
+  assert.equal((await request(other)).status, 404);
   assert.ok(other.isDestroyed());
   assert.equal(notice.mock.callCount(), 1);
-  assert.ok(!first.isDestroyed());
+  for (const fail of [
+    (_url, options) => (options.method ? new Response(null, { status: 404 }) : file()),
+    () => new Response(null, { status: 410 }),
+    () => {
+      throw new Error('offline');
+    },
+  ]) {
+    fetch.mock.mockImplementation(fail);
+    const denied = await request(first);
+    assert.equal(denied.status, 404);
+    assert.equal(denied.body, null);
+    assert.equal(denied.headers.get('Cache-Control'), 'no-store');
+    assert.equal(notice.mock.callCount(), 1);
+    assert.ok(!first.isDestroyed());
+  }
   first.close();
   assert.equal(first.opts.webPreferences.session.protocol.request, null);
+});
+
+test('a late HEAD cannot close a newer session or deliver superseded bytes', async (t) => {
+  const { openCloud, notice } = await receiver(t);
+  for (const late of [new Response(null, { status: 404 }), version()]) {
+    const window = openCloud({}, target);
+    const checking = Promise.withResolvers();
+    const result = Promise.withResolvers();
+    const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => {
+      if (!options.method) return file();
+      checking.resolve();
+      return result.promise;
+    });
+    const older = request(window);
+    await checking.promise;
+    fetch.mock.mockImplementation((_url, options) => (options.method ? version() : file()));
+    assert.deepEqual(new Uint8Array(await (await request(window)).arrayBuffer()), bytes);
+    result.resolve(late);
+    assert.equal((await older).body, null);
+    assert.ok(!window.isDestroyed());
+    assert.equal(notice.mock.callCount(), 0);
+    window.close();
+    fetch.mock.restore();
+  }
+});
+
+test('at capacity explain how to retry, without spending a view until a window is free', async (t) => {
+  const { openCloud, notice } = await receiver(t);
+  const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => (options.method ? version() : file()));
+  const windows = Array.from({ length: VIEWERS }, () => openCloud({}, target));
+  assert.equal(openCloud({}, target), undefined);
+  assert.match(notice.mock.calls[0].arguments[0].message, /4 Cloud windows.*Close one.*again/);
+  assert.equal(fetch.mock.callCount(), 0);
+  windows[0].close();
+  assert.equal((await request(openCloud({}, target))).status, 200);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('closing the window while the version check runs discards a successful response', async (t) => {
@@ -195,7 +252,7 @@ test('closing the window while the version check runs discards a successful resp
   assert.equal(await trusted.original(target, controller.signal), null);
 });
 
-test('cold argv, macOS open-url and second-instance each reach the receiver once', async (t) => {
+test('coalesce cold argv and early duplicates in order, then accept deliberate retries', async (t) => {
   const hooks = registerHooks({
     resolve(spec, ctx, next) {
       if (spec === 'electron') return { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true };
@@ -225,16 +282,24 @@ test('cold argv, macOS open-url and second-instance each reach the receiver once
   process.argv = [process.execPath, uri];
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   t.mock.method(globalThis, 'fetch', async () => ({ ok: false }));
+  const ready = Promise.withResolvers();
+  t.mock.method(app, 'whenReady', () => ready.promise);
   await import('./main.js');
+  const second = { id, key: 'b'.repeat(32) };
+  app.emit('open-url', { preventDefault() {} }, uri);
+  app.emit('open-url', { preventDefault() {} }, `litescape://open/${id}/${second.key}`);
+  app.emit('second-instance', {}, [process.execPath, uri], stub.userData);
+  assert.deepEqual(opened, []);
+  ready.resolve();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(opened, [target]);
+  assert.deepEqual(opened, [target, second]);
   const main = BrowserWindow.getAllWindows().at(-1);
   const url = main.webContents.getURL();
   app.emit('open-url', { preventDefault() {} }, uri);
   app.emit('second-instance', {}, [process.execPath, '--flag', uri], stub.userData);
   app.emit('open-url', { preventDefault() {} }, `${uri}/`);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(opened, [target, target, target]);
+  assert.deepEqual(opened, [target, second, target, target]);
   assert.equal(main.webContents.getURL(), url);
   assert.equal(BrowserWindow.getAllWindows().length, 1);
 });

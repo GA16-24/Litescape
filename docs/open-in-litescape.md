@@ -18,6 +18,12 @@ Desktop accepts exactly `litescape://open/<id>/<key>`, matched before decoding. 
 2. Immediately before passing the bytes to the bundled viewer, check `HEAD /<id>/v/<key>` for 200 and `text/html; charset=utf-8`. Both requests omit credentials, bypass caches, reject redirects and share a 15-second deadline.
 3. If either request fails, go back to the browser and inspect the shared link again. Never substitute the current version. The viewer opens in a separate, in-memory session without access to local schematic or test server APIs. Revocation cannot take back data already delivered.
 
+During startup, Desktop opens distinct pairs in order. Repeated deliveries of the same pair before startup finishes count as one request. After startup, each attempt makes a fresh check. Up to four Cloud windows can be open at once. When all four are open, Desktop asks you to close one and retry any remaining links, without fetching those files.
+
+Notes and material checks last until you close their window. Reload view requests the exact pair again. If the request fails, the previous view stays open with its notes and checks. Only the latest reload can supply new bytes. To inspect a replacement, return to the shared link in your browser.
+
 ## Verification
 
 Run `node --test desktop/cloud.test.mjs desktop/windows.test.mjs` with Node 24. The receiver tests enable an isolated module copy and intercept all responses. For a joint check use a disposable local Cloud fixture, map only the pinned origin to its loopback Worker in the test harness and enable only the isolated build. An older service returning an HTML 404 on the version check must refuse the handoff. Use a fresh Desktop profile and the same URI on the baseline and candidate. Try a running launch with a different build and an unsaved draft in the first viewer. Repeat with the original replaced between GET and HEAD, then with a hidden build. Confirm the first view survives and no local file appears.
+
+In the first window, pin a note and check off a material. Choose Reload view once while online and again with the test connection offline. Confirm the original view, note and check remain usable alongside the recovery message. With the connection restored, delay one version check, reload again, then fail the delayed check. The newer view should stay open without an error.

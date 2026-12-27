@@ -11,18 +11,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const SCHEME = 'litescape-app';
 const PAGE = `${SCHEME}://cloud/index.html`;
 let count = 0;
-let notice;
+const notices = new Set();
+
+function warn(message) {
+  if (notices.has(message)) return;
+  notices.add(message);
+  dialog.showMessageBox({ type: 'warning', message }).finally(() => notices.delete(message));
+}
 
 function unavailable() {
-  if (notice) return;
-  notice = dialog
-    .showMessageBox({
-      type: 'warning',
-      message: t('This revision could not be opened. Check the shared link again in your browser before downloading.'),
-    })
-    .finally(() => {
-      notice = null;
-    });
+  warn(t('This revision could not be opened. Check the shared link again in your browser before downloading.'));
 }
 
 // Use the bundled viewer's single-file mode. Never serve the local file or Farm Test APIs here.
@@ -37,7 +35,10 @@ async function asset(mod, pathname, id) {
   if (!data) return new Response(null, { status: 404 });
   if (pathname === '/index.html') {
     const meta = `<meta name="litescape-files" content="/original"><meta name="litescape-name" content="Litescape Cloud · ${id}">`;
-    data = data.toString().replace('<html', `<html data-lang="${lang}"`).replace('</head>', `${meta}</head>`);
+    data = data
+      .toString()
+      .replace('<html', `<html data-temporary data-lang="${lang}"`)
+      .replace('</head>', `${meta}</head>`);
   }
   return new Response(data, {
     headers: {
@@ -49,7 +50,9 @@ async function asset(mod, pathname, id) {
 }
 
 export function openCloud(mod, target) {
-  if (!original || !mod || count >= VIEWERS) return unavailable();
+  if (!original || !mod) return unavailable();
+  if (count >= VIEWERS)
+    return warn(t('All {n} Cloud windows are open. Close one and try the remaining links again.', { n: VIEWERS }));
   const isolated = session.fromPartition(`cloud-${randomUUID()}`, { cache: false });
   isolated.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
   const closed = new AbortController();
@@ -65,8 +68,11 @@ export function openCloud(mod, target) {
     closed.abort();
     isolated.protocol.unhandle(SCHEME);
   });
+  let admitted = false;
+  let latest = 0;
   const fail = () => {
-    if (win.isDestroyed()) return;
+    // After the first handoff the viewer owns notes and ticks that exist only in this window.
+    if (admitted || win.isDestroyed()) return;
     win.close();
     unavailable();
   };
@@ -76,11 +82,13 @@ export function openCloud(mod, target) {
     const url = new URL(request.url);
     if (url.host !== 'cloud' || request.method !== 'GET') return new Response(null, { status: 404 });
     if (url.pathname !== '/original') return asset(mod, url.pathname, target.id);
+    const requestId = ++latest;
     const bytes = await original(target, closed.signal);
-    if (!bytes) {
-      fail();
-      return new Response(null, { status: 404 });
+    if (requestId !== latest || closed.signal.aborted || !bytes) {
+      if (requestId === latest) fail();
+      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
+    admitted = true;
     return new Response(bytes, {
       headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream' },
     });

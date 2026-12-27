@@ -199,6 +199,7 @@ export default {
   "Couldn't read the shared placement": 'Impossible de lire le placement partagé',
   "Couldn't read {name}.": 'Impossible de lire {name}.',
   "Couldn't record the video": 'Impossible d’enregistrer la vidéo',
+  "Couldn't reload this revision": 'Impossible de recharger cette version',
   "Couldn't remove it": 'Impossible de la retirer',
   "Couldn't replace the block": 'Impossible de remplacer le bloc',
   "Couldn't save screenshot": 'Impossible d’enregistrer la capture',
@@ -491,6 +492,8 @@ export default {
   'Not set, so no mobs spawn.': "Non défini, donc aucune créature n'apparaît.",
   'Note {n}: {text}': 'Note {n} : {text}',
   Notes: 'Notes',
+  'Notes and material checks last only until you close this window.':
+    'Les notes et les coches de la liste de matériaux disparaissent à la fermeture de cette fenêtre.',
   'Notes on blocks': 'Notes sur les blocs',
   'Notes stay here and are not included in the copy.': 'Les notes restent ici et ne figurent pas dans la copie.',
   'Nothing has reached its containers yet.': "Rien n'est encore arrivé dans ses conteneurs.",
@@ -828,6 +831,8 @@ export default {
   'Starting the test server…': 'Démarrage du serveur de test…',
   'State changed': 'État modifié',
   'Still missing': 'Encore manquant',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    'La vue précédente reste affichée. Vérifiez à nouveau le lien partagé dans votre navigateur.',
   'Stop accepting': 'Ne plus accepter',
   'Stop accepting {placed} for {block}': 'Ne plus accepter {placed} à la place de {block}',
   'Stop measuring': 'Arrêter la mesure',

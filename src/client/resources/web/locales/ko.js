@@ -198,6 +198,7 @@ export default {
   "Couldn't read the shared placement": '공유된 배치를 읽지 못했습니다',
   "Couldn't read {name}.": '{name}을(를) 읽지 못했습니다.',
   "Couldn't record the video": '동영상을 녹화하지 못했어요',
+  "Couldn't reload this revision": '이 버전을 다시 불러올 수 없습니다',
   "Couldn't remove it": '제거하지 못했습니다',
   "Couldn't replace the block": '블록을 바꾸지 못했습니다',
   "Couldn't save screenshot": '스크린샷을 저장하지 못했습니다',
@@ -480,6 +481,8 @@ export default {
   'Not set, so no mobs spawn.': '설정하지 않아 몹이 스폰되지 않습니다.',
   'Note {n}: {text}': '메모 {n}: {text}',
   Notes: '메모',
+  'Notes and material checks last only until you close this window.':
+    '이 창을 닫으면 메모와 재료 목록의 체크 표시가 사라집니다.',
   'Notes on blocks': '블록 메모',
   'Notes stay here and are not included in the copy.': '메모는 여기에 남으며 사본에 포함되지 않습니다.',
   'Nothing has reached its containers yet.': '아직 보관함에 들어온 것이 없습니다.',
@@ -809,6 +812,8 @@ export default {
   'Starting the test server…': '테스트 서버 시작 중…',
   'State changed': '상태 변경',
   'Still missing': '아직 없음',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    '이전 화면을 계속 표시합니다. 브라우저에서 공유 링크를 다시 확인하세요.',
   'Stop accepting': '허용 중지',
   'Stop accepting {placed} for {block}': '{block} 대신 {placed} 허용 중지',
   'Stop measuring': '측정 종료',

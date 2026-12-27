@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '없는 모드 추가',
   'Add {mods} manually from Modrinth.': 'Modrinth에서 {mods} 모드를 직접 추가하세요.',
   'Agree to the Minecraft EULA first': '먼저 Minecraft EULA에 동의하세요',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    '클라우드 창 {n}개가 모두 열려 있습니다. 하나를 닫고 나머지 링크를 다시 열어 보세요.',
   'App version': '앱 버전',
   'Bring All to Front': '모두 앞으로 가져오기',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

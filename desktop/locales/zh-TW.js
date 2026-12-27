@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '加入缺少的模組',
   'Add {mods} manually from Modrinth.': '請從 Modrinth 手動加入 {mods}。',
   'Agree to the Minecraft EULA first': '請先同意 Minecraft EULA',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    '已開啟全部 {n} 個雲端視窗。請關閉一個視窗，再試一次尚未開啟的連結。',
   'App version': '應用程式版本',
   'Bring All to Front': '將全部移至最前',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

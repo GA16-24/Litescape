@@ -201,6 +201,7 @@ export default {
   "Couldn't read the shared placement": '共有された配置を読み込めませんでした',
   "Couldn't read {name}.": '{name}を読み込めませんでした。',
   "Couldn't record the video": '動画を録画できませんでした',
+  "Couldn't reload this revision": 'このバージョンを再読み込みできませんでした',
   "Couldn't remove it": '削除できませんでした',
   "Couldn't replace the block": 'ブロックを置き換えられませんでした',
   "Couldn't save screenshot": 'スクリーンショットを保存できませんでした',
@@ -484,6 +485,8 @@ export default {
   'Not set, so no mobs spawn.': '未設定のため、モブは湧きません。',
   'Note {n}: {text}': 'メモ {n}: {text}',
   Notes: 'メモ',
+  'Notes and material checks last only until you close this window.':
+    'このウィンドウを閉じると、メモと材料リストのチェックは消えます。',
   'Notes on blocks': 'ブロックのメモ',
   'Notes stay here and are not included in the copy.': 'メモはここに残り、コピーには含まれません。',
   'Nothing has reached its containers yet.': 'まだコンテナに何も入っていません。',
@@ -817,6 +820,8 @@ export default {
   'Starting the test server…': 'テストサーバーを起動中…',
   'State changed': '状態の変更',
   'Still missing': '未設置',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    '前の表示のままです。ブラウザーで共有リンクをもう一度確認してください。',
   'Stop accepting': '認めるのをやめる',
   'Stop accepting {placed} for {block}': '{block} の代わりの {placed} を認めるのをやめる',
   'Stop measuring': '計測を終了',

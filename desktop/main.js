@@ -129,13 +129,18 @@ const launchFiles = (argv, cwd) =>
     launchArgs(argv).filter((arg) => !/^litescape:/i.test(arg)),
     cwd,
   );
-let pendingCloud = cloudLaunch(launchArgs(process.argv));
+const pendingCloud = new Map();
 let viewerMod;
 function routeCloud(target) {
-  if (quitting || updater?.installing()) return;
-  if (!ready) pendingCloud = target;
-  else raise(openCloud(viewerMod, target));
+  if (!target || quitting) return;
+  if (!ready) {
+    // The same launch can arrive in argv and open-url. Keep one extra pair to trigger the capacity notice.
+    if (pendingCloud.size <= VIEWERS) pendingCloud.set(target.id + target.key, target);
+    return;
+  }
+  if (!updater?.installing()) raise(openCloud(viewerMod, target));
 }
+routeCloud(cloudLaunch(launchArgs(process.argv)));
 let pending = launchFiles(process.argv, process.cwd());
 let openFiles = (paths) => pending.push(...paths);
 app.on('second-instance', (_e, argv, cwd) => {
@@ -706,8 +711,8 @@ app.whenReady().then(async () => {
   ready = true;
   openViewer();
   setupInstaller();
-  if (pendingCloud) routeCloud(pendingCloud);
-  pendingCloud = null;
+  for (const target of pendingCloud.values()) routeCloud(target);
+  pendingCloud.clear();
   updater = setupUpdates(viewers, () => changes > 0 || opening.length > 0 || server.state !== 'stopped');
   // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
   // only open its own address with another hash, which a new window could load anyway. False at the cap.

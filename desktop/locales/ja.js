@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '足りない MOD を追加',
   'Add {mods} manually from Modrinth.': 'Modrinth から {mods} を手動で追加してください。',
   'Agree to the Minecraft EULA first': '先に Minecraft EULA に同意してください',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    'クラウドのウィンドウが上限の {n} 個に達しました。1 つ閉じてから、残りのリンクをもう一度開いてください。',
   'App version': 'アプリのバージョン',
   'Bring All to Front': 'すべてを手前に移動',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":

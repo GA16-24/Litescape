@@ -200,6 +200,7 @@ export default {
   "Couldn't read the shared placement": 'Не удалось прочитать опубликованное размещение',
   "Couldn't read {name}.": 'Не удалось прочитать {name}.',
   "Couldn't record the video": 'Не удалось записать видео',
+  "Couldn't reload this revision": 'Не удалось перезагрузить эту версию',
   "Couldn't remove it": 'Не удалось убрать',
   "Couldn't replace the block": 'Не удалось заменить блок',
   "Couldn't save screenshot": 'Не удалось сохранить снимок',
@@ -501,6 +502,8 @@ export default {
   'Not set, so no mobs spawn.': 'Не задано, поэтому мобы не появляются.',
   'Note {n}: {text}': 'Заметка {n}: {text}',
   Notes: 'Заметки',
+  'Notes and material checks last only until you close this window.':
+    'При закрытии этого окна заметки и отметки в списке материалов исчезнут.',
   'Notes on blocks': 'Заметки на блоках',
   'Notes stay here and are not included in the copy.': 'Заметки остаются здесь и не входят в копию.',
   'Nothing has reached its containers yet.': 'В хранилища пока ничего не попало.',
@@ -838,6 +841,8 @@ export default {
   'Starting the test server…': 'Запуск тестового сервера…',
   'State changed': 'Состояние изменено',
   'Still missing': 'Ещё не поставлено',
+  'Still showing the previous view. Check the shared link again in your browser.':
+    'По-прежнему показан предыдущий вид. Снова проверьте общую ссылку в браузере.',
   'Stop accepting': 'Больше не принимать',
   'Stop accepting {placed} for {block}': 'Больше не принимать {placed} вместо {block}',
   'Stop measuring': 'Завершить измерение',
