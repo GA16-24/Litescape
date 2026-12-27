@@ -5,7 +5,7 @@ import { readLitematic } from '../src/client/resources/web/schematic.js';
 import { blockAt, toDense } from '../src/client/resources/web/sections.js';
 import { selectionBox } from '../src/client/resources/web/studio-selection.js';
 import { studioSession } from '../src/client/resources/web/studio-session.js';
-import { viewOf } from './farm.js';
+import { blockOf, viewOf } from './farm.js';
 import { dbl, nbt, pack } from './nbt-fixture.mjs';
 import { openTable } from './openlook.js';
 import { blockDigest, replaceCells } from './replace.js';
@@ -106,4 +106,86 @@ test('Erase one plank in a signed roof, cancel, compare, undo, redo and reopen',
   assert.equal(blockDigest(reopened), copy.blocks);
   assert.deepEqual([...toDense(reopened.blocks)], untouched.with(8, 0));
   assert.deepEqual([...toDense(source.blocks)], untouched);
+});
+
+test('Erase requires a fresh single occupied selection and an exact replay', () => {
+  const { session: s, box, write } = fixture();
+  const old = s.erase(box(3, 1));
+  for (const invalid of [null, { kind: 'all' }, box(2, 1, 3), box(4, 0), box(1, 0), box(-1, 0)]) {
+    assert.equal(s.erase(invalid), null);
+    assert.equal(s.apply(old), false);
+  }
+  const plan = s.erase(box(3, 1));
+  const request = plan.check();
+  const [step] = request.shifts.steps;
+  for (const steps of [
+    [],
+    [step, step],
+    [['erase', 7, 1, 'minecraft:oak_planks']],
+    [['erase', 8, 2, 'minecraft:oak_planks']],
+    [['erase', 8, 1, 'minecraft:oak_door']],
+    [['erase', 8, 1]],
+    [['erase', [7, 8], 1, 'minecraft:oak_planks']],
+  ]) {
+    const forged = { ...request, shifts: { steps, paint: [] } };
+    assert.equal(write(forged, true).ok, undefined);
+    assert.equal(write(forged).out, undefined);
+  }
+  assert.equal(write({ ...request, shifts: undefined }).out, undefined);
+  assert.equal(write({ ...request, stored: 2, cells: [[1, 'minecraft:air', '', [7, 8]]] }).out, undefined);
+  assert.ok(s.apply(plan));
+  assert.equal(s.erase(box(3, 1)), null);
+  assert.equal(s.count('minecraft:oak_planks', { kind: 'all' }).count, 2);
+  assert.ok(s.compare());
+  assert.equal(s.erase(box(2, 1)), null);
+});
+
+test('Erase refuses unsafe data, hidden coverage and inconsistent counts before preview and save', () => {
+  const at = { x: 1, y: 0, z: 1 };
+  for (const change of [
+    (r) => (r.Metadata.TotalBlocks = 6),
+    (r) => (r.Regions.Roof.TileEntities = [at]),
+    (r) => (r.Regions.Roof.PendingBlockTicks = [at]),
+    (r) => (r.Regions.Roof.PendingFluidTicks = [at]),
+    (r) => (r.Regions.Roof.Entities = [{ id: 'minecraft:pig', Pos: dbl(1.5, 0, 1.5) }]),
+    (r) => (r.Regions.Roof.BlockStatePalette = [palette[0], { Name: 'minecraft:oak_door' }, ...palette.slice(2)]),
+    (r) => (r.Regions.Roof.BlockStatePalette = [palette[0], { ...palette[1], Custom: 1 }, ...palette.slice(2)]),
+    (r) =>
+      (r.Regions.Shadow = {
+        Position: { x: -3, y: 5, z: 6 },
+        Size: { x: 1, y: 1, z: 1 },
+        BlockStatePalette: palette,
+        BlockStates: pack([0], 2),
+      }),
+  ]) {
+    const root = roof();
+    change(root);
+    const { session: s, box, write } = fixture(root);
+    const plan = s.erase(box(3, 1));
+    assert.equal(write(plan.check(), true).ok, undefined);
+    assert.equal(write(plan.check()).out, undefined);
+    s.cancelPlan();
+    assert.equal(s.canUndo, false);
+  }
+});
+
+test('Replace, then move into an erased position. Erasing the moved block leaves two holes', () => {
+  const { session: s, box, write } = fixture();
+  const stone = 'minecraft:stone';
+  const apply = (plan) => {
+    if (plan.check) assert.deepEqual(write(plan.check(), true), { ok: true });
+    assert.ok(s.apply(plan));
+  };
+  apply(s.plan('minecraft:oak_planks', stone, new Map([[stone, blockOf(table, stone)]]), box(2, 1)));
+  apply(s.erase(box(3, 1)));
+  apply(s.move(box(2, 1), [1, 0, 0]));
+  const moved = nbt(roof([2, 1, 0, 0, 2, 3], 6));
+  assert.deepEqual(gunzipSync(write(s).out), gunzipSync(moved));
+  apply(s.erase(box(3, 1)));
+  const erased = nbt(roof([2, 1, 0, 0, 0, 3], 5));
+  assert.deepEqual(gunzipSync(write(s).out), gunzipSync(erased));
+  assert.ok(s.undo());
+  assert.deepEqual(gunzipSync(write(s).out), gunzipSync(moved));
+  assert.ok(s.redo());
+  assert.deepEqual(gunzipSync(write(s).out), gunzipSync(erased));
 });
