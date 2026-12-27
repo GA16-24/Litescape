@@ -8,10 +8,12 @@ export function materialTickKeys({
   mats,
   emats,
   cmats,
+  spongeTicks,
 }: {
   mats: readonly Block[];
   emats: readonly Item[];
   cmats: readonly Item[];
+  spongeTicks?: Readonly<Record<string, { qualified: boolean; sources: number[]; total?: number }>>;
 }) {
   const seen = new Set<string>();
   const legacy = new Map<string, string>();
@@ -21,7 +23,18 @@ export function materialTickKeys({
     seen.add(id);
     legacy.set(row.tick, id);
   }
-  for (const row of mats) assign(row, 'block', row.n);
+  // Either the original bare block or a held item could have owned this ID.
+  // Reserve it even when a replacement removes the block from the current view.
+  if (spongeTicks) {
+    for (const row of [...emats, ...cmats]) {
+      if (row.total && spongeTicks[`block|${row.id}`]?.qualified === false) seen.add(row.id);
+    }
+  }
+  for (const row of mats) {
+    assign(row, 'block', row.n);
+    const group = spongeTicks?.[`block|${row.n}`];
+    if (group) group.total = row.total;
+  }
   for (const row of emats) assign(row, 'entity', row.id);
   for (const row of cmats) assign(row, 'container', row.id);
   return legacy;

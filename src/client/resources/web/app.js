@@ -20,7 +20,7 @@ import { holdImeKeys } from './ime.js';
 import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
-import { localLists, MAX_PINS, pinIndex, pinTarget, shiftPins } from './local-lists.js';
+import { localLists, MAX_PINS, materialChecked, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
 import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
@@ -28,7 +28,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
 import { blockSpan, pickVoxel } from './picking.js';
 import { qr } from './qr.js';
-import { bundles, itemAmounts } from './quantities.js';
+import { bundles, itemAmounts, spongeTicks } from './quantities.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
@@ -1270,6 +1270,7 @@ async function withSwaps(data, swaps) {
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
 async function show(desc, data, token, changedView, local = false) {
+  data.spongeTicks = spongeTicks(data, !!FILES);
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {
@@ -3772,7 +3773,7 @@ function renderInspector() {
   const inv = S.api?.inv; // only from the game this page runs in, never in a shared or exported copy
   const board = claims.visible();
   const ticks = gathered();
-  const checked = (m) => ticks.has(m.tick) || ticks.has(data.legacyTicks.get(m.tick));
+  const checked = (m) => materialChecked(ticks, m.tick, data.legacyTicks.get(m.tick), data.spongeTicks?.[m.tick]);
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
   for (const m of data.mats) {
     m.have = Math.min(pool[m.item] ?? 0, m.left);
@@ -6779,7 +6780,7 @@ function gathered() {
   return lists.gathered(gatheredKey());
 }
 function setGathered(n, on) {
-  lists.setGathered(gatheredKey(), n, on, S.data.legacyTicks.get(n));
+  lists.setGathered(gatheredKey(), n, on, S.data.legacyTicks.get(n), S.data.spongeTicks?.[n]);
   renderInspector();
 }
 

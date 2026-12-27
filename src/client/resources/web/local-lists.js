@@ -207,6 +207,19 @@ function withTicks(records, id, { changes, moving }) {
   return result;
 }
 
+const confirmation = (item, group) => `sponge|${item}|${group.total}|${group.sources}`;
+
+// A qualified mark alone may cover only part of a combined row. Even both old
+// marks can fall short when a bare cell now needs more items (e.g. a double slab).
+export function materialChecked(ticks, item, legacy, group) {
+  const checked = ticks.has(item) || ticks.has(legacy);
+  if (!group || (!group.qualified && checked)) return checked;
+  if (group.recheck && (!checked || !ticks.has(confirmation(item, group)))) return false;
+  if (group.qualified && !checked) return false;
+  for (const n of group.aliases) if (!ticks.has(`block|${n}`) && !ticks.has(n)) return false;
+  return true;
+}
+
 export function localLists(warn, storage = () => localStorage) {
   const pins = { changes: new Map(), moving: new Set() };
   const ticks = { changes: new Map(), moving: new Set() };
@@ -336,12 +349,23 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
-    setGathered(id, item, on, legacy) {
+    setGathered(id, item, on, legacy, group) {
       const changes = queue(ticks, id).actions;
       if (!changes.at(-1)?.items) changes.push({ items: new Map() });
       const { items } = changes.at(-1);
       items.set(item, on);
       if (!on && legacy) items.set(legacy, false);
+      if (on && group?.qualified && group.recheck) items.set(confirmation(item, group), true);
+      // Clearing the row also clears confirmations made with another table.
+      if (!on && group) {
+        for (const key of withTicks(latest(TICKS), id, ticks)) {
+          if (key.startsWith(`sponge|${item}|`)) items.set(key, false);
+        }
+      }
+      for (const n of group?.aliases ?? []) {
+        items.set(`block|${n}`, on);
+        if (!on) items.set(n, false);
+      }
       save();
     },
     move(from, to) {
