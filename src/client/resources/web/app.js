@@ -450,6 +450,8 @@ function eligibleStudio() {
 function leaveStudio(next, original, isolated, stage, resume) {
   if (!$('palette').hidden) closePalette();
   studio.destroy();
+  studio.bounds.set(null);
+  scene.remove(studio.bounds.line);
   studio = null;
   parentSearch = null;
   setPickMode(null);
@@ -559,7 +561,7 @@ enterStudio.onclick = async () => {
       css.href = 'studio.css';
       document.head.append(css);
     }
-    const { workspace } = await import('./studio.js');
+    const [{ workspace }, { studioBounds }] = await Promise.all([import('./studio.js'), import('./studio-bounds.js')]);
     if (before !== S.data || !canEnterStudio()) return;
     hideHover();
     views.close();
@@ -567,6 +569,10 @@ enterStudio.onclick = async () => {
     const original = S.desc.id;
     const isolated = before.mats[S.iso]?.n;
     const stage = S.layerMode === 'order' ? S.step : null;
+    const bounds = studioBounds(zoneBox, (toggled) => {
+      needsRender = true;
+      if ((toggled && SH.settings.enabled) || S.data?.nonAir > LOD_BLOCKS) remesh();
+    });
     studio = workspace({
       S,
       canvas,
@@ -585,6 +591,7 @@ enterStudio.onclick = async () => {
       measure: (on) => setPickMode(on ? 'measure' : null),
       endpoint: measureClick,
       preview: studioPreview,
+      bounds: bounds.set,
       draw: drawStudio,
       leave: (next, resume) => leaveStudio(next, original, isolated, stage, resume),
       historyFile: (hash) => {
@@ -611,6 +618,8 @@ enterStudio.onclick = async () => {
         needsRender = true;
       },
     });
+    studio.bounds = bounds;
+    scene.add(bounds.line);
     before.pendingView = null; // Keep the ranks, but don't let a delayed Details recall move the Studio camera.
     // Order and isolation belong to Details. A late order reply must not remesh a checked copy.
     if (S.iso >= 0 || stage !== null) {
@@ -1028,6 +1037,7 @@ function meshOpts() {
     separateAo: !!iris?.separateAo,
     maxFaces: MAX_FACES,
     studio: !!studioMesh,
+    detail: studio?.bounds.box,
     eye: camera.position.toArray(),
     ...lodView(),
   };
@@ -7817,8 +7827,15 @@ if (iris)
     renderInspector();
   };
 
+// Like Measure, the selection outline is part of the plain scene.
 const shaderWanted = () =>
-  !!iris && SH.settings.enabled && SH.live && camera === persp && S.pickMode !== 'measure' && lightFits();
+  !!iris &&
+  SH.settings.enabled &&
+  SH.live &&
+  camera === persp &&
+  S.pickMode !== 'measure' &&
+  !studio?.bounds.box &&
+  lightFits();
 function shaderOn() {
   return shaderWanted() && SH.meshReady && !!S.data && !iris.lost && $('overlay').hidden;
 }
