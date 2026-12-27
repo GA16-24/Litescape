@@ -98,7 +98,9 @@ export function workspace(host) {
         selected = session.occupiedIndex(materials.find((m) => m === d.mats[S.iso]) || materials[0]);
     }
     first = new Map();
-    if (!pending) recount();
+    // A layer change can finish after the catalog lookup. Count the committed draft's
+    // slots against the completed preview mesh before enabling Apply.
+    recount();
     if (!S.vis) return;
     eachBlock(d.sec, (_, p, k, x, y, z) => {
       if (!S.vis?.[k]) return;
@@ -240,7 +242,7 @@ export function workspace(host) {
     const confirm = session.stored && !receipt && approved !== entry.key;
     approved = null;
     if (file && !blocked && !confirm) {
-      host.leave(file, true);
+      host.leave(file, { resume: true });
       return true;
     }
     // Native keys and mouse buttons have already moved the cursor. Return without replacing
@@ -421,6 +423,7 @@ export function workspace(host) {
     modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
   }
   function leave(next) {
+    if (pending) return host.leave(next, { reload: true });
     if (next || !S.vis || !session.stored || session.comparing) return host.leave(next);
     return run(async () => {
       await host.draw(session.view(true));
@@ -430,12 +433,23 @@ export function workspace(host) {
   function action(id, value) {
     if (id === 'close') return dialog.close();
     if (busy || dead) return;
-    if (lookup && !['fit', 'zoom', 'grid', 'sidebar', 'inspector'].includes(id)) invalidate();
+    if (lookup && !['fit', 'zoom', 'grid', 'sidebar', 'inspector', 'all', 'below', 'single'].includes(id)) invalidate();
+    if (id === 'exit') {
+      // Cancel invalidates the plan before drawing. If that draw failed, Details can
+      // still discard the draft without trying to render it again.
+      if (pending?.request.live()) return run(cancelPreview).then(() => action(id, value));
+      if (session.stored && !receipt) return askDiscard(() => leave(value));
+      return leave(value);
+    }
+    if (id === 'discard') {
+      dialog.close();
+      return discard();
+    }
     const s = state();
     if (pending) {
       if (id === 'apply' && s.canApply) return run(applyPreview);
       if (id === 'cancel') return run(cancelPreview);
-      if (id === 'select' || id === 'extend' || id === 'exit')
+      if (id === 'select' || id === 'extend')
         return run(cancelPreview).then(() => {
           if (!pending) return action(id, value);
         });
@@ -596,12 +610,6 @@ export function workspace(host) {
           host.grid(grid);
         });
       }
-      case 'exit':
-        if (session.stored && !receipt) return askDiscard(() => leave(value));
-        return leave(value);
-      case 'discard':
-        dialog.close();
-        return discard();
     }
     render();
   }

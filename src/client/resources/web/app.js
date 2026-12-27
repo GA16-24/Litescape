@@ -447,7 +447,7 @@ function eligibleStudio() {
     !!S.data.revision
   );
 }
-function leaveStudio(next, original, isolated, stage, resume) {
+function leaveStudio(next, original, isolated, stage, { resume, reload } = {}) {
   if (!$('palette').hidden) closePalette();
   studio.destroy();
   studio.bounds.set(null);
@@ -464,7 +464,14 @@ function leaveStudio(next, original, isolated, stage, resume) {
     }
     if (isolated) S.iso = S.data.mats.findIndex((m) => m.n === isolated);
   }
-  if (!S.vis) {
+  if (reload || !S.vis) {
+    // Rollback may have restored the preview. Drop it before Details can export
+    // anything, even if the fresh read fails. Keep this file's unfinished notes.
+    S.data = S.vis = null;
+    S.iso = -1;
+    for (const c of [...chunkMeshes.keys()]) dropChunk(c);
+    root.remove(entityMeshes);
+    renderInspector();
     resize();
     return open(S.desc, { force: true });
   }
@@ -593,7 +600,7 @@ enterStudio.onclick = async () => {
       preview: studioPreview,
       bounds: bounds.set,
       draw: drawStudio,
-      leave: (next, resume) => leaveStudio(next, original, isolated, stage, resume),
+      leave: (next, options) => leaveStudio(next, original, isolated, stage, options),
       historyFile: (hash) => {
         const d = parseHash(hash);
         return d?.type === 'file' && exists(d) ? d : null;

@@ -644,35 +644,128 @@ async function studioCopy(page, source, path, farm) {
 
 async function studioRoof(page, source, dest) {
   const initial = page.url();
-  const key = (name) => page.keyboard.press(name);
-  await page.locator('#overlay').waitFor({ state: 'hidden' });
-  await page.click('#studio-enter');
-  await page.locator('#gl:focus').waitFor();
-  // Clamp the keyboard cursor to the front left roof plank, regardless of where the pointer was.
-  for (const k of ['ArrowLeft', 'ArrowLeft', 'PageUp', 'PageUp', 'PageUp', 'ArrowDown', 'Enter']) await key(k);
-  await page.locator('[data-tool=corner]:visible').waitFor();
-  await key('ControlOrMeta+k');
-  await page.fill('#palette-input', 'oak');
-  await page.keyboard.down('Escape');
-  await page.keyboard.down('Escape');
-  await page.keyboard.up('Escape');
-  assert.ok(await page.locator('#gl:focus').count());
-  assert.ok(await page.locator('[data-tool=corner]').isVisible());
-  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'Shift+Enter']) await key(k);
-  const preview = async () => {
-    await key('r');
+  const mesher = page.workers().find((worker) => worker.url().endsWith('/mesher.js'));
+  const selectRoof = async () => {
+    const key = (name) => page.keyboard.press(name);
+    await page.locator('#overlay').waitFor({ state: 'hidden' });
+    await page.click('#studio-enter');
+    await page.locator('#gl:focus').waitFor();
+    // Clamp the keyboard cursor to the front left roof plank, regardless of where the pointer was.
+    for (const k of ['ArrowLeft', 'ArrowLeft', 'PageUp', 'PageUp', 'PageUp', 'ArrowDown', 'Enter']) await key(k);
+    await page.locator('[data-tool=corner]:visible').waitFor();
+    await key('ControlOrMeta+k');
+    await page.fill('#palette-input', 'oak');
+    await page.keyboard.down('Escape');
+    await page.keyboard.down('Escape');
+    await page.keyboard.up('Escape');
+    assert.ok(await page.locator('#gl:focus').count());
+    assert.ok(await page.locator('[data-tool=corner]').isVisible());
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'Shift+Enter']) await key(k);
+  };
+  const apply = page.locator('[data-tool=apply]');
+  const cancel = page.locator('[data-tool=cancel]');
+  const exit = page.locator('#st-header [data-action=exit]');
+  const choose = async (block = 'spruce_planks') => {
+    await page.focus('#gl');
+    await page.keyboard.press('r');
     const input = page.locator('#palette-input');
-    await input.fill('minecraft:spruce_planks');
+    await input.fill(`minecraft:${block}`);
     await input.press('Enter');
+  };
+  const preview = async () => {
     await page.locator('[data-tool=apply]:enabled').waitFor();
     assert.ok(await page.locator('#st-header [data-action=undo]').isDisabled());
     assert.ok(await page.locator('#st-panel [data-action=review]').isDisabled());
   };
+  await selectRoof();
+  // Answer the block lookup before the slider's visibility arrives. Its old mesh
+  // generation will be superseded, so the preview itself must report hidden matches.
+  await page.evaluate(() => {
+    const get = window.fetch;
+    window.fetch = async (...args) => {
+      if (args[0].startsWith('api/block?')) {
+        window.fetch = get;
+        await new Promise((resolve) => {
+          window.releaseBlock = resolve;
+        });
+      }
+      return get(...args);
+    };
+  });
+  await choose();
+  await page.waitForFunction(() => !!window.releaseBlock);
+  await mesher.evaluate(() => {
+    const post = self.postMessage;
+    self.layer = Promise.withResolvers();
+    self.postMessage = (message, ...args) => {
+      if (!message.vis) return post.call(self, message, ...args);
+      self.postMessage = post;
+      self.layer.resolve();
+    };
+  });
+  await page.fill('#st-layer', '0');
+  await mesher.evaluate(() => self.layer.promise);
+  await page.evaluate(() => window.releaseBlock());
   await preview();
-  await page.click('[data-tool=cancel]');
-  await page.locator('[data-tool=replace]:enabled').waitFor();
+  const counts = page.locator('.st-readout span');
+  assert.match(await counts.textContent(), /6 (hidden|ausgeblendet)/);
+  await cancel.click();
+  await page.click('#st-modes [data-action=all]');
+  await choose();
   await preview();
-  await page.click('[data-tool=apply]');
+  assert.doesNotMatch(await counts.textContent(), /6 (hidden|ausgeblendet)/);
+
+  // A failed Cancel can leave either the preview mesh or no mesh. Details must
+  // never depend on that same failing draft, or expose the preview on a failed read.
+  for (const dirty of [false, true]) {
+    if (dirty) {
+      await apply.click();
+      await page.locator('[data-tool=replace]:enabled').waitFor();
+      await choose('stone');
+      await preview();
+    }
+    await mesher.evaluate((rollback) => {
+      const chunk = self.chunk;
+      let attempts = 0;
+      self.chunk = (opts, ...args) => {
+        if (opts.studio && (!rollback || ++attempts % 2)) throw Error('Draft unavailable');
+        return chunk(opts, ...args);
+      };
+      self.restoreChunk = () => {
+        self.chunk = chunk;
+      };
+    }, dirty);
+    await cancel.click();
+    await page.click('#toasts .error .t-close');
+    assert.ok(await apply.isDisabled());
+    assert.ok(await cancel.isEnabled());
+    assert.ok(await page.locator('#st-panel [data-action=review]').isDisabled());
+    await exit.click();
+    if (dirty) {
+      await page.locator('#st-dialog [data-action=close]').first().click();
+      assert.ok(await cancel.isEnabled());
+      await exit.click();
+      await page.evaluate(() => {
+        const get = window.fetch;
+        window.fetch = (...args) => {
+          if (!args[0].startsWith('api/view?')) return get(...args);
+          window.fetch = get;
+          return Promise.resolve(Response.json({ error: 'Unavailable' }, { status: 400 }));
+        };
+      });
+      await page.click('[data-action=discard]');
+      await page.locator('#overlay [data-go]').waitFor();
+      assert.ok(await page.isDisabled('#act-export'));
+      assert.equal(await page.locator('#jump-mats').count(), 0);
+      await page.click('#overlay [data-go]');
+    }
+    await page.locator('#jump-mats').waitFor();
+    await mesher.evaluate(() => self.restoreChunk());
+    await selectRoof();
+    await choose();
+    await preview();
+  }
+  await apply.click();
   await page.click('#st-header [data-action=undo]');
   await page.click('#st-header [data-action=redo]');
   await page.locator('[data-tool=replace]:enabled').waitFor();
