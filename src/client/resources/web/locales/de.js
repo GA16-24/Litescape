@@ -43,6 +43,7 @@ export default {
     'Alle mit der Mod erhalten eine Anfrage, es zu ihrer Liste hinzuzufügen.',
   App: 'App',
   Appearance: 'Darstellung',
+  Apply: 'Anwenden',
   'Aspect ratio': 'Seitenverhältnis',
   'Assign 1–16 players with access': '1–16 Spieler mit Zugriff zuweisen',
   Author: 'Autor',
@@ -122,10 +123,10 @@ export default {
   'Claim {material}': '{material} übernehmen',
   Clear: 'Klar',
   'Clear measurement': 'Messung löschen',
+  'Clear selection': 'Auswahl aufheben',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Klicke auf den Startblock. Mit Umschalt + Klick wählst du das Feld direkt davor aus.',
   'Click a block to pin the note to.': 'Klicke auf einen Block, um die Notiz daran anzuheften.',
-  'Click a block to select its material': 'Block anklicken, um sein Material auszuwählen',
   'Click a second block.': 'Klicke auf einen zweiten Block.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Klicke in der Ansicht auf Truhen, Fässer und Trichter, um sie mit einem Item voll zu halten, etwa Roheisen und Kohle für Öfen.',
@@ -392,6 +393,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     'Erstellt mit <a href="{url}" target="_blank" rel="noopener">Litescape</a>',
   'Mark blocks mobs can spawn on': 'Blöcke markieren, auf denen Mobs spawnen können',
+  'Matches \u00b7 {n} of {total}': 'Treffer · {n} von {total}',
   'Material suggestions': 'Materialvorschläge',
   Materials: 'Materialien',
   'Materials · Whole build': 'Materialien · Gesamtes Bauwerk',
@@ -548,6 +550,7 @@ export default {
   'Open on the same server with Litescape.': 'Auf demselben Server mit Litescape öffnen.',
   'Open shader settings': 'Shader-Einstellungen öffnen',
   'Operators can always see shared schematics.': 'Operatoren können geteilte Schematics immer sehen.',
+  'Opposite corner': 'Gegenüberliegende Ecke',
   Orbit: 'Drehen',
   Order: 'Reihenfolge',
   'Order: previous or next stage': 'Reihenfolge: vorheriger oder nächster Abschnitt',
@@ -726,6 +729,7 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     'Sieh dir Bauwerke mit den Texturen deines eigenen Minecraft an: Wähle die .jar-Datei des Spiels oder ein Ressourcenpaket als .zip.',
   Select: 'Auswählen',
+  'Select a block': 'Block auswählen',
   'Select an area in Minecraft': 'Wähle in Minecraft einen Bereich aus',
   'Select material': 'Material auswählen',
   'Select the items you farm to add up their rate.':
@@ -949,6 +953,7 @@ export default {
   'This file changed since you opened it': 'Die Datei hat sich geändert, seit du sie geöffnet hast',
   "This file couldn't be read. It may be too large for this device.":
     'Diese Datei konnte nicht gelesen werden. Vielleicht ist sie zu groß für dieses Gerät.',
+  'This file has overlapping regions.': 'In dieser Datei überschneiden sich Regionen.',
   "This file is damaged, or it isn't a schematic": 'Diese Datei ist beschädigt oder keine Schematic',
   'This file is too large to open': 'Diese Datei ist zu groß zum Öffnen',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -957,6 +962,7 @@ export default {
     'Diese Seite kommt von der Litescape-Mod. Starte Minecraft mit installierter Mod, dann verbindet sich die Seite von selbst wieder.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     'Diese Platzierung überschneidet sich mit {names}. Beim Teilen werden sie zu einer Freigabe zusammengeführt. Wer sie sehen kann, Notizen, Mitwirkende und verbundene Teile werden übernommen. Du kannst sie danach nicht wieder trennen.',
+  'This replacement could lose block data.': 'Beim Ersetzen könnten Blockdaten verloren gehen.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Diese Schematic hat mehr als 32.768 Blockarten, mehr kann Litescape nicht anzeigen',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -964,6 +970,7 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     'Diese Schematic wurde ohne ihre Litematica-Platzierung geteilt. Bitte den Besitzer, die Kopie zu aktualisieren.',
   'This screen is empty.': 'Diese Seite ist leer.',
+  'This selection would change too many blocks.': 'In dieser Auswahl würden zu viele Blöcke geändert.',
   "This server doesn't let you capture surroundings": 'Dieser Server erlaubt dir nicht, die Umgebung zu erfassen',
   "This server doesn't let you see build progress.": 'Auf diesem Server darfst du den Baufortschritt nicht sehen.',
   "This server doesn't let you show where you are.": 'Dieser Server lässt dich nicht zeigen, wo du bist.',

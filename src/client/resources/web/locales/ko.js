@@ -43,6 +43,7 @@ export default {
     '모드가 있는 모든 사람에게 목록에 추가할지 묻는 요청이 가요.',
   App: '앱',
   Appearance: '모양',
+  Apply: '적용',
   'Aspect ratio': '화면 비율',
   'Assign 1–16 players with access': '접근 권한이 있는 플레이어 1~16명 배정',
   Author: '제작자',
@@ -120,10 +121,10 @@ export default {
   'Claim {material}': '{material} 수집 맡기',
   Clear: '맑음',
   'Clear measurement': '측정 지우기',
+  'Clear selection': '선택 해제',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '시작 블록을 클릭하세요. Shift 키를 누른 채 클릭하면 바로 앞 칸을 선택합니다.',
   'Click a block to pin the note to.': '메모를 붙일 블록을 클릭하세요.',
-  'Click a block to select its material': '블록을 클릭해 재료 선택',
   'Click a second block.': '두 번째 블록을 클릭하세요.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '보기에서 상자, 통, 호퍼를 클릭하면 아이템으로 가득 채워 둡니다. 화로라면 철 원석과 석탄처럼요.',
@@ -384,6 +385,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '<a href="{url}" target="_blank" rel="noopener">Litescape</a>로 만듦',
   'Mark blocks mobs can spawn on': '몹이 스폰될 수 있는 블록 표시',
+  'Matches \u00b7 {n} of {total}': '일치 · {total}개 중 {n}개',
   'Material suggestions': '재료 제안',
   Materials: '재료',
   'Materials · Whole build': '재료 · 전체 건축물',
@@ -536,6 +538,7 @@ export default {
   'Open on the same server with Litescape.': '같은 서버에서 Litescape로 여세요.',
   'Open shader settings': '셰이더 설정 열기',
   'Operators can always see shared schematics.': '관리자는 공유된 설계도를 항상 볼 수 있어요.',
+  'Opposite corner': '반대쪽 모서리',
   Orbit: '회전',
   Order: '순서',
   'Order: previous or next stage': '순서: 이전 또는 다음 단계',
@@ -713,6 +716,7 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     '내 Minecraft의 텍스처로 건축물을 볼 수 있습니다. 게임의 .jar 파일이나 리소스 팩 .zip을 선택하세요.',
   Select: '선택',
+  'Select a block': '블록 선택',
   'Select an area in Minecraft': 'Minecraft에서 영역을 선택하세요',
   'Select material': '재료 선택',
   'Select the items you farm to add up their rate.': '농사짓는 아이템을 선택하면 효율을 합산합니다.',
@@ -924,6 +928,7 @@ export default {
   'This file changed since you opened it': '파일을 연 뒤에 내용이 바뀌었습니다',
   "This file couldn't be read. It may be too large for this device.":
     '이 파일을 읽을 수 없습니다. 이 기기에는 너무 큰 파일일 수 있습니다.',
+  'This file has overlapping regions.': '이 파일에는 겹치는 영역이 있습니다.',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -932,6 +937,7 @@ export default {
     '이 페이지는 Litescape 모드가 제공해요. 모드를 설치한 상태로 Minecraft를 실행하면 페이지가 자동으로 다시 연결돼요.',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     '이 배치는 {names}와(과) 겹치므로 공유하면 하나의 공유로 합쳐집니다. 볼 수 있는 사람, 메모, 기여자, 연결된 부분은 그대로 옮겨집니다. 합친 뒤에는 다시 나눌 수 없습니다.',
+  'This replacement could lose block data.': '이 교체로 블록 데이터가 손실될 수 있습니다.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -939,6 +945,7 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     '이 설계도는 Litematica 배치 없이 공유되었습니다. 소유자에게 사본 업데이트를 요청하세요.',
   'This screen is empty.': '이 화면은 비어 있어요.',
+  'This selection would change too many blocks.': '선택한 영역에서 변경할 블록이 너무 많습니다.',
   "This server doesn't let you capture surroundings": '이 서버에서는 주변을 담을 수 없어요',
   "This server doesn't let you see build progress.": '이 서버에서는 건설 진행 상황을 볼 수 없어요.',
   "This server doesn't let you show where you are.": '이 서버에서는 위치를 보여 줄 수 없어요.',

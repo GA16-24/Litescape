@@ -42,6 +42,7 @@ export default {
   'Anyone with the mod gets a request to add it to their list.': '所有安裝此模組的玩家都會收到加入清單的請求。',
   App: '應用程式',
   Appearance: '外觀',
+  Apply: '套用',
   'Aspect ratio': '長寬比',
   'Assign 1–16 players with access': '指派給 1–16 位已有存取權的玩家',
   Author: '作者',
@@ -117,10 +118,10 @@ export default {
   'Claim {material}': '認領{material}',
   Clear: '晴天',
   'Clear measurement': '清除測量',
+  'Clear selection': '清除選取範圍',
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '點選起點方塊。按住 Shift 點選可選取方塊表面前的一格。',
   'Click a block to pin the note to.': '點一下方塊，把備註釘在上面。',
-  'Click a block to select its material': '點擊方塊選取材料',
   'Click a second block.': '點選第二個方塊。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '在檢視中點擊箱子、木桶和漏斗，讓它們一直裝滿某種物品，例如給熔爐的生鐵和煤炭。',
@@ -378,6 +379,7 @@ export default {
   'Made with <a href="{url}" target="_blank" rel="noopener">Litescape</a>':
     '以 <a href="{url}" target="_blank" rel="noopener">Litescape</a> 製作',
   'Mark blocks mobs can spawn on': '標出生物能生成的方塊',
+  'Matches \u00b7 {n} of {total}': '符合 {n} / {total}',
   'Material suggestions': '材料替換建議',
   Materials: '材料',
   'Materials · Whole build': '材料 · 整個建築',
@@ -523,6 +525,7 @@ export default {
   'Open on the same server with Litescape.': '請在同一伺服器上使用 Litescape 開啟。',
   'Open shader settings': '開啟光影設定',
   'Operators can always see shared schematics.': '管理員一律可以查看分享的投影。',
+  'Opposite corner': '選取對角',
   Orbit: '旋轉',
   Order: '順序',
   'Order: previous or next stage': '順序：上一個或下一個階段',
@@ -697,6 +700,7 @@ export default {
   "See builds with the textures of your own Minecraft: pick the game's .jar file, or a resource pack .zip.":
     '用你自己 Minecraft 的材質檢視建築：選擇遊戲的 .jar 檔案，或資源包 .zip。',
   Select: '選擇',
+  'Select a block': '選取方塊',
   'Select an area in Minecraft': '在 Minecraft 中選取區域',
   'Select material': '選取材料',
   'Select the items you farm to add up their rate.': '選擇你要刷的物品，即可合計它們的效率。',
@@ -897,6 +901,7 @@ export default {
     '這個農場讓每刻多花 {ms} 毫秒，佔一刻允許的 50 毫秒的 {pct}%。',
   'This file changed since you opened it': '這個檔案在你開啟後已被變更',
   "This file couldn't be read. It may be too large for this device.": '無法讀取此檔案。對這台裝置來說它可能太大了。',
+  'This file has overlapping regions.': '此檔案中的區域有重疊。',
   "This file is damaged, or it isn't a schematic": '此檔案已損壞，或者不是投影',
   'This file is too large to open': '此檔案太大，無法開啟',
   "This page draws builds with Litescape's own textures and block shapes, not Minecraft's. On a computer that has Minecraft, it can use your game's textures instead.":
@@ -905,6 +910,7 @@ export default {
     '此頁面由 Litescape 模組提供。啟動已安裝此模組的 Minecraft 後，頁面會自動重新連線。',
   "This placement overlaps {names}, so sharing it merges them into one share. Who can see it, notes, contributors and connected parts carry over. You can't split them again.":
     '此放置與 {names} 重疊，分享後它們會合併為一個分享。可見範圍、備註、貢獻者和連接的部分都會保留。合併後無法再拆分。',
+  'This replacement could lose block data.': '此次替換可能導致方塊資料遺失。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超過 32,768 種方塊，這是 Litescape 能顯示的上限',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
@@ -912,6 +918,7 @@ export default {
   'This schematic was shared without its Litematica placement. Ask its owner to update the copy.':
     '這個投影分享時沒有附帶 Litematica 放置。請讓擁有者更新副本。',
   'This screen is empty.': '此畫面是空的。',
+  'This selection would change too many blocks.': '此範圍內要變更的方塊過多。',
   "This server doesn't let you capture surroundings": '此伺服器不允許你擷取周圍環境',
   "This server doesn't let you see build progress.": '此伺服器不允許你查看建造進度。',
   "This server doesn't let you show where you are.": '此伺服器不允許顯示你的位置。',

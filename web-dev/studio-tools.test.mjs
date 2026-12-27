@@ -93,3 +93,23 @@ test('Studio shortcuts follow the viewer layout and support both Mac and Ctrl mo
     assert.equal(studioKey({ ...mod, key: 'r' }, {}, true), undefined);
   }
 });
+
+test('opposite corner is a canvas gesture only after a first cell', () => {
+  const event = { key: 'Enter', shiftKey: true };
+  const cell = { points: [], anchor: [-4, 71, 2] };
+  assert.equal(studioKey(event, cell, true), 'extend');
+  assert.equal(studioKey(event, cell, false), undefined);
+  for (const state of [{}, { measuring: true }, { original: true }, { replacing: true }])
+    assert.equal(studioKey(event, { ...cell, anchor: null, ...state }, true), undefined);
+  assert.equal(studioKey({ key: 'Escape' }, cell, true), 'deselect');
+  assert.equal(studioKey({ key: 'Escape' }, { ...cell, extending: true }, true), 'corner');
+});
+
+test('the preview owns canvas Enter and Escape, never IME, a native button or a modified Enter', () => {
+  const state = { points: [], pending: true };
+  assert.equal(studioKey({ key: 'Enter' }, state, true), 'apply');
+  assert.equal(studioKey({ key: 'Escape' }, state, true), 'cancel');
+  assert.equal(studioKey({ key: 'Enter' }, state, false), undefined);
+  for (const options of [{ shiftKey: true }, { isComposing: true }, { keyCode: 229 }])
+    assert.equal(studioKey({ key: 'Enter', ...options }, state, true), undefined);
+});

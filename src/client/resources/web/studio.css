@@ -243,6 +243,7 @@
   margin-left: auto;
 }
 #st-panel section:not(:has([data-action="reopen"])) [data-action="review"]:enabled,
+#st-panel [data-action="apply"]:enabled,
 #st-dialog [data-action="save"],
 #studio [data-action="reopen"] {
   background: var(--text);
