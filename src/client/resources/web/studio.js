@@ -5,7 +5,7 @@ import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
 import { selectBothHalves } from './studio-door.js';
 import labels from './studio-locales.js';
-import { selectionBox } from './studio-selection.js';
+import { canErase, selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
 import { replacementRequest, studioTools } from './studio-tools.js';
 
@@ -148,7 +148,7 @@ export function workspace(host) {
     whole: scope?.kind === 'all',
     summary: scopeSummary(),
     canMove: canMove(),
-    canErase: canMove() && matches?.count === 1 && !matches.hidden && scope.min.every((v, i) => v === scope.max[i]),
+    canErase: canMove() && canErase(scope, matches, host.layerRange()),
     pending: pending?.offset
       ? `${t('Move')} · ${pending.offset.map((v, i) => `${'XYZ'[i]} ${v > 0 ? '+' : ''}${v}`).join('  ')}`
       : pending?.plan.erase
@@ -485,7 +485,7 @@ export function workspace(host) {
             body: JSON.stringify({ studio: true, revision, states: [], ...plan.check() }),
           },
         );
-        if (!result.ok || !request.live()) {
+        if (!result.ok || !request.live() || (plan.erase && !state().canErase)) {
           session.cancelPlan();
           return;
         }
@@ -505,10 +505,16 @@ export function workspace(host) {
     host.grid(grid);
     focusCanvas();
   }
-  function selectionRequest() {
+  function selectionRequest(eligible = () => true) {
     const current = currentFile();
     const ticket = generation;
-    return replacementRequest(host, session, source, scope, () => current() && !stale && generation === ticket);
+    return replacementRequest(
+      host,
+      session,
+      source,
+      scope,
+      () => current() && !stale && generation === ticket && eligible(),
+    );
   }
   function moveDialog() {
     const request = selectionRequest();
@@ -666,7 +672,9 @@ export function workspace(host) {
         focusCanvas();
         selectionWarning = null;
         return run(async () => {
-          const request = selectionRequest();
+          // The preview itself removes the block, so only the original visibility can qualify it for Apply.
+          const original = matches;
+          const request = selectionRequest(() => canErase(scope, original, host.layerRange()));
           try {
             await previewPlan(session.erase(scope), request);
           } catch (error) {

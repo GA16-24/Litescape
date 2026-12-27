@@ -189,3 +189,12 @@ test('Replace, then move into an erased position. Erasing the moved block leaves
   assert.ok(s.redo());
   assert.deepEqual(gunzipSync(write(s).out), gunzipSync(erased));
 });
+
+test('An earlier Erase does not relabel a later Move refusal', () => {
+  const { session: s, box, write } = fixture();
+  assert.ok(s.apply(s.erase(box(3, 1))));
+  const move = s.move(box(3, 0), [1, 0, 0]);
+  assert.deepEqual(write(move.check(), true), { unsupported: true });
+  s.cancelPlan();
+  assert.equal(s.stored, 1);
+});

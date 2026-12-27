@@ -16,6 +16,13 @@ export function checkedScope(scope, size) {
   return scope?.kind === 'box' ? selectionBox(scope.min, scope.max, size) : null;
 }
 
+// The requested range changes immediately. Visibility can still describe the previous mesh.
+export function canErase(scope, matches, [low, high]) {
+  if (scope?.kind !== 'box' || matches?.count !== 1 || matches.hidden) return false;
+  const y = scope.min[1];
+  return low <= y && y <= high && scope.min.every((v, i) => v === scope.max[i]);
+}
+
 /** Clip the walk to occupied sections, even when the corners span a large empty volume. */
 export function eachSelected(sec, scope, visit) {
   if (scope.kind === 'all') {

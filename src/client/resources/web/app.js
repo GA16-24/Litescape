@@ -595,6 +595,7 @@ enterStudio.onclick = async () => {
       file: () => viewName(S.desc) || S.data.name,
       fit,
       layer: setLayer,
+      layerRange,
       measure: (on) => setPickMode(on ? 'measure' : null),
       endpoint: measureClick,
       preview: studioPreview,

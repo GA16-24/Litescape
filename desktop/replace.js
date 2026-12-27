@@ -302,7 +302,7 @@ export function replaceCells(source, table, cells, stored, shifts, preflight = f
         (entities && (entities.type !== 9 || b.readInt32BE(entities.at + 1) !== 0)) ||
         !keepsData(b, f, patch.occupied)
       )
-        return plan.erased ? { unsafeErase: true } : { unsupported: true };
+        return shifts.steps.at(-1)[0] === 'erase' ? { unsafeErase: true } : { unsupported: true };
     }
     if (!patch.changes.size) continue;
     if (!keepsData(b, f, patch.changes)) return { unsafeEntity: true };
