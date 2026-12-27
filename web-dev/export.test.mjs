@@ -381,6 +381,9 @@ test('the page carries every file the viewer loads, and a typical build stays sm
   assert.ok(!data.files['studio.js']);
   for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
     assert.ok(data.files[f], `${f} is missing`);
+  assert.ok(
+    !data.files['comparison.js'] && !data.files['comparison-locales.js'] && !page.html.includes('.comparison-filters'),
+  );
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));
   assert.ok(!page.html.includes('logo.svg"'), 'the logo is a file next to the page');
   assert.ok(page.bytes < 1e6, `the cottage's page is ${page.bytes} bytes`);

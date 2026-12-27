@@ -82,7 +82,10 @@ const EXPORT = globalThis.litescapeExport || null;
 if (EXPORT) useNames(EXPORT.names[lang]);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
-const NO_GAME = !!(EXPORT || FILES);
+const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
+const NO_GAME = !!(EXPORT || FILES || COMPARISON);
+let comparison;
+if (COMPARISON) COMPARISON.setupComparison();
 const FARM_TEST = document.documentElement.hasAttribute('data-farm');
 if (FILES) {
   document.documentElement.classList.add('exported');
@@ -959,6 +962,7 @@ worker.onmessage = (e) => {
   if (S.pendingFit) {
     S.pendingFit = false;
     frameBlocks();
+    comparison?.start();
   }
   focusBlock();
   if (studioMesh) {
@@ -1074,7 +1078,7 @@ function showEntities(y0, y1, order) {
   const d = S.data;
   root.remove(entityMeshes);
   disposeGroup(entityMeshes);
-  const hidden = zones?.focus || order || S.iso >= 0 || (S.status && S.filter !== 'all');
+  const hidden = COMPARISON || zones?.focus || order || S.iso >= 0 || (S.status && S.filter !== 'all');
   const keep = (e) => {
     const y = Math.floor(e.pos[1] - d.origin[1] + 1e-6);
     return y >= y0 && y <= y1;
@@ -1434,6 +1438,25 @@ function prepare(data, atlas, refit, local) {
     extra: blockEntityQuads(data),
   });
   sendEnt();
+  if (COMPARISON) {
+    comparison?.dispose();
+    comparison = COMPARISON.comparisonView(data.comparison, {
+      scene,
+      fit,
+      t,
+      esc,
+      cssVar,
+      icons: ICON,
+      lang,
+      focus(local) {
+        changeBox.position.set(...local).addScalar(0.5);
+        changeBox.material.color.copy(cursor.material.color);
+        changeBox.visible = true;
+        focusCenter(changeBox.position);
+      },
+    });
+    for (const mat of materials) mat.color.setScalar(0.36);
+  }
   buildHelpers(data);
   countMaterials();
   data.legacyTicks = materialTickKeys(data);
@@ -1595,15 +1618,17 @@ function frameBlocks() {
     lo.splice(0, 3, 0, y0, 0);
     hi.splice(0, 3, sx - 1, y1, sz - 1);
   }
+  comparison?.extendBounds(lo, hi);
   const center = new THREE.Vector3((lo[0] + hi[0] + 1) / 2, (lo[1] + hi[1] + 1) / 2, (lo[2] + hi[2] + 1) / 2);
   const radius = Math.max(2.5, Math.hypot(hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1) / 2);
   const aspect = (canvas.clientWidth - inset) / canvas.clientHeight;
   const fov = 2 * Math.atan(TAN * Math.min(1, aspect)); // portrait screens are width-bound
-  const dist = (radius / Math.sin(fov / 2)) * 0.95;
+  const dist = (radius / Math.sin(fov / 2)) * (COMPARISON ? 1.05 : 0.95);
   const dir =
     camera === ortho
       ? camera.position.clone().sub(controls.target).normalize() // Blueprint keeps its preset or the angle it was turned to
       : new THREE.Vector3(1, 0.75, 1.25).normalize();
+  if (COMPARISON) stopGlide(controls);
   controls.target.copy(center);
   camera.position.copy(center).addScaledVector(dir, dist);
   ortho.near = -dist * 20;
@@ -1631,13 +1656,17 @@ function focusBlock() {
   const { origin, size } = S.data;
   if (f.at.some((v, a) => v < origin[a] - 32 || v > origin[a] + size[a] + 32)) return; // the build moved since
   S.data.pendingView = null;
-  turn = null;
   const [ox, oy, oz] = origin;
   const [y0, y1] = layerRange();
   if (f.at[1] - oy < y0 || f.at[1] - oy > y1) setLayer('all'); // the layer slider hid the exit
-  const c = new THREE.Vector3(f.at[0] - ox + 0.5, f.at[1] - oy + 0.5, f.at[2] - oz + 0.5);
+  focusCenter(new THREE.Vector3(f.at[0] - ox + 0.5, f.at[1] - oy + 0.5, f.at[2] - oz + 0.5));
+}
+
+function focusCenter(c) {
+  turn = null;
   const off = camera.position.clone().sub(controls.target); // keep the angle the view had
-  const dist = Math.min(off.length(), 14); // close enough to see a whole portal frame
+  if (COMPARISON) stopGlide(controls);
+  const dist = Math.min(COMPARISON ? Math.max(4, off.length()) : off.length(), 14); // close enough to see a whole portal frame
   controls.target.copy(c);
   camera.position.copy(c).addScaledVector(off.normalize(), dist);
   if (camera === ortho) {
@@ -2538,7 +2567,7 @@ document.addEventListener(
   true,
 );
 // Shader packs come from the game, and the mod translates them.
-const noShaders = () => EXPORT || readOnly || openLook();
+const noShaders = () => COMPARISON || EXPORT || readOnly || openLook();
 let shownInv; // the inventory last drawn, so a poll skipped mid-click still redraws it later
 
 async function pollState() {
@@ -2557,7 +2586,7 @@ async function pollState() {
     S.api = a;
     document.documentElement.classList.toggle('no-shaders', noShaders());
     document.documentElement.classList.toggle('open-look', openLook());
-    if (openLook()) OWN.ready ??= restoreOwn();
+    if (!COMPARISON && openLook()) OWN.ready ??= restoreOwn();
     if (useLook(a.look, demoTextures) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
@@ -2737,6 +2766,8 @@ function parseHash(hash = location.hash) {
 }
 
 function clearScene() {
+  comparison?.dispose();
+  comparison = null;
   syncZones();
   for (const c of [...chunkMeshes.keys()]) dropChunk(c);
   clearFarmMarks();
@@ -2804,6 +2835,7 @@ function loadingHtml(desc) {
   return `<div class="loading"><div class="spinner"></div><div class="loading-text">${what}</div></div>`;
 }
 function showOffline() {
+  if (COMPARISON) return COMPARISON.retry(showOverlay, pollState, t);
   if (S.demo) return showOverlay(`<div class="empty"><h2>${t('Offline')}</h2><p>${t('Retrying…')}</p></div>`);
   showOverlay(`<div class="empty">
     <div class="empty-icon">${ICON.plug}</div>
@@ -3557,6 +3589,7 @@ function renderTop() {
 // Status polls re-render every 2 s; rewriting unchanged HTML would close open dropdowns and drop clicks.
 let lastInspector = null;
 function renderInspector() {
+  if (COMPARISON) return;
   syncZones();
   if ($('settings').open) syncLangButton();
   const el = $('inspector');
@@ -7513,6 +7546,7 @@ canvas.addEventListener('pointerup', (e) => {
     pickQueued = true;
   }
   if (composing() || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4 || e.button !== 0) return;
+  if (COMPARISON) return comparison?.pick(e, ray, camera);
   if (studio) {
     const target = voxelAt(e);
     studio.tools.pick(target && worldPoint([target.x, target.y, target.z]));
@@ -7575,6 +7609,7 @@ function voxelAtNdc(x, y) {
 // Measure, heads and entities replace the same card. Reuse the markup only while its node is still there.
 let previousCardHTML, previousCardNode;
 function pick() {
+  if (COMPARISON) return;
   if (studio) {
     if (!pointerAim) return;
     camera.updateMatrixWorld();
@@ -9054,6 +9089,7 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // any open dialog owns the keyboard; Esc still closes it natively
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const k = shortcutKey(e);
+  if (COMPARISON) return comparison?.shortcut(e, k, mod);
   if (studio) {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     if (!$('palette').hidden) {
@@ -9307,7 +9343,7 @@ if (pickLanguage() !== lang) applyLanguage();
 // Back, Forward or an edited hash. The browser already moved, so this adds no entry of its own. Not hashchange: it
 // skips entries whose query differs, from before a server switch.
 addEventListener('popstate', async () => {
-  if (EXPORT || FILES?.single || studio?.traverse()) return;
+  if (COMPARISON || EXPORT || FILES?.single || studio?.traverse()) return;
   history.replaceState(null, '', pageUrl() + location.hash); // an entry from before a server switch names the old one
   const d = parseHash();
   // The desktop app opens a file it just added by setting the hash, before this page's state poll has listed it.
@@ -9357,4 +9393,4 @@ if (FILES)
 pollState();
 if (!NO_GAME) pollPlayers();
 if (FARM_TEST) pollFarm();
-loadShaderIndex();
+if (!COMPARISON) loadShaderIndex();

@@ -1,0 +1,122 @@
+[data-comparison] .app {
+  display: flex;
+}
+[data-comparison] .app > :not(.main, .comparison),
+[data-comparison] .main > :not(.stage),
+[data-comparison] .stage > :not(#gl, #overlay, #nav-cube, #hint) {
+  display: none;
+}
+[data-comparison] .main {
+  flex: 1;
+}
+.comparison {
+  width: 320px;
+  padding: 16px;
+  background: var(--sidebar);
+  border-left: 1px solid var(--border);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.comparison > .comparison-title {
+  -webkit-app-region: drag;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin-top: -16px;
+  padding: 12px 0;
+  background: var(--sidebar);
+  font-size: 16px;
+}
+.comparison dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+}
+.comparison dd {
+  margin: 0;
+  user-select: text;
+}
+.comparison dt,
+.comparison p,
+.comparison [role="status"] small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.comparison [role="status"] small {
+  display: block;
+}
+.comparison .comparison-limit {
+  color: var(--state);
+}
+.comparison-filters {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.comparison .comparison-filters button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+.comparison-filters button:enabled:hover {
+  background: var(--hover);
+}
+.comparison-filters button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.comparison-filters button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.comparison-filters span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+[data-comparison] .comparison b {
+  display: inline-block;
+  width: 16px;
+  text-align: center;
+  font-size: 16px;
+}
+.comparison-filters button:disabled b {
+  opacity: 0.5;
+}
+.comparison-nav {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0;
+}
+.comparison-nav [data-current] {
+  flex: 1;
+  justify-content: center;
+  white-space: normal;
+  height: auto;
+}
+.comparison [role="status"] {
+  scroll-margin-block: 12px;
+}
+.comparison [role="status"] strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.comparison [role="status"] dd {
+  color: var(--muted);
+}
+.comparison [data-fit] {
+  margin-top: 8px;
+}
+@media (max-width: 680px) {
+  [data-comparison] .app {
+    flex-direction: column;
+  }
+  .comparison {
+    width: auto;
+    max-height: 52dvh;
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+}

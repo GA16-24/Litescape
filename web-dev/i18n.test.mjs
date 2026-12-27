@@ -4,18 +4,19 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { translator } from '../src/client/resources/web/translate.js';
+import labels from '../src/client/resources/web/comparison-locales.js';
+import { LANGS, translator } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const DESKTOP = new URL('../desktop/', import.meta.url);
 const read = (f, dir = WEB) => readFileSync(new URL(f, dir), 'utf8');
 
 /** String literals in the first argument of each t(…) call, skipping those compared against (=== 'light'). */
-export function sourceKeys(src) {
+export function sourceKeys(src, calls = /(?<![\w$.])t\(/g) {
   const keys = new Set();
-  for (const m of src.matchAll(/(?<![\w$.])t\(/g)) {
+  for (const m of src.matchAll(calls)) {
     let depth = 0;
-    for (let i = m.index + 2; i < src.length; i++) {
+    for (let i = m.index + m[0].length; i < src.length; i++) {
       const c = src[i];
       if (c === "'" || c === '"') {
         let j = i + 1;
@@ -102,6 +103,7 @@ const SERVER = [
 
 const KEYS = new Set([
   ...sourceKeys(read('app.js')),
+  ...sourceKeys(read('comparison.js')),
   ...sourceKeys(read('studio.js')),
   ...sourceKeys(read('studio-tools.js')),
   ...sourceKeys(read('studio-copy.js')),
@@ -146,6 +148,23 @@ const DESKTOP_KEYS = desktopKeys();
 
 if (process.argv.includes('--keys')) console.log(JSON.stringify([...KEYS], null, 2));
 if (process.argv.includes('--desktop-keys')) console.log(JSON.stringify([...DESKTOP_KEYS], null, 2));
+
+test('the private comparison labels cover every viewer language and preserve placeholders', () => {
+  const keys = sourceKeys(read('comparison.js'), /(?<![\w$.])labelFor\(/g);
+  assert.deepEqual(
+    Object.keys(labels).sort(),
+    Object.keys(LANGS)
+      .filter((code) => code !== 'en')
+      .sort(),
+  );
+  for (const [code, dict] of Object.entries(labels)) {
+    assert.deepEqual(new Set(Object.keys(dict)), keys, code);
+    for (const key of keys) {
+      assert.ok(dict[key], code);
+      assert.equal(shape(dict[key]), shape(key), code);
+    }
+  }
+});
 
 test('finds the strings to translate', () => {
   assert.ok(KEYS.size > 200, `only ${KEYS.size} keys`);
