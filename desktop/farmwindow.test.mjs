@@ -13,6 +13,7 @@ import { sectionsBody } from './farm.js';
 import { readNbt, readSchematic, stateKey } from './litematic.js';
 import { nbt, overlap, pack, short } from './nbt-fixture.mjs';
 import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
+import { assertPlankCopy, plankHouse } from './studio-spatial-fixture.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -453,11 +454,11 @@ async function studioFixture(context, bytes = cottage) {
   const oak = view.palette.findIndex((e) => e.n === 'minecraft:oak_planks');
   const raw = readSchematic(f.source);
   const used = raw.storedCounts ?? counts(raw.blocks, raw.palette.length);
-  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']], stored = used[oak]) => {
+  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']], stored = used[oak], cells) => {
     dialog.showSaveDialog = async () => ({ canceled: !filePath, filePath });
     const response = await f.api(`file/save?id=${f.id}&modified=${view.modified}`, {
       method: 'POST',
-      body: JSON.stringify({ states, stored, revision: view.revision, studio: true }),
+      body: JSON.stringify({ states, stored, cells, revision: view.revision, studio: true }),
     });
     const result = await response.json();
     if (!response.ok) {
@@ -469,6 +470,61 @@ async function studioFixture(context, bytes = cottage) {
   };
   return { ...f, oak, save };
 }
+
+const spruce = (indices) => [[1, 'minecraft:spruce_planks', '', indices]];
+
+for (const indices of [[21], [18, 19, 20, 21, 22, 23]]) {
+  test(`Studio saves and reopens exactly ${indices.length} roof plank(s) and leaves the floor intact`, async (context) => {
+    const { save, source, dest, api } = await studioFixture(context, plankHouse());
+    const cells = spruce(indices);
+    assert.deepEqual((await save(null, [], indices.length, cells)).result, { canceled: true });
+    assert.equal((await save(source, [], indices.length, cells)).status, 409);
+    const { status, result } = await save(dest, [], indices.length, cells);
+    assert.equal(status, 200);
+    assertPlankCopy(fs.readFileSync(source), fs.readFileSync(dest), indices);
+    assert.equal(result.revision, hash('sha256', fs.readFileSync(dest)));
+    const view = await (await api(`view?id=${result.id}&revision=${result.revision}`)).json();
+    assert.equal(view.revision, result.revision);
+    assert.deepEqual(view.size, [3, 4, 2]);
+    assert.equal(view.palette[4].n, 'minecraft:spruce_planks');
+    assert.equal((await api(view.sections.slice(4))).status, 200);
+    assert.equal((await save(dest, [], indices.length, cells)).status, 409);
+  });
+}
+
+test('a malformed selection never widens to a whole material or reaches the ordinary save path', async (context) => {
+  const bytes = plankHouse();
+  const { save, source, dest, dir, api, id, modified } = await studioFixture(context, bytes);
+  const states = [[1, 'minecraft:spruce_planks', '']];
+  for (const cells of [null, [], spruce([]), spruce([21])])
+    assert.equal((await save(dest, states, 12, cells)).status, 400);
+  for (const indices of [[21, 21], [6], [24], [-1], [0.5]])
+    assert.ok((await save(dest, [], indices.length, spruce(indices))).status >= 400);
+  assert.equal((await save(dest, [], 2, spruce([21]))).status, 400);
+  const ordinary = await api(`file/save?id=${id}&modified=${modified}`, {
+    method: 'POST',
+    body: JSON.stringify({ states, cells: spruce([21]), revision: hash('sha256', bytes) }),
+  });
+  assert.equal(ordinary.status, 400);
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+  assert.deepEqual(fs.readFileSync(source), bytes);
+});
+
+test('a short selection write or same-time source change leaves no copy or staging directory', async (context) => {
+  const bytes = plankHouse();
+  const { save, source, dest, dir } = await studioFixture(context, bytes);
+  const write = fs.writeFileSync;
+  const shortWrite = context.mock.method(fs, 'writeFileSync', (file, data, options) => write(file, data.subarray(0, 10), options));
+  assert.equal((await save(dest, [], 1, spruce([21]))).status, 500);
+  shortWrite.mock.restore();
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  const changed = plankHouse([1]);
+  fs.writeFileSync(source, changed);
+  fs.utimesSync(source, 1, 1);
+  assert.equal((await save(dest, [], 1, spruce([21]))).status, 409);
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+  assert.deepEqual(fs.readFileSync(source), changed);
+});
 
 test('Studio cancel returns no receipt and zero net edits create no file', async (context) => {
   const { save, oak, dir, dest, source } = await studioFixture(context);

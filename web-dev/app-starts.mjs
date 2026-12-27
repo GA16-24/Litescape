@@ -391,12 +391,18 @@ async function studioCopy(page, source, path, farm) {
     await input.fill('minecraft:lever');
     await compose();
     await input.press('Enter');
+    await page.locator('#st-panel [data-action=whole]').click();
     await page.locator('#st-panel [data-action=replace]').click();
     await input.fill('minecraft:dirt');
     await compose();
     await input.press('Enter');
     if (fail) await page.locator('#toasts .error .t-close').click();
-    else await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+    else {
+      assert.ok(await review.isDisabled());
+      await page.locator('#studio-tools [data-tool=apply]').click();
+      await review.waitFor();
+      await page.locator('#st-panel [data-action=review]:enabled').waitFor();
+    }
   };
   await failMeshes(1);
   await swap(true);

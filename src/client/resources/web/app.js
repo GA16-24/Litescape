@@ -471,6 +471,12 @@ function leaveStudio(next, original, isolated, stage, resume) {
   resize();
   enterStudio.focus();
 }
+async function checkStudioSource(data) {
+  const check = await api(
+    `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
+  );
+  if (check.revision !== data.revision) throw Error(t('This file changed since you opened it'));
+}
 // Hold the old selection until all chunks have arrived and the checked copy still matches disk.
 let studioMesh = null;
 async function drawStudio(data, listing) {
@@ -480,11 +486,8 @@ async function drawStudio(data, listing) {
   const desc = listing ? { type: 'file', id: data.id } : S.desc;
   const raw = { ...data };
   const checkCopy = async () => {
-    const check = await api(
-      `api/file/check?id=${encodeURIComponent(data.id)}&revision=${encodeURIComponent(data.revision)}&modified=${data.modified}`,
-    );
-    if (check.revision !== data.revision || studioMesh.done !== meshSeq || meshQueued)
-      throw Error(t('This file changed since you opened it'));
+    await checkStudioSource(data);
+    if (studioMesh.done !== meshSeq || meshQueued) throw Error(t('This file changed since you opened it'));
   };
   let drawing = false;
   showOverlay(loadingHtml(desc));
@@ -591,6 +594,7 @@ enterStudio.onclick = async () => {
       replacing: () => !!picking,
       search: () => openPalette(''),
       picker: openSwapPicker,
+      checkSource: checkStudioSource,
       error: (err) => toast(t('Studio'), err.message, { error: true }),
       grid: (on) => {
         if (gridHelper) gridHelper.visible = on;
@@ -2224,7 +2228,7 @@ async function saveSwapped() {
 }
 
 let picking = null; // the view and options for replacing a block while the palette is open
-async function openSwapPicker(from, opener) {
+async function openSwapPicker(from, opener, current) {
   const parent = parentSearch;
   const d = S.data,
     owner = studio;
@@ -2235,20 +2239,20 @@ async function openSwapPicker(from, opener) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (owner !== studio || d !== S.data || !canEditSwaps()) return;
+  if (owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
   const fromBe = d.palette[m.pal[0]].be;
   // Files and shared copies without placement extras may hold data the viewer cannot see.
   const held = S.desc.type === 'file' || (S.desc.type === 'shared' && !d.contents) ? !!fromBe : withData(d, from);
-  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows, parent });
+  openPalette('', { loadToken: d.loadToken, from, fromBe, held, keys, rows, parent, current });
   if (opener) palReturn = opener;
 }
 
 /** Blocks to replace `picking.from` with: the ones with the same properties first, then by name, or by match while typing. */
 function swapItems(q) {
-  const { loadToken, from, fromBe, held, keys, rows } = picking;
+  const { loadToken, from, fromBe, held, keys, rows, current } = picking;
   const kind = (n) => n.slice(n.lastIndexOf('_') + 1);
   const group = [t('Similar blocks'), t('Same properties'), t('Other blocks')];
   const items = [];
@@ -2269,7 +2273,7 @@ function swapItems(q) {
       run: lost
         ? () => toast(t("Can't replace with {block}", { block: title }), why, { error: true })
         : studio
-          ? () => studio.replace(from, n)
+          ? () => current() && studio.replace(from, n)
           : () => swapTo(from, n, loadToken),
     });
   }
@@ -7573,7 +7577,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (COMPARISON) return comparison?.pick(e, ray, camera);
   if (studio) {
     const target = voxelAt(e);
-    studio.tools.pick(target && worldPoint([target.x, target.y, target.z]));
+    studio.tools.pick(target && worldPoint([target.x, target.y, target.z]), e.shiftKey);
     return;
   }
   if (narrow.matches && e.isPrimary && !S.pinPick && !S.pickMode && !$('app').classList.contains('no-inspector'))
@@ -8786,7 +8790,7 @@ function closePalette() {
   }
   const swap = studio ? null : picking && $('inspector').querySelector(`[data-swap="${picking.from}"]`);
   picking = null;
-  studio?.tools.render();
+  studio?.render();
   swap?.previousElementSibling.focus(); // the button only shows while its row has the focus
   const restore =
     studio && !palReturn?.isConnected
@@ -9116,6 +9120,8 @@ document.addEventListener('keydown', (e) => {
   if (COMPARISON) return comparison?.shortcut(e, k, mod);
   if (studio) {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    // Holding Escape to dismiss search must not also cancel a corner or leave Studio.
+    if (k === 'Escape' && e.repeat) return e.preventDefault();
     if (!$('palette').hidden) {
       if (k === 'Escape' || (mod && k === 'k')) {
         e.preventDefault();
