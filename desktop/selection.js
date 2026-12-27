@@ -2,12 +2,14 @@
 import { parseState } from '../src/client/resources/web/schematic.js';
 import { blockAt, counts } from '../src/client/resources/web/sections.js';
 import { blockId, stateKey } from './litematic.js';
+import { checkMoves } from './move.js';
 
 const empty = /^(minecraft:)?((cave_|void_)?air|structure_void)$/;
 const limit = 1_048_576;
 
-export function selection(source, table, cells, stored) {
-  if (source.incomplete || !Array.isArray(cells) || !cells.length) return { invalid: true };
+export function selection(source, table, cells, stored, shifts) {
+  const moving = shifts !== undefined;
+  if (source.incomplete || !Array.isArray(cells) || (!cells.length && !moving)) return { invalid: true };
   if (stored > limit || cells.length > limit) return { tooMany: true };
   const keys = source.palette.map(stateKey);
   if (source.storedCounts) {
@@ -29,10 +31,10 @@ export function selection(source, table, cells, stored) {
       !state ||
       state.Name !== n ||
       stateKey(state) !== key ||
-      !Object.hasOwn(table.states, key) ||
+      (!Object.hasOwn(table.states, key) && key !== 'minecraft:air') ||
       key === keys[i] ||
-      empty.test(n) ||
-      empty.test(blockId(source.palette[i]))
+      (empty.test(n) && (!moving || key !== 'minecraft:air')) ||
+      (empty.test(blockId(source.palette[i])) && (!moving || i !== 0))
     )
       return { invalid: true };
     if (palette.add(key).size > 32768) return { invalid: true };
@@ -49,7 +51,8 @@ export function selection(source, table, cells, stored) {
       edits.set(index, change);
     }
   }
-  return stored === edits.size ? { edits } : { invalid: true };
+  if (stored !== edits.size || shifts === null) return { invalid: true };
+  return moving ? checkMoves(source, table, shifts, edits) : { edits };
 }
 
 const width = (count) => Math.max(2, 32 - Math.clz32(count - 1));
@@ -87,14 +90,48 @@ function repack(before, bits, volume, nextBits, changes) {
   return copy;
 }
 
-export function regionSelection({ size: [sx, , sz], origin }, region, edits) {
-  const { Position, Size, BlockStatePalette, BlockStates } = region;
+function visitRegion({ size: [sx, , sz], origin }, region, edits, visit) {
+  const { Position, Size } = region;
   const axes = ['x', 'y', 'z'];
   const [ox, oy, oz] = axes.map((k, i) => Position[k] + Math.min(0, Size[k] + 1) - origin[i]);
   const [rx, ry, rz] = axes.map((k) => Math.abs(Size[k]));
   const volume = rx * ry * rz;
+  // Avoid scanning a large region for one cell, or the entire selection for each tiny region.
+  if (volume < edits.size) {
+    for (let y = 0, i = 0; y < ry; y++)
+      for (let z = 0; z < rz; z++) {
+        const start = ((oy + y) * sz + oz + z) * sx + ox;
+        for (let x = 0; x < rx; x++) {
+          if (edits.has(start + x)) visit(start + x, i);
+          i++;
+        }
+      }
+  } else {
+    for (const index of edits.keys()) {
+      const x = (index % sx) - ox;
+      const z = (Math.floor(index / sx) % sz) - oz;
+      const y = Math.floor(index / (sx * sz)) - oy;
+      if (x >= 0 && x < rx && y >= 0 && y < ry && z >= 0 && z < rz) visit(index, (y * rz + z) * rx + x);
+    }
+  }
+}
+export function regionSelection(source, region, edits, touched, seen) {
+  const { Size, BlockStatePalette, BlockStates } = region;
+  const volume = Math.abs(Size.x * Size.y * Size.z);
+  const occupied = new Set();
+  const carried = new Set();
   const bits = width(BlockStatePalette.length);
   const before = halves(BlockStates);
+  if (touched) {
+    let overlap = false;
+    visitRegion(source, region, touched, (index, local) => {
+      if (seen.has(index)) overlap = true;
+      seen.add(index);
+      occupied.add(local);
+      carried.add(get(before, local, bits));
+    });
+    if (overlap) return { overlap: true };
+  }
   const palette = BlockStatePalette.slice();
   const keys = palette.map(stateKey);
   const slots = new Map(keys.map((key, i) => [key, i]));
@@ -107,26 +144,14 @@ export function regionSelection({ size: [sx, , sz], origin }, region, edits) {
       palette.push(change.state);
     }
     changes.set(local, slots.get(change.key));
+    if (occupied.has(local)) carried.add(slots.get(change.key));
     edits.delete(index);
   }
-  // Avoid scanning a large region for one cell, or the entire selection for each tiny region.
-  if (volume < edits.size) {
-    for (let y = 0, i = 0; y < ry; y++)
-      for (let z = 0; z < rz; z++) {
-        const start = ((oy + y) * sz + oz + z) * sx + ox;
-        for (let x = 0; x < rx; x++) visit(start + x, i++);
-      }
-  } else {
-    for (const index of edits.keys()) {
-      const x = (index % sx) - ox;
-      const z = (Math.floor(index / sx) % sz) - oz;
-      const y = Math.floor(index / (sx * sz)) - oy;
-      if (x >= 0 && x < rx && y >= 0 && y < ry && z >= 0 && z < rz) visit(index, (y * rz + z) * rx + x);
-    }
-  }
-  if (!changes.size) return null;
+  visitRegion(source, region, edits, visit);
+  if (!changes.size && !occupied.size) return null;
   if (BlockStates.length !== Math.ceil((volume * bits) / 64)) return { invalid: true };
+  if (!changes.size) return { occupied, changes, carried };
   const words = repack(before, bits, volume, width(palette.length), changes);
   if (!words) return { invalid: true };
-  return { changes, palette, words };
+  return { changes, palette, words, occupied, carried };
 }

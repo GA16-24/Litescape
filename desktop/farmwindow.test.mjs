@@ -471,6 +471,50 @@ async function studioFixture(context, bytes = cottage) {
   return { ...f, oak, save };
 }
 
+test('Move preflight never opens a picker, and saving checks the same revision and the actual copy', async (context) => {
+  const bytes = nbt({
+    Regions: {
+      Beam: {
+        Position: { x: 1, y: 0, z: 0 },
+        Size: { x: -2, y: 1, z: 1 },
+        BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }],
+        BlockStates: pack([1, 0], 2),
+      },
+    },
+  });
+  const { api, id, dest, source } = await studioFixture(context, bytes);
+  const { revision, modified } = await (await api(`view?id=${id}`)).json();
+  const draft = {
+    studio: true,
+    revision,
+    states: [],
+    stored: 2,
+    cells: [
+      [1, 'minecraft:air', '', [0]],
+      [0, 'minecraft:oak_planks', '', [1]],
+    ],
+    shifts: { steps: [[[1, 0, 0], [0]]], paint: [] },
+  };
+  const post = (route, body = draft) =>
+    api(`file/${route}?id=${id}&modified=${modified}`, { method: 'POST', body: JSON.stringify(body) });
+  dialog.showSaveDialog = () => assert.fail('unexpected dialog');
+  assert.deepEqual(await (await post('move')).json(), { ok: true });
+  for (const shifts of [undefined, null, { steps: [], paint: [] }, { steps: [[[1, 0, 0], [1]]], paint: [] }]) {
+    assert.ok((await post('move', { ...draft, shifts })).status >= 400);
+  }
+  assert.equal(fs.existsSync(dest), false);
+  dialog.showSaveDialog = async () => ({ filePath: dest });
+  const result = await (await post('save')).json();
+  assert.equal(result.revision, hash('sha256', fs.readFileSync(dest)));
+  assert.deepEqual(readNbt(fs.readFileSync(dest)).Regions.Beam.BlockStates, pack([0, 1], 2));
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  fs.unlinkSync(dest);
+  fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
+  for (const route of ['move', 'save']) assert.equal((await post(route)).status, 409);
+  assert.equal(fs.existsSync(dest), false);
+});
+
 const spruce = (indices) => [[1, 'minecraft:spruce_planks', '', indices]];
 
 for (const indices of [[21], [18, 19, 20, 21, 22, 23]]) {

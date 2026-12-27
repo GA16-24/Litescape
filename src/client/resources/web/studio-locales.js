@@ -1,6 +1,15 @@
 // Only Desktop Studio needs the selection controls. Keep these strings out of standalone viewer exports.
 export default {
   de: {
+    Move: 'Verschieben',
+    'Offset all selected blocks, including hidden layers.':
+      'Alle ausgewählten Blöcke verschieben, auch in ausgeblendeten Ebenen.',
+    '{n} positions changed': 'Geänderte Positionen: {n}',
+    'Enter a nonzero offset in whole blocks.': 'Gib eine Verschiebung in ganzen Blöcken ungleich null ein.',
+    'Another block is in the way.': 'Ein anderer Block ist im Weg.',
+    'A block would leave the saved area.': 'Ein Block würde den gespeicherten Bereich verlassen.',
+    'Move supports simple blocks without attached data.':
+      'Nur einfache Blöcke ohne Zusatzdaten können verschoben werden.',
     Apply: 'Anwenden',
     'Clear selection': 'Auswahl aufheben',
     'Matches · {n} of {total}': 'Treffer · {n} von {total}',
@@ -12,6 +21,14 @@ export default {
     'This selection would change too many blocks.': 'In dieser Auswahl würden zu viele Blöcke geändert.',
   },
   es: {
+    Move: 'Mover',
+    'Offset all selected blocks, including hidden layers.':
+      'Desplaza todos los bloques seleccionados, incluso en las capas ocultas.',
+    '{n} positions changed': 'Posiciones modificadas: {n}',
+    'Enter a nonzero offset in whole blocks.': 'Introduce un desplazamiento distinto de cero en bloques enteros.',
+    'Another block is in the way.': 'Hay otro bloque en el camino.',
+    'A block would leave the saved area.': 'Un bloque quedaría fuera del área guardada.',
+    'Move supports simple blocks without attached data.': 'Solo se pueden mover bloques simples sin datos asociados.',
     Apply: 'Aplicar',
     'Clear selection': 'Borrar selección',
     'Matches · {n} of {total}': 'Coincidencias · {n} de {total}',
@@ -23,6 +40,15 @@ export default {
     'This selection would change too many blocks.': 'Esta selección cambiaría demasiados bloques.',
   },
   fr: {
+    Move: 'Déplacer',
+    'Offset all selected blocks, including hidden layers.':
+      'Déplace tous les blocs sélectionnés, y compris ceux des couches masquées.',
+    '{n} positions changed': 'Positions modifiées : {n}',
+    'Enter a nonzero offset in whole blocks.': 'Saisissez un déplacement non nul en blocs entiers.',
+    'Another block is in the way.': 'Un autre bloc gêne le déplacement.',
+    'A block would leave the saved area.': 'Un bloc sortirait de la zone enregistrée.',
+    'Move supports simple blocks without attached data.':
+      'Seuls les blocs simples sans données associées peuvent être déplacés.',
     Apply: 'Appliquer',
     'Clear selection': 'Effacer la sélection',
     'Matches · {n} of {total}': 'Correspondances · {n} sur {total}',
@@ -34,6 +60,15 @@ export default {
     'This selection would change too many blocks.': 'Cette sélection modifierait trop de blocs.',
   },
   ja: {
+    Move: '移動',
+    'Offset all selected blocks, including hidden layers.':
+      '非表示のレイヤーを含む、選択したすべてのブロックを移動します。',
+    '{n} positions changed': '変更箇所：{n}',
+    'Enter a nonzero offset in whole blocks.':
+      '移動量はブロック単位の整数で指定し、少なくとも1軸は0以外にしてください。',
+    'Another block is in the way.': '移動先に別のブロックがあります。',
+    'A block would leave the saved area.': '保存領域の外に出るブロックがあります。',
+    'Move supports simple blocks without attached data.': '付加データのない単純なブロックのみ移動できます。',
     Apply: '適用',
     'Clear selection': '選択を解除',
     'Matches · {n} of {total}': '一致 · {total} 個中 {n} 個',
@@ -45,6 +80,13 @@ export default {
     'This selection would change too many blocks.': 'この範囲では変更するブロックが多すぎます。',
   },
   ko: {
+    Move: '이동',
+    'Offset all selected blocks, including hidden layers.': '숨긴 레이어를 포함하여 선택한 모든 블록을 이동합니다.',
+    '{n} positions changed': '변경된 위치 {n}개',
+    'Enter a nonzero offset in whole blocks.': '0이 아닌 이동 거리를 정수 블록 단위로 입력하세요.',
+    'Another block is in the way.': '이동할 위치에 다른 블록이 있습니다.',
+    'A block would leave the saved area.': '저장 영역을 벗어나는 블록이 있습니다.',
+    'Move supports simple blocks without attached data.': '추가 데이터가 없는 단순한 블록만 이동할 수 있습니다.',
     Apply: '적용',
     'Clear selection': '선택 해제',
     'Matches · {n} of {total}': '일치 · {total}개 중 {n}개',
@@ -56,6 +98,14 @@ export default {
     'This selection would change too many blocks.': '선택한 영역에서 변경할 블록이 너무 많습니다.',
   },
   'pt-BR': {
+    Move: 'Mover',
+    'Offset all selected blocks, including hidden layers.':
+      'Desloque todos os blocos selecionados, inclusive nas camadas ocultas.',
+    '{n} positions changed': 'Posições alteradas: {n}',
+    'Enter a nonzero offset in whole blocks.': 'Digite um deslocamento diferente de zero em blocos inteiros.',
+    'Another block is in the way.': 'Há outro bloco no caminho.',
+    'A block would leave the saved area.': 'Um bloco sairia da área salva.',
+    'Move supports simple blocks without attached data.': 'Só é possível mover blocos simples sem dados associados.',
     Apply: 'Aplicar',
     'Clear selection': 'Limpar seleção',
     'Matches · {n} of {total}': 'Correspondências · {n} de {total}',
@@ -67,6 +117,14 @@ export default {
     'This selection would change too many blocks.': 'Esta seleção alteraria blocos demais.',
   },
   ru: {
+    Move: 'Переместить',
+    'Offset all selected blocks, including hidden layers.': 'Переместить все выбранные блоки, включая скрытые слои.',
+    '{n} positions changed': 'Изменено позиций: {n}',
+    'Enter a nonzero offset in whole blocks.': 'Укажите ненулевое смещение в целых блоках.',
+    'Another block is in the way.': 'Перемещению мешает другой блок.',
+    'A block would leave the saved area.': 'Блок выйдет за пределы сохранённой области.',
+    'Move supports simple blocks without attached data.':
+      'Можно перемещать только простые блоки без дополнительных данных.',
     Apply: 'Применить',
     'Clear selection': 'Снять выделение',
     'Matches · {n} of {total}': 'Совпадения · {n} из {total}',
@@ -78,6 +136,13 @@ export default {
     'This selection would change too many blocks.': 'В выделенной области изменится слишком много блоков.',
   },
   'zh-CN': {
+    Move: '移动',
+    'Offset all selected blocks, including hidden layers.': '移动选区内的所有方块，包括隐藏层中的方块。',
+    '{n} positions changed': '已更改 {n} 个位置',
+    'Enter a nonzero offset in whole blocks.': '请输入整数偏移量，至少一个方向不能为零。',
+    'Another block is in the way.': '目标位置已有其他方块。',
+    'A block would leave the saved area.': '有方块将移出文件保存的区域。',
+    'Move supports simple blocks without attached data.': '只能移动不带附加数据的简单方块。',
     Apply: '应用',
     'Clear selection': '清除选区',
     'Matches · {n} of {total}': '匹配 {n} / {total}',
@@ -89,6 +154,13 @@ export default {
     'This selection would change too many blocks.': '此选区内要更改的方块过多。',
   },
   'zh-TW': {
+    Move: '移動',
+    'Offset all selected blocks, including hidden layers.': '移動選取範圍內的所有方塊，包括隱藏圖層中的方塊。',
+    '{n} positions changed': '已變更 {n} 個位置',
+    'Enter a nonzero offset in whole blocks.': '請輸入整數位移量，至少一個方向不能為零。',
+    'Another block is in the way.': '目標位置已有其他方塊。',
+    'A block would leave the saved area.': '有方塊將移出檔案儲存的區域。',
+    'Move supports simple blocks without attached data.': '只能移動不含附加資料的簡單方塊。',
     Apply: '套用',
     'Clear selection': '清除選取範圍',
     'Matches · {n} of {total}': '符合 {n} / {total}',

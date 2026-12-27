@@ -1,12 +1,12 @@
 // A receipt names a file already verified by Desktop. Nothing in the save path selects it.
 export async function saveStudio(api, source, session) {
   if (!session.canSave) return;
-  const { revision, states, stored, cells } = session;
+  const { revision, states, stored, cells, shifts } = session;
   if (cells === undefined ? !states.length : states.length || !cells.length) throw Error('Invalid Studio draft');
   const { id, modified } = source;
   const result = await api(`api/file/save?id=${encodeURIComponent(id)}&modified=${encodeURIComponent(modified)}`, {
     method: 'POST',
-    body: JSON.stringify({ studio: true, stored, revision: source.revision, states, cells }),
+    body: JSON.stringify({ studio: true, stored, revision: source.revision, states, cells, shifts }),
   });
   if (result.canceled || session.revision !== revision || !session.canSave) return;
   if (!result.id || result.id === id || !result.revision || !result.name || result.modified == null)

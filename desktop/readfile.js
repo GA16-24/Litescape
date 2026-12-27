@@ -65,12 +65,13 @@ function preview(gz, table, list, stored) {
 }
 
 /** The .litematic at `file` with the swaps `list` (see replacements) as gzipped bytes, if it's still the same file. */
-function replaced({ file, modified, revision, table, list, studio, stored, cells }) {
+function replaced({ file, modified, revision, table, list, studio, stored, cells, shifts, preflight }) {
   const { gz, modified: now } = readSchematicFile(file);
   if (String(now) !== modified || hash('sha256', gz) !== revision) return { changed: true };
+  if ((preflight || shifts !== undefined) && cells === undefined) return { invalid: true };
   if (cells !== undefined) {
     if (studio !== true || !Array.isArray(list) || list.length) return { invalid: true };
-    const result = replaceCells(storedFile(gz), table, cells, stored);
+    const result = replaceCells(storedFile(gz), table, cells, stored, shifts, preflight);
     if (result.out) result.revision = hash('sha256', result.out);
     return result;
   }

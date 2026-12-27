@@ -293,7 +293,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
    * Saves the open file with the viewer's swaps as a new .litematic the player names. The body's states are
    * [[palette index in /api/view, block id, properties], ...]. The file they opened is never written.
    */
-  async function saveReplaced(req, q) {
+  async function saveReplaced(req, q, preflight = false) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
     if (!canSaveReplacements(file))
@@ -311,11 +311,42 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
       properties: ['showOverwriteConfirmation'],
     };
-    const { states: list, cells, revision, studio, stored } = (await req.json().catch(() => null)) ?? {};
+    const { states: list, cells, revision, studio, stored, shifts } = (await req.json().catch(() => null)) ?? {};
     const request = { file: file.path, modified: q.get('modified'), revision, table: { states: known.states }, list };
+    if (preflight || shifts !== undefined) {
+      if (
+        !Array.isArray(shifts?.steps) ||
+        !shifts.steps.length ||
+        !Array.isArray(shifts.paint) ||
+        shifts.paint.length > 1_048_576 ||
+        !Array.isArray(cells)
+      )
+        return json({ error: 'The copy did not match the preview' }, 400);
+      let count = 0;
+      for (const step of shifts.steps) {
+        if (
+          !Array.isArray(step) ||
+          step.length !== 2 ||
+          !Array.isArray(step[0]) ||
+          step[0].length !== 3 ||
+          !Array.isArray(step[1]) ||
+          !step[1].length
+        )
+          return json({ error: 'The copy did not match the preview' }, 400);
+        count += step[1].length;
+        if (count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+      }
+      request.shifts = shifts;
+    }
     // A selection carries explicit positions for every net edit. Never fall back to a palette-wide swap.
     if (cells !== undefined) {
-      if (studio !== true || !Array.isArray(list) || list.length || !Array.isArray(cells) || !cells.length)
+      if (
+        studio !== true ||
+        !Array.isArray(list) ||
+        list.length ||
+        !Array.isArray(cells) ||
+        (!preflight && !cells.length)
+      )
         return json({ error: 'The copy did not match the preview' }, 400);
       let count = 0;
       for (const row of cells) {
@@ -327,6 +358,16 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       if (count !== stored) return json({ error: 'The copy did not match the preview' }, 400);
       request.cells = cells;
     }
+    if (preflight)
+      return (
+        withWork(async () => {
+          const result = await apart({ ...request, studio: true, stored, preflight: true });
+          return (
+            studioError(result) ??
+            (result.ok ? json({ ok: true }) : json({ error: 'The copy did not match the preview' }, 409))
+          );
+        }) ?? json({ canceled: true })
+      );
     if (studio === true)
       return withWork(() => saveStudioCopy({ ...request, stored }, options)) ?? json({ canceled: true });
     // Re-read in the reader process. The page's palette indices only fit the version it opened.
@@ -357,6 +398,18 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
+  function studioError(expected) {
+    if (expected.outside) return json({ error: 'A block would leave the saved area.' }, 409);
+    if (expected.unsupported) return json({ error: 'Move supports simple blocks without attached data.' }, 409);
+    if (expected.collision) return json({ error: 'Another block is in the way.' }, 409);
+    if (expected.overlap) return json({ error: 'This file has overlapping regions.' }, 409);
+    if (expected.tooMany) return json({ error: 'This selection would change too many blocks.' }, 400);
+    if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
+    if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
+    if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
+  }
+
   async function saveStudioCopy(request, options) {
     if (!Array.isArray(request.list) || (!request.list.length && !request.cells))
       return json({ error: 'No blocks changed.' }, 400);
@@ -370,12 +423,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const source = fs.statSync(request.file, { bigint: true, throwIfNoEntry: false });
     if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
     const expected = await apart({ ...request, studio: true });
-    if (expected.overlap) return json({ error: 'This file has overlapping regions.' }, 409);
-    if (expected.tooMany) return json({ error: 'This selection would change too many blocks.' }, 400);
-    if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
-    if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
-    if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
-    if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
+    const failure = studioError(expected);
+    if (failure) return failure;
     if (!expected.out) return json({ error: 'Unknown block in a swap' }, 400);
     const stale = () => !sameVersion(source, fs.statSync(request.file, { bigint: true, throwIfNoEntry: false }));
     try {
@@ -583,6 +632,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           return json({ error: 'This file changed since you opened it' }, 409);
         return json({ revision: current.revision });
       }
+      case '/api/file/move':
+        return post ? saveReplaced(req, q, true) : json({ error: 'Use POST' }, 405);
       case '/api/file/save':
         return post ? saveReplaced(req, q) : json({ error: 'Use POST' }, 405);
       case '/api/farm':

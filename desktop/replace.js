@@ -236,9 +236,27 @@ function paletteEntry({ Name, Properties }, modern) {
   return Buffer.concat([...parts, Buffer.from([0])]);
 }
 
+// A state key omits custom tags. Inspect the actual entries used on both sides
+// of a move, including tags skipped by the viewer and slots reused across regions.
+function plainStates(b, field, palette, carried) {
+  let i = 0;
+  for (const [start, stop] of compoundRanges(b, field.at)) {
+    const state = palette[i];
+    if (!carried.has(i++)) continue;
+    const modern = state.id !== undefined;
+    const Name = modern ? state.id : state.Name;
+    const Properties = modern ? state.properties : state.Properties;
+    // The encoded size is independent of tag order. Extra or duplicate tags,
+    // including those inside Properties, consume bytes outside this schema.
+    if (paletteEntry({ Name, Properties }, modern).length !== stop - start) return false;
+  }
+  return true;
+}
+
 /** Patch only selected regions' long arrays and append any new states. All other NBT stays byte-for-byte intact. */
-export function replaceCells(source, table, cells, stored) {
-  const plan = selection(source, table, cells, stored);
+export function replaceCells(source, table, cells, stored, shifts, preflight = false) {
+  const plan = selection(source, table, cells, stored, shifts);
+  const seen = new Set();
   if (!plan.edits) return plan;
   const { raw: b, regions } = source;
   const root = tags(b, 3 + b.readUInt16BE(1));
@@ -250,12 +268,22 @@ export function replaceCells(source, table, cells, stored) {
   if (fields.length !== names.length) return { invalid: true };
   const patches = [];
   for (const [i, name] of names.entries()) {
-    if (!plan.edits.size) break;
+    if (!plan.edits.size && !plan.touched) break;
     const region = regions[name];
-    const patch = regionSelection(source, region, plan.edits);
+    const patch = regionSelection(source, region, plan.edits, plan.touched, seen);
     if (!patch) continue;
-    if (patch.invalid) return patch;
+    if (patch.invalid || patch.overlap) return patch;
     const f = tags(b, fields[i].at);
+    if (patch.occupied.size) {
+      const entities = f.get('Entities');
+      if (
+        !plainStates(b, f.get('BlockStatePalette'), region.BlockStatePalette, patch.carried) ||
+        (entities && (entities.type !== 9 || b.readInt32BE(entities.at + 1) !== 0)) ||
+        !keepsData(b, f, patch.occupied)
+      )
+        return { unsupported: true };
+    }
+    if (!patch.changes.size) continue;
     if (!keepsData(b, f, patch.changes)) return { unsafeEntity: true };
     const original = region.BlockStatePalette;
     if (patch.palette.length !== original.length) {
@@ -274,7 +302,9 @@ export function replaceCells(source, table, cells, stored) {
     patches.push({ start: words.at, end: words.end, parts: [length, bytes], bytes });
     expected[name] = { ...region, BlockStatePalette: patch.palette, BlockStates: patch.words };
   }
+  if (plan.touched && seen.size !== plan.touched.size) return { outside: true };
   if (plan.edits.size) return { invalid: true };
+  if (preflight) return { ok: true };
   const blocks = blockDigest({ regions: expected, raw: b });
   if (!blocks) return { unsafeEntity: true };
   const body = [];
