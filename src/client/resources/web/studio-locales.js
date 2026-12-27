@@ -1,5 +1,8 @@
 // Only Desktop Studio needs the selection controls. Keep these strings out of standalone viewer exports.
 export default {
+  en: {
+    '{n} positions changed': { one: '{n} position changed', other: '{n} positions changed' },
+  },
   de: {
     Erase: 'Löschen',
     'Erase supports simple blocks without attached data.':

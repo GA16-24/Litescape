@@ -45,7 +45,7 @@ export function workspace(host) {
     anchor,
     chosen,
     lookup,
-    splitDoor = false,
+    selectionWarning = null,
     extending = false,
     matches,
     pending,
@@ -67,8 +67,14 @@ export function workspace(host) {
   function invalidate() {
     generation++;
     lookup = null;
-    splitDoor = false;
+    selectionWarning = null;
     session.cancelPlan();
+  }
+  function warnSelection(message, reveal = true) {
+    selectionWarning = message;
+    if (!reveal) return;
+    showPanel();
+    local('panel').scrollTop = 0;
   }
   function selectScope(next, at) {
     invalidate();
@@ -339,7 +345,7 @@ export function workspace(host) {
       ${button('apply', t('Apply'), null, busy || !s.canApply)}${button('cancel', t('Cancel'), null, busy)}`
       : `${m ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>` : t('Select material')}
       <small>${esc(s.summary || t('Select a block'))}</small>${details}
-      ${splitDoor ? `<strong role="alert">${esc(t(selectBothHalves))}</strong>` : ''}
+      ${selectionWarning ? `<strong role="alert">${esc(t(selectionWarning))}</strong>` : ''}
       ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
       ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
       ${s.canMove ? button('move', t('Move'), `${t('Move')}<kbd>T</kbd>`, busy) : ''}
@@ -408,7 +414,7 @@ export function workspace(host) {
   async function update(change) {
     const carried = session.carried;
     if (!(await session.preview(change, host.draw))) return;
-    splitDoor = false;
+    selectionWarning = null;
     // In overlapping moves even a still-occupied anchor can now be a different block.
     if (carried !== session.carried) {
       selectScope(null);
@@ -655,8 +661,21 @@ export function workspace(host) {
         if (s.canMove) return moveDialog();
         return;
       case 'erase':
-        if (s.canErase) return run(() => previewPlan(session.erase(scope), selectionRequest()));
-        return;
+        if (!s.canErase) return;
+        // Disabling the clicked tool during preflight would otherwise strand keyboard focus on the page.
+        focusCanvas();
+        selectionWarning = null;
+        return run(async () => {
+          const request = selectionRequest();
+          try {
+            await previewPlan(session.erase(scope), request);
+          } catch (error) {
+            if (!request.live()) return;
+            if (error.status === 409 || error.message === 'This file has overlapping regions.')
+              warnSelection(error.message, document.activeElement === canvas);
+            else throw error;
+          }
+        });
       case 'replace':
         if (s.canReplace && !s.original) {
           const opener = document.activeElement;
@@ -776,7 +795,7 @@ export function workspace(host) {
       const request = selectionRequest();
       // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
       lookup = request;
-      splitDoor = false;
+      selectionWarning = null;
       focusCanvas();
       render();
       let plan;
@@ -784,11 +803,8 @@ export function workspace(host) {
         plan = await request.plan(from, to);
       } catch (error) {
         if (lookup === request && request.live()) {
-          if (error.message === selectBothHalves) {
-            splitDoor = true;
-            showPanel();
-            local('panel').scrollTop = 0;
-          } else host.error(Error(t(error.message)));
+          if (error.message === selectBothHalves) warnSelection(error.message);
+          else host.error(Error(t(error.message)));
         }
       }
       if (lookup !== request) return;
