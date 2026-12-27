@@ -369,11 +369,14 @@ test('the file name works on every system', () => {
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 
-test('inline styles lose indentation but keep whitespace inside continued strings', async () => {
-  const css = '.note::before {\n  content: "a\\\n  b";\n  color: red;\n}';
+test('inline styles omit lint directives and indentation but keep strings and adjacent rules', async () => {
+  const directive = '/* biome-ignore lint/style/noDescendingSpecificity: keep order */';
+  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n.note { content: "${directive}"; }`;
   const read = async (f) => (f === 'style.css' ? css : readFileSync(new URL(f, WEB), 'utf8'));
   const { page } = await exportOf({ read });
-  assert.ok(page.html.includes('.note::before {\ncontent: "a\\\n  b";\ncolor: red;\n}'));
+  assert.ok(
+    page.html.includes(`.note::before {\ncontent: "a\\\n  b";\ncolor: red;\n}\n.note { content: "${directive}"; }`),
+  );
 });
 
 test('the page carries every file the viewer loads, and a typical build stays small', async () => {
