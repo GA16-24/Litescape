@@ -1,5 +1,7 @@
 import { blockXYZ, slotXYZ } from './sections.js';
 
+export const selectBothHalves = 'Select both halves of the door to replace it.';
+
 // An upright pair can cross only the bottom or top face of the inclusive selection.
 export function checkDoorSelection(sec, palette, from, { min, max }) {
   if (!from.startsWith('minecraft:') || !from.endsWith('_door')) return;
@@ -18,7 +20,7 @@ export function checkDoorSelection(sec, palette, from, { min, max }) {
         const expected = mate[sec.data[slot]];
         if (!expected) continue;
         const upper = palette[blockXYZ(sec, x, y + 1, z)];
-        if (upper?.n === from && upper.p === expected) throw Error('Select both halves of the door to replace it.');
+        if (upper?.n === from && upper.p === expected) throw Error(selectBothHalves);
       }
     }
   }
