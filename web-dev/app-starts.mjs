@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
 import de from '../desktop/locales/de.js';
+import { assertPlankCopy, plankHouse } from '../desktop/studio-spatial-fixture.mjs';
 import { cottage } from './cottage.mjs';
 
 const APP = {
@@ -231,6 +232,17 @@ try {
   assert.equal(await farm.locator('#studio-enter').isVisible(), false);
   await studioCopy(reopened, other, join(home, 'studio-copy.litematic'), farm);
 
+  await reopened.close();
+  const house = join(home, 'Plank House.litematic');
+  writeFileSync(house, plankHouse());
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+  }, house);
+  await launcher.locator('#open').click();
+  const roof = await windowAt('viewer/index.html');
+  await roof.locator('#jump-mats').waitFor();
+  await studioRoof(roof, house, join(home, 'Spruce Roof.litematic'));
+
   // A fresh process builds the native menu with the language saved by the viewer.
   await app.close();
   await launch();
@@ -400,7 +412,6 @@ async function studioCopy(page, source, path, farm) {
     else {
       assert.ok(await review.isDisabled());
       await page.locator('#studio-tools [data-tool=apply]').click();
-      await review.waitFor();
       await page.locator('#st-panel [data-action=review]:enabled').waitFor();
     }
   };
@@ -629,6 +640,54 @@ async function studioCopy(page, source, path, farm) {
   assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
   await page.locator('[data-pin-cancel]').click();
   await delayedOrderRecall(page);
+}
+
+async function studioRoof(page, source, dest) {
+  const initial = page.url();
+  const key = (name) => page.keyboard.press(name);
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await page.click('#studio-enter');
+  await page.locator('#gl:focus').waitFor();
+  // Clamp the keyboard cursor to the front left roof plank, regardless of where the pointer was.
+  for (const k of ['ArrowLeft', 'ArrowLeft', 'PageUp', 'PageUp', 'PageUp', 'ArrowDown', 'Enter']) await key(k);
+  await page.locator('[data-tool=corner]:visible').waitFor();
+  await key('ControlOrMeta+k');
+  await page.fill('#palette-input', 'oak');
+  await page.keyboard.down('Escape');
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  assert.ok(await page.locator('#gl:focus').count());
+  assert.ok(await page.locator('[data-tool=corner]').isVisible());
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'Shift+Enter']) await key(k);
+  const preview = async () => {
+    await key('r');
+    const input = page.locator('#palette-input');
+    await input.fill('minecraft:spruce_planks');
+    await input.press('Enter');
+    await page.locator('[data-tool=apply]:enabled').waitFor();
+    assert.ok(await page.locator('#st-header [data-action=undo]').isDisabled());
+    assert.ok(await page.locator('#st-panel [data-action=review]').isDisabled());
+  };
+  await preview();
+  await page.click('[data-tool=cancel]');
+  await page.locator('[data-tool=replace]:enabled').waitFor();
+  await preview();
+  await page.click('[data-tool=apply]');
+  await page.click('#st-header [data-action=undo]');
+  await page.click('#st-header [data-action=redo]');
+  await page.locator('[data-tool=replace]:enabled').waitFor();
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, dest);
+  await page.click('#st-panel [data-action=review]');
+  await page.click('#st-dialog [data-action=save]');
+  const reopen = page.locator('#st-dialog [data-action=reopen]');
+  await reopen.waitFor();
+  assert.equal(page.url(), initial);
+  assertPlankCopy(readFileSync(source), readFileSync(dest), [18, 19, 20, 21, 22, 23]);
+  await reopen.click();
+  await page.waitForURL((url) => url.href !== initial);
+  await page.locator('#st-panel [data-action=review]:disabled').waitFor();
 }
 
 async function delayedOrderRecall(page) {
