@@ -79,6 +79,10 @@ export function moveRequest(raw, state, sec) {
   const steps = [];
   const targets = new Set();
   for (let node = state.shifts; node; node = node.previous) {
+    if (node.step.erase) {
+      steps.push(node.step.erase.slice());
+      continue;
+    }
     const { offset, indices, delta } = node.step;
     steps.push([offset.slice(), Array.from(indices)]);
     for (const i of indices) targets.add(i + delta);

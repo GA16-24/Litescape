@@ -80,6 +80,7 @@ export function workspace(host) {
     recount();
   }
   function scopeSummary() {
+    if (pending?.plan.erase) return anchor.join(', ');
     if (pending?.offset) {
       const { min, max } = pending.plan.destination;
       const coords = (p) => p.map((v, i) => v + source.origin[i]).join(', ');
@@ -126,6 +127,8 @@ export function workspace(host) {
         first.set(n, [x, y, z]);
     });
   }
+  const canMove = () =>
+    !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis;
   const state = () => ({
     origin: source.origin,
     size: source.size,
@@ -138,10 +141,13 @@ export function workspace(host) {
     extending,
     whole: scope?.kind === 'all',
     summary: scopeSummary(),
-    canMove: !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis,
+    canMove: canMove(),
+    canErase: canMove() && matches?.count === 1 && !matches.hidden && scope.min.every((v, i) => v === scope.max[i]),
     pending: pending?.offset
       ? `${t('Move')} · ${pending.offset.map((v, i) => `${'XYZ'[i]} ${v > 0 ? '+' : ''}${v}`).join('  ')}`
-      : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
+      : pending?.plan.erase
+        ? `${t('Erase')} · ${pending.material.name}`
+        : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
     canApply: !!pending?.request.live() && !!S.vis,
     zoom: host.scale() / zoomBase,
     replacing: host.replacing(),
@@ -155,15 +161,15 @@ export function workspace(host) {
   const file = () => `${esc(host.file())}.litematic`;
   const amount = (n) => t('{n} blocks', { n });
   const summary = () =>
-    pending?.offset || session.carried
-      ? t('{n} positions changed', { n: pending?.offset ? pending.plan.total : session.total })
+    pending?.plan.changes || session.carried
+      ? t('{n} positions changed', { n: pending?.plan.changes ? pending.plan.total : session.total })
       : t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
   const covered = (count, stored) =>
     stored > count
       ? `<small>${t('{n} edits in the file, including {covered} covered by other regions', { n: stored, covered: stored - count })}</small>`
       : '';
   const delta = () =>
-    (pending?.offset ? pending.plan.changes : session.changes)
+    (pending?.plan.changes ?? session.changes)
       .map(
         ({ from, to, before, after, count, stored }) =>
           `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
@@ -325,7 +331,7 @@ export function workspace(host) {
       list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
     const details =
-      anchor && !s.original && !pending?.offset
+      anchor && !s.original && !pending?.offset && !pending?.plan.erase
         ? `<small>${t('Both ends included')} · ${scope.min.map((v, i) => v + source.origin[i]).join(', ')} → ${scope.max.map((v, i) => v + source.origin[i]).join(', ')}</small>`
         : '';
     const selection = pending
@@ -337,6 +343,7 @@ export function workspace(host) {
       ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
       ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
       ${s.canMove ? button('move', t('Move'), `${t('Move')}<kbd>T</kbd>`, busy) : ''}
+      ${s.canErase ? button('erase', t('Erase'), null, busy) : ''}
       ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
       ${s.whole && matches ? `<small>${t('All matching blocks, including {n} hidden', { n: matches.hidden })}</small>` : ''}`;
     local('panel').innerHTML =
@@ -444,7 +451,11 @@ export function workspace(host) {
     pending = null;
     if (scope.kind === 'all') selectScope(null);
     receipt = attempt = null;
-    if (old.offset) {
+    if (old.plan.erase) {
+      selectScope(null);
+      tools.hover(null);
+      selected = session.occupiedIndex(materials[0]);
+    } else if (old.offset) {
       const next = anchor.map((v, i) => v + old.offset[i]);
       selectScope(old.plan.destination, next);
       selected = blockXYZ(S.data.sec, ...xyz(next));
@@ -488,16 +499,13 @@ export function workspace(host) {
     host.grid(grid);
     focusCanvas();
   }
-  function moveDialog() {
+  function selectionRequest() {
     const current = currentFile();
     const ticket = generation;
-    const request = replacementRequest(
-      host,
-      session,
-      source,
-      scope,
-      () => current() && !stale && generation === ticket,
-    );
+    return replacementRequest(host, session, source, scope, () => current() && !stale && generation === ticket);
+  }
+  function moveDialog() {
+    const request = selectionRequest();
     const fields = ['X', 'Y', 'Z']
       .map((axis) => `<label>${axis}<input type="number" required step="1" name="${axis}" value="0"></label>`)
       .join('');
@@ -646,6 +654,9 @@ export function workspace(host) {
       case 'move':
         if (s.canMove) return moveDialog();
         return;
+      case 'erase':
+        if (s.canErase) return run(() => previewPlan(session.erase(scope), selectionRequest()));
+        return;
       case 'replace':
         if (s.canReplace && !s.original) {
           const opener = document.activeElement;
@@ -762,15 +773,7 @@ export function workspace(host) {
           ],
     async replace(from, to) {
       if (busy || dead || !state().canReplace || material().n !== from) return;
-      const current = currentFile();
-      const ticket = generation;
-      const request = replacementRequest(
-        host,
-        session,
-        source,
-        scope,
-        () => current() && !stale && generation === ticket,
-      );
+      const request = selectionRequest();
       // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
       lookup = request;
       splitDoor = false;

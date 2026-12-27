@@ -324,6 +324,10 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return json({ error: 'The copy did not match the preview' }, 400);
       let count = 0;
       for (const step of shifts.steps) {
+        if (Array.isArray(step) && step[0] === 'erase' && step.length === 4) {
+          if (++count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+          continue;
+        }
         if (
           !Array.isArray(step) ||
           step.length !== 2 ||
@@ -399,6 +403,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   }
 
   function studioError(expected) {
+    if (expected.unsafeErase) return json({ error: 'Erase supports simple blocks without attached data.' }, 409);
     if (expected.outside) return json({ error: 'A block would leave the saved area.' }, 409);
     if (expected.unsupported) return json({ error: 'Move supports simple blocks without attached data.' }, 409);
     if (expected.collision) return json({ error: 'Another block is in the way.' }, 409);

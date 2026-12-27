@@ -43,7 +43,27 @@ export function checkMoves(source, table, { steps, paint }, edits) {
   const original = (i) => keys[blockAt(source.blocks, i)];
   const at = (i) => touched.get(i) ?? original(i);
   let count = 0;
+  let erased = 0;
   for (const step of steps) {
+    if (Array.isArray(step) && step[0] === 'erase') {
+      const [, i, origin, state] = step;
+      if (++count > 1_048_576) return { tooMany: true };
+      if (
+        step.length !== 4 ||
+        !Number.isInteger(i) ||
+        i < 0 ||
+        i >= sx * sy * sz ||
+        !Number.isInteger(origin) ||
+        keys[origin] !== at(i) ||
+        typeof state !== 'string'
+      )
+        return { invalid: true };
+      // Replace can repaint a carried cell. Both the original and the visible state must be safe.
+      if (!portable(table, at(i)) || !portable(table, state)) return { unsafeErase: true };
+      touched.set(i, air);
+      erased++;
+      continue;
+    }
     if (!Array.isArray(step) || step.length !== 2) return { invalid: true };
     const [vector, indices] = step;
     if (
@@ -86,5 +106,5 @@ export function checkMoves(source, table, { steps, paint }, edits) {
   if (repainted.size) return { invalid: true };
   for (const [i, edit] of edits)
     if (!touched.has(i) && (edit.from === air || edit.key === air)) return { invalid: true };
-  return { edits, touched };
+  return { edits, touched, erased };
 }

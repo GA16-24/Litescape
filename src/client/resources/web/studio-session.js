@@ -1,4 +1,4 @@
-import { counts, eachBlock, packed, slot } from './sections.js';
+import { blockAt, counts, eachBlock, packed, slot } from './sections.js';
 import { checkDoorSelection } from './studio-door.js';
 import { movedChanges, moveRequest, planMove, translate } from './studio-move.js';
 import { checkedScope, eachSelected } from './studio-selection.js';
@@ -192,9 +192,8 @@ export function studioSession(raw) {
     const sections = after === initial ? raw.sec : edited;
     const token = Object.freeze({
       count: matches,
-      ...(shift && {
+      ...(shift?.offset && {
         destination: shift.destination,
-        changes: next.net.changes,
         hidden(vis) {
           let hidden = 0;
           for (const i of shift.indices) if (!vis[slot(sections, i + shift.delta)]) hidden++;
@@ -203,6 +202,8 @@ export function studioSession(raw) {
       }),
       total: next.net.total,
       ...(next.shifts && {
+        changes: next.net.changes,
+        erase: !!shift?.erase,
         check: () => ({
           shifts: moveRequest(raw, next, edited),
           stored: next.net.total,
@@ -239,6 +240,24 @@ export function studioSession(raw) {
       return { count, hidden };
     },
     plan,
+    erase(scope) {
+      pending = undefined;
+      if (comparing) return null;
+      if (overlap) throw Error('This file has overlapping regions.');
+      const box = checkedScope(scope, sec.size);
+      if (box?.kind !== 'box' || box.min.some((v, k) => v !== box.max[k])) return null;
+      const [x, y, z] = box.min;
+      const i = (y * sec.size[2] + z) * sec.size[0] + x;
+      const before = blockAt(sec, i);
+      if (!before || draft.palette[before].air) return null;
+      const { n, p } = draft.palette[before];
+      const step = { erase: ['erase', i, draft.origin[before], p ? `${n}[${p}]` : n] };
+      const shifts = { step, previous: draft.shifts, count: (draft.shifts?.count ?? 0) + 1 };
+      if (shifts.count > 1_048_576) throw Error(tooMany);
+      const count = draft.count.slice();
+      count[before]--;
+      return stage({ ...draft, spatial: true, shifts, count }, [{ before, after: 0, positions: [i] }], 1, step);
+    },
     move(scope, offset) {
       pending = undefined;
       if (comparing) return null;
