@@ -207,11 +207,15 @@ function withTicks(records, id, { changes, moving }) {
   return result;
 }
 
-// A lone qualified tick could cover just the old qualified row or the whole open-look row.
-export function materialChecked(ticks, item, legacy, names) {
+// A qualified mark alone may cover only part of a combined row. Even both old
+// marks can fall short when a bare cell now needs more items (e.g. a double slab).
+export function materialChecked(ticks, item, legacy, group) {
   const checked = ticks.has(item) || ticks.has(legacy);
-  if (!names?.length) return checked;
-  return (names.length === 1 && checked) || names.every((n) => ticks.has(`block|${n}`) || ticks.has(n));
+  if (!group || (!group.qualified && checked)) return checked;
+  if (group.recheck) return checked && ticks.has(`sponge|${item}`);
+  if (group.qualified && !checked) return false;
+  for (const n of group.aliases) if (!ticks.has(`block|${n}`) && !ticks.has(n)) return false;
+  return true;
 }
 
 export function localLists(warn, storage = () => localStorage) {
@@ -343,13 +347,14 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
-    setGathered(id, item, on, legacy, names) {
+    setGathered(id, item, on, legacy, group) {
       const changes = queue(ticks, id).actions;
       if (!changes.at(-1)?.items) changes.push({ items: new Map() });
       const { items } = changes.at(-1);
       items.set(item, on);
       if (!on && legacy) items.set(legacy, false);
-      for (const n of names ?? []) {
+      if (group?.qualified && (group.recheck || !on)) items.set(`sponge|${item}`, on);
+      for (const n of group?.aliases ?? []) {
         items.set(`block|${n}`, on);
         if (!on) items.set(n, false);
       }

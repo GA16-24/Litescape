@@ -121,21 +121,6 @@ function placeholder(n, t) {
   ]);
 }
 
-// Group by the displayed block, including the table's renames, after looking up every state.
-function spongeTicks(s, palette) {
-  const groups = new Map();
-  palette.forEach(({ n, air }, i) => {
-    if (air || !s.spongeNames.bare[i]) return;
-    const tick = `block|${n}`;
-    if (!groups.has(tick)) groups.set(tick, new Set());
-    groups.get(tick).add(blockId(s.palette[i]).slice('minecraft:'.length));
-  });
-  palette.forEach(({ n }, i) => {
-    if (s.spongeNames.qualified[i]) groups.get(`block|${n}`)?.add(n);
-  });
-  return Object.fromEntries(Array.from(groups, ([tick, names]) => [tick, [...names]]));
-}
-
 /** The viewer's /api/view answer for a schematic, blocks as a Uint16Array, with only the textures it uses. Blocks the table doesn't have at all show as plain cubes. */
 export function viewOf(s, table, id, origin = originOf(s.size)) {
   const { tex, texOf } = texList(table);
@@ -191,7 +176,12 @@ export function viewOf(s, table, id, origin = originOf(s.size)) {
     ...(table.frames && s.entities.some((e) => e.id.endsWith('item_frame')) && { frames: table.frames }),
     ...blockEntityExtras(s.blockEntities, origin),
     blocks: s.blocks,
-    ...(s.spongeNames && { spongeTicks: spongeTicks(s, palette) }),
+    ...(s.spongeNames && {
+      spongeNames: {
+        bare: s.palette.map((st, i) => (s.spongeNames.bare[i] ? blockId(st).slice('minecraft:'.length) : null)),
+        qualified: [...s.spongeNames.qualified],
+      },
+    }),
     palette,
     tex,
     biomes: [],

@@ -10,7 +10,7 @@ import { viewOf } from '../src/client/resources/web/fileview.js';
 import { localLists, materialChecked } from '../src/client/resources/web/local-lists.js';
 import { materialTickKeys } from '../src/client/resources/web/materials.js';
 import { entityItems } from '../src/client/resources/web/names.js';
-import { itemAmounts } from '../src/client/resources/web/quantities.js';
+import { itemAmounts, spongeTicks } from '../src/client/resources/web/quantities.js';
 import { toDense } from '../src/client/resources/web/sections.js';
 import {
   DAMAGED,
@@ -348,6 +348,46 @@ test('only bare Sponge paths share a palette index with their explicit Minecraft
   ]);
 });
 
+function spongeFiles(Palette, cells, frame) {
+  const size = { Width: short(cells.length), Height: short(1), Length: short(1), DataVersion: 5023 };
+  const Data = varints(cells);
+  return [
+    { Version: 2, ...size, Palette, BlockData: Data, Entities: frame ? [frame] : [] },
+    {
+      Schematic: {
+        Version: 3,
+        ...size,
+        Blocks: { Palette, Data },
+        Entities: frame ? [{ Id: frame.Id, Data: frame }] : [],
+      },
+    },
+  ].map((root) => parse(nbt(root)));
+}
+
+// Reopen storage after each action, as when the same file is opened again after an upgrade.
+function progress(view, marks, web = false) {
+  const groups = spongeTicks(view, web);
+  const amount = itemAmounts({ palette: view.palette, sec: view.blocks });
+  const counts = new Map();
+  for (const i of toDense(view.blocks)) {
+    const { n, air } = view.palette[i];
+    if (!air) counts.set(n, (counts.get(n) ?? 0) + amount(i));
+  }
+  const mats = [...counts].map(([n, total]) => ({ n, total }));
+  const emats = entityItems(view.entities).map(([id, total]) => ({ id, total }));
+  const legacy = materialTickKeys({ mats, emats, cmats: [], spongeTicks: groups });
+  const file = 'file:test';
+  const disk = new Map([['litweb.gathered', JSON.stringify({ [file]: marks })]]);
+  const open = () =>
+    localLists(assert.fail, () => ({ getItem: (k) => disk.get(k), setItem: (k, v) => disk.set(k, v) }));
+  return {
+    counts,
+    saved: () => [...open().gathered(file)],
+    checked: (tick) => materialChecked(open().gathered(file), tick, legacy.get(tick), groups?.[tick]),
+    mark: (tick, on) => open().setGathered(file, tick, on, legacy.get(tick), groups?.[tick]),
+  };
+}
+
 test('Sponge needs both gathered marks before hiding a merged row, then remembers a fresh check', () => {
   const log = 'minecraft:oak_log';
   const Palette = {
@@ -357,91 +397,114 @@ test('Sponge needs both gathered marks before hiding a merged row, then remember
     'sample:stone': 3,
     air: 4,
   };
-  const Data = varints([0, 1, 1, 2, 3, 4]);
-  const size = { Width: short(6), Height: short(1), Length: short(1), DataVersion: 5023 };
-  const file = 'file:logs';
   const states = {
     'minecraft:air': { n: 'minecraft:air', air: true },
     'minecraft:dirt': { n: 'minecraft:dirt', p: '', q: [] },
     'minecraft:oak_log[axis=y]': { n: log, p: 'axis=y', q: [] },
     'minecraft:oak_log[axis=x]': { n: log, p: 'axis=x', q: [] },
   };
-  for (const root of [
-    { Version: 2, ...size, Palette, BlockData: Data },
-    { Schematic: { Version: 3, ...size, Blocks: { Palette, Data } } },
-  ]) {
-    const s = parse(nbt(root));
+  const kept = ['block|minecraft:dirt', 'entity|minecraft:oak_log', 'pin:0,0,0'];
+  const full = 'block|minecraft:oak_log';
+  const bare = 'block|oak_log';
+  for (const s of spongeFiles(Palette, [0, 1, 1, 2, 3, 4])) {
     for (const table of [{ states }, openTable(s.palette)]) {
-      const view = viewOf(s, table, file);
-      const row = { n: log, total: 3 };
-      const legacy = materialTickKeys({ mats: [row], emats: [], cmats: [] }).get(row.tick);
-      const names = view.spongeTicks[row.tick];
-      const kept = ['block|minecraft:dirt', 'entity|minecraft:oak_log', 'pin:0,0,0'];
-      const full = 'block|minecraft:oak_log';
-      const bare = 'block|oak_log';
+      const view = viewOf(s, table, 'test');
       for (const marks of [[], [full], [bare], [full, bare], [log], [log, 'oak_log']]) {
-        const disk = new Map([['litweb.gathered', JSON.stringify({ [file]: [...kept, ...marks] })]]);
-        const open = () =>
-          localLists(assert.fail, () => ({ getItem: (k) => disk.get(k), setItem: (k, v) => disk.set(k, v) }));
-        const checked = () => materialChecked(open().gathered(file), row.tick, legacy, names);
-        assert.equal(checked(), marks.length === 2);
-        open().setGathered(file, row.tick, true, legacy, names);
-        assert.ok(checked());
-        open().setGathered(file, row.tick, false, legacy, names);
-        assert.ok(!checked());
-        assert.deepEqual([...open().gathered(file)], kept);
+        const list = progress(view, [...kept, ...marks]);
+        assert.equal(list.counts.get(log), 3);
+        assert.equal(list.checked(full), marks.length === 2);
+        list.mark(full, true);
+        assert.ok(list.checked(full));
+        list.mark(full, false);
+        assert.ok(!list.checked(full));
+        assert.deepEqual(list.saved(), kept);
       }
+    }
+    assert.ok(progress(viewOf(s, openTable(s.palette), 'test'), [full], true).checked(full));
+  }
+});
+
+test('Sponge keeps Web frame checks separate and asks again for ambiguous Desktop ID-only checks', () => {
+  const id = 'minecraft:stone';
+  const block = `block|${id}`;
+  const item = `entity|${id}`;
+  const frame = { Id: 'minecraft:item_frame', Item: { id, count: 1 } };
+  for (const s of spongeFiles({ stone: 0 }, [0], frame)) {
+    const fallback = viewOf(s, openTable(s.palette), 'test');
+    const cached = viewOf(s, { states: { [id]: { n: id, q: [] } } }, 'test');
+    const web = progress(fallback, [id, item], true);
+    assert.ok(web.checked(block) && web.checked(item));
+    web.mark(item, false);
+    assert.ok(web.checked(block) && !web.checked(item));
+    assert.deepEqual(web.saved(), [id]);
+    for (const view of [fallback, cached]) {
+      const list = progress(view, [id]);
+      assert.ok(!list.checked(block) && !list.checked(item));
+      assert.deepEqual(list.saved(), [id]);
+      list.mark(item, true);
+      list.mark(block, true);
+      const reopened = progress(cached, list.saved());
+      assert.ok(reopened.checked(block) && reopened.checked(item));
+      reopened.mark(block, false);
+      assert.ok(!reopened.checked(block) && reopened.checked(item));
+      reopened.mark(item, false);
+      assert.ok(!reopened.checked(block) && !reopened.checked(item));
     }
   }
 });
 
-test('a bare Sponge block cannot take an old ID-only mark from an item frame', () => {
-  const id = 'minecraft:stone';
-  const size = { Width: short(1), Height: short(1), Length: short(1) };
-  const Palette = { stone: 0 };
-  const Data = varints([0]);
-  const frame = { Id: 'minecraft:item_frame', Item: { id, count: 1 } };
-  for (const root of [
-    { Version: 2, ...size, Palette, BlockData: Data, Entities: [frame] },
-    { Schematic: { Version: 3, ...size, Blocks: { Palette, Data }, Entities: [{ Id: frame.Id, Data: frame }] } },
-  ]) {
-    const file = 'file:frame';
-    const s = parse(nbt(root));
-    const view = viewOf(s, openTable(s.palette), file);
-    const block = { n: view.palette[1].n, total: 1 };
-    const emats = entityItems(view.entities).map(([id, total]) => ({ id, total }));
-    const item = emats.find((row) => row.id === id);
-    const legacy = materialTickKeys({ ...view, mats: [block], emats, cmats: [] });
-    const disk = new Map([['litweb.gathered', JSON.stringify({ [file]: [id] })]]);
-    const open = () =>
-      localLists(assert.fail, () => ({ getItem: (k) => disk.get(k), setItem: (k, v) => disk.set(k, v) }));
-    const checked = ({ tick }) =>
-      materialChecked(open().gathered(file), tick, legacy.get(tick), view.spongeTicks[tick]);
-    const mark = ({ tick }, on) => open().setGathered(file, tick, on, legacy.get(tick), view.spongeTicks[tick]);
-    assert.ok(!checked(block) && checked(item));
-    mark(block, true);
-    assert.ok(checked(block) && checked(item));
-    mark(block, false);
-    assert.ok(!checked(block) && checked(item));
-    mark(item, false);
-    assert.ok(!checked(block) && !checked(item));
+test('old checks for bare cells cannot cover extra items even when both old rows were checked', () => {
+  const states = {
+    'minecraft:oak_slab[type=double]': { n: 'minecraft:oak_slab', p: 'type=double', q: [] },
+    'minecraft:candle[candles=4]': { n: 'minecraft:candle', p: 'candles=4', q: [] },
+    'minecraft:candle[candles=1]': { n: 'minecraft:candle', p: 'candles=1', q: [] },
+  };
+  const palette = { 'oak_slab[type=double]': 0, 'candle[candles=4]': 1, 'minecraft:candle[candles=1]': 2 };
+  for (const s of spongeFiles(palette, [0, 1, 2])) {
+    const view = viewOf(s, { states }, 'test');
+    for (const prefix of ['', 'block|']) {
+      const list = progress(
+        view,
+        ['oak_slab', 'candle', 'minecraft:candle'].map((n) => prefix + n),
+      );
+      for (const [id, amount] of [
+        ['minecraft:oak_slab', 2],
+        ['minecraft:candle', 5],
+      ]) {
+        const key = `block|${id}`;
+        assert.equal(list.counts.get(id), amount);
+        assert.ok(!list.checked(key));
+        list.mark(key, true);
+        assert.ok(list.checked(key));
+        list.mark(key, false);
+        assert.ok(!list.checked(key));
+      }
+      assert.deepEqual(list.saved(), []);
+    }
+  }
+});
+
+test('a bare state at the length limit keeps its own check independently of the short form', () => {
+  const palette = { stone: 0, [`stone[x=${'a'.repeat(1006)}]`]: 1 };
+  for (const s of spongeFiles(palette, [0, 1])) {
+    const list = progress(viewOf(s, { states: {} }, 'test'), ['block|stone']);
+    assert.ok(!list.checked('block|minecraft:stone'));
+    list.mark('block|minecraft:stone', true);
+    assert.ok(list.checked('block|minecraft:stone'));
+    list.mark('block|minecraft:stone', false);
+    assert.deepEqual(list.saved(), ['block|stone']);
   }
 });
 
 test('Sponge tracks both spellings of the same state only when both are placed', () => {
   const Palette = { stone: 0, 'minecraft:stone': 1 };
-  const size = { Version: 2, Width: short(2), Height: short(1), Length: short(1) };
-  const names = (cells) => {
-    const s = parse(nbt({ ...size, Palette, BlockData: varints(cells) }));
-    return viewOf(s, openTable(s.palette), 'test').spongeTicks?.['block|minecraft:stone'];
+  const checked = (cells, mark) => {
+    const [s] = spongeFiles(Palette, cells);
+    return progress(viewOf(s, openTable(s.palette), 'test'), [mark]).checked('block|minecraft:stone');
   };
-  assert.deepEqual(names([0, 1]), ['stone', 'minecraft:stone']);
-  assert.equal(names([1, 1]), undefined);
-  const bare = names([0, 0]);
-  assert.deepEqual(bare, ['stone']);
-  for (const mark of ['block|stone', 'block|minecraft:stone']) {
-    assert.ok(materialChecked(new Set([mark]), 'block|minecraft:stone', 'minecraft:stone', bare));
-  }
+  assert.ok(!checked([0, 1], 'block|minecraft:stone'));
+  assert.ok(!checked([1, 1], 'block|stone'));
+  for (const mark of ['block|stone', 'block|minecraft:stone']) assert.ok(checked([0, 0], mark));
 });
 
 test('all three schematic formats preserve placement quantities', () => {

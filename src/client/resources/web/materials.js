@@ -8,16 +8,17 @@ export function materialTickKeys({ mats, emats, cmats, spongeTicks }) {
     seen.add(id);
     legacy.set(row.tick, id);
   }
-  // A newly qualified block must not take an old ID-only tick from a frame holding that item.
-  const renamed = [];
-  for (const row of mats) {
-    const names = spongeTicks?.[`block|${row.n}`];
-    if (names && !names.includes(row.n)) renamed.push(row);
-    else assign(row, 'block', row.n);
-  }
+  for (const row of mats) assign(row, 'block', row.n);
   for (const row of emats) assign(row, 'entity', row.id);
   for (const row of cmats) assign(row, 'container', row.id);
-  for (const row of renamed) assign(row, 'block', row.n);
+  // A bare-only block and a held item could each have owned the same ID-only
+  // mark, depending on the table in use when it was saved. Credit neither.
+  if (spongeTicks) {
+    for (const row of [...emats, ...cmats]) {
+      const tick = `block|${row.id}`;
+      if (row.total && spongeTicks[tick]?.qualified === false) legacy.delete(tick);
+    }
+  }
   return legacy;
 }
 

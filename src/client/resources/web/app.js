@@ -28,7 +28,7 @@ import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
 import { blockSpan, pickVoxel } from './picking.js';
 import { qr } from './qr.js';
-import { bundles, itemAmounts } from './quantities.js';
+import { bundles, itemAmounts, spongeTicks } from './quantities.js';
 import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
@@ -1270,6 +1270,7 @@ async function withSwaps(data, swaps) {
 
 /** Draws a downloaded view, with the swaps made in this window for it. */
 async function show(desc, data, token, changedView, local = false) {
+  data.spongeTicks = spongeTicks(data, !!FILES);
   data.tex = data.tex.slice(); // S.raw keeps the downloaded list
   const swaps = activeSwaps();
   if (swaps.length) {

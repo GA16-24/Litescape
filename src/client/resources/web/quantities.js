@@ -34,6 +34,30 @@ function cost(entry) {
   return 1;
 }
 
+// The Web file reader has always resolved known bare names. Desktop may have switched
+// from the open look to a cached table, which used to charge one item per bare block.
+export function spongeTicks({ palette, spongeNames, unknown }, web) {
+  if (!spongeNames) return;
+  const { bare, qualified } = spongeNames;
+  const unresolved = web && new Set(unknown);
+  const existing = new Set();
+  palette.forEach(({ n }, i) => {
+    if (qualified[i]) existing.add(n);
+  });
+  const groups = {};
+  palette.forEach((entry, i) => {
+    const { n, air } = entry;
+    if (!bare[i] || air || (web && !unresolved.has(n))) return;
+    const tick = `block|${n}`;
+    groups[tick] ??= { aliases: new Set(), qualified: existing.has(n), recheck: false };
+    const group = groups[tick];
+    // A state at the length limit can still have its own row under the original name.
+    if (!existing.has(bare[i])) group.aliases.add(bare[i]);
+    if (existing.has(bare[i]) || cost(entry) > 1) group.recheck = true;
+  });
+  return groups;
+}
+
 export function itemAmounts({ palette, sec }) {
   const costs = palette.map(cost);
   const [width, height, depth] = sec.size;
