@@ -126,7 +126,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '始点のブロックをクリックします。Shift キーを押しながらクリックすると、手前のマスを選べます。',
   'Click a block to pin the note to.': 'メモを付けるブロックをクリックしてください。',
-  'Click a block to select its material': 'ブロックをクリックして素材を選択',
   'Click a second block.': '2 つ目のブロックをクリックします。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'ビューでチェスト、樽、ホッパーをクリックすると、アイテムで満タンに保てます。かまどなら原石の鉄と石炭など。',

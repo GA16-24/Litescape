@@ -381,7 +381,8 @@ test('inline styles omit lint directives and indentation but keep strings and ad
 
 test('the page carries every file the viewer loads, and a typical build stays small', async () => {
   const { page, data } = await exportOf();
-  assert.ok(!data.files['studio.js']);
+  assert.ok(!data.files['studio.js'] && !data.files['studio-locales.js']);
+  assert.ok(!data.files['locales/de.js'].includes('Opposite corner'));
   for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
     assert.ok(data.files[f], `${f} is missing`);
   assert.ok(

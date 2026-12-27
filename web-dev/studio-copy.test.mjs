@@ -5,7 +5,7 @@ import { readStudioCopy, saveStudio } from '../src/client/resources/web/studio-c
 const original = { id: 'red', revision: 'source', modified: 8 };
 const receipt = { id: 'blue', revision: 'verified', modified: 9, name: 'Blue.litematic' };
 const t = (s) => s;
-const draft = () => ({ revision: 1, stored: 2, states: [[1, 'minecraft:blue_concrete', '']] });
+const draft = () => ({ revision: 1, stored: 2, states: [[1, 'minecraft:blue_concrete', '']], canSave: true });
 
 test('save sends the reviewed states once and never opens the returned id', async () => {
   const session = draft(),
@@ -25,6 +25,32 @@ test('save sends the reviewed states once and never opens the returned id', asyn
   assert.equal(await saveStudio(api, original, { states: [] }), undefined);
   assert.equal(calls.length, 1);
   assert.equal(original.id, 'red');
+});
+test('spatial saves send only net positions and cannot turn an empty or mixed draft into a whole swap', async () => {
+  const cells = [[1, 'minecraft:spruce_planks', '', [18, 21]]];
+  const session = { ...draft(), states: [], cells };
+  const save = async (_, options) => {
+    assert.deepEqual(JSON.parse(options.body), { studio: true, stored: 2, revision: 'source', states: [], cells });
+    return receipt;
+  };
+  assert.equal(await saveStudio(save, original, session), receipt);
+  for (const bad of [
+    { ...draft(), cells },
+    { ...session, cells: [] },
+  ])
+    await assert.rejects(saveStudio(assert.fail, original, bad), /Invalid Studio draft/);
+  assert.equal(await saveStudio(assert.fail, original, { ...session, canSave: false }), undefined);
+  assert.equal(
+    await saveStudio(
+      async () => {
+        session.canSave = false;
+        return receipt;
+      },
+      original,
+      session,
+    ),
+    undefined,
+  );
 });
 test('a cancellation, changed draft or invalid receipt never becomes a checked copy', async () => {
   const session = draft();

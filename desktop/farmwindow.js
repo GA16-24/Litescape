@@ -311,8 +311,22 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
       properties: ['showOverwriteConfirmation'],
     };
-    const { states: list, revision, studio, stored } = (await req.json().catch(() => null)) ?? {};
+    const { states: list, cells, revision, studio, stored } = (await req.json().catch(() => null)) ?? {};
     const request = { file: file.path, modified: q.get('modified'), revision, table: { states: known.states }, list };
+    // A selection carries explicit positions for every net edit. Never fall back to a palette-wide swap.
+    if (cells !== undefined) {
+      if (studio !== true || !Array.isArray(list) || list.length || !Array.isArray(cells) || !cells.length)
+        return json({ error: 'The copy did not match the preview' }, 400);
+      let count = 0;
+      for (const row of cells) {
+        if (!Array.isArray(row) || row.length !== 4 || !Array.isArray(row[3]) || !row[3].length)
+          return json({ error: 'The copy did not match the preview' }, 400);
+        count += row[3].length;
+        if (count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+      }
+      if (count !== stored) return json({ error: 'The copy did not match the preview' }, 400);
+      request.cells = cells;
+    }
     if (studio === true)
       return withWork(() => saveStudioCopy({ ...request, stored }, options)) ?? json({ canceled: true });
     // Re-read in the reader process. The page's palette indices only fit the version it opened.
@@ -344,7 +358,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
   }
 
   async function saveStudioCopy(request, options) {
-    if (!Array.isArray(request.list) || !request.list.length) return json({ error: 'No blocks changed.' }, 400);
+    if (!Array.isArray(request.list) || (!request.list.length && !request.cells))
+      return json({ error: 'No blocks changed.' }, 400);
     if (request.list.some((row) => !Array.isArray(row) || row.length !== 3))
       return json({ error: 'Unknown block in a swap' }, 400);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), options);
@@ -355,6 +370,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const source = fs.statSync(request.file, { bigint: true, throwIfNoEntry: false });
     if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
     const expected = await apart({ ...request, studio: true });
+    if (expected.overlap) return json({ error: 'This file has overlapping regions.' }, 409);
+    if (expected.tooMany) return json({ error: 'This selection would change too many blocks.' }, 400);
     if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
     if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
     if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
@@ -363,6 +380,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const stale = () => !sameVersion(source, fs.statSync(request.file, { bigint: true, throwIfNoEntry: false }));
     try {
       writeCopy(dest, null, expected.out, (tmp) => {
+        if (fs.statSync(tmp).size !== expected.out.length) throw new Error('Incomplete copy');
         if (stale()) throw new Error('Source changed');
         // A hard link publishes the complete file only if nobody else has claimed the name.
         fs.linkSync(tmp, dest);

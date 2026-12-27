@@ -125,7 +125,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Klicke auf den Startblock. Mit Umschalt + Klick wählst du das Feld direkt davor aus.',
   'Click a block to pin the note to.': 'Klicke auf einen Block, um die Notiz daran anzuheften.',
-  'Click a block to select its material': 'Block anklicken, um sein Material auszuwählen',
   'Click a second block.': 'Klicke auf einen zweiten Block.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Klicke in der Ansicht auf Truhen, Fässer und Trichter, um sie mit einem Item voll zu halten, etwa Roheisen und Kohle für Öfen.',

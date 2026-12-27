@@ -125,7 +125,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Нажмите на начальный блок. Чтобы выбрать ячейку перед ним, нажмите с зажатой клавишей Shift.',
   'Click a block to pin the note to.': 'Нажмите на блок, чтобы прикрепить к нему заметку.',
-  'Click a block to select its material': 'Нажмите на блок, чтобы выбрать его материал',
   'Click a second block.': 'Нажмите на второй блок.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Нажимайте на сундуки, бочки и воронки в окне просмотра, чтобы держать их полными предмета, например сырого железа и угля для печей.',

@@ -123,7 +123,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '시작 블록을 클릭하세요. Shift 키를 누른 채 클릭하면 바로 앞 칸을 선택합니다.',
   'Click a block to pin the note to.': '메모를 붙일 블록을 클릭하세요.',
-  'Click a block to select its material': '블록을 클릭해 재료 선택',
   'Click a second block.': '두 번째 블록을 클릭하세요.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '보기에서 상자, 통, 호퍼를 클릭하면 아이템으로 가득 채워 둡니다. 화로라면 철 원석과 석탄처럼요.',

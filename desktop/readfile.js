@@ -5,7 +5,7 @@ import { readLitematic } from '../src/client/resources/web/schematic.js';
 import { counts } from '../src/client/resources/web/sections.js';
 import { replacements } from './farm.js';
 import { blockId, gunzip, parse, readSchematic, readSchematicFile, stateKey } from './litematic.js';
-import { blockDigest, replaceBlocks } from './replace.js';
+import { blockDigest, replaceBlocks, replaceCells } from './replace.js';
 
 process.parentPort.once('message', async ({ data }) => {
   try {
@@ -65,9 +65,15 @@ function preview(gz, table, list, stored) {
 }
 
 /** The .litematic at `file` with the swaps `list` (see replacements) as gzipped bytes, if it's still the same file. */
-function replaced({ file, modified, revision, table, list, studio, stored }) {
+function replaced({ file, modified, revision, table, list, studio, stored, cells }) {
   const { gz, modified: now } = readSchematicFile(file);
   if (String(now) !== modified || hash('sha256', gz) !== revision) return { changed: true };
+  if (cells !== undefined) {
+    if (studio !== true || !Array.isArray(list) || list.length) return { invalid: true };
+    const result = replaceCells(storedFile(gz), table, cells, stored);
+    if (result.out) result.revision = hash('sha256', result.out);
+    return result;
+  }
   if (studio) {
     const expected = preview(gz, table, list, stored);
     if (!expected.swaps) return expected;

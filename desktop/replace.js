@@ -3,7 +3,9 @@
 
 import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
-import { DAMAGED, gunzip, stateKey } from './litematic.js';
+import { MAX_FILE, MAX_NBT } from '../src/client/resources/web/schematic.js';
+import { DAMAGED, gunzip, stateKey, TOO_LARGE } from './litematic.js';
+import { regionSelection, selection } from './selection.js';
 
 const FIXED = [0, 1, 2, 4, 8, 4, 8];
 
@@ -47,17 +49,16 @@ function tags(b, p) {
 }
 
 /** The payloads of a list of compounds at `p`, as [start, end] pairs. */
-function compounds(b, p) {
+function* compoundRanges(b, p) {
   const n = b.readInt32BE(p + 1);
   if (n > 0 && b[p] !== 10) throw new Error(DAMAGED);
-  const out = [];
   for (let q = p + 5, i = 0; i < n; i++) {
     const e = end(b, 10, q);
-    out.push([q, e]);
+    yield [q, e];
     q = e;
   }
-  return out;
 }
+const compounds = (b, p) => Array.from(compoundRanges(b, p));
 
 const str = (v) => {
   const s = Buffer.from(v);
@@ -119,16 +120,25 @@ function paletteOf(b, regions) {
   return [...out.values()];
 }
 
-function entityIndex(b, f, count) {
+function localIndex(b, f) {
   const size = tags(b, f.get('Size').at);
   const [sx, sy, sz] = ['x', 'y', 'z'].map((k) => Math.abs(int(b, size.get(k))));
+  return (t) => {
+    const [x, y, z] = ['x', 'y', 'z'].map((k) => int(b, t.get(k)));
+    if (x == null || y == null || z == null || x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
+    return (y * sz + z) * sx + x;
+  };
+}
+
+function entityIndex(b, f, count) {
+  const index = localIndex(b, f);
   // Litematica packs palette indices back to back, so one can span two longs.
   const bits = BigInt(Math.max(2, 32 - Math.clz32(count - 1)));
   const longs = f.get('BlockStates').at + 4;
   return (t) => {
-    const [x, y, z] = ['x', 'y', 'z'].map((k) => int(b, t.get(k)));
-    if (x == null || y == null || z == null || x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return -1;
-    const start = BigInt((y * sz + z) * sx + x) * bits;
+    const i = index(t);
+    if (i < 0) return -1;
+    const start = BigInt(i) * bits;
     const word = Number(start >> 6n);
     const off = start & 63n;
     let v = b.readBigUInt64BE(longs + word * 8) >> off;
@@ -201,19 +211,106 @@ export function replaceBlocks(gz, states) {
   return zlib.gzipSync(Buffer.concat([b.subarray(0, root), ...body]));
 }
 
+const ticks = ['PendingBlockTicks', 'PendingFluidTicks'];
+
+function keepsData(b, fields, changes) {
+  const index = localIndex(b, fields);
+  for (const name of ['TileEntities', ...ticks]) {
+    const field = fields.get(name);
+    if (!field) continue;
+    if (field.type !== 9 || (b.readInt32BE(field.at + 1) && b[field.at] !== 10)) return false;
+    for (const [q] of compoundRanges(b, field.at)) {
+      const cell = index(tags(b, q));
+      if (cell < 0 || changes.has(cell)) return false;
+    }
+  }
+  return true;
+}
+
+function paletteEntry({ Name, Properties }, modern) {
+  const parts = [tag(8, modern ? 'id' : 'Name', str(Name))];
+  if (Properties) {
+    const pairs = Object.entries(Properties).map(([k, v]) => tag(8, k, str(v)));
+    parts.push(tag(10, modern ? 'properties' : 'Properties', Buffer.concat([...pairs, Buffer.from([0])])));
+  }
+  return Buffer.concat([...parts, Buffer.from([0])]);
+}
+
+/** Patch only selected regions' long arrays and append any new states. All other NBT stays byte-for-byte intact. */
+export function replaceCells(source, table, cells, stored) {
+  const plan = selection(source, table, cells, stored);
+  if (!plan.edits) return plan;
+  const { raw: b, regions } = source;
+  const root = tags(b, 3 + b.readUInt16BE(1));
+  if (root.get('size')?.type === 9) return { invalid: true };
+  // As in paletteOf, numeric region names sort first in the reader.
+  const fields = Object.values(Object.fromEntries(tags(b, root.get('Regions').at)));
+  const expected = { ...regions };
+  const names = Object.keys(regions);
+  if (fields.length !== names.length) return { invalid: true };
+  const patches = [];
+  for (const [i, name] of names.entries()) {
+    if (!plan.edits.size) break;
+    const region = regions[name];
+    const patch = regionSelection(source, region, plan.edits);
+    if (!patch) continue;
+    if (patch.invalid) return patch;
+    const f = tags(b, fields[i].at);
+    if (!keepsData(b, f, patch.changes)) return { unsafeEntity: true };
+    const original = region.BlockStatePalette;
+    if (patch.palette.length !== original.length) {
+      const p = f.get('BlockStatePalette');
+      const added = patch.palette
+        .slice(original.length)
+        .map((state) => paletteEntry(state, original[0].id !== undefined));
+      const length = Buffer.alloc(4);
+      length.writeInt32BE(patch.palette.length);
+      patches.push({ start: p.at + 1, end: p.end, parts: [length, b.subarray(p.at + 5, p.end), ...added] });
+    }
+    const words = f.get('BlockStates');
+    const length = Buffer.alloc(4);
+    length.writeInt32BE(patch.words.length);
+    const bytes = Buffer.from(patch.words.buffer);
+    patches.push({ start: words.at, end: words.end, parts: [length, bytes], bytes });
+    expected[name] = { ...region, BlockStatePalette: patch.palette, BlockStates: patch.words };
+  }
+  if (plan.edits.size) return { invalid: true };
+  const blocks = blockDigest({ regions: expected, raw: b });
+  if (!blocks) return { unsafeEntity: true };
+  const body = [];
+  let pos = 0;
+  for (const { start, end, parts, bytes } of patches.sort((a, b) => a.start - b.start)) {
+    // Once the independent digest has consumed the native words, reuse their storage in NBT byte order.
+    bytes?.swap64();
+    body.push(b.subarray(pos, start));
+    for (const part of parts) body.push(part);
+    pos = end;
+  }
+  body.push(b.subarray(pos));
+  const length = body.reduce((sum, part) => sum + part.length, 0);
+  if (length > MAX_NBT) throw new Error(TOO_LARGE);
+  const out = zlib.gzipSync(Buffer.concat(body, length));
+  if (out.length > MAX_FILE) throw new Error(TOO_LARGE);
+  return { blocks, out };
+}
+
 // Match the 27-slot transfers allowed by keepsData in the viewer.
 const containers = new Set(['minecraft:chest', 'minecraft:trapped_chest', 'minecraft:barrel']);
 
 // The viewer skips Items and retains only some block entities. Check each original list directly, permitting
 // only the id field to change on a supported transfer. On readback hash the actual lists without edits.
 function entityDigest(digest, b, swaps, table) {
-  const regions = tags(b, 3 + b.readUInt16BE(1)).get('Regions');
-  for (const [name, r] of tags(b, regions.at)) {
+  const root = tags(b, 3 + b.readUInt16BE(1));
+  for (const [key, field] of root) if (key !== 'Regions') digest.update(b.subarray(field.head, field.end));
+  for (const [name, r] of tags(b, root.get('Regions').at)) {
     const f = tags(b, r.at);
+    digest.update(JSON.stringify(name));
+    for (const [key, field] of f)
+      if (key !== 'BlockStatePalette' && key !== 'BlockStates' && key !== 'TileEntities')
+        digest.update(b.subarray(field.head, field.end));
     const be = f.get('TileEntities');
     if (!be) continue;
     if (be.type !== 9) return false;
-    digest.update(JSON.stringify(name));
     const keys =
       swaps.size && b.readInt32BE(be.at + 1) > 0
         ? compounds(b, f.get('BlockStatePalette').at).map(([q]) => stateKey(stateOf(b, tags(b, q)).state))

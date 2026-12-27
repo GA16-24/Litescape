@@ -120,7 +120,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '点击起点方块。按住 Shift 点击可选择方块表面前的一格。',
   'Click a block to pin the note to.': '点击一个方块，把备注钉在上面。',
-  'Click a block to select its material': '点击方块选择材料',
   'Click a second block.': '点击第二个方块。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '在视图中点击箱子、木桶和漏斗，让它们一直装满某种物品，比如给熔炉的粗铁和煤炭。',
