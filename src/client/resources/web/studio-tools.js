@@ -18,6 +18,23 @@ export function stepTarget(at, key, origin, size) {
   return next;
 }
 
+// The catalog and source check can finish long after a file or corner changes.
+// Bind both operations to the original session and scope before the first await.
+export function replacementRequest(host, session, source, scope, live) {
+  return {
+    live,
+    async plan(from, to) {
+      const info = await host.blockInfo(to);
+      return live() ? session.plan(from, to, new Map([[to, info]]), scope) : null;
+    },
+    async apply(plan) {
+      if (!live()) return false;
+      await host.checkSource(source);
+      return live() && session.apply(plan);
+    },
+  };
+}
+
 const paths = {
   corner: 'M4 10V4h6m4 16h6v-6M6 18 18 6m-5 0h5v5',
   whole: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',

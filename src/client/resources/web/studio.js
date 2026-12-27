@@ -5,7 +5,7 @@ import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
 import { selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
-import { studioTools } from './studio-tools.js';
+import { replacementRequest, studioTools } from './studio-tools.js';
 
 export function workspace(host) {
   const { S, canvas, icon, esc, matIcon, nameOf, api } = host;
@@ -35,6 +35,8 @@ export function workspace(host) {
     first,
     scope,
     anchor,
+    chosen,
+    lookup,
     extending = false,
     matches,
     pending,
@@ -53,9 +55,14 @@ export function workspace(host) {
     matches =
       scope && m && S.vis && !session.comparing ? { ...session.count(m.n, scope, S.vis), total: m.cells } : null;
   }
-  function selectScope(next, at) {
+  function invalidate() {
     generation++;
+    lookup = null;
     session.cancelPlan();
+  }
+  function selectScope(next, at) {
+    invalidate();
+    if (!at || at !== anchor) chosen = null;
     scope = next;
     anchor = at;
     extending = false;
@@ -75,7 +82,12 @@ export function workspace(host) {
     if (indexed !== d.mats) {
       indexed = d.mats;
       materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
-      if (!material()?.cells)
+      if (anchor && !pending) {
+        // Redo and Compare may split or merge palette entries. Follow the cell unless
+        // the creator explicitly picked another material from the list.
+        const override = chosen && materials.find((m) => m.n === chosen);
+        selected = override ? session.occupiedIndex(override) : blockXYZ(d.sec, ...xyz(anchor));
+      } else if (!material()?.cells)
         selected = session.occupiedIndex(materials.find((m) => m === d.mats[S.iso]) || materials[0]);
     }
     first = new Map();
@@ -102,12 +114,12 @@ export function workspace(host) {
     whole: scope?.kind === 'all',
     summary: scopeSummary(),
     pending: pending && `${pending.material.name} → ${nameOf(pending.to)}`,
-    canApply: !!pending?.live() && !!S.vis,
+    canApply: !!pending?.request.live() && !!S.vis,
     zoom: host.scale() / zoomBase,
     replacing: host.replacing(),
     original: session.comparing,
     canCompare: !pending && !!session.total,
-    canReplace: !pending && !measuring && !extending && !!matches?.count && !stale && !!S.vis,
+    canReplace: !lookup && !pending && !measuring && !extending && !!matches?.count && !stale && !!S.vis,
     canSave: !busy && !pending && session.canSave && !stale && !!S.vis,
     canUndo: !pending && session.canUndo,
     canRedo: !pending && session.canRedo,
@@ -236,7 +248,7 @@ export function workspace(host) {
     return true;
   }
   function feedback() {
-    if (busy) return [t('Loading…'), ''];
+    if (busy || lookup) return [t('Loading…'), ''];
     if (attempt === 'failed') return [t('Save failed'), 'error'];
     if (attempt === 'display') return [t("Couldn't load this view"), 'error'];
     if (stale) return [t('This file changed since you opened it'), 'error'];
@@ -325,15 +337,18 @@ export function workspace(host) {
   render();
   canvas.focus({ preventScroll: true });
 
+  function currentFile() {
+    const active = session,
+      rev = session.revision;
+    return () =>
+      !dead && active === session && rev === session.revision && S.raw.data === source && S.desc.id === source.id;
+  }
   async function run(fn) {
     if (dead || busy) return;
     // Disabling the history buttons during a redraw blurs the one just clicked.
     const historyButton = header.querySelector('[data-action="undo"]:focus, [data-action="redo"]:focus');
     busy = true;
-    const active = session,
-      rev = session.revision;
-    const current = () =>
-      !dead && active === session && rev === session.revision && S.raw.data === source && S.desc.id === source.id;
+    const current = currentFile();
     render();
     try {
       await fn(current);
@@ -366,8 +381,7 @@ export function workspace(host) {
   async function cancelPreview() {
     const old = pending;
     if (!old) return;
-    generation++;
-    session.cancelPlan();
+    invalidate();
     // Keep Cancel available if the restored mesh fails. The old preview can never be applied.
     await host.draw(session.view());
     if (dead || pending !== old) return;
@@ -378,12 +392,10 @@ export function workspace(host) {
     host.grid(grid);
     focusCanvas();
   }
-  async function applyPreview(current) {
+  async function applyPreview() {
     const old = pending;
     try {
-      if (old.live()) await host.checkSource(source);
-      if (!current() || pending !== old || !old.live() || !session.apply(old.plan))
-        throw Error(t('This file changed since you opened it'));
+      if (!(await old.request.apply(old.plan))) throw Error(t('This file changed since you opened it'));
     } catch (error) {
       if (!dead && pending === old) await cancelPreview();
       throw error;
@@ -391,6 +403,7 @@ export function workspace(host) {
     pending = null;
     if (scope.kind === 'all') selectScope(null);
     receipt = attempt = null;
+    if (chosen) chosen = old.to;
     selected = session.occupiedIndex(S.data.mats.find((m) => m.n === old.to));
     indexView();
     focusCanvas();
@@ -410,6 +423,7 @@ export function workspace(host) {
   function action(id, value) {
     if (id === 'close') return dialog.close();
     if (busy || dead) return;
+    if (lookup && !['fit', 'zoom', 'grid', 'sidebar', 'inspector'].includes(id)) invalidate();
     const s = state();
     if (pending) {
       if (id === 'apply' && s.canApply) return run(applyPreview);
@@ -586,8 +600,9 @@ export function workspace(host) {
   }
   function choose(i) {
     if (busy || pending || session.comparing) return;
-    generation++;
+    invalidate();
     selected = i;
+    chosen = anchor ? material()?.n : null;
     recount();
     showPanel();
     render();
@@ -621,30 +636,46 @@ export function workspace(host) {
               ? []
               : materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) }))),
           ],
-    replace: (from, to) =>
-      run(async (current) => {
-        if (!state().canReplace || material().n !== from) return;
-        const ticket = generation;
-        const live = () => current() && !stale && generation === ticket;
-        const info = await host.blockInfo(to);
-        if (!live()) return;
-        let plan;
+    async replace(from, to) {
+      if (busy || dead || !state().canReplace || material().n !== from) return;
+      const current = currentFile();
+      const ticket = generation;
+      const request = replacementRequest(
+        host,
+        session,
+        source,
+        scope,
+        () => current() && !stale && generation === ticket,
+      );
+      // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
+      lookup = request;
+      focusCanvas();
+      render();
+      let plan;
+      try {
+        plan = await request.plan(from, to);
+      } catch (error) {
+        if (request.live()) host.error(Error(t(error.message)));
+      }
+      if (lookup !== request) return;
+      lookup = null;
+      if (!plan || !request.live()) return render();
+      pending = { plan, to, selected, material: material(), request };
+      return run(async () => {
         try {
-          plan = session.plan(from, to, new Map([[to, info]]), scope);
-          if (!plan) return;
-          pending = { plan, to, selected, material: material(), live };
           await host.draw(plan.view());
         } catch (error) {
           session.cancelPlan();
           pending = null;
-          throw Error(t(error.message));
+          throw error;
         }
         if (dead) return;
-        if (!live()) return cancelPreview();
+        if (!request.live()) return cancelPreview();
         indexView();
         host.grid(grid);
         focusCanvas();
-      }),
+      });
+    },
     changed() {
       indexView();
       host.grid(grid);
@@ -654,7 +685,7 @@ export function workspace(host) {
       const changed = !S.api.files.some((f) => f.id === source.id && f.modified === source.modified);
       if (changed !== stale) {
         stale = changed;
-        generation++;
+        invalidate();
         if (stale && pending && !busy) return run(cancelPreview);
         render();
       }
