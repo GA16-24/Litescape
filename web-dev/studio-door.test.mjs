@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { blockOf, viewOf } from '../desktop/farm.js';
-import { readLitematic, readSchematic, stateKey } from '../desktop/litematic.js';
+import { readLitematic, readSchematic, readSchematicFile, stateKey } from '../desktop/litematic.js';
 import { nbt, pack } from '../desktop/nbt-fixture.mjs';
 import { openTable } from '../desktop/openlook.js';
 import { utilityProcess } from '../desktop/stub-electron.mjs';
@@ -42,8 +42,8 @@ const bytes = nbt({
   },
 });
 
-function open() {
-  const s = readLitematic(bytes);
+function open(input = bytes) {
+  const s = readLitematic(input);
   return studioSession({ ...viewOf(s, table, 'doors', 42), sec: s.blocks });
 }
 
@@ -91,8 +91,9 @@ test('both halves save and reopen with their states, leaving the other door, cli
   context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'source.litematic');
   const copy = path.join(dir, 'copy.litematic');
-  fs.writeFileSync(file, bytes);
-  const s = open();
+  fs.writeFileSync(file, bytes, { flag: 'wx' });
+  const { gz, modified } = readSchematicFile(file);
+  const s = open(gz);
   const plan = s.plan(oak, spruce, blocks, selectBoth);
   assert.equal(plan.count, 2);
   assert.ok(s.apply(plan));
@@ -100,8 +101,8 @@ test('both halves save and reopen with their states, leaving the other door, cli
   const reply = once(child, 'message');
   await child.postMessage({
     file,
-    modified: String(fs.statSync(file).mtimeMs),
-    revision: hash('sha256', bytes),
+    modified: String(modified),
+    revision: hash('sha256', gz),
     table,
     list: s.states,
     studio: true,
@@ -115,5 +116,5 @@ test('both halves save and reopen with their states, leaving the other door, cli
   const at = (data, i) => stateKey(data.palette[blockAt(data.blocks, i)]);
   const [lower, upper] = pair(spruce).map(stateKey);
   for (let i = 0; i < 54; i++) assert.equal(at(saved, i), i === 45 ? lower : i === 48 ? upper : at(expected, i));
-  assert.deepEqual(fs.readFileSync(file), bytes);
+  assert.deepEqual(readSchematicFile(file).gz, bytes);
 });
