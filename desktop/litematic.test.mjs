@@ -12,6 +12,7 @@ import { materialTickKeys } from '../src/client/resources/web/materials.js';
 import { entityItems } from '../src/client/resources/web/names.js';
 import { itemAmounts, spongeTicks } from '../src/client/resources/web/quantities.js';
 import { toDense } from '../src/client/resources/web/sections.js';
+import { applySwaps } from '../src/client/resources/web/swap.js';
 import {
   DAMAGED,
   parse,
@@ -365,8 +366,7 @@ function spongeFiles(Palette, cells, frame) {
 }
 
 // Reopen storage after each action, as when the same file is opened again after an upgrade.
-function progress(view, marks, web = false) {
-  const groups = spongeTicks(view, web);
+function progress(view, marks, web = false, groups = spongeTicks(view, web)) {
   const amount = itemAmounts({ palette: view.palette, sec: view.blocks });
   const counts = new Map();
   for (const i of toDense(view.blocks)) {
@@ -452,6 +452,80 @@ test('Sponge keeps Web frame checks separate and asks again for ambiguous Deskto
     }
   }
 });
+
+for (const version of [2, 3]) {
+  test(`Sponge v${version} keeps a cleared frame item unchecked through a block swap and undo`, () => {
+    const id = 'minecraft:stone';
+    const item = `entity|${id}`;
+    const block = `block|${id}`;
+    const frame = { Id: 'minecraft:item_frame', Item: { id, count: 1 } };
+    const s = spongeFiles({ stone: 0 }, [0], frame)[version - 2];
+    const dirt = 'minecraft:dirt';
+    const targets = new Map([[dirt, { states: [{ n: dirt, p: '', q: [] }], def: '', tex: [] }]]);
+    for (const table of [{ states: { [id]: { n: id, q: [] } } }, openTable(s.palette)]) {
+      const view = viewOf(s, table, 'test');
+      // show() groups the original file before applying this window's swaps.
+      const groups = spongeTicks(view, false);
+      const swapped = { ...view };
+      assert.deepEqual(applySwaps(swapped, [{ from: id, to: dirt }], targets), [[1]]);
+      for (const marks of [[], [id]]) {
+        const list = progress(view, marks);
+        list.mark(block, true);
+        list.mark(item, true);
+        assert.ok(progress(swapped, list.saved(), false, groups).checked(item));
+        list.mark(item, false);
+        assert.ok(!list.checked(item));
+        const reopened = progress(swapped, list.saved(), false, groups);
+        assert.ok(!reopened.checked(item));
+        const undo = progress(view, reopened.saved());
+        assert.ok(undo.checked(block) && !undo.checked(item));
+        undo.mark(block, false);
+        const again = progress(swapped, undo.saved(), false, groups);
+        assert.ok(!again.checked(item));
+        again.mark(item, true);
+        assert.ok(progress(view, again.saved()).checked(item));
+        again.mark(item, false);
+        assert.ok(!progress(view, again.saved()).checked(item));
+      }
+    }
+  });
+
+  test(`Sponge v${version} only confirms the slabs counted by the current table`, () => {
+    const id = 'minecraft:oak_slab';
+    const tick = `block|${id}`;
+    const long = `oak_slab[type=double,x=${'a'.repeat(992)}]`;
+    const palette = { 'minecraft:oak_slab[type=bottom]': 0, 'oak_slab[type=double]': 1, [long]: 2 };
+    const s = spongeFiles(palette, [0, 1, 2])[version - 2];
+    const cached = viewOf(s, openTable(s.palette.slice(0, 3)), 'test');
+    const fallback = viewOf(s, openTable(s.palette), 'test');
+    const three = progress(cached, []);
+    assert.equal(three.counts.get(id), 3);
+    assert.equal(three.counts.get('oak_slab'), 1);
+    three.mark(tick, true);
+    assert.ok(progress(cached, three.saved()).checked(tick));
+    assert.ok(!three.checked('block|oak_slab'));
+    const five = progress(fallback, three.saved());
+    assert.equal(five.counts.get(id), 5);
+    assert.ok(!five.checked(tick));
+    assert.ok(progress(cached, five.saved()).checked(tick));
+    // A separate mark for one unknown block cannot cover a second double slab.
+    three.mark('block|oak_slab', true);
+    assert.ok(!progress(fallback, three.saved()).checked(tick));
+    five.mark(tick, true);
+    assert.ok(progress(fallback, five.saved()).checked(tick));
+    const back = progress(cached, five.saved());
+    assert.ok(back.checked(tick));
+    back.mark('block|oak_slab', false);
+    assert.ok(!progress(fallback, back.saved()).checked(tick));
+    five.mark(tick, false);
+    assert.ok(!progress(cached, five.saved()).checked(tick));
+    assert.ok(!progress(fallback, five.saved()).checked(tick));
+    const fresh = progress(cached, five.saved());
+    fresh.mark(tick, true);
+    assert.ok(!progress(fallback, fresh.saved()).checked(tick));
+    assert.ok(progress(fallback, [tick], true).checked(tick));
+  });
+}
 
 test('old checks for bare cells cannot cover extra items even when both old rows were checked', () => {
   const states = {

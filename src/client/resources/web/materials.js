@@ -8,17 +8,20 @@ export function materialTickKeys({ mats, emats, cmats, spongeTicks }) {
     seen.add(id);
     legacy.set(row.tick, id);
   }
-  for (const row of mats) assign(row, 'block', row.n);
-  for (const row of emats) assign(row, 'entity', row.id);
-  for (const row of cmats) assign(row, 'container', row.id);
-  // A bare-only block and a held item could each have owned the same ID-only
-  // mark, depending on the table in use when it was saved. Credit neither.
+  // Either the original bare block or a held item could have owned this ID.
+  // Reserve it even when a replacement removes the block from the current view.
   if (spongeTicks) {
     for (const row of [...emats, ...cmats]) {
-      const tick = `block|${row.id}`;
-      if (row.total && spongeTicks[tick]?.qualified === false) legacy.delete(tick);
+      if (row.total && spongeTicks[`block|${row.id}`]?.qualified === false) seen.add(row.id);
     }
   }
+  for (const row of mats) {
+    assign(row, 'block', row.n);
+    const group = spongeTicks?.[`block|${row.n}`];
+    if (group) group.total = row.total;
+  }
+  for (const row of emats) assign(row, 'entity', row.id);
+  for (const row of cmats) assign(row, 'container', row.id);
   return legacy;
 }
 

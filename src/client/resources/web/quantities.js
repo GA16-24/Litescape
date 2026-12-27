@@ -49,11 +49,16 @@ export function spongeTicks({ palette, spongeNames, unknown }, web) {
     const { n, air } = entry;
     if (!bare[i] || air || (web && !unresolved.has(n))) return;
     const tick = `block|${n}`;
-    groups[tick] ??= { aliases: new Set(), qualified: existing.has(n), recheck: false };
+    groups[tick] ??= { aliases: new Set(), qualified: existing.has(n), recheck: false, sources: [] };
     const group = groups[tick];
     // A state at the length limit can still have its own row under the original name.
     if (!existing.has(bare[i])) group.aliases.add(bare[i]);
     if (existing.has(bare[i]) || cost(entry) > 1) group.recheck = true;
+  });
+  // Palette indices identify the placed states in this file even when two
+  // tables disagree on which states belong to the same Materials row.
+  palette.forEach(({ n }, i) => {
+    if (bare[i] || qualified[i]) groups[`block|${n}`]?.sources.push(i);
   });
   return groups;
 }
