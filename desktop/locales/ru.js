@@ -73,7 +73,6 @@ export default {
   Install: 'Установить',
   'Install and restart': 'Установить и перезапустить',
   'Install the mod': 'Установить мод',
-  'Install {version}': 'Установить {version}',
   'Installing…': 'Установка…',
   'Instance folders': 'Папки сборок',
   'Invalid Fabric server launcher. Check your connection and try again':
@@ -119,6 +118,7 @@ export default {
     other: 'Не хватает: {mods}. «{action}» скачает их с Modrinth.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'На Modrinth пока нет {mod} для Minecraft {mc}',
+  'More setup options': 'Другие параметры установки',
   'New Window': 'Новое окно',
   'No Minecraft instances found.': 'Сборки Minecraft не найдены.',
   'No folders added yet.': 'Папки пока не добавлены.',
@@ -139,6 +139,7 @@ export default {
   'Release notes · {notes}': 'Что нового · {notes}',
   Reload: 'Перезагрузить',
   Remove: 'Убрать',
+  'Remove all copies of Litescape from {name}?': 'Удалить все копии Litescape из «{name}»?',
   'Remove {folder}': 'Убрать {folder}',
   'Report a Bug…': 'Сообщить об ошибке…',
   'Running at localhost': 'Работает на localhost',
@@ -210,6 +211,7 @@ export default {
   Undo: 'Отменить',
   Unfreeze: 'Разморозить',
   'Update Litescape': 'Обновить Litescape',
+  'Update to {version}': 'Обновить до {version}',
   'Update verified': 'Обновление проверено',
   'Use your package manager or a writable installation of Litescape.':
     'Используйте менеджер пакетов или установите Litescape в папку с правом записи.',

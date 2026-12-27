@@ -13,22 +13,8 @@ test('missing dependencies point to the available installer action or manual rep
     { name: 'No bundle', mod: null },
   ].map((row) => ({ mod, missing: ['malilib'], ...row }));
 
-  const rows = [];
-  globalThis.document = {
-    documentElement: {},
-    addEventListener() {},
-    querySelectorAll: () => [],
-    getElementById: (id) =>
-      id === 'list'
-        ? { replaceChildren: (...items) => rows.push(...items) }
-        : { dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} },
-    createElement: () => ({
-      children: [],
-      append(...items) {
-        this.children.push(...items);
-      },
-    }),
-  };
+  const dom = makeDom();
+  globalThis.document = dom.document;
   globalThis.window = {
     addEventListener() {},
     litescape: {
@@ -43,13 +29,15 @@ test('missing dependencies point to the available installer action or manual rep
     delete globalThis.window;
   });
   await import('./waiting.js');
-  const rendered = rows.map(({ children: [info, ...buttons] }) => [
-    info.children.find((child) => child.className === 'note warn')?.children[0],
-    ...buttons.map((button) => button.children[0]),
-  ]);
+  const rendered = dom
+    .get('list')
+    .children.map(({ children }) => [
+      children.find((child) => child.className === 'note warn')?.children[0],
+      ...(children.find((child) => child.className === 'actions')?.children.map((b) => b.children[0]) ?? []),
+    ]);
   assert.deepEqual(rendered, [
     ['Missing MaLiLib. “Install” downloads it from Modrinth.', 'Install'],
-    ['Missing MaLiLib. “Install 0.6.0+26.3” downloads it from Modrinth.', 'Install 0.6.0+26.3', 'Remove'],
+    ['Missing MaLiLib. “Update to 0.6.0+26.3” downloads it from Modrinth.', 'Update to 0.6.0+26.3', 'Remove'],
     ['Missing MaLiLib. “Add missing mods” downloads it from Modrinth.', 'Add missing mods', 'Remove'],
     ['Add MaLiLib and Litematica manually from Modrinth.', 'Remove'],
     [undefined, 'Remove'],
@@ -58,9 +46,96 @@ test('missing dependencies point to the available installer action or manual rep
   ]);
 });
 
+test('duplicate profiles stay distinct across refresh and confirm the actual removal target', async (ctx) => {
+  const dom = makeDom();
+  globalThis.document = dom.document;
+  const mod = { version: '0.6.3+26.3' };
+  const base = {
+    name: 'Survival',
+    mc: '26.3',
+    loader: 'Fabric',
+    launcher: 'Prism Launcher',
+    mod,
+    installed: mod.version,
+    missing: [],
+  };
+  let instances = [
+    { dir: '/library/East/game', key: 'east' },
+    { dir: '/library/West/game', key: 'west' },
+    { dir: '/library/Other', key: 'other', mc: '1.21.11' },
+    { dir: 'D:\\Games\\Shared', profileId: 'Builder', shared: true, key: 'a' },
+    { dir: 'D:\\Games\\Shared', profileId: 'Explorer', shared: true, key: 'b' },
+    { dir: '/unsafe', name: 'Unsafe', blocker: 'Unsafe', unsafe: true },
+    { dir: '/locked', name: 'Locked', blocker: 'Blocked', shared: true },
+  ].map((row) => ({ ...base, ...row }));
+  let refresh;
+  const removed = [];
+  const prompts = [];
+  globalThis.window = {
+    addEventListener(event, callback) {
+      if (event === 'focus') refresh = callback;
+    },
+    confirm(message) {
+      prompts.push(message);
+      return prompts.length > 1;
+    },
+    litescape: {
+      lang: () => 'en',
+      instances: () => ({ mod, instances }),
+      uninstall(key) {
+        removed.push(key);
+        return { mod, instances };
+      },
+      onUpdate() {},
+      update: async () => ({ phase: 'current', current: '1.0.0' }),
+    },
+  };
+  ctx.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  await import('./waiting.js?duplicates');
+  const list = dom.get('list');
+  const remove = (index) => list.children[index].querySelector('.uninstall');
+  assert.match(remove(0).ariaLabel, /East\/game/);
+  assert.match(remove(1).ariaLabel, /West\/game/);
+  assert.equal(remove(2).ariaLabel, 'Remove, Survival, Minecraft 1.21.11, Fabric, Prism Launcher');
+  assert.match(remove(3).ariaLabel, /Builder/);
+  assert.match(remove(4).ariaLabel, /Explorer/);
+  assert.equal(remove(5), undefined);
+  assert.equal(remove(6), undefined);
+  const details = list.children[0].querySelector('details');
+  assert.equal(details.open, false);
+  assert.equal(details.children[1].children[0], '/library/East/game');
+  details.open = true;
+  remove(3).onclick();
+  assert.match(prompts[0], /Remove all copies.*Builder/);
+  assert.match(prompts[0], /share a mods folder/);
+  assert.deepEqual(removed, []);
+  instances = instances.toReversed();
+  refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(list.children[6].querySelector('details').open, true);
+  assert.equal(list.children[5].querySelector('details').open, false);
+  await remove(6).onclick();
+  assert.match(prompts[1], /library\/East\/game/);
+  assert.deepEqual(removed, ['east']);
+});
+
 function makeDom() {
   const makeNode = (tag = 'div') => ({
     tag,
+    querySelector(selector) {
+      return this.children
+        .filter((child) => child.tag)
+        .map((child) =>
+          child.tag === selector || `.${child.className}` === selector ? child : child.querySelector(selector),
+        )
+        .find(Boolean);
+    },
+    contains() {
+      return false;
+    },
     hidden: false,
     disabled: false,
     textContent: '',

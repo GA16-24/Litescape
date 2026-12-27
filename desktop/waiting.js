@@ -23,49 +23,97 @@ function note(text, warn) {
   return el('p', { className: warn ? 'note warn' : 'note' }, text);
 }
 
-function row(i, duplicate) {
-  const meta = [i.launcher, i.mc && `Minecraft ${i.mc}`, i.loader, !i.blocker && i.mod && t('Compatible')]
-    .filter(Boolean)
-    .join(' · ');
-  const info = el('div', {}, el('div', { className: 'name' }, i.name), el('div', { className: 'meta' }, meta));
-  if (duplicate) info.append(note([i.dir, i.versionId].filter(Boolean).join(' · ')));
-  const shared = t('These profiles share a mods folder. Changes affect all of them.');
-  if (i.shared) info.append(note(shared, true));
-  const change = (action) => {
-    if (!i.shared || window.confirm(shared)) act(action, i.key);
-  };
-  if (i.installed) info.append(note(t('Litescape {version} installed', { version: i.installed })));
+function distinction(i, peers) {
+  if (peers.length < 2) return '';
+  const parts = i.dir.split(/[\\/]/).filter(Boolean);
+  const others = peers.filter((p) => p !== i);
+  const same = others.filter((p) => p.dir === i.dir);
+  const id = same.length && (i.versionId && same.every((p) => p.versionId !== i.versionId) ? i.versionId : i.profileId);
+  const paths = others.filter((p) => p.dir !== i.dir).map((p) => p.dir.split(/[\\/]/).filter(Boolean));
+  let depth = 1;
+  while (depth < parts.length && paths.some((path) => path.slice(-depth).join('/') === parts.slice(-depth).join('/')))
+    depth++;
+  return [paths.length && parts.slice(-depth).join('/'), id].filter(Boolean).join(' · ');
+}
+
+function row(i, peers, previous) {
+  const title = [i.name, distinction(i, peers)].filter(Boolean).join(' — ');
+  const meta = [i.mc && `Minecraft ${i.mc}`, i.loader, i.launcher].filter(Boolean);
+  const identity = [title, ...meta].join(', ');
+  const heading = el('summary', {}, el('span', { className: 'name' }, title));
+  if (i.installed)
+    heading.append(
+      el('span', { className: 'installed' }, t('Litescape {version} installed', { version: i.installed })),
+    );
+  heading.append(el('span', { className: 'meta' }, ...meta.map((text) => el('span', {}, text))));
+  const details = el('details', { open: previous?.querySelector('details').open ?? false }, heading);
+  if (i.dir) details.append(note(i.dir));
+  if (i.versionId) details.append(note(i.versionId));
+  if (!i.blocker && i.mod) details.append(note(t('Compatible')));
+
+  const shared = i.shared ? t('These profiles share a mods folder. Changes affect all of them.') : '';
+  const warnings = shared ? [shared] : [];
   const actions = [];
+  function action(channel, label) {
+    const onclick = () => {
+      const prompt = [];
+      if (channel === 'uninstall') prompt.push(t('Remove all copies of Litescape from {name}?', { name: title }));
+      if (shared) prompt.push(shared);
+      if (prompt.length && !window.confirm([...prompt, i.dir].join('\n\n'))) return;
+      return act(channel, i.key);
+    };
+    actions.push(
+      el(
+        'button',
+        {
+          type: 'button',
+          className: channel,
+          ariaLabel: `${label}, ${identity}`,
+          ariaDescription: channel === 'install' ? warnings.join(' ') : shared,
+          onclick,
+        },
+        label,
+      ),
+    );
+  }
   if (i.blocker) {
-    info.append(note(i.blocker, true));
+    warnings.push(i.blocker);
   } else {
     const missing = new Intl.ListFormat(lang).format(i.missing.map((d) => NAMES[d]));
     if (i.mod && (!i.installed || i.update || (i.installed === i.mod.version && missing))) {
       const label = !i.installed
         ? t('Install')
         : i.installed !== i.mod.version
-          ? t('Install {version}', { version: i.mod.version })
+          ? t('Update to {version}', { version: i.mod.version })
           : t('Add missing mods');
       if (missing) {
         const vars = { mods: missing, action: label, n: i.missing.length };
-        info.append(note(t('Missing {mods}. “{action}” downloads them from Modrinth.', vars), true));
+        warnings.push(t('Missing {mods}. “{action}” downloads them from Modrinth.', vars));
       }
-      actions.push(el('button', { type: 'button', onclick: () => change('install') }, label));
+      action('install', label);
     } else if (missing) {
-      info.append(note(t('Add {mods} manually from Modrinth.', { mods: missing }), true));
+      warnings.push(t('Add {mods} manually from Modrinth.', { mods: missing }));
     }
   }
-  if (i.installed && !i.unsafe && !(i.shared && i.blocker))
-    actions.push(el('button', { type: 'button', onclick: () => change('uninstall') }, t('Remove')));
-  return el('li', {}, info, ...actions);
+  if (i.installed && !i.unsafe && !(i.shared && i.blocker)) action('uninstall', t('Remove'));
+  const item = el('li', {}, details);
+  if (actions.length) item.append(el('div', { className: 'actions' }, ...actions));
+  item.append(...warnings.map((text) => note(text, true)));
+  return item;
 }
 
-let last = [];
-function render({ mod, instances, searched }) {
+function profile(i) {
+  return JSON.stringify([i.dir, i.profileId, i.versionId, i.launcher, i.name, i.mc, i.loader]);
+}
+
+let last;
+function render({ mod, instances, searched }, focused) {
   const notice = document.getElementById('searched');
-  const previous = new Set(last.map((i) => i.key));
+  const previous = new Set((last ?? []).map((i) => i.key));
   if (instances.some((i) => !previous.has(i.key))) notice.textContent = '';
   else if (searched) notice.textContent = t('No new instances found in this library.');
+  const rows = new Map((last ?? []).map((i, index) => [profile(i), list.children[index]]));
+  if (!instances.length && (!last || last.length)) document.getElementById('setup').open = true;
   last = instances;
   const ready = instances.filter((i) => !i.blocker).length;
   summary.textContent = !mod
@@ -77,9 +125,22 @@ function render({ mod, instances, searched }) {
           ready,
           n: instances.length,
         });
-  const names = new Map();
-  for (const i of instances) names.set(i.name, (names.get(i.name) ?? 0) + 1);
-  list.replaceChildren(...instances.map((i) => row(i, names.get(i.name) > 1)));
+  const group = (i) => JSON.stringify([i.name, i.launcher, i.mc, i.loader]);
+  const groups = Map.groupBy(instances, group);
+  const active = document.activeElement;
+  const target = active === document.body ? focused : active;
+  let restore;
+  const items = instances.map((i) => {
+    const old = rows.get(profile(i));
+    const item = row(i, groups.get(group(i)), old);
+    if (old?.contains(target)) {
+      const selector = target.tagName === 'BUTTON' ? `.${target.className}` : 'summary';
+      restore = item.querySelector(selector) ?? item.querySelector('summary');
+    }
+    return item;
+  });
+  list.replaceChildren(...items);
+  restore?.focus({ preventScroll: true });
 }
 
 function formatError(e) {
@@ -98,12 +159,13 @@ async function act(action, arg) {
     error.textContent = '';
     document.getElementById('searched').textContent = '';
   }
+  const focused = document.activeElement;
   for (const b of document.querySelectorAll('#installer button')) b.disabled = true;
   const before = summary.textContent;
   if (action === 'searchLibrary' || action === 'addFolder') summary.textContent = t('Looking for Minecraft instances…');
   else if (action !== 'instances') summary.textContent = t('Working… Downloads can take a minute.');
   try {
-    render(await window.litescape[action](arg));
+    render(await window.litescape[action](arg), focused);
     loadSchematics();
     if (error.textContent === t('The instance changed. Check the list and try again.')) error.textContent = '';
   } catch (e) {
@@ -111,7 +173,7 @@ async function act(action, arg) {
     const { message, formatted } = formatError(e);
     if (message === t('The instance changed. Check the list and try again.')) {
       try {
-        render(await window.litescape.instances());
+        render(await window.litescape.instances(), focused);
       } catch {
         list.replaceChildren();
       }
@@ -124,6 +186,7 @@ async function act(action, arg) {
   } finally {
     busy = false;
     for (const b of document.querySelectorAll('#installer button')) b.disabled = false;
+    if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
   }
 }
 

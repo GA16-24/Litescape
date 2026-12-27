@@ -74,7 +74,6 @@ export default {
   Install: '설치',
   'Install and restart': '설치 후 다시 시작',
   'Install the mod': '모드 설치',
-  'Install {version}': '{version} 설치',
   'Installing…': '설치 중…',
   'Instance folders': '인스턴스 폴더',
   'Invalid Fabric server launcher. Check your connection and try again':
@@ -112,6 +111,7 @@ export default {
     other: '없는 모드: {mods}. ‘{action}’를 누르면 Modrinth에서 내려받습니다.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth에 아직 Minecraft {mc}용 {mod}이(가) 없습니다',
+  'More setup options': '추가 설정 옵션',
   'New Window': '새 창',
   'No Minecraft instances found.': 'Minecraft 인스턴스를 찾을 수 없습니다.',
   'No folders added yet.': '아직 추가한 폴더가 없습니다.',
@@ -132,6 +132,7 @@ export default {
   'Release notes · {notes}': '릴리스 노트 · {notes}',
   Reload: '새로 고침',
   Remove: '제거',
+  'Remove all copies of Litescape from {name}?': '{name}에서 Litescape를 모두 제거할까요?',
   'Remove {folder}': '{folder} 제거',
   'Report a Bug…': '버그 신고…',
   'Running at localhost': 'localhost에서 실행 중',
@@ -202,6 +203,7 @@ export default {
   Undo: '실행 취소',
   Unfreeze: '정지 해제',
   'Update Litescape': 'Litescape 업데이트',
+  'Update to {version}': '{version}(으)로 업데이트',
   'Update verified': '업데이트 검증 완료',
   'Use your package manager or a writable installation of Litescape.':
     '패키지 관리자를 사용하거나 쓰기 가능한 위치에 Litescape를 설치하세요.',

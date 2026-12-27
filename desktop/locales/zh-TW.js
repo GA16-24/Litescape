@@ -73,7 +73,6 @@ export default {
   Install: '安裝',
   'Install and restart': '安裝並重新啟動 App',
   'Install the mod': '安裝模組',
-  'Install {version}': '安裝 {version}',
   'Installing…': '正在安裝…',
   'Instance folders': '實例資料夾',
   'Invalid Fabric server launcher. Check your connection and try again':
@@ -111,6 +110,7 @@ export default {
     other: '缺少 {mods}。點擊「{action}」會從 Modrinth 下載。',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth 上還沒有適用於 Minecraft {mc} 的 {mod}',
+  'More setup options': '更多設定選項',
   'New Window': '新增視窗',
   'No Minecraft instances found.': '找不到 Minecraft 實例。',
   'No folders added yet.': '尚未加入資料夾。',
@@ -131,6 +131,7 @@ export default {
   'Release notes · {notes}': '更新說明 · {notes}',
   Reload: '重新載入',
   Remove: '移除',
+  'Remove all copies of Litescape from {name}?': '要從「{name}」移除所有 Litescape 副本嗎？',
   'Remove {folder}': '移除 {folder}',
   'Report a Bug…': '回報問題…',
   'Running at localhost': '正在 localhost 上執行',
@@ -200,6 +201,7 @@ export default {
   Undo: '還原',
   Unfreeze: '解除凍結',
   'Update Litescape': '更新 Litescape',
+  'Update to {version}': '更新至 {version}',
   'Update verified': '更新已通過驗證',
   'Use your package manager or a writable installation of Litescape.':
     '請使用套件管理員，或將 Litescape 安裝到可寫入的位置。',

@@ -74,6 +74,26 @@
   #update-tip p { font-size: 13px; margin-top: 4px; }
   #update-notes:not(:empty) { padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--line); }
   .audible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #installer summary { cursor: pointer; border-radius: 4px; }
+  #create { margin-top: 10px; }
+  #setup p { margin-top: 6px; }
+  #installer summary::marker { color: var(--muted); font-size: 11px; }
+  #installer summary:hover, #installer summary:hover::marker { color: var(--accent); }
+  #installer summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  #list li { gap: 4px 12px; padding: 12px 0; }
+  #list details { flex: 1 1 250px; min-width: 0; overflow-wrap: anywhere; }
+  #list .name { font-weight: 600; }
+  #list .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0 15px; }
+  #list .meta span + span { display: flex; align-items: center; gap: 12px; }
+  #list .meta span + span::before { content: ""; width: 1px; height: 12px; background: var(--line); }
+  #list details > p { margin: 4px 0 0 15px; user-select: text; }
+  #list .installed { font-size: 12px; font-weight: 500; color: var(--muted); margin-inline-start: 8px; }
+  #list .actions { display: flex; gap: 6px; flex: 0 1 auto; flex-wrap: wrap; }
+  #list button { overflow-wrap: anywhere; max-width: 100%; }
+  #list .install { color: var(--accent); font-weight: 500; }
+  #list .warn { flex-basis: 100%; margin-left: 15px; }
+  #setup { margin-top: 12px; }
+  #setup summary { width: fit-content; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -136,19 +156,20 @@
     <h2 id="game-title">Waiting for Minecraft</h2>
     <p>Start Minecraft with Litescape to see your placements here.</p>
     <div id="installer">
-      <h2>Install the mod</h2>
-      <p id="summary">Looking for Minecraft instances…</p>
-      <ul id="list"></ul>
+      <h2 id="install-title">Install the mod</h2>
+      <p id="summary" role="status">Looking for Minecraft instances…</p>
+      <ul id="list" aria-labelledby="install-title"></ul>
       <div class="row">
         <button id="search" type="button">Search library…</button>
         <button id="add" type="button">Add instance folder…</button>
       </div>
       <p class="note" id="searched" role="status"></p>
-      <p class="note">Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.</p>
-      <div class="row" style="margin-top: 16px">
-        <button id="create" type="button">Create Litescape instance</button>
-      </div>
-      <p class="note">Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.</p>
+      <details id="setup">
+        <summary>More setup options</summary>
+        <p class="note">Missing a game? Search a library for this session or add its folder directly. Deep folders may be skipped.</p>
+        <button id="create" type="button" aria-describedby="create-info">Create Litescape instance</button>
+        <p class="note" id="create-info">Close the Minecraft Launcher before creating an instance. Litescape installs Fabric and the required mods.</p>
+      </details>
       <p id="error" role="alert"></p>
     </div>
   </section>
