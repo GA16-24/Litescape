@@ -3,6 +3,7 @@ import { fmt, lang, t as shared } from './i18n.js';
 import { blockSpan } from './picking.js';
 import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
+import { selectBothHalves } from './studio-door.js';
 import labels from './studio-locales.js';
 import { selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
@@ -44,6 +45,7 @@ export function workspace(host) {
     anchor,
     chosen,
     lookup,
+    splitDoor = false,
     extending = false,
     matches,
     pending,
@@ -65,6 +67,7 @@ export function workspace(host) {
   function invalidate() {
     generation++;
     lookup = null;
+    splitDoor = false;
     session.cancelPlan();
   }
   function selectScope(next, at) {
@@ -311,6 +314,7 @@ export function workspace(host) {
       ${button('apply', t('Apply'), null, busy || !s.canApply)}${button('cancel', t('Cancel'), null, busy)}`
       : `${m ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>` : t('Select material')}
       <small>${esc(s.summary || t('Select a block'))}</small>${details}
+      ${splitDoor ? `<strong role="alert">${esc(t(selectBothHalves))}</strong>` : ''}
       ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
       ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
       ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
@@ -376,6 +380,7 @@ export function workspace(host) {
   }
   async function update(change) {
     if (!(await session.preview(change, host.draw))) return;
+    splitDoor = false;
     if (change !== session.compare) {
       receipt = null;
       attempt = null;
@@ -664,13 +669,20 @@ export function workspace(host) {
       );
       // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
       lookup = request;
+      splitDoor = false;
       focusCanvas();
       render();
       let plan;
       try {
         plan = await request.plan(from, to);
       } catch (error) {
-        if (request.live()) host.error(Error(t(error.message)));
+        if (lookup === request && request.live()) {
+          if (error.message === selectBothHalves) {
+            splitDoor = true;
+            showPanel();
+            local('panel').scrollTop = 0;
+          } else host.error(Error(t(error.message)));
+        }
       }
       if (lookup !== request) return;
       lookup = null;
