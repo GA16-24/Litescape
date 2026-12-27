@@ -24,6 +24,42 @@ export function useNames(byId: Labels, en: Labels = {}, other: Labels[] = []) {
   aliases = other.map((labels) => new Map(Object.entries(labels)));
 }
 
+type Lookup = { names?: Labels; english?: Labels; aliases?: Labels[]; version?: string };
+
+/** A table can arrive while the viewer is already open or an earlier request is still running. */
+export function nameLoader(read: () => Promise<Lookup>) {
+  let revision: string | undefined;
+  let pending: Promise<void> | undefined;
+  let missing: string | undefined;
+  return {
+    get missingVersion() {
+      return missing;
+    },
+    changed(next: string | undefined) {
+      if (next === revision) return false;
+      revision = next;
+      pending = undefined;
+      return true;
+    },
+    load() {
+      if (pending) return pending;
+      const request = read()
+        .catch((): Lookup => ({}))
+        .then(({ names, english, aliases, version }) => {
+          if (request !== pending) return;
+          useNames(names ?? {}, english ?? {}, aliases);
+          missing = undefined;
+          if (!names || !Object.keys(names).length) {
+            missing = version;
+            pending = undefined; // Retry when the player opens the next view.
+          }
+        });
+      pending = request;
+      return request;
+    },
+  };
+}
+
 export const nameOf = (id: string) => names.get(id) || english.get(id) || pretty(id);
 export const hasName = (id: string) => !!names.get(id);
 

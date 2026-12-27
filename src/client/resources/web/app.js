@@ -27,6 +27,7 @@ import {
   entityItems,
   hasName,
   matches,
+  nameLoader,
   nameOf,
   pageTitle,
   pretty,
@@ -1198,27 +1199,13 @@ function viewUrl(desc) {
   return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
 }
 
-let namesLoad;
-let missingVersion;
+const labels = nameLoader(readNames);
 async function readNames() {
   const code = MC_LOCALE[lang];
-  if (location.protocol === 'litescape-app:') {
-    const { names, english, aliases, version } = await api(`api/names?lang=${code}&search`);
-    useNames(names, english, aliases);
-    if (!Object.keys(names).length) missingVersion = version;
-    return Object.keys(names).length > 0;
-  }
+  if (location.protocol === 'litescape-app:') return api(`api/names?lang=${code}&search`);
   const get = (locale) => api(`api/names?lang=${locale}`).catch(() => null);
   const [names, english] = await Promise.all([get(code), lang === 'en' ? null : get(MC_LOCALE.en)]);
-  useNames(names ?? {}, english ?? {});
-  return !!names;
-}
-
-async function loadNames() {
-  if (EXPORT || FILES) return;
-  missingVersion = null;
-  namesLoad ??= readNames().catch(() => false);
-  if (!(await namesLoad)) namesLoad = null; // A later view can pick up newly installed assets.
+  return { names, english };
 }
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
@@ -1277,7 +1264,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   try {
     const local = radius !== null;
     const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
-    const [data] = await Promise.all([api(url), loadNames()]);
+    const [data] = await Promise.all([api(url), EXPORT || FILES ? null : labels.load()]);
     if (S.loadingKey !== token) return;
     if (local) {
       if (radius && !data.previewRadius) data.previewUnavailable = true;
@@ -1402,11 +1389,11 @@ function prepare(data, atlas, refit, local) {
     help.textContent = t(
       'Block names are missing in this language. Names beside IDs use English or words from the ID.',
     );
-    if (missingVersion)
+    if (labels.missingVersion)
       help.textContent +=
         ' ' +
         t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
-          version: missingVersion,
+          version: labels.missingVersion,
         });
   }
   data.itemAmount = itemAmounts(data);
@@ -2646,7 +2633,11 @@ async function pollState() {
     document.documentElement.classList.toggle('no-shaders', noShaders());
     document.documentElement.classList.toggle('open-look', openLook());
     if (!COMPARISON && openLook()) OWN.ready ??= restoreOwn();
-    if (useLook(a.look, demoTextures) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
+    // Keep an active Studio draft on its original table until the player exits.
+    if (!studio) {
+      const changed = labels.changed(a.nameRevision);
+      if ((useLook(a.look, demoTextures) || changed) && S.desc) open(S.desc, { force: true });
+    }
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();

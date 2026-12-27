@@ -8,7 +8,7 @@ import { hasName, matches, nameOf, useNames } from '../src/client/resources/web/
 import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 import { zip } from '../web-dev/zip.mjs';
 import { gameNames, gameRoots, vanillaNames } from './game-names.js';
-import { defaultRoots } from './instances.js';
+import { compare, defaultRoots, mcBase } from './instances.js';
 import { languages } from './language-hashes.js';
 
 const oak = 'minecraft:oak_planks';
@@ -49,8 +49,16 @@ function fixture(t) {
 test('every bundled Java line pins all viewer languages and no path comes from a query', () => {
   for (const dir of fs.readdirSync(new URL('../versions/', import.meta.url))) {
     if (!/^\d+\./.test(dir)) continue;
-    for (const code of Object.values(MC_LOCALE))
-      assert.match(languages[dir][code], code === 'en_us' ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/);
+    const file = new URL(`../versions/${dir}/gradle.properties`, import.meta.url);
+    const properties = fs.readFileSync(file, 'utf8');
+    assert.equal(mcBase(/^minecraft_dependency=(.+)$/m.exec(properties)[1]), dir);
+    for (const [, version] of properties.matchAll(/^test\.([0-9.]+)=/gm)) {
+      // Desktop selects a jar's base. Only 26.3 and later can also write a table at the exact game version.
+      for (const code of Object.values(MC_LOCALE)) {
+        if (code === 'en_us' && version !== dir && compare(version, '26.3') < 0) continue;
+        assert.match(languages[version][code], code === 'en_us' ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/);
+      }
+    }
   }
   const roots = defaultRoots('/home/player', 'linux', {});
   const configured = gameRoots(['/games/custom', 'relative'], roots);
@@ -108,4 +116,28 @@ test('damaged, absent and wrong-version sources fall through to English and then
   useNames(broken.names, broken.english);
   assert.equal(nameOf(repeater), 'Repeater');
   assert.ok(matches(repeater, repeater));
+});
+
+test('only marked English fallbacks yield to a local translation, with no export or legacy change', (t) => {
+  const { root, pins } = fixture(t);
+  t.after(() => useNames({}));
+  const same = { [oak]: 'English oak', [repeater]: 'English circuit' };
+  const table = { names: { en_us: same, zh_cn: { ...same } } };
+  const load = (roots) => {
+    const result = gameNames(table, '26.3', 'zh_cn', roots, true, pins);
+    useNames(result.names, result.english, result.aliases);
+  };
+  load([root]);
+  assert.equal(nameOf(oak), same[oak]); // A legacy table cannot distinguish a deliberate override.
+  table.inheritedEnglish = { zh_cn: { [oak]: true } };
+  load([root]);
+  assert.equal(nameOf(oak), 'fixture oak zh_cn');
+  assert.ok(matches(oak, 'english oak'));
+  assert.equal(nameOf(repeater), same[repeater]);
+  assert.ok(hasName(repeater));
+  assert.ok(matches(repeater, 'fixture circuit zh_cn'));
+  load([]);
+  assert.equal(nameOf(oak), same[oak]);
+  assert.ok(!hasName(oak));
+  assert.deepEqual(gameNames(table, '26.3', 'zh_cn', [], false, pins), same);
 });

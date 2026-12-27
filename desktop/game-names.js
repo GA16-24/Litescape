@@ -72,12 +72,13 @@ export function gameNames(table, version, lang, roots, search = false, pins = la
   if (!search) return namesOf(table, lang);
   const active = table?.dir ? path.basename(table.dir) : version;
   const read = (code) => {
-    const saved = namesOf(table, code);
+    const saved = { ...namesOf(table, code) };
+    // Older tables have no provenance. Never guess from a label that happens to match English.
+    for (const id of Object.keys(table?.inheritedEnglish?.[code] ?? {})) delete saved[id];
     const vanilla = vanillaNames(roots, active, code, pins);
     const names = { ...vanilla, ...saved };
     const aliases = {};
-    if (saved && vanilla)
-      for (const [id, label] of Object.entries(vanilla)) if (names[id] !== label) aliases[id] = label;
+    if (vanilla) for (const [id, label] of Object.entries(vanilla)) if (names[id] !== label) aliases[id] = label;
     return { names, aliases };
   };
   const local = read(lang);

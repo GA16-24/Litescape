@@ -1151,3 +1151,25 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'schematics.json'), 'utf8'))[0], second);
   BrowserWindow.getAllWindows().at(-1).close();
 });
+
+test('local names follow changes to the selected version and pack without disclosing either path or key', async (t) => {
+  const { api, root } = await fixture(t);
+  const dir = path.join(root, '.litescape', 'blocks', '26.3');
+  const revision = async () => {
+    const state = await (await api('state')).json();
+    assert.ok(!JSON.stringify(state).includes('private-pack'));
+    return state.nameRevision;
+  };
+  const initial = await revision();
+  assert.match(initial, /^[0-9a-f]{64}$/);
+  assert.equal(await revision(), initial);
+  fs.writeFileSync(path.join(dir, 'key.txt'), 'private-pack');
+  const pack = await revision();
+  assert.notEqual(pack, initial);
+  const other = path.join(root, '.litescape', 'blocks', '26.2');
+  fs.renameSync(dir, other);
+  const moved = await revision();
+  assert.ok(moved && moved !== pack);
+  fs.unlinkSync(path.join(other, 'key.txt'));
+  assert.equal(await revision(), undefined);
+});

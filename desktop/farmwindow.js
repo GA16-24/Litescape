@@ -1,7 +1,7 @@
 // The file viewer and Farm Test share the bundled mod's viewer and a private litescape-app:// session.
 // Its API has no network port and isn't available to the app's other pages.
 
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -520,14 +520,19 @@ export function setupFarm({
     }
   }
 
-  const state = (files) => ({
-    app: true,
-    look: table() ? undefined : 'open',
-    inWorld: false,
-    version: mod?.version,
-    servers: [],
-    files,
-  });
+  const state = (files) => {
+    const current = table();
+    return {
+      app: true,
+      look: current ? undefined : 'open',
+      // Keep local paths and pack names out of the renderer.
+      nameRevision: current ? hash('sha256', JSON.stringify([current.dir, current.key])) : undefined,
+      inWorld: false,
+      version: mod?.version,
+      servers: [],
+      files,
+    };
+  };
 
   async function viewData(file, s) {
     const t = table() ?? (await openLook()).openTable(s.palette);

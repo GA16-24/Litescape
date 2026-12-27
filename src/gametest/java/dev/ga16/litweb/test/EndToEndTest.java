@@ -625,6 +625,7 @@ public class EndToEndTest implements FabricClientGameTest {
 			String diamond = saved.has("items") ? saved.getAsJsonObject("items").get("minecraft:diamond").getAsString() : null;
 			check("minecraft:item/diamond".equals(diamond) && Files.exists(table.resolve("tex/minecraft/item/diamond.png")), "block table has item icons for entity items: " + diamond);
 			JsonObject names = saved.has("names") ? saved.getAsJsonObject("names") : new JsonObject();
+			check(saved.has("inheritedEnglish") && !saved.getAsJsonObject("inheritedEnglish").has("en_us"), "block table distinguishes English fallbacks");
 			check(names.size() == 10 && names.getAsJsonObject("zh_cn").get("minecraft:cherry_stairs").getAsString().equals("樱花木楼梯"), "block table has the viewer's languages: " + names.keySet());
 			String kebab = saved.has("paintings") ? saved.getAsJsonObject("paintings").get("minecraft:kebab").toString() : null;
 			check("[\"minecraft:painting/kebab\",1,1]".equals(kebab), "block table names painting art: " + kebab);

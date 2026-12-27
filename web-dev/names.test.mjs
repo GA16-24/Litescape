@@ -5,6 +5,7 @@ import {
   containerItems,
   entityItems,
   matches,
+  nameLoader,
   nameOf,
   pageTitle,
   pretty,
@@ -99,4 +100,34 @@ test('container contents add up by item across containers, by name in an exporte
     [null, 12, 'minecraft:item/bread', 'Bread'],
   ]);
   assert.deepEqual(containerItems(), []);
+});
+
+test('new tables replace successful lookups and late responses cannot restore a previous pack', async (t) => {
+  t.after(() => useNames({}));
+  const id = 'minecraft:oak_planks';
+  const requests = [];
+  const loader = nameLoader(() => new Promise((resolve) => requests.push(resolve)));
+  const first = loader.load();
+  requests.shift()({ names: { [id]: 'local' } });
+  await first;
+  assert.equal(loader.load(), first);
+  assert.equal(nameOf(id), 'local');
+  assert.ok(loader.changed('game'));
+  const old = loader.load();
+  assert.ok(!loader.changed('game'));
+  assert.ok(loader.changed('pack'));
+  const latest = loader.load();
+  requests.pop()({ names: { [id]: 'chosen' }, aliases: [{ [id]: 'lookup' }] });
+  await latest;
+  requests.shift()({ names: { [id]: 'stale' } });
+  await old;
+  assert.equal(nameOf(id), 'chosen');
+  assert.ok(matches(id, 'lookup'));
+  assert.ok(!matches(id, 'stale'));
+  assert.ok(loader.changed(undefined));
+  const empty = loader.load();
+  requests.shift()({ version: '26.3', names: {} });
+  await empty;
+  assert.equal(loader.missingVersion, '26.3');
+  assert.ok(!matches(id, 'lookup'));
 });
