@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { zip } from '../web-dev/zip.mjs';
 import { cloudLaunch, cloudTarget, original } from './cloud.js';
 import { app, BrowserWindow, dialog, session, stub } from './stub-electron.mjs';
 import { VIEWERS } from './windows.js';
@@ -206,28 +207,70 @@ test('initial refusal closes only the empty window, failed reloads keep the firs
   assert.equal(first.opts.webPreferences.session.protocol.request, null);
 });
 
-test('a late HEAD cannot close a newer session or deliver superseded bytes', async (t) => {
+test('overlapping reads share the charge, discard the older reply and recheck on the next attempt', async (t) => {
   const { openCloud, notice } = await receiver(t);
-  for (const late of [new Response(null, { status: 404 }), version()]) {
-    const window = openCloud({}, target);
-    const checking = Promise.withResolvers();
-    const result = Promise.withResolvers();
-    const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => {
-      if (!options.method) return file();
-      checking.resolve();
-      return result.promise;
-    });
-    const older = request(window);
-    await checking.promise;
-    fetch.mock.mockImplementation((_url, options) => (options.method ? version() : file()));
-    assert.deepEqual(new Uint8Array(await (await request(window)).arrayBuffer()), bytes);
-    result.resolve(late);
-    assert.equal((await older).body, null);
-    assert.ok(!window.isDestroyed());
-    assert.equal(notice.mock.callCount(), 0);
-    window.close();
-    fetch.mock.restore();
+  const window = openCloud({}, target);
+  const checking = Promise.withResolvers();
+  const result = Promise.withResolvers();
+  const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => {
+    if (!options.method) return file();
+    checking.resolve();
+    return result.promise;
+  });
+  const older = request(window);
+  await checking.promise;
+  const newer = request(window);
+  result.resolve(version());
+  assert.equal((await older).body, null);
+  assert.deepEqual(new Uint8Array(await (await newer).arrayBuffer()), bytes);
+  assert.equal(fetch.mock.callCount(), 2);
+  fetch.mock.mockImplementation(() => new Response(null, { status: 410 }));
+  assert.equal((await request(window)).body, null);
+  assert.equal(fetch.mock.callCount(), 3);
+  assert.ok(!window.isDestroyed());
+  assert.equal(notice.mock.callCount(), 0);
+});
+
+test('full reload commits only a checked document, with a clean shell for export', async (t) => {
+  const { openCloud, notice } = await receiver(t);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-cloud-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const jar = path.join(root, 'mock.jar');
+  const shell = fs.readFileSync(new URL('../src/client/resources/web/index.html', import.meta.url));
+  fs.writeFileSync(jar, zip({ 'web/index.html': shell }));
+  const win = openCloud({ file: jar }, target);
+  const page = win.webContents.getURL();
+  const route = new URL(page).pathname.slice(1);
+  const preventDefault = t.mock.fn();
+  win.webContents.emit('will-navigate', { url: page, preventDefault });
+  assert.equal(preventDefault.mock.callCount(), 0);
+  for (const url of [`${page}?other`, 'https://cloud.test/', 'litescape-app://cloud/index.html'])
+    win.webContents.emit('will-navigate', { url, preventDefault });
+  assert.equal(preventDefault.mock.callCount(), 3);
+  const fetch = t.mock.method(globalThis, 'fetch', (_url, options) => (options.method ? version() : file()));
+  win.webContents.executeJavaScript = t.mock.fn(async () => {});
+  const loaded = await request(win, route);
+  assert.equal(loaded.headers.get('cache-control'), 'no-store');
+  assert.match(await loaded.text(), /name="litescape-temporary".*content="H4sI"/);
+  assert.equal(await (await request(win, 'index.html')).text(), shell.toString());
+  assert.equal(fetch.mock.callCount(), 2);
+  for (const fail of [
+    () => {
+      throw new Error('offline');
+    },
+    () => new Response(null, { status: 410 }),
+    (_url, options) => (options.method ? new Response(null, { status: 404 }) : file()),
+  ]) {
+    fetch.mock.mockImplementation(fail);
+    const denied = await request(win, route);
+    assert.equal(denied.status, 204);
+    assert.equal(denied.body, null);
+    assert.ok(!win.isDestroyed());
   }
+  assert.equal(win.webContents.executeJavaScript.mock.callCount(), 3);
+  assert.equal(notice.mock.callCount(), 0);
+  fetch.mock.mockImplementation((_url, options) => (options.method ? version() : file()));
+  assert.equal((await request(win, route)).status, 200);
 });
 
 test('at capacity explain how to retry, without spending a view until a window is free', async (t) => {

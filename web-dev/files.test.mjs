@@ -30,7 +30,7 @@ async function page(address = '', temporary) {
     documentElement: { dataset: { lang: 'en' }, classList: { toggle() {} } },
     querySelector: (selector) => {
       if (selector.includes('litescape-files')) return { content: address };
-      if (selector.includes('litescape-temporary')) return { dataset: temporary };
+      if (selector.includes('litescape-temporary')) return temporary;
       return null;
     },
     createElement: () => input,
@@ -258,22 +258,41 @@ test('a hosted file still uses its address and ignores local drops', async () =>
 
 test('only a temporary file session recovers a refused reload and clears the warning on retry', async (t) => {
   globalThis.location = 'https://example.com/view';
-  const labels = { title: 'Unavailable', recovery: 'Inspect again', notes: 'Until closed' };
-  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
-  for (const temporary of [undefined, labels]) {
+  const original = await readFile(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
+  const prepared = {
+    content: original.toString('base64'),
+    dataset: { digest: createHash('sha256').update(original).digest('hex') },
+    remove: t.mock.fn(),
+  };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+  for (const temporary of [null, prepared]) {
+    fetch.mock.resetCalls();
     const viewer = await page('/original', temporary);
     const remove = t.mock.fn();
     const toast = t.mock.fn(() => ({ remove }));
     const reload = () => viewer.api('/api/view?id=https://example.com/original');
-    assert.equal(viewer.retention, temporary?.notes);
+    if (temporary) {
+      assert.match(viewer.retention, /close this window/);
+      assert.ok((await reload()).size);
+      assert.equal(prepared.remove.mock.callCount(), 1);
+      assert.equal(fetch.mock.callCount(), 0);
+    } else assert.ok(!viewer.retention);
     assert.equal(viewer.recoverReload(new Error('unrelated'), toast), false);
     await assert.rejects(reload(), (error) => {
       assert.equal(viewer.recoverReload(error, toast), !!temporary);
       return true;
     });
-    if (temporary) assert.deepEqual(toast.mock.calls[0].arguments, [labels.title, labels.recovery, { error: true }]);
-    else assert.equal(toast.mock.callCount(), 0);
+    if (temporary) {
+      const [, message, options] = toast.mock.calls[0].arguments;
+      assert.match(message, /shared link/);
+      assert.equal(options.action, 'Try again');
+      const click = t.mock.fn();
+      document.getElementById = (id) => id === 'act-refresh' && { click };
+      options.run();
+      assert.equal(click.mock.callCount(), 1);
+    } else assert.equal(toast.mock.callCount(), 0);
     await assert.rejects(reload(), /doesn't exist/);
+    assert.equal(fetch.mock.callCount(), 2);
     assert.equal(remove.mock.callCount(), Number(!!temporary));
   }
 });

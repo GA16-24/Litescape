@@ -3,8 +3,9 @@
 // one file, called what <meta name="litescape-name"> says. It answers app.js in the mod's place, as the desktop app's Farm
 // Test window does.
 
-import { t } from './i18n.js';
+import { lang, pickLanguage, t } from './i18n.js';
 import { SCHEMATIC, TOO_BIG, TOO_LARGE } from './schematic.js';
+import { translator } from './translate.js';
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
 const address = meta('litescape-files');
@@ -12,13 +13,18 @@ const address = meta('litescape-files');
 /** Whether the page shows one file its host named, so there's nothing to open and no list. */
 export const single = !!address;
 
-// Only Desktop's temporary Cloud window supplies these localized labels. Keep the old view on a refused reload.
-const temporary = single && document.querySelector('meta[name="litescape-temporary"]')?.dataset;
-export const retention = temporary?.notes;
+const temporary = single && document.querySelector('meta[name="litescape-temporary"]');
+const label = temporary && translator(lang, (await import('./cloud-locales.js')).default[lang] ?? {}, {}).t;
+export const retention = temporary && label('Notes and material checks last only until you close this window.');
 let reloadError;
-export function recoverReload(error, toast) {
+export function recoverReload(error, toast, retry = () => document.getElementById('act-refresh').click()) {
   if (!temporary || !error.refused) return false;
-  reloadError = toast(temporary.title, temporary.recovery, { error: true });
+  reloadError?.remove();
+  reloadError = toast(
+    label("Couldn't reload this revision"),
+    label('Still showing the previous view. Check the shared link again in your browser.'),
+    { error: true, action: t('Try again'), run: retry },
+  );
   return true;
 }
 
@@ -29,6 +35,24 @@ const files = new Map();
 if (single) {
   const { href } = new URL(address, location);
   files.set(href, { id: href, name: meta('litescape-name').trim(), source: href });
+}
+
+// A full reload only commits once Desktop has the checked file. Consume it once, then reauthorize every read.
+let prepared;
+if (temporary) {
+  const data = atob(temporary.content);
+  const bytes = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  prepared = { source: new Blob([bytes]), digest: temporary.dataset.digest };
+  temporary.content = '';
+  temporary.remove();
+  addEventListener('reload-refused', () => {
+    document.getElementById('settings')?.close();
+    // A refused language change keeps the current document. Restore its selection until the user retries.
+    const requested = pickLanguage();
+    if (requested !== lang) hooks.setLang(lang);
+    recoverReload({ refused: true }, hooks.toast, requested === lang ? undefined : () => hooks.setLang(requested));
+  });
 }
 
 let fingerprint = Promise.resolve();
@@ -164,6 +188,11 @@ export async function api(path) {
     return { app: true, look: 'open', inWorld: false, servers: [], files: listedFiles() };
   if (url.pathname === '/api/view' && file) {
     reloadError?.remove();
+    if (prepared) {
+      const initial = prepared;
+      prepared = null;
+      return read({ ...file, ...initial });
+    }
     return read(file);
   }
   if (url.pathname === '/api/app/open' && !single) {

@@ -49,7 +49,6 @@ export default {
   "Couldn't open some of the files": 'Não foi possível abrir alguns dos arquivos',
   "Couldn't open {name}": 'Não foi possível abrir {name}',
   "Couldn't reach {host}": 'Não foi possível conectar a {host}',
-  "Couldn't reload this revision": 'Não foi possível recarregar esta versão',
   'Create Litescape instance': 'Criar instância do Litescape',
   Cut: 'Recortar',
   Day: 'Dia',
@@ -127,8 +126,6 @@ export default {
   'No folders added yet.': 'Nenhuma pasta adicionada ainda.',
   'No new instances found in this library.': 'Nenhuma instância nova nesta biblioteca.',
   'Not a Fabric instance': 'Não é uma instância Fabric',
-  'Notes and material checks last only until you close this window.':
-    'As notas e as marcações da lista de materiais desaparecem ao fechar esta janela.',
   'Open a schematic': 'Abrir um esquemático',
   'Open folder': 'Abrir pasta',
   'Open installer': 'Abrir instalador',
@@ -175,8 +172,6 @@ export default {
     'Inicie o Minecraft com o Litescape para ver seus posicionamentos aqui.',
   'Start Speaking': 'Iniciar Fala',
   'Starting…': 'Iniciando…',
-  'Still showing the previous view. Check the shared link again in your browser.':
-    'A visualização anterior continua na tela. Confira o link compartilhado novamente no navegador.',
   Stop: 'Parar',
   'Stop Speaking': 'Parar Fala',
   Stopped: 'Parado',

@@ -9401,6 +9401,8 @@ resize();
 requestAnimationFrame(frame);
 if (FILES)
   Object.assign(FILES.hooks, {
+    toast,
+    setLang,
     progress: (p) =>
       setLoadingText(
         p >= 1

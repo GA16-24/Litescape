@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { dialog, session } from 'electron';
 import { appWindow } from './chrome.js';
@@ -9,7 +9,7 @@ import { VIEWERS } from './windows.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const SCHEME = 'litescape-app';
-const PAGE = `${SCHEME}://cloud/index.html`;
+const PAGE = `${SCHEME}://cloud/shared.html`;
 let count = 0;
 const notices = new Set();
 
@@ -24,7 +24,7 @@ function unavailable() {
 }
 
 // Use the bundled viewer's single-file mode. Never serve the local file or Farm Test APIs here.
-async function asset(mod, pathname, id) {
+async function asset(mod, pathname, id, bytes) {
   const texture = /^\/tex\/minecraft\/([a-z0-9_/-]+)\.png$/.exec(pathname);
   if (texture) {
     const png = (await import('./openlook.js')).drawPng(texture[1]);
@@ -33,22 +33,19 @@ async function asset(mod, pathname, id) {
   const type = TYPES[path.extname(pathname)];
   let data = type && readZipEntry(mod.file, `web${pathname}`);
   if (!data) return new Response(null, { status: 404 });
-  if (pathname === '/index.html') {
-    // Only this in-memory session needs these labels. Keep them out of standalone HTML exports.
-    const attribute = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-    const temporary = `<meta name="litescape-temporary"
-      data-title="${attribute(t("Couldn't reload this revision"))}"
-      data-recovery="${attribute(t('Still showing the previous view. Check the shared link again in your browser.'))}"
-      data-notes="${attribute(t('Notes and material checks last only until you close this window.'))}">`;
-    const meta = `<meta name="litescape-files" content="/original"><meta name="litescape-name" content="Litescape Cloud · ${id}">`;
+  if (bytes) {
+    // Deliver the checked file with this document. A second request after navigation could lose a revocation race.
+    const meta = `<meta name="litescape-files" content="/original"><meta name="litescape-name" content="Litescape Cloud · ${id}">
+      <meta name="litescape-temporary" data-digest="${hash('sha256', bytes)}" content="${Buffer.from(bytes).toString('base64')}">`;
     data = data
       .toString()
       .replace('<html', `<html data-lang="${lang}"`)
-      .replace('</head>', () => `${meta}${temporary}</head>`);
+      .replace('</head>', () => `${meta}</head>`);
   }
   return new Response(data, {
     headers: {
       'Content-Type': type,
+      'Cache-Control': 'no-store',
       'Content-Security-Policy':
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
     },
@@ -76,6 +73,7 @@ export function openCloud(mod, target) {
   });
   let admitted = false;
   let latest = 0;
+  let pending;
   const fail = () => {
     // After the first handoff the viewer owns notes and ticks that exist only in this window.
     if (admitted || win.isDestroyed()) return;
@@ -83,18 +81,31 @@ export function openCloud(mod, target) {
     unavailable();
   };
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.webContents.on('will-navigate', (event) => {
+    if (event.url !== PAGE) event.preventDefault();
+  });
   isolated.protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.host !== 'cloud' || request.method !== 'GET') return new Response(null, { status: 404 });
-    if (url.pathname !== '/original') return asset(mod, url.pathname, target.id);
+    const page = url.href === PAGE;
+    if (!page && url.pathname !== '/original') return asset(mod, url.pathname);
+    // Overlapping reloads share one charge. Never reuse a completed check, including on a deliberate retry.
     const requestId = ++latest;
-    const bytes = await original(target, closed.signal);
+    pending ??= original(target, closed.signal).finally(() => {
+      pending = null;
+    });
+    const bytes = await pending;
     if (requestId !== latest || closed.signal.aborted || !bytes) {
-      if (requestId === latest) fail();
-      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      if (requestId === latest && !closed.signal.aborted) {
+        if (!admitted) fail();
+        else if (page)
+          win.webContents.executeJavaScript("window.dispatchEvent(new Event('reload-refused'))").catch(() => {});
+      }
+      // A 204 navigation keeps the previous document, including its scene, notes and controls.
+      return new Response(null, { status: page ? 204 : 404, headers: { 'Cache-Control': 'no-store' } });
     }
     admitted = true;
+    if (page) return asset(mod, '/index.html', target.id, bytes);
     return new Response(bytes, {
       headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/octet-stream' },
     });

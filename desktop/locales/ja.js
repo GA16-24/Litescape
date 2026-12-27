@@ -47,7 +47,6 @@ export default {
   "Couldn't open some of the files": '一部のファイルを開けませんでした',
   "Couldn't open {name}": '{name} を開けませんでした',
   "Couldn't reach {host}": '{host}に接続できませんでした',
-  "Couldn't reload this revision": 'このバージョンを再読み込みできませんでした',
   'Create Litescape instance': 'Litescape インスタンスを作成',
   Cut: '切り取り',
   Day: '昼にする',
@@ -122,8 +121,6 @@ export default {
   'No folders added yet.': 'まだフォルダーが追加されていません。',
   'No new instances found in this library.': 'このライブラリに新しいインスタンスはありません。',
   'Not a Fabric instance': 'Fabric のインスタンスではありません',
-  'Notes and material checks last only until you close this window.':
-    'このウィンドウを閉じると、メモと材料リストのチェックは消えます。',
   'Open a schematic': '設計図を開く',
   'Open folder': 'フォルダーを開く',
   'Open installer': 'インストーラを開く',
@@ -169,8 +166,6 @@ export default {
     'Litescape を導入した Minecraft を起動すると、ここに配置が表示されます。',
   'Start Speaking': '読み上げを開始',
   'Starting…': '起動中…',
-  'Still showing the previous view. Check the shared link again in your browser.':
-    '前の表示のままです。ブラウザーで共有リンクをもう一度確認してください。',
   Stop: '停止',
   'Stop Speaking': '読み上げを停止',
   Stopped: '停止',
