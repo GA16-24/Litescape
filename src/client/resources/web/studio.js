@@ -80,6 +80,18 @@ export function workspace(host) {
     recount();
   }
   function scopeSummary() {
+    if (pending?.offset) {
+      const { min, max } = pending.plan.destination;
+      const coords = (p) => p.map((v, i) => v + source.origin[i]).join(', ');
+      return [
+        amount(pending.plan.count),
+        pending.hidden && t('{n} hidden', { n: pending.hidden }),
+        t('{n} positions changed', { n: pending.plan.total }),
+        `${t('To')} ${coords(min)}${pending.plan.count > 1 ? ` → ${coords(max)}` : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
     if (!matches) return '';
     const size = scope.kind === 'all' ? t('Whole build') : scope.max.map((v, i) => v - scope.min[i] + 1).join(' × ');
     const n = pending?.plan.count ?? matches.count;
@@ -105,6 +117,7 @@ export function workspace(host) {
     // slots against the completed preview mesh before enabling Apply.
     recount();
     if (!S.vis) return;
+    if (pending?.offset) pending.hidden = pending.plan.hidden(S.vis);
     eachBlock(d.sec, (_, p, k, x, y, z) => {
       if (!S.vis?.[k]) return;
       const n = d.palette[p]?.n;
@@ -125,7 +138,10 @@ export function workspace(host) {
     extending,
     whole: scope?.kind === 'all',
     summary: scopeSummary(),
-    pending: pending && `${pending.material.name} → ${nameOf(pending.to)}`,
+    canMove: !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis,
+    pending: pending?.offset
+      ? `${t('Move')} · ${pending.offset.map((v, i) => `${'XYZ'[i]} ${v > 0 ? '+' : ''}${v}`).join('  ')}`
+      : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
     canApply: !!pending?.request.live() && !!S.vis,
     zoom: host.scale() / zoomBase,
     replacing: host.replacing(),
@@ -138,13 +154,16 @@ export function workspace(host) {
   });
   const file = () => `${esc(host.file())}.litematic`;
   const amount = (n) => t('{n} blocks', { n });
-  const summary = () => t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
+  const summary = () =>
+    pending?.offset || session.carried
+      ? t('{n} positions changed', { n: pending?.offset ? pending.plan.total : session.total })
+      : t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
   const covered = (count, stored) =>
     stored > count
       ? `<small>${t('{n} edits in the file, including {covered} covered by other regions', { n: stored, covered: stored - count })}</small>`
       : '';
   const delta = () =>
-    session.changes
+    (pending?.offset ? pending.plan.changes : session.changes)
       .map(
         ({ from, to, before, after, count, stored }) =>
           `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
@@ -306,7 +325,7 @@ export function workspace(host) {
       list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
     const details =
-      anchor && !s.original
+      anchor && !s.original && !pending?.offset
         ? `<small>${t('Both ends included')} · ${scope.min.map((v, i) => v + source.origin[i]).join(', ')} → ${scope.max.map((v, i) => v + source.origin[i]).join(', ')}</small>`
         : '';
     const selection = pending
@@ -317,6 +336,7 @@ export function workspace(host) {
       ${splitDoor ? `<strong role="alert">${esc(t(selectBothHalves))}</strong>` : ''}
       ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
       ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
+      ${s.canMove ? button('move', t('Move'), `${t('Move')}<kbd>T</kbd>`, busy) : ''}
       ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
       ${s.whole && matches ? `<small>${t('All matching blocks, including {n} hidden', { n: matches.hidden })}</small>` : ''}`;
     local('panel').innerHTML =
@@ -379,8 +399,14 @@ export function workspace(host) {
     }
   }
   async function update(change) {
+    const carried = session.carried;
     if (!(await session.preview(change, host.draw))) return;
     splitDoor = false;
+    // In overlapping moves even a still-occupied anchor can now be a different block.
+    if (carried !== session.carried) {
+      selectScope(null);
+      tools.hover(null);
+    }
     if (change !== session.compare) {
       receipt = null;
       attempt = null;
@@ -396,6 +422,7 @@ export function workspace(host) {
     const old = pending;
     if (!old) return;
     invalidate();
+    if (old.offset) host.bounds(scope);
     // Keep Cancel available if the restored mesh fails. The old preview can never be applied.
     await host.draw(session.view());
     if (dead || pending !== old) return;
@@ -417,10 +444,84 @@ export function workspace(host) {
     pending = null;
     if (scope.kind === 'all') selectScope(null);
     receipt = attempt = null;
-    if (chosen) chosen = old.to;
-    selected = session.occupiedIndex(S.data.mats.find((m) => m.n === old.to));
+    if (old.offset) {
+      const next = anchor.map((v, i) => v + old.offset[i]);
+      selectScope(old.plan.destination, next);
+      selected = blockXYZ(S.data.sec, ...xyz(next));
+      tools.hover(next);
+    } else {
+      if (chosen) chosen = old.to;
+      selected = session.occupiedIndex(S.data.mats.find((m) => m.n === old.to));
+    }
     indexView();
     focusCanvas();
+  }
+  async function previewPlan(plan, request, to, offset) {
+    if (!plan) return;
+    try {
+      if (plan.check) {
+        const { id, modified, revision } = source;
+        const result = await api(
+          `api/file/move?id=${encodeURIComponent(id)}&modified=${encodeURIComponent(modified)}`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ studio: true, revision, states: [], ...plan.check() }),
+          },
+        );
+        if (!result.ok || !request.live()) {
+          session.cancelPlan();
+          return;
+        }
+      }
+      pending = { plan, to, selected, material: material(), request, offset };
+      if (offset) host.bounds(plan.destination);
+      await host.draw(plan.view());
+    } catch (error) {
+      session.cancelPlan();
+      pending = null;
+      if (offset && !dead) host.bounds(scope);
+      throw error;
+    }
+    if (dead) return;
+    if (!request.live()) return cancelPreview();
+    indexView();
+    host.grid(grid);
+    focusCanvas();
+  }
+  function moveDialog() {
+    const current = currentFile();
+    const ticket = generation;
+    const request = replacementRequest(
+      host,
+      session,
+      source,
+      scope,
+      () => current() && !stale && generation === ticket,
+    );
+    const fields = ['X', 'Y', 'Z']
+      .map((axis) => `<label>${axis}<input type="number" required step="1" name="${axis}" value="0"></label>`)
+      .join('');
+    modal(
+      t('Move'),
+      `<form id="st-move"><p>${t('Offset all selected blocks, including hidden layers.')}</p>
+        <div class="st-row">${fields}</div>
+        <div class="st-row">${button('close', t('Cancel'))}<button type="submit">${t('Preview')}</button></div>
+      </form>`,
+    );
+    const form = local('move');
+    form.elements.X.focus();
+    form.elements.X.select();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (!dialog.open || busy) return;
+      const offset = ['X', 'Y', 'Z'].map((axis) => form.elements[axis].valueAsNumber);
+      dialog.close();
+      focusCanvas();
+      return run(() => {
+        if (!request.live()) throw Error(t('This file changed since you opened it'));
+        return previewPlan(session.move(scope, offset), request, null, offset);
+      });
+    };
   }
   let discard;
   function askDiscard(proceed) {
@@ -542,6 +643,9 @@ export function workspace(host) {
         measuring = S.measure.length === 1;
         if (!measuring) host.measure(false);
         break;
+      case 'move':
+        if (s.canMove) return moveDialog();
+        return;
       case 'replace':
         if (s.canReplace && !s.original) {
           const opener = document.activeElement;
@@ -629,7 +733,7 @@ export function workspace(host) {
   }
   shell.onclick = (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.type === 'submit') return;
     if (b.dataset.index) choose(+b.dataset.index);
     else action(b.dataset.action);
   };
@@ -687,21 +791,7 @@ export function workspace(host) {
       if (lookup !== request) return;
       lookup = null;
       if (!plan || !request.live()) return render();
-      pending = { plan, to, selected, material: material(), request };
-      return run(async () => {
-        try {
-          await host.draw(plan.view());
-        } catch (error) {
-          session.cancelPlan();
-          pending = null;
-          throw error;
-        }
-        if (dead) return;
-        if (!request.live()) return cancelPreview();
-        indexView();
-        host.grid(grid);
-        focusCanvas();
-      });
+      return run(() => previewPlan(plan, request, to));
     },
     changed() {
       indexView();

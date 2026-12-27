@@ -33,7 +33,7 @@ export function eachSelected(sec, scope, visit) {
         for (let y = sy; y <= Math.min(sy | 15, y1); y++)
           for (let z = sz; z <= Math.min(sz | 15, z1); z++) {
             const row = start + (y - sy) * 256 + (z - sz) * 16;
-            for (let k = row; k < row + width; k++) if (sec.data[k]) visit(sec.data[k], k);
+            for (let k = row; k < row + width; k++) if (sec.data[k]) visit(sec.data[k], k, sx + k - row, y, z);
           }
       }
 }
