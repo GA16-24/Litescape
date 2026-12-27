@@ -3,7 +3,8 @@
 
 import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
-import { DAMAGED, gunzip, stateKey } from './litematic.js';
+import { MAX_FILE, MAX_NBT } from '../src/client/resources/web/schematic.js';
+import { DAMAGED, gunzip, stateKey, TOO_LARGE } from './litematic.js';
 import { regionSelection, selection } from './selection.js';
 
 const FIXED = [0, 1, 2, 4, 8, 4, 8];
@@ -48,17 +49,16 @@ function tags(b, p) {
 }
 
 /** The payloads of a list of compounds at `p`, as [start, end] pairs. */
-function compounds(b, p) {
+function* compoundRanges(b, p) {
   const n = b.readInt32BE(p + 1);
   if (n > 0 && b[p] !== 10) throw new Error(DAMAGED);
-  const out = [];
   for (let q = p + 5, i = 0; i < n; i++) {
     const e = end(b, 10, q);
-    out.push([q, e]);
+    yield [q, e];
     q = e;
   }
-  return out;
 }
+const compounds = (b, p) => Array.from(compoundRanges(b, p));
 
 const str = (v) => {
   const s = Buffer.from(v);
@@ -219,7 +219,7 @@ function keepsData(b, fields, changes) {
     const field = fields.get(name);
     if (!field) continue;
     if (field.type !== 9 || (b.readInt32BE(field.at + 1) && b[field.at] !== 10)) return false;
-    for (const [q] of compounds(b, field.at)) {
+    for (const [q] of compoundRanges(b, field.at)) {
       const cell = index(tags(b, q));
       if (cell < 0 || changes.has(cell)) return false;
     }
@@ -250,6 +250,7 @@ export function replaceCells(source, table, cells, stored) {
   if (fields.length !== names.length) return { invalid: true };
   const patches = [];
   for (const [i, name] of names.entries()) {
+    if (!plan.edits.size) break;
     const region = regions[name];
     const patch = regionSelection(source, region, plan.edits);
     if (!patch) continue;
@@ -269,7 +270,8 @@ export function replaceCells(source, table, cells, stored) {
     const words = f.get('BlockStates');
     const length = Buffer.alloc(4);
     length.writeInt32BE(patch.words.length);
-    patches.push({ start: words.at, end: words.end, parts: [length, Buffer.copyBytesFrom(patch.words).swap64()] });
+    const bytes = Buffer.from(patch.words.buffer);
+    patches.push({ start: words.at, end: words.end, parts: [length, bytes], bytes });
     expected[name] = { ...region, BlockStatePalette: patch.palette, BlockStates: patch.words };
   }
   if (plan.edits.size) return { invalid: true };
@@ -277,13 +279,19 @@ export function replaceCells(source, table, cells, stored) {
   if (!blocks) return { unsafeEntity: true };
   const body = [];
   let pos = 0;
-  for (const { start, end, parts } of patches.sort((a, b) => a.start - b.start)) {
+  for (const { start, end, parts, bytes } of patches.sort((a, b) => a.start - b.start)) {
+    // Once the independent digest has consumed the native words, reuse their storage in NBT byte order.
+    bytes?.swap64();
     body.push(b.subarray(pos, start));
     for (const part of parts) body.push(part);
     pos = end;
   }
   body.push(b.subarray(pos));
-  return { blocks, out: zlib.gzipSync(Buffer.concat(body)) };
+  const length = body.reduce((sum, part) => sum + part.length, 0);
+  if (length > MAX_NBT) throw new Error(TOO_LARGE);
+  const out = zlib.gzipSync(Buffer.concat(body, length));
+  if (out.length > MAX_FILE) throw new Error(TOO_LARGE);
+  return { blocks, out };
 }
 
 // Match the 27-slot transfers allowed by keepsData in the viewer.
@@ -292,17 +300,17 @@ const containers = new Set(['minecraft:chest', 'minecraft:trapped_chest', 'minec
 // The viewer skips Items and retains only some block entities. Check each original list directly, permitting
 // only the id field to change on a supported transfer. On readback hash the actual lists without edits.
 function entityDigest(digest, b, swaps, table) {
-  const regions = tags(b, 3 + b.readUInt16BE(1)).get('Regions');
-  for (const [name, r] of tags(b, regions.at)) {
+  const root = tags(b, 3 + b.readUInt16BE(1));
+  for (const [key, field] of root) if (key !== 'Regions') digest.update(b.subarray(field.head, field.end));
+  for (const [name, r] of tags(b, root.get('Regions').at)) {
     const f = tags(b, r.at);
-    for (const key of ticks) {
-      const field = f.get(key);
-      if (field) digest.update(JSON.stringify(name)).update(b.subarray(field.head, field.end));
-    }
+    digest.update(JSON.stringify(name));
+    for (const [key, field] of f)
+      if (key !== 'BlockStatePalette' && key !== 'BlockStates' && key !== 'TileEntities')
+        digest.update(b.subarray(field.head, field.end));
     const be = f.get('TileEntities');
     if (!be) continue;
     if (be.type !== 9) return false;
-    digest.update(JSON.stringify(name));
     const keys =
       swaps.size && b.readInt32BE(be.at + 1) > 0
         ? compounds(b, f.get('BlockStatePalette').at).map(([q]) => stateKey(stateOf(b, tags(b, q)).state))

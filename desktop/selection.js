@@ -67,13 +67,19 @@ function get(words, i, bits) {
 function repack(before, bits, volume, nextBits, changes) {
   const copy = new BigInt64Array(Math.ceil((volume * nextBits) / 64));
   const words = halves(copy);
-  for (let i = 0; i < volume; i++) {
-    const value = changes.get(i) ?? get(before, i, bits);
+  function write(i, value) {
     const start = i * nextBits;
     const word = Math.floor(start / 32);
     const off = start % 32;
-    words[word] |= value << off;
-    if (off + nextBits > 32) words[word + 1] |= value >>> (32 - off);
+    words[word] ^= value << off;
+    if (off + nextBits > 32) words[word + 1] ^= value >>> (32 - off);
+  }
+  if (bits === nextBits) {
+    // Keep even the unused high bits of the last word. Flip only the bits that differ.
+    words.set(before);
+    for (const [i, value] of changes) write(i, value ^ get(before, i, bits));
+  } else {
+    for (let i = 0; i < volume; i++) write(i, changes.get(i) ?? get(before, i, bits));
   }
   // Check every slot, including the ones shifted by a wider palette, before using this as the readback expectation.
   for (let i = 0; i < volume; i++)
