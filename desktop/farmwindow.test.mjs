@@ -483,7 +483,7 @@ test('Erase checks the last occupied block at preview, save and explicit reopen'
       },
     },
   });
-  const { api, id, dest, source } = await studioFixture(context, bytes);
+  const { api, id, dir, dest, source } = await studioFixture(context, bytes);
   const { revision, modified } = await (await api(`view?id=${id}`)).json();
   const draft = {
     studio: true,
@@ -500,7 +500,7 @@ test('Erase checks the last occupied block at preview, save and explicit reopen'
   assert.equal((await post('move', { ...draft, shifts: undefined })).status, 400);
   dialog.showSaveDialog = async () => ({ canceled: true });
   assert.deepEqual(await (await post('save')).json(), { canceled: true });
-  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
   dialog.showSaveDialog = async () => ({ filePath: dest });
   const copy = await (await post('save')).json();
   const saved = fs.readFileSync(dest);
@@ -516,7 +516,7 @@ test('Erase checks the last occupied block at preview, save and explicit reopen'
   fs.writeFileSync(source, cottage);
   fs.utimesSync(source, 1, 1);
   for (const route of ['move', 'save']) assert.equal((await post(route)).status, 409);
-  assert.equal(fs.existsSync(dest), false);
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
 });
 
 test('Move preflight never opens a picker, and saving checks the same revision and the actual copy', async (context) => {
