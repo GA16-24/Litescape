@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': 'Nach Updates suchen…',
   'Checking for updates…': 'Suche nach Updates…',
   'Choose a Minecraft instance folder': 'Wähle einen Minecraft-Instanzordner',
+  'Choose the original schematic': 'Ursprüngliches Schematic auswählen',
+  'Choose the revision to compare with {name}': 'Version zum Vergleich mit {name} auswählen',
+  'Choose two different files.': 'Wähle zwei verschiedene Dateien aus.',
   'Clear weather': 'Klares Wetter',
   'Click to see what it made in the Farm Test window.': 'Klicke, um im Farmtest-Fenster die Ausbeute zu sehen.',
   Close: 'Schließen',
@@ -28,6 +31,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     'Schließe Vorschau- und Farmfenster, stoppe den Testserver und warte, bis die Mod-Änderungen abgeschlossen sind.',
   'Command, like op Steve': 'Befehl, z. B. op Steve',
+  'Compare schematics': 'Schematics vergleichen',
   Compatible: 'Kompatibel',
   Copy: 'Kopieren',
   'Copy Link': 'Link kopieren',
@@ -183,6 +187,7 @@ export default {
     'Der Testserver hat sich beendet. Sein Log steht im Testserver-Fenster',
   'These profiles share a mods folder. Changes affect all of them.':
     'Diese Profile teilen sich einen Mods-Ordner. Änderungen betreffen alle Profile in diesem Ordner.',
+  'These schematics cannot be aligned.': 'Diese Schematics lassen sich nicht aneinander ausrichten.',
   'This build has more blocks than this device can show': 'Dieser Bau hat mehr Blöcke, als dieses Gerät anzeigen kann',
   'This build has no mod jar': 'Dieser Build enthält keine Mod-JAR',
   'This build has no mod jar for Minecraft {mc}': 'Dieser Build enthält keine Mod-JAR für Minecraft {mc}',

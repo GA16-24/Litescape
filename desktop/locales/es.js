@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': 'Buscar actualizaciones…',
   'Checking for updates…': 'Buscando actualizaciones…',
   'Choose a Minecraft instance folder': 'Elige una carpeta de instancia de Minecraft',
+  'Choose the original schematic': 'Elige el esquema original',
+  'Choose the revision to compare with {name}': 'Elige la revisión que quieres comparar con {name}',
+  'Choose two different files.': 'Elige dos archivos distintos.',
   'Clear weather': 'Clima despejado',
   'Click to see what it made in the Farm Test window.':
     'Haz clic para ver lo que produjo en la ventana Prueba de granja.',
@@ -29,6 +32,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     'Cierra las ventanas del visor y de las granjas, detén el servidor de prueba y espera a que terminen los cambios en los mods.',
   'Command, like op Steve': 'Comando, como op Steve',
+  'Compare schematics': 'Comparar esquemas',
   Compatible: 'Compatible',
   Copy: 'Copiar',
   'Copy Link': 'Copiar enlace',
@@ -182,6 +186,7 @@ export default {
     'El servidor de prueba se detuvo. Su registro está en la ventana Servidor de prueba',
   'These profiles share a mods folder. Changes affect all of them.':
     'Estos perfiles comparten la carpeta de mods. Los cambios afectan a todos ellos.',
+  'These schematics cannot be aligned.': 'No se pueden alinear estos esquemas.',
   'This build has more blocks than this device can show':
     'Esta construcción tiene más bloques de los que este dispositivo puede mostrar',
   'This build has no mod jar': 'Esta versión no incluye el jar del mod',

@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('litescape', {
   openServer: () => ipcRenderer.invoke('open-server'),
   openFarm: () => ipcRenderer.invoke('open-farm'),
   openSchematic: () => ipcRenderer.invoke('open-schematic'),
+  compareSchematics: () => ipcRenderer.invoke('compare-schematics'),
   server: () => ipcRenderer.invoke('server'),
   startServer: (agree) => ipcRenderer.invoke('server-start', agree),
   stopServer: () => ipcRenderer.invoke('server-stop'),

@@ -19,6 +19,9 @@ export default {
   'Check for Updates…': 'Проверить обновления…',
   'Checking for updates…': 'Проверка обновлений…',
   'Choose a Minecraft instance folder': 'Выберите папку сборки Minecraft',
+  'Choose the original schematic': 'Выберите исходную схему',
+  'Choose the revision to compare with {name}': 'Выберите версию для сравнения с {name}',
+  'Choose two different files.': 'Выберите два разных файла.',
   'Clear weather': 'Ясная погода',
   'Click to see what it made in the Farm Test window.': 'Нажмите, чтобы увидеть выход фермы в окне «Тест фермы».',
   Close: 'Закрыть',
@@ -28,6 +31,7 @@ export default {
   'Close viewer and farm windows, stop the test server and wait for mod changes to finish.':
     'Закройте окна просмотра и ферм, остановите тестовый сервер и дождитесь окончания изменений модов.',
   'Command, like op Steve': 'Команда, например op Steve',
+  'Compare schematics': 'Сравнить схемы',
   Compatible: 'Совместимо',
   Copy: 'Копировать',
   'Copy Link': 'Копировать ссылку',
@@ -183,6 +187,7 @@ export default {
     'Тестовый сервер остановился. Его лог — в окне «Тестовый сервер»',
   'These profiles share a mods folder. Changes affect all of them.':
     'Эти профили используют общую папку модов. Изменения затронут их все.',
+  'These schematics cannot be aligned.': 'Не удаётся совместить эти схемы.',
   'This build has more blocks than this device can show':
     'В этой постройке больше блоков, чем может показать это устройство',
   'This build has no mod jar': 'В этой версии приложения нет jar-файла мода',

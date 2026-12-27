@@ -8,8 +8,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
 import { counts } from '../src/client/resources/web/sections.js';
+import { zip } from '../web-dev/zip.mjs';
+import { sectionsBody } from './farm.js';
 import { readNbt, readSchematic, stateKey } from './litematic.js';
-import { nbt, overlap, pack } from './nbt-fixture.mjs';
+import { nbt, overlap, pack, short } from './nbt-fixture.mjs';
 import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
@@ -20,6 +22,162 @@ registerHooks({
 });
 const { setupFarm } = await import('./farmwindow.js');
 const cottage = fs.readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
+
+const viewerAsset = (name) => fs.readFileSync(new URL(`../src/client/resources/web/${name}`, import.meta.url));
+const comparisonAssets = {
+  'web/comparison.js': viewerAsset('comparison.js'),
+  'web/comparison.css': viewerAsset('comparison.css'),
+  'web/comparison-locales.js': viewerAsset('comparison-locales.js'),
+};
+
+function comparisonFixture(context, assets = comparisonAssets) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-compare-'));
+  stub.userData = root;
+  context.mock.method(os, 'homedir', () => root);
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  context.after(() => {
+    for (const w of BrowserWindow.getAllWindows()) w.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const file = path.join(root, 'mod.jar');
+  fs.writeFileSync(file, zip({ 'web/index.html': viewerAsset('index.html'), ...assets }));
+  const sessions = new Map();
+  context.mock.method(session, 'fromPartition', (partition) => ({
+    registerPreloadScript() {},
+    protocol: {
+      handle: (_, handler) => sessions.set(partition, handler),
+      unhandle: () => sessions.delete(partition),
+    },
+  }));
+  const farm = setupFarm({ mod: { mc: '26.3', file }, server: new EventEmitter(), instanceDirs: () => [] });
+  const baseline = path.join(root, 'build.litematic');
+  const candidate = path.join(root, 'revision', 'build.litematic');
+  const revised = fs.readFileSync(
+    new URL('../src/gametest/resources/litescape/cottage-replaced.litematic', import.meta.url),
+  );
+  fs.mkdirSync(path.dirname(candidate));
+  fs.writeFileSync(baseline, cottage);
+  fs.writeFileSync(candidate, revised);
+  const picks = [];
+  const picker = context.mock.method(dialog, 'showOpenDialog', async () => {
+    const choice = picks.shift();
+    return { canceled: !choice, filePaths: choice ? [choice] : [] };
+  });
+  const warnings = [];
+  context.mock.method(dialog, 'showMessageBox', async (_win, box) => warnings.push(box.detail));
+  const compare = (...paths) => {
+    picks.push(...paths);
+    return farm.compareFiles();
+  };
+  return { root, farm, baseline, candidate, revised, compare, picker, warnings, sessions };
+}
+
+test('Compare snapshots both files in order and keeps the original window, storage and bytes untouched', async (context) => {
+  const { root, farm, baseline, candidate, revised, compare, picker, warnings, sessions } = comparisonFixture(context);
+  await farm.openFiles([baseline]);
+  const [original] = BrowserWindow.getAllWindows();
+  original.focus();
+  const originalUrl = original.webContents.getURL();
+  const compareOnce = compare(baseline, candidate);
+  await farm.compareFiles();
+  await compareOnce;
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(
+    picker.mock.calls.map(({ arguments: [, options] }) => options.message),
+    ['Choose the original schematic', 'Choose the revision to compare with build.litematic'],
+  );
+  const [, win] = BrowserWindow.getAllWindows();
+  const { partition } = win.opts.webPreferences;
+  assert.match(partition, /^comparison-/);
+  assert.deepEqual(win.webContents.openHandler({}), { action: 'deny' });
+  const get = (route, method = 'GET') =>
+    sessions.get(partition)(new Request(`litescape-app://viewer/${route}`, { method }));
+  assert.match(await (await get('index.html')).text(), /data-comparison/);
+  for (const [asset, content] of Object.entries(comparisonAssets)) {
+    const response = await get(path.basename(asset));
+    assert.equal(response.headers.get('Content-Type'), asset.endsWith('.css') ? 'text/css' : 'text/javascript');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), content);
+  }
+  const state = await (await get('api/state')).json();
+  assert.equal(state.comparison, true);
+  assert.equal(state.inWorld, false);
+  assert.equal(state.files.length, 1);
+  const [{ id }] = state.files;
+  assert.equal(win.webContents.getURL(), `litescape-app://viewer/index.html#/file/${id}`);
+  const view = await (await get(`api/view?id=${id}`)).json();
+  assert.equal(view.comparison.baseline, 'build.litematic');
+  assert.equal(view.comparison.candidate, 'build.litematic');
+  assert.deepEqual(view.comparison.origin, [0, 0, 0]);
+  assert.equal(view.comparison.result.complete, true);
+  assert.equal(view.comparison.result.totals.changed, 313);
+  const change = view.comparison.result.changes[0];
+  assert.equal(change.before.id, 'minecraft:oak_planks');
+  assert.equal(change.after.id, 'minecraft:spruce_planks');
+  assert.ok(!view.canSaveReplacements);
+  assert.ok(!JSON.stringify([view, state]).includes(root));
+  assert.equal((await get('api/view?id=another')).status, 404);
+  assert.equal((await get(`api/file/check?id=${id}`)).status, 404);
+  for (const api of ['file/save', 'app/open', 'farm', 'farm/stop'])
+    assert.equal((await get(`api/${api}?id=${id}`, 'POST')).status, 403);
+  assert.deepEqual(fs.readFileSync(baseline), cottage);
+  assert.deepEqual(fs.readFileSync(candidate), revised);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'schematics.json'))), [baseline]);
+  const bytes = sectionsBody(readSchematic(candidate));
+  fs.rmSync(candidate);
+  assert.deepEqual(Buffer.from(await (await get(view.sections)).arrayBuffer()), bytes);
+  win.close();
+  assert.ok(!sessions.has(partition));
+  assert.equal(original.webContents.getURL(), originalUrl);
+  assert.deepEqual(BrowserWindow.getAllWindows(), [original]);
+});
+
+test('Compare cancels at either picker and rejects missing, unsupported, damaged and duplicate inputs', async (context) => {
+  const { root, baseline, candidate, compare, warnings } = comparisonFixture(context);
+  await compare(null);
+  await compare(baseline, null);
+  assert.deepEqual(warnings, []);
+  await compare(baseline, path.join(root, 'gone.schem'));
+  await compare(baseline, 'other.txt');
+  fs.writeFileSync(candidate, 'not gzip');
+  await compare(candidate, baseline);
+  await compare(baseline, candidate);
+  await compare(baseline, baseline);
+  const partial = path.join(root, 'partial.schem');
+  fs.writeFileSync(
+    partial,
+    nbt({
+      Version: 2,
+      Width: short(1),
+      Height: short(1),
+      Length: short(1),
+      Metadata: { WEOffsetX: 1 },
+      Palette: { 'minecraft:stone': 0 },
+      BlockData: Buffer.from([0]),
+    }),
+  );
+  await compare(baseline, partial);
+  assert.match(warnings[0], /can't read/);
+  assert.match(warnings[1], /Litematica/);
+  assert.match(warnings[2], /damaged/);
+  assert.match(warnings[3], /damaged/);
+  assert.match(warnings[4], /different files/);
+  assert.match(warnings[5], /cannot be aligned/);
+  assert.equal(BrowserWindow.getAllWindows().length, 0);
+  assert.equal(fs.existsSync(path.join(root, 'schematics.json')), false);
+  assert.deepEqual(fs.readFileSync(baseline), cottage);
+});
+
+for (const asset of Object.keys(comparisonAssets))
+  for (const defect of ['missing', 'empty'])
+    test(`a viewer with ${defect} ${asset} cannot start a comparison`, async (context) => {
+      const assets = { ...comparisonAssets };
+      if (defect === 'missing') delete assets[asset];
+      else assets[asset] = Buffer.alloc(0);
+      const { farm, picker } = comparisonFixture(context, assets);
+      assert.equal(farm.canCompare, false);
+      await farm.compareFiles();
+      assert.equal(picker.mock.callCount(), 0);
+    });
 
 async function fixture(context, name = 'original.litematic') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-copy-'));

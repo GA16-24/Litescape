@@ -106,13 +106,15 @@ test('home screen renders recent and local schematics, expands lists and handles
   }));
   const local = [{ id: 'l1', name: 'iron_farm', folder: 'Survival', modified: Date.UTC(2026, 11, 25) }];
   const opened = [];
-  let payload = { recent, local };
+  let comparisons = 0;
+  let payload = { recent, local, canCompare: true };
   globalThis.window = {
     addEventListener() {},
     litescape: {
       lang: () => 'en',
       instances: async () => ({ mod: { version: '0.6.2' }, instances: [] }),
       openSchematic: async () => {},
+      compareSchematics: async () => comparisons++,
       openServer: () => {},
       openFarm: () => {},
       onUpdate() {},
@@ -143,6 +145,13 @@ test('home screen renders recent and local schematics, expands lists and handles
   assert.equal(dom.get('local-list').children.length, 1);
   assert.equal(dom.get('local-more').hidden, true);
 
+  assert.equal(dom.get('compare').hidden, false);
+  const comparing = dom.get('compare').onclick();
+  assert.equal(dom.get('compare').disabled, true);
+  await comparing;
+  assert.equal(dom.get('compare').disabled, false);
+  assert.equal(comparisons, 1);
+  assert.deepEqual(opened, []);
   dom.get('recent-more').onclick();
   assert.equal(dom.get('recent-list').children.length, 6);
   assert.equal(dom.get('recent-more').textContent, 'Show fewer');
@@ -156,6 +165,7 @@ test('home screen renders recent and local schematics, expands lists and handles
   payload = { recent: [{ id: 'missing', name: 'gone', folder: 'Downloads', modified: 0 }], local: [] };
   await dom.get('open').onclick();
   assert.equal(dom.get('local-group').hidden, true);
+  assert.equal(dom.get('compare').hidden, true);
   payload = { recent: [], local: [] };
   await dom.get('recent-list').children[0].children[0].onclick();
   assert.equal(dom.get('schematics-error').textContent, 'That schematic file is gone.');
