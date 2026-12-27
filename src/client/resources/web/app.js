@@ -1255,6 +1255,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   studioLoad = resume ? token : null;
   S.loadingKey = token;
   const big = S.data && !changedView;
+  if (desc.type === 'file' && S.data?.swapped) renderInspector(); // Disable Save while the old palette is visible.
   if (S.connected === false) {
     retryView(S);
     if (!S.data) return readOnly ? showUnpaired() : showOffline();
@@ -2111,7 +2112,13 @@ function currentFarmView() {
   );
 }
 
-const canSaveSwaps = () => !!S.raw && !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+function canSaveSwaps() {
+  if (!S.desc || !S.raw || !S.data || S.busy.has('swap-save')) return false;
+  if (FARM_TEST) return currentFarmView();
+  if (S.desc.type !== 'file') return true;
+  // saveSwapped compares palette entries by identity. They must come from the same read.
+  return S.raw.data.sec === S.data.sec && (!S.loadingKey || S.loadingKey === S.data.loadToken);
+}
 const saveSwapsButton = (label) =>
   `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
 
