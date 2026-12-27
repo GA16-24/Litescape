@@ -12,7 +12,7 @@ import {
   serverStatus,
 } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
+import { fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export-assets.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { demoLanguage, fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
@@ -22,7 +22,17 @@ import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, materialChecked, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
-import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
+import {
+  containerItems,
+  entityItems,
+  hasName,
+  matches,
+  nameOf,
+  pageTitle,
+  pretty,
+  searchNames,
+  useNames,
+} from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
@@ -79,7 +89,7 @@ holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
-if (EXPORT) useNames(EXPORT.names[lang]);
+if (EXPORT) useNames(EXPORT.names[lang], EXPORT.names.en);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
 const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
@@ -1188,14 +1198,28 @@ function viewUrl(desc) {
   return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
 }
 
-let namesLoad = null;
-/** The game's names in the reader's language, once. Without them (an older mod's block table, the website) ids make English ones. */
-const loadNames = () => {
-  namesLoad ??= api(`api/names?lang=${MC_LOCALE[lang]}`).then(useNames, () => {
-    namesLoad = null; // ask again with the next view
-  });
-  return namesLoad;
-};
+let namesLoad;
+let missingVersion;
+async function readNames() {
+  const code = MC_LOCALE[lang];
+  if (location.protocol === 'litescape-app:') {
+    const { names, english, aliases, version } = await api(`api/names?lang=${code}&search`);
+    useNames(names, english, aliases);
+    if (!Object.keys(names).length) missingVersion = version;
+    return Object.keys(names).length > 0;
+  }
+  const get = (locale) => api(`api/names?lang=${locale}`).catch(() => null);
+  const [names, english] = await Promise.all([get(code), lang === 'en' ? null : get(MC_LOCALE.en)]);
+  useNames(names ?? {}, english ?? {});
+  return !!names;
+}
+
+async function loadNames() {
+  if (EXPORT || FILES) return;
+  missingVersion = null;
+  namesLoad ??= readNames().catch(() => false);
+  if (!(await namesLoad)) namesLoad = null; // A later view can pick up newly installed assets.
+}
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
@@ -1372,6 +1396,19 @@ function prepare(data, atlas, refit, local) {
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
+  const help = $('names-help');
+  help.hidden = !data.mats.some((m) => !hasName(m.n));
+  if (!help.hidden) {
+    help.textContent = t(
+      'Block names are missing in this language. Names beside IDs use English or words from the ID.',
+    );
+    if (missingVersion)
+      help.textContent +=
+        ' ' +
+        t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
+          version: missingVersion,
+        });
+  }
   data.itemAmount = itemAmounts(data);
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
@@ -2276,7 +2313,7 @@ function swapItems(q) {
   for (const [n, icon, k, be] of rows) {
     if (n === from) continue;
     const title = nameOf(n);
-    const hit = q ? Math.max(...[title, pretty(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
+    const hit = q ? Math.max(...[...searchNames(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
@@ -3844,7 +3881,7 @@ function renderInspector() {
           inv && S.haveNeed && !done && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
-        const sub = [placed, held].filter(Boolean).join(' · ');
+        const sub = [!hasName(m.n) && esc(m.n), placed, held].filter(Boolean).join(' · ');
         const count = S.status
           ? done
             ? `<span class="m-done">${ICON.check}</span>`
@@ -7412,6 +7449,8 @@ async function buildExport() {
     }
     const view = { ...EXP.raw };
     if (EXP.swaps.length) await withSwaps(view, EXP.swaps);
+    // A standalone page never builds another export.
+    const { exportFromViewer } = await import('./export.js');
     const page = await exportFromViewer(view, {
       name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
       notes: EXP.withNotes ? EXP.notes : '',
@@ -7696,6 +7735,7 @@ function pick() {
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   const html = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
+    ${hasName(e.n) ? '' : `<div class="hc-sub">${esc(e.n)}</div>`}
     ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${d.previewRadius ? t('Preview surroundings') : t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
@@ -8730,7 +8770,11 @@ function paletteItems(q) {
   if (studio)
     return studio
       .commands()
-      .filter((it) => `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()))
+      .filter((it) =>
+        it.material
+          ? matches(it.material, q.toLowerCase())
+          : `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()),
+      )
       .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];

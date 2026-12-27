@@ -3,14 +3,11 @@
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
 import { textureUrl } from './assets.js';
+import { fileName, texturesOf } from './export-assets.js';
 import { MAX_PINS } from './local-lists.js';
 import { pretty } from './names.js';
 import { toDense } from './sections.js';
 import { LANGS, MC_LOCALE } from './translate.js';
-
-export const WARN_BYTES = 10e6; // more than most chat apps and mail servers take
-export const MAX_BYTES = 100e6;
-export const SITE = 'https://litescapemc.pages.dev';
 
 // Relative imports (from or import, then a quoted ./ or ../ path). The page rewrites them to the modules' blob: URLs.
 const IMPORTS = /\b(?:from|import)\s*'(\.\.?\/[^']+)'/g;
@@ -69,10 +66,35 @@ export function exportView(view, { name = '', coords = false } = {}) {
     if (!used.has(i)) used.set(i, used.size);
     return used.get(i);
   };
-  palette = palette.map(
-    (e) =>
-      e && { ...e, q: e.q?.map(([t, ...rest]) => [texOf(t), ...rest]), ...(e.f && { f: { ...e.f, t: texOf(e.f.t) } }) },
-  );
+  // Keep model and state fields only. In particular, display labels and search data belong to this device.
+  const fields = [
+    'n',
+    'p',
+    'i',
+    'stack',
+    'air',
+    'be',
+    'opaque',
+    'selfCull',
+    'light',
+    'spawnOn',
+    'spawnIn',
+    'open',
+    'collides',
+    'parts',
+    'sign',
+    'fallback',
+  ];
+  palette = palette.map((e) => {
+    if (!e) return e;
+    const entry = Object.fromEntries(fields.filter((key) => Object.hasOwn(e, key)).map((key) => [key, e[key]]));
+    if (e.q) entry.q = e.q.map(([t, ...rest]) => [texOf(t), ...rest]);
+    if (e.f) {
+      const { k, t, c, l, h } = e.f;
+      entry.f = { k, t: texOf(t), c, l, h };
+    }
+    return entry;
+  });
   const tex = [...used.keys()].map((i) => view.tex[i]);
   const at = coords ? origin : [0, 0, 0];
   const contents = {};
@@ -174,34 +196,6 @@ export function exportView(view, { name = '', coords = false } = {}) {
   for (const k of ['spawnRule', 'biomes', 'unknown', 'recipes']) if (view[k] != null) out[k] = view[k];
   return out;
 }
-
-/** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its item frames, the looks its entities, campfires and shelves hold and its banners' patterns. */
-export function texturesOf(view) {
-  const ids = new Set();
-  for (const e of view.palette) {
-    for (const q of e?.q || []) ids.add(view.tex[q[0]]?.id);
-    if (e?.f) ids.add(view.tex[e.f.t]?.id);
-  }
-  for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
-  for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
-  for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
-  for (const quads of Object.values(view.frames || {})) for (const [sprite] of quads) ids.add(sprite);
-  for (const quads of Object.values(view.looks || {})) for (const [id] of quads) ids.add(id);
-  for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
-  ids.delete(undefined);
-  ids.delete('');
-  return [...ids];
-}
-
-/** A file name from the view's name, safe on Windows, macOS and Linux. */
-export const fileName = (name, end = '.html') =>
-  `${
-    String(name || '')
-      .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
-      .replace(/^[\s.]+|[\s.]+$/g, '')
-      .slice(0, 80) || 'Litescape build'
-  }${end}`;
 
 const escHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

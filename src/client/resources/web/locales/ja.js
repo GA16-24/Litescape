@@ -59,6 +59,8 @@ export default {
   'Block IDs': 'ブロック ID',
   'Block light 0': 'ブロック光 0',
   'Block light {l} or less': 'ブロック光 {l} 以下',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'この言語のブロック名がありません。ID が付いた名前は英語名か、ID から作られた名前です。',
   Blocks: 'ブロック',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'ブロックはこのウィンドウでだけ置き換えられています。「このビューで置き換え中」を参照してください。',
@@ -345,6 +347,8 @@ export default {
   'Last checked copy': '最後に確認したコピー',
   'Last seen {when}': '最終確認: {when}',
   'Last sync {time}': '最終同期 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '公式ランチャーで Minecraft Java Edition {version} を一度起動してから、デスクトップアプリを開き直してください。',
   Lava: 'マグマ',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'マグマは水の後に置きます。水がマグマの水源に流れると黒曜石になります。',

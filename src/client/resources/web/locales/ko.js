@@ -58,6 +58,8 @@ export default {
   'Block IDs': '블록 ID',
   'Block light 0': '블록 빛 0',
   'Block light {l} or less': '블록 빛 {l} 이하',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '이 언어의 블록 이름이 없습니다. ID와 함께 표시되는 이름은 영어 이름이거나 ID에서 가져온 이름입니다.',
   Blocks: '블록',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '블록은 이 창에서만 바뀌었습니다. 이 보기에서 바꾼 블록을 확인하세요.',
@@ -340,6 +342,8 @@ export default {
   'Last checked copy': '마지막으로 확인한 사본',
   'Last seen {when}': '마지막 확인: {when}',
   'Last sync {time}': '마지막 동기화 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '공식 런처에서 Minecraft Java Edition {version}을 한 번 실행한 뒤 데스크톱 앱을 다시 여세요.',
   Lava: '용암',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '용암은 물 다음에 놓습니다. 물이 용암 원천 위로 흐르면 흑요석이 됩니다.',

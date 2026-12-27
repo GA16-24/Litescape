@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildPage, fileName } from '../src/client/resources/web/export.js';
+import { buildPage } from '../src/client/resources/web/export.js';
+import { fileName } from '../src/client/resources/web/export-assets.js';
 import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
@@ -390,5 +391,33 @@ test('the page carries every file the viewer loads, and a typical build stays sm
   );
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));
   assert.ok(!page.html.includes('logo.svg"'), 'the logo is a file next to the page');
+  assert.ok(!data.files['export.js']);
+  assert.ok(data.files['export-assets.js']);
   assert.ok(page.bytes < 1e6, `the cottage's page is ${page.bytes} bytes`);
+});
+
+test('local lookup records never cross the palette or names boundary', async () => {
+  const id = 'minecraft:oak_planks';
+  const privateLabels = {
+    names: { [id]: 'local-only official' },
+    english: { [id]: 'local-only English' },
+    aliases: [{ [id]: 'local-only override' }],
+  };
+  const palette = view.palette.map(
+    (e) =>
+      e && {
+        ...e,
+        name: 'local-only label',
+        search: privateLabels,
+        ...(e.f && { f: { ...e.f, label: 'local-only fluid' } }),
+      },
+  );
+  const { data, page } = await exportOf({
+    view: { ...view, palette, ...privateLabels },
+    readNames: async (code) => (code === 'de_de' ? { [id]: 'exportable control' } : privateLabels),
+  });
+  assert.equal(data.names.de[id], 'exportable control');
+  assert.ok(!JSON.stringify(data).includes('local-only'));
+  assert.ok(!page.html.includes('local-only'));
+  assert.deepEqual(data.view.palette, (await exportOf()).data.view.palette);
 });

@@ -649,7 +649,12 @@ export function workspace(host) {
             })),
             ...(session.comparing
               ? []
-              : materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) }))),
+              : materials.map((m) => ({
+                  title: m.name,
+                  sub: m.n,
+                  material: m.n,
+                  run: () => choose(session.occupiedIndex(m)),
+                }))),
           ],
     async replace(from, to) {
       if (busy || dead || !state().canReplace || material().n !== from) return;

@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { hasName, matches, nameOf, useNames } from '../src/client/resources/web/names.js';
+import { MC_LOCALE } from '../src/client/resources/web/translate.js';
+import { zip } from '../web-dev/zip.mjs';
+import { gameNames, gameRoots, vanillaNames } from './game-names.js';
+import { defaultRoots } from './instances.js';
+import { languages } from './language-hashes.js';
+
+const oak = 'minecraft:oak_planks';
+const repeater = 'minecraft:repeater';
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'game-names-'));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const write = (file, data) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, data);
+  };
+  const pins = { 26.3: {} };
+  const files = new Map();
+  for (const code of Object.values(MC_LOCALE)) {
+    const text = Buffer.from(
+      JSON.stringify({
+        'block.minecraft.oak_planks': `fixture oak ${code}`,
+        'block.minecraft.repeater': `fixture circuit ${code}`,
+        'block.minecraft.blue_banner': `fixture banner ${code}`,
+        'item.minecraft.repeater': 'not a block',
+        'block.minecraft.repeater.desc': 'not a label',
+        'block.other.oak_planks': 'other namespace',
+      }),
+    );
+    const english = code === 'en_us';
+    const digest = hash(english ? 'sha256' : 'sha1', text);
+    pins['26.3'][code] = digest;
+    const file = english
+      ? path.join(root, 'versions/26.3/26.3.jar')
+      : path.join(root, 'assets/objects', digest.slice(0, 2), digest);
+    write(file, english ? zip({ 'assets/minecraft/lang/en_us.json': text }) : text);
+    files.set(code, file);
+  }
+  return { root, pins, files };
+}
+
+test('every bundled Java line pins all viewer languages and no path comes from a query', () => {
+  for (const dir of fs.readdirSync(new URL('../versions/', import.meta.url))) {
+    if (!/^\d+\./.test(dir)) continue;
+    for (const code of Object.values(MC_LOCALE))
+      assert.match(languages[dir][code], code === 'en_us' ? /^[a-f0-9]{64}$/ : /^[a-f0-9]{40}$/);
+  }
+  const roots = defaultRoots('/home/player', 'linux', {});
+  const configured = gameRoots(['/games/custom', 'relative'], roots);
+  for (const folder of [roots.vanilla[0], roots.prism[0], path.join(roots.modrinth[0], 'meta'), '/games/custom'])
+    assert.ok(configured.includes(folder));
+  assert.ok(!configured.includes('relative'));
+});
+
+test('verified caches follow the viewer, preserve exact keys, and never reuse a previous locale', (t) => {
+  const { root, pins } = fixture(t);
+  t.after(() => useNames({}));
+  for (const code of [...Object.values(MC_LOCALE), 'en_us']) {
+    const result = gameNames(null, '26.3', code, [root], true, pins);
+    useNames(result.names, result.english, result.aliases);
+    assert.equal(nameOf(repeater), `fixture circuit ${code}`);
+    assert.equal(nameOf('minecraft:blue_wall_banner'), `fixture banner ${code}`);
+    assert.equal(Object.keys(result.names).length, 4);
+    assert.ok(!hasName('other:oak_planks'));
+    assert.equal(nameOf('other:oak_planks'), 'Oak Planks');
+    assert.ok(!matches(repeater, 'fixture circuit zh_cn') || code === 'zh_cn');
+    for (const q of [repeater, 'repeater', 'fixture circuit en_us', `fixture circuit ${code}`])
+      assert.ok(matches(repeater, q));
+  }
+  assert.equal(gameNames(null, '26.3', 'zh_cn', [root], false, pins), null);
+});
+
+test('a saved pack wins, both official labels remain searchable, and only the saved export map can be shared', (t) => {
+  const { root, pins } = fixture(t);
+  const saved = { [oak]: 'chosen', 'mod:pipe': 'mod label' };
+  const table = { dir: path.join(root, '26.3'), names: { zh_cn: saved, en_us: { [oak]: 'chosen English' } } };
+  const r = gameNames(table, '1.21.1', 'zh_cn', [root], true, pins);
+  useNames(r.names, r.english, r.aliases);
+  t.after(() => useNames({}));
+  assert.equal(nameOf(oak), 'chosen');
+  assert.equal(nameOf('mod:pipe'), 'mod label');
+  for (const q of ['chosen english', 'fixture oak zh_cn', 'fixture oak en_us', 'oak planks', 'oak_planks', oak])
+    assert.ok(matches(oak, q), q);
+  assert.equal(gameNames(table, '1.21.1', 'zh_cn', [root], false, pins), saved);
+});
+
+test('damaged, absent and wrong-version sources fall through to English and then the readable ID', (t) => {
+  const { root, pins, files } = fixture(t);
+  t.after(() => useNames({}));
+  for (const version of ['1.21.1', 'constructor', '../26.3'])
+    assert.equal(vanillaNames([root], version, 'zh_cn', pins), null);
+  for (const code of ['constructor', '../../secret', null])
+    assert.equal(vanillaNames([root], '26.3', code, pins), null);
+  fs.copyFileSync(files.get('de_de'), files.get('zh_cn'));
+  const r = gameNames(null, '26.3', 'zh_cn', [root], true, pins);
+  useNames(r.names, r.english);
+  assert.equal(nameOf(repeater), 'fixture circuit en_us');
+  assert.equal(hasName(repeater), false);
+  fs.writeFileSync(files.get('en_us'), zip({ 'assets/minecraft/lang/en_us.json': Buffer.from('{}') }));
+  const broken = gameNames(null, '26.3', 'zh_cn', [root], true, pins);
+  useNames(broken.names, broken.english);
+  assert.equal(nameOf(repeater), 'Repeater');
+  assert.ok(matches(repeater, repeater));
+});

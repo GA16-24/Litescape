@@ -132,7 +132,7 @@ async function checkBlockReport(browser, dir) {
 }
 
 async function checkTranslatedMaterials(p) {
-  for (const query of ['Eichenholz', 'oak planks', 'oak_planks']) {
+  for (const query of ['Eichenholz', 'oak planks', 'oak_planks', 'minecraft:oak_planks']) {
     await p.fill('#mat-filter', query);
     const rows = await p.locator('#inspector .mat-row .m-name').allTextContents();
     assert.equal(rows.length, 3, query);

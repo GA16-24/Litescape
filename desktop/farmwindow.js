@@ -29,13 +29,13 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
-  namesOf,
   SCHEMATIC,
   schematicFiles,
   sectionsBody,
   unlessLost,
   viewOf,
 } from './farm.js';
+import { gameNames, gameRoots } from './game-names.js';
 import { choose, lang, t, use } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
@@ -89,7 +89,16 @@ function writeCopy(dest, previous, out, publish) {
  * mod: the bundled mod jar, from bundledMod(). server: the LocalServer. startServer(): starts it. instanceDirs(): the
  * game folders found, whose schematics/ folders are listed. openOutside(url): opens a link in the browser.
  */
-export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside, withWork = (fn) => fn() }) {
+export function setupFarm({
+  mod,
+  server,
+  serverDir,
+  startServer,
+  instanceDirs,
+  folders = () => [],
+  openOutside,
+  withWork = (fn) => fn(),
+}) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
   const opened = () => {
@@ -565,7 +574,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
       case '/api/names': {
-        const names = namesOf(table(), q.get('lang'));
+        const names = gameNames(table(), mcBase(mod?.mc), q.get('lang'), gameRoots(folders()), q.has('search'));
         return names ? json(names) : json({ error: 'Unknown language' }, 404);
       }
       case '/api/file/check': {

@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'ID блоков',
   'Block light 0': 'Свет блоков 0',
   'Block light {l} or less': 'Свет блоков {l} или меньше',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Для некоторых блоков нет названий на этом языке. Рядом с ID показано английское название или название на основе ID.',
   Blocks: 'Блоки',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Блоки заменены только в этом окне. См. «Заменено в этом виде».',
@@ -357,6 +359,8 @@ export default {
   'Last checked copy': 'Последняя проверенная копия',
   'Last seen {when}': 'Последний раз: {when}',
   'Last sync {time}': 'Синхронизация {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Один раз запустите Minecraft Java Edition {version} через официальный лаунчер, затем снова откройте приложение для компьютера.',
   Lava: 'Лава',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'Лава ставится после воды. Вода, затёкшая на источник лавы, превращает его в обсидиан.',

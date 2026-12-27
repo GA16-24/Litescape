@@ -10,18 +10,30 @@ export const pretty = (n) =>
     .join(' ') || n;
 
 let names = new Map();
+let english = new Map();
+let aliases = [];
 
-/** Takes the game's names in the reader's language, { id: name }, for nameOf. */
-export const useNames = (byId) => {
+/** Replace all lookup tables together so a language switch never keeps the last pack's aliases. */
+export function useNames(byId, en = {}, other = []) {
   names = new Map(Object.entries(byId));
-};
+  english = new Map(Object.entries(en));
+  aliases = other.map((labels) => new Map(Object.entries(labels)));
+}
 
-/** The game's name for an id, or one made from the id without it. */
-export const nameOf = (id) => names.get(id) ?? pretty(id);
+export const nameOf = (id) => names.get(id) || english.get(id) || pretty(id);
+export const hasName = (id) => !!names.get(id);
 
-/** Whether lower-case text `q` is in an id's name or in the id itself, so the English words find it in any language. */
+/** English names can differ from the id, and a resource pack may rename either language. */
+export const searchNames = (id) => [
+  nameOf(id),
+  english.get(id) || '',
+  pretty(id),
+  ...aliases.map((labels) => labels.get(id) || ''),
+];
+
 export const matches = (id, q) =>
-  [nameOf(id), pretty(id), id.slice(id.indexOf(':') + 1)].some((s) => s.toLowerCase().includes(q));
+  (q.includes(':') ? id : id.slice(id.indexOf(':') + 1)).toLowerCase().includes(q) ||
+  searchNames(id).some((name) => name.toLowerCase().includes(q));
 
 /** The tab and window title: "(2) Main base · Litescape" with two share requests waiting, "Litescape" with no view open. */
 export const pageTitle = (name, waiting) => `${waiting ? `(${waiting}) ` : ''}${name ? `${name} · ` : ''}Litescape`;

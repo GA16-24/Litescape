@@ -57,6 +57,8 @@ export default {
   'Block IDs': '方塊 ID',
   'Block light 0': '方塊光照 0',
   'Block light {l} or less': '方塊光照 {l} 或更低',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '部分方塊缺少此語言的名稱。附有 ID 的方塊會顯示英文名稱或由 ID 產生的名稱。',
   Blocks: '方塊',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '方塊只在這個視窗中被替換。請查看「此檢視中的替換」。',
@@ -334,6 +336,8 @@ export default {
   'Last checked copy': '上次核對的副本',
   'Last seen {when}': '最後上線：{when}',
   'Last sync {time}': '上次同步 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '請透過官方啟動器執行一次 Minecraft Java 版 {version}，然後重新開啟桌面應用程式。',
   Lava: '岩漿',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '岩漿在水之後放。水流到岩漿源上會把它變成黑曜石。',

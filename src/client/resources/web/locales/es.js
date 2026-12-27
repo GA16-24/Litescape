@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'ID de bloques',
   'Block light 0': 'Luz de bloque 0',
   'Block light {l} or less': 'Luz de bloque {l} o menos',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Faltan nombres de bloques en este idioma. Junto al ID se muestra el nombre en inglés o uno derivado del ID.',
   Blocks: 'Bloques',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Los bloques solo se reemplazan en esta ventana. Mira Reemplazado en esta vista.',
@@ -348,6 +350,8 @@ export default {
   'Last checked copy': 'Última copia verificada',
   'Last seen {when}': 'Visto por última vez: {when}',
   'Last sync {time}': 'Sincronizado a las {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Inicia Minecraft Java Edition {version} una vez desde el lanzador oficial y vuelve a abrir la aplicación de escritorio.',
   Lava: 'Lava',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'La lava va después del agua. Si el agua fluye sobre una fuente de lava, la convierte en obsidiana.',
