@@ -13,7 +13,7 @@ export async function apiJson(response, t, app) {
   }
   const body = await r.json().catch(() => null);
   const Failure = r.status === 429 ? BusyError : Error;
-  throw new Failure(body?.error ? t(body.error) : `${r.status} ${r.statusText}`);
+  throw Object.assign(new Failure(body?.error ? t(body.error) : `${r.status} ${r.statusText}`), { status: r.status });
 }
 
 // The next state poll opens an unloaded view or reloads a cached one whose signature no longer matches.

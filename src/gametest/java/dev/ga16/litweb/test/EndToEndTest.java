@@ -1702,6 +1702,8 @@ public class EndToEndTest implements FabricClientGameTest {
 		attack(raw(ctx, addr, lanPort, "GET", "/api/names?lang=de_de", host, "http://" + host, cookie).code == 200, "a paired device names blocks in its own language");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/view?type=placement&id=x&margin=16", host, "http://" + host, cookie).code == 403,
 			"a paired device cannot request a local terrain preview");
+		attack(raw(ctx, addr, lanPort, "GET", "/api/changes?id=x&revision=1", host, "http://" + host, cookie).code == 403,
+			"a paired device cannot request both plan copies");
 		// DNS rebinding and cross-site requests still fail with a valid cookie.
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "evil.example:" + lanPort, null, cookie).code == 403, "a forged Host is refused on the phone listener");
 		attack(raw(ctx, addr, lanPort, "GET", "/api/state", "127.0.0.1:" + lanPort, null, cookie).code == 403, "only the phone address is a valid Host there");
@@ -1757,10 +1759,10 @@ public class EndToEndTest implements FabricClientGameTest {
 	record Views(ClientGameTestContext ctx, TestServerContext server, JsonObject selection, JsonObject placement, JsonObject shared, String placementId, String sharedId) {}
 
 	/** A response read off the wire; code -1 when nothing accepted the connection. */
-	private record Raw(int code, String head, String body) {}
+	record Raw(int code, String head, String body) {}
 
 	/** One HTTP request written by hand, so the test can send any Host, Origin and Cookie, as another device could. */
-	private static Raw raw(ClientGameTestContext ctx, InetAddress addr, int port, String method, String path, String host, String origin, String cookie) {
+	static Raw raw(ClientGameTestContext ctx, InetAddress addr, int port, String method, String path, String host, String origin, String cookie) {
 		CompletableFuture<Raw> f = CompletableFuture.supplyAsync(() -> {
 			try (Socket s = new Socket()) {
 				try {

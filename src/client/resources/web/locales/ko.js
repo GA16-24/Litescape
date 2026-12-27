@@ -331,6 +331,7 @@ export default {
     '게임에서 Litematica 배치로 보입니다. 소유자가 업데이트하면 다시 불러오세요.',
   'Its schematic file stays in your schematics folder.': '설계도 파일은 schematics 폴더에 남아 있습니다.',
   'Join a world': '월드에 들어가세요',
+  'Join the server and open the updated build.': '서버에 접속하여 업데이트된 건축물을 여세요.',
   'Keep on when Minecraft restarts': 'Minecraft를 다시 시작해도 켜 두기',
   'Keep {name} full of': '{name}을(를) 가득 채울 아이템',
   'Kept in this browser.': '이 브라우저에 저장됩니다.',
@@ -755,6 +756,8 @@ export default {
   'Shared copy updated': '공유 사본을 업데이트했어요',
   'Shared on this server': '이 서버에 공유됨',
   'Shared on {server}': '{server}에 공유됨',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    '지난번에 연 공유 설계도와 달라진 점입니다. 월드는 건축 진행 상황에서 별도로 확인합니다.',
   'Shared schematics updated': '공유 설계도가 업데이트됐어요',
   'Shared “{name}”': '“{name}” 공유됨',
   'Shared. Open it to choose who can see it': '공유됨. 열어서 볼 수 있는 사람을 고르세요',
@@ -791,6 +794,7 @@ export default {
   Size: '크기',
   'Size and blocks checked on save': '저장 시 크기와 블록 확인 완료',
   Smelting: '제련',
+  'Some blocks are unknown. The plans cannot be compared.': '알 수 없는 블록이 있어 설계도를 비교할 수 없습니다.',
   'Some fall without a block under them. Put temporary ones there.':
     '아래에 블록이 없으면 떨어지는 것이 있습니다. 임시 블록을 놓으세요.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -803,6 +807,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     '앱이 블록 모양을 알 수 있도록 Litescape를 설치한 Minecraft를 한 번 실행하세요',
   'Starting the test server…': '테스트 서버 시작 중…',
+  'State changed': '상태 변경',
   'Still missing': '아직 없음',
   'Stop accepting': '허용 중지',
   'Stop accepting {placed} for {block}': '{block} 대신 {placed} 허용 중지',
@@ -877,6 +882,7 @@ export default {
     '배치가 삭제되었거나 더 이상 공유되지 않아요. 사이드바에서 다른 항목을 고르세요.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     '배치의 원점입니다. 바꾸면 설계도를 다른 위치에 공유합니다.',
+  'The plan changed. Reopen the shared build.': '설계도가 변경되었습니다. 공유 건축물을 다시 여세요.',
   'The selection has no complete boxes yet': '선택 영역에 아직 완성된 박스가 없어요',
   'The server does not run Litescape': '서버에 Litescape가 없어요',
   'The server needs Litescape to share': '공유하려면 서버에 Litescape가 필요해요',
@@ -908,7 +914,6 @@ export default {
   "This build doesn't exist. Check that the link is complete.":
     '이 건축물은 존재하지 않습니다. 링크가 잘리지 않았는지 확인하세요.',
   'This build has more blocks than this device can show': '이 건축물은 이 기기가 표시할 수 있는 것보다 블록이 많습니다',
-  'This build is different from the copy you opened before.': '이 건축물은 전에 연 사본과 다릅니다.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '이 건축물은 이 기기에서 한 번에 보여주기에 블록이 너무 많습니다. 더 작은 부분이나 Litescape 앱으로 시도해 보세요.',
   'This build was removed': '이 건축물은 삭제되었습니다',

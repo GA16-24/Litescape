@@ -337,6 +337,7 @@ export default {
     'Sie erscheint im Spiel als Litematica-Platzierung. Lade sie erneut, nachdem der Besitzer sie aktualisiert hat.',
   'Its schematic file stays in your schematics folder.': 'Die Schematic-Datei bleibt in deinem Schematics-Ordner.',
   'Join a world': 'Betritt eine Welt',
+  'Join the server and open the updated build.': 'Tritt dem Server bei und öffne das aktualisierte Bauwerk.',
   'Keep on when Minecraft restarts': 'Beim Neustart von Minecraft eingeschaltet lassen',
   'Keep {name} full of': '{name} voll halten mit',
   'Kept in this browser.': 'Nur in diesem Browser gespeichert.',
@@ -770,6 +771,8 @@ export default {
   'Shared copy updated': 'Geteilte Kopie aktualisiert',
   'Shared on this server': 'Auf diesem Server geteilt',
   'Shared on {server}': 'Auf {server} geteilt',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    'Änderungen am geteilten Bauplan seit deiner letzten Kopie. Der Baufortschritt prüft die Welt separat.',
   'Shared schematics updated': 'Geteilte Schematics aktualisiert',
   'Shared “{name}”': '„{name}“ geteilt',
   'Shared. Open it to choose who can see it': 'Geteilt. Öffne sie, um festzulegen, wer sie sehen kann',
@@ -806,6 +809,8 @@ export default {
   Size: 'Größe',
   'Size and blocks checked on save': 'Größe und Blöcke beim Speichern geprüft',
   Smelting: 'Schmelzen',
+  'Some blocks are unknown. The plans cannot be compared.':
+    'Einige Blöcke sind unbekannt. Die Baupläne können nicht verglichen werden.',
   'Some fall without a block under them. Put temporary ones there.':
     'Manche fallen ohne Block darunter. Setze dort vorübergehend welche hin.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -818,6 +823,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     'Starte Minecraft einmal mit Litescape, damit die App lernt, wie Blöcke aussehen',
   'Starting the test server…': 'Testserver wird gestartet…',
+  'State changed': 'Zustand geändert',
   'Still missing': 'Fehlt noch',
   'Stop accepting': 'Nicht mehr akzeptieren',
   'Stop accepting {placed} for {block}': '{placed} statt {block} nicht mehr akzeptieren',
@@ -896,6 +902,7 @@ export default {
     'Die Platzierung wurde entfernt oder wird nicht mehr geteilt. Wähle eine andere in der Seitenleiste.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     'Der Ursprung der Platzierung. Ändere ihn, um die Schematic woanders zu teilen.',
+  'The plan changed. Reopen the shared build.': 'Der Bauplan hat sich geändert. Öffne das geteilte Bauwerk erneut.',
   'The selection has no complete boxes yet': 'Die Auswahl hat noch keine vollständigen Boxen',
   'The server does not run Litescape': 'Auf dem Server läuft Litescape nicht',
   'The server needs Litescape to share': 'Zum Teilen braucht der Server Litescape',
@@ -931,8 +938,6 @@ export default {
   "This build doesn't exist. Check that the link is complete.":
     'Diesen Bau gibt es nicht. Prüfe, ob der Link vollständig ist.',
   'This build has more blocks than this device can show': 'Dieser Bau hat mehr Blöcke, als dieses Gerät anzeigen kann',
-  'This build is different from the copy you opened before.':
-    'Dieser Bau unterscheidet sich von der Kopie, die du vorher geöffnet hast.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'Dieser Bau zeigt für dieses Gerät zu viele Blöcke auf einmal. Versuch es mit einem kleineren Teil oder mit der Litescape-App.',
   'This build was removed': 'Dieser Bau wurde entfernt',

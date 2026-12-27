@@ -60,7 +60,7 @@ final class SwapSuggestions {
 		check(shared(v).get("hash").equals(before.get("hash")), "original plan restored");
 	}
 
-	private static String as(EndToEndTest.Views v, String name, String op, String request) {
+	static String as(EndToEndTest.Views v, String name, String op, String request) {
 		return v.server().computeOnServer(server -> {
 			var p = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
 			try {

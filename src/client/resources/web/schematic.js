@@ -544,7 +544,7 @@ function paletteBuilder() {
 }
 
 /** "minecraft:lever[face=floor,powered=false]" as { Name, Properties }, or null if it isn't one. */
-function parseState(text) {
+export function parseState(text) {
   const m = /^([^[\],=]+)(?:\[([^[\]]*)\])?$/.exec(text);
   if (!m) return null;
   const Properties = Object.create(null);

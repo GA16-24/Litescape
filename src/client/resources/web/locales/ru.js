@@ -348,6 +348,7 @@ export default {
     'В игре она видна как размещение Litematica. Загрузите её снова, когда владелец обновит копию.',
   'Its schematic file stays in your schematics folder.': 'Файл схематики остаётся в папке schematics.',
   'Join a world': 'Войдите в мир',
+  'Join the server and open the updated build.': 'Зайдите на сервер и откройте обновлённую постройку.',
   'Keep on when Minecraft restarts': 'Не выключать при перезапуске Minecraft',
   'Keep {name} full of': 'Держать {name} полным',
   'Kept in this browser.': 'Хранятся в этом браузере.',
@@ -784,6 +785,8 @@ export default {
   'Shared copy updated': 'Опубликованная копия обновлена',
   'Shared on this server': 'Опубликовано на этом сервере',
   'Shared on {server}': 'Опубликовано на {server}',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    'Изменения общего плана с момента открытия предыдущей копии. Мир проверяется отдельно в разделе хода строительства.',
   'Shared schematics updated': 'Опубликованные схемы обновлены',
   'Shared “{name}”': 'Опубликовано: «{name}»',
   'Shared. Open it to choose who can see it': 'Опубликовано. Откройте, чтобы выбрать, кто это видит',
@@ -820,6 +823,7 @@ export default {
   Size: 'Размер',
   'Size and blocks checked on save': 'Размер и блоки проверены при сохранении',
   Smelting: 'Переплавка',
+  'Some blocks are unknown. The plans cannot be compared.': 'Некоторые блоки неизвестны. Сравнить планы невозможно.',
   'Some fall without a block under them. Put temporary ones there.':
     'Некоторые упадут без блока снизу. Поставьте туда временные.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
@@ -832,6 +836,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     'Запустите Minecraft с Litescape один раз, чтобы приложение узнало, как выглядят блоки',
   'Starting the test server…': 'Запуск тестового сервера…',
+  'State changed': 'Состояние изменено',
   'Still missing': 'Ещё не поставлено',
   'Stop accepting': 'Больше не принимать',
   'Stop accepting {placed} for {block}': 'Больше не принимать {placed} вместо {block}',
@@ -909,6 +914,7 @@ export default {
     'Размещение удалено или больше не опубликовано. Выберите другое на боковой панели.',
   "The placement's origin. Change it to share the schematic somewhere else.":
     'Начало координат размещения. Измените его, чтобы опубликовать схематику в другом месте.',
+  'The plan changed. Reopen the shared build.': 'План изменился. Откройте общую постройку заново.',
   'The selection has no complete boxes yet': 'В выделении пока нет готовых областей',
   'The server does not run Litescape': 'На сервере нет Litescape',
   'The server needs Litescape to share': 'Для публикации на сервере нужен Litescape',
@@ -940,8 +946,6 @@ export default {
   "This build doesn't exist. Check that the link is complete.": 'Такой постройки нет. Проверьте, что ссылка полная.',
   'This build has more blocks than this device can show':
     'В этой постройке больше блоков, чем может показать это устройство',
-  'This build is different from the copy you opened before.':
-    'Эта постройка отличается от копии, которую вы открывали раньше.',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     'В этой постройке видно слишком много блоков сразу для этого устройства. Попробуйте часть поменьше или приложение Litescape.',
   'This build was removed': 'Эта постройка удалена',

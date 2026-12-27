@@ -325,6 +325,7 @@ export default {
     '它會以 Litematica 放置的形式顯示在遊戲中。擁有者更新後請重新載入。',
   'Its schematic file stays in your schematics folder.': '投影檔案仍保留在你的 schematics 資料夾中。',
   'Join a world': '進入世界',
+  'Join the server and open the updated build.': '請加入伺服器並開啟更新後的共用建築。',
   'Keep on when Minecraft restarts': 'Minecraft 重新啟動後保持開啟',
   'Keep {name} full of': '讓{name}一直裝滿',
   'Kept in this browser.': '儲存在這個瀏覽器裡。',
@@ -738,6 +739,8 @@ export default {
   'Shared copy updated': '已更新分享的副本',
   'Shared on this server': '此伺服器上的分享',
   'Shared on {server}': '{server} 上的分享',
+  'Shared plan changes since your previous copy. Build progress checks the world separately.':
+    '這裡比較的是共享投影與上次開啟的副本。建造進度會另行檢查世界中的方塊。',
   'Shared schematics updated': '分享的投影已更新',
   'Shared “{name}”': '已分享「{name}」',
   'Shared. Open it to choose who can see it': '已分享。開啟後可選擇誰能查看',
@@ -773,6 +776,7 @@ export default {
   Size: '尺寸',
   'Size and blocks checked on save': '儲存時已核對尺寸與方塊',
   Smelting: '冶煉',
+  'Some blocks are unknown. The plans cannot be compared.': '部分方塊無法辨識，無法比較這兩份投影。',
   'Some fall without a block under them. Put temporary ones there.': '有些方塊下方沒有方塊會掉落。在下面放臨時方塊。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '有些方塊還沒有可以依附放置的方塊。在旁邊放臨時方塊。',
@@ -784,6 +788,7 @@ export default {
   'Start Minecraft with Litescape once, so the app learns how blocks look':
     '請先用裝有 Litescape 的 Minecraft 啟動一次，讓應用程式了解方塊的外觀',
   'Starting the test server…': '正在啟動測試伺服器…',
+  'State changed': '狀態變更',
   'Still missing': '仍缺少',
   'Stop accepting': '不再接受',
   'Stop accepting {placed} for {block}': '不再接受用 {placed} 代替 {block}',
@@ -853,6 +858,7 @@ export default {
     '此放置已被移除或不再分享。請從側邊欄選擇其他放置。',
   "The placement's origin. Change it to share the schematic somewhere else.":
     '放置的原點。修改它即可把投影分享到別處。',
+  'The plan changed. Reopen the shared build.': '投影已更新，請重新開啟共享建築。',
   'The selection has no complete boxes yet': '選取範圍中還沒有完整的選取框',
   'The server does not run Litescape': '伺服器未執行 Litescape',
   'The server needs Litescape to share': '伺服器需要安裝 Litescape 才能分享',
@@ -882,7 +888,6 @@ export default {
   'This browser no longer has {name}': '此瀏覽器中已沒有 {name}',
   "This build doesn't exist. Check that the link is complete.": '此建築不存在。請檢查連結是否完整。',
   'This build has more blocks than this device can show': '此建築的方塊數超過了此裝置能顯示的上限',
-  'This build is different from the copy you opened before.': '這個建築和你之前開啟的副本不同。',
   'This build shows too many blocks at once for this device. Try a smaller part of it, or the Litescape app.':
     '此建築一次顯示的方塊太多，這台裝置無法負荷。請嘗試較小的部分，或使用 Litescape 應用程式。',
   'This build was removed': '此建築已被移除',
