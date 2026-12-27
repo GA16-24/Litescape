@@ -34,13 +34,23 @@ test('spatial saves send only net positions and cannot turn an empty or mixed dr
     return receipt;
   };
   assert.equal(await saveStudio(save, original, session), receipt);
-  for (const bad of [{ ...draft(), cells }, { ...session, cells: [] }])
+  for (const bad of [
+    { ...draft(), cells },
+    { ...session, cells: [] },
+  ])
     await assert.rejects(saveStudio(assert.fail, original, bad), /Invalid Studio draft/);
   assert.equal(await saveStudio(assert.fail, original, { ...session, canSave: false }), undefined);
-  assert.equal(await saveStudio(async () => {
-    session.canSave = false;
-    return receipt;
-  }, original, session), undefined);
+  assert.equal(
+    await saveStudio(
+      async () => {
+        session.canSave = false;
+        return receipt;
+      },
+      original,
+      session,
+    ),
+    undefined,
+  );
 });
 test('a cancellation, changed draft or invalid receipt never becomes a checked copy', async () => {
   const session = draft();

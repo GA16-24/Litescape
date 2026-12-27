@@ -514,7 +514,9 @@ test('a short selection write or same-time source change leaves no copy or stagi
   const bytes = plankHouse();
   const { save, source, dest, dir } = await studioFixture(context, bytes);
   const write = fs.writeFileSync;
-  const shortWrite = context.mock.method(fs, 'writeFileSync', (file, data, options) => write(file, data.subarray(0, 10), options));
+  const shortWrite = context.mock.method(fs, 'writeFileSync', (file, data, options) =>
+    write(file, data.subarray(0, 10), options),
+  );
   assert.equal((await save(dest, [], 1, spruce([21]))).status, 500);
   shortWrite.mock.restore();
   assert.deepEqual(fs.readFileSync(source), bytes);
