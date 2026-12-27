@@ -1,4 +1,5 @@
 import { counts, eachBlock, packed } from './sections.js';
+import { checkDoorSelection } from './studio-door.js';
 import { checkedScope, eachSelected } from './studio-selection.js';
 import { applySwaps, keepsData } from './swap.js';
 
@@ -164,6 +165,7 @@ export function studioSession(raw) {
       moves.push({ before: i, after: target });
     }
     if (!matches) return null;
+    if (box) checkDoorSelection(sec, draft.palette, from, scope);
     next.net = summary(raw, next);
     if (!next.net.stored) moves.length = 0;
     if (moves.length) {

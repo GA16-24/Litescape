@@ -110,6 +110,7 @@ const KEYS = new Set([
   ...sourceKeys(read('studio-copy.js')),
   'The copy did not match the preview',
   'This swap would lose block data. Choose another material.',
+  'Select both halves of the door to replace it.',
   'This file has overlapping regions.',
   'This selection would change too many blocks.',
   'This replacement could lose block data.',
