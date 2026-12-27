@@ -207,6 +207,22 @@ test('initial refusal closes only the empty window, failed reloads keep the firs
   assert.equal(first.opts.webPreferences.session.protocol.request, null);
 });
 
+test('refusing the initial page warns once even if closing also rejects the navigation', async (t) => {
+  const { openCloud, notice } = await receiver(t);
+  const loading = Promise.withResolvers();
+  t.mock.method(BrowserWindow.prototype, 'loadURL', () => loading.promise);
+  t.mock.method(globalThis, 'fetch', () => new Response(null, { status: 410 }));
+  const win = openCloud({}, target);
+  const closing = t.mock.method(win, 'close', () => {});
+  assert.equal((await request(win, 'shared.html')).status, 204);
+  loading.reject(new Error('ERR_ABORTED'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(closing.mock.callCount(), 1);
+  assert.equal(notice.mock.callCount(), 1);
+  closing.mock.restore();
+  win.close();
+});
+
 test('overlapping reads share the charge, discard the older reply and recheck on the next attempt', async (t) => {
   const { openCloud, notice } = await receiver(t);
   const window = openCloud({}, target);

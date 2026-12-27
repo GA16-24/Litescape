@@ -72,11 +72,14 @@ export function openCloud(mod, target) {
     isolated.protocol.unhandle(SCHEME);
   });
   let admitted = false;
+  let refused = false;
   let latest = 0;
   let pending;
   const fail = () => {
     // After the first handoff the viewer owns notes and ticks that exist only in this window.
-    if (admitted || win.isDestroyed()) return;
+    // Closing an empty window can also reject loadURL before Electron emits closed.
+    if (admitted || refused || win.isDestroyed()) return;
+    refused = true;
     win.close();
     unavailable();
   };
