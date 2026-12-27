@@ -1,16 +1,19 @@
-import { counts } from './sections.js';
+import { counts, eachBlock, packed } from './sections.js';
+import { checkedScope, eachSelected } from './studio-selection.js';
 import { applySwaps, keepsData } from './swap.js';
 
 const empty = Object.freeze([]);
+const tooMany = 'This selection would change too many blocks.';
 
-/** The save request and the inspector describe the same original-to-draft states, even after a merge. */
-function summary(original, palette, count, storedCounts) {
+/** Split palette entries keep their original index through later whole-build swaps and merges. */
+function summary(raw, { palette, origin, count, spatial }) {
   const states = [];
   const changes = new Map();
+  const storedCounts = spatial ? count : (raw.storedCounts ?? count);
   let total = 0;
   let stored = 0;
   palette.forEach((to, i) => {
-    const from = original[i];
+    const from = raw.palette[origin[i]];
     if (!storedCounts[i] || from === to || (from.n === to.n && (from.p || '') === (to.p || ''))) return;
     states.push(Object.freeze([i, to.n, to.p || '']));
     const pair = { from: from.n, to: to.n };
@@ -26,6 +29,7 @@ function summary(original, palette, count, storedCounts) {
     total += count[i];
     stored += storedCounts[i];
   });
+  if (spatial && total > 1048576) throw Error(tooMany);
   return {
     total,
     stored,
@@ -34,90 +38,213 @@ function summary(original, palette, count, storedCounts) {
   };
 }
 
+// Only the active mesh needs contiguous sections. History stores changed slots in typed arrays.
+function remap(sec, moves, forward) {
+  if (!moves.length) return sec;
+  const next = packed(sec);
+  for (const { before, after, slots } of moves) {
+    const p = forward ? after : before;
+    for (const k of slots) next.data[k] = p;
+  }
+  return next;
+}
+
+function cellGroups(sec, { origin, net }) {
+  const rows = new Map();
+  const indices = [];
+  for (const [i, name, props] of net.states) {
+    const key = JSON.stringify([origin[i], name, props]);
+    if (!rows.has(key)) rows.set(key, [origin[i], name, props, []]);
+    indices[i] = rows.get(key)[3];
+  }
+  eachBlock(sec, (index, p) => indices[p]?.push(index));
+  return [...rows.values()];
+}
+
 /** One session per file read. A save belongs to both this session and its edit revision. */
 export function studioSession(raw) {
-  const count = counts(raw.sec, raw.palette.length);
-  const storedCounts = raw.storedCounts ?? count;
-  let palette = raw.palette.slice();
-  let tex = raw.tex;
+  const count = Array.from(counts(raw.sec, raw.palette.length));
+  const overlap = raw.storedCounts?.some((n, i) => i && n !== count[i]);
+  const initial = {
+    palette: raw.palette,
+    tex: raw.tex,
+    count,
+    origin: count.map((_, i) => i),
+    spatial: false,
+    net: { total: 0, stored: 0, states: empty, changes: empty },
+  };
+  let draft = initial;
+  let sec = raw.sec;
   let history = [];
   let cursor = 0;
   let revision = 0;
   let comparing = false;
-  let net = { total: 0, stored: 0, states: empty, changes: empty };
+  let pending;
+
+  function view(state, sections) {
+    // prepare() assigns material indices and show() appends textures.
+    return {
+      ...raw,
+      sec: sections,
+      palette: state.palette.map((e) => e && { ...e }),
+      tex: state.tex.slice(),
+      swapped: state.net.total,
+    };
+  }
 
   function step(forward) {
+    pending = undefined;
     const edit = history[forward ? cursor : cursor - 1];
     if (comparing || !edit) return false;
-    for (const { i, before, after } of edit.entries) palette[i] = forward ? after : before;
-    tex = forward ? tex.concat(edit.added) : tex.slice(0, tex.length - edit.added.length);
+    const next = forward ? edit.after : edit.before;
+    sec = next.spatial ? remap(sec, edit.moves, forward) : raw.sec;
+    draft = next;
     cursor += forward ? 1 : -1;
     revision++;
-    net = summary(raw.palette, palette, count, storedCounts);
     return true;
   }
 
+  function plan(from, to, blocks, scope) {
+    pending = undefined;
+    scope = checkedScope(scope, raw.sec.size);
+    if (!scope || comparing || !from || from === to || !blocks.get(to)) return null;
+    const box = scope.kind === 'box';
+    if (box && overlap) throw Error('This file has overlapping regions.');
+    const swapped = { palette: draft.palette, tex: draft.tex, terrainFrom: raw.terrainFrom };
+    const [indices] = applySwaps(swapped, [{ from, to }], blocks);
+    const selected = box ? new Uint32Array(draft.palette.length) : (raw.storedCounts ?? draft.count);
+    if (box) eachSelected(sec, scope, (p) => selected[p]++);
+    const next = { ...draft, palette: draft.palette.slice(), tex: swapped.tex, spatial: box || draft.spatial };
+    const moves = [];
+    let matches = 0;
+    if (box) {
+      next.count = draft.count.slice();
+      next.origin = draft.origin.slice();
+    }
+    for (const i of indices) {
+      if (!selected[i]) continue;
+      const before = draft.palette[i],
+        after = swapped.palette[i];
+      if (after.air || after.n !== to) return null;
+      if (before.be && !keepsData(from, before.be, to, after.be))
+        throw Error('This replacement could lose block data.');
+      matches += selected[i];
+      if (!box) {
+        next.palette[i] = after;
+        continue;
+      }
+      let target = next.palette.findIndex(
+        (e, j) => next.origin[j] === draft.origin[i] && e.n === to && e.p === after.p,
+      );
+      if (target < 0) {
+        if (next.palette.length >= 65536) throw Error(tooMany);
+        target = next.palette.push(after) - 1;
+        next.origin.push(draft.origin[i]);
+        next.count.push(0);
+      }
+      next.count[i] -= selected[i];
+      next.count[target] += selected[i];
+      moves.push({ before: i, after: target });
+    }
+    if (!matches) return null;
+    next.net = summary(raw, next);
+    if (box) {
+      const byIndex = [];
+      for (const move of moves) {
+        move.slots = new Uint32Array(selected[move.before]);
+        byIndex[move.before] = move;
+      }
+      eachSelected(sec, scope, (p, k) => {
+        const move = byIndex[p];
+        if (move) move.slots[--selected[p]] = k;
+      });
+    }
+    const sections = remap(sec, moves, true);
+    const token = Object.freeze({ count: matches, view: () => view(next, sections) });
+    pending = { token, sections, edit: { before: draft, after: next, moves } };
+    return token;
+  }
+
+  const canSave = () => !comparing && !pending && draft.net.stored > 0;
   return {
-    occupiedIndex: (material) => material?.pal.find((i) => count[i]),
-    // Keep redo entries and texture references intact until the viewer accepts the new mesh.
+    occupiedIndex: (material) =>
+      material?.pal.find((i) => (comparing ? initial : (pending?.edit.after ?? draft)).count[i]),
+    count(from, scope, vis) {
+      scope = checkedScope(scope, raw.sec.size);
+      let count = 0,
+        hidden = 0;
+      const state = comparing ? initial : draft;
+      if (scope && from) {
+        if (!vis && scope.kind === 'all') {
+          state.palette.forEach((e, i) => {
+            if (e?.n === from) count += state.count[i];
+          });
+        } else
+          eachSelected(comparing ? raw.sec : sec, scope, (p, k) => {
+            if (state.palette[p]?.n !== from) return;
+            count++;
+            if (vis && !vis[k]) hidden++;
+          });
+      }
+      return { count, hidden };
+    },
+    plan,
+    cancelPlan() {
+      pending = undefined;
+    },
+    apply(token) {
+      if (!pending || pending.token !== token) return false;
+      history = history.slice(0, cursor);
+      history.push(pending.edit);
+      sec = pending.sections;
+      draft = pending.edit.after;
+      pending = undefined;
+      cursor++;
+      revision++;
+      return true;
+    },
     async preview(change, draw) {
-      const previous = [palette.slice(), tex, history.slice(), cursor, revision, comparing, net];
+      const previous = [draft, sec, history, cursor, revision, comparing];
       try {
         if (!change()) return false;
         await draw(this.view());
         return true;
       } catch (error) {
-        [palette, tex, history, cursor, revision, comparing, net] = previous;
+        [draft, sec, history, cursor, revision, comparing] = previous;
         throw error;
       }
-    },
-    replace(from, to, blocks) {
-      if (comparing || from === to || !blocks.get(to)) return false;
-      const next = { palette, tex, terrainFrom: raw.terrainFrom };
-      const [indices] = applySwaps(next, [{ from, to }], blocks);
-      const entries = [];
-      for (const i of indices) {
-        if (!storedCounts[i]) continue;
-        const before = palette[i],
-          after = next.palette[i];
-        if (after.air || after.n !== to || (before.be && !keepsData(from, before.be, to, after.be))) return false;
-        entries.push({ i, before, after });
-      }
-      if (!entries.length) return false;
-      history.length = cursor;
-      history.push({ entries, added: next.tex.slice(tex.length) });
-      return step(true);
     },
     undo: () => step(false),
     redo: () => step(true),
     compare() {
-      if (!net.total) return false;
+      pending = undefined;
+      if (!draft.net.total) return false;
       comparing = !comparing;
       return true;
     },
-    view(original = comparing || !net.stored) {
-      // prepare() assigns material indices to entries and show() appends textures to the list.
-      return {
-        ...raw,
-        palette: (original ? raw.palette : palette).map((e) => e && { ...e }),
-        tex: (original ? raw.tex : tex).slice(),
-        swapped: original ? 0 : net.total,
-      };
+    view(original = comparing || !draft.net.stored) {
+      return original ? view(initial, raw.sec) : view(draft, sec);
     },
     get revision() {
       return revision;
     },
+    get canSave() {
+      return canSave();
+    },
     get states() {
-      return comparing ? empty : net.states;
+      return canSave() && !draft.spatial ? draft.net.states : empty;
+    },
+    get cells() {
+      return canSave() && draft.spatial ? cellGroups(sec, draft) : undefined;
     },
     get changes() {
-      return net.changes;
+      return draft.net.changes;
     },
     get total() {
-      return net.total;
+      return draft.net.total;
     },
     get stored() {
-      return net.stored;
+      return draft.net.stored;
     },
     get canUndo() {
       return !comparing && cursor > 0;

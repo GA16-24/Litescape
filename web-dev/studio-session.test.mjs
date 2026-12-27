@@ -38,6 +38,7 @@ function open(bytes) {
 }
 
 const blocks = new Map(colors.map((n) => [n, blockOf(table, n)]));
+const whole = (s, from, to, targets) => s.apply(s.plan(from, to, targets, { kind: 'all' }));
 const at = (data, y) => data.palette[blockXYZ(data.sec, 0, y, 0)].n;
 
 test('hidden roof edits round-trip through Desktop across regions without changing the source', () => {
@@ -45,7 +46,7 @@ test('hidden roof edits round-trip through Desktop across regions without changi
   const raw = open(bytes);
   assert.deepEqual(raw.size, [13, 9, 7]);
   const session = studioSession(raw);
-  assert.ok(session.replace(red, blue, blocks));
+  assert.ok(whole(session, red, blue, blocks));
   assert.equal(session.total, 177);
   assert.equal(session.stored, 177);
   assert.deepEqual(session.changes, [{ from: red, to: blue, count: 177, stored: 177 }]);
@@ -63,7 +64,7 @@ test('hidden roof edits round-trip through Desktop across regions without changi
 test('comparison retains draft changes and protects both palettes from viewer annotations', () => {
   const raw = { ...open(gate()), revision: 'source' };
   const s = studioSession(raw);
-  assert.ok(s.replace(red, white, blocks));
+  assert.ok(whole(s, red, white, blocks));
   const draft = s.view();
   assert.equal(draft.sec, raw.sec);
   assert.equal(draft.revision, raw.revision);
@@ -80,7 +81,7 @@ test('comparison retains draft changes and protects both palettes from viewer an
   assert.equal(s.comparing, true);
   assert.equal(s.canUndo, false);
   assert.equal(s.undo(), false);
-  assert.equal(s.replace(red, blue, blocks), false);
+  assert.equal(whole(s, red, blue, blocks), false);
   assert.deepEqual(s.states, []);
   assert.equal(s.total, 177);
   assert.ok(s.compare());
@@ -94,9 +95,9 @@ test('comparison retains draft changes and protects both palettes from viewer an
 
 test('merges and cascades count each position once and undo invalidates earlier save revisions', () => {
   const s = studioSession(open(gate()));
-  assert.ok(s.replace(red, blue, blocks));
+  assert.ok(whole(s, red, blue, blocks));
   const saved = s.revision;
-  assert.ok(s.replace(blue, white, blocks));
+  assert.ok(whole(s, blue, white, blocks));
   assert.equal(s.total, 178);
   assert.deepEqual(s.changes, [
     { from: red, to: white, count: 177, stored: 177 },
@@ -106,7 +107,7 @@ test('merges and cascades count each position once and undo invalidates earlier 
     [1, white, ''],
     [2, white, ''],
   ]);
-  assert.ok(s.replace(white, red, blocks));
+  assert.ok(whole(s, white, red, blocks));
   assert.equal(s.total, 1);
   assert.deepEqual(s.states, [[2, red, '']]);
   assert.ok(s.undo());
@@ -122,20 +123,20 @@ test('merges and cascades count each position once and undo invalidates earlier 
   assert.ok(s.redo());
   assert.equal(s.total, 177);
   assert.ok(s.canRedo);
-  assert.equal(s.replace(blue, blue, blocks), false);
+  assert.equal(whole(s, blue, blue, blocks), false);
   assert.ok(s.canRedo);
-  assert.ok(s.replace(blue, red, blocks));
+  assert.ok(whole(s, blue, red, blocks));
   assert.equal(s.canRedo, false);
 });
 
 test('no-op, missing target and full reversal leave nothing to export', () => {
   const s = studioSession(open(gate()));
-  assert.equal(s.replace(red, red, blocks), false);
-  assert.equal(s.replace(white, red, blocks), false);
-  assert.equal(s.replace(red, blue, new Map()), false);
+  assert.equal(whole(s, red, red, blocks), false);
+  assert.equal(whole(s, white, red, blocks), false);
+  assert.equal(whole(s, red, blue, new Map()), false);
   assert.equal(s.canUndo, false);
-  assert.ok(s.replace(red, white, blocks));
-  assert.ok(s.replace(white, red, blocks));
+  assert.ok(whole(s, red, white, blocks));
+  assert.ok(whole(s, white, red, blocks));
   assert.equal(s.total, 0);
   assert.deepEqual(s.changes, []);
   assert.deepEqual(s.states, []);
@@ -155,10 +156,10 @@ test('a round trip to the same material still counts lost properties, but skips 
     tex: reply.tex,
     palette: [{ air: true }, ...['x', 'z', 'y'].map((axis) => logs.states[`${log}[axis=${axis}]`])],
   });
-  assert.ok(s.replace(log, white, blocks));
+  assert.ok(whole(s, log, white, blocks));
   assert.deepEqual(s.changes, [{ from: log, to: white, count: 3, stored: 3 }]);
   assert.equal(s.states.length, 2);
-  assert.ok(s.replace(white, log, new Map([[log, reply]])));
+  assert.ok(whole(s, white, log, new Map([[log, reply]])));
   assert.equal(s.total, 3);
   assert.deepEqual(s.changes, [
     { from: log, to: log, before: 'axis=x', after: 'axis=y', count: 2, stored: 2 },
@@ -182,7 +183,7 @@ test('a replacement that could drop container data does not enter history', () =
     tex: reply.tex,
     palette: [{ air: true }, reply.states[0]],
   });
-  assert.equal(s.replace(chest, white, blocks), false);
+  assert.throws(() => whole(s, chest, white, blocks), /could lose block data/);
   assert.equal(s.canUndo, false);
   assert.deepEqual(s.states, []);
 });
@@ -205,7 +206,7 @@ for (const [title, options, positions, stored] of [
     assert.equal(src.regions, undefined);
     const raw = { ...viewOf(src, logs, 'logs', 42), sec: src.blocks };
     const s = studioSession(raw);
-    assert.ok(s.replace(oak, spruce, targets));
+    assert.ok(whole(s, oak, spruce, targets));
     const axis = options.axis || 'z';
     const expected = [[1, spruce, 'axis=x']];
     if (axis !== 'x') expected.push([2, spruce, 'axis=z']);
@@ -227,7 +228,7 @@ for (const [title, options, positions, stored] of [
     assert.ok(s.redo());
     assert.deepEqual(s.states, expected);
     assert.deepEqual([s.total, s.stored], [positions, stored]);
-    assert.ok(s.replace(spruce, oak, targets));
+    assert.ok(whole(s, spruce, oak, targets));
     assert.deepEqual([s.total, s.stored, s.states], [0, 0, []]);
   });
 }
@@ -239,7 +240,7 @@ test('only stored occurrences are eligible, even when an unused log shares the s
     const src = parse(nbt({ Regions }));
     if (!Regions.cap) assert.equal(src.storedCounts, undefined);
     const s = studioSession({ ...viewOf(src, logs, 'logs', 42), sec: src.blocks });
-    assert.ok(s.replace(oak, spruce, targets));
+    assert.ok(whole(s, oak, spruce, targets));
     assert.equal(s.stored, 2);
     assert.deepEqual(s.states, [
       [1, spruce, 'axis=x'],
@@ -253,8 +254,8 @@ test('a round trip can leave a property edit only in a covered region', () => {
   regions.base.BlockStatePalette[0].Properties.axis = 'y';
   const src = parse(nbt({ Regions: regions }));
   const s = studioSession({ ...viewOf(src, logs, 'logs', 42), sec: src.blocks });
-  assert.ok(s.replace(oak, white, blocks));
-  assert.ok(s.replace(white, oak, targets));
+  assert.ok(whole(s, oak, white, blocks));
+  assert.ok(whole(s, white, oak, targets));
   assert.equal(s.total, 0);
   assert.equal(s.stored, 1);
   assert.deepEqual(s.states, [[2, oak, 'axis=y']]);
@@ -278,7 +279,7 @@ test('selection tracks a used log across swaps, original comparison and history'
   const selected = session.occupiedIndex({ pal: [1, 2] });
   const name = () => session.view().palette[selected].n;
   assert.equal(selected, 2);
-  assert.ok(session.replace(oak, spruce, targets));
+  assert.ok(whole(session, oak, spruce, targets));
   assert.equal(name(), spruce);
   assert.ok(session.compare());
   assert.equal(name(), oak);
@@ -296,7 +297,7 @@ test('a rejected preview preserves the draft, comparison, undo and the previous 
     throw Error('atlas');
   };
   const draw = async (view) => assert.equal(at(view, 7), blue);
-  const replace = () => s.replace(red, blue, blocks);
+  const replace = () => whole(s, red, blue, blocks);
   await assert.rejects(s.preview(replace, fail), /atlas/);
   assert.deepEqual([s.revision, s.canUndo, s.canRedo, s.states], [0, false, false, []]);
   await s.preview(replace, draw);
@@ -309,7 +310,7 @@ test('a rejected preview preserves the draft, comparison, undo and the previous 
   assert.equal(s.comparing, false);
   assert.ok(s.undo());
   await assert.rejects(
-    s.preview(() => s.replace(red, white, blocks), fail),
+    s.preview(() => whole(s, red, white, blocks), fail),
     /atlas/,
   );
   assert.ok(await s.preview(s.redo, draw));
