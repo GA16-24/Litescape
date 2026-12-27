@@ -8,11 +8,11 @@ The browser checks the displayed revision after the user chooses Open in Litesca
 
 Desktop accepts exactly `litescape://open/<id>/<key>`, matched before decoding. The public build ID has 16 characters and the public revision key has 32, all from `[a-z2-7]`. They identify a snapshot and grant no management access. Anyone can send an activation. Keep `litescape://open?port=8724` for a local game.
 
-| Synthetic input | Result |
-| --- | --- |
-| `litescape://open/abcdefghijklmnop/abcdefghijklmnopqrstuvwxyz234567` | Check this pair only |
-| Same URI with a slash, query, fragment, escape, whitespace, port, userinfo or case change | Reject |
-| Same build replaced, even with identical bytes | Reject the old key |
+| Synthetic input                                                                           | Result               |
+| ----------------------------------------------------------------------------------------- | -------------------- |
+| `litescape://open/abcdefghijklmnop/abcdefghijklmnopqrstuvwxyz234567`                      | Check this pair only |
+| Same URI with a slash, query, fragment, escape, whitespace, port, userinfo or case change | Reject               |
+| Same build replaced, even with identical bytes                                            | Reject the old key   |
 
 1. On the pinned service, fetch `GET /<id>/file/<key>`. This consumes a view. Require 200, `application/octet-stream`, `attachment; filename="<id>.<extension>"` with `schem`, `litematic` or `nbt`, and exactly the advertised 1–5,242,880 bytes.
 2. Immediately before passing the bytes to the bundled viewer, check `HEAD /<id>/v/<key>` for 200 and `text/html; charset=utf-8`. Both requests omit credentials, bypass caches, reject redirects and share a 15-second deadline.
