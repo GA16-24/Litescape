@@ -1982,8 +1982,10 @@ async function substitute(want, use, on) {
   }
 }
 
-const blockCache = new Map(); // block id -> Promise of its /api/block reply
+// Keep pending lookups with the table that started them, including retries after a failed read.
+let catalog = { blocks: new Map() };
 function blockInfo(id) {
+  const blockCache = catalog.blocks;
   if (!blockCache.has(id))
     blockCache.set(
       id,
@@ -1994,16 +1996,15 @@ function blockInfo(id) {
     );
   return blockCache.get(id);
 }
-let blockList = null; // Promise of the /api/blocks rows
-function blocksToPick() {
-  blockList ??= api('api/blocks').then(
+function blocksToPick(table) {
+  table.list ??= api('api/blocks').then(
     (r) => r.blocks,
     (err) => {
-      blockList = null;
+      table.list = null;
       throw err;
     },
   );
-  return blockList;
+  return table.list;
 }
 
 /** Redraws the open view from its download with this window's swaps, without downloading it again; false when that failed. */
@@ -2040,6 +2041,7 @@ function canEditSwaps() {
 
 async function swapTo(from, to, loadToken) {
   const key = keyOf(S.desc);
+  const table = catalog;
   S.pendingSwaps++;
   try {
     await blockInfo(to);
@@ -2050,7 +2052,7 @@ async function swapTo(from, to, loadToken) {
     if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
-  if (loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
+  if (table !== catalog || loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
   if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
   S.swaps.set(key, [...list, { from, to }]);
   reswap();
@@ -2109,7 +2111,7 @@ function currentFarmView() {
   );
 }
 
-const canSaveSwaps = () => !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+const canSaveSwaps = () => !!S.raw && !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
 const saveSwapsButton = (label) =>
   `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
 
@@ -2271,16 +2273,17 @@ async function saveSwapped() {
 let picking = null; // the view and options for replacing a block while the palette is open
 async function openSwapPicker(from, opener, current) {
   const parent = parentSearch;
+  const table = catalog;
   const d = S.data,
     owner = studio;
   let rows;
   try {
-    rows = await blocksToPick();
+    rows = await blocksToPick(table);
   } catch (err) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
+  if (table !== catalog || owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
@@ -2636,6 +2639,12 @@ async function pollState() {
     // Keep an active Studio draft on its original table until the player exits.
     if (!studio) {
       const changed = labels.changed(a.nameRevision);
+      if (changed) {
+        catalog = { blocks: new Map() };
+        if (picking) closePalette();
+        // Reset and Undo still update the swap list. Let the incoming view draw it with the new names.
+        S.raw = null;
+      }
       if ((useLook(a.look, demoTextures) || changed) && S.desc) open(S.desc, { force: true });
     }
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {

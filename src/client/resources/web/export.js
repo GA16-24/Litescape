@@ -370,9 +370,11 @@ export async function buildPage({
 }
 
 /** buildPage() for the viewer, which reads its files, textures and names from the page's own server. */
-const cache = new Map();
+const files = new Map();
 export function exportFromViewer(view, opts) {
-  const get = (url, as) => {
+  // Desktop's saved names can change between exports while the viewer stays open.
+  const names = location.protocol === 'litescape-app:' ? new Map() : files;
+  const get = (url, as, cache = files) => {
     if (!cache.has(url))
       cache.set(
         url,
@@ -394,6 +396,6 @@ export function exportFromViewer(view, opts) {
       const buf = url && (await get(url, 'arrayBuffer').catch(() => null));
       return buf && new Uint8Array(buf);
     },
-    readNames: (code) => get(`api/names?lang=${code}`, 'json').catch(() => null),
+    readNames: (code) => get(`api/names?lang=${code}`, 'json', names).catch(() => null),
   });
 }

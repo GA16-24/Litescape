@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildPage } from '../src/client/resources/web/export.js';
+import { buildPage, exportFromViewer } from '../src/client/resources/web/export.js';
 import { fileName } from '../src/client/resources/web/export-assets.js';
 import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 
@@ -106,6 +106,10 @@ async function exportOf(opts = {}) {
     name: 'Cottage copy',
     ...opts,
   });
+  return unpack(page);
+}
+
+async function unpack(page) {
   const m = /<script type="text\/plain" id="litescape-export">([^<]*)<\/script>/.exec(page.html);
   const gz = new Blob([Buffer.from(m[1], 'base64')]).stream().pipeThrough(new DecompressionStream('gzip'));
   return { page, data: await new Response(gz).json() };
@@ -420,4 +424,30 @@ test('local lookup records never cross the palette or names boundary', async () 
   assert.ok(!JSON.stringify(data).includes('local-only'));
   assert.ok(!page.html.includes('local-only'));
   assert.deepEqual(data.view.palette, (await exportOf()).data.view.palette);
+});
+
+test('Desktop exports only the current saved labels after changing or removing a pack', async (t) => {
+  const id = 'minecraft:oak_planks';
+  const model = {
+    size: [1, 1, 1],
+    origin: [0, 0, 0],
+    blocks: new Uint16Array([0]),
+    tex: [],
+    palette: [{ n: id, p: '', q: [], name: 'private lookup' }],
+  };
+  let label;
+  globalThis.location = new URL('litescape-app://viewer/');
+  t.after(() => {
+    delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!url.startsWith('api/names?')) return new Response(readFileSync(new URL(url, WEB)));
+    if (url.includes('search')) return Response.json({ [id]: 'private lookup' });
+    return label ? Response.json({ [id]: label }) : new Response(null, { status: 404 });
+  });
+  for (label of ['Saved pack A', 'Saved pack B', undefined]) {
+    const { data } = await unpack(await exportFromViewer(model, { name: 'Test' }));
+    for (const names of Object.values(data.names)) assert.deepEqual(names, label ? { [id]: label } : {});
+    assert.ok(!JSON.stringify(data).includes('private lookup'));
+  }
 });
