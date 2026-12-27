@@ -1,6 +1,7 @@
 // Both the version check and packaged dispatch must be available before enabling this in a release.
 const ORIGIN = 'https://cloud.litescapemc.com';
-export const enabled = false;
+const enabled = false;
+export const original = enabled ? fetchOriginal : null;
 const MAX_FILE = 5 * 1024 * 1024;
 
 // Match the raw string. URL parsing would discard whitespace and normalize dot segments.
@@ -15,8 +16,7 @@ export function cloudLaunch(argv) {
 }
 
 // The attachment has a compressed byte limit of its own. The viewer worker also limits unpacking and block count.
-export async function original({ id, key }, closed) {
-  if (!enabled) return null;
+async function fetchOriginal({ id, key }, closed) {
   const stop = new AbortController();
   const signal = AbortSignal.any([closed, stop.signal, AbortSignal.timeout(15_000)]);
   const options = { cache: 'no-store', redirect: 'error', credentials: 'omit', signal };

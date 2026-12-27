@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { dialog, session } from 'electron';
 import { appWindow } from './chrome.js';
-import { enabled, original } from './cloud.js';
+import { original } from './cloud.js';
 import { lang, t } from './i18n.js';
 import { readZipEntry } from './instances.js';
 import { VIEWERS } from './windows.js';
@@ -49,7 +49,7 @@ async function asset(mod, pathname, id) {
 }
 
 export function openCloud(mod, target) {
-  if (!enabled || !mod || count >= VIEWERS) return unavailable();
+  if (!original || !mod || count >= VIEWERS) return unavailable();
   const isolated = session.fromPartition(`cloud-${randomUUID()}`, { cache: false });
   isolated.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
   const closed = new AbortController();

@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cloudLaunch, cloudTarget, enabled, original } from './cloud.js';
+import { cloudLaunch, cloudTarget, original } from './cloud.js';
 import { app, BrowserWindow, dialog, session, stub } from './stub-electron.mjs';
 
 const id = 'abcdefghijklmnop';
@@ -26,7 +26,8 @@ test('only one literal Cloud pair, separate from game ports and file paths', () 
     uri.slice(0, -1),
     `${uri}a`,
     uri.replace(id, `${id}2`),
-    uri.replace('a', '%61'),
+    `litescape://open/%61${id.slice(1)}/${key}`,
+    `litescape://open/${id}/%61${key.slice(1)}`,
     uri.replace(id, `a/../${id}`),
     uri.replace(key, `0${key.slice(1)}`),
     uri.replace('open', 'user@open'),
@@ -50,12 +51,25 @@ const fixture = new URL(
 ).href;
 const origin = 'https://cloud.litescapemc.com';
 const trusted = await import(fixture);
-test('the disabled release makes no request', async (t) => {
+test('the disabled release opens no window and makes no request', async (t) => {
+  const hooks = registerHooks({
+    resolve(spec, ctx, next) {
+      if (spec === 'electron') return { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true };
+      return next(spec, ctx);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { openCloud } = await import('./cloudwindow.js?disabled');
+  const notice = t.mock.method(dialog, 'showMessageBox');
+  const partition = t.mock.method(session, 'fromPartition');
   const fetch = t.mock.method(globalThis, 'fetch', () => {
     throw new Error('unexpected network request');
   });
-  assert.equal(enabled, false);
-  assert.equal(await original(target, closed), null);
+  assert.equal(original, null);
+  openCloud({}, target);
+  assert.equal(notice.mock.callCount(), 1);
+  assert.equal(partition.mock.callCount(), 0);
+  assert.equal(BrowserWindow.getAllWindows().length, 0);
   assert.equal(fetch.mock.callCount(), 0);
 });
 
