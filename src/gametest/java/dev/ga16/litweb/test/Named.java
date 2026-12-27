@@ -13,7 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 final class Named {
 	static void verify(EndToEndTest.Views v) throws IOException {
 		JsonObject en = names(v, "en_us"), de = names(v, "de_de"), zh = names(v, "zh_cn");
-		dev.ga16.litweb.client.NameChecks.verify(en, zh);
+		v.ctx().runOnClient(mc -> dev.ga16.litweb.client.NameChecks.verify(en, zh));
 		check(is(en, "minecraft:hay_block", "Hay Bale") && is(de, "minecraft:cherry_stairs", "Kirschholztreppe") && is(zh, "minecraft:cherry_stairs", "樱花木楼梯"), "blocks: " + zh.get("minecraft:cherry_stairs"));
 		check(is(de, "minecraft:wall_torch", "Wandfackel") && is(de, "minecraft:wheat", "Weizen") && is(zh, "minecraft:redstone", "红石粉"), "a wall block has its own name, an id that's an item and a block the item's: " + de.get("minecraft:wheat"));
 		check(!de.has("minecraft:music_disc_cat") && is(de, "minecraft:nether_brick", "Netherziegel"), "every music disc would be a Schallplatte: " + de.get("minecraft:music_disc_cat"));
