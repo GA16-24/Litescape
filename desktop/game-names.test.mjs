@@ -4,12 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { deflateRawSync } from 'node:zlib';
 import { hasName, matches, nameOf, useNames } from '../src/client/resources/web/names.js';
 import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 import { zip } from '../web-dev/zip.mjs';
+import { downloadNames } from './download-names.js';
 import { gameNames, gameRoots, vanillaNames } from './game-names.js';
 import { compare, defaultRoots, mcBase } from './instances.js';
-import { languages } from './language-hashes.js';
+import { clients, languages } from './language-hashes.js';
 
 const oak = 'minecraft:oak_planks';
 const repeater = 'minecraft:repeater';
@@ -53,6 +55,11 @@ test('every bundled Java line pins all viewer languages and no path comes from a
     const properties = fs.readFileSync(file, 'utf8');
     assert.equal(mcBase(/^minecraft_dependency=(.+)$/m.exec(properties)[1]), dir);
     for (const [, version] of properties.matchAll(/^test\.([0-9.]+)=/gm)) {
+      if (version === dir || compare(version, '26.3') >= 0) {
+        const [object, offset, length] = clients[version];
+        assert.match(object, /^[a-f0-9]{40}$/);
+        assert.ok(offset > 0 && length > 0 && length < 2 * 1024 * 1024);
+      }
       // Desktop selects a jar's base. Only 26.3 and later can also write a table at the exact game version.
       for (const code of Object.values(MC_LOCALE)) {
         if (code === 'en_us' && version !== dir && compare(version, '26.3') < 0) continue;
@@ -118,7 +125,7 @@ test('damaged, absent and wrong-version sources fall through to English and then
   assert.ok(matches(repeater, repeater));
 });
 
-test('only marked English fallbacks yield to a local translation, with no export or legacy change', (t) => {
+test('legacy English copies yield to official names while marked tables preserve deliberate overrides', (t) => {
   const { root, pins } = fixture(t);
   t.after(() => useNames({}));
   const same = { [oak]: 'English oak', [repeater]: 'English circuit' };
@@ -128,7 +135,12 @@ test('only marked English fallbacks yield to a local translation, with no export
     useNames(result.names, result.english, result.aliases);
   };
   load([root]);
-  assert.equal(nameOf(oak), same[oak]); // A legacy table cannot distinguish a deliberate override.
+  assert.equal(nameOf(oak), 'fixture oak zh_cn');
+  assert.equal(nameOf(repeater), 'fixture circuit zh_cn');
+  assert.ok(matches(oak, 'english oak'));
+  load([]);
+  assert.ok(!hasName(oak));
+  assert.equal(nameOf(oak), same[oak]);
   table.inheritedEnglish = { zh_cn: { [oak]: true } };
   load([root]);
   assert.equal(nameOf(oak), 'fixture oak zh_cn');
@@ -140,4 +152,67 @@ test('only marked English fallbacks yield to a local translation, with no export
   assert.equal(nameOf(oak), same[oak]);
   assert.ok(!hasName(oak));
   assert.deepEqual(gameNames(table, '26.3', 'zh_cn', [], false, pins), same);
+});
+
+test('selected names download by content address, survive offline and never enter standalone exports', async (t) => {
+  const { root, pins, files } = fixture(t);
+  const cache = path.join(root, 'cache');
+  const calls = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.body, undefined);
+    assert.deepEqual(options.headers, {});
+    const digest = url.split('/').at(-1);
+    assert.equal(url, `https://resources.download.minecraft.net/${digest.slice(0, 2)}/${digest}`);
+    const code = Object.keys(pins['26.3']).find((c) => pins['26.3'][c] === digest);
+    return new Response(fs.readFileSync(files.get(code)));
+  });
+  const same = { [oak]: 'English fixture' };
+  const table = { names: { en_us: same, zh_cn: same } };
+  const read = (lang, search = true) => gameNames(table, '26.3', lang, [], search, pins, cache);
+  assert.ok(read('zh_cn').download);
+  assert.equal(read('zh_cn').names[oak], undefined);
+  for (const bad of ['../x', 'constructor', 'fr']) await assert.rejects(downloadNames(cache, '26.3', bad, pins));
+  assert.equal(calls.mock.callCount(), 0);
+  for (const code of Object.values(MC_LOCALE).filter((l) => l !== 'en_us')) {
+    await downloadNames(cache, '26.3', code, pins);
+    assert.equal(read(code).download, false);
+    assert.equal(read(code).names[oak], `fixture oak ${code}`);
+    assert.equal(read(code).names[repeater], `fixture circuit ${code}`);
+  }
+  assert.equal(read('zh_cn').names[oak], 'fixture oak zh_cn');
+  assert.equal(read('zh_cn', false), same);
+  assert.equal(read('fr_fr', false), null);
+  assert.equal(calls.mock.callCount(), 9);
+  fs.copyFileSync(files.get('de_de'), path.join(cache, pins['26.3'].zh_cn));
+  assert.ok(read('zh_cn').download);
+});
+
+test('a client range is verified before caching, with no full-client fallback or unverified overwrite', async (t) => {
+  const { root, pins } = fixture(t);
+  const cache = path.join(root, 'cache');
+  const raw = Buffer.from(JSON.stringify({ 'block.minecraft.repeater': 'English fixture' }));
+  pins['26.3'].en_us = hash('sha256', raw);
+  const body = deflateRawSync(raw);
+  const ranges = { 26.3: ['example', 8, body.length] };
+  let result;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://piston-data.mojang.com/v1/objects/example/client.jar');
+    assert.deepEqual(options.headers, { Range: `bytes=8-${7 + body.length}` });
+    return result;
+  });
+  const load = () => downloadNames(cache, '26.3', 'en_us', pins, ranges);
+  result = new Response(body, { status: 206 });
+  await load();
+  for (const bad of [
+    new Response(body),
+    new Response(body, { status: 206, headers: { 'content-length': '999999999' } }),
+    new Response(Buffer.concat([body, body]), { status: 206 }),
+    new Response(deflateRawSync('wrong'), { status: 206 }),
+  ]) {
+    result = bad;
+    await assert.rejects(load());
+  }
+  assert.deepEqual(fs.readdirSync(cache), [pins['26.3'].en_us]);
+  assert.equal(vanillaNames([], '26.3', 'en_us', pins, cache)[repeater], 'English fixture');
 });

@@ -1,6 +1,7 @@
 import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
+import { browserNames, importLanguage, officialLink } from './browser-names.js';
 import { updateNear } from './clipping.js';
 import {
   apiJson,
@@ -32,7 +33,6 @@ import {
   pageTitle,
   pretty,
   searchNames,
-  useNames,
 } from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
@@ -90,7 +90,6 @@ holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
-if (EXPORT) useNames(EXPORT.names[lang], EXPORT.names.en);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
 const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
@@ -1202,6 +1201,7 @@ function viewUrl(desc) {
 const labels = nameLoader(readNames);
 async function readNames() {
   const code = MC_LOCALE[lang];
+  if (EXPORT || FILES) return browserNames(code, EXPORT?.names[lang], EXPORT?.names.en);
   if (location.protocol === 'litescape-app:') return api(`api/names?lang=${code}&search`);
   const get = (locale) => api(`api/names?lang=${locale}`).catch(() => null);
   const [names, english] = await Promise.all([get(code), lang === 'en' ? null : get(MC_LOCALE.en)]);
@@ -1265,7 +1265,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   try {
     const local = radius !== null;
     const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
-    const [data] = await Promise.all([api(url), EXPORT || FILES ? null : labels.load()]);
+    const [data] = await Promise.all([api(url), labels.load()]);
     if (S.loadingKey !== token) return;
     if (local) {
       if (radius && !data.previewRadius) data.previewUnavailable = true;
@@ -1384,19 +1384,9 @@ function prepare(data, atlas, refit, local) {
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
-  const help = $('names-help');
-  help.hidden = !data.mats.some((m) => !hasName(m.n));
-  if (!help.hidden) {
-    help.textContent = t(
-      'Block names are missing in this language. Names beside IDs use English or words from the ID.',
-    );
-    if (labels.missingVersion)
-      help.textContent +=
-        ' ' +
-        t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
-          version: labels.missingVersion,
-        });
-  }
+  data.missingNames = data.mats.some((m) => !hasName(m.n));
+  data.needLanguage = data.mats.some((m) => m.n.startsWith('minecraft:') && !hasName(m.n)) && labels.recovery;
+  nameHelp(data);
   data.itemAmount = itemAmounts(data);
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
@@ -5871,6 +5861,77 @@ const hideItemsHtml = (n) =>
     ? `<label class="mat-hide" data-tip="${t('Entity items and what containers hold')}"><input type="checkbox" id="mat-items" ${S.hideItems ? 'checked' : ''}>${t('Hide items')}</label>`
     : '';
 
+let fetchingNames = false;
+let nameError = '';
+const nameCode = MC_LOCALE[lang];
+
+function nameAction(data, settings = false) {
+  if (!data.needLanguage) return '';
+  const title = t('Missing block names · {language}', { language: LANGS[lang] });
+  const get = t('Download from Mojang');
+  const button = data.needLanguage.version
+    ? `<button type="button" class="link" data-get-names ${fetchingNames ? 'disabled' : ''}>${fetchingNames ? t('Downloading…') : get}</button>`
+    : settings
+      ? `<a class="link" target="_blank" rel="noopener noreferrer" href="${officialLink(nameCode)}">${get} (${lang === 'en' ? 'client.jar · 42 MB' : `${nameCode}.json`})</a> · <button type="button" class="link" id="pick-names">${t('Choose file…')}</button>`
+      : `<button type="button" class="link" id="name-settings">${t('Settings')}</button>`;
+  return `<span class="set-note">${title} · ${button}${nameError ? `<br><span role="alert">${nameError}</span>` : ''}</span>`;
+}
+
+function nameHelp(data) {
+  const help = $('names-help');
+  help.hidden = !data.missingNames;
+  if (help.hidden) return help.replaceChildren();
+  help.textContent = t('Block names are missing in this language. Names beside IDs use English or words from the ID.');
+  if (data.needLanguage) {
+    help.insertAdjacentHTML('beforeend', `<br>${nameAction(data, true)}`);
+  } else if (labels.missingVersion) {
+    help.textContent +=
+      ' ' +
+      t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
+        version: labels.missingVersion,
+      });
+  }
+}
+
+$('names-help').addEventListener('click', (event) => {
+  if (event.target.closest('[data-get-names]')) return getNames();
+  if (!event.target.closest('#pick-names')) return;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.onchange = () => input.files[0] && getNames(input.files[0]);
+  input.click();
+});
+
+async function getNames(file) {
+  const source = S.data?.needLanguage;
+  if (!source || fetchingNames) return;
+  nameError = '';
+  fetchingNames = true;
+  nameHelp(S.data);
+  renderInspector();
+  try {
+    if (file) {
+      await importLanguage(nameCode, file);
+      labels.invalidate();
+      if (S.desc) await open(S.desc, { force: true });
+    } else if (source.version) {
+      // Desktop's revision change takes the existing pack-refresh path, including Studio and Save guards.
+      const result = await api(`api/names/download?lang=${nameCode}&version=${encodeURIComponent(source.version)}`, {
+        method: 'POST',
+      });
+      if (!result.ok) throw Error();
+    }
+  } catch {
+    nameError = file
+      ? t('Choose the matching official file and allow local storage.')
+      : t('Check your connection and retry the language download.');
+  } finally {
+    fetchingNames = false;
+    if (S.data) nameHelp(S.data);
+    renderInspector();
+  }
+}
+
 /** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
 const hasRaw = () => !NO_GAME || !!S.data.recipes;
 const hasMaterials = (data) => data.mats.some((m) => m.total) || data.emats.length || data.cmats.length;
@@ -5898,6 +5959,7 @@ function matHeadHtml(n, extra = '') {
             .join('')}</div>`
         : ''
     }
+    ${nameAction(S.data)}
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
@@ -6383,6 +6445,13 @@ $('inspector').addEventListener('click', (e) => {
   if (t.matches('[type="radio"]:not(:focus-visible)')) t.blur();
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
+  if (t.closest('[data-get-names]')) return getNames();
+  if (t.closest('#name-settings')) {
+    openSettings();
+    $('names-help').scrollIntoView({ block: 'nearest' });
+    $('pick-names')?.focus();
+    return;
+  }
   if (t.closest('#close-inspector')) return toggle('inspector', false);
   const zoneButton = t.closest('#zones button');
   if (zoneButton) return zoneClick(zoneButton);

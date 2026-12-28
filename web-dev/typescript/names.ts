@@ -24,14 +24,21 @@ export function useNames(byId: Labels, en: Labels = {}, other: Labels[] = []) {
   aliases = other.map((labels) => new Map(Object.entries(labels)));
 }
 
-type Lookup = { names?: Labels; english?: Labels; aliases?: Labels[]; version?: string };
+type Lookup = { names?: Labels; english?: Labels; aliases?: Labels[]; version?: string; download?: boolean };
 
 /** A table can arrive while the viewer is already open or an earlier request is still running. */
 export function nameLoader(read: () => Promise<Lookup>) {
   let revision: string | undefined;
   let pending: Promise<void> | undefined;
   let missing: string | undefined;
+  let recovery: { version?: string } | undefined;
   return {
+    get recovery() {
+      return recovery;
+    },
+    invalidate() {
+      pending = undefined;
+    },
     get missingVersion() {
       return missing;
     },
@@ -45,9 +52,10 @@ export function nameLoader(read: () => Promise<Lookup>) {
       if (pending) return pending;
       const request = read()
         .catch((): Lookup => ({}))
-        .then(({ names, english, aliases, version }) => {
+        .then(({ names, english, aliases, version, download }) => {
           if (request !== pending) return;
           useNames(names ?? {}, english ?? {}, aliases);
+          recovery = download ? { version } : undefined;
           missing = undefined;
           if (!names || !Object.keys(names).length) {
             missing = version;

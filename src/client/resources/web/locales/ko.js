@@ -99,6 +99,7 @@ export default {
   Changed: '바뀜',
   Changes: '변경 사항',
   'Check again': '다시 확인',
+  'Check your connection and retry the language download.': '연결을 확인하고 언어 파일을 다시 다운로드하세요.',
   'Check your connection and zone access, then try again.': '연결과 구역 접근 권한을 확인하고 다시 시도하세요.',
   'Checking the world…': '월드 확인 중…',
   'Checks only the blocks in this view.': '이 보기의 블록만 확인합니다.',
@@ -113,6 +114,8 @@ export default {
   'Choose file…': '파일 선택…',
   'Choose in 3D': '3D에서 선택',
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
+  'Choose the matching official file and allow local storage.':
+    '해당 언어의 공식 파일을 선택하고 로컬 저장소를 허용하세요.',
   'Choose who': '공개 대상 선택',
   Claim: '맡기',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -231,6 +234,7 @@ export default {
   Display: '표시',
   Done: '완료',
   'Done: note {n}': '완료: 메모 {n}',
+  'Download from Mojang': 'Mojang에서 다운로드',
   'Download is too large': '다운로드 파일이 너무 커요',
   'Download materials as JSON': '재료 목록을 JSON으로 다운로드',
   'Downloading the shared schematic…': '공유된 설계도 내려받는 중…',
@@ -401,6 +405,7 @@ export default {
     '병합하거나 블록, 크기 또는 차원을 변경하면 건설 구역이 삭제됩니다.',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing block names · {language}': '{language} 블록 이름 없음',
   'Missing textures use the ones saved with the build.': '빠진 텍스처는 건축물과 함께 저장된 텍스처로 대체해요.',
   'Missing textures use the site default.': '없는 텍스처는 사이트 기본 텍스처로 대체됩니다.',
   'Missing {n} {item}': '{item} {n}개 부족',

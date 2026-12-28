@@ -100,6 +100,8 @@ export default {
   Changed: 'Geändert',
   Changes: 'Änderungen',
   'Check again': 'Erneut prüfen',
+  'Check your connection and retry the language download.':
+    'Prüfe deine Verbindung und lade die Sprachdatei erneut herunter.',
   'Check your connection and zone access, then try again.':
     'Prüfe Verbindung und Zugriffsrechte und versuche es erneut.',
   'Checking the world…': 'Welt wird geprüft…',
@@ -115,6 +117,8 @@ export default {
   'Choose file…': 'Datei wählen…',
   'Choose in 3D': 'In 3D wählen',
   'Choose one you have, or get a popular one.': 'Nimm eins, das du hast, oder hol dir ein beliebtes.',
+  'Choose the matching official file and allow local storage.':
+    'Wähle die passende offizielle Datei und erlaube die lokale Speicherung.',
   'Choose who': 'Spieler wählen',
   Claim: 'Übernehmen',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -234,6 +238,7 @@ export default {
   Display: 'Anzeige',
   Done: 'Fertig',
   'Done: note {n}': 'Erledigt: Notiz {n}',
+  'Download from Mojang': 'Von Mojang herunterladen',
   'Download is too large': 'Der Download ist zu groß',
   'Download materials as JSON': 'Materialien als JSON herunterladen',
   'Downloading the shared schematic…': 'Geteilte Schematic wird heruntergeladen…',
@@ -409,6 +414,7 @@ export default {
     'Beim Zusammenführen oder Ändern von Blöcken, Größe oder Dimension werden Baubereiche entfernt.',
   Midnight: 'Mitternacht',
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
+  'Missing block names · {language}': 'Blocknamen fehlen · {language}',
   'Missing textures use the ones saved with the build.':
     'Für fehlende Texturen werden die mit dem Bauwerk gespeicherten verwendet.',
   'Missing textures use the site default.': 'Für fehlende Texturen wird der Standard der Website verwendet.',

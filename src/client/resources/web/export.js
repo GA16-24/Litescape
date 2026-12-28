@@ -348,8 +348,8 @@ export async function buildPage({
     '<title>Litescape</title>',
     `<title>${escHtml(name ? `${name} · Litescape` : 'Litescape')}</title>`,
   );
-  // The inline stylesheet is uncompressed. Drop indentation and standalone lint directives, keeping escaped lines.
-  const inline = css.replace(/(?<!\\)\n +/g, '\n').replace(/(?<!\\)\n\/\* biome-ignore lint\/[^*\n]+\*\/(?=\n)/g, '');
+  // The inline stylesheet is uncompressed. Drop indentation and standalone comments, keeping escaped lines.
+  const inline = css.replace(/(?<!\\)\n +/g, '\n').replace(/(?<!\\)\n\/\* [^*\n]+\*\/(?=\n)/g, '');
   page = swap(page, '<link rel="stylesheet" href="style.css">', `<style>\n${inline}</style>`);
   const logoUri = `data:image/svg+xml;base64,${b64encode(new TextEncoder().encode(logo))}`;
   page = swap(page, 'href="logo.svg"', `href="${logoUri}"`);

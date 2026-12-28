@@ -89,3 +89,7 @@ export const keepFile = (file: File) =>
 /** { name, file } as kept, or undefined. */
 export const keptFile = () => store<Kept | undefined>('readonly', (s) => s.get('own'));
 export const forgetFile = () => store('readwrite', (s) => s.delete('own'));
+
+// Store official language bytes separately from the user's texture file. Reverify on every read.
+export const keepLanguage = (digest: string, bytes: ArrayBuffer) => store('readwrite', (s) => s.put(bytes, digest));
+export const keptLanguage = (digest: string) => store<ArrayBuffer | undefined>('readonly', (s) => s.get(digest));

@@ -100,6 +100,7 @@ export default {
   Changed: 'Изменено',
   Changes: 'Изменения',
   'Check again': 'Проверить снова',
+  'Check your connection and retry the language download.': 'Проверьте подключение и скачайте языковой файл ещё раз.',
   'Check your connection and zone access, then try again.':
     'Проверьте подключение и права доступа к зоне, затем повторите попытку.',
   'Checking the world…': 'Проверка мира…',
@@ -115,6 +116,8 @@ export default {
   'Choose file…': 'Выбрать файл…',
   'Choose in 3D': 'Выбрать в 3D',
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
+  'Choose the matching official file and allow local storage.':
+    'Выберите нужный официальный файл и разрешите локальное хранение.',
   'Choose who': 'Выбрать, кому',
   Claim: 'Взять',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -234,6 +237,7 @@ export default {
   Display: 'Отображение',
   Done: 'Готово',
   'Done: note {n}': 'Готово: заметка {n}',
+  'Download from Mojang': 'Скачать с сайта Mojang',
   'Download is too large': 'Файл слишком большой',
   'Download materials as JSON': 'Скачать материалы в формате JSON',
   'Downloading the shared schematic…': 'Загрузка опубликованной схемы…',
@@ -421,6 +425,7 @@ export default {
     'При объединении или изменении блоков, размера или измерения зоны строительства удаляются.',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing block names · {language}': 'Нет названий блоков · {language}',
   'Missing textures use the ones saved with the build.':
     'Вместо недостающих текстур используются сохранённые вместе с постройкой.',
   'Missing textures use the site default.': 'Для недостающих текстур используются стандартные текстуры сайта.',

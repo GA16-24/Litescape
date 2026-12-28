@@ -1,16 +1,6 @@
 // The official asset indexes for these releases reference identical language objects.
 // English lives in the version's client jar. See docs/block-names.md for the update procedure.
-const objects = {
-  de_de: '8e31461b4ca9e88884dedd623e36474bd8d4bf12',
-  es_es: 'f6bd58a73f4c0c8ce9878eb378025d07b2e1410a',
-  fr_fr: 'ff320664343c616a58502640400bf092d348311e',
-  ja_jp: 'd586218df1cba4602d41bed39998b59dad71837f',
-  ko_kr: 'bae4598fda10242b071f3146a36c5b9fbe89fb42',
-  pt_br: 'c2a6272082b01ecbb312d531017709e7dc72adaf',
-  ru_ru: '6daa46d0e8f5cbaa19d34002cb291ffc48a2a220',
-  zh_cn: 'de1ae476a280886cd270351333c1f05e4ee9c5a5',
-  zh_tw: 'a2b1d5a1ba3db3a00f8faed1a648627cbbbe585a',
-};
+import { defaultClient, defaultEnglish, defaultVersion, objects } from '../src/client/resources/web/official-names.js';
 
 export const languages = {
   '1.21.1': { ...objects, en_us: '0e124270d9beb3fa80ef98a0d8eefaecee6b87db6416ab55ba286f2525ae0201' },
@@ -28,5 +18,19 @@ export const languages = {
   '26.1.1': objects,
   '26.1.2': objects,
   26.2: { ...objects, en_us: '61fdc6d81e2a78377669047ee70189ec806ca3f5718a4c5e2bda8139cccb3063' },
-  26.3: { ...objects, en_us: 'b0dff75d40225a2e1351e45422ad7d7d62cfbb98314ada51d3d24f90a234696b' },
+  [defaultVersion]: { ...objects, en_us: defaultEnglish },
+};
+
+// Client object, first byte and compressed length of the en_us.json entry.
+export const clients = {
+  '1.21.1': ['30c73b1c5da787909b2f73340419fdf13b9def88', 9002441, 86809],
+  '1.21.11': ['ba2df812c2d12e0219c489c4cd9a5e1f0760f5bd', 10881484, 98582],
+  '1.21.2': ['c7ac2d0d86f4ca416cab9064ff8a281852ad0c7b', 9365919, 87512],
+  '1.21.4': ['a7e5a6024bfd3cd614625aa05629adf760020304', 9760068, 87856],
+  '1.21.5': ['b88808bbb3da8d9f453694b5d8f74a3396f1a533', 9988334, 90379],
+  '1.21.6': ['740a125b83dd3447feaa3c5e891ead7fbb21ae28', 10203695, 94006],
+  '1.21.9': ['ce92fd8d1b2460c41ceda07ae7b3fe863a80d045', 10670712, 96277],
+  26.1: ['191771837687b766537a8c4607cb6fad79c533a1', 13149823, 100601],
+  26.2: ['2dc72797acbc1b63fc16a11c4ac393605f453754', 13740562, 104289],
+  [defaultVersion]: defaultClient,
 };

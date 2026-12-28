@@ -1173,3 +1173,23 @@ test('local names follow changes to the selected version and pack without disclo
   fs.unlinkSync(path.join(other, 'key.txt'));
   assert.equal(await revision(), undefined);
 });
+
+test('Desktop never retrieves languages on open, GET, a stale version, or an invalid locale', async (context) => {
+  const network = context.mock.method(globalThis, 'fetch', async () => new Response('corrupt'));
+  const { api, root } = await fixture(context);
+  const revision = async () => (await (await api('state')).json()).nameRevision;
+  const before = await revision();
+  const names = async () => await (await api('names?lang=zh_cn&search')).json();
+  assert.ok((await names()).download);
+  const route = 'names/download?lang=zh_cn&version=26.3';
+  const post = { method: 'POST' };
+  assert.equal((await api(route)).status, 400);
+  assert.equal((await api(route.replace('26.3', '26.2'), post)).status, 400);
+  assert.equal((await (await api(route.replace('zh_cn', 'constructor'), post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 0);
+  assert.equal((await (await api(route, post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 1);
+  assert.equal(await revision(), before);
+  assert.ok((await names()).download);
+  assert.equal(fs.existsSync(path.join(root, 'block-names')), false);
+});

@@ -1,6 +1,7 @@
-// Offline Java block names. Only the launcher coordinates and digests ship with Desktop.
+// Only launcher coordinates and digests ship with Desktop. Recheck cached files on each read.
 import { hash } from 'node:crypto';
 import path from 'node:path';
+import { blockLabels, localizedNames } from '../src/client/resources/web/official-names.js';
 import { readText, subdirs } from './discovery.js';
 import { namesOf } from './farm.js';
 import { defaultRoots, readZipEntry } from './instances.js';
@@ -33,23 +34,14 @@ function* clients(root, version) {
     yield path.join(dir, `${path.basename(dir)}.jar`);
 }
 
-export function blockLabels(text) {
-  const names = {};
-  for (const [key, value] of Object.entries(text)) {
-    const id = /^block\.minecraft\.([a-z0-9_]+)$/.exec(key)?.[1];
-    if (!id || typeof value !== 'string' || !value.trim()) continue;
-    names[`minecraft:${id}`] = value;
-    // A wall banner uses the standing banner's translation key.
-    if (id.endsWith('_banner') && !id.endsWith('_wall_banner'))
-      names[`minecraft:${id.replace(/_banner$/, '_wall_banner')}`] = value;
-  }
-  return names;
-}
-
-export function vanillaNames(roots, version, lang, pins = languages) {
+export function vanillaNames(roots, version, lang, pins = languages, cache) {
   const line = Object.hasOwn(pins, version) && pins[version];
   if (!line || !Object.hasOwn(line, lang)) return null;
   const digest = line[lang];
+  if (cache) {
+    const text = readText(path.join(cache, digest));
+    if (text && hash(lang === 'en_us' ? 'sha256' : 'sha1', text) === digest) return blockLabels(JSON.parse(text));
+  }
   for (const root of roots) {
     if (lang === 'en_us') {
       for (const file of clients(root, version)) {
@@ -67,22 +59,28 @@ export function vanillaNames(roots, version, lang, pins = languages) {
 }
 
 /** The table comes from the running game's complete resource stack. A schematic's data version only affects decoding. */
-export function gameNames(table, version, lang, roots, search = false, pins = languages) {
+export function gameNames(table, version, lang, roots, search = false, pins = languages, cache) {
   // The flat response feeds standalone exports. Only the viewer can request local lookup data.
   if (!search) return namesOf(table, lang);
   const active = table?.dir ? path.basename(table.dir) : version;
-  const read = (code) => {
+  const read = (code, english) => {
     const saved = { ...namesOf(table, code) };
-    // Older tables have no provenance. Never guess from a label that happens to match English.
     for (const id of Object.keys(table?.inheritedEnglish?.[code] ?? {})) delete saved[id];
-    const vanilla = vanillaNames(roots, active, code, pins);
-    const names = { ...vanilla, ...saved };
+    const vanilla = vanillaNames(roots, active, code, pins, cache);
+    // New tables explicitly identify inherited labels. Respect intentional pack overrides in those tables.
+    const names = localizedNames(saved, table?.inheritedEnglish ? null : english, vanilla);
     const aliases = {};
     if (vanilla) for (const [id, label] of Object.entries(vanilla)) if (names[id] !== label) aliases[id] = label;
-    return { names, aliases };
+    return { names, aliases, verified: !!vanilla };
   };
-  const local = read(lang);
-  if (lang === 'en_us') return { version: active, names: local.names, aliases: [local.aliases] };
   const english = read('en_us');
-  return { version: active, names: local.names, english: english.names, aliases: [local.aliases, english.aliases] };
+  const local = lang === 'en_us' ? english : read(lang, english.names);
+  const available = Object.hasOwn(pins, active) && Object.hasOwn(pins[active], lang);
+  return {
+    version: active,
+    names: local.names,
+    english: local === english ? undefined : english.names,
+    aliases: local === english ? [local.aliases] : [local.aliases, english.aliases],
+    download: available && !local.verified,
+  };
 }

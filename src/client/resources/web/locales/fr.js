@@ -99,6 +99,8 @@ export default {
   Changed: 'Modifié',
   Changes: 'Modifications',
   'Check again': 'Vérifier à nouveau',
+  'Check your connection and retry the language download.':
+    'Vérifiez votre connexion et téléchargez à nouveau le fichier de langue.',
   'Check your connection and zone access, then try again.':
     'Vérifiez votre connexion et votre accès à la zone, puis réessayez.',
   'Checking the world…': 'Vérification du monde…',
@@ -114,6 +116,8 @@ export default {
   'Choose file…': 'Choisir un fichier…',
   'Choose in 3D': 'Choisir en 3D',
   'Choose one you have, or get a popular one.': 'Choisissez-en un que vous avez, ou téléchargez-en un populaire.',
+  'Choose the matching official file and allow local storage.':
+    'Choisissez le fichier officiel correspondant et autorisez le stockage local.',
   'Choose who': 'Choisir qui',
   Claim: 'Je m’en charge',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -233,6 +237,7 @@ export default {
   Display: 'Affichage',
   Done: 'Terminé',
   'Done: note {n}': 'Faite : note {n}',
+  'Download from Mojang': 'Télécharger depuis Mojang',
   'Download is too large': 'Le téléchargement est trop volumineux',
   'Download materials as JSON': 'Télécharger les matériaux au format JSON',
   'Downloading the shared schematic…': 'Téléchargement de la schématique partagée…',
@@ -411,6 +416,7 @@ export default {
     'La fusion ou une modification des blocs, de la taille ou de la dimension supprime les zones de construction.',
   Midnight: 'Minuit',
   'Minecraft is not reachable. Retrying.': 'Minecraft est injoignable. Nouvelle tentative.',
+  'Missing block names · {language}': 'Noms de blocs manquants · {language}',
   'Missing textures use the ones saved with the build.':
     'Les textures manquantes sont remplacées par celles enregistrées avec la construction.',
   'Missing textures use the site default.': 'Les textures manquantes sont remplacées par celles du site.',

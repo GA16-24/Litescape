@@ -25,7 +25,14 @@ export function nameLoader(read) {
   let revision;
   let pending;
   let missing;
+  let recovery;
   return {
+    get recovery() {
+      return recovery;
+    },
+    invalidate() {
+      pending = undefined;
+    },
     get missingVersion() {
       return missing;
     },
@@ -39,9 +46,10 @@ export function nameLoader(read) {
       if (pending) return pending;
       const request = read()
         .catch(() => ({}))
-        .then(({ names, english, aliases, version }) => {
+        .then(({ names, english, aliases, version, download }) => {
           if (request !== pending) return;
           useNames(names ?? {}, english ?? {}, aliases);
+          recovery = download ? { version } : undefined;
           missing = undefined;
           if (!names || !Object.keys(names).length) {
             missing = version;

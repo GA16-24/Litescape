@@ -374,9 +374,9 @@ test('the file name works on every system', () => {
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 
-test('inline styles omit lint directives and indentation but keep strings and adjacent rules', async () => {
+test('inline styles omit standalone comments and indentation but keep strings and adjacent rules', async () => {
   const directive = '/* biome-ignore lint/style/noDescendingSpecificity: keep order */';
-  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n.note { content: "${directive}"; }`;
+  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n  /* description */\n.note { content: "${directive}"; }`;
   const read = async (f) => (f === 'style.css' ? css : readFileSync(new URL(f, WEB), 'utf8'));
   const { page } = await exportOf({ read });
   assert.ok(

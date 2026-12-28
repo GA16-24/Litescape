@@ -132,6 +132,16 @@ async function checkBlockReport(browser, dir) {
 }
 
 async function checkTranslatedMaterials(p) {
+  // This file has one translated label. The other labels need recovery without contacting a server.
+  await p.click('#name-settings');
+  const link = p.locator('#names-help a');
+  assert.equal(new URL(await link.getAttribute('href')).hostname, 'resources.download.minecraft.net');
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  const chooser = p.waitForEvent('filechooser');
+  await p.click('#pick-names');
+  await (await chooser).setFiles({ name: 'de_de.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await p.locator('#names-help [role=alert]').waitFor();
+  await p.click('#close-settings');
   for (const query of ['Eichenholz', 'oak planks', 'oak_planks', 'minecraft:oak_planks']) {
     await p.fill('#mat-filter', query);
     const rows = await p.locator('#inspector .mat-row .m-name').allTextContents();

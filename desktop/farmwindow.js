@@ -20,6 +20,7 @@ import {
 } from 'electron';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { downloadNames } from './download-names.js';
 import {
   blockOf,
   blocksDir,
@@ -520,13 +521,17 @@ export function setupFarm({
     }
   }
 
+  const nameCache = path.join(app.getPath('userData'), 'block-names');
+  let nameRevision = 0;
   const state = (files) => {
     const current = table();
     return {
       app: true,
       look: current ? undefined : 'open',
       // Keep local paths and pack names out of the renderer.
-      nameRevision: current ? hash('sha256', JSON.stringify([current.dir, current.key])) : undefined,
+      nameRevision: current
+        ? hash('sha256', JSON.stringify([current.dir, current.key, nameRevision]))
+        : nameRevision || undefined,
       inWorld: false,
       version: mod?.version,
       servers: [],
@@ -579,8 +584,28 @@ export function setupFarm({
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
       case '/api/names': {
-        const names = gameNames(table(), mcBase(mod?.mc), q.get('lang'), gameRoots(folders()), q.has('search'));
+        const names = gameNames(
+          table(),
+          mcBase(mod?.mc),
+          q.get('lang'),
+          gameRoots(folders()),
+          q.has('search'),
+          undefined,
+          nameCache,
+        );
         return names ? json(names) : json({ error: 'Unknown language' }, 404);
+      }
+      case '/api/names/download': {
+        const active = table();
+        const version = active?.dir ? path.basename(active.dir) : mcBase(mod?.mc);
+        if (!post || version !== q.get('version')) return json({ ok: false }, 400);
+        try {
+          await downloadNames(nameCache, version, q.get('lang'));
+          nameRevision++;
+          return json({ ok: true });
+        } catch {
+          return json({ ok: false });
+        }
       }
       case '/api/file/check': {
         // Texture and mesh preparation can outlive the sections read. Check the bytes again at handoff.
