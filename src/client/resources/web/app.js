@@ -1,6 +1,7 @@
 import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
+import { browserNames, importLanguage, officialLink } from './browser-names.js';
 import { updateNear } from './clipping.js';
 import {
   apiJson,
@@ -12,7 +13,7 @@ import {
   serverStatus,
 } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
+import { fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export-assets.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { demoLanguage, fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
@@ -22,7 +23,17 @@ import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, materialChecked, pinIndex, pinTarget, shiftPins } from './local-lists.js';
 import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
-import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
+import {
+  containerItems,
+  entityItems,
+  hasName,
+  matches,
+  nameLoader,
+  nameOf,
+  pageTitle,
+  pretty,
+  searchNames,
+} from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
@@ -79,7 +90,6 @@ holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
-if (EXPORT) useNames(EXPORT.names[lang]);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
 const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
@@ -1189,14 +1199,15 @@ function viewUrl(desc) {
   return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
 }
 
-let namesLoad = null;
-/** The game's names in the reader's language, once. Without them (an older mod's block table, the website) ids make English ones. */
-const loadNames = () => {
-  namesLoad ??= api(`api/names?lang=${MC_LOCALE[lang]}`).then(useNames, () => {
-    namesLoad = null; // ask again with the next view
-  });
-  return namesLoad;
-};
+const labels = nameLoader(readNames);
+async function readNames() {
+  const code = MC_LOCALE[lang];
+  if (EXPORT || FILES) return browserNames(code, EXPORT?.names[lang], EXPORT?.names.en);
+  if (location.protocol === 'litescape-app:') return api(`api/names?lang=${code}&search`);
+  const get = (locale) => api(`api/names?lang=${locale}`).catch(() => null);
+  const [names, english] = await Promise.all([get(code), lang === 'en' ? null : get(MC_LOCALE.en)]);
+  return { names, english };
+}
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
@@ -1245,6 +1256,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   studioLoad = resume ? token : null;
   S.loadingKey = token;
   const big = S.data && !changedView;
+  if (desc.type === 'file' && S.data?.swapped) renderInspector(); // Disable Save while the old palette is visible.
   if (S.connected === false) {
     retryView(S);
     if (!S.data) return readOnly ? showUnpaired() : showOffline();
@@ -1254,7 +1266,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   try {
     const local = radius !== null;
     const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
-    const [data] = await Promise.all([api(url), loadNames()]);
+    const [data] = await Promise.all([api(url), labels.load()]);
     if (S.loadingKey !== token) return;
     if (local) {
       if (radius && !data.previewRadius) data.previewUnavailable = true;
@@ -1373,6 +1385,9 @@ function prepare(data, atlas, refit, local) {
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
+  data.missingNames = data.mats.some((m) => !hasName(m.n));
+  data.needLanguage = data.mats.some((m) => m.n.startsWith('minecraft:') && !hasName(m.n)) && labels.recovery;
+  nameHelp(data);
   data.itemAmount = itemAmounts(data);
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
@@ -1959,8 +1974,10 @@ async function substitute(want, use, on) {
   }
 }
 
-const blockCache = new Map(); // block id -> Promise of its /api/block reply
+// Keep pending lookups with the table that started them, including retries after a failed read.
+let catalog = { blocks: new Map() };
 function blockInfo(id) {
+  const blockCache = catalog.blocks;
   if (!blockCache.has(id))
     blockCache.set(
       id,
@@ -1971,16 +1988,15 @@ function blockInfo(id) {
     );
   return blockCache.get(id);
 }
-let blockList = null; // Promise of the /api/blocks rows
-function blocksToPick() {
-  blockList ??= api('api/blocks').then(
+function blocksToPick(table) {
+  table.list ??= api('api/blocks').then(
     (r) => r.blocks,
     (err) => {
-      blockList = null;
+      table.list = null;
       throw err;
     },
   );
-  return blockList;
+  return table.list;
 }
 
 /** Redraws the open view from its download with this window's swaps, without downloading it again; false when that failed. */
@@ -2017,6 +2033,7 @@ function canEditSwaps() {
 
 async function swapTo(from, to, loadToken) {
   const key = keyOf(S.desc);
+  const table = catalog;
   S.pendingSwaps++;
   try {
     await blockInfo(to);
@@ -2027,7 +2044,7 @@ async function swapTo(from, to, loadToken) {
     if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
-  if (loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
+  if (table !== catalog || loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
   if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
   S.swaps.set(key, [...list, { from, to }]);
   reswap();
@@ -2086,7 +2103,13 @@ function currentFarmView() {
   );
 }
 
-const canSaveSwaps = () => !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+function canSaveSwaps() {
+  if (!S.desc || !S.raw || !S.data || S.busy.has('swap-save')) return false;
+  if (FARM_TEST) return currentFarmView();
+  if (S.desc.type !== 'file') return true;
+  // saveSwapped compares palette entries by identity. They must come from the same read.
+  return S.raw.data.sec === S.data.sec && (!S.loadingKey || S.loadingKey === S.data.loadToken);
+}
 const saveSwapsButton = (label) =>
   `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
 
@@ -2248,16 +2271,17 @@ async function saveSwapped() {
 let picking = null; // the view and options for replacing a block while the palette is open
 async function openSwapPicker(from, opener, current) {
   const parent = parentSearch;
+  const table = catalog;
   const d = S.data,
     owner = studio;
   let rows;
   try {
-    rows = await blocksToPick();
+    rows = await blocksToPick(table);
   } catch (err) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
+  if (table !== catalog || owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
@@ -2277,7 +2301,7 @@ function swapItems(q) {
   for (const [n, icon, k, be] of rows) {
     if (n === from) continue;
     const title = nameOf(n);
-    const hit = q ? Math.max(...[title, pretty(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
+    const hit = q ? Math.max(...[...searchNames(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
@@ -2610,7 +2634,17 @@ async function pollState() {
     document.documentElement.classList.toggle('no-shaders', noShaders());
     document.documentElement.classList.toggle('open-look', openLook());
     if (!COMPARISON && openLook()) OWN.ready ??= restoreOwn();
-    if (useLook(a.look, demoTextures) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
+    // Keep an active Studio draft on its original table until the player exits.
+    if (!studio) {
+      const changed = labels.changed(a.nameRevision);
+      if (changed) {
+        catalog = { blocks: new Map() };
+        if (picking) closePalette();
+        // Reset and Undo still update the swap list. Let the incoming view draw it with the new names.
+        S.raw = null;
+      }
+      if ((useLook(a.look, demoTextures) || changed) && S.desc) open(S.desc, { force: true });
+    }
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();
@@ -3845,7 +3879,7 @@ function renderInspector() {
           inv && S.haveNeed && !done && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
-        const sub = [placed, held].filter(Boolean).join(' · ');
+        const sub = [!hasName(m.n) && esc(m.n), placed, held].filter(Boolean).join(' · ');
         const count = S.status
           ? done
             ? `<span class="m-done">${ICON.check}</span>`
@@ -5828,6 +5862,77 @@ const hideItemsHtml = (n) =>
     ? `<label class="mat-hide" data-tip="${t('Entity items and what containers hold')}"><input type="checkbox" id="mat-items" ${S.hideItems ? 'checked' : ''}>${t('Hide items')}</label>`
     : '';
 
+let fetchingNames = false;
+let nameError = '';
+const nameCode = MC_LOCALE[lang];
+
+function nameAction(data, settings = false) {
+  if (!data.needLanguage) return '';
+  const title = t('Missing block names · {language}', { language: LANGS[lang] });
+  const get = t('Download from Mojang');
+  const button = data.needLanguage.version
+    ? `<button type="button" class="link" data-get-names ${fetchingNames ? 'disabled' : ''}>${fetchingNames ? t('Downloading…') : get}</button>`
+    : settings
+      ? `<a class="link" target="_blank" rel="noopener noreferrer" href="${officialLink(nameCode)}">${get} (${lang === 'en' ? 'client.jar · 42 MB' : `${nameCode}.json`})</a> · <button type="button" class="link" id="pick-names">${t('Choose file…')}</button>`
+      : `<button type="button" class="link" id="name-settings">${t('Settings')}</button>`;
+  return `<span class="set-note">${title} · ${button}${nameError ? `<br><span role="alert">${nameError}</span>` : ''}</span>`;
+}
+
+function nameHelp(data) {
+  const help = $('names-help');
+  help.hidden = !data.missingNames;
+  if (help.hidden) return help.replaceChildren();
+  help.textContent = t('Block names are missing in this language. Names beside IDs use English or words from the ID.');
+  if (data.needLanguage) {
+    help.insertAdjacentHTML('beforeend', `<br>${nameAction(data, true)}`);
+  } else if (labels.missingVersion) {
+    help.textContent +=
+      ' ' +
+      t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
+        version: labels.missingVersion,
+      });
+  }
+}
+
+$('names-help').addEventListener('click', (event) => {
+  if (event.target.closest('[data-get-names]')) return getNames();
+  if (!event.target.closest('#pick-names')) return;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.onchange = () => input.files[0] && getNames(input.files[0]);
+  input.click();
+});
+
+async function getNames(file) {
+  const source = S.data?.needLanguage;
+  if (!source || fetchingNames) return;
+  nameError = '';
+  fetchingNames = true;
+  nameHelp(S.data);
+  renderInspector();
+  try {
+    if (file) {
+      await importLanguage(nameCode, file);
+      labels.invalidate();
+      if (S.desc) await open(S.desc, { force: true });
+    } else if (source.version) {
+      // Desktop's revision change takes the existing pack-refresh path, including Studio and Save guards.
+      const result = await api(`api/names/download?lang=${nameCode}&version=${encodeURIComponent(source.version)}`, {
+        method: 'POST',
+      });
+      if (!result.ok) throw Error();
+    }
+  } catch {
+    nameError = file
+      ? t('Choose the matching official file and allow local storage.')
+      : t('Check your connection and retry the language download.');
+  } finally {
+    fetchingNames = false;
+    if (S.data) nameHelp(S.data);
+    renderInspector();
+  }
+}
+
 /** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
 const hasRaw = () => !NO_GAME || !!S.data.recipes;
 const hasMaterials = (data) => data.mats.some((m) => m.total) || data.emats.length || data.cmats.length;
@@ -5855,6 +5960,7 @@ function matHeadHtml(n, extra = '') {
             .join('')}</div>`
         : ''
     }
+    ${nameAction(S.data)}
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
@@ -6340,6 +6446,13 @@ $('inspector').addEventListener('click', (e) => {
   if (t.matches('[type="radio"]:not(:focus-visible)')) t.blur();
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
+  if (t.closest('[data-get-names]')) return getNames();
+  if (t.closest('#name-settings')) {
+    openSettings();
+    $('names-help').scrollIntoView({ block: 'nearest' });
+    $('pick-names')?.focus();
+    return;
+  }
   if (t.closest('#close-inspector')) return toggle('inspector', false);
   const zoneButton = t.closest('#zones button');
   if (zoneButton) return zoneClick(zoneButton);
@@ -7413,6 +7526,8 @@ async function buildExport() {
     }
     const view = { ...EXP.raw };
     if (EXP.swaps.length) await withSwaps(view, EXP.swaps);
+    // A standalone page never builds another export.
+    const { exportFromViewer } = await import('./export.js');
     const page = await exportFromViewer(view, {
       name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
       notes: EXP.withNotes ? EXP.notes : '',
@@ -7697,6 +7812,7 @@ function pick() {
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   const html = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
+    ${hasName(e.n) ? '' : `<div class="hc-sub">${esc(e.n)}</div>`}
     ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${d.previewRadius ? t('Preview surroundings') : t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
@@ -8731,7 +8847,11 @@ function paletteItems(q) {
   if (studio)
     return studio
       .commands()
-      .filter((it) => `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()))
+      .filter((it) =>
+        it.material
+          ? matches(it.material, q.toLowerCase())
+          : `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()),
+      )
       .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];

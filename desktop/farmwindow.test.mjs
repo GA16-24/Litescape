@@ -1243,3 +1243,45 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'schematics.json'), 'utf8'))[0], second);
   BrowserWindow.getAllWindows().at(-1).close();
 });
+
+test('local names follow changes to the selected version and pack without disclosing either path or key', async (t) => {
+  const { api, root } = await fixture(t);
+  const dir = path.join(root, '.litescape', 'blocks', '26.3');
+  const revision = async () => {
+    const state = await (await api('state')).json();
+    assert.ok(!JSON.stringify(state).includes('private-pack'));
+    return state.nameRevision;
+  };
+  const initial = await revision();
+  assert.match(initial, /^[0-9a-f]{64}$/);
+  assert.equal(await revision(), initial);
+  fs.writeFileSync(path.join(dir, 'key.txt'), 'private-pack');
+  const pack = await revision();
+  assert.notEqual(pack, initial);
+  const other = path.join(root, '.litescape', 'blocks', '26.2');
+  fs.renameSync(dir, other);
+  const moved = await revision();
+  assert.ok(moved && moved !== pack);
+  fs.unlinkSync(path.join(other, 'key.txt'));
+  assert.equal(await revision(), undefined);
+});
+
+test('Desktop never retrieves languages on open, GET, a stale version, or an invalid locale', async (context) => {
+  const network = context.mock.method(globalThis, 'fetch', async () => new Response('corrupt'));
+  const { api, root } = await fixture(context);
+  const revision = async () => (await (await api('state')).json()).nameRevision;
+  const before = await revision();
+  const names = async () => await (await api('names?lang=zh_cn&search')).json();
+  assert.ok((await names()).download);
+  const route = 'names/download?lang=zh_cn&version=26.3';
+  const post = { method: 'POST' };
+  assert.equal((await api(route)).status, 400);
+  assert.equal((await api(route.replace('26.3', '26.2'), post)).status, 400);
+  assert.equal((await (await api(route.replace('zh_cn', 'constructor'), post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 0);
+  assert.equal((await (await api(route, post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 1);
+  assert.equal(await revision(), before);
+  assert.ok((await names()).download);
+  assert.equal(fs.existsSync(path.join(root, 'block-names')), false);
+});

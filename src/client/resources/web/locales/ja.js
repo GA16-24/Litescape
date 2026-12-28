@@ -59,6 +59,8 @@ export default {
   'Block IDs': 'ブロック ID',
   'Block light 0': 'ブロック光 0',
   'Block light {l} or less': 'ブロック光 {l} 以下',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'この言語のブロック名がありません。ID が付いた名前は英語名か、ID から作られた名前です。',
   Blocks: 'ブロック',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'ブロックはこのウィンドウでだけ置き換えられています。「このビューで置き換え中」を参照してください。',
@@ -99,6 +101,8 @@ export default {
   Changed: '変更',
   Changes: '変更一覧',
   'Check again': 'もう一度チェック',
+  'Check your connection and retry the language download.':
+    '接続を確認して言語ファイルを再度ダウンロードしてください。',
   'Check your connection and zone access, then try again.':
     '接続とエリアのアクセス権を確認して、もう一度お試しください。',
   'Checking the world…': 'ワールドを確認中…',
@@ -114,6 +118,8 @@ export default {
   'Choose file…': 'ファイルを選ぶ…',
   'Choose in 3D': '3D で選ぶ',
   'Choose one you have, or get a popular one.': '手持ちのパックを選ぶか、人気のパックを入手してください。',
+  'Choose the matching official file and allow local storage.':
+    '言語に合った公式ファイルを選び、ローカル保存を許可してください。',
   'Choose who': '公開範囲を選ぶ',
   Claim: '担当する',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -232,6 +238,7 @@ export default {
   Display: '表示',
   Done: '完了',
   'Done: note {n}': '完了: メモ {n}',
+  'Download from Mojang': 'Mojang からダウンロード',
   'Download is too large': 'ダウンロードが大きすぎます',
   'Download materials as JSON': '資材を JSON 形式でダウンロード',
   'Downloading the shared schematic…': '共有された設計図をダウンロード中…',
@@ -345,6 +352,8 @@ export default {
   'Last checked copy': '最後に確認したコピー',
   'Last seen {when}': '最終確認: {when}',
   'Last sync {time}': '最終同期 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '公式ランチャーで Minecraft Java Edition {version} を一度起動してから、デスクトップアプリを開き直してください。',
   Lava: 'マグマ',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'マグマは水の後に置きます。水がマグマの水源に流れると黒曜石になります。',
@@ -402,6 +411,7 @@ export default {
     '統合するか、ブロック、サイズ、ディメンションを変更すると建築エリアが削除されます。',
   Midnight: '真夜中',
   'Minecraft is not reachable. Retrying.': 'Minecraft に接続できません。再試行しています。',
+  'Missing block names · {language}': '{language}のブロック名がありません',
   'Missing textures use the ones saved with the build.': '足りないテクスチャには建築と一緒に保存されたものを使います。',
   'Missing textures use the site default.': '不足しているテクスチャにはサイトの既定のものを使用します。',
   'Missing {n} {item}': '{item} が {n} 個足りない',

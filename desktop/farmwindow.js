@@ -1,7 +1,7 @@
 // The file viewer and Farm Test share the bundled mod's viewer and a private litescape-app:// session.
 // Its API has no network port and isn't available to the app's other pages.
 
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,7 @@ import {
 } from 'electron';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { downloadNames } from './download-names.js';
 import {
   blockOf,
   blocksDir,
@@ -29,13 +30,13 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
-  namesOf,
   SCHEMATIC,
   schematicFiles,
   sectionsBody,
   unlessLost,
   viewOf,
 } from './farm.js';
+import { gameNames, gameRoots } from './game-names.js';
 import { choose, lang, t, use } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
@@ -89,7 +90,16 @@ function writeCopy(dest, previous, out, publish) {
  * mod: the bundled mod jar, from bundledMod(). server: the LocalServer. startServer(): starts it. instanceDirs(): the
  * game folders found, whose schematics/ folders are listed. openOutside(url): opens a link in the browser.
  */
-export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside, withWork = (fn) => fn() }) {
+export function setupFarm({
+  mod,
+  server,
+  serverDir,
+  startServer,
+  instanceDirs,
+  folders = () => [],
+  openOutside,
+  withWork = (fn) => fn(),
+}) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
   const opened = () => {
@@ -565,14 +575,23 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
-  const state = (files) => ({
-    app: true,
-    look: table() ? undefined : 'open',
-    inWorld: false,
-    version: mod?.version,
-    servers: [],
-    files,
-  });
+  const nameCache = path.join(app.getPath('userData'), 'block-names');
+  let nameRevision = 0;
+  const state = (files) => {
+    const current = table();
+    return {
+      app: true,
+      look: current ? undefined : 'open',
+      // Keep local paths and pack names out of the renderer.
+      nameRevision: current
+        ? hash('sha256', JSON.stringify([current.dir, current.key, nameRevision]))
+        : nameRevision || undefined,
+      inWorld: false,
+      version: mod?.version,
+      servers: [],
+      files,
+    };
+  };
 
   async function viewData(file, s) {
     const t = table() ?? (await openLook()).openTable(s.palette);
@@ -619,8 +638,28 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
       case '/api/names': {
-        const names = namesOf(table(), q.get('lang'));
+        const names = gameNames(
+          table(),
+          mcBase(mod?.mc),
+          q.get('lang'),
+          gameRoots(folders()),
+          q.has('search'),
+          undefined,
+          nameCache,
+        );
         return names ? json(names) : json({ error: 'Unknown language' }, 404);
+      }
+      case '/api/names/download': {
+        const active = table();
+        const version = active?.dir ? path.basename(active.dir) : mcBase(mod?.mc);
+        if (!post || version !== q.get('version')) return json({ ok: false }, 400);
+        try {
+          await downloadNames(nameCache, version, q.get('lang'));
+          nameRevision++;
+          return json({ ok: true });
+        } catch {
+          return json({ ok: false });
+        }
       }
       case '/api/file/check': {
         // Texture and mesh preparation can outlive the sections read. Check the bytes again at handoff.

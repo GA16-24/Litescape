@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildPage, fileName } from '../src/client/resources/web/export.js';
+import { buildPage, exportFromViewer } from '../src/client/resources/web/export.js';
+import { fileName } from '../src/client/resources/web/export-assets.js';
 import { MC_LOCALE } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
@@ -105,6 +106,10 @@ async function exportOf(opts = {}) {
     name: 'Cottage copy',
     ...opts,
   });
+  return unpack(page);
+}
+
+async function unpack(page) {
   const m = /<script type="text\/plain" id="litescape-export">([^<]*)<\/script>/.exec(page.html);
   const gz = new Blob([Buffer.from(m[1], 'base64')]).stream().pipeThrough(new DecompressionStream('gzip'));
   return { page, data: await new Response(gz).json() };
@@ -369,9 +374,9 @@ test('the file name works on every system', () => {
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 
-test('inline styles omit lint directives and indentation but keep strings and adjacent rules', async () => {
+test('inline styles omit standalone comments and indentation but keep strings and adjacent rules', async () => {
   const directive = '/* biome-ignore lint/style/noDescendingSpecificity: keep order */';
-  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n.note { content: "${directive}"; }`;
+  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n  /* description */\n.note { content: "${directive}"; }`;
   const read = async (f) => (f === 'style.css' ? css : readFileSync(new URL(f, WEB), 'utf8'));
   const { page } = await exportOf({ read });
   assert.ok(
@@ -390,5 +395,59 @@ test('the page carries every file the viewer loads, and a typical build stays sm
   );
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));
   assert.ok(!page.html.includes('logo.svg"'), 'the logo is a file next to the page');
+  assert.ok(!data.files['export.js']);
+  assert.ok(data.files['export-assets.js']);
   assert.ok(page.bytes < 1e6, `the cottage's page is ${page.bytes} bytes`);
+});
+
+test('local lookup records never cross the palette or names boundary', async () => {
+  const id = 'minecraft:oak_planks';
+  const privateLabels = {
+    names: { [id]: 'local-only official' },
+    english: { [id]: 'local-only English' },
+    aliases: [{ [id]: 'local-only override' }],
+  };
+  const palette = view.palette.map(
+    (e) =>
+      e && {
+        ...e,
+        name: 'local-only label',
+        search: privateLabels,
+        ...(e.f && { f: { ...e.f, label: 'local-only fluid' } }),
+      },
+  );
+  const { data, page } = await exportOf({
+    view: { ...view, palette, ...privateLabels },
+    readNames: async (code) => (code === 'de_de' ? { [id]: 'exportable control' } : privateLabels),
+  });
+  assert.equal(data.names.de[id], 'exportable control');
+  assert.ok(!JSON.stringify(data).includes('local-only'));
+  assert.ok(!page.html.includes('local-only'));
+  assert.deepEqual(data.view.palette, (await exportOf()).data.view.palette);
+});
+
+test('Desktop exports only the current saved labels after changing or removing a pack', async (t) => {
+  const id = 'minecraft:oak_planks';
+  const model = {
+    size: [1, 1, 1],
+    origin: [0, 0, 0],
+    blocks: new Uint16Array([0]),
+    tex: [],
+    palette: [{ n: id, p: '', q: [], name: 'private lookup' }],
+  };
+  let label;
+  globalThis.location = new URL('litescape-app://viewer/');
+  t.after(() => {
+    delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!url.startsWith('api/names?')) return new Response(readFileSync(new URL(url, WEB)));
+    if (url.includes('search')) return Response.json({ [id]: 'private lookup' });
+    return label ? Response.json({ [id]: label }) : new Response(null, { status: 404 });
+  });
+  for (label of ['Saved pack A', 'Saved pack B', undefined]) {
+    const { data } = await unpack(await exportFromViewer(model, { name: 'Test' }));
+    for (const names of Object.values(data.names)) assert.deepEqual(names, label ? { [id]: label } : {});
+    assert.ok(!JSON.stringify(data).includes('private lookup'));
+  }
 });

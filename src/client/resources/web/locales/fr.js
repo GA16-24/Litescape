@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'ID des blocs',
   'Block light 0': 'Lumière de bloc 0',
   'Block light {l} or less': 'Lumière de bloc {l} ou moins',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Certains noms de blocs manquent dans cette langue. Les noms accompagnés d’un identifiant sont en anglais ou dérivés de cet identifiant.',
   Blocks: 'Blocs',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Les blocs ne sont remplacés que dans cette fenêtre. Voir Remplacé dans cette vue.',
@@ -97,6 +99,8 @@ export default {
   Changed: 'Modifié',
   Changes: 'Modifications',
   'Check again': 'Vérifier à nouveau',
+  'Check your connection and retry the language download.':
+    'Vérifiez votre connexion et téléchargez à nouveau le fichier de langue.',
   'Check your connection and zone access, then try again.':
     'Vérifiez votre connexion et votre accès à la zone, puis réessayez.',
   'Checking the world…': 'Vérification du monde…',
@@ -112,6 +116,8 @@ export default {
   'Choose file…': 'Choisir un fichier…',
   'Choose in 3D': 'Choisir en 3D',
   'Choose one you have, or get a popular one.': 'Choisissez-en un que vous avez, ou téléchargez-en un populaire.',
+  'Choose the matching official file and allow local storage.':
+    'Choisissez le fichier officiel correspondant et autorisez le stockage local.',
   'Choose who': 'Choisir qui',
   Claim: 'Je m’en charge',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -231,6 +237,7 @@ export default {
   Display: 'Affichage',
   Done: 'Terminé',
   'Done: note {n}': 'Faite : note {n}',
+  'Download from Mojang': 'Télécharger depuis Mojang',
   'Download is too large': 'Le téléchargement est trop volumineux',
   'Download materials as JSON': 'Télécharger les matériaux au format JSON',
   'Downloading the shared schematic…': 'Téléchargement de la schématique partagée…',
@@ -348,6 +355,8 @@ export default {
   'Last checked copy': 'Dernière copie vérifiée',
   'Last seen {when}': 'Vu pour la dernière fois : {when}',
   'Last sync {time}': 'Synchronisé à {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Lancez Minecraft Java Edition {version} une fois avec le lanceur officiel, puis rouvrez l’application de bureau.',
   Lava: 'Lave',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'La lave vient après l’eau. De l’eau qui coule sur une source de lave la change en obsidienne.',
@@ -407,6 +416,7 @@ export default {
     'La fusion ou une modification des blocs, de la taille ou de la dimension supprime les zones de construction.',
   Midnight: 'Minuit',
   'Minecraft is not reachable. Retrying.': 'Minecraft est injoignable. Nouvelle tentative.',
+  'Missing block names · {language}': 'Noms de blocs manquants · {language}',
   'Missing textures use the ones saved with the build.':
     'Les textures manquantes sont remplacées par celles enregistrées avec la construction.',
   'Missing textures use the site default.': 'Les textures manquantes sont remplacées par celles du site.',

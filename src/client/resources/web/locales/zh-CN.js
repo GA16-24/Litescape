@@ -57,6 +57,8 @@ export default {
   'Block IDs': '方块 ID',
   'Block light 0': '方块光照 0',
   'Block light {l} or less': '方块光照 {l} 或更低',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '部分方块缺少当前语言的名称。带有 ID 的方块显示英文名称或根据 ID 生成的名称。',
   Blocks: '方块',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '方块只在这个窗口中被替换。请查看“此视图中的替换”。',
@@ -96,6 +98,7 @@ export default {
   Changed: '已更改',
   Changes: '改动',
   'Check again': '重新检查',
+  'Check your connection and retry the language download.': '请检查网络连接，然后重新下载语言文件。',
   'Check your connection and zone access, then try again.': '请检查连接和区域权限后重试。',
   'Checking the world…': '正在检查世界…',
   'Checks only the blocks in this view.': '只检查此视图中的方块。',
@@ -109,6 +112,7 @@ export default {
   'Choose file…': '选择文件…',
   'Choose in 3D': '在 3D 中选择',
   'Choose one you have, or get a popular one.': '选择已有的光影包，或获取热门光影包。',
+  'Choose the matching official file and allow local storage.': '请选择对应的官方文件，并允许本地存储。',
   'Choose who': '选择可查看的人',
   Claim: '认领',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -223,6 +227,7 @@ export default {
   Display: '显示',
   Done: '完成',
   'Done: note {n}': '已完成：备注 {n}',
+  'Download from Mojang': '从 Mojang 下载',
   'Download is too large': '下载的文件过大',
   'Download materials as JSON': '以 JSON 格式下载材料清单',
   'Downloading the shared schematic…': '正在下载共享的投影…',
@@ -334,6 +339,8 @@ export default {
   'Last checked copy': '上次核对的副本',
   'Last seen {when}': '最后在线：{when}',
   'Last sync {time}': '上次同步 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '请通过官方启动器运行一次 Minecraft Java 版 {version}，然后重新打开桌面应用。',
   Lava: '岩浆',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '岩浆在水之后放。水流到岩浆源上会把它变成黑曜石。',
@@ -390,6 +397,7 @@ export default {
     '合并或更改方块、尺寸或维度会移除施工区域。',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '无法连接到 Minecraft，正在重试。',
+  'Missing block names · {language}': '缺少{language}方块名称',
   'Missing textures use the ones saved with the build.': '缺少的纹理会使用随建筑保存的纹理。',
   'Missing textures use the site default.': '缺失的纹理会使用网站的默认纹理。',
   'Missing {n} {item}': '缺少 {n} 个{item}',

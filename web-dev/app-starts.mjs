@@ -17,8 +17,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { _electron } from 'playwright-core';
 import de from '../desktop/locales/de.js';
+import { nbt, pack } from '../desktop/nbt-fixture.mjs';
 import { assertPlankCopy, plankHouse } from '../desktop/studio-spatial-fixture.mjs';
 import { cottage } from './cottage.mjs';
 
@@ -233,6 +235,21 @@ try {
   await studioCopy(reopened, other, join(home, 'studio-copy.litematic'), farm);
 
   await reopened.close();
+  const legacy = join(home, 'Legacy path.litematic');
+  const saved = join(home, 'Replaced path.litematic');
+  writeFileSync(legacy, legacyPath('minecraft:oak_planks'));
+  await app.evaluate(
+    ({ dialog }, [file, filePath]) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+    },
+    [legacy, saved],
+  );
+  await launcher.locator('#open').click();
+  const pathView = await windowAt('viewer/index.html');
+  await saveDuringRefresh(pathView, legacy, saved);
+  await pathView.close();
+
   const house = join(home, 'Plank House.litematic');
   writeFileSync(house, plankHouse());
   await app.evaluate(({ dialog }, file) => {
@@ -241,6 +258,7 @@ try {
   await launcher.locator('#open').click();
   const roof = await windowAt('viewer/index.html');
   await roof.locator('#jump-mats').waitFor();
+  await resetWhileNamesLoad(roof);
   await studioRoof(roof, house, join(home, 'Spruce Roof.litematic'));
 
   // A fresh process builds the native menu with the language saved by the viewer.
@@ -640,6 +658,105 @@ async function studioCopy(page, source, path, farm) {
   assert.equal(await page.locator('#pin-text').inputValue(), 'Source only');
   await page.locator('[data-pin-cancel]').click();
   await delayedOrderRecall(page);
+}
+
+async function replaceOak(page) {
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  await page.locator('[data-swap="minecraft:oak_planks"]').evaluate((button) => button.click());
+  await page.fill('#palette-input', 'minecraft:spruce_planks');
+  await page.locator('#palette-input').press('Enter');
+  await page.locator('#swaps [data-swap-reset]').waitFor();
+}
+
+// A refresh downloads a new palette before it finishes looking up the swapped blocks.
+async function saveDuringRefresh(page, source, dest) {
+  await replaceOak(page);
+  const save = page.locator('#swaps [data-swap-save]');
+  assert.ok(await save.isEnabled());
+  await page.evaluate(() => {
+    const get = window.fetch;
+    window.saves = [];
+    window.fetch = async (...args) => {
+      const url = String(args[0]);
+      if (url.startsWith('api/file/save')) window.saves.push(JSON.parse(args[1].body).states);
+      const response = await get(...args);
+      if (url === 'api/state') return Response.json({ ...(await response.json()), nameRevision: 'new pack' });
+      if (url.startsWith('api/block?') && !window.releaseBlock)
+        await new Promise((resolve) => {
+          window.releaseBlock = resolve;
+        });
+      return response;
+    };
+  });
+  await page.waitForFunction(() => !!window.releaseBlock);
+  assert.ok(await save.isDisabled());
+  await save.evaluate((button) => {
+    button.disabled = false;
+    button.click();
+    button.disabled = true;
+  });
+  assert.deepEqual(await page.evaluate(() => window.saves), []);
+  assert.equal(existsSync(dest), false);
+  await page.evaluate(() => window.releaseBlock());
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  const before = page.url();
+  await save.click();
+  await page.waitForURL((url) => url.href !== before);
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.saves), [[[1, 'minecraft:spruce_planks', '']]]);
+  assert.deepEqual(readFileSync(source), legacyPath('minecraft:oak_planks'));
+  assert.deepEqual(gunzipSync(readFileSync(dest)), gunzipSync(legacyPath('minecraft:spruce_planks')));
+}
+
+// In a 1.16.5 file the path must keep its old ID even though the viewer draws dirt_path.
+function legacyPath(planks) {
+  const size = { x: 3, y: 1, z: 1 };
+  return nbt({
+    Version: 6,
+    SubVersion: 1,
+    MinecraftDataVersion: 2586,
+    Metadata: { Name: 'Legacy path', RegionCount: 1, EnclosingSize: size, TotalBlocks: 3, TotalVolume: 3 },
+    Regions: {
+      Test: {
+        Position: { x: 0, y: 0, z: 0 },
+        Size: size,
+        BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: planks }, { Name: 'minecraft:grass_path' }],
+        BlockStates: pack([1, 1, 2], 2),
+        Entities: [],
+        TileEntities: [],
+        PendingBlockTicks: [],
+        PendingFluidTicks: [],
+      },
+    },
+  });
+}
+
+// Reset during a pack change must not redraw the old labels over the incoming view.
+async function resetWhileNamesLoad(page) {
+  await replaceOak(page);
+  await page.evaluate(() => {
+    const get = window.fetch;
+    window.fetch = async (...args) => {
+      if (args[0] === 'api/state')
+        return Response.json({ ...(await (await get(...args)).json()), nameRevision: 'test' });
+      if (!args[0].startsWith('api/names?')) return get(...args);
+      await new Promise((resolve) => {
+        window.releaseNames = resolve;
+      });
+      return Response.json({ names: { 'minecraft:oak_planks': 'Test pack oak' } });
+    };
+    window.restoreFetch = () => {
+      window.fetch = get;
+    };
+  });
+  await page.waitForFunction(() => !!window.releaseNames);
+  await page.locator('#swaps [data-swap-reset]').click();
+  await page.evaluate(() => window.releaseNames());
+  const renamed = page.locator('.mat-row .m-name').filter({ hasText: 'Test pack oak' });
+  await renamed.waitFor();
+  await page.evaluate(() => window.restoreFetch());
+  await renamed.waitFor({ state: 'detached' });
+  await page.locator('#overlay').waitFor({ state: 'hidden' });
 }
 
 async function studioRoof(page, source, dest) {
