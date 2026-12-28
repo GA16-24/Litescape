@@ -112,6 +112,7 @@ const KEYS = new Set([
   'Another block is in the way.',
   'A block would leave the saved area.',
   'Move supports simple blocks without attached data.',
+  'Erase supports simple blocks without attached data.',
   'The copy did not match the preview',
   'This swap would lose block data. Choose another material.',
   'Select both halves of the door to replace it.',

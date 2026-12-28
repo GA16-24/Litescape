@@ -1,6 +1,12 @@
 // Only Desktop Studio needs the selection controls. Keep these strings out of standalone viewer exports.
 export default {
+  en: {
+    '{n} positions changed': { one: '{n} position changed', other: '{n} positions changed' },
+  },
   de: {
+    Erase: 'Löschen',
+    'Erase supports simple blocks without attached data.':
+      'Nur einfache Blöcke ohne Zusatzdaten können gelöscht werden.',
     Move: 'Verschieben',
     'Offset all selected blocks, including hidden layers.':
       'Alle ausgewählten Blöcke verschieben, auch in ausgeblendeten Ebenen.',
@@ -21,6 +27,8 @@ export default {
     'This selection would change too many blocks.': 'In dieser Auswahl würden zu viele Blöcke geändert.',
   },
   es: {
+    Erase: 'Borrar',
+    'Erase supports simple blocks without attached data.': 'Solo se pueden borrar bloques simples sin datos asociados.',
     Move: 'Mover',
     'Offset all selected blocks, including hidden layers.':
       'Desplaza todos los bloques seleccionados, incluso en las capas ocultas.',
@@ -40,6 +48,9 @@ export default {
     'This selection would change too many blocks.': 'Esta selección cambiaría demasiados bloques.',
   },
   fr: {
+    Erase: 'Effacer',
+    'Erase supports simple blocks without attached data.':
+      'Seuls les blocs simples sans données associées peuvent être effacés.',
     Move: 'Déplacer',
     'Offset all selected blocks, including hidden layers.':
       'Déplace tous les blocs sélectionnés, y compris ceux des couches masquées.',
@@ -60,6 +71,8 @@ export default {
     'This selection would change too many blocks.': 'Cette sélection modifierait trop de blocs.',
   },
   ja: {
+    Erase: '消去',
+    'Erase supports simple blocks without attached data.': '付加データのない単純なブロックだけを消去できます。',
     Move: '移動',
     'Offset all selected blocks, including hidden layers.':
       '非表示のレイヤーを含む、選択したすべてのブロックを移動します。',
@@ -80,6 +93,8 @@ export default {
     'This selection would change too many blocks.': 'この範囲では変更するブロックが多すぎます。',
   },
   ko: {
+    Erase: '지우기',
+    'Erase supports simple blocks without attached data.': '추가 데이터가 없는 단순한 블록만 지울 수 있습니다.',
     Move: '이동',
     'Offset all selected blocks, including hidden layers.': '숨긴 레이어를 포함하여 선택한 모든 블록을 이동합니다.',
     '{n} positions changed': '변경된 위치 {n}개',
@@ -98,6 +113,8 @@ export default {
     'This selection would change too many blocks.': '선택한 영역에서 변경할 블록이 너무 많습니다.',
   },
   'pt-BR': {
+    Erase: 'Apagar',
+    'Erase supports simple blocks without attached data.': 'Só é possível apagar blocos simples sem dados associados.',
     Move: 'Mover',
     'Offset all selected blocks, including hidden layers.':
       'Desloque todos os blocos selecionados, inclusive nas camadas ocultas.',
@@ -117,6 +134,9 @@ export default {
     'This selection would change too many blocks.': 'Esta seleção alteraria blocos demais.',
   },
   ru: {
+    Erase: 'Стереть',
+    'Erase supports simple blocks without attached data.':
+      'Можно стереть только простые блоки без дополнительных данных.',
     Move: 'Переместить',
     'Offset all selected blocks, including hidden layers.': 'Переместить все выбранные блоки, включая скрытые слои.',
     '{n} positions changed': 'Изменено позиций: {n}',
@@ -136,6 +156,8 @@ export default {
     'This selection would change too many blocks.': 'В выделенной области изменится слишком много блоков.',
   },
   'zh-CN': {
+    Erase: '擦除',
+    'Erase supports simple blocks without attached data.': '只能擦除不含附加数据的简单方块。',
     Move: '移动',
     'Offset all selected blocks, including hidden layers.': '移动选区内的所有方块，包括隐藏层中的方块。',
     '{n} positions changed': '已更改 {n} 个位置',
@@ -154,6 +176,8 @@ export default {
     'This selection would change too many blocks.': '此选区内要更改的方块过多。',
   },
   'zh-TW': {
+    Erase: '清除',
+    'Erase supports simple blocks without attached data.': '只能清除沒有附加資料的簡單方塊。',
     Move: '移動',
     'Offset all selected blocks, including hidden layers.': '移動選取範圍內的所有方塊，包括隱藏圖層中的方塊。',
     '{n} positions changed': '已變更 {n} 個位置',

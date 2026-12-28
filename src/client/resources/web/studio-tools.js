@@ -43,6 +43,7 @@ const paths = {
   select: 'M4 3l16 9-7 1-4 7z',
   measure: 'M3 15L15 3l6 6L9 21z M7 11l3 3 M11 7l3 3 M15 3l3 3',
   move: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4',
+  erase: 'M3 14 14 3l7 7-10 10H9l-6-6Zm5-5 7 7m-5 4h11',
   replace: 'M4 8h16l-4-4M20 16H4l4 4',
   compare: 'M12 2v20M8 5H3v14h5M16 5h5v14h-5',
   fit: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
@@ -104,6 +105,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
     deselect: t('Clear selection'),
     measure: t('Measure'),
     move: t('Move'),
+    erase: t('Erase'),
     replace: t('Replace'),
     compare: t('Compare'),
     grid: t('Ground grid'),
@@ -151,6 +153,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
     button('whole', true),
     button('measure', true),
     button('move', true),
+    button('erase', true),
     button('replace', true),
     button('compare', true),
     button('clear'),
@@ -180,6 +183,8 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
         return !!(s.anchor || s.whole) && !s.measuring && !s.original;
       case 'move':
         return s.canMove;
+      case 'erase':
+        return s.canErase;
       case 'replace':
         return !s.original && s.canReplace;
       case 'compare':
@@ -291,6 +296,7 @@ export function studioTools({ root, canvas, state, action, preview, occupied, st
     buttons.apply.hidden = buttons.cancel.hidden = !s.pending;
     buttons.corner.hidden = !!(s.pending || !s.anchor || s.measuring || s.original);
     buttons.move.hidden = buttons.corner.hidden || s.extending;
+    buttons.erase.hidden = !s.canErase;
     buttons.whole.hidden = !!(s.pending || s.anchor || s.whole || s.measuring || s.original);
     buttons.clear.hidden = !!s.pending || (!s.measuring && !s.points.length);
     ratio.textContent = `${Math.round(s.zoom * 100)}%`;

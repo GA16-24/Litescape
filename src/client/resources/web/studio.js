@@ -5,7 +5,7 @@ import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
 import { selectBothHalves } from './studio-door.js';
 import labels from './studio-locales.js';
-import { selectionBox } from './studio-selection.js';
+import { canErase, selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
 import { replacementRequest, studioTools } from './studio-tools.js';
 
@@ -45,7 +45,7 @@ export function workspace(host) {
     anchor,
     chosen,
     lookup,
-    splitDoor = false,
+    selectionWarning = null,
     extending = false,
     matches,
     pending,
@@ -67,8 +67,14 @@ export function workspace(host) {
   function invalidate() {
     generation++;
     lookup = null;
-    splitDoor = false;
+    selectionWarning = null;
     session.cancelPlan();
+  }
+  function warnSelection(message, reveal = true) {
+    selectionWarning = message;
+    if (!reveal) return;
+    showPanel();
+    local('panel').scrollTop = 0;
   }
   function selectScope(next, at) {
     invalidate();
@@ -80,6 +86,7 @@ export function workspace(host) {
     recount();
   }
   function scopeSummary() {
+    if (pending?.plan.erase) return anchor.join(', ');
     if (pending?.offset) {
       const { min, max } = pending.plan.destination;
       const coords = (p) => p.map((v, i) => v + source.origin[i]).join(', ');
@@ -126,6 +133,8 @@ export function workspace(host) {
         first.set(n, [x, y, z]);
     });
   }
+  const canMove = () =>
+    !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis;
   const state = () => ({
     origin: source.origin,
     size: source.size,
@@ -138,10 +147,13 @@ export function workspace(host) {
     extending,
     whole: scope?.kind === 'all',
     summary: scopeSummary(),
-    canMove: !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis,
+    canMove: canMove(),
+    canErase: canMove() && canErase(scope, matches, host.layerRange()),
     pending: pending?.offset
       ? `${t('Move')} · ${pending.offset.map((v, i) => `${'XYZ'[i]} ${v > 0 ? '+' : ''}${v}`).join('  ')}`
-      : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
+      : pending?.plan.erase
+        ? `${t('Erase')} · ${pending.material.name}`
+        : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
     canApply: !!pending?.request.live() && !!S.vis,
     zoom: host.scale() / zoomBase,
     replacing: host.replacing(),
@@ -155,15 +167,15 @@ export function workspace(host) {
   const file = () => `${esc(host.file())}.litematic`;
   const amount = (n) => t('{n} blocks', { n });
   const summary = () =>
-    pending?.offset || session.carried
-      ? t('{n} positions changed', { n: pending?.offset ? pending.plan.total : session.total })
+    pending?.plan.changes || session.carried
+      ? t('{n} positions changed', { n: pending?.plan.changes ? pending.plan.total : session.total })
       : t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
   const covered = (count, stored) =>
     stored > count
       ? `<small>${t('{n} edits in the file, including {covered} covered by other regions', { n: stored, covered: stored - count })}</small>`
       : '';
   const delta = () =>
-    (pending?.offset ? pending.plan.changes : session.changes)
+    (pending?.plan.changes ?? session.changes)
       .map(
         ({ from, to, before, after, count, stored }) =>
           `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
@@ -325,7 +337,7 @@ export function workspace(host) {
       list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
     const details =
-      anchor && !s.original && !pending?.offset
+      anchor && !s.original && !pending?.offset && !pending?.plan.erase
         ? `<small>${t('Both ends included')} · ${scope.min.map((v, i) => v + source.origin[i]).join(', ')} → ${scope.max.map((v, i) => v + source.origin[i]).join(', ')}</small>`
         : '';
     const selection = pending
@@ -333,10 +345,11 @@ export function workspace(host) {
       ${button('apply', t('Apply'), null, busy || !s.canApply)}${button('cancel', t('Cancel'), null, busy)}`
       : `${m ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>` : t('Select material')}
       <small>${esc(s.summary || t('Select a block'))}</small>${details}
-      ${splitDoor ? `<strong role="alert">${esc(t(selectBothHalves))}</strong>` : ''}
+      ${selectionWarning ? `<strong role="alert">${esc(t(selectionWarning))}</strong>` : ''}
       ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
       ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
       ${s.canMove ? button('move', t('Move'), `${t('Move')}<kbd>T</kbd>`, busy) : ''}
+      ${s.canErase ? button('erase', t('Erase'), null, busy) : ''}
       ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
       ${s.whole && matches ? `<small>${t('All matching blocks, including {n} hidden', { n: matches.hidden })}</small>` : ''}`;
     local('panel').innerHTML =
@@ -401,7 +414,7 @@ export function workspace(host) {
   async function update(change) {
     const carried = session.carried;
     if (!(await session.preview(change, host.draw))) return;
-    splitDoor = false;
+    selectionWarning = null;
     // In overlapping moves even a still-occupied anchor can now be a different block.
     if (carried !== session.carried) {
       selectScope(null);
@@ -444,7 +457,11 @@ export function workspace(host) {
     pending = null;
     if (scope.kind === 'all') selectScope(null);
     receipt = attempt = null;
-    if (old.offset) {
+    if (old.plan.erase) {
+      selectScope(null);
+      tools.hover(null);
+      selected = session.occupiedIndex(materials[0]);
+    } else if (old.offset) {
       const next = anchor.map((v, i) => v + old.offset[i]);
       selectScope(old.plan.destination, next);
       selected = blockXYZ(S.data.sec, ...xyz(next));
@@ -468,7 +485,7 @@ export function workspace(host) {
             body: JSON.stringify({ studio: true, revision, states: [], ...plan.check() }),
           },
         );
-        if (!result.ok || !request.live()) {
+        if (!result.ok || !request.live() || (plan.erase && !state().canErase)) {
           session.cancelPlan();
           return;
         }
@@ -488,16 +505,19 @@ export function workspace(host) {
     host.grid(grid);
     focusCanvas();
   }
-  function moveDialog() {
+  function selectionRequest(eligible = () => true) {
     const current = currentFile();
     const ticket = generation;
-    const request = replacementRequest(
+    return replacementRequest(
       host,
       session,
       source,
       scope,
-      () => current() && !stale && generation === ticket,
+      () => current() && !stale && generation === ticket && eligible(),
     );
+  }
+  function moveDialog() {
+    const request = selectionRequest();
     const fields = ['X', 'Y', 'Z']
       .map((axis) => `<label>${axis}<input type="number" required step="1" name="${axis}" value="0"></label>`)
       .join('');
@@ -646,6 +666,24 @@ export function workspace(host) {
       case 'move':
         if (s.canMove) return moveDialog();
         return;
+      case 'erase':
+        if (!s.canErase) return;
+        // Disabling the clicked tool during preflight would otherwise strand keyboard focus on the page.
+        focusCanvas();
+        selectionWarning = null;
+        return run(async () => {
+          // The preview itself removes the block, so only the original visibility can qualify it for Apply.
+          const original = matches;
+          const request = selectionRequest(() => canErase(scope, original, host.layerRange()));
+          try {
+            await previewPlan(session.erase(scope), request);
+          } catch (error) {
+            if (!request.live()) return;
+            if (error.status === 409 || error.message === 'This file has overlapping regions.')
+              warnSelection(error.message, document.activeElement === canvas);
+            else throw error;
+          }
+        });
       case 'replace':
         if (s.canReplace && !s.original) {
           const opener = document.activeElement;
@@ -762,18 +800,10 @@ export function workspace(host) {
           ],
     async replace(from, to) {
       if (busy || dead || !state().canReplace || material().n !== from) return;
-      const current = currentFile();
-      const ticket = generation;
-      const request = replacementRequest(
-        host,
-        session,
-        source,
-        scope,
-        () => current() && !stale && generation === ticket,
-      );
+      const request = selectionRequest();
       // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
       lookup = request;
-      splitDoor = false;
+      selectionWarning = null;
       focusCanvas();
       render();
       let plan;
@@ -781,11 +811,8 @@ export function workspace(host) {
         plan = await request.plan(from, to);
       } catch (error) {
         if (lookup === request && request.live()) {
-          if (error.message === selectBothHalves) {
-            splitDoor = true;
-            showPanel();
-            local('panel').scrollTop = 0;
-          } else host.error(Error(t(error.message)));
+          if (error.message === selectBothHalves) warnSelection(error.message);
+          else host.error(Error(t(error.message)));
         }
       }
       if (lookup !== request) return;

@@ -471,6 +471,54 @@ async function studioFixture(context, bytes = cottage) {
   return { ...f, oak, save };
 }
 
+test('Erase checks the last occupied block at preview, save and explicit reopen', async (context) => {
+  const bytes = nbt({
+    Metadata: { TotalBlocks: 1, TotalVolume: 3 },
+    Regions: {
+      Row: {
+        Position: { x: 0, y: 0, z: 0 },
+        Size: { x: 3, y: 1, z: 1 },
+        BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }],
+        BlockStates: pack([0, 1, 0], 2),
+      },
+    },
+  });
+  const { api, id, dir, dest, source } = await studioFixture(context, bytes);
+  const { revision, modified } = await (await api(`view?id=${id}`)).json();
+  const draft = {
+    studio: true,
+    revision,
+    states: [],
+    stored: 1,
+    cells: [[1, 'minecraft:air', '', [1]]],
+    shifts: { steps: [['erase', 1, 1, 'minecraft:oak_planks']], paint: [] },
+  };
+  const post = (route, body = draft) =>
+    api(`file/${route}?id=${id}&modified=${modified}`, { method: 'POST', body: JSON.stringify(body) });
+  dialog.showSaveDialog = () => assert.fail('unexpected dialog');
+  assert.deepEqual(await (await post('move')).json(), { ok: true });
+  assert.equal((await post('move', { ...draft, shifts: undefined })).status, 400);
+  dialog.showSaveDialog = async () => ({ canceled: true });
+  assert.deepEqual(await (await post('save')).json(), { canceled: true });
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
+  dialog.showSaveDialog = async () => ({ filePath: dest });
+  const copy = await (await post('save')).json();
+  const saved = fs.readFileSync(dest);
+  assert.equal(copy.revision, hash('sha256', saved));
+  assert.equal(readNbt(saved).Metadata.TotalBlocks, 0);
+  assert.deepEqual(readNbt(saved).Regions.Row.BlockStates, pack([0, 0, 0], 2));
+  assert.equal((await api(`view?id=${copy.id}&revision=${copy.revision}`)).status, 200);
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  fs.writeFileSync(dest, bytes);
+  fs.utimesSync(dest, 1, 1);
+  assert.equal((await api(`view?id=${copy.id}&revision=${copy.revision}`)).status, 409);
+  fs.unlinkSync(dest);
+  fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
+  for (const route of ['move', 'save']) assert.equal((await post(route)).status, 409);
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
+});
+
 test('Move preflight never opens a picker, and saving checks the same revision and the actual copy', async (context) => {
   const bytes = nbt({
     Regions: {

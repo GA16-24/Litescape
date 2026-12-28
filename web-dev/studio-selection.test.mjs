@@ -7,7 +7,7 @@ import { openTable } from '../desktop/openlook.js';
 import { plankHouse } from '../desktop/studio-spatial-fixture.mjs';
 import { blockAt, sections, set, slot } from '../src/client/resources/web/sections.js';
 import { allStates } from '../src/client/resources/web/shapes/index.js';
-import { selectionBox } from '../src/client/resources/web/studio-selection.js';
+import { canErase, selectionBox } from '../src/client/resources/web/studio-selection.js';
 import { studioSession } from '../src/client/resources/web/studio-session.js';
 
 const oak = 'minecraft:oak_planks';
@@ -62,6 +62,22 @@ test('select the six roof planks, preview across hidden layers, then apply once'
 });
 
 const single = selectionBox([0, 3, 1], [0, 3, 1], size);
+
+test('Erase waits for both the requested layer range and the rendered selection', () => {
+  const s = studioSession(house());
+  const vis = new Uint8Array(s.view().sec.data.length);
+  vis[slot(s.view().sec, 21)] = 1;
+  const shown = s.count(oak, single, vis);
+  const hidden = s.count(oak, single, new Uint8Array(vis.length));
+  assert.ok(canErase(single, shown, [0, 3]));
+  assert.ok(!canErase(single, shown, [0, 0]));
+  assert.ok(!canErase(single, shown, [0, 2]));
+  assert.ok(!canErase(single, hidden, [0, 0]));
+  assert.ok(!canErase(single, hidden, [3, 3]));
+  assert.ok(canErase(single, shown, [3, 3]));
+  assert.ok(!canErase(roof, shown, [0, 3]));
+  assert.equal(s.canUndo, false);
+});
 
 test('only explicit whole scope or two in-bounds integer corners can replace', () => {
   const s = studioSession(house());
