@@ -131,6 +131,36 @@ async function checkBlockReport(browser, dir) {
   await p.close();
 }
 
+async function checkMaterialLabels(browser, dir) {
+  const view = JSON.parse(readFileSync(new URL('view-selection.json', FX), 'utf8'));
+  const ids = ['minecraft:waxed_weathered_cut_copper_slab', 'minecraft:waxed_weathered_cut_copper_stairs'];
+  view.palette = [view.palette[0], ...ids.map((n) => ({ ...view.palette[1], n, p: '' }))];
+  view.blocks = new Uint16Array([1, 2]);
+  view.size = [2, 1, 1];
+  const file = join(dir, 'Copper.html');
+  writeFileSync(file, (await fixturePage({ view })).html);
+  const p = await browser.newPage({ viewport: { width: 320, height: 740 }, hasTouch: true, locale: 'en-US' });
+  await p.goto(pathToFileURL(file).href);
+  await p.tap('#toggle-inspector');
+  await p.tap('#jump-mats');
+  const rows = p.locator('.mat[data-mat]');
+  assert.deepEqual(await rows.locator('.m-name').evaluateAll((names) => names.map((el) => el.firstChild.textContent)), [
+    'Waxed Weathered Cut Copper Slab',
+    'Waxed Weathered Cut Copper Stairs',
+  ]);
+  assert.deepEqual(await rows.locator('.m-sub').allTextContents(), ids);
+  assert.deepEqual(await rows.locator('.m-count').allTextContents(), ['1', '1']);
+  for (const label of await rows.locator('.m-name, .m-sub, .m-count').all()) {
+    const fits = await label.evaluate(
+      (el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+    );
+    assert.ok(fits, await label.textContent());
+  }
+  await rows.first().tap();
+  assert.equal(await rows.first().getAttribute('aria-pressed'), 'true');
+  await p.close();
+}
+
 async function checkTranslatedMaterials(p) {
   // This file has one translated label. The other labels need recovery without contacting a server.
   await p.click('#name-settings');
@@ -186,6 +216,7 @@ async function check(name, browserType, executablePath) {
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
     await checkBlockReport(browser, dir);
+    await checkMaterialLabels(browser, dir);
     problems.push(...(await redrawProblems(await browser.newPage())));
     const page = await fixturePage({
       swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']],
