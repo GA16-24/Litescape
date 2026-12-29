@@ -1282,6 +1282,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     if (viewpoint && S.data === data && token === S.loadingKey) followView(viewpoint);
   } catch (err) {
     if (S.loadingKey !== token) return;
+    if (S.data && FILES?.recoverReload(err, toast)) return hideOverlayIfLoaded();
     if (retryView(S, err)) {
       if (S.data) return hideOverlayIfLoaded();
       return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
@@ -4911,7 +4912,8 @@ function pinsHtml() {
     h += `<p class="updated" role="status" style="margin:0 0 8px">${t('Click a block to pin the note to.')}</p><div class="btn-row" style="margin:0 0 6px"><button class="btn" data-pin-cancel>${t('Cancel')}</button></div>`;
   else
     h += `<div class="btn-row" style="margin:${list.length ? 8 : 0}px 0 6px"><button class="btn" data-pin-add ${busy || list.length >= MAX_PINS ? 'disabled' : ''}>${ICON.pencil}${t('Pin a note')}</button></div>`;
-  return `${h}<p class="updated" style="margin:0 0 12px">${sh ? t('Everyone who can see it reads these.') : t('Kept in this browser.')}</p></section>`;
+  const storage = sh ? t('Everyone who can see it reads these.') : esc(FILES?.retention || t('Kept in this browser.'));
+  return `${h}<p class="updated" style="margin:0 0 12px">${storage}</p></section>`;
 }
 
 const CHANGE_KINDS = [
@@ -9575,6 +9577,8 @@ resize();
 requestAnimationFrame(frame);
 if (FILES)
   Object.assign(FILES.hooks, {
+    toast,
+    setLang,
     progress: (p) =>
       setLoadingText(
         p >= 1

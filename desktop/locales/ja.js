@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '足りない MOD を追加',
   'Add {mods} manually from Modrinth.': 'Modrinth から {mods} を手動で追加してください。',
   'Agree to the Minecraft EULA first': '先に Minecraft EULA に同意してください',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    'クラウドのウィンドウが上限の {n} 個に達しました。1 つ閉じてから、残りのリンクをもう一度開いてください。',
   'App version': 'アプリのバージョン',
   'Bring All to Front': 'すべてを手前に移動',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
@@ -191,6 +193,8 @@ export default {
   'This build of the app has no mod to install.': 'このビルドのアプリにはインストールする MOD がありません。',
   "This file is damaged, or it isn't a schematic": 'このファイルは壊れているか、設計図ではありません',
   'This file is too large to open': 'このファイルは大きすぎて開けません',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    'このバージョンを開けませんでした。ダウンロードする前に、ブラウザーで共有リンクをもう一度確認してください。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'この設計図には 32,768 種類を超えるブロックがあります。Litescape が表示できる上限です',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':

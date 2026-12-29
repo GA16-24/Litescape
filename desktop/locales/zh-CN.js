@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '添加缺少的模组',
   'Add {mods} manually from Modrinth.': '请从 Modrinth 手动添加 {mods}。',
   'Agree to the Minecraft EULA first': '请先同意 Minecraft EULA',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    '已打开全部 {n} 个云端窗口。请关闭一个窗口，再重试尚未打开的链接。',
   'App version': '应用版本',
   'Bring All to Front': '前置全部窗口',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
@@ -185,6 +187,8 @@ export default {
   'This build of the app has no mod to install.': '此版本的应用没有可安装的模组。',
   "This file is damaged, or it isn't a schematic": '此文件已损坏，或者不是投影',
   'This file is too large to open': '此文件太大，无法打开',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    '无法打开此版本。请在浏览器中重新查看分享链接，确认版本后再下载。',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '此投影有超过 32,768 种方块，这是 Litescape 能显示的上限',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':

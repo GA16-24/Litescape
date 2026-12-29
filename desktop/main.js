@@ -4,6 +4,8 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, scre
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { cloudLaunch, cloudTarget } from './cloud.js';
+import { openCloud } from './cloudwindow.js';
 import { readJson } from './discovery.js';
 import { argFiles } from './farm.js';
 import { setupFarm } from './farmwindow.js';
@@ -121,10 +123,29 @@ function routeOpen(target) {
 // file. macOS sends open-file, even before the app is ready; Windows and Linux put them in the arguments of a launch,
 // and a second launch passes its arguments here. They wait in `pending` until the file viewer can open them.
 // A run from source (`electron .`) has the app's own path after the program's, so that one isn't a file to open.
-const launchFiles = (argv, cwd) => argFiles(process.defaultApp ? argv.slice(1) : argv, cwd);
+const launchArgs = (argv) => (process.defaultApp ? argv.filter((arg) => !arg.startsWith('-')).slice(1) : argv);
+const launchFiles = (argv, cwd) =>
+  argFiles(
+    launchArgs(argv).filter((arg) => !/^litescape:/i.test(arg)),
+    cwd,
+  );
+const pendingCloud = new Map();
+let viewerMod;
+function routeCloud(target) {
+  if (!target || quitting) return;
+  if (!ready) {
+    // The same launch can arrive in argv and open-url. Keep one extra pair to trigger the capacity notice.
+    if (pendingCloud.size <= VIEWERS) pendingCloud.set(target.id + target.key, target);
+    return;
+  }
+  if (!updater?.installing()) raise(openCloud(viewerMod, target));
+}
+routeCloud(cloudLaunch(launchArgs(process.argv)));
 let pending = launchFiles(process.argv, process.cwd());
 let openFiles = (paths) => pending.push(...paths);
 app.on('second-instance', (_e, argv, cwd) => {
+  const target = cloudLaunch(launchArgs(argv));
+  if (target) return routeCloud(target);
   const files = launchFiles(argv, cwd);
   if (files.length) openFiles(files);
   else routeOpen(argOpenTarget(argv));
@@ -144,6 +165,8 @@ ipcMain.on('focus', (e) => {
 });
 app.on('open-url', (e, url) => {
   e.preventDefault();
+  const target = cloudTarget(url);
+  if (target) return routeCloud(target);
   routeOpen(openTarget(url));
 });
 
@@ -319,7 +342,8 @@ function setupInstaller() {
     saveFolders((list) => list.filter((f) => f !== dir));
     return folders();
   });
-  setupServer(modFor(mods, newest), discover); // the test server runs the newest Minecraft the app has a jar for
+  viewerMod = modFor(mods, newest);
+  setupServer(viewerMod, discover); // the test server runs the newest Minecraft the app has a jar for
 }
 
 const SERVER_DIR = () => path.join(app.getPath('userData'), 'server');
@@ -696,6 +720,8 @@ app.whenReady().then(async () => {
   ready = true;
   openViewer();
   setupInstaller();
+  for (const target of pendingCloud.values()) routeCloud(target);
+  pendingCloud.clear();
   updater = setupUpdates(viewers, () => changes > 0 || opening.length > 0 || server.state !== 'stopped');
   // The viewer asks to show a view in a new window. Like setTheme, this is the one call a viewer page may make: it can
   // only open its own address with another hash, which a new window could load anyway. False at the cap.

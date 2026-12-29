@@ -9,6 +9,8 @@ export default {
   'Add missing mods': 'Adicionar mods que faltam',
   'Add {mods} manually from Modrinth.': 'Adicione {mods} manualmente pelo Modrinth.',
   'Agree to the Minecraft EULA first': 'Concorde primeiro com o EULA do Minecraft',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    'Todas as {n} janelas da nuvem estão abertas. Feche uma e tente abrir os outros links novamente.',
   'App version': 'Versão do app',
   'Bring All to Front': 'Trazer Tudo para a Frente',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
@@ -196,6 +198,8 @@ export default {
   'This build of the app has no mod to install.': 'Esta versão do app não tem mod para instalar.',
   "This file is damaged, or it isn't a schematic": 'Este arquivo está danificado ou não é um esquemático',
   'This file is too large to open': 'Este arquivo é grande demais para abrir',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    'Não foi possível abrir esta versão. Confira o link compartilhado novamente no navegador antes de baixar.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     'Este esquemático tem mais de 32.768 tipos de blocos, o máximo que o Litescape consegue mostrar',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import cloudLabels from '../src/client/resources/web/cloud-locales.js';
 import labels from '../src/client/resources/web/comparison-locales.js';
 import studioLabels from '../src/client/resources/web/studio-locales.js';
 import { LANGS, translator } from '../src/client/resources/web/translate.js';
@@ -159,22 +160,25 @@ const DESKTOP_KEYS = desktopKeys();
 if (process.argv.includes('--keys')) console.log(JSON.stringify([...KEYS], null, 2));
 if (process.argv.includes('--desktop-keys')) console.log(JSON.stringify([...DESKTOP_KEYS], null, 2));
 
-test('the private comparison labels cover every viewer language and preserve placeholders', () => {
-  const keys = sourceKeys(read('comparison.js'), /(?<![\w$.])labelFor\(/g);
-  assert.deepEqual(
-    Object.keys(labels).sort(),
-    Object.keys(LANGS)
-      .filter((code) => code !== 'en')
-      .sort(),
-  );
-  for (const [code, dict] of Object.entries(labels)) {
-    assert.deepEqual(new Set(Object.keys(dict)), keys, code);
-    for (const key of keys) {
-      assert.ok(dict[key], code);
-      assert.equal(shape(dict[key]), shape(key), code);
+for (const [name, dicts, keys] of [
+  ['comparison', labels, sourceKeys(read('comparison.js'), /(?<![\w$.])labelFor\(/g)],
+  ['Cloud', cloudLabels, sourceKeys(read('files.js'), /(?<![\w$.])label\(/g)],
+])
+  test(`the private ${name} labels cover every viewer language and preserve placeholders`, () => {
+    assert.deepEqual(
+      Object.keys(dicts).sort(),
+      Object.keys(LANGS)
+        .filter((code) => code !== 'en')
+        .sort(),
+    );
+    for (const [code, dict] of Object.entries(dicts)) {
+      assert.deepEqual(new Set(Object.keys(dict)), keys, code);
+      for (const key of keys) {
+        assert.ok(dict[key], code);
+        assert.equal(shape(dict[key]), shape(key), code);
+      }
     }
-  }
-});
+  });
 
 test('finds the strings to translate', () => {
   assert.ok(KEYS.size > 200, `only ${KEYS.size} keys`);

@@ -9,6 +9,8 @@ export default {
   'Add missing mods': '없는 모드 추가',
   'Add {mods} manually from Modrinth.': 'Modrinth에서 {mods} 모드를 직접 추가하세요.',
   'Agree to the Minecraft EULA first': '먼저 Minecraft EULA에 동의하세요',
+  'All {n} Cloud windows are open. Close one and try the remaining links again.':
+    '클라우드 창 {n}개가 모두 열려 있습니다. 하나를 닫고 나머지 링크를 다시 열어 보세요.',
   'App version': '앱 버전',
   'Bring All to Front': '모두 앞으로 가져오기',
   "Can't tell which Minecraft version this folder runs. Install Fabric API in it first.":
@@ -187,6 +189,8 @@ export default {
   'This build of the app has no mod to install.': '이 앱 빌드에는 설치할 모드가 없습니다.',
   "This file is damaged, or it isn't a schematic": '이 파일이 손상되었거나 설계도가 아닙니다',
   'This file is too large to open': '이 파일은 너무 커서 열 수 없습니다',
+  'This revision could not be opened. Check the shared link again in your browser before downloading.':
+    '이 버전을 열 수 없습니다. 다운로드하기 전에 브라우저에서 공유 링크를 다시 확인하세요.',
   'This schematic has more than 32,768 kinds of blocks, the most Litescape can show':
     '이 설계도에는 블록 종류가 32,768개보다 많아 Litescape가 표시할 수 있는 한도를 넘습니다',
   'This schematic is larger than 1,073,741,824 blocks, the most Litescape can show':
