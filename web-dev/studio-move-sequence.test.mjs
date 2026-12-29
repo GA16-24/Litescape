@@ -1,27 +1,14 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import { registerHooks } from 'node:module';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
-import { gzipSync } from 'node:zlib';
 import { readNbt } from '../desktop/litematic.js';
 import { nbt, pack } from '../desktop/nbt-fixture.mjs';
 import { openTable } from '../desktop/openlook.js';
-import { dialog, session, stub } from '../desktop/stub-electron.mjs';
-import { fromBytes, toDense } from '../src/client/resources/web/sections.js';
+import { toDense } from '../src/client/resources/web/sections.js';
 import { readStudioCopy, saveStudio } from '../src/client/resources/web/studio-copy.js';
 import { selectionBox } from '../src/client/resources/web/studio-selection.js';
 import { studioSession } from '../src/client/resources/web/studio-session.js';
-
-registerHooks({
-  resolve: (spec, ctx, next) =>
-    spec === 'electron'
-      ? { url: new URL('../desktop/stub-electron.mjs', import.meta.url).href, shortCircuit: true }
-      : next(spec, ctx),
-});
-const { setupFarm } = await import('../desktop/farmwindow.js');
+import { studioDesktop } from './studio-desktop.mjs';
 
 const palette = [
   { Name: 'minecraft:air' },
@@ -38,52 +25,6 @@ const original = nbt({
     },
   },
 });
-
-async function desktop(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-move-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  t.mock.method(os, 'homedir', () => root);
-  stub.userData = root;
-  const blocks = path.join(root, '.litescape', 'blocks', '26.3');
-  fs.mkdirSync(blocks, { recursive: true });
-  // Desktop requires a catalog that includes block entity types before it allows saving.
-  const { states, tex } = openTable([...palette, { Name: 'minecraft:barrel' }]);
-  fs.writeFileSync(path.join(blocks, 'states.json.gz'), gzipSync(JSON.stringify({ states, tex })));
-  fs.writeFileSync(path.join(blocks, 'key.txt'), 'test');
-  const dir = path.join(root, 'schematics');
-  fs.mkdirSync(dir);
-  const file = path.join(dir, 'source.litematic');
-  fs.writeFileSync(file, original);
-  const copy = path.join(dir, 'copy.litematic');
-  dialog.showSaveDialog = async () => ({ filePath: copy });
-  let handle;
-  t.mock.method(session, 'fromPartition', () => ({
-    registerPreloadScript() {},
-    protocol: {
-      handle: (_, fn) => {
-        handle = fn;
-      },
-    },
-  }));
-  setupFarm({ mod: { mc: '26.3' }, server: new EventEmitter(), instanceDirs: () => [root] });
-  const request = (url, options) => handle(new Request(`litescape-app://viewer/${url}`, options));
-  const api = async (url, options) => {
-    const response = await request(url, options);
-    const data = await response.json();
-    assert.ok(response.ok, data.error);
-    return data;
-  };
-  const sections = async (view) => {
-    const response = await request(view.sections);
-    assert.ok(response.ok);
-    return fromBytes(view.size, await response.arrayBuffer());
-  };
-  const [{ id }] = (await api('api/state')).files;
-  const source = await api(`api/view?id=${id}`);
-  source.sec = await sections(source);
-  return { file, copy, source, api, sections };
-}
 
 // Rebuild the beam and the fixed corner stone at absolute positions, independent of the session's moves.
 function expected([x, y, z]) {
@@ -119,7 +60,9 @@ for (const a of targets)
     if (a === b) continue;
     const c = targets.find((p) => p !== a && p !== b);
     test(`Studio Move sequences preserve the source and reopen the expected copy (${a} → ${b} → undo → ${c})`, async (t) => {
-      const { source, file, copy, api, sections } = await desktop(t);
+      const table = openTable([...palette, { Name: 'minecraft:barrel' }]);
+      const { source, file, saveAs, api, sections } = await studioDesktop(t, original, table);
+      const copy = saveAs('copy.litematic');
       const s = studioSession(source);
       async function move(from, to) {
         const [x, y, z] = from;
