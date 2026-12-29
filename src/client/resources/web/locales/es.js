@@ -657,6 +657,7 @@ export default {
   'Reload view': 'Recargar vista',
   Remaining: 'Pendientes',
   'Remaining materials': 'Materiales pendientes',
+  'Remaining unknown': 'Cantidad restante desconocida',
   Remove: 'Quitar',
   'Remove from Litematica': 'Quitar de Litematica',
   'Remove surroundings': 'Quitar alrededores',
@@ -1159,6 +1160,7 @@ export default {
   '{n} shulkers': { one: '{n} caja de shulker', other: '{n} cajas de shulker' },
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },
   '{n} to fix': '{n} por arreglar',
+  '{n} total': '{n} en total',
   '{n} unknown blocks': { one: '{n} bloque desconocido', other: '{n} bloques desconocidos' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} vista está oculta en la barra lateral, en todos tus servidores.',

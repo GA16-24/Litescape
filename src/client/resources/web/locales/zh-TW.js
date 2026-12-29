@@ -628,6 +628,7 @@ export default {
   'Reload view': '重新載入檢視',
   Remaining: '剩餘',
   'Remaining materials': '剩餘材料',
+  'Remaining unknown': '剩餘數量未知',
   Remove: '移除',
   'Remove from Litematica': '從 Litematica 移除',
   'Remove surroundings': '移除周圍環境',
@@ -1099,6 +1100,7 @@ export default {
   '{n} shulkers': '{n} 界伏盒',
   '{n} stacks': '{n} 組',
   '{n} to fix': '{n} 處需修正',
+  '{n} total': '共 {n} 個',
   '{n} unknown blocks': '{n} 個未知方塊',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '在你的所有伺服器上，有 {n} 個檢視已從側邊欄隱藏。',

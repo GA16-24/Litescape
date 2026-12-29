@@ -645,6 +645,7 @@ export default {
   'Reload view': '보기 새로 고침',
   Remaining: '남은 블록',
   'Remaining materials': '남은 재료',
+  'Remaining unknown': '남은 수량을 알 수 없음',
   Remove: '제거',
   'Remove from Litematica': 'Litematica에서 제거',
   'Remove surroundings': '주변 제거',
@@ -1133,6 +1134,7 @@ export default {
   '{n} shulkers': { other: '셜커 상자 {n}개' },
   '{n} stacks': { other: '{n}세트' },
   '{n} to fix': '고칠 것 {n}',
+  '{n} total': '총 {n}개',
   '{n} unknown blocks': { other: '알 수 없는 블록 {n}개' },
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '모든 서버에서 보기 {n}개가 사이드바에서 숨겨져 있습니다.',
