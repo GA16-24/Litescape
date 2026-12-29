@@ -31,6 +31,13 @@
   inset: 68px 0 auto;
   width: fit-content;
   margin-inline: auto;
+  /* Below the orientation cube when the sidebar brings it near the center. */
+  @media (width <= 1240px) {
+    top: 156px;
+  }
+}
+#app.in-studio[inert] ~ #toasts:has(.error) {
+  visibility: hidden;
 }
 #studio .st-row,
 #studio button,

@@ -904,10 +904,15 @@ async function studioRoof(page, source, dest) {
   await closeError.click({ trial: true });
   assert.equal(await page.locator('#st-status').getAttribute('data-tone'), 'error');
   assert.equal(await page.locator('#st-panel [data-action=reopen]').count(), 0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.click('#palette-input');
+  await page.keyboard.press('Escape');
+  await closeError.waitFor();
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, dest);
   await review.click();
+  assert.equal(await closeError.count(), 1);
   await page.click('#st-dialog [data-action=save]');
   const reopen = page.locator('#st-dialog [data-action=reopen]');
   await reopen.waitFor();
