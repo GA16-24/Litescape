@@ -12,7 +12,6 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -36,6 +35,7 @@ if (!exe) throw new Error(`No ${APP[process.platform]} in desktop/dist`);
 
 // The app updates the mod in every Minecraft instance it finds, so it gets a home with none.
 const COTTAGE = join(import.meta.dirname, '../src/gametest/resources/litescape/cottage.litematic');
+const HOUSE_MTIME_SECONDS = 1700000100;
 const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
 // CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox, and has no GPU: WebGL is software there.
@@ -253,6 +253,7 @@ try {
 
   const house = join(home, 'Plank House.litematic');
   writeFileSync(house, plankHouse());
+  utimesSync(house, HOUSE_MTIME_SECONDS, HOUSE_MTIME_SECONDS);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
   }, house);
@@ -916,7 +917,6 @@ async function moveRoofPlank(page, source, preview, apply) {
   const review = page.locator('#st-panel [data-action=review]');
   const original = readFileSync(source);
   const revision = hash('sha256', original);
-  const modified = String(statSync(source).mtimeMs);
   const requests = await page.evaluateHandle(() => {
     const get = window.fetch;
     const posts = [];
@@ -939,7 +939,7 @@ async function moveRoofPlank(page, source, preview, apply) {
     const { pathname, searchParams } = new URL(url, page.url());
     assert.equal(pathname, '/api/file/move');
     assert.equal(`#/file/${searchParams.get('id')}`, new URL(page.url()).hash);
-    assert.equal(searchParams.get('modified'), modified);
+    assert.equal(searchParams.get('modified'), String(HOUSE_MTIME_SECONDS * 1000));
     assert.deepEqual(body, { studio: true, revision, states: [], stored, cells, shifts: { steps, paint: [] } });
     await preview();
     await apply.click();
