@@ -2276,11 +2276,15 @@ async function openSwapPicker(from, opener, current) {
   const d = S.data,
     owner = studio;
   let rows;
+  S.pendingSwaps++;
   try {
     rows = await blocksToPick(table);
   } catch (err) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
+  } finally {
+    S.pendingSwaps--;
+    if ($('settings').open) syncLangButton();
   }
   if (table !== catalog || owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
   const m = d?.mats.find((m) => m.n === from);
@@ -2644,7 +2648,20 @@ async function pollState() {
         // Reset and Undo still update the swap list. Let the incoming view draw it with the new names.
         S.raw = null;
       }
-      if ((useLook(a.look, demoTextures) || changed) && S.desc) open(S.desc, { force: true });
+      // Minecraft can export entity models after Desktop opens a file. Compare with the displayed view
+      // so a poll deferred during Replace catches up without invalidating the picker or its catalog.
+      const modelsChanged =
+        a.app &&
+        S.desc?.type === 'file' &&
+        S.data?.entities?.length &&
+        a.entityModelsReady !== S.data.entityModelsReady &&
+        !S.loadingKey &&
+        !S.pendingSwaps &&
+        !picking &&
+        !take &&
+        !composing() &&
+        !pressing();
+      if ((useLook(a.look, demoTextures) || changed || modelsChanged) && S.desc) open(S.desc, { force: true });
     }
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);

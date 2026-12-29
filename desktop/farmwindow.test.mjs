@@ -1266,7 +1266,7 @@ test('local names follow changes to the selected version and pack without disclo
   assert.equal(await revision(), undefined);
 });
 
-test('a late matching entity table refreshes the open model once without changing file identity', async (t) => {
+test('late entity models change readiness independently of the block catalog and file identity', async (t) => {
   const { api, root, source, dir, id } = await fixture(t);
   const table = path.join(root, '.litescape', 'blocks', '26.3');
   const boat = 'minecraft:oak_boat';
@@ -1286,6 +1286,8 @@ test('a late matching entity table refreshes the open model once without changin
   const view = async (file) => (await api(`view?id=${file}`)).json();
   const before = await state();
   const original = await view(id);
+  assert.equal(before.entityModelsReady, false);
+  assert.equal(original.entityModelsReady, false);
   assert.equal(original.entities[0].look, undefined);
 
   const publish = (key) => fs.writeFileSync(path.join(table, 'entities-key.txt'), key);
@@ -1300,19 +1302,22 @@ test('a late matching entity table refreshes the open model once without changin
   assert.deepEqual(await view(id), original);
   publish('test');
   const ready = await state();
-  assert.notEqual(ready.nameRevision, before.nameRevision);
-  assert.deepEqual(ready.files, before.files);
+  assert.deepEqual(ready, { ...before, entityModelsReady: true });
   assert.deepEqual(await state(), ready);
   const shown = await view(id);
+  assert.equal(shown.entityModelsReady, true);
   assert.equal(shown.revision, original.revision);
   assert.equal(shown.entities[0].look, `entity ${boat}`);
   assert.deepEqual(shown.looks[shown.entities[0].look], models[boat]);
   const other = await view(ready.files.find((f) => f.id !== id).id);
+  assert.equal(other.entityModelsReady, true);
   assert.equal(other.entities[0].id, 'minecraft:minecart');
   assert.equal(other.entities[0].look, undefined);
   assert.deepEqual(other.looks, {});
   fs.writeFileSync(path.join(table, 'key.txt'), 'next');
-  assert.notEqual((await state()).nameRevision, ready.nameRevision);
+  const next = await state();
+  assert.equal(next.entityModelsReady, false);
+  assert.notEqual(next.nameRevision, ready.nameRevision);
   assert.deepEqual(await view(id), original);
 });
 

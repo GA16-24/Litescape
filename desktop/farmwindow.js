@@ -582,9 +582,10 @@ export function setupFarm({
     return {
       app: true,
       look: current ? undefined : 'open',
-      // The game publishes entity models after the block table. Refresh once they load, keeping paths and keys private.
+      entityModelsReady: !!current?.entities,
+      // Keep local paths and pack names out of the renderer.
       nameRevision: current
-        ? hash('sha256', JSON.stringify([current.dir, current.key, !!current.entities, nameRevision]))
+        ? hash('sha256', JSON.stringify([current.dir, current.key, nameRevision]))
         : nameRevision || undefined,
       inWorld: false,
       version: mod?.version,
@@ -597,6 +598,7 @@ export function setupFarm({
     const t = table() ?? (await openLook()).openTable(s.palette);
     const palettes = s.palettes > 1 ? s.palettes : undefined;
     const view = viewOf(s, t, file.id, s.modified);
+    view.entityModelsReady = !!t.entities;
     view.sections += `&revision=${s.revision}`;
     return { ...view, name: s.name || file.name, modified: s.modified, revision: s.revision, palettes };
   }
