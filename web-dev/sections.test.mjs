@@ -28,7 +28,10 @@ test('desktop sections can be all air or arrive out of order at a partial edge',
   set(b, 0, 0, 0, 257);
   const buf = await bytes(b);
   const back = fromBytes(size, buf);
-  assert.deepEqual([0, 16, 32].map((x) => blockAt(back, x)), [257, 0, 513]);
+  assert.deepEqual(
+    [0, 16, 32].map((x) => blockAt(back, x)),
+    [257, 0, 513],
+  );
   assert.throws(() => fromBytes(size, buf.slice(0, -8192)), RangeError);
 });
 
