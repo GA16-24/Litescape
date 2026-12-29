@@ -301,6 +301,61 @@ async function checkNavigation(browser, expect) {
   await p.close();
 }
 
+async function checkMaterialProgress(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const view = fixture('view-placement');
+  const block = (name, props = '') => ({ ...view.palette[1], n: `minecraft:${name}`, p: props });
+  // The chunk boundary splits both the dirt row and the bed. Only the foot costs an item.
+  view.origin = [13, 64, 0];
+  view.size = [7, 1, 1];
+  view.palette = [
+    view.palette[0],
+    block('oak_planks'),
+    block('dirt'),
+    block('red_bed', 'facing=east,part=foot'),
+    block('red_bed', 'facing=east,part=head'),
+    block('oak_slab', 'type=double'),
+    block('stone_slab', 'type=double'),
+  ];
+  view.blocks = Buffer.from([1, 2, 3, 4, 5, 6, 2].flatMap((id) => [id, 0])).toString('base64');
+  let loaded = false;
+  await p.route('**/api/state', (r) => r.fulfill({ json: { ...fixture('state'), inv: {} } }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+  await p.route('**/api/status?*', (r) => {
+    const cells = loaded ? [2, 1, 1, 1, 1, 2, 2] : [2, 1, 1, 5, 5, 5, 5];
+    const counts = Array(9).fill(0);
+    for (const status of cells) counts[status]++;
+    return r.fulfill({ json: { counts, status: Buffer.from(cells).toString('base64') } });
+  });
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } });
+  });
+  await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+  await p.waitForSelector('[data-legend="5"]');
+  const copy = async () => {
+    await p.click('#copy-mats');
+    return p.evaluate(() => window.copied.split('\n'));
+  };
+  const before = await copy();
+  await p.check('#mat-hide');
+  for (const name of ['Oak Slab', 'Stone Slab', 'Dirt', 'Red Bed']) {
+    const total = name === 'Red Bed' ? 1 : 2;
+    expect(before.includes(`${name}\tRemaining unknown\t${total} total`), before.join('\n'));
+    const row = p.locator('.mat[data-mat]').filter({ hasText: name });
+    const text = await row.textContent();
+    expect(text.includes('Remaining unknown') && text.includes(`${total} total`) && !text.includes('need'), text);
+    expect(!(await row.locator('.m-done, .mini-bar').count()), name);
+  }
+  expect(before.includes('Oak Planks\t1 left\t0/1'), 'verified row lost its count');
+  loaded = true;
+  await p.waitForSelector('[data-legend="5"]', { state: 'detached' });
+  const after = await copy();
+  expect(after.includes('Oak Slab\t0 left\t2/2'), 'built double slab still needed');
+  expect(after.includes('Stone Slab\t2 left\t0/2'), 'empty double slab lost its cost');
+  expect(after.includes('Dirt\t1 left\t1/2') && after.includes('Red Bed\t0 left\t1/1'), after.join('\n'));
+  await p.close();
+}
+
 async function checkSharedViewLink(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const state = fixture('state');
@@ -577,6 +632,7 @@ async function check(name, browserType, executablePath) {
       await checkShaderShot(browser, expect);
     }
     await checkNavigation(browser, expect);
+    await checkMaterialProgress(browser, expect);
     await checkSharedViewLink(browser, expect);
     await checkFileLanguage(browser, expect);
     await checkHeldDraft(browser, expect);

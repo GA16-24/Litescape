@@ -652,6 +652,7 @@ export default {
   'Reload view': 'ビューを再読み込み',
   Remaining: '残り',
   'Remaining materials': '残りの材料',
+  'Remaining unknown': '残りの数は不明',
   Remove: '削除',
   'Remove from Litematica': 'Litematica から削除',
   'Remove surroundings': '周辺を削除',
@@ -1145,6 +1146,7 @@ export default {
   '{n} shulkers': '{n}シュルカーボックス',
   '{n} stacks': '{n}スタック',
   '{n} to fix': '要修正 {n}',
+  '{n} total': '合計 {n} 個',
   '{n} unknown blocks': '不明なブロック {n} 個',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '{n} 件のビューがサイドバーで非表示になっています（すべてのサーバー）。',

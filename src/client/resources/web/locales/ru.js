@@ -668,6 +668,7 @@ export default {
   'Reload view': 'Перезагрузить вид',
   Remaining: 'Оставшиеся',
   'Remaining materials': 'Осталось материалов',
+  'Remaining unknown': 'Остаток неизвестен',
   Remove: 'Убрать',
   'Remove from Litematica': 'Убрать из Litematica',
   'Remove surroundings': 'Убрать окрестности',
@@ -1196,6 +1197,7 @@ export default {
   '{n} shulkers': { few: '{n} шалкера', many: '{n} шалкеров', one: '{n} шалкер', other: '{n} шалкера' },
   '{n} stacks': { few: '{n} стака', many: '{n} стаков', one: '{n} стак', other: '{n} стака' },
   '{n} to fix': 'Исправить: {n}',
+  '{n} total': 'Всего {n}',
   '{n} unknown blocks': {
     few: '{n} неизвестных блока',
     many: '{n} неизвестных блоков',

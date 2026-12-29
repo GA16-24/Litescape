@@ -658,6 +658,7 @@ export default {
   'Reload view': 'Ansicht neu laden',
   Remaining: 'Übrig',
   'Remaining materials': 'Fehlende Materialien',
+  'Remaining unknown': 'Restmenge unbekannt',
   Remove: 'Entfernen',
   'Remove from Litematica': 'Aus Litematica entfernen',
   'Remove surroundings': 'Umgebung entfernen',
@@ -1163,6 +1164,7 @@ export default {
   '{n} shulkers': { one: '{n} Shulker-Kiste', other: '{n} Shulker-Kisten' },
   '{n} stacks': { one: '{n} Stapel', other: '{n} Stapel' },
   '{n} to fix': '{n} zu beheben',
+  '{n} total': '{n} insgesamt',
   '{n} unknown blocks': { one: '{n} unbekannter Block', other: '{n} unbekannte Blöcke' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} Ansicht ist in der Seitenleiste ausgeblendet, auf allen deinen Servern.',

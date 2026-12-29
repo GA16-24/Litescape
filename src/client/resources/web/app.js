@@ -22,7 +22,7 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, materialChecked, pinIndex, pinTarget, shiftPins } from './local-lists.js';
-import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
+import { materialClaims, materialRemaining, materialsJson, materialTickKeys } from './materials.js';
 import {
   containerItems,
   entityItems,
@@ -3831,11 +3831,13 @@ function renderInspector() {
   const ticks = gathered();
   const checked = (m) => materialChecked(ticks, m.tick, data.legacyTicks.get(m.tick), data.spongeTicks?.[m.tick]);
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
+  const progress = materialsChecked();
   for (const m of data.mats) {
+    m.remaining = materialRemaining(m, progress);
     m.have = Math.min(pool[m.item] ?? 0, m.left);
     if (m.have) pool[m.item] -= m.have;
     m.need = m.left - m.have;
-    m.got = checked(m) || m.need === 0;
+    m.got = checked(m) || (m.need === 0 && (!S.status || m.remaining !== null));
   }
   const mats = data.mats
     .filter((m) => m.total && (!q || matches(m.n, q)) && (!S.hideGot || !m.got))
@@ -3871,22 +3873,27 @@ function renderInspector() {
       .slice(0, 300)
       .map((m) => {
         const idx = data.mats.indexOf(m);
-        const done = S.status && m.left === 0;
-        const placed = S.status
-          ? t('{ok} of {total} placed', { ok: m.ok, total: m.total })
-          : stacks(m.total, m.item, m.stack);
+        let placed, count;
+        if (!S.status) {
+          placed = stacks(m.total, m.item, m.stack);
+          count = `<b class="num">${fmt.format(m.total)}</b>`;
+        } else if (m.remaining === null) {
+          placed = t('Remaining unknown');
+          count = t('{n} total', { n: m.total });
+        } else {
+          placed = t('{ok} of {total} placed', { ok: m.ok, total: m.total });
+          count =
+            m.remaining === 0
+              ? `<span class="m-done">${ICON.check}</span>`
+              : t('<b class="num">{n}</b> left', { n: m.remaining });
+        }
         const held =
-          inv && S.haveNeed && !done && m.item !== 'minecraft:air'
+          inv && S.haveNeed && (!S.status || m.remaining > 0) && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
         const sub = [!hasName(m.n) && esc(m.n), placed, held].filter(Boolean).join(' · ');
-        const count = S.status
-          ? done
-            ? `<span class="m-done">${ICON.check}</span>`
-            : t('<b class="num">{n}</b> left', { n: m.left })
-          : `<b class="num">${fmt.format(m.total)}</b>`;
         const bar =
-          S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
+          m.remaining > 0 ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
         return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME || S.preview ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}${claimHtml(board, m)}</div>`;
       })
       .join(
@@ -6919,10 +6926,13 @@ function setGathered(n, on) {
   renderInspector();
 }
 
+function materialsChecked() {
+  return isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
+}
+
 function downloadMaterials() {
   const raw = S.matMode === 'raw' && hasRaw() ? rawCounts(S.data) : null;
-  const checked = isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
-  const json = materialsJson(S.data, { checked, hideItems: S.hideItems, raw });
+  const json = materialsJson(S.data, { checked: materialsChecked(), hideItems: S.hideItems, raw });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   link.download = 'materials.json';
@@ -6950,14 +6960,17 @@ $('block-report-dialog').addEventListener('close', () => {
 
 function copyMaterials() {
   const d = S.data;
+  const checked = materialsChecked();
   let rows = d.mats
     .filter((m) => m.total)
     .sort((a, b) => b.total - a.total)
-    .map((m) =>
-      S.status
-        ? `${m.name}\t${t('{n} left', { n: m.left })}\t${m.ok}/${m.total}`
-        : `${m.name}\t${m.total}\t${stacks(m.total, m.item, m.stack)}`,
-    )
+    .map((m) => {
+      if (!S.status) return `${m.name}\t${m.total}\t${stacks(m.total, m.item, m.stack)}`;
+      const remaining = materialRemaining(m, checked);
+      return remaining === null
+        ? `${m.name}\t${t('Remaining unknown')}\t${t('{n} total', { n: m.total })}`
+        : `${m.name}\t${t('{n} left', { n: remaining })}\t${m.ok}/${m.total}`;
+    })
     .concat(
       (S.hideItems ? [] : d.emats).map(
         (m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`,
