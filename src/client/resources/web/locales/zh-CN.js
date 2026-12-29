@@ -952,6 +952,7 @@ export default {
   Turntable: '环绕',
   Unassigned: '未分配',
   'Unavailable in the browser': '在浏览器中不可用',
+  'Unchecked blocks count as missing, even for leftovers.': '未检查视为未放置，余料也按此估算。',
   'Under each material, how many you carry and how many you still need.':
     '在每种材料下方显示你携带的数量和还需的数量。',
   Undo: '撤销',

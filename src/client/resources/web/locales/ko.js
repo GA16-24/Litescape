@@ -983,6 +983,7 @@ export default {
   Turntable: '턴테이블',
   Unassigned: '미배정',
   'Unavailable in the browser': '브라우저에서 사용할 수 없음',
+  'Unchecked blocks count as missing, even for leftovers.': '미확인 블록은 미설치로 보고 재료와 잔량을 계산합니다.',
   'Under each material, how many you carry and how many you still need.':
     '각 재료 아래에 가지고 있는 수와 더 필요한 수를 보여 줍니다.',
   Undo: '실행 취소',

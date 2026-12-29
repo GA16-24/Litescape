@@ -256,6 +256,56 @@ async function checkHeldDraft(browser, expect) {
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
 
+async function checkRawEstimate(browser, expect) {
+  for (const bed of [false, true]) {
+    const p = await browser.newPage({ locale: 'en-US' });
+    const view = fixture('view-placement');
+    const block = (name, props) => ({ ...view.palette[1], n: `minecraft:${name}`, p: props });
+    view.origin = [15, 64, 0];
+    view.size = [2, 1, 1];
+    view.palette = bed
+      ? [view.palette[0], block('red_bed', 'facing=east,part=foot'), block('red_bed', 'facing=east,part=head')]
+      : [view.palette[0], block('oak_slab', 'type=double')];
+    view.blocks = Buffer.from([1, 0, bed ? 2 : 1, 0]).toString('base64');
+    view.recipes = { items: { 'minecraft:oak_slab': { r: [[6, ...Array(3).fill(['minecraft:oak_planks'])]] } } };
+    let second = 5;
+    await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+    await p.route('**/api/status?*', (r) => {
+      const counts = Array(9).fill(0);
+      counts[1]++;
+      counts[second]++;
+      return r.fulfill({ json: { counts, status: Buffer.from([1, second]).toString('base64') } });
+    });
+    await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } });
+    });
+    await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+    await p.waitForSelector('[data-legend="5"]');
+    await p.click('[data-mat-mode="raw"]');
+    const estimate = 'Unchecked blocks count as missing, even for leftovers.';
+    const ingredients = 'Oak Planks\t3\t\n\nEach craft is rounded up. Left over: 4 Oak Slab';
+    const check = async (expected) => {
+      const panel = await p.locator('section:has(#copy-mats)').textContent();
+      expect(panel.includes(estimate) === (second === 5), panel);
+      expect(panel.includes('For the blocks not placed yet.') === (second !== 5), panel);
+      await p.click('#copy-mats');
+      const text = await p.evaluate(() => window.copied);
+      expect(text === expected, `Raw Copy: got "${text}", expected "${expected}"`);
+    };
+    await check(bed ? estimate : `${estimate}\n\n${ingredients}`);
+    if (!bed) {
+      second = 2;
+      await p.waitForSelector('[data-legend="5"]', { state: 'detached' });
+      await check(ingredients);
+    }
+    second = 1;
+    await p.waitForSelector('.big-pct strong:text-is("100%")');
+    await check('');
+    await p.close();
+  }
+}
+
 async function checkNavigation(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const state = fixture('state');
@@ -571,6 +621,7 @@ async function check(name, browserType, executablePath) {
       await checkDownloads(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
+    await checkRawEstimate(browser, expect);
     await checkSurroundings(browser, expect);
     if (name === 'chromium') {
       await checkShaderPacks(browser, expect);

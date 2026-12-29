@@ -1016,6 +1016,8 @@ export default {
   Turntable: 'Облёт',
   Unassigned: 'Не назначено',
   'Unavailable in the browser': 'Недоступно в браузере',
+  'Unchecked blocks count as missing, even for leftovers.':
+    'Непроверенные блоки считаются недостающими и при расчёте остатков.',
   'Under each material, how many you carry and how many you still need.':
     'Под каждым материалом: сколько у вас с собой и сколько ещё нужно.',
   Undo: 'Отменить',

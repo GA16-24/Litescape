@@ -952,6 +952,7 @@ export default {
   Turntable: '環繞',
   Unassigned: '尚未指派',
   'Unavailable in the browser': '無法在瀏覽器中使用',
+  'Unchecked blocks count as missing, even for leftovers.': '未檢查視為未放置，剩料也依此估算。',
   'Under each material, how many you carry and how many you still need.':
     '在每種材料下方顯示你攜帶的數量和還需的數量。',
   Undo: '復原',
