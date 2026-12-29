@@ -18,13 +18,15 @@ group = project.maven_group
 
 base { archivesName = project.archives_base_name }
 
+def lwjgl = findProperty('bundled_lwjgl')
+
 repositories {
 	exclusiveContent {
 		forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
 		filter { includeGroup 'maven.modrinth' }
 	}
-	// LWJGL publishes every platform's natives here; Mojang's mirror has only the ones Minecraft uses.
-	exclusiveContent {
+	// Bundled natives need every platform from Central. Minecraft can ship Mojang-only LWJGL builds.
+	if (lwjgl) exclusiveContent {
 		forRepository { mavenCentral() }
 		filter {
 			includeModule 'org.lwjgl', 'lwjgl-shaderc'
@@ -69,7 +71,6 @@ dependencies {
 	if (sc.current.parsed < '1.21.11') compileOnly 'org.jspecify:jspecify:1.0.1'
 	// The shaders tab translates packs with LWJGL's shaderc and spvc, which Minecraft ships only from 26.2 on.
 	// Before that, the jar carries them, built for this Minecraft's LWJGL and every platform Minecraft runs on.
-	def lwjgl = findProperty('bundled_lwjgl')
 	if (lwjgl) ['lwjgl-shaderc', 'lwjgl-spvc'].each { module ->
 		clientImplementation "org.lwjgl:$module:$lwjgl"
 		include "org.lwjgl:$module:$lwjgl"
