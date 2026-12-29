@@ -613,6 +613,8 @@ export default {
   'Problem {n} of {total}': '문제 {n} / {total}',
   Problems: '문제',
   Profile: '프로필',
+  'Progress update failed. Showing the last known counts.':
+    '진행 상황을 업데이트하지 못했습니다. 마지막으로 확인한 수량을 표시합니다.',
   'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
   Rain: '비',
   'Rates per hour, build order, how to turn it on': '시간당 효율, 건설 순서, 작동 방법',

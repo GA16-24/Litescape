@@ -625,6 +625,8 @@ export default {
   'Problem {n} of {total}': 'Problema {n} de {total}',
   Problems: 'Problemas',
   Profile: 'Perfil',
+  'Progress update failed. Showing the last known counts.':
+    'Não foi possível atualizar o progresso. As últimas quantidades conhecidas estão sendo exibidas.',
   'QR code for pairing a phone': 'Código QR para parear um celular',
   Rain: 'Chuva',
   'Rates per hour, build order, how to turn it on': 'Taxas por hora, ordem de construção, como ligar',
