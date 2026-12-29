@@ -26,6 +26,41 @@
   outline: 1px solid var(--border-strong);
   outline-offset: -2px;
 }
+/* Keep persistent errors clear of Review copy and the tools along the bottom. */
+#app.in-studio ~ #toasts:has(.error) {
+  inset: 68px 0 auto;
+  width: fit-content;
+  margin-inline: auto;
+  /* Below the orientation cube when the sidebar brings it near the center. */
+  @media (width <= 1240px) {
+    top: 156px;
+  }
+}
+#app.in-studio[inert] ~ #toasts:has(.error) {
+  visibility: hidden;
+}
+/* On compact windows only one drawer can be open. Leave 12px around it. */
+@media (580px <= width <= 960px) {
+  #app.in-studio:not(.st-hide) ~ #toasts:has(.error) {
+    inset-inline: 12px 306px;
+  }
+  #app.in-studio:not(.st-fold) ~ #toasts:has(.error) {
+    inset-inline: 247px 12px;
+  }
+}
+/* Below the minimum notification width plus a drawer, stack them vertically. */
+@media (width < 580px) {
+  #app.in-studio:not(.st-hide.st-fold) ~ #toasts:has(.error) {
+    top: 60px;
+  }
+  #app.in-studio:not(.st-hide.st-fold):has(~ #toasts .error) #nav-cube {
+    top: calc(4px + var(--toasts, 0px));
+  }
+  #app.in-studio:has(~ #toasts .error) :is(#st-nav, #st-panel) {
+    top: calc(52px + var(--toasts, 0px));
+    max-height: calc(100% - 60px - var(--toasts, 0px));
+  }
+}
 #studio .st-row,
 #studio button,
 #st-file,

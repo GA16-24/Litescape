@@ -886,10 +886,33 @@ async function studioRoof(page, source, dest) {
   await page.click('#st-header [data-action=undo]');
   await page.click('#st-header [data-action=redo]');
   await page.locator('[data-tool=replace]:enabled').waitFor();
+  // Put Review copy near the bottom, where a persistent write error used to swallow the retry click.
+  const review = page.locator('#st-panel [data-action=review]');
+  const win = await app.browserWindow(page);
+  const size = await win.evaluate((w) => w.getContentSize());
+  const height = await review.evaluate((button) => Math.ceil(button.getBoundingClientRect().bottom) + 32);
+  await win.evaluate((w, h) => w.setContentSize(w.getContentSize()[0], h), height);
+  await app.evaluate(
+    ({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+    },
+    join(home, 'missing', 'roof.litematic'),
+  );
+  await review.click();
+  await page.click('#st-dialog [data-action=save]');
+  const closeError = page.locator('#toasts .error .t-close');
+  await closeError.click({ trial: true });
+  assert.equal(await page.locator('#st-status').getAttribute('data-tone'), 'error');
+  assert.equal(await page.locator('#st-panel [data-action=reopen]').count(), 0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.click('#palette-input');
+  await page.keyboard.press('Escape');
+  await closeError.waitFor();
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, dest);
-  await page.click('#st-panel [data-action=review]');
+  await review.click();
+  assert.equal(await closeError.count(), 1);
   await page.click('#st-dialog [data-action=save]');
   const reopen = page.locator('#st-dialog [data-action=reopen]');
   await reopen.waitFor();
@@ -898,6 +921,7 @@ async function studioRoof(page, source, dest) {
   await reopen.click();
   await page.waitForURL((url) => url.href !== initial);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
+  await win.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
 }
 
 async function delayedOrderRecall(page) {
