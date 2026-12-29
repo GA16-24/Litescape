@@ -270,9 +270,13 @@ async function checkRawEstimate(browser, expect) {
     view.recipes = { items: { 'minecraft:oak_slab': { r: [[6, ...Array(3).fill(['minecraft:oak_planks'])]] } } };
     let second = 5;
     let failed = false;
+    let limited = false;
     await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
     await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
     await p.route('**/api/status?*', (r) => {
+      if (new URL(r.request().url()).searchParams.has('counts'))
+        return r.fulfill({ json: { counts: [0, 2, 0, 0, 0, 0, 0, 0, 0] } });
+      if (limited) return r.fulfill({ status: 429, json: { error: 'rate-limited' } });
       if (failed) return r.fulfill({ status: 503, json: { error: 'Service unavailable' } });
       const counts = Array(9).fill(0);
       counts[1]++;
@@ -280,6 +284,15 @@ async function checkRawEstimate(browser, expect) {
       return r.fulfill({ json: { counts, status: Buffer.from([1, second]).toString('base64') } });
     });
     await p.addInitScript(() => {
+      localStorage.setItem('litweb.notify', JSON.stringify({ done: true }));
+      Object.defineProperty(window, 'Notification', {
+        value: class {
+          static permission = 'granted';
+          constructor(title) {
+            window.lastNotification = title;
+          }
+        },
+      });
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } });
     });
     await p.goto(`${ORIGIN}/#/placement/${view.id}`);
@@ -301,8 +314,27 @@ async function checkRawEstimate(browser, expect) {
       failed = true;
       await p.locator('#updated-at').filter({ hasText: 'Service unavailable' }).waitFor();
       await check(expected);
+      if (second === 2) {
+        // Finished builds can see 100% in the background before the next full check supplies block details.
+        await p.evaluate(() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        });
+        await p.clock.setFixedTime(new Date(Date.now() + 31000));
+        await p.waitForSelector('.big-pct strong:text-is("100%")');
+        await p.waitForFunction(() => window.lastNotification === 'Build finished');
+        limited = true;
+        const cooldown = p.waitForResponse((r) => r.url().includes('/api/status?') && r.status() === 429);
+        await p.evaluate(() => {
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await cooldown;
+        await check(expected);
+        limited = false;
+      }
       failed = false;
       await p.waitForSelector('.chip.live');
+      if (second === 2) await p.waitForSelector('.big-pct strong:text-is("50.0%")');
     };
     await check(bed ? estimate : `${estimate}\n\n${ingredients}`);
     if (bed) {
