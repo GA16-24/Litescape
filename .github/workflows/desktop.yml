@@ -16,7 +16,10 @@ on:
       - open-look/*.mjs
       - src/client/resources/web/blockentities.js
       - src/client/resources/web/fileview.js
+      - src/client/resources/web/official-names.js
       - src/client/resources/web/schematic.js
+      - src/client/resources/web/schematic-diff.js
+      - src/client/resources/web/sections.js
       - src/client/resources/web/shapes/*.js
       - src/client/resources/web/translate.js
       - web-dev/app-starts.mjs
