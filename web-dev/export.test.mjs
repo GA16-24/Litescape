@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildPage, exportFromViewer } from '../src/client/resources/web/export.js';
 import { fileName } from '../src/client/resources/web/export-assets.js';
-import { MC_LOCALE } from '../src/client/resources/web/translate.js';
+import { LANGS, MC_LOCALE } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const FX = new URL('../website/fixtures/', import.meta.url);
@@ -130,7 +130,7 @@ test('the disclosure counts only inventories with items inside the exported buil
 
 test('an export has no world coordinates, player names or server details by default', async () => {
   const { page, data } = await exportOf();
-  const { files, ...rest } = data;
+  const { files, locales, ...rest } = data;
   const text = JSON.stringify(rest);
   // Outside the packed data the page is index.html and style.css, so a word they already have ("test") isn't a leak.
   const shell = page.html.replace(/id="litescape-export">[^<]*/, '');
@@ -387,8 +387,14 @@ test('inline styles omit standalone comments and indentation but keep strings an
 test('the page carries every file the viewer loads, and a typical build stays small', async () => {
   const { page, data } = await exportOf();
   assert.ok(!data.files['studio.js'] && !data.files['studio-locales.js']);
-  assert.ok(!data.files['locales/de.js'].includes('Opposite corner'));
-  for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
+  for (const lang of Object.keys(LANGS)) {
+    if (lang === 'en') continue;
+    const path = `locales/${lang}.js`;
+    const source = data.locales.map((row) => row[path]).join('');
+    assert.equal(source, readFileSync(new URL(path, WEB), 'utf8'), path);
+    assert.ok(!source.includes('Opposite corner'));
+  }
+  for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js'])
     assert.ok(data.files[f], `${f} is missing`);
   assert.ok(
     !data.files['comparison.js'] && !data.files['comparison-locales.js'] && !page.html.includes('.comparison-filters'),
