@@ -26,6 +26,12 @@
   outline: 1px solid var(--border-strong);
   outline-offset: -2px;
 }
+/* Keep persistent errors clear of Review copy and the tools along the bottom. */
+#app.in-studio ~ #toasts:has(.error) {
+  inset: 68px 0 auto;
+  width: fit-content;
+  margin-inline: auto;
+}
 #studio .st-row,
 #studio button,
 #st-file,
