@@ -108,6 +108,7 @@ export const Menu = {
   },
 };
 export const nativeTheme = { themeSource: 'system' };
+export const nativeImage = {};
 export const screen = { getAllDisplays: () => [] };
 export const shell = { openExternal: (url) => stub.opened.push(url), openPath: async () => '' };
 export const dialog = { showOpenDialog: async () => ({ canceled: true }), showMessageBox: async () => ({}) };

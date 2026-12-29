@@ -1,0 +1,28 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>svg > g[id]:not(:target) { display: none; }</style>
+
+  <!-- Official Fabric cloth by unascribed, CC0 1.0. Converted the original pixel grid to paths.
+       https://github.com/FabricMC/community/tree/b377e741d2492673563019f4849ed3236e6b0de1/media/unascribed -->
+  <g id="fabric" shape-rendering="crispEdges">
+    <path fill="#38342a" d="M9 1h1v1H9zM8 2h1v1H8zM10 2h1v1H10zM8 3h1v1H8zM11 3h1v1H11zM7 4h1v1H7zM9 4h1v1H9zM12 4h1v1H12zM6 5h1v1H6zM10 5h1v1H10zM13 5h1v1H13zM5 6h1v1H5zM11 6h1v1H11zM13 6h2v1H13zM4 7h1v1H4zM12 7h1v1H12zM14 7h1v1H14zM3 8h1v1H3zM12 8h2v1H12zM2 9h1v1H2zM11 9h1v1H11zM2 10h1v1H2zM10 10h1v1H10zM3 11h1v1H3zM9 11h1v1H9zM4 12h1v1H4zM8 12h1v1H8zM5 13h1v1H5zM7 13h2v1H7zM6 14h2v1H6z"/>
+    <path fill="#dbd0b4" d="M9 2h1v1H9zM10 3h1v1H10zM8 4h1v1H8zM11 4h1v1H11zM8 5h2v1H8zM12 5h1v1H12zM6 6h2v1H6zM9 6h2v1H9zM5 7h4v1H5zM4 8h2v1H4zM7 8h3v1H7zM4 9h3v1H4zM9 9h1v1H9zM5 10h3v1H5zM6 11h2v1H6z"/>
+    <path fill="#c6bca5" d="M9 3h1v1H9zM7 5h1v1H7zM8 6h1v1H8zM9 7h2v1H9zM6 8h1v1H6zM7 9h2v1H7z"/>
+    <path fill="#bcb29c" d="M10 4h1v1H10zM11 5h1v1H11zM12 6h1v1H12zM11 7h1v1H11zM10 8h2v1H10zM10 9h1v1H10zM8 10h2v1H8zM8 11h1v1H8zM7 12h1v1H7z"/>
+    <path fill="#807a6d" d="M13 7h1v1H13z"/>
+    <path fill="#aea694" d="M3 9h1v1H3zM4 10h1v1H4zM5 11h1v1H5zM6 12h1v1H6z"/>
+    <path fill="#9a927e" d="M3 10h1v1H3zM4 11h1v1H4zM5 12h1v1H5zM6 13h1v1H6z"/>
+  </g>
+
+  <g id="folder">
+    <path fill="#566783" d="M1 3h5l2 2h7v8H1z"/>
+    <path fill="#93a5bf" d="M1 6h14v7H1z"/>
+  </g>
+  <g id="running">
+    <rect x="1" y="2" width="14" height="10" rx="2" fill="#627c9a"/>
+    <path fill="#fff" d="M6 4v6l5-3z"/>
+    <path stroke="#8199b5" stroke-width="1.5" d="M4 14h8"/>
+  </g>
+  <g id="loader" fill="none" stroke="#8190a5" stroke-linejoin="round" stroke-width="1.5">
+    <path d="m1 5 7-3.5L15 5 8 8.5zM1 8l7 3.5L15 8M1 11l7 3.5 7-3.5"/>
+  </g>
+</svg>

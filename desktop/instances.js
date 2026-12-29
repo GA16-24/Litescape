@@ -504,7 +504,11 @@ export function scan(roots, folders, mods, includeOwners = false) {
     }
   }
   const fallback = [];
-  const readPack = (dir) => prismInstance(dir, 'MultiMC') ?? curseforgeInstance(dir);
+  const readPack = (dir) => {
+    // Prism and PolyMC also use mmc-pack.json. A library search only infers the launcher.
+    const pack = prismInstance(dir, 'MultiMC');
+    return pack ? { ...pack, inferredLauncher: true } : curseforgeInstance(dir);
+  };
   for (const i of extraProfiles(roots, readPack, t('Game folder'), t('Running game'))) {
     if (i.fabric == null) fallback.push(i);
     else found.push(i);

@@ -78,7 +78,6 @@ export default {
   Install: 'Installieren',
   'Install and restart': 'Installieren und neu starten',
   'Install the mod': 'Mod installieren',
-  'Install {version}': '{version} installieren',
   'Installing…': 'Installation läuft…',
   'Instance folders': 'Instanzordner',
   'Invalid Fabric server launcher. Check your connection and try again':
@@ -120,6 +119,7 @@ export default {
     other: 'Es fehlen {mods}. Mit „{action}“ werden sie von Modrinth heruntergeladen.',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Auf Modrinth gibt es {mod} noch nicht für Minecraft {mc}',
+  'More setup options': 'Weitere Einrichtungsoptionen',
   'New Window': 'Neues Fenster',
   'No Minecraft instances found.': 'Keine Minecraft-Instanzen gefunden.',
   'No folders added yet.': 'Noch keine Ordner hinzugefügt.',
@@ -140,6 +140,7 @@ export default {
   'Release notes · {notes}': 'Versionshinweise · {notes}',
   Reload: 'Neu laden',
   Remove: 'Entfernen',
+  'Remove all copies of Litescape from {name}?': 'Alle Kopien von Litescape aus „{name}“ entfernen?',
   'Remove {folder}': '{folder} entfernen',
   'Report a Bug…': 'Fehler melden…',
   'Running at localhost': 'Läuft auf localhost',
@@ -213,6 +214,7 @@ export default {
   Undo: 'Rückgängig',
   Unfreeze: 'Auftauen',
   'Update Litescape': 'Litescape aktualisieren',
+  'Update to {version}': 'Auf {version} aktualisieren',
   'Update verified': 'Update überprüft',
   'Use your package manager or a writable installation of Litescape.':
     'Verwende deine Paketverwaltung oder installiere Litescape an einem beschreibbaren Ort.',

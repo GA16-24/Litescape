@@ -119,9 +119,10 @@ test('drop.cjs exposes minimal IPC bridges only on matching top frames and syncs
 
   const home = loadDrop('file:///C:/Program%20Files/Litescape/waiting.html');
   assert.deepEqual(Object.keys(home.exposed), ['litescapeHome']);
+  await home.exposed.litescapeHome.launcherIcons('/untrusted');
   await home.exposed.litescapeHome.schematics();
   await home.exposed.litescapeHome.openSchematicId('abc');
-  assert.deepEqual(home.invoked, [['home-schematics'], ['open-schematic-id', 'abc']]);
+  assert.deepEqual(home.invoked, [['home-launcher-icons'], ['home-schematics'], ['open-schematic-id', 'abc']]);
 
   for (const [url, opts] of [
     ['http://127.0.0.1:8723/', {}],

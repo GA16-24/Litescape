@@ -76,7 +76,6 @@ export default {
   Install: 'インストール',
   'Install and restart': 'インストールして再起動',
   'Install the mod': 'MOD を導入',
-  'Install {version}': '{version} をインストール',
   'Installing…': 'インストール中…',
   'Instance folders': 'インスタンスフォルダー',
   'Invalid Fabric server launcher. Check your connection and try again':
@@ -116,6 +115,7 @@ export default {
     other: '{mods} がありません。「{action}」で Modrinth からダウンロードします。',
   },
   'Modrinth has no {mod} for Minecraft {mc} yet': 'Modrinth にはまだ Minecraft {mc} 用の {mod} がありません',
+  'More setup options': 'その他のセットアップオプション',
   'New Window': '新規ウインドウ',
   'No Minecraft instances found.': 'Minecraft のインスタンスが見つかりません。',
   'No folders added yet.': 'まだフォルダーが追加されていません。',
@@ -136,6 +136,7 @@ export default {
   'Release notes · {notes}': 'リリースノート · {notes}',
   Reload: '再読み込み',
   Remove: '削除',
+  'Remove all copies of Litescape from {name}?': '「{name}」から Litescape をすべて削除しますか？',
   'Remove {folder}': '{folder} を削除',
   'Report a Bug…': '不具合を報告…',
   'Running at localhost': 'localhost で実行中',
@@ -210,6 +211,7 @@ export default {
   Undo: '元に戻す',
   Unfreeze: '再開',
   'Update Litescape': 'Litescape を更新',
+  'Update to {version}': '{version} に更新',
   'Update verified': '更新を検証しました',
   'Use your package manager or a writable installation of Litescape.':
     'パッケージマネージャーを使用するか、書き込み可能な場所に Litescape をインストールしてください。',

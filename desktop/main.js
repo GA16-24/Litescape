@@ -1,6 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, screen, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  screen,
+  shell,
+} from 'electron';
+import { applicationIcons } from './application-icons.js';
 import { addBackForward } from './backforward.js';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
@@ -278,9 +290,20 @@ function setupInstaller() {
       fresh,
     );
   let known = new Set();
+  const icons = applicationIcons({ app, nativeImage });
+  let launchers = new Set();
+  ipcMain.handle('home-launcher-icons', (e) => {
+    if (e.senderFrame !== e.sender.mainFrame || e.senderFrame?.url !== new URL('./waiting.html', import.meta.url).href)
+      throw new Error('Not allowed from this page');
+    return icons(launchers);
+  });
   const list = async () => {
     const instances = await discover();
     known = new Set(instances.map((i) => i.key));
+    const folders = new Set([t('Folder'), t('Game folder'), t('Running game')]);
+    launchers = new Set(
+      instances.filter((i) => !i.inferredLauncher && !folders.has(i.launcher)).map((i) => i.launcher),
+    );
     return { mod: version && { version }, instances };
   };
   const changed = () => new Error(t('The instance changed. Check the list and try again.'));
