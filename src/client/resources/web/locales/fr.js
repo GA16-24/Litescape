@@ -1015,6 +1015,7 @@ export default {
   Turntable: 'Tour complet',
   Unassigned: 'Non attribuée',
   'Unavailable in the browser': 'Indisponible dans le navigateur',
+  'Unchecked blocks count as missing, even for leftovers.': 'Blocs non vérifiés supposés manquants, surplus compris.',
   'Under each material, how many you carry and how many you still need.':
     'Sous chaque matériau, combien vous en avez sur vous et combien il en manque.',
   Undo: 'Annuler',

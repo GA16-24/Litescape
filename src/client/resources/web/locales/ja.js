@@ -997,6 +997,7 @@ export default {
   Turntable: 'ターンテーブル',
   Unassigned: '未割り当て',
   'Unavailable in the browser': 'ブラウザーでは使用不可',
+  'Unchecked blocks count as missing, even for leftovers.': '未確認は未設置として材料と余りを計算します。',
   'Under each material, how many you carry and how many you still need.':
     '各素材の下に、持っている数とあと必要な数を表示します。',
   Undo: '元に戻す',

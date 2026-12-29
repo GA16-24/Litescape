@@ -5971,7 +5971,7 @@ function matHeadHtml(n, extra = '') {
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
-/** The build's blocks (only those still missing while progress is known) and entity items as raw materials; null without recipes. */
+/** Raw ingredients and leftovers after crediting verified placements. */
 function rawCounts(data) {
   const rec = data.recipes;
   if (!rec) return null;
@@ -5985,6 +5985,8 @@ function rawCounts(data) {
   const { raw, left } = rawMaterials(need, rec.items);
   const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || nameOf(a[0]).localeCompare(nameOf(b[0]), lang));
   const r = { raw: sorted(raw), left: sorted(left) };
+  if (S.status && data.mats.some((m) => m.unverified))
+    r.estimate = t('Unchecked blocks count as missing, even for leftovers.');
   r.note = r.left.length
     ? t('Each craft is rounded up. Left over: {items}', {
         items: r.left.map(([id, n]) => `${fmt.format(n)} ${nameOf(id)}`).join(', '),
@@ -6003,14 +6005,15 @@ function rawHtml(data, q) {
     const src = m ? matIcon(m) : textureUrl(data.recipes.items[id]?.i);
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
-  return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
+  const entities = data.emats.length && !S.hideItems;
+  return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}${r.estimate ? `<div class="mats-more">${r.estimate}</div>` : ''}<div class="mats">${rows
     .map(([id, n]) => {
       const sub = stacks(n, id, data.recipes.items[id]?.stack);
       return `<div class="mat">${icon(id)}<span class="m-name">${esc(nameOf(id))}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`;
     })
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
-    S.status
-      ? `<div class="mats-more">${t(data.emats.length && !S.hideItems ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
+    S.status && (!r.estimate || entities)
+      ? `<div class="mats-more">${t(entities ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
       : ''
   }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
 }
@@ -6979,7 +6982,8 @@ function copyMaterials() {
     .concat((S.hideItems ? [] : d.cmats).map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
   if (r) rows = r.raw.map(([id, n]) => `${nameOf(id)}\t${n}\t${stacks(n, id, d.recipes.items[id]?.stack)}`);
-  navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
+  const text = [r?.estimate, rows.join('\n'), r?.note].filter(Boolean).join('\n\n');
+  navigator.clipboard.writeText(text).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
   );

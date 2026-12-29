@@ -1011,6 +1011,7 @@ export default {
   Turntable: 'Drehteller',
   Unassigned: 'Nicht zugewiesen',
   'Unavailable in the browser': 'Im Browser nicht verfügbar',
+  'Unchecked blocks count as missing, even for leftovers.': 'Ungeprüft zählt als fehlend, auch für Reste.',
   'Under each material, how many you carry and how many you still need.':
     'Unter jedem Material, wie viel du dabeihast und wie viel dir noch fehlt.',
   Undo: 'Rückgängig',

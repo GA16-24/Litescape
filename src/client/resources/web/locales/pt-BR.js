@@ -1009,6 +1009,8 @@ export default {
   Turntable: 'Giro completo',
   Unassigned: 'Sem atribuição',
   'Unavailable in the browser': 'Indisponível no navegador',
+  'Unchecked blocks count as missing, even for leftovers.':
+    'Blocos não verificados contam como faltantes, até nas sobras.',
   'Under each material, how many you carry and how many you still need.':
     'Abaixo de cada material, quantos você carrega e quantos ainda faltam.',
   Undo: 'Desfazer',
