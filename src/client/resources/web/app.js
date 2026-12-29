@@ -2360,13 +2360,13 @@ async function pollStatus(now) {
       if (changed) S.statusSig = r.status;
       S.counts = r.counts;
       if (r.status !== undefined) {
+        S.statusErr = null;
         S.placed = r.placed || null;
         S.shortfalls = r.shortfalls;
         S.contents = r.contents || null;
       }
       S.contentsOff = r.contentsOff;
       S.statusAt = Date.now();
-      S.statusErr = null;
       if (changed) {
         const was = walkIndex();
         const wasSt = was >= 0 ? S.status?.[was] : 0;
