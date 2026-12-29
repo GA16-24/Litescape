@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildPage, fileName } from '../src/client/resources/web/export.js';
-import { MC_LOCALE } from '../src/client/resources/web/translate.js';
+import { buildPage, exportFromViewer } from '../src/client/resources/web/export.js';
+import { fileName } from '../src/client/resources/web/export-assets.js';
+import { LANGS, MC_LOCALE } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
 const FX = new URL('../website/fixtures/', import.meta.url);
@@ -105,6 +106,10 @@ async function exportOf(opts = {}) {
     name: 'Cottage copy',
     ...opts,
   });
+  return unpack(page);
+}
+
+async function unpack(page) {
   const m = /<script type="text\/plain" id="litescape-export">([^<]*)<\/script>/.exec(page.html);
   const gz = new Blob([Buffer.from(m[1], 'base64')]).stream().pipeThrough(new DecompressionStream('gzip'));
   return { page, data: await new Response(gz).json() };
@@ -125,7 +130,7 @@ test('the disclosure counts only inventories with items inside the exported buil
 
 test('an export has no world coordinates, player names or server details by default', async () => {
   const { page, data } = await exportOf();
-  const { files, ...rest } = data;
+  const { files, locales, ...rest } = data;
   const text = JSON.stringify(rest);
   // Outside the packed data the page is index.html and style.css, so a word they already have ("test") isn't a leak.
   const shell = page.html.replace(/id="litescape-export">[^<]*/, '');
@@ -316,6 +321,22 @@ test('pinned notes go in as a block of the build and plain text, nothing else', 
   assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
 });
 
+test('the export disclosure compares game names saved for this build across languages', async () => {
+  const labels = { 'minecraft:oak_planks': 'Boards', 'minecraft:leather': 'Hide' };
+  const unrelated = { 'minecraft:beacon': 'Beacon' };
+  for (const japanese of [null, unrelated, { 'minecraft:oak_planks': 'Boards' }]) {
+    const { page } = await exportOf({ readNames: async (code) => (code === 'ja_jp' ? japanese : labels) });
+    assert.deepEqual(page.missingNameLanguages, ['ja']);
+    assert.equal(page.named, false);
+  }
+  const full = await exportOf({ readNames: async () => labels });
+  assert.equal(full.page.named, true);
+  assert.deepEqual(full.page.missingNameLanguages, []);
+  const empty = await exportOf({ readNames: async () => unrelated });
+  assert.equal(empty.page.named, false);
+  assert.deepEqual(empty.page.missingNameLanguages, []);
+});
+
 test('the file names what it holds in every language, and nothing else', async () => {
   const readNames = async (code) =>
     code === 'de_de'
@@ -369,9 +390,9 @@ test('the file name works on every system', () => {
   assert.equal(fileName('x'.repeat(200)), `${'x'.repeat(80)}.html`);
 });
 
-test('inline styles omit lint directives and indentation but keep strings and adjacent rules', async () => {
+test('inline styles omit standalone comments and indentation but keep strings and adjacent rules', async () => {
   const directive = '/* biome-ignore lint/style/noDescendingSpecificity: keep order */';
-  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n.note { content: "${directive}"; }`;
+  const css = `.note::before {\n  content: "a\\\n  b";\n  color: red;\n}\n  ${directive}\n  /* description */\n.note { content: "${directive}"; }`;
   const read = async (f) => (f === 'style.css' ? css : readFileSync(new URL(f, WEB), 'utf8'));
   const { page } = await exportOf({ read });
   assert.ok(
@@ -382,13 +403,107 @@ test('inline styles omit lint directives and indentation but keep strings and ad
 test('the page carries every file the viewer loads, and a typical build stays small', async () => {
   const { page, data } = await exportOf();
   assert.ok(!data.files['studio.js'] && !data.files['studio-locales.js']);
-  assert.ok(!data.files['locales/de.js'].includes('Opposite corner'));
-  for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js', 'locales/de.js'])
+  for (const lang of Object.keys(LANGS)) {
+    if (lang === 'en') continue;
+    const path = `locales/${lang}.js`;
+    const source = data.locales.map((row) => row[path]).join('');
+    assert.equal(source, readFileSync(new URL(path, WEB), 'utf8'), path);
+    assert.ok(!source.includes('Opposite corner'));
+  }
+  for (const f of ['app.js', 'mesher.js', 'order.js', 'i18n.js', 'vendor/three.module.min.js'])
     assert.ok(data.files[f], `${f} is missing`);
   assert.ok(
     !data.files['comparison.js'] && !data.files['comparison-locales.js'] && !page.html.includes('.comparison-filters'),
   );
   assert.ok(!page.html.includes('src="app.js"') && !page.html.includes('href="style.css"'));
   assert.ok(!page.html.includes('logo.svg"'), 'the logo is a file next to the page');
+  assert.ok(!data.files['export.js']);
+  assert.ok(data.files['export-assets.js']);
   assert.ok(page.bytes < 1e6, `the cottage's page is ${page.bytes} bytes`);
+});
+
+test('local lookup records never cross the palette or names boundary', async () => {
+  const id = 'minecraft:oak_planks';
+  const privateLabels = {
+    names: { [id]: 'local-only official' },
+    english: { [id]: 'local-only English' },
+    aliases: [{ [id]: 'local-only override' }],
+  };
+  const palette = view.palette.map(
+    (e) =>
+      e && {
+        ...e,
+        name: 'local-only label',
+        search: privateLabels,
+        ...(e.f && { f: { ...e.f, label: 'local-only fluid' } }),
+      },
+  );
+  const { data, page } = await exportOf({
+    view: { ...view, palette, ...privateLabels },
+    readNames: async (code) => (code === 'de_de' ? { [id]: 'exportable control' } : privateLabels),
+  });
+  assert.equal(data.names.de[id], 'exportable control');
+  assert.ok(!JSON.stringify(data).includes('local-only'));
+  assert.ok(!page.html.includes('local-only'));
+  assert.deepEqual(data.view.palette, (await exportOf()).data.view.palette);
+});
+
+test('a new web export fetches only the assets that failed on the previous save', async (t) => {
+  const texture = 'minecraft:block/oak_planks';
+  const png = 'tex/minecraft/block/oak_planks';
+  const names = 'api/names?lang=ja_jp';
+  const label = { 'minecraft:oak_stairs': 'テスト用の階段' };
+  const requests = [];
+  let missing = true;
+  globalThis.location = new URL('https://viewer.invalid/');
+  t.after(() => {
+    delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url);
+    if (missing && url === png) return new Response(null, { status: 404 });
+    if (missing && url === names) return new Response(null, { status: 500 });
+    if (url.startsWith('tex/')) return new Response(PNG);
+    if (url.startsWith('api/names?')) return Response.json(url === names ? label : {});
+    return new Response(readFileSync(new URL(url, WEB)));
+  });
+
+  const save = async () => (await unpack(await exportFromViewer(view, { name: 'Cottage' }))).data;
+  const first = await save();
+  assert.equal(first.tex[texture], undefined);
+  assert.deepEqual(first.names.ja, {});
+  assert.equal(requests.filter((url) => url === png || url === names).length, 2);
+
+  requests.length = 0;
+  missing = false;
+  const second = await save();
+  assert.deepEqual(requests.sort(), [names, png]);
+  assert.equal(second.tex[texture], Buffer.from(PNG).toString('base64'));
+  assert.deepEqual(second.names.ja, label);
+});
+
+test('Desktop exports only the current saved labels after changing or removing a pack', async (t) => {
+  const id = 'minecraft:oak_planks';
+  const model = {
+    size: [1, 1, 1],
+    origin: [0, 0, 0],
+    blocks: new Uint16Array([0]),
+    tex: [],
+    palette: [{ n: id, p: '', q: [], name: 'private lookup' }],
+  };
+  let label;
+  globalThis.location = new URL('litescape-app://viewer/');
+  t.after(() => {
+    delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!url.startsWith('api/names?')) return new Response(readFileSync(new URL(url, WEB)));
+    if (url.includes('search')) return Response.json({ [id]: 'private lookup' });
+    return label ? Response.json({ [id]: label }) : new Response(null, { status: 404 });
+  });
+  for (label of ['Saved pack A', 'Saved pack B', undefined]) {
+    const { data } = await unpack(await exportFromViewer(model, { name: 'Test' }));
+    for (const names of Object.values(data.names)) assert.deepEqual(names, label ? { [id]: label } : {});
+    assert.ok(!JSON.stringify(data).includes('private lookup'));
+  }
 });

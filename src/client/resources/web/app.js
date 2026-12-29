@@ -1,6 +1,7 @@
 import { loadImage, skinUrl, textureUrl, unpack, useLook, usePack } from './assets.js';
 import { shelves, slots } from './atlas.js';
 import { blockReport, reportText } from './block-report.js';
+import { browserNames, importLanguage, officialLink } from './browser-names.js';
 import { updateNear } from './clipping.js';
 import {
   apiJson,
@@ -12,7 +13,7 @@ import {
   serverStatus,
 } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
-import { exportFromViewer, fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export.js';
+import { fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export-assets.js';
 import { hashOf, showHash } from './hash.js';
 import { Heads } from './heads.js';
 import { demoLanguage, fmt, LANGS, lang, MC_LOCALE, pickLanguage, t, translateDom } from './i18n.js';
@@ -21,8 +22,18 @@ import { Iris } from './iris.js';
 import { shortcutKey } from './keys.js';
 import { layerQuads, layerTextures, placedQuads } from './layers.js';
 import { localLists, MAX_PINS, materialChecked, pinIndex, pinTarget, shiftPins } from './local-lists.js';
-import { materialClaims, materialsJson, materialTickKeys } from './materials.js';
-import { containerItems, entityItems, matches, nameOf, pageTitle, pretty, useNames } from './names.js';
+import { materialClaims, materialRemaining, materialsJson, materialTickKeys } from './materials.js';
+import {
+  containerItems,
+  entityItems,
+  hasName,
+  matches,
+  nameLoader,
+  nameOf,
+  pageTitle,
+  pretty,
+  searchNames,
+} from './names.js';
 import { claim, clip, messages, recordProgress, shareEvents, statusPoll } from './notify.js';
 import { ACTIVATES, FALLS, FLOATING, FLUID, LAVA } from './order.js';
 import { forgetFile, keepFile, keptFile, readPack } from './pack.js';
@@ -79,7 +90,6 @@ holdImeKeys(window);
 
 // Set when this is a page saved with Export as web page (export.js): one view and its textures, no server.
 const EXPORT = globalThis.litescapeExport || null;
-if (EXPORT) useNames(EXPORT.names[lang]);
 // Set when no game, app or server is behind the page, which shows schematic files by itself (files.js).
 const FILES = !EXPORT && document.querySelector('meta[name="litescape-files"]') ? await import('./files.js') : null;
 const COMPARISON = document.documentElement.hasAttribute('data-comparison') ? await import('./comparison.js') : null;
@@ -595,6 +605,7 @@ enterStudio.onclick = async () => {
       file: () => viewName(S.desc) || S.data.name,
       fit,
       layer: setLayer,
+      layerRange,
       measure: (on) => setPickMode(on ? 'measure' : null),
       endpoint: measureClick,
       preview: studioPreview,
@@ -1188,14 +1199,15 @@ function viewUrl(desc) {
   return `api/view?type=${desc.type}&id=${encodeURIComponent(desc.id || '')}${saved}`;
 }
 
-let namesLoad = null;
-/** The game's names in the reader's language, once. Without them (an older mod's block table, the website) ids make English ones. */
-const loadNames = () => {
-  namesLoad ??= api(`api/names?lang=${MC_LOCALE[lang]}`).then(useNames, () => {
-    namesLoad = null; // ask again with the next view
-  });
-  return namesLoad;
-};
+const labels = nameLoader(readNames);
+async function readNames() {
+  const code = MC_LOCALE[lang];
+  if (EXPORT || FILES) return browserNames(code, EXPORT?.names[lang], EXPORT?.names.en);
+  if (location.protocol === 'litescape-app:') return api(`api/names?lang=${code}&search`);
+  const get = (locale) => api(`api/names?lang=${locale}`).catch(() => null);
+  const [names, english] = await Promise.all([get(code), lang === 'en' ? null : get(MC_LOCALE.en)]);
+  return { names, english };
+}
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
 async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
@@ -1244,6 +1256,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   studioLoad = resume ? token : null;
   S.loadingKey = token;
   const big = S.data && !changedView;
+  if (desc.type === 'file' && S.data?.swapped) renderInspector(); // Disable Save while the old palette is visible.
   if (S.connected === false) {
     retryView(S);
     if (!S.data) return readOnly ? showUnpaired() : showOffline();
@@ -1253,7 +1266,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   try {
     const local = radius !== null;
     const url = viewUrl(desc) + (local ? `&margin=${radius}` : '');
-    const [data] = await Promise.all([api(url), loadNames()]);
+    const [data] = await Promise.all([api(url), labels.load()]);
     if (S.loadingKey !== token) return;
     if (local) {
       if (radius && !data.previewRadius) data.previewUnavailable = true;
@@ -1372,6 +1385,9 @@ function prepare(data, atlas, refit, local) {
     e.mid = ids.get(e.n);
     list[e.mid].pal.push(i);
   });
+  data.missingNames = data.mats.some((m) => !hasName(m.n));
+  data.needLanguage = data.mats.some((m) => m.n.startsWith('minecraft:') && !hasName(m.n)) && labels.recovery;
+  nameHelp(data);
   data.itemAmount = itemAmounts(data);
   data.emats = entityItems(data.entities).map(([id, total]) => ({
     id,
@@ -1958,8 +1974,10 @@ async function substitute(want, use, on) {
   }
 }
 
-const blockCache = new Map(); // block id -> Promise of its /api/block reply
+// Keep pending lookups with the table that started them, including retries after a failed read.
+let catalog = { blocks: new Map() };
 function blockInfo(id) {
+  const blockCache = catalog.blocks;
   if (!blockCache.has(id))
     blockCache.set(
       id,
@@ -1970,16 +1988,15 @@ function blockInfo(id) {
     );
   return blockCache.get(id);
 }
-let blockList = null; // Promise of the /api/blocks rows
-function blocksToPick() {
-  blockList ??= api('api/blocks').then(
+function blocksToPick(table) {
+  table.list ??= api('api/blocks').then(
     (r) => r.blocks,
     (err) => {
-      blockList = null;
+      table.list = null;
       throw err;
     },
   );
-  return blockList;
+  return table.list;
 }
 
 /** Redraws the open view from its download with this window's swaps, without downloading it again; false when that failed. */
@@ -2016,6 +2033,7 @@ function canEditSwaps() {
 
 async function swapTo(from, to, loadToken) {
   const key = keyOf(S.desc);
+  const table = catalog;
   S.pendingSwaps++;
   try {
     await blockInfo(to);
@@ -2026,7 +2044,7 @@ async function swapTo(from, to, loadToken) {
     if ($('settings').open) syncLangButton();
   }
   const list = S.swaps.get(key) || [];
-  if (loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
+  if (table !== catalog || loadToken !== S.data?.loadToken || !canEditSwaps() || keyOf(S.desc) !== key) return;
   if (list.length >= 64) return toast(t('A view can have at most 64 swaps'), '', { error: true });
   S.swaps.set(key, [...list, { from, to }]);
   reswap();
@@ -2085,7 +2103,13 @@ function currentFarmView() {
   );
 }
 
-const canSaveSwaps = () => !S.busy.has('swap-save') && (!FARM_TEST || currentFarmView());
+function canSaveSwaps() {
+  if (!S.desc || !S.raw || !S.data || S.busy.has('swap-save')) return false;
+  if (FARM_TEST) return currentFarmView();
+  if (S.desc.type !== 'file') return true;
+  // saveSwapped compares palette entries by identity. They must come from the same read.
+  return S.raw.data.sec === S.data.sec && (!S.loadingKey || S.loadingKey === S.data.loadToken);
+}
 const saveSwapsButton = (label) =>
   `<button type="button" class="btn sm" data-swap-save ${canSaveSwaps() ? '' : 'disabled'}>${ICON.download}${label}</button>`;
 
@@ -2247,16 +2271,17 @@ async function saveSwapped() {
 let picking = null; // the view and options for replacing a block while the palette is open
 async function openSwapPicker(from, opener, current) {
   const parent = parentSearch;
+  const table = catalog;
   const d = S.data,
     owner = studio;
   let rows;
   try {
-    rows = await blocksToPick();
+    rows = await blocksToPick(table);
   } catch (err) {
     toast(t("Couldn't list the blocks"), err.message, { error: true });
     return;
   }
-  if (owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
+  if (table !== catalog || owner !== studio || d !== S.data || !canEditSwaps() || (owner && !current())) return;
   const m = d?.mats.find((m) => m.n === from);
   if (!m) return;
   const keys = (d.palette[m.pal[0]].p || '').replace(/=[^,]*/g, '');
@@ -2276,7 +2301,7 @@ function swapItems(q) {
   for (const [n, icon, k, be] of rows) {
     if (n === from) continue;
     const title = nameOf(n);
-    const hit = q ? Math.max(...[title, pretty(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
+    const hit = q ? Math.max(...[...searchNames(n), n].map((s) => score(q, s.toLowerCase()))) : 1;
     if (!hit) continue;
     const lost = held && !keepsData(from, fromBe, n, be);
     const why = lost ? t('{block} would lose the items, text or patterns these blocks hold', { block: title }) : '';
@@ -2335,13 +2360,13 @@ async function pollStatus(now) {
       if (changed) S.statusSig = r.status;
       S.counts = r.counts;
       if (r.status !== undefined) {
+        S.statusErr = null;
         S.placed = r.placed || null;
         S.shortfalls = r.shortfalls;
         S.contents = r.contents || null;
       }
       S.contentsOff = r.contentsOff;
       S.statusAt = Date.now();
-      S.statusErr = null;
       if (changed) {
         const was = walkIndex();
         const wasSt = was >= 0 ? S.status?.[was] : 0;
@@ -2609,7 +2634,17 @@ async function pollState() {
     document.documentElement.classList.toggle('no-shaders', noShaders());
     document.documentElement.classList.toggle('open-look', openLook());
     if (!COMPARISON && openLook()) OWN.ready ??= restoreOwn();
-    if (useLook(a.look, demoTextures) && S.desc) open(S.desc, { force: true }); // the desktop app found the game's textures
+    // Keep an active Studio draft on its original table until the player exits.
+    if (!studio) {
+      const changed = labels.changed(a.nameRevision);
+      if (changed) {
+        catalog = { blocks: new Map() };
+        if (picking) closePalette();
+        // Reset and Undo still update the swap list. Let the incoming view draw it with the new names.
+        S.raw = null;
+      }
+      if ((useLook(a.look, demoTextures) || changed) && S.desc) open(S.desc, { force: true });
+    }
     if (JSON.stringify(a.inv) !== shownInv && S.data && !pressing()) {
       shownInv = JSON.stringify(a.inv);
       renderInspector();
@@ -3796,10 +3831,12 @@ function renderInspector() {
   const ticks = gathered();
   const checked = (m) => materialChecked(ticks, m.tick, data.legacyTicks.get(m.tick), data.spongeTicks?.[m.tick]);
   const pool = { ...inv }; // torches held count once, toward Torch or Wall Torch, not both
+  const progress = materialsChecked();
   for (const m of data.mats) {
-    m.have = Math.min(pool[m.item] ?? 0, m.left);
+    m.remaining = materialRemaining(m, progress);
+    m.have = S.status && m.remaining === null ? null : Math.min(pool[m.item] ?? 0, m.left);
     if (m.have) pool[m.item] -= m.have;
-    m.need = m.left - m.have;
+    m.need = m.have === null ? null : m.left - m.have;
     m.got = checked(m) || m.need === 0;
   }
   const mats = data.mats
@@ -3836,22 +3873,27 @@ function renderInspector() {
       .slice(0, 300)
       .map((m) => {
         const idx = data.mats.indexOf(m);
-        const done = S.status && m.left === 0;
-        const placed = S.status
-          ? t('{ok} of {total} placed', { ok: m.ok, total: m.total })
-          : stacks(m.total, m.item, m.stack);
+        let placed, count;
+        if (!S.status) {
+          placed = stacks(m.total, m.item, m.stack);
+          count = `<b class="num">${fmt.format(m.total)}</b>`;
+        } else if (m.remaining === null) {
+          placed = t('Remaining unknown');
+          count = t('{n} total', { n: m.total });
+        } else {
+          placed = t('{ok} of {total} placed', { ok: m.ok, total: m.total });
+          count =
+            m.remaining === 0
+              ? `<span class="m-done">${ICON.check}</span>`
+              : t('<b class="num">{n}</b> left', { n: m.remaining });
+        }
         const held =
-          inv && S.haveNeed && !done && m.item !== 'minecraft:air'
+          inv && S.haveNeed && (!S.status || m.remaining > 0) && m.item !== 'minecraft:air'
             ? t('have {have}, need {need}', { have: m.have, need: m.need })
             : '';
-        const sub = [placed, held].filter(Boolean).join(' · ');
-        const count = S.status
-          ? done
-            ? `<span class="m-done">${ICON.check}</span>`
-            : t('<b class="num">{n}</b> left', { n: m.left })
-          : `<b class="num">${fmt.format(m.total)}</b>`;
+        const sub = [!hasName(m.n) && esc(m.n), placed, held].filter(Boolean).join(' · ');
         const bar =
-          S.status && !done ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
+          m.remaining > 0 ? `<span class="mini-bar"><i style="width:${(100 * m.ok) / m.total}%"></i></span>` : '';
         return `<div class="mat-row"><input type="checkbox" class="mat-tick" data-tick="${esc(m.tick)}" ${checked(m) ? 'checked' : ''} aria-label="${t('Gathered: {name}', { name: esc(m.name) })}" data-tip="${t('Gathered')}"><button type="button" class="mat${m.got ? ' done' : ''}" data-mat="${idx}" aria-pressed="${S.iso === idx}"><img alt="" src="${matIcon(m)}"><span class="m-name">${esc(m.name)}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count">${count}</span>${bar}</button>${NO_GAME || S.preview ? '' : `<button type="button" class="row-action" data-swap="${esc(m.n)}" data-tip="${t('Replace…')}" aria-label="${t('Replace {block}…', { block: esc(m.name) })}">${ICON.swap}</button>`}${claimHtml(board, m)}</div>`;
       })
       .join(
@@ -5827,6 +5869,77 @@ const hideItemsHtml = (n) =>
     ? `<label class="mat-hide" data-tip="${t('Entity items and what containers hold')}"><input type="checkbox" id="mat-items" ${S.hideItems ? 'checked' : ''}>${t('Hide items')}</label>`
     : '';
 
+let fetchingNames = false;
+let nameError = '';
+const nameCode = MC_LOCALE[lang];
+
+function nameAction(data, settings = false) {
+  if (!data.needLanguage) return '';
+  const title = t('Missing block names · {language}', { language: LANGS[lang] });
+  const get = t('Download from Mojang');
+  const button = data.needLanguage.version
+    ? `<button type="button" class="link" data-get-names ${fetchingNames ? 'disabled' : ''}>${fetchingNames ? t('Downloading…') : get}</button>`
+    : settings
+      ? `<a class="link" target="_blank" rel="noopener noreferrer" href="${officialLink(nameCode)}">${get} (${lang === 'en' ? 'client.jar · 42 MB' : `${nameCode}.json`})</a> · <button type="button" class="link" id="pick-names">${t('Choose file…')}</button>`
+      : `<button type="button" class="link" id="name-settings">${t('Settings')}</button>`;
+  return `<span class="set-note">${title} · ${button}${nameError ? `<br><span role="alert">${nameError}</span>` : ''}</span>`;
+}
+
+function nameHelp(data) {
+  const help = $('names-help');
+  help.hidden = !data.missingNames;
+  if (help.hidden) return help.replaceChildren();
+  help.textContent = t('Block names are missing in this language. Names beside IDs use English or words from the ID.');
+  if (data.needLanguage) {
+    help.insertAdjacentHTML('beforeend', `<br>${nameAction(data, true)}`);
+  } else if (labels.missingVersion) {
+    help.textContent +=
+      ' ' +
+      t('Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.', {
+        version: labels.missingVersion,
+      });
+  }
+}
+
+$('names-help').addEventListener('click', (event) => {
+  if (event.target.closest('[data-get-names]')) return getNames();
+  if (!event.target.closest('#pick-names')) return;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.onchange = () => input.files[0] && getNames(input.files[0]);
+  input.click();
+});
+
+async function getNames(file) {
+  const source = S.data?.needLanguage;
+  if (!source || fetchingNames) return;
+  nameError = '';
+  fetchingNames = true;
+  nameHelp(S.data);
+  renderInspector();
+  try {
+    if (file) {
+      await importLanguage(nameCode, file);
+      labels.invalidate();
+      if (S.desc) await open(S.desc, { force: true });
+    } else if (source.version) {
+      // Desktop's revision change takes the existing pack-refresh path, including Studio and Save guards.
+      const result = await api(`api/names/download?lang=${nameCode}&version=${encodeURIComponent(source.version)}`, {
+        method: 'POST',
+      });
+      if (!result.ok) throw Error();
+    }
+  } catch {
+    nameError = file
+      ? t('Choose the matching official file and allow local storage.')
+      : t('Check your connection and retry the language download.');
+  } finally {
+    fetchingNames = false;
+    if (S.data) nameHelp(S.data);
+    renderInspector();
+  }
+}
+
 /** Whether there are recipes to break blocks down with. With a game there may be later, and rawHtml says how. */
 const hasRaw = () => !NO_GAME || !!S.data.recipes;
 const hasMaterials = (data) => data.mats.some((m) => m.total) || data.emats.length || data.cmats.length;
@@ -5854,10 +5967,11 @@ function matHeadHtml(n, extra = '') {
             .join('')}</div>`
         : ''
     }
+    ${nameAction(S.data)}
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
-/** The build's blocks (only those still missing while progress is known) and entity items as raw materials; null without recipes. */
+/** Raw ingredients and leftovers after crediting verified placements. */
 function rawCounts(data) {
   const rec = data.recipes;
   if (!rec) return null;
@@ -5871,6 +5985,10 @@ function rawCounts(data) {
   const { raw, left } = rawMaterials(need, rec.items);
   const sorted = (m) => [...m].sort((a, b) => b[1] - a[1] || nameOf(a[0]).localeCompare(nameOf(b[0]), lang));
   const r = { raw: sorted(raw), left: sorted(left) };
+  if (S.status && data.mats.some((m) => m.unverified))
+    r.estimate = t('Unchecked blocks count as missing, even for leftovers.');
+  if (S.status && S.statusErr)
+    r.estimate = [t('Progress update failed. Showing the last known counts.'), r.estimate].filter(Boolean).join(' ');
   r.note = r.left.length
     ? t('Each craft is rounded up. Left over: {items}', {
         items: r.left.map(([id, n]) => `${fmt.format(n)} ${nameOf(id)}`).join(', '),
@@ -5889,14 +6007,15 @@ function rawHtml(data, q) {
     const src = m ? matIcon(m) : textureUrl(data.recipes.items[id]?.i);
     return src ? `<img alt="" src="${src}">` : '<span></span>';
   };
-  return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}<div class="mats">${rows
+  const entities = data.emats.length && !S.hideItems;
+  return `<section class="panel">${matHeadHtml(r.raw.length, hideItemsHtml(data.emats.length))}${r.estimate ? `<div class="mats-more">${r.estimate}</div>` : ''}<div class="mats">${rows
     .map(([id, n]) => {
       const sub = stacks(n, id, data.recipes.items[id]?.stack);
       return `<div class="mat">${icon(id)}<span class="m-name">${esc(nameOf(id))}${sub ? `<span class="m-sub">${sub}</span>` : ''}</span><span class="m-count"><b class="num">${fmt.format(n)}</b></span></div>`;
     })
     .join('')}${!rows.length && q ? `<div class="mats-more">${t('No matching materials')}</div>` : ''}</div>${
-    S.status
-      ? `<div class="mats-more">${t(data.emats.length && !S.hideItems ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
+    S.status && (!r.estimate || entities)
+      ? `<div class="mats-more">${t(entities ? 'For the blocks not placed yet, plus every entity item.' : 'For the blocks not placed yet.')}</div>`
       : ''
   }${r.note ? `<div class="mats-more">${esc(r.note)}</div>` : ''}</section>`;
 }
@@ -6339,6 +6458,13 @@ $('inspector').addEventListener('click', (e) => {
   if (t.matches('[type="radio"]:not(:focus-visible)')) t.blur();
   const tab = t.closest('[data-tab]')?.dataset.tab;
   if (tab) return setTab(tab);
+  if (t.closest('[data-get-names]')) return getNames();
+  if (t.closest('#name-settings')) {
+    openSettings();
+    $('names-help').scrollIntoView({ block: 'nearest' });
+    $('pick-names')?.focus();
+    return;
+  }
   if (t.closest('#close-inspector')) return toggle('inspector', false);
   const zoneButton = t.closest('#zones button');
   if (zoneButton) return zoneClick(zoneButton);
@@ -6805,10 +6931,13 @@ function setGathered(n, on) {
   renderInspector();
 }
 
+function materialsChecked() {
+  return isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
+}
+
 function downloadMaterials() {
   const raw = S.matMode === 'raw' && hasRaw() ? rawCounts(S.data) : null;
-  const checked = isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
-  const json = materialsJson(S.data, { checked, hideItems: S.hideItems, raw });
+  const json = materialsJson(S.data, { checked: materialsChecked(), hideItems: S.hideItems, raw });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   link.download = 'materials.json';
@@ -6836,14 +6965,17 @@ $('block-report-dialog').addEventListener('close', () => {
 
 function copyMaterials() {
   const d = S.data;
+  const checked = materialsChecked();
   let rows = d.mats
     .filter((m) => m.total)
     .sort((a, b) => b.total - a.total)
-    .map((m) =>
-      S.status
-        ? `${m.name}\t${t('{n} left', { n: m.left })}\t${m.ok}/${m.total}`
-        : `${m.name}\t${m.total}\t${stacks(m.total, m.item, m.stack)}`,
-    )
+    .map((m) => {
+      if (!S.status) return `${m.name}\t${m.total}\t${stacks(m.total, m.item, m.stack)}`;
+      const remaining = materialRemaining(m, checked);
+      return remaining === null
+        ? `${m.name}\t${t('Remaining unknown')}\t${t('{n} total', { n: m.total })}`
+        : `${m.name}\t${t('{n} left', { n: remaining })}\t${m.ok}/${m.total}`;
+    })
     .concat(
       (S.hideItems ? [] : d.emats).map(
         (m) => `${m.name}\t${m.total}\t${t(S.status ? 'Entity item, not checked' : 'Entity item')}`,
@@ -6852,7 +6984,8 @@ function copyMaterials() {
     .concat((S.hideItems ? [] : d.cmats).map((m) => `${m.name}\t${m.total}\t${t('In containers')}`));
   const r = S.matMode === 'raw' && rawCounts(d);
   if (r) rows = r.raw.map(([id, n]) => `${nameOf(id)}\t${n}\t${stacks(n, id, d.recipes.items[id]?.stack)}`);
-  navigator.clipboard.writeText(rows.join('\n') + (r?.note ? `\n\n${r.note}` : '')).then(
+  const text = [r?.estimate, rows.join('\n'), r?.note].filter(Boolean).join('\n\n');
+  navigator.clipboard.writeText(text).then(
     () => toast(t('Copied material list'), t('{n} materials', { n: rows.length })),
     () => toast(t("Couldn't copy"), t('The browser blocked clipboard access'), { error: true }),
   );
@@ -7412,6 +7545,8 @@ async function buildExport() {
     }
     const view = { ...EXP.raw };
     if (EXP.swaps.length) await withSwaps(view, EXP.swaps);
+    // A standalone page never builds another export.
+    const { exportFromViewer } = await import('./export.js');
     const page = await exportFromViewer(view, {
       name: viewName(EXP.desc) || EXP.raw.name || t('Untitled'),
       notes: EXP.withNotes ? EXP.notes : '',
@@ -7487,6 +7622,7 @@ function renderExport() {
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
+    ${p?.missingNameLanguages.length ? `<p class="set-note" role="status">${t('Some game names are missing in {languages}. The viewer may show English names or IDs instead.', { languages: esc(new Intl.ListFormat(lang).format(p.missingNameLanguages.map((code) => LANGS[code]))) })}</p>` : ''}
     ${switches ? `<div class="set-card">${switches}</div>` : ''}
     <p class="set-note">${t("Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.")}</p>
     ${size}`;
@@ -7696,6 +7832,7 @@ function pick() {
   const props = propsText(e);
   const want = d.contents?.[`${d.origin[0] + hit.x},${d.origin[1] + hit.y},${d.origin[2] + hit.z}`];
   const html = `<div class="hc-title"><img alt="" src="${matIcon((e.t ? d.tmats : d.mats)[e.mid])}" width="16" height="16" style="image-rendering:pixelated">${esc(nameOf(e.n))}</div>
+    ${hasName(e.n) ? '' : `<div class="hc-sub">${esc(e.n)}</div>`}
     ${props && !S.pickMode ? `<div class="hc-sub">${esc(props)}</div>` : ''}
     ${e.t ? `<div class="hc-sub">${d.previewRadius ? t('Preview surroundings') : t('Surroundings, captured {when}', { when: ago(findShared(S.desc.id)?.captured) })}</div>` : ''}
     ${S.pickMode ? '' : `<div class="hc-pos">${d.origin[0] + hit.x}, ${d.origin[1] + hit.y}, ${d.origin[2] + hit.z}</div>`}
@@ -8730,7 +8867,11 @@ function paletteItems(q) {
   if (studio)
     return studio
       .commands()
-      .filter((it) => `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()))
+      .filter((it) =>
+        it.material
+          ? matches(it.material, q.toLowerCase())
+          : `${it.title} ${it.sub || ''}`.toLowerCase().includes(q.toLowerCase()),
+      )
       .map((it) => ({ ...it, group: t('Commands'), icon: ICON.cmd }));
   const a = S.api;
   const items = [];
@@ -9196,11 +9337,15 @@ document.addEventListener('keydown', (e) => {
     if (S.pinPick) return cancelPin();
     if (zones?.draft && !zones.busy) return cancelZone();
     if (S.pickMode) return setPickMode(null);
+    const walking = walkIndex() >= 0;
     if (narrow.matches && !e.defaultPrevented) {
       const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));
-      if (panel) return toggle(panel, false);
+      // In Details, honor “Press Esc to show everything” before dismissing the material list.
+      if (panel === 'inspector' && SH.tab === 'details' && S.iso >= 0 && !walking) {
+        for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
+      } else if (panel) return toggle(panel, false);
     }
-    if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
+    if (walking && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
       visibilityChanged();

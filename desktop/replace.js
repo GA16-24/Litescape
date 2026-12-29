@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import { MAX_FILE, MAX_NBT } from '../src/client/resources/web/schematic.js';
+import { counts } from '../src/client/resources/web/sections.js';
 import { DAMAGED, gunzip, stateKey, TOO_LARGE } from './litematic.js';
 import { regionSelection, selection } from './selection.js';
 
@@ -236,9 +237,44 @@ function paletteEntry({ Name, Properties }, modern) {
   return Buffer.concat([...parts, Buffer.from([0])]);
 }
 
-/** Patch only selected regions' long arrays and append any new states. All other NBT stays byte-for-byte intact. */
-export function replaceCells(source, table, cells, stored) {
-  const plan = selection(source, table, cells, stored);
+// A state key omits custom tags. Inspect the actual entries used on both sides
+// of a move, including tags skipped by the viewer and slots reused across regions.
+function plainStates(b, field, palette, carried) {
+  let i = 0;
+  for (const [start, stop] of compoundRanges(b, field.at)) {
+    const state = palette[i];
+    if (!carried.has(i++)) continue;
+    const modern = state.id !== undefined;
+    const Name = modern ? state.id : state.Name;
+    const Properties = modern ? state.properties : state.Properties;
+    // The encoded size is independent of tag order. Extra or duplicate tags,
+    // including those inside Properties, consume bytes outside this schema.
+    if (paletteEntry({ Name, Properties }, modern).length !== stop - start) return false;
+  }
+  return true;
+}
+
+// Only Erase changes occupancy. Check the original count independently before decrementing it.
+function erasedCount(source, root, erased) {
+  const meta = root.get('Metadata');
+  if (meta?.type !== 10) return null;
+  const field = tags(source.raw, meta.at).get('TotalBlocks');
+  const used = source.storedCounts ?? counts(source.blocks, source.palette.length);
+  const total = used.reduce(
+    (sum, n, i) =>
+      /^(minecraft:)?((cave_|void_)?air|structure_void)$/.test(stateKey(source.palette[i])) ? sum : sum + n,
+    0,
+  );
+  if (int(source.raw, field) !== total || total < erased) return null;
+  const value = Buffer.alloc(4);
+  value.writeInt32BE(total - erased);
+  return { start: field.at, end: field.end, parts: [value] };
+}
+
+/** Patch the selected regions' packed cells, new palette entries and the count for explicit erasures. */
+export function replaceCells(source, table, cells, stored, shifts, preflight = false) {
+  const plan = selection(source, table, cells, stored, shifts);
+  const seen = new Set();
   if (!plan.edits) return plan;
   const { raw: b, regions } = source;
   const root = tags(b, 3 + b.readUInt16BE(1));
@@ -249,13 +285,26 @@ export function replaceCells(source, table, cells, stored) {
   const names = Object.keys(regions);
   if (fields.length !== names.length) return { invalid: true };
   const patches = [];
+  const count = plan.erased && erasedCount(source, root, plan.erased);
+  if (plan.erased && !count) return { invalid: true };
+  if (count) patches.push(count);
   for (const [i, name] of names.entries()) {
-    if (!plan.edits.size) break;
+    if (!plan.edits.size && !plan.touched) break;
     const region = regions[name];
-    const patch = regionSelection(source, region, plan.edits);
+    const patch = regionSelection(source, region, plan.edits, plan.touched, seen);
     if (!patch) continue;
-    if (patch.invalid) return patch;
+    if (patch.invalid || patch.overlap) return patch;
     const f = tags(b, fields[i].at);
+    if (patch.occupied.size) {
+      const entities = f.get('Entities');
+      if (
+        !plainStates(b, f.get('BlockStatePalette'), region.BlockStatePalette, patch.carried) ||
+        (entities && (entities.type !== 9 || b.readInt32BE(entities.at + 1) !== 0)) ||
+        !keepsData(b, f, patch.occupied)
+      )
+        return shifts.steps.at(-1)[0] === 'erase' ? { unsafeErase: true } : { unsupported: true };
+    }
+    if (!patch.changes.size) continue;
     if (!keepsData(b, f, patch.changes)) return { unsafeEntity: true };
     const original = region.BlockStatePalette;
     if (patch.palette.length !== original.length) {
@@ -274,8 +323,10 @@ export function replaceCells(source, table, cells, stored) {
     patches.push({ start: words.at, end: words.end, parts: [length, bytes], bytes });
     expected[name] = { ...region, BlockStatePalette: patch.palette, BlockStates: patch.words };
   }
+  if (plan.touched && seen.size !== plan.touched.size) return { outside: true };
   if (plan.edits.size) return { invalid: true };
-  const blocks = blockDigest({ regions: expected, raw: b });
+  if (preflight) return { ok: true };
+  const blocks = blockDigest({ regions: expected, raw: b, count });
   if (!blocks) return { unsafeEntity: true };
   const body = [];
   let pos = 0;
@@ -299,9 +350,16 @@ const containers = new Set(['minecraft:chest', 'minecraft:trapped_chest', 'minec
 
 // The viewer skips Items and retains only some block entities. Check each original list directly, permitting
 // only the id field to change on a supported transfer. On readback hash the actual lists without edits.
-function entityDigest(digest, b, swaps, table) {
+function entityDigest(digest, b, swaps, table, count) {
   const root = tags(b, 3 + b.readUInt16BE(1));
-  for (const [key, field] of root) if (key !== 'Regions') digest.update(b.subarray(field.head, field.end));
+  for (const [key, field] of root) {
+    if (key === 'Metadata' && count)
+      digest
+        .update(b.subarray(field.head, count.start))
+        .update(count.parts[0])
+        .update(b.subarray(count.end, field.end));
+    else if (key !== 'Regions') digest.update(b.subarray(field.head, field.end));
+  }
   for (const [name, r] of tags(b, root.get('Regions').at)) {
     const f = tags(b, r.at);
     digest.update(JSON.stringify(name));
@@ -346,7 +404,7 @@ function entityDigest(digest, b, swaps, table) {
 const xyz = ({ x, y, z }) => [x, y, z];
 
 /** The signed regions, palette slots and packed indices determine every stored block, even under another region. */
-export function blockDigest({ regions, raw }, swaps = new Map(), table) {
+export function blockDigest({ regions, raw, count }, swaps = new Map(), table) {
   const digest = createHash('sha256');
   for (const [name, region] of Object.entries(regions)) {
     const palette = region.BlockStatePalette.map((entry) => {
@@ -358,5 +416,5 @@ export function blockDigest({ regions, raw }, swaps = new Map(), table) {
     digest.update(JSON.stringify([name, xyz(region.Position), xyz(region.Size), palette, words.length]));
     digest.update(words);
   }
-  return entityDigest(digest, raw, swaps, table) ? digest.digest('hex') : null;
+  return entityDigest(digest, raw, swaps, table, count) ? digest.digest('hex') : null;
 }

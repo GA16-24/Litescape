@@ -57,6 +57,8 @@ export default {
   'Block IDs': '方块 ID',
   'Block light 0': '方块光照 0',
   'Block light {l} or less': '方块光照 {l} 或更低',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '部分方块缺少当前语言的名称。带有 ID 的方块显示英文名称或根据 ID 生成的名称。',
   Blocks: '方块',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '方块只在这个窗口中被替换。请查看“此视图中的替换”。',
@@ -96,6 +98,7 @@ export default {
   Changed: '已更改',
   Changes: '改动',
   'Check again': '重新检查',
+  'Check your connection and retry the language download.': '请检查网络连接，然后重新下载语言文件。',
   'Check your connection and zone access, then try again.': '请检查连接和区域权限后重试。',
   'Checking the world…': '正在检查世界…',
   'Checks only the blocks in this view.': '只检查此视图中的方块。',
@@ -109,6 +112,7 @@ export default {
   'Choose file…': '选择文件…',
   'Choose in 3D': '在 3D 中选择',
   'Choose one you have, or get a popular one.': '选择已有的光影包，或获取热门光影包。',
+  'Choose the matching official file and allow local storage.': '请选择对应的官方文件，并允许本地存储。',
   'Choose who': '选择可查看的人',
   Claim: '认领',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -223,6 +227,7 @@ export default {
   Display: '显示',
   Done: '完成',
   'Done: note {n}': '已完成：备注 {n}',
+  'Download from Mojang': '从 Mojang 下载',
   'Download is too large': '下载的文件过大',
   'Download materials as JSON': '以 JSON 格式下载材料清单',
   'Downloading the shared schematic…': '正在下载共享的投影…',
@@ -334,6 +339,8 @@ export default {
   'Last checked copy': '上次核对的副本',
   'Last seen {when}': '最后在线：{when}',
   'Last sync {time}': '上次同步 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '请通过官方启动器运行一次 Minecraft Java 版 {version}，然后重新打开桌面应用。',
   Lava: '岩浆',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '岩浆在水之后放。水流到岩浆源上会把它变成黑曜石。',
@@ -390,6 +397,7 @@ export default {
     '合并或更改方块、尺寸或维度会移除施工区域。',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '无法连接到 Minecraft，正在重试。',
+  'Missing block names · {language}': '缺少{language}方块名称',
   'Missing textures use the ones saved with the build.': '缺少的纹理会使用随建筑保存的纹理。',
   'Missing textures use the site default.': '缺失的纹理会使用网站的默认纹理。',
   'Missing {n} {item}': '缺少 {n} 个{item}',
@@ -588,6 +596,7 @@ export default {
   'Problem {n} of {total}': '问题 {n} / {total}',
   Problems: '问题',
   Profile: '预设',
+  'Progress update failed. Showing the last known counts.': '进度更新失败。当前显示的是上次确认的数量。',
   'QR code for pairing a phone': '用于配对手机的二维码',
   Rain: '雨天',
   'Rates per hour, build order, how to turn it on': '每小时产量、建造顺序、启动步骤',
@@ -619,6 +628,7 @@ export default {
   'Reload view': '重新加载视图',
   Remaining: '剩余',
   'Remaining materials': '剩余材料',
+  'Remaining unknown': '剩余数量未知',
   Remove: '移除',
   'Remove from Litematica': '从 Litematica 移除',
   'Remove surroundings': '移除周边环境',
@@ -776,6 +786,8 @@ export default {
   Smelting: '冶炼',
   'Some blocks are unknown. The plans cannot be compared.': '有些方块无法识别，无法比较这两份投影。',
   'Some fall without a block under them. Put temporary ones there.': '有些方块下方没有方块会掉落。在下面放临时方块。',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}缺少部分游戏内名称。查看器可能会改为显示英文名称或 ID。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '有些方块还没有可以依附放置的方块。在旁边放临时方块。',
   'Someone wants to share a schematic with you.': '有人想与你共享投影时。',
@@ -944,6 +956,7 @@ export default {
   Turntable: '环绕',
   Unassigned: '未分配',
   'Unavailable in the browser': '在浏览器中不可用',
+  'Unchecked blocks count as missing, even for leftovers.': '未检查视为未放置，余料也按此估算。',
   'Under each material, how many you carry and how many you still need.':
     '在每种材料下方显示你携带的数量和还需的数量。',
   Undo: '撤销',
@@ -1091,6 +1104,7 @@ export default {
   '{n} shulkers': '{n} 潜影盒',
   '{n} stacks': '{n} 组',
   '{n} to fix': '{n} 处需修正',
+  '{n} total': '共 {n} 个',
   '{n} unknown blocks': '{n} 个未知方块',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '在你的所有服务器上，有 {n} 个视图已从侧边栏隐藏。',

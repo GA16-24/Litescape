@@ -390,7 +390,16 @@ function setupServer(mod, discover) {
     return dirs.list;
   };
   const withWork = (fn) => (updater?.installing() ? undefined : changing(fn));
-  const farm = setupFarm({ mod, server, serverDir: SERVER_DIR, startServer, instanceDirs, openOutside, withWork });
+  const farm = setupFarm({
+    mod,
+    server,
+    serverDir: SERVER_DIR,
+    startServer,
+    instanceDirs,
+    folders,
+    openOutside,
+    withWork,
+  });
   openFarm = () => farm.openFarm();
   openSchematic = () => withWork(() => farm.pickSchematic());
   if (farm.canCompare) {

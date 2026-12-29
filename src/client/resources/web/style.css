@@ -1639,14 +1639,11 @@ a.ready.portal:focus-visible {
   border-radius: 4px;
 }
 .mat .m-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 13px;
 }
 .mat .m-sub {
   display: block;
-  white-space: normal;
   color: var(--faint);
   font-size: 11px;
 }

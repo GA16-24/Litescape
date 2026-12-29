@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'ID de bloques',
   'Block light 0': 'Luz de bloque 0',
   'Block light {l} or less': 'Luz de bloque {l} o menos',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Faltan nombres de bloques en este idioma. Junto al ID se muestra el nombre en inglés o uno derivado del ID.',
   Blocks: 'Bloques',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Los bloques solo se reemplazan en esta ventana. Mira Reemplazado en esta vista.',
@@ -98,6 +100,8 @@ export default {
   Changed: 'Cambiado',
   Changes: 'Cambios',
   'Check again': 'Volver a comprobar',
+  'Check your connection and retry the language download.':
+    'Comprueba la conexión y vuelve a descargar el archivo de idioma.',
   'Check your connection and zone access, then try again.':
     'Comprueba tu conexión y el acceso a la zona e inténtalo de nuevo.',
   'Checking the world…': 'Comprobando el mundo…',
@@ -113,6 +117,8 @@ export default {
   'Choose file…': 'Elegir archivo…',
   'Choose in 3D': 'Elegir en 3D',
   'Choose one you have, or get a popular one.': 'Elige uno que tengas o descarga uno popular.',
+  'Choose the matching official file and allow local storage.':
+    'Elige el archivo oficial correspondiente y permite el almacenamiento local.',
   'Choose who': 'Elegir quién',
   Claim: 'Encargarme',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -232,6 +238,7 @@ export default {
   Display: 'Pantalla',
   Done: 'Listo',
   'Done: note {n}': 'Hecha: nota {n}',
+  'Download from Mojang': 'Descargar de Mojang',
   'Download is too large': 'La descarga es demasiado grande',
   'Download materials as JSON': 'Descargar materiales en JSON',
   'Downloading the shared schematic…': 'Descargando el esquema compartido…',
@@ -348,6 +355,8 @@ export default {
   'Last checked copy': 'Última copia verificada',
   'Last seen {when}': 'Visto por última vez: {when}',
   'Last sync {time}': 'Sincronizado a las {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Inicia Minecraft Java Edition {version} una vez desde el lanzador oficial y vuelve a abrir la aplicación de escritorio.',
   Lava: 'Lava',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'La lava va después del agua. Si el agua fluye sobre una fuente de lava, la convierte en obsidiana.',
@@ -406,6 +415,7 @@ export default {
     'Al combinar o cambiar los bloques, el tamaño o la dimensión se eliminan las zonas de construcción.',
   Midnight: 'Medianoche',
   'Minecraft is not reachable. Retrying.': 'No se puede conectar con Minecraft. Reintentando.',
+  'Missing block names · {language}': 'Faltan nombres de bloques · {language}',
   'Missing textures use the ones saved with the build.':
     'Si faltan texturas, se usan las guardadas con la construcción.',
   'Missing textures use the site default.': 'Las texturas que faltan se toman del sitio web.',
@@ -615,6 +625,8 @@ export default {
   'Problem {n} of {total}': 'Problema {n} de {total}',
   Problems: 'Problemas',
   Profile: 'Perfil',
+  'Progress update failed. Showing the last known counts.':
+    'No se pudo actualizar el progreso. Se muestran las últimas cantidades conocidas.',
   'QR code for pairing a phone': 'Código QR para emparejar un móvil',
   Rain: 'Lluvia',
   'Rates per hour, build order, how to turn it on': 'Tasas por hora, orden de construcción, cómo encenderla',
@@ -647,6 +659,7 @@ export default {
   'Reload view': 'Recargar vista',
   Remaining: 'Pendientes',
   'Remaining materials': 'Materiales pendientes',
+  'Remaining unknown': 'Cantidad restante desconocida',
   Remove: 'Quitar',
   'Remove from Litematica': 'Quitar de Litematica',
   'Remove surroundings': 'Quitar alrededores',
@@ -810,6 +823,8 @@ export default {
     'Hay bloques desconocidos. No se pueden comparar los planos.',
   'Some fall without a block under them. Put temporary ones there.':
     'Algunos se caen si no tienen un bloque debajo. Pon bloques temporales ahí.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'Faltan algunos nombres del juego en {languages}. El visor puede mostrar nombres en inglés o identificadores en su lugar.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Algunos aún no tienen nada contra lo que colocarlos. Pon bloques temporales al lado.',
   'Someone wants to share a schematic with you.': 'Alguien quiere compartir un esquema contigo.',
@@ -996,6 +1011,8 @@ export default {
   Turntable: 'Giro completo',
   Unassigned: 'Sin asignar',
   'Unavailable in the browser': 'No disponible en el navegador',
+  'Unchecked blocks count as missing, even for leftovers.':
+    'Los bloques sin comprobar se dan por ausentes, incluso para las sobras.',
   'Under each material, how many you carry and how many you still need.':
     'Bajo cada material, cuántos llevas y cuántos te faltan.',
   Undo: 'Deshacer',
@@ -1149,6 +1166,7 @@ export default {
   '{n} shulkers': { one: '{n} caja de shulker', other: '{n} cajas de shulker' },
   '{n} stacks': { one: '{n} stack', other: '{n} stacks' },
   '{n} to fix': '{n} por arreglar',
+  '{n} total': '{n} en total',
   '{n} unknown blocks': { one: '{n} bloque desconocido', other: '{n} bloques desconocidos' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} vista está oculta en la barra lateral, en todos tus servidores.',

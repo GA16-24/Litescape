@@ -109,6 +109,15 @@
 #studio-tools [data-tool="apply"]:hover:enabled {
   background: color-mix(in srgb, var(--text) 88%, var(--bg));
 }
+#studio-tools .st-actions:has([data-tool="move"]:not([hidden])) :is([data-tool="select"], [data-tool="measure"]) span {
+  display: none;
+}
+#studio-tools
+  .st-actions:has([data-tool="erase"]:not([hidden]))
+  :is([data-tool="replace"], [data-tool="compare"])
+  span {
+  display: none;
+}
 @container (width < 710px) {
   #studio-tools :is([data-tool="select"], [data-tool="measure"]) span {
     display: none;

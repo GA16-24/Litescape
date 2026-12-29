@@ -58,6 +58,8 @@ export default {
   'Block IDs': '블록 ID',
   'Block light 0': '블록 빛 0',
   'Block light {l} or less': '블록 빛 {l} 이하',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '이 언어의 블록 이름이 없습니다. ID와 함께 표시되는 이름은 영어 이름이거나 ID에서 가져온 이름입니다.',
   Blocks: '블록',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '블록은 이 창에서만 바뀌었습니다. 이 보기에서 바꾼 블록을 확인하세요.',
@@ -97,6 +99,7 @@ export default {
   Changed: '바뀜',
   Changes: '변경 사항',
   'Check again': '다시 확인',
+  'Check your connection and retry the language download.': '연결을 확인하고 언어 파일을 다시 다운로드하세요.',
   'Check your connection and zone access, then try again.': '연결과 구역 접근 권한을 확인하고 다시 시도하세요.',
   'Checking the world…': '월드 확인 중…',
   'Checks only the blocks in this view.': '이 보기의 블록만 확인합니다.',
@@ -111,6 +114,8 @@ export default {
   'Choose file…': '파일 선택…',
   'Choose in 3D': '3D에서 선택',
   'Choose one you have, or get a popular one.': '가지고 있는 팩을 고르거나 인기 팩을 받으세요.',
+  'Choose the matching official file and allow local storage.':
+    '해당 언어의 공식 파일을 선택하고 로컬 저장소를 허용하세요.',
   'Choose who': '공개 대상 선택',
   Claim: '맡기',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -229,6 +234,7 @@ export default {
   Display: '표시',
   Done: '완료',
   'Done: note {n}': '완료: 메모 {n}',
+  'Download from Mojang': 'Mojang에서 다운로드',
   'Download is too large': '다운로드 파일이 너무 커요',
   'Download materials as JSON': '재료 목록을 JSON으로 다운로드',
   'Downloading the shared schematic…': '공유된 설계도 내려받는 중…',
@@ -340,6 +346,8 @@ export default {
   'Last checked copy': '마지막으로 확인한 사본',
   'Last seen {when}': '마지막 확인: {when}',
   'Last sync {time}': '마지막 동기화 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '공식 런처에서 Minecraft Java Edition {version}을 한 번 실행한 뒤 데스크톱 앱을 다시 여세요.',
   Lava: '용암',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '용암은 물 다음에 놓습니다. 물이 용암 원천 위로 흐르면 흑요석이 됩니다.',
@@ -397,6 +405,7 @@ export default {
     '병합하거나 블록, 크기 또는 차원을 변경하면 건설 구역이 삭제됩니다.',
   Midnight: '자정',
   'Minecraft is not reachable. Retrying.': 'Minecraft에 연결할 수 없어요. 다시 시도하는 중이에요.',
+  'Missing block names · {language}': '{language} 블록 이름 없음',
   'Missing textures use the ones saved with the build.': '빠진 텍스처는 건축물과 함께 저장된 텍스처로 대체해요.',
   'Missing textures use the site default.': '없는 텍스처는 사이트 기본 텍스처로 대체됩니다.',
   'Missing {n} {item}': '{item} {n}개 부족',
@@ -604,6 +613,8 @@ export default {
   'Problem {n} of {total}': '문제 {n} / {total}',
   Problems: '문제',
   Profile: '프로필',
+  'Progress update failed. Showing the last known counts.':
+    '진행 상황을 업데이트하지 못했습니다. 마지막으로 확인한 수량을 표시합니다.',
   'QR code for pairing a phone': '휴대폰 연결용 QR 코드',
   Rain: '비',
   'Rates per hour, build order, how to turn it on': '시간당 효율, 건설 순서, 작동 방법',
@@ -636,6 +647,7 @@ export default {
   'Reload view': '보기 새로 고침',
   Remaining: '남은 블록',
   'Remaining materials': '남은 재료',
+  'Remaining unknown': '남은 수량을 알 수 없음',
   Remove: '제거',
   'Remove from Litematica': 'Litematica에서 제거',
   'Remove surroundings': '주변 제거',
@@ -796,6 +808,8 @@ export default {
   'Some blocks are unknown. The plans cannot be compared.': '알 수 없는 블록이 있어 설계도를 비교할 수 없습니다.',
   'Some fall without a block under them. Put temporary ones there.':
     '아래에 블록이 없으면 떨어지는 것이 있습니다. 임시 블록을 놓으세요.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}에서 일부 게임 내 이름이 누락되었습니다. 뷰어에 영어 이름이나 ID가 대신 표시될 수 있습니다.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '아직 붙여 놓을 블록이 없는 것이 있습니다. 옆에 임시 블록을 놓으세요.',
   'Someone wants to share a schematic with you.': '누군가 설계도를 공유하려고 할 때.',
@@ -974,6 +988,7 @@ export default {
   Turntable: '턴테이블',
   Unassigned: '미배정',
   'Unavailable in the browser': '브라우저에서 사용할 수 없음',
+  'Unchecked blocks count as missing, even for leftovers.': '미확인 블록은 미설치로 보고 재료와 잔량을 계산합니다.',
   'Under each material, how many you carry and how many you still need.':
     '각 재료 아래에 가지고 있는 수와 더 필요한 수를 보여 줍니다.',
   Undo: '실행 취소',
@@ -1124,6 +1139,7 @@ export default {
   '{n} shulkers': { other: '셜커 상자 {n}개' },
   '{n} stacks': { other: '{n}세트' },
   '{n} to fix': '고칠 것 {n}',
+  '{n} total': '총 {n}개',
   '{n} unknown blocks': { other: '알 수 없는 블록 {n}개' },
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '모든 서버에서 보기 {n}개가 사이드바에서 숨겨져 있습니다.',

@@ -1,4 +1,6 @@
-import { counts, eachBlock, packed } from './sections.js';
+import { blockAt, counts, eachBlock, packed, slot } from './sections.js';
+import { checkDoorSelection } from './studio-door.js';
+import { movedChanges, moveRequest, planMove, translate } from './studio-move.js';
 import { checkedScope, eachSelected } from './studio-selection.js';
 import { applySwaps, keepsData } from './swap.js';
 
@@ -39,13 +41,15 @@ function summary(raw, { palette, origin, count, spatial }) {
   };
 }
 
-// Only the active mesh needs contiguous sections. History stores changed slots in typed arrays.
+// Replaying a branch from raw can allocate sections in a different order.
+// Both replacements and moves must therefore remember scene positions.
 function remap(sec, moves, forward) {
   if (!moves.length) return sec;
+  if (moves[0].indices) return translate(sec, moves[0], forward);
   const next = packed(sec);
-  for (const { before, after, slots } of moves) {
+  for (const { before, after, positions } of moves) {
     const p = forward ? after : before;
-    for (const k of slots) next.data[k] = p;
+    for (const i of positions) next.data[slot(next, i)] = p;
   }
   return next;
 }
@@ -103,11 +107,8 @@ export function studioSession(raw) {
       // Undoing a full reversal needs the splits that were discarded when the draft became clean.
       let start = cursor - 1;
       while (start && history[start - 1].after.spatial) start--;
-      sec = remap(
-        raw.sec,
-        history.slice(start, cursor - 1).flatMap((e) => e.moves),
-        true,
-      );
+      sec = raw.sec;
+      for (let i = start; i < cursor - 1; i++) sec = remap(sec, history[i].moves, true);
     } else sec = remap(sec, edit.moves, forward);
     draft = next;
     cursor += forward ? 1 : -1;
@@ -164,22 +165,53 @@ export function studioSession(raw) {
       moves.push({ before: i, after: target });
     }
     if (!matches) return null;
-    next.net = summary(raw, next);
-    if (!next.net.stored) moves.length = 0;
+    if (box) checkDoorSelection(sec, draft.palette, from, scope);
+    if (!draft.shifts) {
+      next.net = summary(raw, next);
+      if (!next.net.stored) moves.length = 0;
+    }
     if (moves.length) {
       const byIndex = [];
       for (const move of moves) {
-        move.slots = new Uint32Array(selected[move.before]);
+        move.positions = new Uint32Array(selected[move.before]);
         byIndex[move.before] = move;
       }
-      eachSelected(sec, scope, (p, k) => {
+      const [sx, , sz] = sec.size;
+      eachSelected(sec, scope, (p, _slot, x, y, z) => {
         const move = byIndex[p];
-        if (move) move.slots[--selected[p]] = k;
+        if (move) move.positions[--selected[p]] = (y * sz + z) * sx + x;
       });
     }
+    return stage(next, moves, matches);
+  }
+
+  function stage(next, moves, matches, shift) {
+    const edited = next.spatial ? remap(sec, moves, true) : raw.sec;
+    if (next.shifts) next.net = movedChanges(raw, next, edited);
     const after = next.net.stored ? next : initial;
-    const sections = after.spatial ? remap(sec, moves, true) : raw.sec;
-    const token = Object.freeze({ count: matches, view: () => view(after, sections) });
+    const sections = after === initial ? raw.sec : edited;
+    const token = Object.freeze({
+      count: matches,
+      ...(shift?.offset && {
+        destination: shift.destination,
+        hidden(vis) {
+          let hidden = 0;
+          for (const i of shift.indices) if (!vis[slot(sections, i + shift.delta)]) hidden++;
+          return hidden;
+        },
+      }),
+      total: next.net.total,
+      ...(next.shifts && {
+        changes: next.net.changes,
+        erase: !!shift?.erase,
+        check: () => ({
+          shifts: moveRequest(raw, next, edited),
+          stored: next.net.total,
+          cells: movedChanges(raw, next, edited, true).cells,
+        }),
+      }),
+      view: () => view(after, sections),
+    });
     pending = { token, sections, edit: { before: draft, after, moves } };
     return token;
   }
@@ -208,6 +240,39 @@ export function studioSession(raw) {
       return { count, hidden };
     },
     plan,
+    erase(scope) {
+      pending = undefined;
+      if (comparing) return null;
+      if (overlap) throw Error('This file has overlapping regions.');
+      const box = checkedScope(scope, sec.size);
+      if (box?.kind !== 'box' || box.min.some((v, k) => v !== box.max[k])) return null;
+      const [x, y, z] = box.min;
+      const i = (y * sec.size[2] + z) * sec.size[0] + x;
+      const before = blockAt(sec, i);
+      if (!before || draft.palette[before].air) return null;
+      const { n, p } = draft.palette[before];
+      const step = { erase: ['erase', i, draft.origin[before], p ? `${n}[${p}]` : n] };
+      const shifts = { step, previous: draft.shifts, count: (draft.shifts?.count ?? 0) + 1 };
+      if (shifts.count > 1_048_576) throw Error(tooMany);
+      const count = draft.count.slice();
+      count[before]--;
+      return stage({ ...draft, spatial: true, shifts, count }, [{ before, after: 0, positions: [i] }], 1, step);
+    },
+    move(scope, offset) {
+      pending = undefined;
+      if (comparing) return null;
+      if (overlap) throw Error('This file has overlapping regions.');
+      const shift = planMove(sec, scope, offset);
+      const shifts = { step: shift, previous: draft.shifts, count: (draft.shifts?.count ?? 0) + shift.indices.length };
+      if (shifts.count > 1_048_576) throw Error(tooMany);
+      return stage({ ...draft, spatial: true, shifts }, [shift], shift.indices.length, shift);
+    },
+    get carried() {
+      return draft.shifts?.count ?? 0;
+    },
+    get shifts() {
+      return canSave() && draft.shifts ? moveRequest(raw, draft, sec) : undefined;
+    },
     cancelPlan() {
       pending = undefined;
     },
@@ -259,7 +324,8 @@ export function studioSession(raw) {
       return canSave() && !draft.spatial ? draft.net.states : empty;
     },
     get cells() {
-      return canSave() && draft.spatial ? cellGroups(sec, draft) : undefined;
+      if (!canSave() || !draft.spatial) return undefined;
+      return draft.shifts ? movedChanges(raw, draft, sec, true).cells : cellGroups(sec, draft);
     },
     get changes() {
       return draft.net.changes;

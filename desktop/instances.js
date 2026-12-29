@@ -36,22 +36,25 @@ const UA = 'GA16-24/Litescape (github.com/GA16-24/Litescape)';
 const { net } = isMainThread && process.versions.electron ? await import('electron') : {};
 
 /** Reads one entry of a zip (a jar) with positioned reads, so big jars aren't loaded whole. */
-export function readZipEntry(file, name) {
-  return readZip(file, { name });
+export function readZipEntry(file, name, maxOutputLength) {
+  return readZip(file, { name, maxOutputLength, local: !!maxOutputLength });
 }
 
 export function readSmallJar(file) {
   return readZip(file, { verify: true, maxOutputLength: 1024 * 1024 });
 }
 
-function readZip(file, { name, verify = false, maxOutputLength }) {
-  const fd = fs.openSync(file, 'r');
+function readZip(file, { name, verify = false, maxOutputLength, local = false }) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const fd = fs.openSync(file, local ? O_RDONLY | (O_NOFOLLOW ?? 0) | (O_NONBLOCK ?? 0) : 'r');
   try {
     const read = (len, pos) => {
       const buf = Buffer.alloc(len);
       return buf.subarray(0, fs.readSync(fd, buf, 0, len, pos));
     };
-    const size = fs.fstatSync(fd).size;
+    const stat = fs.fstatSync(fd);
+    if (local && !stat.isFile()) return null;
+    const size = stat.size;
     const limit = 16 * 1024 * 1024;
     if (verify && size > limit) return null;
     const tail = read(Math.min(size, 65557), Math.max(0, size - 65557));

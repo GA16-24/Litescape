@@ -49,6 +49,10 @@
         "to": "src/client/resources/web/shapes"
       },
       {
+        "from": "../src/client/resources/web/official-names.js",
+        "to": "src/client/resources/web/official-names.js"
+      },
+      {
         "from": "../src/client/resources/web/translate.js",
         "to": "src/client/resources/web/translate.js"
       },

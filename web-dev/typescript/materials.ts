@@ -59,6 +59,10 @@ type Row = {
 const canonical = (id: string | null) =>
   typeof id === 'string' && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id) ? id : null;
 
+export function materialRemaining(mat: Materials['mats'][number], checked = false) {
+  return checked && !mat.unverified ? (mat.left ?? null) : null;
+}
+
 export function materialsJson(data: Materials, { checked, hideItems, raw }: Options) {
   const rows: Row[] = [];
   function add(
@@ -84,7 +88,7 @@ export function materialsJson(data: Materials, { checked, hideItems, raw }: Opti
     for (const mat of data.mats) {
       if (!mat.total) continue;
       const item = noItem.has(mat.n) ? null : mat.item;
-      add('block', mat.n, item, mat.total, checked && !mat.unverified ? mat.left : null);
+      add('block', mat.n, item, mat.total, materialRemaining(mat, checked));
     }
     if (!hideItems) {
       for (const mat of data.emats) add('entity', null, mat.id, mat.total);

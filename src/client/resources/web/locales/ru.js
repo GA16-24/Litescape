@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'ID блоков',
   'Block light 0': 'Свет блоков 0',
   'Block light {l} or less': 'Свет блоков {l} или меньше',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Для некоторых блоков нет названий на этом языке. Рядом с ID показано английское название или название на основе ID.',
   Blocks: 'Блоки',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Блоки заменены только в этом окне. См. «Заменено в этом виде».',
@@ -98,6 +100,7 @@ export default {
   Changed: 'Изменено',
   Changes: 'Изменения',
   'Check again': 'Проверить снова',
+  'Check your connection and retry the language download.': 'Проверьте подключение и скачайте языковой файл ещё раз.',
   'Check your connection and zone access, then try again.':
     'Проверьте подключение и права доступа к зоне, затем повторите попытку.',
   'Checking the world…': 'Проверка мира…',
@@ -113,6 +116,8 @@ export default {
   'Choose file…': 'Выбрать файл…',
   'Choose in 3D': 'Выбрать в 3D',
   'Choose one you have, or get a popular one.': 'Выберите один из своих или скачайте популярный.',
+  'Choose the matching official file and allow local storage.':
+    'Выберите нужный официальный файл и разрешите локальное хранение.',
   'Choose who': 'Выбрать, кому',
   Claim: 'Взять',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -232,6 +237,7 @@ export default {
   Display: 'Отображение',
   Done: 'Готово',
   'Done: note {n}': 'Готово: заметка {n}',
+  'Download from Mojang': 'Скачать с сайта Mojang',
   'Download is too large': 'Файл слишком большой',
   'Download materials as JSON': 'Скачать материалы в формате JSON',
   'Downloading the shared schematic…': 'Загрузка опубликованной схемы…',
@@ -357,6 +363,8 @@ export default {
   'Last checked copy': 'Последняя проверенная копия',
   'Last seen {when}': 'Последний раз: {when}',
   'Last sync {time}': 'Синхронизация {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Один раз запустите Minecraft Java Edition {version} через официальный лаунчер, затем снова откройте приложение для компьютера.',
   Lava: 'Лава',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'Лава ставится после воды. Вода, затёкшая на источник лавы, превращает его в обсидиан.',
@@ -417,6 +425,7 @@ export default {
     'При объединении или изменении блоков, размера или измерения зоны строительства удаляются.',
   Midnight: 'Полночь',
   'Minecraft is not reachable. Retrying.': 'Minecraft недоступен. Пробуем снова.',
+  'Missing block names · {language}': 'Нет названий блоков · {language}',
   'Missing textures use the ones saved with the build.':
     'Вместо недостающих текстур используются сохранённые вместе с постройкой.',
   'Missing textures use the site default.': 'Для недостающих текстур используются стандартные текстуры сайта.',
@@ -627,6 +636,8 @@ export default {
   'Problem {n} of {total}': 'Ошибка {n} из {total}',
   Problems: 'Ошибки',
   Profile: 'Профиль',
+  'Progress update failed. Showing the last known counts.':
+    'Не удалось обновить прогресс. Показаны последние известные количества.',
   'QR code for pairing a phone': 'QR-код для подключения телефона',
   Rain: 'Дождь',
   'Rates per hour, build order, how to turn it on': 'Выход в час, порядок постройки, как запустить',
@@ -659,6 +670,7 @@ export default {
   'Reload view': 'Перезагрузить вид',
   Remaining: 'Оставшиеся',
   'Remaining materials': 'Осталось материалов',
+  'Remaining unknown': 'Остаток неизвестен',
   Remove: 'Убрать',
   'Remove from Litematica': 'Убрать из Litematica',
   'Remove surroundings': 'Убрать окрестности',
@@ -825,6 +837,8 @@ export default {
   'Some blocks are unknown. The plans cannot be compared.': 'Некоторые блоки неизвестны. Сравнить планы невозможно.',
   'Some fall without a block under them. Put temporary ones there.':
     'Некоторые упадут без блока снизу. Поставьте туда временные.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'Для языков {languages} не хватает некоторых игровых названий. Вместо них могут отображаться английские названия или идентификаторы.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Некоторые пока не к чему приставить. Поставьте рядом временные блоки.',
   'Someone wants to share a schematic with you.': 'Кто-то хочет поделиться с вами схемой.',
@@ -1007,6 +1021,8 @@ export default {
   Turntable: 'Облёт',
   Unassigned: 'Не назначено',
   'Unavailable in the browser': 'Недоступно в браузере',
+  'Unchecked blocks count as missing, even for leftovers.':
+    'Непроверенные блоки считаются недостающими и при расчёте остатков.',
   'Under each material, how many you carry and how many you still need.':
     'Под каждым материалом: сколько у вас с собой и сколько ещё нужно.',
   Undo: 'Отменить',
@@ -1187,6 +1203,7 @@ export default {
   '{n} shulkers': { few: '{n} шалкера', many: '{n} шалкеров', one: '{n} шалкер', other: '{n} шалкера' },
   '{n} stacks': { few: '{n} стака', many: '{n} стаков', one: '{n} стак', other: '{n} стака' },
   '{n} to fix': 'Исправить: {n}',
+  '{n} total': 'Всего {n}',
   '{n} unknown blocks': {
     few: '{n} неизвестных блока',
     many: '{n} неизвестных блоков',
