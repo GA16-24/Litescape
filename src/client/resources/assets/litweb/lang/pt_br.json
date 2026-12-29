@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "Abrir Litescape",
+  "key.litweb.zone_replay": "Localizar a zona ativa",
+  "key.litweb.zone_outline": "Alternar o contorno da zona ativa",
   "litweb.chat.or_command": " (ou /litweb)",
   "litweb.command.app_fallback": "O app Litescape não respondeu; aberto: %s",
   "litweb.command.not_running": "O visualizador do Litescape não está em execução (veja latest.log)",

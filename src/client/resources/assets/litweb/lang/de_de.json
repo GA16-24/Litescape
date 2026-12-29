@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "Litescape öffnen",
+  "key.litweb.zone_replay": "Aktiven Baubereich orten",
+  "key.litweb.zone_outline": "Umriss des aktiven Bereichs an/aus",
   "litweb.chat.or_command": " (oder /litweb)",
   "litweb.command.app_fallback": "Litescape-App hat nicht geantwortet; %s geöffnet",
   "litweb.command.not_running": "Litescape-Ansicht läuft nicht (siehe latest.log)",

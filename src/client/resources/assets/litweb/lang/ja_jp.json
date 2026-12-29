@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "Litescape を開く",
+  "key.litweb.zone_replay": "選択中の建築エリアの位置を表示",
+  "key.litweb.zone_outline": "選択中のエリアの輪郭表示を切り替え",
   "litweb.chat.or_command": " （または /litweb）",
   "litweb.command.app_fallback": "Litescape アプリから応答がなかったため %s を開きました",
   "litweb.command.not_running": "Litescape ビューアーが起動していません（latest.log を確認してください）",

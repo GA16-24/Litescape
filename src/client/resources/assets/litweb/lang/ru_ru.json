@@ -1,6 +1,8 @@
 {
   "key.category.litweb.litescape": "Litescape",
   "key.litweb.open": "Открыть Litescape",
+  "key.litweb.zone_replay": "Найти активную зону",
+  "key.litweb.zone_outline": "Переключить контур активной зоны",
   "litweb.chat.or_command": " (или /litweb)",
   "litweb.command.app_fallback": "Приложение Litescape не ответило; открыто: %s",
   "litweb.command.not_running": "Просмотрщик Litescape не запущен (проверьте latest.log)",
