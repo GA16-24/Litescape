@@ -57,6 +57,8 @@ export default {
   'Block IDs': '方塊 ID',
   'Block light 0': '方塊光照 0',
   'Block light {l} or less': '方塊光照 {l} 或更低',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    '部分方塊缺少此語言的名稱。附有 ID 的方塊會顯示英文名稱或由 ID 產生的名稱。',
   Blocks: '方塊',
   'Blocks are replaced in this window only. See Replaced in this view.':
     '方塊只在這個視窗中被替換。請查看「此檢視中的替換」。',
@@ -96,6 +98,7 @@ export default {
   Changed: '已變更',
   Changes: '變更',
   'Check again': '重新檢查',
+  'Check your connection and retry the language download.': '請檢查網路連線，然後重新下載語言檔。',
   'Check your connection and zone access, then try again.': '請檢查連線及區域權限後再試。',
   'Checking the world…': '正在檢查世界…',
   'Checks only the blocks in this view.': '只檢查此檢視中的方塊。',
@@ -109,6 +112,7 @@ export default {
   'Choose file…': '選擇檔案…',
   'Choose in 3D': '在 3D 中選擇',
   'Choose one you have, or get a popular one.': '選擇你已有的光影包，或取得熱門光影包。',
+  'Choose the matching official file and allow local storage.': '請選擇對應的官方檔案，並允許本機儲存。',
   'Choose who': '選擇可查看的人',
   Claim: '認領',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -120,7 +124,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     '點選起點方塊。按住 Shift 點選可選取方塊表面前的一格。',
   'Click a block to pin the note to.': '點一下方塊，把備註釘在上面。',
-  'Click a block to select its material': '點擊方塊選取材料',
   'Click a second block.': '點選第二個方塊。',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     '在檢視中點擊箱子、木桶和漏斗，讓它們一直裝滿某種物品，例如給熔爐的生鐵和煤炭。',
@@ -224,6 +227,7 @@ export default {
   Display: '顯示',
   Done: '完成',
   'Done: note {n}': '已完成：備註 {n}',
+  'Download from Mojang': '從 Mojang 下載',
   'Download is too large': '下載的檔案太大',
   'Download materials as JSON': '以 JSON 格式下載材料清單',
   'Downloading the shared schematic…': '正在下載分享的投影…',
@@ -335,6 +339,8 @@ export default {
   'Last checked copy': '上次核對的副本',
   'Last seen {when}': '最後上線：{when}',
   'Last sync {time}': '上次同步 {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    '請透過官方啟動器執行一次 Minecraft Java 版 {version}，然後重新開啟桌面應用程式。',
   Lava: '岩漿',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     '岩漿在水之後放。水流到岩漿源上會把它變成黑曜石。',
@@ -391,6 +397,7 @@ export default {
     '合併或變更方塊、尺寸或維度會移除施工區域。',
   Midnight: '午夜',
   'Minecraft is not reachable. Retrying.': '無法連線至 Minecraft，正在重試。',
+  'Missing block names · {language}': '缺少{language}方塊名稱',
   'Missing textures use the ones saved with the build.': '缺少的材質會使用隨建築儲存的材質。',
   'Missing textures use the site default.': '缺少的材質會使用網站的預設材質。',
   'Missing {n} {item}': '缺少 {n} 個{item}',
@@ -590,6 +597,7 @@ export default {
   'Problem {n} of {total}': '問題 {n} / {total}',
   Problems: '問題',
   Profile: '設定檔',
+  'Progress update failed. Showing the last known counts.': '進度更新失敗。顯示的是上次確認的數量。',
   'QR code for pairing a phone': '用來配對手機的 QR 碼',
   Rain: '雨天',
   'Rates per hour, build order, how to turn it on': '每小時產量、建造順序、啟動步驟',
@@ -621,6 +629,7 @@ export default {
   'Reload view': '重新載入檢視',
   Remaining: '剩餘',
   'Remaining materials': '剩餘材料',
+  'Remaining unknown': '剩餘數量未知',
   Remove: '移除',
   'Remove from Litematica': '從 Litematica 移除',
   'Remove surroundings': '移除周圍環境',
@@ -778,6 +787,8 @@ export default {
   Smelting: '冶煉',
   'Some blocks are unknown. The plans cannot be compared.': '部分方塊無法辨識，無法比較這兩份投影。',
   'Some fall without a block under them. Put temporary ones there.': '有些方塊下方沒有方塊會掉落。在下面放臨時方塊。',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}缺少部分遊戲內名稱。檢視器可能會改為顯示英文名稱或 ID。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '有些方塊還沒有可以依附放置的方塊。在旁邊放臨時方塊。',
   'Someone wants to share a schematic with you.': '有人想與你分享投影時。',
@@ -945,6 +956,7 @@ export default {
   Turntable: '環繞',
   Unassigned: '尚未指派',
   'Unavailable in the browser': '無法在瀏覽器中使用',
+  'Unchecked blocks count as missing, even for leftovers.': '未檢查視為未放置，剩料也依此估算。',
   'Under each material, how many you carry and how many you still need.':
     '在每種材料下方顯示你攜帶的數量和還需的數量。',
   Undo: '復原',
@@ -1092,6 +1104,7 @@ export default {
   '{n} shulkers': '{n} 界伏盒',
   '{n} stacks': '{n} 組',
   '{n} to fix': '{n} 處需修正',
+  '{n} total': '共 {n} 個',
   '{n} unknown blocks': '{n} 個未知方塊',
   '{n} views are hidden from the sidebar, across your servers.': {
     other: '在你的所有伺服器上，有 {n} 個檢視已從側邊欄隱藏。',

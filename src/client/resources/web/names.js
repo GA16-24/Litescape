@@ -10,18 +10,72 @@ export const pretty = (n) =>
     .join(' ') || n;
 
 let names = new Map();
+let english = new Map();
+let aliases = [];
 
-/** Takes the game's names in the reader's language, { id: name }, for nameOf. */
-export const useNames = (byId) => {
+/** Replace all lookup tables together so a language switch never keeps the last pack's aliases. */
+export function useNames(byId, en = {}, other = []) {
   names = new Map(Object.entries(byId));
-};
+  english = new Map(Object.entries(en));
+  aliases = other.map((labels) => new Map(Object.entries(labels)));
+}
 
-/** The game's name for an id, or one made from the id without it. */
-export const nameOf = (id) => names.get(id) ?? pretty(id);
+/** A table can arrive while the viewer is already open or an earlier request is still running. */
+export function nameLoader(read) {
+  let revision;
+  let pending;
+  let missing;
+  let recovery;
+  return {
+    get recovery() {
+      return recovery;
+    },
+    invalidate() {
+      pending = undefined;
+    },
+    get missingVersion() {
+      return missing;
+    },
+    changed(next) {
+      if (next === revision) return false;
+      revision = next;
+      pending = undefined;
+      return true;
+    },
+    load() {
+      if (pending) return pending;
+      const request = read()
+        .catch(() => ({}))
+        .then(({ names, english, aliases, version, download }) => {
+          if (request !== pending) return;
+          useNames(names ?? {}, english ?? {}, aliases);
+          recovery = download ? { version } : undefined;
+          missing = undefined;
+          if (!names || !Object.keys(names).length) {
+            missing = version;
+            pending = undefined; // Retry when the player opens the next view.
+          }
+        });
+      pending = request;
+      return request;
+    },
+  };
+}
 
-/** Whether lower-case text `q` is in an id's name or in the id itself, so the English words find it in any language. */
+export const nameOf = (id) => names.get(id) || english.get(id) || pretty(id);
+export const hasName = (id) => !!names.get(id);
+
+/** English names can differ from the id, and a resource pack may rename either language. */
+export const searchNames = (id) => [
+  nameOf(id),
+  english.get(id) || '',
+  pretty(id),
+  ...aliases.map((labels) => labels.get(id) || ''),
+];
+
 export const matches = (id, q) =>
-  [nameOf(id), pretty(id), id.slice(id.indexOf(':') + 1)].some((s) => s.toLowerCase().includes(q));
+  (q.includes(':') ? id : id.slice(id.indexOf(':') + 1)).toLowerCase().includes(q) ||
+  searchNames(id).some((name) => name.toLowerCase().includes(q));
 
 /** The tab and window title: "(2) Main base · Litescape" with two share requests waiting, "Litescape" with no view open. */
 export const pageTitle = (name, waiting) => `${waiting ? `(${waiting}) ` : ''}${name ? `${name} · ` : ''}Litescape`;

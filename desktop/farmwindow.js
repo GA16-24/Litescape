@@ -1,7 +1,7 @@
 // The file viewer and Farm Test share the bundled mod's viewer and a private litescape-app:// session.
 // Its API has no network port and isn't available to the app's other pages.
 
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,7 @@ import {
 } from 'electron';
 import { fits } from './bounds.js';
 import { appWindow } from './chrome.js';
+import { downloadNames } from './download-names.js';
 import {
   blockOf,
   blocksDir,
@@ -29,13 +30,13 @@ import {
   farmRunning,
   jobOf,
   keepAwake,
-  namesOf,
   SCHEMATIC,
   schematicFiles,
   sectionsBody,
   unlessLost,
   viewOf,
 } from './farm.js';
+import { gameNames, gameRoots } from './game-names.js';
 import { choose, lang, t, use } from './i18n.js';
 import { mcBase, readZipEntry } from './instances.js';
 import { DAMAGED, TOO_BIG, TOO_LARGE, TOO_MANY_BLOCKS, TOO_MANY_KINDS } from './litematic.js';
@@ -89,7 +90,16 @@ function writeCopy(dest, previous, out, publish) {
  * mod: the bundled mod jar, from bundledMod(). server: the LocalServer. startServer(): starts it. instanceDirs(): the
  * game folders found, whose schematics/ folders are listed. openOutside(url): opens a link in the browser.
  */
-export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, openOutside, withWork = (fn) => fn() }) {
+export function setupFarm({
+  mod,
+  server,
+  serverDir,
+  startServer,
+  instanceDirs,
+  folders = () => [],
+  openOutside,
+  withWork = (fn) => fn(),
+}) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
   const opened = () => {
@@ -293,7 +303,7 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
    * Saves the open file with the viewer's swaps as a new .litematic the player names. The body's states are
    * [[palette index in /api/view, block id, properties], ...]. The file they opened is never written.
    */
-  async function saveReplaced(req, q) {
+  async function saveReplaced(req, q, preflight = false) {
     const file = files().find((f) => f.id === q.get('id'));
     if (!file) return json({ error: 'That schematic file is gone' }, 404);
     if (!canSaveReplacements(file))
@@ -311,8 +321,67 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
       filters: [{ name: t('Litematica schematic'), extensions: ['litematic'] }],
       properties: ['showOverwriteConfirmation'],
     };
-    const { states: list, revision, studio, stored } = (await req.json().catch(() => null)) ?? {};
+    const { states: list, cells, revision, studio, stored, shifts } = (await req.json().catch(() => null)) ?? {};
     const request = { file: file.path, modified: q.get('modified'), revision, table: { states: known.states }, list };
+    if (preflight || shifts !== undefined) {
+      if (
+        !Array.isArray(shifts?.steps) ||
+        !shifts.steps.length ||
+        !Array.isArray(shifts.paint) ||
+        shifts.paint.length > 1_048_576 ||
+        !Array.isArray(cells)
+      )
+        return json({ error: 'The copy did not match the preview' }, 400);
+      let count = 0;
+      for (const step of shifts.steps) {
+        if (Array.isArray(step) && step[0] === 'erase' && step.length === 4) {
+          if (++count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+          continue;
+        }
+        if (
+          !Array.isArray(step) ||
+          step.length !== 2 ||
+          !Array.isArray(step[0]) ||
+          step[0].length !== 3 ||
+          !Array.isArray(step[1]) ||
+          !step[1].length
+        )
+          return json({ error: 'The copy did not match the preview' }, 400);
+        count += step[1].length;
+        if (count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+      }
+      request.shifts = shifts;
+    }
+    // A selection carries explicit positions for every net edit. Never fall back to a palette-wide swap.
+    if (cells !== undefined) {
+      if (
+        studio !== true ||
+        !Array.isArray(list) ||
+        list.length ||
+        !Array.isArray(cells) ||
+        (!preflight && !cells.length)
+      )
+        return json({ error: 'The copy did not match the preview' }, 400);
+      let count = 0;
+      for (const row of cells) {
+        if (!Array.isArray(row) || row.length !== 4 || !Array.isArray(row[3]) || !row[3].length)
+          return json({ error: 'The copy did not match the preview' }, 400);
+        count += row[3].length;
+        if (count > 1_048_576) return json({ error: 'This selection would change too many blocks.' }, 400);
+      }
+      if (count !== stored) return json({ error: 'The copy did not match the preview' }, 400);
+      request.cells = cells;
+    }
+    if (preflight)
+      return (
+        withWork(async () => {
+          const result = await apart({ ...request, studio: true, stored, preflight: true });
+          return (
+            studioError(result) ??
+            (result.ok ? json({ ok: true }) : json({ error: 'The copy did not match the preview' }, 409))
+          );
+        }) ?? json({ canceled: true })
+      );
     if (studio === true)
       return withWork(() => saveStudioCopy({ ...request, stored }, options)) ?? json({ canceled: true });
     // Re-read in the reader process. The page's palette indices only fit the version it opened.
@@ -343,8 +412,22 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
+  function studioError(expected) {
+    if (expected.unsafeErase) return json({ error: 'Erase supports simple blocks without attached data.' }, 409);
+    if (expected.outside) return json({ error: 'A block would leave the saved area.' }, 409);
+    if (expected.unsupported) return json({ error: 'Move supports simple blocks without attached data.' }, 409);
+    if (expected.collision) return json({ error: 'Another block is in the way.' }, 409);
+    if (expected.overlap) return json({ error: 'This file has overlapping regions.' }, 409);
+    if (expected.tooMany) return json({ error: 'This selection would change too many blocks.' }, 400);
+    if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
+    if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
+    if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
+    if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
+  }
+
   async function saveStudioCopy(request, options) {
-    if (!Array.isArray(request.list) || !request.list.length) return json({ error: 'No blocks changed.' }, 400);
+    if (!Array.isArray(request.list) || (!request.list.length && !request.cells))
+      return json({ error: 'No blocks changed.' }, 400);
     if (request.list.some((row) => !Array.isArray(row) || row.length !== 3))
       return json({ error: 'Unknown block in a swap' }, 400);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow(), options);
@@ -355,14 +438,13 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     const source = fs.statSync(request.file, { bigint: true, throwIfNoEntry: false });
     if (!source?.isFile()) return json({ error: 'That schematic file is gone' }, 404);
     const expected = await apart({ ...request, studio: true });
-    if (expected.unsafeEntity) return json({ error: 'This swap would lose block data. Choose another material.' }, 409);
-    if (expected.changed) return json({ error: 'This file changed since you opened it' }, 409);
-    if (expected.invalid) return json({ error: 'The copy did not match the preview' }, 409);
-    if (expected.unchanged) return json({ error: 'No blocks changed.' }, 400);
+    const failure = studioError(expected);
+    if (failure) return failure;
     if (!expected.out) return json({ error: 'Unknown block in a swap' }, 400);
     const stale = () => !sameVersion(source, fs.statSync(request.file, { bigint: true, throwIfNoEntry: false }));
     try {
       writeCopy(dest, null, expected.out, (tmp) => {
+        if (fs.statSync(tmp).size !== expected.out.length) throw new Error('Incomplete copy');
         if (stale()) throw new Error('Source changed');
         // A hard link publishes the complete file only if nobody else has claimed the name.
         fs.linkSync(tmp, dest);
@@ -493,14 +575,23 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
     }
   }
 
-  const state = (files) => ({
-    app: true,
-    look: table() ? undefined : 'open',
-    inWorld: false,
-    version: mod?.version,
-    servers: [],
-    files,
-  });
+  const nameCache = path.join(app.getPath('userData'), 'block-names');
+  let nameRevision = 0;
+  const state = (files) => {
+    const current = table();
+    return {
+      app: true,
+      look: current ? undefined : 'open',
+      // Keep local paths and pack names out of the renderer.
+      nameRevision: current
+        ? hash('sha256', JSON.stringify([current.dir, current.key, nameRevision]))
+        : nameRevision || undefined,
+      inWorld: false,
+      version: mod?.version,
+      servers: [],
+      files,
+    };
+  };
 
   async function viewData(file, s) {
     const t = table() ?? (await openLook()).openTable(s.palette);
@@ -547,8 +638,28 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
         return b ? json(b) : json({ error: 'Unknown block' }, 404);
       }
       case '/api/names': {
-        const names = namesOf(table(), q.get('lang'));
+        const names = gameNames(
+          table(),
+          mcBase(mod?.mc),
+          q.get('lang'),
+          gameRoots(folders()),
+          q.has('search'),
+          undefined,
+          nameCache,
+        );
         return names ? json(names) : json({ error: 'Unknown language' }, 404);
+      }
+      case '/api/names/download': {
+        const active = table();
+        const version = active?.dir ? path.basename(active.dir) : mcBase(mod?.mc);
+        if (!post || version !== q.get('version')) return json({ ok: false }, 400);
+        try {
+          await downloadNames(nameCache, version, q.get('lang'));
+          nameRevision++;
+          return json({ ok: true });
+        } catch {
+          return json({ ok: false });
+        }
       }
       case '/api/file/check': {
         // Texture and mesh preparation can outlive the sections read. Check the bytes again at handoff.
@@ -565,6 +676,8 @@ export function setupFarm({ mod, server, serverDir, startServer, instanceDirs, o
           return json({ error: 'This file changed since you opened it' }, 409);
         return json({ revision: current.revision });
       }
+      case '/api/file/move':
+        return post ? saveReplaced(req, q, true) : json({ error: 'Use POST' }, 405);
       case '/api/file/save':
         return post ? saveReplaced(req, q) : json({ error: 'Use POST' }, 405);
       case '/api/farm':

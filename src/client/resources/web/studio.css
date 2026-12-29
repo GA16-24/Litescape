@@ -243,6 +243,7 @@
   margin-left: auto;
 }
 #st-panel section:not(:has([data-action="reopen"])) [data-action="review"]:enabled,
+#st-panel [data-action="apply"]:enabled,
 #st-dialog [data-action="save"],
 #studio [data-action="reopen"] {
   background: var(--text);
@@ -374,4 +375,28 @@
 #app.in-studio #nav-cube {
   top: 4px;
   bottom: auto;
+}
+#st-move .st-row {
+  gap: 12px;
+  margin-top: 14px;
+}
+#st-move label {
+  flex: 1;
+  min-width: 0;
+}
+#st-move input {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  width: 100%;
+  padding: 6px;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+}
+#st-move button[type="submit"] {
+  background: var(--text);
+  color: var(--bg);
 }

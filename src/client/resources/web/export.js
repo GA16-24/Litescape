@@ -3,14 +3,11 @@
 // then the modules, the view and its textures, gzipped into one base64 block that boot() unpacks into blob: URLs.
 // No side effects, so the Node tests can build a page from the repo's files.
 import { textureUrl } from './assets.js';
+import { fileName, texturesOf } from './export-assets.js';
 import { MAX_PINS } from './local-lists.js';
 import { pretty } from './names.js';
 import { toDense } from './sections.js';
 import { LANGS, MC_LOCALE } from './translate.js';
-
-export const WARN_BYTES = 10e6; // more than most chat apps and mail servers take
-export const MAX_BYTES = 100e6;
-export const SITE = 'https://litescapemc.pages.dev';
 
 // Relative imports (from or import, then a quoted ./ or ../ path). The page rewrites them to the modules' blob: URLs.
 const IMPORTS = /\b(?:from|import)\s*'(\.\.?\/[^']+)'/g;
@@ -30,7 +27,20 @@ async function sources(read) {
     for (const [, rel] of files[f].matchAll(IMPORTS)) queue.push(resolve(f, rel));
     for (const [, w] of files[f].matchAll(WORKERS)) queue.push(w);
   }
-  return files;
+  // The same English keys recur in each language, farther apart than gzip's 32 KiB window.
+  // Group a few lines from each file at a time so matching keys sit close together, without parsing the JS.
+  const batch = 32;
+  const locales = [];
+  for (const path of Object.keys(files)) {
+    if (!path.startsWith('locales/')) continue;
+    const lines = files[path].split(/(?<=\n)/);
+    for (let i = 0; i < lines.length; i += batch) {
+      locales[i / batch] ??= {};
+      locales[i / batch][path] = lines.slice(i, i + batch).join('');
+    }
+    delete files[path];
+  }
+  return { files, locales };
 }
 
 const b64decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -69,10 +79,35 @@ export function exportView(view, { name = '', coords = false } = {}) {
     if (!used.has(i)) used.set(i, used.size);
     return used.get(i);
   };
-  palette = palette.map(
-    (e) =>
-      e && { ...e, q: e.q?.map(([t, ...rest]) => [texOf(t), ...rest]), ...(e.f && { f: { ...e.f, t: texOf(e.f.t) } }) },
-  );
+  // Keep model and state fields only. In particular, display labels and search data belong to this device.
+  const fields = [
+    'n',
+    'p',
+    'i',
+    'stack',
+    'air',
+    'be',
+    'opaque',
+    'selfCull',
+    'light',
+    'spawnOn',
+    'spawnIn',
+    'open',
+    'collides',
+    'parts',
+    'sign',
+    'fallback',
+  ];
+  palette = palette.map((e) => {
+    if (!e) return e;
+    const entry = Object.fromEntries(fields.filter((key) => Object.hasOwn(e, key)).map((key) => [key, e[key]]));
+    if (e.q) entry.q = e.q.map(([t, ...rest]) => [texOf(t), ...rest]);
+    if (e.f) {
+      const { k, t, c, l, h } = e.f;
+      entry.f = { k, t: texOf(t), c, l, h };
+    }
+    return entry;
+  });
   const tex = [...used.keys()].map((i) => view.tex[i]);
   const at = coords ? origin : [0, 0, 0];
   const contents = {};
@@ -175,34 +210,6 @@ export function exportView(view, { name = '', coords = false } = {}) {
   return out;
 }
 
-/** The texture ids the exported view draws: its blocks' faces and fluids, the icons of items in its containers,
- * entities and recipes, its item frames, the looks its entities, campfires and shelves hold and its banners' patterns. */
-export function texturesOf(view) {
-  const ids = new Set();
-  for (const e of view.palette) {
-    for (const q of e?.q || []) ids.add(view.tex[q[0]]?.id);
-    if (e?.f) ids.add(view.tex[e.f.t]?.id);
-  }
-  for (const items of Object.values(view.contents || {})) for (const [, , , sprite] of items) ids.add(sprite);
-  for (const sprite of Object.values(view.icons || {})) ids.add(sprite);
-  for (const item of Object.values(view.recipes?.items || {})) ids.add(item.i);
-  for (const quads of Object.values(view.frames || {})) for (const [sprite] of quads) ids.add(sprite);
-  for (const quads of Object.values(view.looks || {})) for (const [id] of quads) ids.add(id);
-  for (const list of Object.values(view.layers || {})) for (const [, id] of list) ids.add(id);
-  ids.delete(undefined);
-  ids.delete('');
-  return [...ids];
-}
-
-/** A file name from the view's name, safe on Windows, macOS and Linux. */
-export const fileName = (name, end = '.html') =>
-  `${
-    String(name || '')
-      .replace(/[\p{Cc}<>:"/\\|?*]+/gu, ' ')
-      .replace(/^[\s.]+|[\s.]+$/g, '')
-      .slice(0, 80) || 'Litescape build'
-  }${end}`;
-
 const escHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -227,6 +234,8 @@ function boot(imports) {
   new Response(stream)
     .json()
     .then((x) => {
+      for (const path of Object.keys(x.locales[0] ?? {})) x.files[path] = x.locales.map((row) => row[path]).join('');
+      delete x.locales;
       const blob = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       const urls = {};
       const url = (f) => {
@@ -295,9 +304,24 @@ async function fileNames(parts, readNames) {
   return Object.fromEntries(all);
 }
 
+function nameCoverage(names) {
+  const ids = new Set();
+  const counts = {};
+  for (const [lang, labels] of Object.entries(names)) {
+    counts[lang] = 0;
+    for (const [id, label] of Object.entries(labels)) {
+      if (!label.trim()) continue;
+      ids.add(id);
+      counts[lang]++;
+    }
+  }
+  const missingNameLanguages = Object.keys(counts).filter((lang) => counts[lang] < ids.size);
+  return { named: ids.size > 0 && !missingNameLanguages.length, missingNameLanguages };
+}
+
 /**
  * Builds the page. read(path) gives a viewer file's text; readTex(id) gives a texture's PNG bytes, or null when it
- * has none; readNames(code) the game's names in a language, { id: name }, or null. Returns { html, bytes, file, textures, hasContents, named }.
+ * has none; readNames(code) the game's names in a language, { id: name }, or null.
  */
 export async function buildPage({
   read,
@@ -314,7 +338,7 @@ export async function buildPage({
 }) {
   const v = exportView(view, { name, coords });
   const pinned = filePins(pins, v.size);
-  const [files, html, css, logo] = await Promise.all([
+  const [{ files, locales }, html, css, logo] = await Promise.all([
     sources(read),
     read('index.html'),
     read('style.css'),
@@ -331,6 +355,7 @@ export async function buildPage({
   const kept = fileSwaps(swaps);
   const payload = {
     files,
+    locales,
     view: v,
     // the zombie is the spawn panel's mob in a view without a spawn rule
     names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
@@ -354,8 +379,8 @@ export async function buildPage({
     '<title>Litescape</title>',
     `<title>${escHtml(name ? `${name} · Litescape` : 'Litescape')}</title>`,
   );
-  // The inline stylesheet sits outside the compressed payload. Keep line breaks and escaped continuations.
-  const inline = css.replace(/(?<!\\)\n +/g, '\n');
+  // The inline stylesheet is uncompressed. Drop indentation and standalone comments, keeping escaped lines.
+  const inline = css.replace(/(?<!\\)\n +/g, '\n').replace(/(?<!\\)\n\/\* [^*\n]+\*\/(?=\n)/g, '');
   page = swap(page, '<link rel="stylesheet" href="style.css">', `<style>\n${inline}</style>`);
   const logoUri = `data:image/svg+xml;base64,${b64encode(new TextEncoder().encode(logo))}`;
   page = swap(page, 'href="logo.svg"', `href="${logoUri}"`);
@@ -371,19 +396,24 @@ export async function buildPage({
     file: fileName(name),
     textures: Object.keys(tex).length,
     hasContents: Object.values(v.contents || {}).some((items) => items.length),
-    named: Object.values(payload.names).some((names) => Object.keys(names).length),
+    ...nameCoverage(payload.names),
   };
 }
 
 /** buildPage() for the viewer, which reads its files, textures and names from the page's own server. */
-const cache = new Map();
+const files = new Map();
 export function exportFromViewer(view, opts) {
-  const get = (url, as) => {
+  // Desktop's saved names can change between exports while the viewer stays open.
+  const names = location.protocol === 'litescape-app:' ? new Map() : files;
+  const get = (url, as, cache = files) => {
     if (!cache.has(url))
       cache.set(
         url,
         fetch(url)
-          .then((r) => (r.ok ? r[as]() : as === 'text' ? Promise.reject(new Error(`${url}: ${r.status}`)) : null))
+          .then((r) => {
+            if (!r.ok) throw new Error(`${url}: ${r.status}`);
+            return r[as]();
+          })
           .catch((e) => {
             cache.delete(url); // try again next time
             throw e;
@@ -400,6 +430,6 @@ export function exportFromViewer(view, opts) {
       const buf = url && (await get(url, 'arrayBuffer').catch(() => null));
       return buf && new Uint8Array(buf);
     },
-    readNames: (code) => get(`api/names?lang=${code}`, 'json').catch(() => null),
+    readNames: (code) => get(`api/names?lang=${code}`, 'json', names).catch(() => null),
   });
 }

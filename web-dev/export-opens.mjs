@@ -131,8 +131,63 @@ async function checkBlockReport(browser, dir) {
   await p.close();
 }
 
+async function checkMaterialLabels(browser, dir) {
+  const view = JSON.parse(readFileSync(new URL('view-selection.json', FX), 'utf8'));
+  const ids = ['minecraft:waxed_weathered_cut_copper_slab', 'minecraft:waxed_weathered_cut_copper_stairs'];
+  view.palette = [view.palette[0], ...ids.map((n) => ({ ...view.palette[1], n, p: '' }))];
+  view.blocks = new Uint16Array([1, 2]);
+  view.size = [2, 1, 1];
+  const file = join(dir, 'Copper.html');
+  writeFileSync(file, (await fixturePage({ view })).html);
+  const p = await browser.newPage({ viewport: { width: 320, height: 740 }, hasTouch: true, locale: 'en-US' });
+  await p.goto(pathToFileURL(file).href);
+  await p.tap('#toggle-inspector');
+  await p.tap('#jump-mats');
+  const rows = p.locator('.mat[data-mat]');
+  assert.deepEqual(await rows.locator('.m-name').evaluateAll((names) => names.map((el) => el.firstChild.textContent)), [
+    'Waxed Weathered Cut Copper Slab',
+    'Waxed Weathered Cut Copper Stairs',
+  ]);
+  assert.deepEqual(await rows.locator('.m-sub').allTextContents(), ids);
+  assert.deepEqual(await rows.locator('.m-count').allTextContents(), ['1', '1']);
+  for (const label of await rows.locator('.m-name, .m-sub, .m-count').all()) {
+    const fits = await label.evaluate(
+      (el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+    );
+    assert.ok(fits, await label.textContent());
+  }
+  await rows.first().tap();
+  assert.equal(await rows.first().getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.first().getAttribute('aria-pressed'), 'false');
+  assert.equal(await p.locator('[data-isolation]').count(), 0);
+  const inspector = p.locator('#toggle-inspector');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await rows.last().press('Enter');
+  await p.focus('#mat-filter');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.last().getAttribute('aria-pressed'), 'true');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.last().getAttribute('aria-pressed'), 'false');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'false');
+  await p.close();
+}
+
 async function checkTranslatedMaterials(p) {
-  for (const query of ['Eichenholz', 'oak planks', 'oak_planks']) {
+  // This file has one translated label. The other labels need recovery without contacting a server.
+  await p.click('#name-settings');
+  const link = p.locator('#names-help a');
+  assert.equal(new URL(await link.getAttribute('href')).hostname, 'resources.download.minecraft.net');
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  const chooser = p.waitForEvent('filechooser');
+  await p.click('#pick-names');
+  await (await chooser).setFiles({ name: 'de_de.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await p.locator('#names-help [role=alert]').waitFor();
+  await p.click('#close-settings');
+  for (const query of ['Eichenholz', 'oak planks', 'oak_planks', 'minecraft:oak_planks']) {
     await p.fill('#mat-filter', query);
     const rows = await p.locator('#inspector .mat-row .m-name').allTextContents();
     assert.equal(rows.length, 3, query);
@@ -176,6 +231,7 @@ async function check(name, browserType, executablePath) {
   const dir = mkdtempSync(join(tmpdir(), 'litescape-export-'));
   try {
     await checkBlockReport(browser, dir);
+    await checkMaterialLabels(browser, dir);
     problems.push(...(await redrawProblems(await browser.newPage())));
     const page = await fixturePage({
       swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']],

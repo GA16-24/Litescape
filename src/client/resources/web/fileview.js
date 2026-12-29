@@ -176,6 +176,12 @@ export function viewOf(s, table, id, origin = originOf(s.size)) {
     ...(table.frames && s.entities.some((e) => e.id.endsWith('item_frame')) && { frames: table.frames }),
     ...blockEntityExtras(s.blockEntities, origin),
     blocks: s.blocks,
+    ...(s.spongeNames && {
+      spongeNames: {
+        bare: s.palette.map((st, i) => (s.spongeNames.bare[i] ? blockId(st).slice('minecraft:'.length) : null)),
+        qualified: [...s.spongeNames.qualified],
+      },
+    }),
     palette,
     tex,
     biomes: [],

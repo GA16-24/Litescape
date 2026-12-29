@@ -58,6 +58,8 @@ export default {
   'Block IDs': 'Block-IDs',
   'Block light 0': 'Blocklicht 0',
   'Block light {l} or less': 'Blocklicht {l} oder weniger',
+  'Block names are missing in this language. Names beside IDs use English or words from the ID.':
+    'Blocknamen fehlen in dieser Sprache. Neben den IDs stehen englische oder aus der ID abgeleitete Namen.',
   Blocks: 'Blöcke',
   'Blocks are replaced in this window only. See Replaced in this view.':
     'Blöcke sind nur in diesem Fenster ersetzt. Siehe „In dieser Ansicht ersetzt“.',
@@ -98,6 +100,8 @@ export default {
   Changed: 'Geändert',
   Changes: 'Änderungen',
   'Check again': 'Erneut prüfen',
+  'Check your connection and retry the language download.':
+    'Prüfe deine Verbindung und lade die Sprachdatei erneut herunter.',
   'Check your connection and zone access, then try again.':
     'Prüfe Verbindung und Zugriffsrechte und versuche es erneut.',
   'Checking the world…': 'Welt wird geprüft…',
@@ -113,6 +117,8 @@ export default {
   'Choose file…': 'Datei wählen…',
   'Choose in 3D': 'In 3D wählen',
   'Choose one you have, or get a popular one.': 'Nimm eins, das du hast, oder hol dir ein beliebtes.',
+  'Choose the matching official file and allow local storage.':
+    'Wähle die passende offizielle Datei und erlaube die lokale Speicherung.',
   'Choose who': 'Spieler wählen',
   Claim: 'Übernehmen',
   'Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.':
@@ -125,7 +131,6 @@ export default {
   'Click a block to measure from. Shift-click picks the space in front of it.':
     'Klicke auf den Startblock. Mit Umschalt + Klick wählst du das Feld direkt davor aus.',
   'Click a block to pin the note to.': 'Klicke auf einen Block, um die Notiz daran anzuheften.',
-  'Click a block to select its material': 'Block anklicken, um sein Material auszuwählen',
   'Click a second block.': 'Klicke auf einen zweiten Block.',
   'Click chests, barrels and hoppers in the view to keep them full of an item, like raw iron and coal for furnaces.':
     'Klicke in der Ansicht auf Truhen, Fässer und Trichter, um sie mit einem Item voll zu halten, etwa Roheisen und Kohle für Öfen.',
@@ -233,6 +238,7 @@ export default {
   Display: 'Anzeige',
   Done: 'Fertig',
   'Done: note {n}': 'Erledigt: Notiz {n}',
+  'Download from Mojang': 'Von Mojang herunterladen',
   'Download is too large': 'Der Download ist zu groß',
   'Download materials as JSON': 'Materialien als JSON herunterladen',
   'Downloading the shared schematic…': 'Geteilte Schematic wird heruntergeladen…',
@@ -347,6 +353,8 @@ export default {
   'Last checked copy': 'Zuletzt geprüfte Kopie',
   'Last seen {when}': 'Zuletzt gesehen: {when}',
   'Last sync {time}': 'Letzter Abgleich {time}',
+  'Launch Minecraft Java Edition {version} once with the official launcher, then reopen Desktop.':
+    'Starte Minecraft Java Edition {version} einmal über den offiziellen Launcher und öffne dann die Desktop-App erneut.',
   Lava: 'Lava',
   'Lava goes in after the water. Water flowing onto a lava source turns it into obsidian.':
     'Lava kommt nach dem Wasser. Fließt Wasser auf eine Lavaquelle, wird sie zu Obsidian.',
@@ -406,6 +414,7 @@ export default {
     'Beim Zusammenführen oder Ändern von Blöcken, Größe oder Dimension werden Baubereiche entfernt.',
   Midnight: 'Mitternacht',
   'Minecraft is not reachable. Retrying.': 'Minecraft ist nicht erreichbar. Neuer Versuch läuft.',
+  'Missing block names · {language}': 'Blocknamen fehlen · {language}',
   'Missing textures use the ones saved with the build.':
     'Für fehlende Texturen werden die mit dem Bauwerk gespeicherten verwendet.',
   'Missing textures use the site default.': 'Für fehlende Texturen wird der Standard der Website verwendet.',
@@ -617,6 +626,8 @@ export default {
   'Problem {n} of {total}': 'Problem {n} von {total}',
   Problems: 'Probleme',
   Profile: 'Profil',
+  'Progress update failed. Showing the last known counts.':
+    'Fortschritt konnte nicht aktualisiert werden. Die Zahlen stammen von der letzten erfolgreichen Prüfung.',
   'QR code for pairing a phone': 'QR-Code zum Koppeln eines Handys',
   Rain: 'Regen',
   'Rates per hour, build order, how to turn it on': 'Rate pro Stunde, Bauablauf, wie man sie einschaltet',
@@ -649,6 +660,7 @@ export default {
   'Reload view': 'Ansicht neu laden',
   Remaining: 'Übrig',
   'Remaining materials': 'Fehlende Materialien',
+  'Remaining unknown': 'Restmenge unbekannt',
   Remove: 'Entfernen',
   'Remove from Litematica': 'Aus Litematica entfernen',
   'Remove surroundings': 'Umgebung entfernen',
@@ -813,6 +825,8 @@ export default {
     'Einige Blöcke sind unbekannt. Die Baupläne können nicht verglichen werden.',
   'Some fall without a block under them. Put temporary ones there.':
     'Manche fallen ohne Block darunter. Setze dort vorübergehend welche hin.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'In {languages} fehlen einige Namen aus dem Spiel. Der Viewer zeigt stattdessen möglicherweise englische Namen oder IDs an.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Für manche gibt es noch nichts zum Dranbauen. Setze vorübergehende Blöcke daneben.',
   'Someone wants to share a schematic with you.': 'Jemand möchte eine Schematic mit dir teilen.',
@@ -1001,6 +1015,7 @@ export default {
   Turntable: 'Drehteller',
   Unassigned: 'Nicht zugewiesen',
   'Unavailable in the browser': 'Im Browser nicht verfügbar',
+  'Unchecked blocks count as missing, even for leftovers.': 'Ungeprüft zählt als fehlend, auch für Reste.',
   'Under each material, how many you carry and how many you still need.':
     'Unter jedem Material, wie viel du dabeihast und wie viel dir noch fehlt.',
   Undo: 'Rückgängig',
@@ -1154,6 +1169,7 @@ export default {
   '{n} shulkers': { one: '{n} Shulker-Kiste', other: '{n} Shulker-Kisten' },
   '{n} stacks': { one: '{n} Stapel', other: '{n} Stapel' },
   '{n} to fix': '{n} zu beheben',
+  '{n} total': '{n} insgesamt',
   '{n} unknown blocks': { one: '{n} unbekannter Block', other: '{n} unbekannte Blöcke' },
   '{n} views are hidden from the sidebar, across your servers.': {
     one: '{n} Ansicht ist in der Seitenleiste ausgeblendet, auf allen deinen Servern.',

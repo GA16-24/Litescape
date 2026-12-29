@@ -48,7 +48,7 @@ final class BlockTable {
 	private static final Path DIR = Path.of(System.getProperty("user.home"), ".litescape", "blocks", SharedConstants.getCurrentVersion().name());
 	private static final int PER_TICK = 250;
 	/** Goes up when the entries change, so tables saved by an older build are written again. */
-	private static final int FORMAT = 13;
+	private static final int FORMAT = 14;
 
 	private static String saved = "", entitiesSaved = "";
 	private static volatile boolean writing;
@@ -238,7 +238,13 @@ final class BlockTable {
 			delete(tmp);
 			Files.createDirectories(tmp);
 			JsonObject names = new JsonObject();
-			for (String lang : Names.LANGS) names.add(lang, Names.in(lang));
+			JsonObject inherited = new JsonObject();
+			for (String lang : Names.LANGS) {
+				JsonObject ids = new JsonObject();
+				names.add(lang, Names.in(lang, ids));
+				if (ids.size() > 0) inherited.add(lang, ids);
+			}
+			table.add("inheritedEnglish", inherited);
 			table.add("names", names);
 			try (Writer w = new java.io.OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(tmp.resolve("states.json.gz"))), StandardCharsets.UTF_8)) {
 				w.write(table.toString());

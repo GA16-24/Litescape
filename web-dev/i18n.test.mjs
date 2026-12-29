@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import cloudLabels from '../src/client/resources/web/cloud-locales.js';
 import labels from '../src/client/resources/web/comparison-locales.js';
+import studioLabels from '../src/client/resources/web/studio-locales.js';
 import { LANGS, translator } from '../src/client/resources/web/translate.js';
 
 const WEB = new URL('../src/client/resources/web/', import.meta.url);
@@ -108,8 +109,17 @@ const KEYS = new Set([
   ...sourceKeys(read('studio.js')),
   ...sourceKeys(read('studio-tools.js')),
   ...sourceKeys(read('studio-copy.js')),
+  'Enter a nonzero offset in whole blocks.',
+  'Another block is in the way.',
+  'A block would leave the saved area.',
+  'Move supports simple blocks without attached data.',
+  'Erase supports simple blocks without attached data.',
   'The copy did not match the preview',
   'This swap would lose block data. Choose another material.',
+  'Select both halves of the door to replace it.',
+  'This file has overlapping regions.',
+  'This selection would change too many blocks.',
+  'This replacement could lose block data.',
   ...sourceKeys(read('connection.js')),
   ...sourceKeys(read('view-menu.js')),
   ...sourceKeys(read('files.js')),
@@ -239,7 +249,8 @@ for (const [dir, keys] of [
         langs.includes(`'${code}'`) || langs.includes(`${code}:`),
         `${code} is missing from LANGS in translate.js`,
       );
-      const dict = (await import(new URL(`locales/${file}`, dir))).default;
+      const shared = (await import(new URL(`locales/${file}`, dir))).default;
+      const dict = dir === WEB ? { ...shared, ...studioLabels[code] } : shared;
       const missing = [...keys].filter((k) => !(k in dict));
       assert.deepEqual(missing, [], 'untranslated');
       const unused = Object.keys(dict).filter((k) => !keys.has(k));

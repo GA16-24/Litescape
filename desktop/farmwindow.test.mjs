@@ -13,6 +13,7 @@ import { sectionsBody } from './farm.js';
 import { readNbt, readSchematic, stateKey } from './litematic.js';
 import { nbt, overlap, pack, short } from './nbt-fixture.mjs';
 import { BrowserWindow, dialog, nativeTheme, screen, session, stub, utilityProcess } from './stub-electron.mjs';
+import { assertPlankCopy, plankHouse } from './studio-spatial-fixture.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -453,11 +454,11 @@ async function studioFixture(context, bytes = cottage) {
   const oak = view.palette.findIndex((e) => e.n === 'minecraft:oak_planks');
   const raw = readSchematic(f.source);
   const used = raw.storedCounts ?? counts(raw.blocks, raw.palette.length);
-  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']], stored = used[oak]) => {
+  const save = async (filePath, states = [[oak, 'minecraft:spruce_planks', '']], stored = used[oak], cells) => {
     dialog.showSaveDialog = async () => ({ canceled: !filePath, filePath });
     const response = await f.api(`file/save?id=${f.id}&modified=${view.modified}`, {
       method: 'POST',
-      body: JSON.stringify({ states, stored, revision: view.revision, studio: true }),
+      body: JSON.stringify({ states, stored, cells, revision: view.revision, studio: true }),
     });
     const result = await response.json();
     if (!response.ok) {
@@ -469,6 +470,155 @@ async function studioFixture(context, bytes = cottage) {
   };
   return { ...f, oak, save };
 }
+
+test('Erase checks the last occupied block at preview, save and explicit reopen', async (context) => {
+  const bytes = nbt({
+    Metadata: { TotalBlocks: 1, TotalVolume: 3 },
+    Regions: {
+      Row: {
+        Position: { x: 0, y: 0, z: 0 },
+        Size: { x: 3, y: 1, z: 1 },
+        BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }],
+        BlockStates: pack([0, 1, 0], 2),
+      },
+    },
+  });
+  const { api, id, dir, dest, source } = await studioFixture(context, bytes);
+  const { revision, modified } = await (await api(`view?id=${id}`)).json();
+  const draft = {
+    studio: true,
+    revision,
+    states: [],
+    stored: 1,
+    cells: [[1, 'minecraft:air', '', [1]]],
+    shifts: { steps: [['erase', 1, 1, 'minecraft:oak_planks']], paint: [] },
+  };
+  const post = (route, body = draft) =>
+    api(`file/${route}?id=${id}&modified=${modified}`, { method: 'POST', body: JSON.stringify(body) });
+  dialog.showSaveDialog = () => assert.fail('unexpected dialog');
+  assert.deepEqual(await (await post('move')).json(), { ok: true });
+  assert.equal((await post('move', { ...draft, shifts: undefined })).status, 400);
+  dialog.showSaveDialog = async () => ({ canceled: true });
+  assert.deepEqual(await (await post('save')).json(), { canceled: true });
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
+  dialog.showSaveDialog = async () => ({ filePath: dest });
+  const copy = await (await post('save')).json();
+  const saved = fs.readFileSync(dest);
+  assert.equal(copy.revision, hash('sha256', saved));
+  assert.equal(readNbt(saved).Metadata.TotalBlocks, 0);
+  assert.deepEqual(readNbt(saved).Regions.Row.BlockStates, pack([0, 0, 0], 2));
+  assert.equal((await api(`view?id=${copy.id}&revision=${copy.revision}`)).status, 200);
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  fs.writeFileSync(dest, bytes);
+  fs.utimesSync(dest, 1, 1);
+  assert.equal((await api(`view?id=${copy.id}&revision=${copy.revision}`)).status, 409);
+  fs.unlinkSync(dest);
+  fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
+  for (const route of ['move', 'save']) assert.equal((await post(route)).status, 409);
+  assert.deepEqual(fs.readdirSync(dir), [path.basename(source)]);
+});
+
+test('Move preflight never opens a picker, and saving checks the same revision and the actual copy', async (context) => {
+  const bytes = nbt({
+    Regions: {
+      Beam: {
+        Position: { x: 1, y: 0, z: 0 },
+        Size: { x: -2, y: 1, z: 1 },
+        BlockStatePalette: [{ Name: 'minecraft:air' }, { Name: 'minecraft:oak_planks' }],
+        BlockStates: pack([1, 0], 2),
+      },
+    },
+  });
+  const { api, id, dest, source } = await studioFixture(context, bytes);
+  const { revision, modified } = await (await api(`view?id=${id}`)).json();
+  const draft = {
+    studio: true,
+    revision,
+    states: [],
+    stored: 2,
+    cells: [
+      [1, 'minecraft:air', '', [0]],
+      [0, 'minecraft:oak_planks', '', [1]],
+    ],
+    shifts: { steps: [[[1, 0, 0], [0]]], paint: [] },
+  };
+  const post = (route, body = draft) =>
+    api(`file/${route}?id=${id}&modified=${modified}`, { method: 'POST', body: JSON.stringify(body) });
+  dialog.showSaveDialog = () => assert.fail('unexpected dialog');
+  assert.deepEqual(await (await post('move')).json(), { ok: true });
+  for (const shifts of [undefined, null, { steps: [], paint: [] }, { steps: [[[1, 0, 0], [1]]], paint: [] }]) {
+    assert.ok((await post('move', { ...draft, shifts })).status >= 400);
+  }
+  assert.equal(fs.existsSync(dest), false);
+  dialog.showSaveDialog = async () => ({ filePath: dest });
+  const result = await (await post('save')).json();
+  assert.equal(result.revision, hash('sha256', fs.readFileSync(dest)));
+  assert.deepEqual(readNbt(fs.readFileSync(dest)).Regions.Beam.BlockStates, pack([0, 1], 2));
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  fs.unlinkSync(dest);
+  fs.writeFileSync(source, cottage);
+  fs.utimesSync(source, 1, 1);
+  for (const route of ['move', 'save']) assert.equal((await post(route)).status, 409);
+  assert.equal(fs.existsSync(dest), false);
+});
+
+const spruce = (indices) => [[1, 'minecraft:spruce_planks', '', indices]];
+
+for (const indices of [[21], [18, 19, 20, 21, 22, 23]]) {
+  test(`Studio saves and reopens exactly ${indices.length} roof plank(s) and leaves the floor intact`, async (context) => {
+    const { save, source, dest, api } = await studioFixture(context, plankHouse());
+    const cells = spruce(indices);
+    assert.deepEqual((await save(null, [], indices.length, cells)).result, { canceled: true });
+    assert.equal((await save(source, [], indices.length, cells)).status, 409);
+    const { status, result } = await save(dest, [], indices.length, cells);
+    assert.equal(status, 200);
+    assertPlankCopy(fs.readFileSync(source), fs.readFileSync(dest), indices);
+    assert.equal(result.revision, hash('sha256', fs.readFileSync(dest)));
+    const view = await (await api(`view?id=${result.id}&revision=${result.revision}`)).json();
+    assert.equal(view.revision, result.revision);
+    assert.deepEqual(view.size, [3, 4, 2]);
+    assert.equal(view.palette[4].n, 'minecraft:spruce_planks');
+    assert.equal((await api(view.sections.slice(4))).status, 200);
+    assert.equal((await save(dest, [], indices.length, cells)).status, 409);
+  });
+}
+
+test('a malformed selection never widens to a whole material or reaches the ordinary save path', async (context) => {
+  const bytes = plankHouse();
+  const { save, source, dest, dir, api, id, modified } = await studioFixture(context, bytes);
+  const states = [[1, 'minecraft:spruce_planks', '']];
+  for (const cells of [null, [], spruce([]), spruce([21])])
+    assert.equal((await save(dest, states, 12, cells)).status, 400);
+  for (const indices of [[21, 21], [6], [24], [-1], [0.5]])
+    assert.ok((await save(dest, [], indices.length, spruce(indices))).status >= 400);
+  assert.equal((await save(dest, [], 2, spruce([21]))).status, 400);
+  const ordinary = await api(`file/save?id=${id}&modified=${modified}`, {
+    method: 'POST',
+    body: JSON.stringify({ states, cells: spruce([21]), revision: hash('sha256', bytes) }),
+  });
+  assert.equal(ordinary.status, 400);
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+  assert.deepEqual(fs.readFileSync(source), bytes);
+});
+
+test('a short selection write or same-time source change leaves no copy or staging directory', async (context) => {
+  const bytes = plankHouse();
+  const { save, source, dest, dir } = await studioFixture(context, bytes);
+  const write = fs.writeFileSync;
+  const shortWrite = context.mock.method(fs, 'writeFileSync', (file, data, options) =>
+    write(file, data.subarray(0, 10), options),
+  );
+  assert.equal((await save(dest, [], 1, spruce([21]))).status, 500);
+  shortWrite.mock.restore();
+  assert.deepEqual(fs.readFileSync(source), bytes);
+  const changed = plankHouse([1]);
+  fs.writeFileSync(source, changed);
+  fs.utimesSync(source, 1, 1);
+  assert.equal((await save(dest, [], 1, spruce([21]))).status, 409);
+  assert.deepEqual(fs.readdirSync(dir), ['original.litematic']);
+  assert.deepEqual(fs.readFileSync(source), changed);
+});
 
 test('Studio cancel returns no receipt and zero net edits create no file', async (context) => {
   const { save, oak, dir, dest, source } = await studioFixture(context);
@@ -1092,4 +1242,46 @@ test('home-schematics and open-schematic-id serve recent and local lists only to
   assert.equal(opened.id, listed.local[0].id);
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'schematics.json'), 'utf8'))[0], second);
   BrowserWindow.getAllWindows().at(-1).close();
+});
+
+test('local names follow changes to the selected version and pack without disclosing either path or key', async (t) => {
+  const { api, root } = await fixture(t);
+  const dir = path.join(root, '.litescape', 'blocks', '26.3');
+  const revision = async () => {
+    const state = await (await api('state')).json();
+    assert.ok(!JSON.stringify(state).includes('private-pack'));
+    return state.nameRevision;
+  };
+  const initial = await revision();
+  assert.match(initial, /^[0-9a-f]{64}$/);
+  assert.equal(await revision(), initial);
+  fs.writeFileSync(path.join(dir, 'key.txt'), 'private-pack');
+  const pack = await revision();
+  assert.notEqual(pack, initial);
+  const other = path.join(root, '.litescape', 'blocks', '26.2');
+  fs.renameSync(dir, other);
+  const moved = await revision();
+  assert.ok(moved && moved !== pack);
+  fs.unlinkSync(path.join(other, 'key.txt'));
+  assert.equal(await revision(), undefined);
+});
+
+test('Desktop never retrieves languages on open, GET, a stale version, or an invalid locale', async (context) => {
+  const network = context.mock.method(globalThis, 'fetch', async () => new Response('corrupt'));
+  const { api, root } = await fixture(context);
+  const revision = async () => (await (await api('state')).json()).nameRevision;
+  const before = await revision();
+  const names = async () => await (await api('names?lang=zh_cn&search')).json();
+  assert.ok((await names()).download);
+  const route = 'names/download?lang=zh_cn&version=26.3';
+  const post = { method: 'POST' };
+  assert.equal((await api(route)).status, 400);
+  assert.equal((await api(route.replace('26.3', '26.2'), post)).status, 400);
+  assert.equal((await (await api(route.replace('zh_cn', 'constructor'), post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 0);
+  assert.equal((await (await api(route, post)).json()).ok, false);
+  assert.equal(network.mock.callCount(), 1);
+  assert.equal(await revision(), before);
+  assert.ok((await names()).download);
+  assert.equal(fs.existsSync(path.join(root, 'block-names')), false);
 });

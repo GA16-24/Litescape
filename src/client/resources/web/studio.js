@@ -1,10 +1,19 @@
 // The shell owns the draft. The viewer keeps its camera, canvas, live section data and native picker.
-import { fmt, t } from './i18n.js';
+import { fmt, lang, t as shared } from './i18n.js';
 import { blockSpan } from './picking.js';
 import { blockXYZ, eachBlock, slotXYZ } from './sections.js';
 import { readStudioCopy, saveStudio } from './studio-copy.js';
+import { selectBothHalves } from './studio-door.js';
+import labels from './studio-locales.js';
+import { canErase, selectionBox } from './studio-selection.js';
 import { studioSession } from './studio-session.js';
-import { studioTools } from './studio-tools.js';
+import { replacementRequest, studioTools } from './studio-tools.js';
+
+import { translator } from './translate.js';
+
+const localLabels = labels[lang] ?? {};
+const { t: labelFor } = translator(lang, localLabels, {});
+const t = (key, vars) => (Object.hasOwn(localLabels, key) ? labelFor(key, vars) : shared(key, vars));
 
 export function workspace(host) {
   const { S, canvas, icon, esc, matIcon, nameOf, api } = host;
@@ -32,36 +41,100 @@ export function workspace(host) {
     tools,
     materials,
     first,
-    visible,
+    scope,
+    anchor,
+    chosen,
+    lookup,
+    selectionWarning = null,
+    extending = false,
+    matches,
+    pending,
+    generation = 0,
     zoomBase = host.scale(),
     grid = true;
-  const material = () => S.data.mats[S.data.palette[selected]?.mid];
+  const material = () => pending?.material || S.data.mats[S.data.palette[selected]?.mid];
   const xyz = (at) => at.map((v, i) => v - source.origin[i]);
   const occupied = (at) => {
     const p = xyz(at);
-    return p.every((v, i) => v >= 0 && v < source.size[i]) && !!S.vis?.[slotXYZ(source.sec, ...p)];
+    return p.every((v, i) => v >= 0 && v < source.size[i]) && !!S.vis?.[slotXYZ(S.data.sec, ...p)];
   };
+  // Recount on selection, draft or visibility changes only, never on hover or camera movement.
+  function recount() {
+    const m = material();
+    matches =
+      scope && m && S.vis && !session.comparing ? { ...session.count(m.n, scope, S.vis), total: m.cells } : null;
+  }
+  function invalidate() {
+    generation++;
+    lookup = null;
+    selectionWarning = null;
+    session.cancelPlan();
+  }
+  function warnSelection(message, reveal = true) {
+    selectionWarning = message;
+    if (!reveal) return;
+    showPanel();
+    local('panel').scrollTop = 0;
+  }
+  function selectScope(next, at) {
+    invalidate();
+    if (!at || at !== anchor) chosen = null;
+    scope = next;
+    anchor = at;
+    extending = false;
+    host.bounds(scope?.kind === 'box' ? scope : null);
+    recount();
+  }
+  function scopeSummary() {
+    if (pending?.plan.erase) return anchor.join(', ');
+    if (pending?.offset) {
+      const { min, max } = pending.plan.destination;
+      const coords = (p) => p.map((v, i) => v + source.origin[i]).join(', ');
+      return [
+        amount(pending.plan.count),
+        pending.hidden && t('{n} hidden', { n: pending.hidden }),
+        t('{n} positions changed', { n: pending.plan.total }),
+        `${t('To')} ${coords(min)}${pending.plan.count > 1 ? ` → ${coords(max)}` : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (!matches) return '';
+    const size = scope.kind === 'all' ? t('Whole build') : scope.max.map((v, i) => v - scope.min[i] + 1).join(' × ');
+    const n = pending?.plan.count ?? matches.count;
+    const count = t('Matches · {n} of {total}', { n, total: matches.total });
+    return [size, count, matches.hidden && t('{n} hidden', { n: matches.hidden })].filter(Boolean).join(' · ');
+  }
   let indexed, rendered;
   function indexView() {
     const d = S.data;
     if (indexed !== d.mats) {
       indexed = d.mats;
       materials = d.mats.filter((m) => m.cells).sort((a, b) => b.cells - a.cells);
-      if (!material()?.cells)
+      if (anchor && !pending) {
+        // Redo and Compare may split or merge palette entries. Follow the cell unless
+        // the creator explicitly picked another material from the list.
+        const override = chosen && materials.find((m) => m.n === chosen);
+        selected = override ? session.occupiedIndex(override) : blockXYZ(d.sec, ...xyz(anchor));
+      } else if (!material()?.cells)
         selected = session.occupiedIndex(materials.find((m) => m === d.mats[S.iso]) || materials[0]);
     }
     first = new Map();
-    visible = new Map();
+    // A layer change can finish after the catalog lookup. Count the committed draft's
+    // slots against the completed preview mesh before enabling Apply.
+    recount();
     if (!S.vis) return;
+    if (pending?.offset) pending.hidden = pending.plan.hidden(S.vis);
     eachBlock(d.sec, (_, p, k, x, y, z) => {
       if (!S.vis?.[k]) return;
       const n = d.palette[p]?.n;
       const prev = first.get(n);
       if (!prev || z > prev[2] || (z === prev[2] && (x < prev[0] || (x === prev[0] && y > prev[1]))))
         first.set(n, [x, y, z]);
-      visible.set(n, (visible.get(n) || 0) + 1);
     });
   }
+  const canMove = () =>
+    !!anchor && !session.comparing && !measuring && !extending && !stale && !pending && !lookup && !!S.vis;
   const state = () => ({
     origin: source.origin,
     size: source.size,
@@ -70,24 +143,39 @@ export function workspace(host) {
     grid,
     busy,
     selected: material()?.name,
+    anchor,
+    extending,
+    whole: scope?.kind === 'all',
+    summary: scopeSummary(),
+    canMove: canMove(),
+    canErase: canMove() && canErase(scope, matches, host.layerRange()),
+    pending: pending?.offset
+      ? `${t('Move')} · ${pending.offset.map((v, i) => `${'XYZ'[i]} ${v > 0 ? '+' : ''}${v}`).join('  ')}`
+      : pending?.plan.erase
+        ? `${t('Erase')} · ${pending.material.name}`
+        : pending && `${pending.material.name} → ${nameOf(pending.to)}`,
+    canApply: !!pending?.request.live() && !!S.vis,
     zoom: host.scale() / zoomBase,
     replacing: host.replacing(),
     original: session.comparing,
-    canCompare: !!session.total,
-    canReplace: !!material() && !stale && !!S.vis,
-    canSave: !busy && !!session.states.length && !stale && !!S.vis,
-    canUndo: session.canUndo,
-    canRedo: session.canRedo,
+    canCompare: !pending && !!session.total,
+    canReplace: !lookup && !pending && !measuring && !extending && !!matches?.count && !stale && !!S.vis,
+    canSave: !busy && !pending && session.canSave && !stale && !!S.vis,
+    canUndo: !pending && session.canUndo,
+    canRedo: !pending && session.canRedo,
   });
   const file = () => `${esc(host.file())}.litematic`;
   const amount = (n) => t('{n} blocks', { n });
-  const summary = () => t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
+  const summary = () =>
+    pending?.plan.changes || session.carried
+      ? t('{n} positions changed', { n: pending?.plan.changes ? pending.plan.total : session.total })
+      : t('{n} of {total} block positions changed', { n: session.total, total: S.data.nonAir });
   const covered = (count, stored) =>
     stored > count
       ? `<small>${t('{n} edits in the file, including {covered} covered by other regions', { n: stored, covered: stored - count })}</small>`
       : '';
   const delta = () =>
-    session.changes
+    (pending?.plan.changes ?? session.changes)
       .map(
         ({ from, to, before, after, count, stored }) =>
           `<div class="st-diff"><span>${esc(nameOf(from))} ${esc(before || '')}<br>→ ${esc(nameOf(to))} ${esc(after || '')}${covered(count, stored)}</span><b>${fmt.format(count)}</b></div>`,
@@ -165,8 +253,8 @@ export function workspace(host) {
   function historyButtons() {
     const entries = nav.entries();
     const index = nav.currentEntry.index;
-    back.disabled = busy || !nav.canGoBack || !destination(entries[index - 1]);
-    forward.disabled = busy || !nav.canGoForward || !destination(entries[index + 1]);
+    back.disabled = busy || !!pending || !nav.canGoBack || !destination(entries[index - 1]);
+    forward.disabled = busy || !!pending || !nav.canGoForward || !destination(entries[index + 1]);
   }
   let previous, restoring, approved;
   function entryChanged(event) {
@@ -184,11 +272,11 @@ export function workspace(host) {
       return true;
     }
     const file = destination(entry);
-    const blocked = busy || dialog.open || host.replacing();
+    const blocked = busy || pending || dialog.open || host.replacing();
     const confirm = session.stored && !receipt && approved !== entry.key;
     approved = null;
     if (file && !blocked && !confirm) {
-      host.leave(file, true);
+      host.leave(file, { resume: true });
       return true;
     }
     // Native keys and mouse buttons have already moved the cursor. Return without replacing
@@ -203,10 +291,11 @@ export function workspace(host) {
     return true;
   }
   function feedback() {
-    if (busy) return [t('Loading…'), ''];
+    if (busy || lookup) return [t('Loading…'), ''];
     if (attempt === 'failed') return [t('Save failed'), 'error'];
     if (attempt === 'display') return [t("Couldn't load this view"), 'error'];
     if (stale) return [t('This file changed since you opened it'), 'error'];
+    if (pending) return [t('Preview'), ''];
     if (session.comparing) return [t('Original view'), ''];
     if (attempt === 'canceled') return [t('Save canceled'), ''];
     if (receipt) return [t('Saved as a new file'), 'saved'];
@@ -215,8 +304,7 @@ export function workspace(host) {
   function render() {
     if (dead) return;
     const s = state(),
-      m = material(),
-      n = visible.get(m?.n) || 0;
+      m = material();
     historyButtons();
     const focus = document.activeElement?.dataset.action;
     const name = local('name');
@@ -230,6 +318,8 @@ export function workspace(host) {
     for (const id of ['undo', 'redo'])
       shell.querySelector(`[data-action="${id}"]`).disabled = busy || !(id === 'undo' ? s.canUndo : s.canRedo);
     for (const b of local('modes').children) b.setAttribute('aria-pressed', b.dataset.action === S.layerMode);
+    local('layer').disabled = !!pending || busy;
+    local('modes').inert = local('list').inert = !!pending || busy;
     local('layer').value = S.layerY;
     local('height').textContent = `Y ${source.origin[1] + S.layerY}`;
     const list = local('list');
@@ -243,16 +333,28 @@ export function workspace(host) {
       rendered = materials;
     }
     list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', false);
-    if (m) list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
+    if (m && !pending)
+      list.querySelector(`[data-index="${session.occupiedIndex(m)}"]`)?.setAttribute('aria-pressed', true);
     const [a, b] = S.measure;
-    local('panel').innerHTML = `<section><h3>${t('Selection')}</h3>
-  ${
-    m
-      ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>
-  ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
-  <small>${t('All matching blocks, including {n} hidden', { n: m.cells - n })}</small>`
-      : t('Select material')
-  }</section>
+    const details =
+      anchor && !s.original && !pending?.offset && !pending?.plan.erase
+        ? `<small>${t('Both ends included')} · ${scope.min.map((v, i) => v + source.origin[i]).join(', ')} → ${scope.max.map((v, i) => v + source.origin[i]).join(', ')}</small>`
+        : '';
+    const selection = pending
+      ? `<strong>${esc(s.pending)}</strong><small>${esc(s.summary)}</small>${details}
+      ${button('apply', t('Apply'), null, busy || !s.canApply)}${button('cancel', t('Cancel'), null, busy)}`
+      : `${m ? `<div class="st-row">${image(m)}<span>${esc(m.name)}<small>${amount(m.cells)}</small></span></div>` : t('Select material')}
+      <small>${esc(s.summary || t('Select a block'))}</small>${details}
+      ${selectionWarning ? `<strong role="alert">${esc(t(selectionWarning))}</strong>` : ''}
+      ${anchor && !s.original ? button('corner', t('Opposite corner'), `${t('Opposite corner')}<kbd>Shift + Enter</kbd>`, busy || measuring) : ''}
+      ${s.whole ? '' : button('whole', t('Whole build'), null, busy || s.original)}
+      ${s.canMove ? button('move', t('Move'), `${t('Move')}<kbd>T</kbd>`, busy) : ''}
+      ${s.canErase ? button('erase', t('Erase'), null, busy) : ''}
+      ${button('replace', t('Replace material'), `${icon.swap + t('Replace material')}<kbd>R</kbd>`, busy || s.original || !s.canReplace)}
+      ${s.whole && matches ? `<small>${t('All matching blocks, including {n} hidden', { n: matches.hidden })}</small>` : ''}`;
+    local('panel').innerHTML =
+      `<section><h3 class="st-row">${pending ? t('Preview') : t('Selection')}${scope && !s.original && !pending ? button('deselect', t('Clear selection'), icon.x, busy) : ''}</h3>
+      ${selection}</section>
   ${
     a
       ? `<section><h3 class="st-row">${t('Measure')}${button('clear', t('Clear measurement'), icon.x)}</h3>
@@ -261,7 +363,7 @@ export function workspace(host) {
       : ''
   }
   <section><h3>${summary()}</h3>${delta() || `<small>${t('No changes to save')}</small>`}
-  ${receipt ? `<small>${t('Last checked copy')}</small><strong>${esc(receipt.name)}</strong>${button('reopen', t('Open checked copy'), icon.check + t('Open checked copy'), busy || s.original)}` : ''}
+  ${receipt ? `<small>${t('Last checked copy')}</small><strong>${esc(receipt.name)}</strong>${button('reopen', t('Open checked copy'), icon.check + t('Open checked copy'), busy || !!pending || s.original)}` : ''}
   ${button('review', t('Review copy'), `${icon.download + t('Review copy')}<kbd>${host.mod} S</kbd>`, busy || !s.canSave)}</section>`;
     if (focus && !shell.contains(document.activeElement))
       local('panel').querySelector(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
@@ -275,26 +377,29 @@ export function workspace(host) {
     action,
     occupied,
     t,
-    preview: (at) => host.preview(at, measuring),
+    preview: (at) => host.preview(pending ? null : at, measuring),
     start: () => (first.get(material()?.n) || first.values().next().value)?.map((v, i) => v + source.origin[i]),
   });
   render();
   canvas.focus({ preventScroll: true });
 
+  function currentFile() {
+    const active = session,
+      rev = session.revision;
+    return () =>
+      !dead && active === session && rev === session.revision && S.raw.data === source && S.desc.id === source.id;
+  }
   async function run(fn) {
     if (dead || busy) return;
     // Disabling the history buttons during a redraw blurs the one just clicked.
     const historyButton = header.querySelector('[data-action="undo"]:focus, [data-action="redo"]:focus');
     busy = true;
-    const active = session,
-      rev = session.revision;
-    const current = () =>
-      !dead && active === session && rev === session.revision && S.raw.data === source && S.desc.id === source.id;
+    const current = currentFile();
     render();
     try {
       await fn(current);
     } catch (error) {
-      if (!dead) host.error(error);
+      if (!dead) host.error(Object.hasOwn(localLabels, error.message) ? Error(t(error.message)) : error);
     } finally {
       busy = false;
       render();
@@ -307,7 +412,14 @@ export function workspace(host) {
     }
   }
   async function update(change) {
+    const carried = session.carried;
     if (!(await session.preview(change, host.draw))) return;
+    selectionWarning = null;
+    // In overlapping moves even a still-occupied anchor can now be a different block.
+    if (carried !== session.carried) {
+      selectScope(null);
+      tools.hover(null);
+    }
     if (change !== session.compare) {
       receipt = null;
       attempt = null;
@@ -315,12 +427,129 @@ export function workspace(host) {
     indexView();
     host.grid(grid);
   }
+  function focusCanvas() {
+    if (width.matches) panels(false, false);
+    canvas.focus({ preventScroll: true });
+  }
+  async function cancelPreview() {
+    const old = pending;
+    if (!old) return;
+    invalidate();
+    if (old.offset) host.bounds(scope);
+    // Keep Cancel available if the restored mesh fails. The old preview can never be applied.
+    await host.draw(session.view());
+    if (dead || pending !== old) return;
+    pending = null;
+    selected = old.selected;
+    if (scope.kind === 'all') selectScope(null);
+    indexView();
+    host.grid(grid);
+    focusCanvas();
+  }
+  async function applyPreview() {
+    const old = pending;
+    try {
+      if (!(await old.request.apply(old.plan))) throw Error(t('This file changed since you opened it'));
+    } catch (error) {
+      if (!dead && pending === old) await cancelPreview();
+      throw error;
+    }
+    pending = null;
+    if (scope.kind === 'all') selectScope(null);
+    receipt = attempt = null;
+    if (old.plan.erase) {
+      selectScope(null);
+      tools.hover(null);
+      selected = session.occupiedIndex(materials[0]);
+    } else if (old.offset) {
+      const next = anchor.map((v, i) => v + old.offset[i]);
+      selectScope(old.plan.destination, next);
+      selected = blockXYZ(S.data.sec, ...xyz(next));
+      tools.hover(next);
+    } else {
+      if (chosen) chosen = old.to;
+      selected = session.occupiedIndex(S.data.mats.find((m) => m.n === old.to));
+    }
+    indexView();
+    focusCanvas();
+  }
+  async function previewPlan(plan, request, to, offset) {
+    if (!plan) return;
+    try {
+      if (plan.check) {
+        const { id, modified, revision } = source;
+        const result = await api(
+          `api/file/move?id=${encodeURIComponent(id)}&modified=${encodeURIComponent(modified)}`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ studio: true, revision, states: [], ...plan.check() }),
+          },
+        );
+        if (!result.ok || !request.live() || (plan.erase && !state().canErase)) {
+          session.cancelPlan();
+          return;
+        }
+      }
+      pending = { plan, to, selected, material: material(), request, offset };
+      if (offset) host.bounds(plan.destination);
+      await host.draw(plan.view());
+    } catch (error) {
+      session.cancelPlan();
+      pending = null;
+      if (offset && !dead) host.bounds(scope);
+      throw error;
+    }
+    if (dead) return;
+    if (!request.live()) return cancelPreview();
+    indexView();
+    host.grid(grid);
+    focusCanvas();
+  }
+  function selectionRequest(eligible = () => true) {
+    const current = currentFile();
+    const ticket = generation;
+    return replacementRequest(
+      host,
+      session,
+      source,
+      scope,
+      () => current() && !stale && generation === ticket && eligible(),
+    );
+  }
+  function moveDialog() {
+    const request = selectionRequest();
+    const fields = ['X', 'Y', 'Z']
+      .map((axis) => `<label>${axis}<input type="number" required step="1" name="${axis}" value="0"></label>`)
+      .join('');
+    modal(
+      t('Move'),
+      `<form id="st-move"><p>${t('Offset all selected blocks, including hidden layers.')}</p>
+        <div class="st-row">${fields}</div>
+        <div class="st-row">${button('close', t('Cancel'))}<button type="submit">${t('Preview')}</button></div>
+      </form>`,
+    );
+    const form = local('move');
+    form.elements.X.focus();
+    form.elements.X.select();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (!dialog.open || busy) return;
+      const offset = ['X', 'Y', 'Z'].map((axis) => form.elements[axis].valueAsNumber);
+      dialog.close();
+      focusCanvas();
+      return run(() => {
+        if (!request.live()) throw Error(t('This file changed since you opened it'));
+        return previewPlan(session.move(scope, offset), request, null, offset);
+      });
+    };
+  }
   let discard;
   function askDiscard(proceed) {
     discard = proceed;
     modal(t('Unsaved changes'), button('close', t('Cancel')) + button('discard', t('Discard changes')));
   }
   function leave(next) {
+    if (pending) return host.leave(next, { reload: true });
     if (next || !S.vis || !session.stored || session.comparing) return host.leave(next);
     return run(async () => {
       await host.draw(session.view(true));
@@ -330,7 +559,28 @@ export function workspace(host) {
   function action(id, value) {
     if (id === 'close') return dialog.close();
     if (busy || dead) return;
+    if (lookup && !['fit', 'zoom', 'grid', 'sidebar', 'inspector', 'all', 'below', 'single'].includes(id)) invalidate();
+    if (id === 'exit') {
+      // Cancel invalidates the plan before drawing. If that draw failed, Details can
+      // still discard the draft without trying to render it again.
+      if (pending?.request.live()) return run(cancelPreview).then(() => action(id, value));
+      if (session.stored && !receipt) return askDiscard(() => leave(value));
+      return leave(value);
+    }
+    if (id === 'discard') {
+      dialog.close();
+      return discard();
+    }
     const s = state();
+    if (pending) {
+      if (id === 'apply' && s.canApply) return run(applyPreview);
+      if (id === 'cancel') return run(cancelPreview);
+      if (id === 'select' || id === 'extend')
+        return run(cancelPreview).then(() => {
+          if (!pending) return action(id, value);
+        });
+      if (!['fit', 'zoom', 'grid', 'sidebar', 'inspector'].includes(id)) return;
+    }
     switch (id) {
       case 'back':
         return history.back();
@@ -368,14 +618,40 @@ export function workspace(host) {
       case 'below':
         host.layer(id);
         break;
-      case 'select':
-        if (value) selected = blockXYZ(source.sec, ...xyz(value));
+      case 'deselect':
+        selectScope(null);
+        focusCanvas();
+        break;
+      case 'corner':
+        if (!anchor || s.original || measuring) return;
+        extending = !extending;
+        tools.hover(anchor);
+        focusCanvas();
+        break;
+      case 'whole':
+      case 'extend':
+      case 'select': {
+        if (s.original) return;
+        extending = false;
+        if (id === 'select' && !value && s.whole) selectScope(null);
+        if (id === 'whole') {
+          selectScope({ kind: 'all' });
+          focusCanvas();
+        } else if (value) {
+          const a = id === 'extend' ? anchor : value;
+          const box = a && selectionBox(xyz(a), xyz(value), source.size);
+          if (!box || !occupied(value)) return;
+          if (id === 'select') selected = blockXYZ(S.data.sec, ...xyz(value));
+          selectScope(box, a);
+        }
         measuring = false;
         if (S.measure.length === 1) S.measure = [];
         host.measure(false);
         break;
+      }
       case 'measure':
       case 'clear':
+        extending = false;
         measuring = id === 'measure' && !measuring;
         tools.hover(null);
         S.measure = [];
@@ -387,10 +663,34 @@ export function workspace(host) {
         measuring = S.measure.length === 1;
         if (!measuring) host.measure(false);
         break;
+      case 'move':
+        if (s.canMove) return moveDialog();
+        return;
+      case 'erase':
+        if (!s.canErase) return;
+        // Disabling the clicked tool during preflight would otherwise strand keyboard focus on the page.
+        focusCanvas();
+        selectionWarning = null;
+        return run(async () => {
+          // The preview itself removes the block, so only the original visibility can qualify it for Apply.
+          const original = matches;
+          const request = selectionRequest(() => canErase(scope, original, host.layerRange()));
+          try {
+            await previewPlan(session.erase(scope), request);
+          } catch (error) {
+            if (!request.live()) return;
+            if (error.status === 409 || error.message === 'This file has overlapping regions.')
+              warnSelection(error.message, document.activeElement === canvas);
+            else throw error;
+          }
+        });
       case 'replace':
         if (s.canReplace && !s.original) {
           const opener = document.activeElement;
-          return run(() => host.picker(material().n, opener));
+          const ticket = generation;
+          return run((current) =>
+            host.picker(material().n, opener, () => current() && !stale && generation === ticket),
+          );
         }
         return;
       case 'undo':
@@ -449,35 +749,34 @@ export function workspace(host) {
           if (dead) return;
           source = S.raw.data;
           session = studioSession(source);
+          selectScope(null);
+          tools.hover(null);
           stale = false;
           selected = session.occupiedIndex(S.data.mats.find((m) => m.n === n));
           indexView();
           host.grid(grid);
         });
       }
-      case 'exit':
-        if (session.stored && !receipt) return askDiscard(() => leave(value));
-        return leave(value);
-      case 'discard':
-        dialog.close();
-        return discard();
     }
     render();
   }
   function choose(i) {
-    if (busy || session.comparing) return;
+    if (busy || pending || session.comparing) return;
+    invalidate();
     selected = i;
+    chosen = anchor ? material()?.n : null;
+    recount();
     showPanel();
     render();
   }
   shell.onclick = (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || b.type === 'submit') return;
     if (b.dataset.index) choose(+b.dataset.index);
     else action(b.dataset.action);
   };
   local('layer').oninput = (e) => {
-    if (busy) return;
+    if (busy || pending) return;
     host.layer(S.layerMode === 'below' ? 'below' : 'single', +e.target.value);
     render();
   };
@@ -486,18 +785,46 @@ export function workspace(host) {
     traverse,
     render,
     action,
-    commands: () => [
-      ...tools.commands(),
-      ...Object.entries(modes).map(([id, label]) => ({ title: `${t('Layers')} · ${label}`, run: () => action(id) })),
-      ...(session.comparing
-        ? []
-        : materials.map((m) => ({ title: m.name, sub: m.n, run: () => choose(session.occupiedIndex(m)) }))),
-    ],
-    replace: (from, to) =>
-      run(async (current) => {
-        const info = await host.blockInfo(to);
-        if (current() && !stale) await update(() => session.replace(from, to, new Map([[to, info]])));
-      }),
+    commands: () =>
+      pending || busy
+        ? tools.commands()
+        : [
+            ...tools.commands(),
+            ...Object.entries(modes).map(([id, label]) => ({
+              title: `${t('Layers')} · ${label}`,
+              run: () => action(id),
+            })),
+            ...(session.comparing
+              ? []
+              : materials.map((m) => ({
+                  title: m.name,
+                  sub: m.n,
+                  material: m.n,
+                  run: () => choose(session.occupiedIndex(m)),
+                }))),
+          ],
+    async replace(from, to) {
+      if (busy || dead || !state().canReplace || material().n !== from) return;
+      const request = selectionRequest();
+      // Let a new canvas pick supersede slow catalog lookups. Only mesh work is serialized.
+      lookup = request;
+      selectionWarning = null;
+      focusCanvas();
+      render();
+      let plan;
+      try {
+        plan = await request.plan(from, to);
+      } catch (error) {
+        if (lookup === request && request.live()) {
+          if (error.message === selectBothHalves) warnSelection(error.message);
+          else host.error(Error(t(error.message)));
+        }
+      }
+      if (lookup !== request) return;
+      lookup = null;
+      if (!plan || !request.live()) return render();
+      return run(() => previewPlan(plan, request, to));
+    },
     changed() {
       indexView();
       host.grid(grid);
@@ -507,11 +834,14 @@ export function workspace(host) {
       const changed = !S.api.files.some((f) => f.id === source.id && f.modified === source.modified);
       if (changed !== stale) {
         stale = changed;
+        invalidate();
+        if (stale && pending && !busy) return run(cancelPreview);
         render();
       }
     },
     destroy() {
       dead = true;
+      session.cancelPlan();
       nav.removeEventListener('currententrychange', entryChanged);
       titleSize.disconnect();
       app.style.removeProperty('--st-title-width');

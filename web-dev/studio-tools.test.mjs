@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blockSpan, pickVoxel } from '../src/client/resources/web/picking.js';
 import { sections, set } from '../src/client/resources/web/sections.js';
-import { stepTarget, studioKey } from '../src/client/resources/web/studio-tools.js';
+import { replacementRequest, stepTarget, studioKey } from '../src/client/resources/web/studio-tools.js';
 import * as THREE from '../src/client/resources/web/vendor/three.module.min.js';
 
 const origin = [-6, 64, -3];
@@ -92,4 +92,59 @@ test('Studio shortcuts follow the viewer layout and support both Mac and Ctrl mo
     assert.equal(studioKey({ ...mod, key: 's' }, {}, true), 'review');
     assert.equal(studioKey({ ...mod, key: 'r' }, {}, true), undefined);
   }
+});
+
+test('opposite corner is a canvas gesture only after a first cell', () => {
+  const event = { key: 'Enter', shiftKey: true };
+  const cell = { points: [], anchor: [-4, 71, 2] };
+  assert.equal(studioKey(event, cell, true), 'extend');
+  assert.equal(studioKey(event, cell, false), undefined);
+  for (const state of [{}, { measuring: true }, { original: true }, { replacing: true }])
+    assert.equal(studioKey(event, { ...cell, anchor: null, ...state }, true), undefined);
+  assert.equal(studioKey({ key: 'Escape' }, cell, true), 'deselect');
+  assert.equal(studioKey({ key: 'Escape' }, { ...cell, extending: true }, true), 'corner');
+});
+
+test('the preview owns canvas Enter and Escape, never IME, a native button or a modified Enter', () => {
+  const state = { points: [], pending: true };
+  assert.equal(studioKey({ key: 'Enter' }, state, true), 'apply');
+  assert.equal(studioKey({ key: 'Escape' }, state, true), 'cancel');
+  assert.equal(studioKey({ key: 'Enter' }, state, false), undefined);
+  for (const options of [{ shiftKey: true }, { isComposing: true }, { keyCode: 229 }])
+    assert.equal(studioKey({ key: 'Enter', ...options }, state, true), undefined);
+});
+
+test('a late catalog result and a late file check cannot follow a changed selection', async () => {
+  const box = { kind: 'box', min: [0, 3, 0], max: [2, 3, 1] };
+  const calls = [];
+  const info = Promise.withResolvers();
+  const check = Promise.withResolvers();
+  const host = { blockInfo: () => info.promise, checkSource: () => check.promise };
+  const session = {
+    plan: (from, to, blocks, scope) => {
+      calls.push([from, to, blocks.get(to), scope]);
+      return { count: 6 };
+    },
+    apply: () => {
+      calls.push('applied');
+      return true;
+    },
+  };
+  let version = 0;
+  const start = () => {
+    const ticket = version;
+    return replacementRequest(host, session, {}, box, () => ticket === version);
+  };
+  const late = start().plan('oak', 'spruce');
+  version++;
+  info.resolve('block info');
+  assert.equal(await late, null);
+  assert.deepEqual(calls, []);
+  const request = start();
+  const plan = await request.plan('oak', 'spruce');
+  const applying = request.apply(plan);
+  version++;
+  check.resolve();
+  assert.equal(await applying, false);
+  assert.deepEqual(calls, [['oak', 'spruce', 'block info', box]]);
 });
