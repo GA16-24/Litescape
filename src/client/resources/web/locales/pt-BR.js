@@ -823,6 +823,8 @@ export default {
     'Alguns blocos são desconhecidos. Não é possível comparar os projetos.',
   'Some fall without a block under them. Put temporary ones there.':
     'Alguns caem sem um bloco embaixo. Coloque temporários ali.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'Faltam alguns nomes do jogo em {languages}. O visualizador pode mostrar nomes em inglês ou IDs no lugar deles.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Alguns ainda não têm onde se apoiar. Coloque blocos temporários ao lado.',
   'Someone wants to share a schematic with you.': 'Alguém quer compartilhar um esquemático com você.',

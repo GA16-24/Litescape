@@ -837,6 +837,8 @@ export default {
   'Some blocks are unknown. The plans cannot be compared.': 'Некоторые блоки неизвестны. Сравнить планы невозможно.',
   'Some fall without a block under them. Put temporary ones there.':
     'Некоторые упадут без блока снизу. Поставьте туда временные.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'Для языков {languages} не хватает некоторых игровых названий. Вместо них могут отображаться английские названия или идентификаторы.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Некоторые пока не к чему приставить. Поставьте рядом временные блоки.',
   'Someone wants to share a schematic with you.': 'Кто-то хочет поделиться с вами схемой.',

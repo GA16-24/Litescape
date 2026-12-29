@@ -321,6 +321,22 @@ test('pinned notes go in as a block of the build and plain text, nothing else', 
   assert.ok(!page.html.includes('<b>don')); // packed, and the viewer escapes it where it shows it
 });
 
+test('the export disclosure compares game names saved for this build across languages', async () => {
+  const labels = { 'minecraft:oak_planks': 'Boards', 'minecraft:leather': 'Hide' };
+  const unrelated = { 'minecraft:beacon': 'Beacon' };
+  for (const japanese of [null, unrelated, { 'minecraft:oak_planks': 'Boards' }]) {
+    const { page } = await exportOf({ readNames: async (code) => (code === 'ja_jp' ? japanese : labels) });
+    assert.deepEqual(page.missingNameLanguages, ['ja']);
+    assert.equal(page.named, false);
+  }
+  const full = await exportOf({ readNames: async () => labels });
+  assert.equal(full.page.named, true);
+  assert.deepEqual(full.page.missingNameLanguages, []);
+  const empty = await exportOf({ readNames: async () => unrelated });
+  assert.equal(empty.page.named, false);
+  assert.deepEqual(empty.page.missingNameLanguages, []);
+});
+
 test('the file names what it holds in every language, and nothing else', async () => {
   const readNames = async (code) =>
     code === 'de_de'

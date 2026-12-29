@@ -825,6 +825,8 @@ export default {
     'Einige Blöcke sind unbekannt. Die Baupläne können nicht verglichen werden.',
   'Some fall without a block under them. Put temporary ones there.':
     'Manche fallen ohne Block darunter. Setze dort vorübergehend welche hin.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    'In {languages} fehlen einige Namen aus dem Spiel. Der Viewer zeigt stattdessen möglicherweise englische Namen oder IDs an.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'Für manche gibt es noch nichts zum Dranbauen. Setze vorübergehende Blöcke daneben.',
   'Someone wants to share a schematic with you.': 'Jemand möchte eine Schematic mit dir teilen.',

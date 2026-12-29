@@ -817,6 +817,8 @@ export default {
   'Some blocks are unknown. The plans cannot be compared.': '不明なブロックがあるため、設計図を比較できません。',
   'Some fall without a block under them. Put temporary ones there.':
     '下にブロックがないと落ちるものがあります。仮ブロックを置いてください。',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}のゲーム内の名前が一部ありません。代わりに英語名や ID が表示されることがあります。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     'まだ設置できる面がないブロックがあります。隣に仮ブロックを置いてください。',
   'Someone wants to share a schematic with you.': '誰かが設計図を共有しようとしたとき。',
