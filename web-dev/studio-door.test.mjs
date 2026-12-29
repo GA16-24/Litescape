@@ -71,6 +71,50 @@ test('the current draft determines the pair and a refusal preserves the undo and
   assert.deepEqual(s.cells, changes);
 });
 
+test('a door immediately after an empty section stays intact across replacements and undo', () => {
+  const cells = Array(17 * 18).fill(0);
+  for (const y of [0, 15]) {
+    cells[y * 17 + 16] = 1;
+    cells[(y + 1) * 17 + 16] = 2;
+  }
+  const s = open(
+    nbt({
+      Version: 6,
+      MinecraftDataVersion: 3953,
+      Regions: {
+        doors: {
+          Position: { x: 0, y: 0, z: 0 },
+          Size: { x: 17, y: 18, z: 1 },
+          BlockStatePalette: [{ Name: 'minecraft:air' }, ...pair(oak)],
+          BlockStates: pack(cells, 2),
+        },
+      },
+    }),
+  );
+  assert.ok(s.apply(s.plan(oak, spruce, blocks, box(0, 1, 16))));
+  assert.equal(s.count(spruce, box(0, 1, 16)).count, 2);
+  const first = s.cells;
+  const both = box(15, 16, 16);
+  const plan = s.plan(oak, spruce, blocks, both);
+  assert.equal(plan.count, 2);
+  assert.ok(s.apply(plan));
+  assert.equal(s.count(spruce, both).count, 2);
+  const complete = s.cells;
+  assert.ok(s.undo());
+  const revision = s.revision;
+  for (const y of [15, 16]) {
+    assert.throws(() => s.plan(oak, spruce, blocks, box(y, y, 16)), warning);
+    assert.deepEqual(s.cells, first);
+    assert.ok(s.canSave && s.canUndo && s.canRedo);
+    assert.equal(s.revision, revision);
+  }
+  assert.ok(s.redo());
+  assert.deepEqual(s.cells, complete);
+  assert.ok(s.undo());
+  assert.ok(s.undo());
+  assert.equal(s.total, 0);
+});
+
 test('only a matching door crossing the boundary blocks the replacement', () => {
   const sec = fromDense([1, 2, 1], [1, 2]);
   const check = (from, upper, hinge) =>
