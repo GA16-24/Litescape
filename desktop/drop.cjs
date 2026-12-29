@@ -31,6 +31,7 @@ if (globalThis === globalThis.top) {
     /(?:^|\/)waiting\.html$/i.test(globalThis.location.pathname)
   ) {
     contextBridge.exposeInMainWorld('litescapeHome', {
+      launcherIcons: () => ipcRenderer.invoke('home-launcher-icons'),
       schematics: () => ipcRenderer.invoke('home-schematics'),
       openSchematicId: (id) => ipcRenderer.invoke('open-schematic-id', id),
     });

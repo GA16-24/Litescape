@@ -242,6 +242,19 @@ test('every window shows the waiting page while the game is gone, and its own vi
   assert.equal(third.webContents.getURL(), `${VIEWER}?server=a#/shared/two`);
 });
 
+test('only the bundled top-level Home document can request launcher icons', async () => {
+  const icons = stub.handlers['home-launcher-icons'];
+  const url = new URL('./waiting.html', import.meta.url).href;
+  const frame = { url };
+  const sender = { mainFrame: frame };
+  assert.deepEqual(await icons({ sender, senderFrame: frame }, '/untrusted'), {});
+  assert.throws(() => icons({ sender, senderFrame: { url } }), /Not allowed/);
+  for (const other of [VIEWER, 'file:///tmp/waiting.html', new URL('./settings.html', url).href]) {
+    const f = { url: other };
+    assert.throws(() => icons({ sender: { mainFrame: f }, senderFrame: f }), /Not allowed/);
+  }
+});
+
 test('a library search is local to the app session and stale installer actions are rejected', async (ctx) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'litescape-session-'));
   ctx.after(() => fs.rmSync(home, { recursive: true, force: true }));

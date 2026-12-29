@@ -18,6 +18,7 @@ import {
   modFor,
   uninstall,
 } from './instances.js';
+import { launcherIcons } from './launcher-icons.js';
 import { acceptEula, eulaAccepted, findJava, javaDirs, LocalServer } from './localserver.js';
 import { viewMenu } from './menu.js';
 import { reloadOnCrash } from './recover.js';
@@ -255,9 +256,16 @@ function setupInstaller() {
       fresh,
     );
   let known = new Set();
+  let launchers = new Set();
+  ipcMain.handle('home-launcher-icons', (e) => {
+    if (e.senderFrame !== e.sender.mainFrame || e.senderFrame?.url !== new URL('./waiting.html', import.meta.url).href)
+      throw new Error('Not allowed from this page');
+    return launcherIcons(launchers, app);
+  });
   const list = async () => {
     const instances = await discover();
     known = new Set(instances.map((i) => i.key));
+    launchers = new Set(instances.map((i) => i.launcher));
     return { mod: version && { version }, instances };
   };
   const changed = () => new Error(t('The instance changed. Check the list and try again.'));

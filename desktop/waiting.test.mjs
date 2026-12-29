@@ -47,27 +47,28 @@ test('missing dependencies point to the available installer action or manual rep
   ]);
 });
 
-test('installer icons come from the bundled set and leave the source labels accessible', async (ctx) => {
+test('launcher icons enhance accessible labels and fall back to a neutral folder', async (ctx) => {
   const dom = makeDom();
   const sprite = await readFile(new URL('./instance-icons.svg', import.meta.url), 'utf8');
   const sources = [
-    ['Minecraft Launcher', 'minecraft'],
-    ['Prism Launcher', 'prism'],
-    ['MultiMC', 'multimc'],
-    ['PolyMC', 'polymc'],
-    ['Modrinth App', 'package'],
-    ['CurseForge', 'curseforge'],
-    ['ATLauncher', 'atlauncher'],
-    ['GDLauncher', 'gdlauncher'],
-    ['HMCL', 'hmcl'],
-    ['PCL2', 'pcl2'],
-    ['Folder', 'folder'],
-    ['Game folder', 'folder'],
-    ['Running game', 'running'],
-    ['https://example.invalid/custom.svg', 'folder'],
+    'Minecraft Launcher',
+    'Prism Launcher',
+    'MultiMC',
+    'PolyMC',
+    'Modrinth App',
+    'CurseForge',
+    'ATLauncher',
+    'GDLauncher',
+    'HMCL',
+    'PCL2',
+    'Folder',
+    'Game folder',
+    'Running game',
+    'https://example.invalid/custom.svg',
   ];
+  const lookup = Promise.withResolvers();
   const mod = { version: '0.6.3' };
-  const instances = sources.map(([launcher], index) => ({
+  const instances = sources.map((launcher, index) => ({
     name: `Game ${index}`,
     launcher,
     loader: index === 0 ? 'Custom' : 'Fabric',
@@ -78,6 +79,7 @@ test('installer icons come from the bundled set and leave the source labels acce
   globalThis.document = dom.document;
   globalThis.window = {
     addEventListener() {},
+    litescapeHome: { launcherIcons: () => lookup.promise },
     litescape: {
       lang: () => 'en',
       instances: () => ({ mod, instances }),
@@ -90,13 +92,13 @@ test('installer icons come from the bundled set and leave the source labels acce
     delete globalThis.window;
   });
   await import('./waiting.js?icons');
-  for (const [index, [launcher, icon]] of sources.entries()) {
+  for (const [index, launcher] of sources.entries()) {
     const row = dom.get('list').children[index];
     const [game, loader, source] = row.querySelector('.meta').children;
     assert.deepEqual(game.children, ['Minecraft 26.3']);
     for (const [node, label, id] of [
       [loader, instances[index].loader, index === 0 ? 'loader' : 'fabric'],
-      [source, launcher, icon],
+      [source, launcher, launcher === 'Running game' ? 'running' : 'folder'],
     ]) {
       const [image, text] = node.children;
       assert.ok(sprite.includes(`id="${id}"`));
@@ -109,6 +111,15 @@ test('installer icons come from the bundled set and leave the source labels acce
       `Install, Game ${index}, Minecraft 26.3, ${instances[index].loader}, ${launcher}`,
     );
   }
+  const icon = (i) => dom.get('list').children[i].querySelector('.meta').children[2].children[0];
+  const modrinth = icon(4);
+  modrinth.isConnected = true;
+  lookup.resolve({ 'Modrinth App': 'AQID', 'Prism Launcher': 'BAUG' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(modrinth.src, 'data:image/png;base64,AQID');
+  assert.equal(icon(1).src, 'instance-icons.svg#folder'); // detached before lookup finished
+  modrinth.onerror();
+  assert.equal(modrinth.src, 'instance-icons.svg#folder');
 });
 
 test('duplicate profiles stay distinct across refresh and confirm the actual removal target', async (ctx) => {
@@ -187,7 +198,7 @@ test('duplicate profiles stay distinct across refresh and confirm the actual rem
   await remove(6).onclick();
   assert.match(prompts[1], /library\/East\/game/);
   assert.deepEqual(removed, ['east']);
-  instances = instances.map((i) => (i.key === 'east' ? { ...i, installed: null } : i));
+  instances = instances.map((i) => (i.key === 'east' ? { ...i, key: 'east-removed', installed: null } : i));
   refresh();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(remove(6), undefined);

@@ -13,19 +13,6 @@ const error = document.getElementById('error');
 
 const NAMES = { 'fabric-api': 'Fabric API', malilib: 'MaLiLib', litematica: 'Litematica' };
 const ICONS = 'instance-icons.svg';
-const launcherIcons = new Map([
-  ['Minecraft Launcher', 'minecraft'],
-  ['Prism Launcher', 'prism'],
-  ['MultiMC', 'multimc'],
-  ['PolyMC', 'polymc'],
-  ['Modrinth App', 'package'],
-  ['CurseForge', 'curseforge'],
-  ['ATLauncher', 'atlauncher'],
-  ['GDLauncher', 'gdlauncher'],
-  ['HMCL', 'hmcl'],
-  ['PCL2', 'pcl2'],
-  [t('Running game'), 'running'],
-]);
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -50,19 +37,30 @@ function distinction(i, peers) {
   return [paths.length && parts.slice(-depth).join('/'), id].filter(Boolean).join(' · ');
 }
 
-function metadata([text, icon]) {
+function metadata([text, icon], icons) {
   if (!icon) return el('span', {}, text);
-  const image = el('img', { src: `${ICONS}#${icon}`, alt: '', draggable: false });
-  image.onerror = () => image.remove();
+  const fallback = `${ICONS}#${icon}`;
+  const image = el('img', { src: fallback, alt: '', draggable: false });
+  image.onerror = () => {
+    if (image.src.startsWith('data:')) image.src = fallback;
+    else image.remove();
+  };
+  if (icon === 'folder') {
+    icons?.then((found) => {
+      const png = found?.[text];
+      if (!image.isConnected || typeof png !== 'string') return;
+      image.src = `data:image/png;base64,${png}`;
+    });
+  }
   return el('span', {}, image, text);
 }
 
-function row(i, peers, previous) {
+function row(i, peers, previous, icons) {
   const title = [i.name, distinction(i, peers)].filter(Boolean).join(' — ');
   const meta = [
     [i.mc && `Minecraft ${i.mc}`],
     [i.loader, i.loader === 'Fabric' ? 'fabric' : 'loader'],
-    [i.launcher, launcherIcons.get(i.launcher) ?? 'folder'],
+    [i.launcher, i.launcher === t('Running game') ? 'running' : 'folder'],
   ].filter(([text]) => text);
   const identity = [title, ...meta.map(([text]) => text)].join(', ');
   const heading = el('summary', {}, el('span', { className: 'name' }, title));
@@ -70,7 +68,7 @@ function row(i, peers, previous) {
     heading.append(
       el('span', { className: 'installed' }, t('Litescape {version} installed', { version: i.installed })),
     );
-  heading.append(el('span', { className: 'meta' }, ...meta.map(metadata)));
+  heading.append(el('span', { className: 'meta' }, ...meta.map((part) => metadata(part, icons))));
   const details = el('details', { open: previous?.querySelector('details').open ?? false }, heading);
   if (i.dir) details.append(note(i.dir));
   if (i.versionId) details.append(note(i.versionId));
@@ -154,10 +152,11 @@ function render({ mod, instances, searched }, focused) {
   const groups = Map.groupBy(instances, group);
   const active = document.activeElement;
   const target = active === document.body ? focused : active;
+  const icons = window.litescapeHome?.launcherIcons?.().catch(() => null);
   let restore;
   const items = instances.map((i) => {
     const old = rows.get(profile(i));
-    const item = row(i, groups.get(group(i)), old);
+    const item = row(i, groups.get(group(i)), old, icons);
     if (old?.contains(target)) {
       const selector = target.tagName === 'BUTTON' ? `.${target.className}` : 'summary';
       restore = item.querySelector(selector) ?? item.querySelector('summary');
