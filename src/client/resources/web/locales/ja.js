@@ -620,6 +620,8 @@ export default {
   'Problem {n} of {total}': '問題 {n} / {total}',
   Problems: '問題',
   Profile: 'プロファイル',
+  'Progress update failed. Showing the last known counts.':
+    '進捗を更新できませんでした。前回確認できた数量を表示しています。',
   'QR code for pairing a phone': 'スマホをペアリングするための QR コード',
   Rain: '雨',
   'Rates per hour, build order, how to turn it on': '1時間あたりの効率、建築の順番、起動の手順',

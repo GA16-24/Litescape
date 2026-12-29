@@ -597,6 +597,7 @@ export default {
   'Problem {n} of {total}': '問題 {n} / {total}',
   Problems: '問題',
   Profile: '設定檔',
+  'Progress update failed. Showing the last known counts.': '進度更新失敗。顯示的是上次確認的數量。',
   'QR code for pairing a phone': '用來配對手機的 QR 碼',
   Rain: '雨天',
   'Rates per hour, build order, how to turn it on': '每小時產量、建造順序、啟動步驟',

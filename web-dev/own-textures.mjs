@@ -269,9 +269,11 @@ async function checkRawEstimate(browser, expect) {
     view.blocks = Buffer.from([1, 0, bed ? 2 : 1, 0]).toString('base64');
     view.recipes = { items: { 'minecraft:oak_slab': { r: [[6, ...Array(3).fill(['minecraft:oak_planks'])]] } } };
     let second = 5;
+    let failed = false;
     await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
     await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
     await p.route('**/api/status?*', (r) => {
+      if (failed) return r.fulfill({ status: 503, json: { error: 'Service unavailable' } });
       const counts = Array(9).fill(0);
       counts[1]++;
       counts[second]++;
@@ -284,24 +286,42 @@ async function checkRawEstimate(browser, expect) {
     await p.waitForSelector('[data-legend="5"]');
     await p.click('[data-mat-mode="raw"]');
     const estimate = 'Unchecked blocks count as missing, even for leftovers.';
+    const cached = 'Progress update failed. Showing the last known counts.';
     const ingredients = 'Oak Planks\t3\t\n\nEach craft is rounded up. Left over: 4 Oak Slab';
     const check = async (expected) => {
       const panel = await p.locator('section:has(#copy-mats)').textContent();
+      expect(panel.includes(cached) === failed, panel);
       expect(panel.includes(estimate) === (second === 5), panel);
-      expect(panel.includes('For the blocks not placed yet.') === (second !== 5), panel);
+      expect(panel.includes('For the blocks not placed yet.') === (!failed && second !== 5), panel);
       await p.click('#copy-mats');
       const text = await p.evaluate(() => window.copied);
       expect(text === expected, `Raw Copy: got "${text}", expected "${expected}"`);
     };
+    const failRefresh = async (expected) => {
+      failed = true;
+      await p.locator('#updated-at').filter({ hasText: 'Service unavailable' }).waitFor();
+      await check(expected);
+      failed = false;
+      await p.waitForSelector('.chip.live');
+    };
     await check(bed ? estimate : `${estimate}\n\n${ingredients}`);
-    if (!bed) {
+    if (bed) {
+      await failRefresh(`${cached} ${estimate}`);
+      await check(estimate);
+    } else {
       second = 2;
       await p.waitForSelector('[data-legend="5"]', { state: 'detached' });
+      await check(ingredients);
+      await failRefresh(`${cached}\n\n${ingredients}`);
       await check(ingredients);
     }
     second = 1;
     await p.waitForSelector('.big-pct strong:text-is("100%")');
     await check('');
+    if (!bed) {
+      await failRefresh(cached);
+      await check('');
+    }
     await p.close();
   }
 }

@@ -5987,6 +5987,8 @@ function rawCounts(data) {
   const r = { raw: sorted(raw), left: sorted(left) };
   if (S.status && data.mats.some((m) => m.unverified))
     r.estimate = t('Unchecked blocks count as missing, even for leftovers.');
+  if (S.status && S.statusErr)
+    r.estimate = [t('Progress update failed. Showing the last known counts.'), r.estimate].filter(Boolean).join(' ');
   r.note = r.left.length
     ? t('Each craft is rounded up. Left over: {items}', {
         items: r.left.map(([id, n]) => `${fmt.format(n)} ${nameOf(id)}`).join(', '),

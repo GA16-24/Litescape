@@ -628,6 +628,8 @@ export default {
   'Problem {n} of {total}': 'Problème {n} sur {total}',
   Problems: 'Problèmes',
   Profile: 'Profil',
+  'Progress update failed. Showing the last known counts.':
+    'Échec de la mise à jour de la progression. Les dernières quantités connues sont affichées.',
   'QR code for pairing a phone': 'Code QR pour associer un téléphone',
   Rain: 'Pluie',
   'Rates per hour, build order, how to turn it on':

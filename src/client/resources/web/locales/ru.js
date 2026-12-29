@@ -636,6 +636,8 @@ export default {
   'Problem {n} of {total}': 'Ошибка {n} из {total}',
   Problems: 'Ошибки',
   Profile: 'Профиль',
+  'Progress update failed. Showing the last known counts.':
+    'Не удалось обновить прогресс. Показаны последние известные количества.',
   'QR code for pairing a phone': 'QR-код для подключения телефона',
   Rain: 'Дождь',
   'Rates per hour, build order, how to turn it on': 'Выход в час, порядок постройки, как запустить',
