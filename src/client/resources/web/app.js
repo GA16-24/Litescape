@@ -7622,6 +7622,7 @@ function renderExport() {
       ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
+    ${p?.missingNameLanguages.length ? `<p class="set-note" role="status">${t('Some game names are missing in {languages}. The viewer may show English names or IDs instead.', { languages: esc(new Intl.ListFormat(lang).format(p.missingNameLanguages.map((code) => LANGS[code]))) })}</p>` : ''}
     ${switches ? `<div class="set-card">${switches}</div>` : ''}
     <p class="set-note">${t("Never in the file: player names, skins, who helped build it, the schematic's author, the server's name and address, and the land around the build.")}</p>
     ${size}`;

@@ -808,6 +808,8 @@ export default {
   'Some blocks are unknown. The plans cannot be compared.': '알 수 없는 블록이 있어 설계도를 비교할 수 없습니다.',
   'Some fall without a block under them. Put temporary ones there.':
     '아래에 블록이 없으면 떨어지는 것이 있습니다. 임시 블록을 놓으세요.',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}에서 일부 게임 내 이름이 누락되었습니다. 뷰어에 영어 이름이나 ID가 대신 표시될 수 있습니다.',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '아직 붙여 놓을 블록이 없는 것이 있습니다. 옆에 임시 블록을 놓으세요.',
   'Someone wants to share a schematic with you.': '누군가 설계도를 공유하려고 할 때.',

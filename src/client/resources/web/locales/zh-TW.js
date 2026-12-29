@@ -787,6 +787,8 @@ export default {
   Smelting: '冶煉',
   'Some blocks are unknown. The plans cannot be compared.': '部分方塊無法辨識，無法比較這兩份投影。',
   'Some fall without a block under them. Put temporary ones there.': '有些方塊下方沒有方塊會掉落。在下面放臨時方塊。',
+  'Some game names are missing in {languages}. The viewer may show English names or IDs instead.':
+    '{languages}缺少部分遊戲內名稱。檢視器可能會改為顯示英文名稱或 ID。',
   'Some have nothing to place against yet. Put temporary blocks next to them.':
     '有些方塊還沒有可以依附放置的方塊。在旁邊放臨時方塊。',
   'Someone wants to share a schematic with you.': '有人想與你分享投影時。',
