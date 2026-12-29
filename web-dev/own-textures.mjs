@@ -406,6 +406,49 @@ async function checkMaterialProgress(browser, expect) {
   await p.close();
 }
 
+async function checkSharedStock(browser, expect) {
+  for (const wallFirst of [true, false]) {
+    const p = await browser.newPage({ locale: 'en-US' });
+    const view = fixture('view-placement');
+    const wall = view.palette.find((e) => e?.n === 'minecraft:wall_torch');
+    const torch = { ...wall, n: wall.i, p: '' };
+    // Same two positions across a chunk boundary, with only the palette order reversed.
+    view.origin = [15, 64, 0];
+    view.size = [2, 1, 1];
+    view.contents = {};
+    view.palette = [view.palette[0], ...(wallFirst ? [wall, torch] : [torch, wall])];
+    view.blocks = Buffer.from(wallFirst ? [2, 0, 1, 0] : [1, 0, 2, 0]).toString('base64');
+    const state = { ...fixture('state'), inv: { [wall.i]: 1 } };
+    let loaded = false;
+    await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+    await p.route('**/api/status?*', (r) => {
+      const counts = Array(9).fill(0);
+      const cells = [2, loaded ? 2 : 5];
+      for (const status of cells) counts[status]++;
+      return r.fulfill({ json: { counts, status: Buffer.from(cells).toString('base64') } });
+    });
+    await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+    const unknown = p.locator('[data-legend="5"]');
+    await unknown.waitFor();
+    const row = (id) => p.locator(`[data-tick="block|${id}"] + .mat`);
+    const standing = await row(torch.n).textContent();
+    expect(standing.includes('have 1, need 0') && standing.includes('1 left'), standing);
+    await p.check('#mat-hide');
+    const ticks = p.locator('.mat-row [data-tick]');
+    const only = async (id) => (await ticks.count()) === 1 && (await row(id).count()) === 1;
+    expect(await only(wall.n), 'the unchecked wall torch spent the only torch');
+    loaded = true;
+    await unknown.waitFor({ state: 'detached' });
+    const uncovered = wallFirst ? torch.n : wall.n;
+    expect(await only(uncovered), 'two verified gaps must spend one torch in palette order');
+    loaded = false;
+    await unknown.waitFor();
+    expect(await only(wall.n), 'the unchecked wall torch kept its credit');
+    await p.close();
+  }
+}
+
 async function checkSharedViewLink(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const state = fixture('state');
@@ -684,6 +727,7 @@ async function check(name, browserType, executablePath) {
     }
     await checkNavigation(browser, expect);
     await checkMaterialProgress(browser, expect);
+    await checkSharedStock(browser, expect);
     await checkSharedViewLink(browser, expect);
     await checkFileLanguage(browser, expect);
     await checkHeldDraft(browser, expect);

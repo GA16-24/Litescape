@@ -3834,10 +3834,10 @@ function renderInspector() {
   const progress = materialsChecked();
   for (const m of data.mats) {
     m.remaining = materialRemaining(m, progress);
-    m.have = Math.min(pool[m.item] ?? 0, m.left);
+    m.have = S.status && m.remaining === null ? null : Math.min(pool[m.item] ?? 0, m.left);
     if (m.have) pool[m.item] -= m.have;
-    m.need = m.left - m.have;
-    m.got = checked(m) || (m.need === 0 && (!S.status || m.remaining !== null));
+    m.need = m.have === null ? null : m.left - m.have;
+    m.got = checked(m) || m.need === 0;
   }
   const mats = data.mats
     .filter((m) => m.total && (!q || matches(m.n, q)) && (!S.hideGot || !m.got))
