@@ -69,8 +69,11 @@ export const packed = (b) => ({ size: b.size, at: b.at, data: b.data.slice(0, b.
 /** Sections sent as bytes, the box's `at` and then the data of the sections in use (the desktop app's /api/view/sections). */
 export function fromBytes(size, buf) {
   const n = grid(size).reduce((a, v) => a * v, 1);
+  const at = new Int32Array(buf, 0, n);
   const data = new Uint16Array(buf, n * 4);
-  return { size, at: new Int32Array(buf, 0, n), data, used: data.length / 4096 };
+  const used = data.length / 4096;
+  if (!Number.isInteger(used) || at.some((s) => s < -1 || s >= used)) throw new RangeError('Invalid section data');
+  return { size, at, data, used };
 }
 
 /** Sections from a whole box of blocks, as the mod sends them. */

@@ -809,7 +809,13 @@ async function sectionsOf(d) {
   if (!d.sections) return fromDense(d.size, new Uint16Array(b64(d.blocks).buffer));
   const r = await fetch(d.sections);
   if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
-  return fromBytes(d.size, await r.arrayBuffer());
+  const buf = await r.arrayBuffer();
+  try {
+    return fromBytes(d.size, buf);
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    throw new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
+  }
 }
 
 function b64(s) {
