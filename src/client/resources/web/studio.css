@@ -53,6 +53,9 @@
   #app.in-studio:not(.st-hide.st-fold) ~ #toasts:has(.error) {
     top: 60px;
   }
+  #app.in-studio:not(.st-hide.st-fold):has(~ #toasts .error) #nav-cube {
+    top: calc(4px + var(--toasts, 0px));
+  }
   #app.in-studio:has(~ #toasts .error) :is(#st-nav, #st-panel) {
     top: calc(52px + var(--toasts, 0px));
     max-height: calc(100% - 60px - var(--toasts, 0px));
