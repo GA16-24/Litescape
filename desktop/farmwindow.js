@@ -582,9 +582,9 @@ export function setupFarm({
     return {
       app: true,
       look: current ? undefined : 'open',
-      // Keep local paths and pack names out of the renderer.
+      // The game publishes entity models after the block table. Refresh once they load, keeping paths and keys private.
       nameRevision: current
-        ? hash('sha256', JSON.stringify([current.dir, current.key, nameRevision]))
+        ? hash('sha256', JSON.stringify([current.dir, current.key, !!current.entities, nameRevision]))
         : nameRevision || undefined,
       inWorld: false,
       version: mod?.version,
