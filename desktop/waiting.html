@@ -83,9 +83,9 @@
   #list li { gap: 4px 12px; padding: 12px 0; }
   #list details { flex: 1 1 250px; min-width: 0; overflow-wrap: anywhere; }
   #list .name { font-weight: 600; }
-  #list .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0 15px; }
-  #list .meta span + span { display: flex; align-items: center; gap: 12px; }
-  #list .meta span + span::before { content: ""; width: 1px; height: 12px; background: var(--line); }
+  #list .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 2px 0 0 15px; }
+  #list .meta span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+  #list .meta img { width: 16px; height: 16px; flex: none; }
   #list details > p { margin: 4px 0 0 15px; user-select: text; }
   #list .installed { font-size: 12px; font-weight: 500; color: var(--muted); margin-inline-start: 8px; }
   #list .actions { display: flex; gap: 6px; flex: 0 1 auto; flex-wrap: wrap; }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 test('missing dependencies point to the available installer action or manual repair', async (ctx) => {
@@ -44,6 +45,70 @@ test('missing dependencies point to the available installer action or manual rep
     ['Not a Fabric instance'],
     ['Add MaLiLib manually from Modrinth.'],
   ]);
+});
+
+test('installer icons come from the bundled set and leave the source labels accessible', async (ctx) => {
+  const dom = makeDom();
+  const sprite = await readFile(new URL('./instance-icons.svg', import.meta.url), 'utf8');
+  const sources = [
+    ['Minecraft Launcher', 'minecraft'],
+    ['Prism Launcher', 'prism'],
+    ['MultiMC', 'multimc'],
+    ['PolyMC', 'polymc'],
+    ['Modrinth App', 'package'],
+    ['CurseForge', 'curseforge'],
+    ['ATLauncher', 'atlauncher'],
+    ['GDLauncher', 'gdlauncher'],
+    ['HMCL', 'hmcl'],
+    ['PCL2', 'pcl2'],
+    ['Folder', 'folder'],
+    ['Game folder', 'folder'],
+    ['Running game', 'running'],
+    ['https://example.invalid/custom.svg', 'folder'],
+  ];
+  const mod = { version: '0.6.3' };
+  const instances = sources.map(([launcher], index) => ({
+    name: `Game ${index}`,
+    launcher,
+    loader: index === 0 ? 'Custom' : 'Fabric',
+    mc: '26.3',
+    mod,
+    missing: [],
+  }));
+  globalThis.document = dom.document;
+  globalThis.window = {
+    addEventListener() {},
+    litescape: {
+      lang: () => 'en',
+      instances: () => ({ mod, instances }),
+      onUpdate() {},
+      update: async () => ({ phase: 'current', current: mod.version }),
+    },
+  };
+  ctx.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  await import('./waiting.js?icons');
+  for (const [index, [launcher, icon]] of sources.entries()) {
+    const row = dom.get('list').children[index];
+    const [game, loader, source] = row.querySelector('.meta').children;
+    assert.deepEqual(game.children, ['Minecraft 26.3']);
+    for (const [node, label, id] of [
+      [loader, instances[index].loader, index === 0 ? 'loader' : 'fabric'],
+      [source, launcher, icon],
+    ]) {
+      const [image, text] = node.children;
+      assert.ok(sprite.includes(`id="${id}"`));
+      assert.equal(image.src, `instance-icons.svg#${id}`);
+      assert.equal(image.alt, '');
+      assert.equal(text, label);
+    }
+    assert.equal(
+      row.querySelector('.install').ariaLabel,
+      `Install, Game ${index}, Minecraft 26.3, ${instances[index].loader}, ${launcher}`,
+    );
+  }
 });
 
 test('duplicate profiles stay distinct across refresh and confirm the actual removal target', async (ctx) => {
@@ -112,19 +177,27 @@ test('duplicate profiles stay distinct across refresh and confirm the actual rem
   assert.match(prompts[0], /Remove all copies.*Builder/);
   assert.match(prompts[0], /share a mods folder/);
   assert.deepEqual(removed, []);
+  remove(0).focus();
   instances = instances.toReversed();
   refresh();
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(dom.document.activeElement, remove(6));
   assert.equal(list.children[6].querySelector('details').open, true);
   assert.equal(list.children[5].querySelector('details').open, false);
   await remove(6).onclick();
   assert.match(prompts[1], /library\/East\/game/);
   assert.deepEqual(removed, ['east']);
+  instances = instances.map((i) => (i.key === 'east' ? { ...i, installed: null } : i));
+  refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(remove(6), undefined);
+  assert.equal(dom.document.activeElement, list.children[6].querySelector('summary'));
 });
 
 function makeDom() {
   const makeNode = (tag = 'div') => ({
     tag,
+    tagName: tag.toUpperCase(),
     querySelector(selector) {
       return this.children
         .filter((child) => child.tag)
@@ -133,8 +206,11 @@ function makeDom() {
         )
         .find(Boolean);
     },
-    contains() {
-      return false;
+    contains(target) {
+      return this === target || this.children.some((child) => child.contains?.(target));
+    },
+    focus() {
+      globalThis.document.activeElement = this;
     },
     hidden: false,
     disabled: false,

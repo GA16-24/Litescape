@@ -12,6 +12,20 @@ const summary = document.getElementById('summary');
 const error = document.getElementById('error');
 
 const NAMES = { 'fabric-api': 'Fabric API', malilib: 'MaLiLib', litematica: 'Litematica' };
+const ICONS = 'instance-icons.svg';
+const launcherIcons = new Map([
+  ['Minecraft Launcher', 'minecraft'],
+  ['Prism Launcher', 'prism'],
+  ['MultiMC', 'multimc'],
+  ['PolyMC', 'polymc'],
+  ['Modrinth App', 'package'],
+  ['CurseForge', 'curseforge'],
+  ['ATLauncher', 'atlauncher'],
+  ['GDLauncher', 'gdlauncher'],
+  ['HMCL', 'hmcl'],
+  ['PCL2', 'pcl2'],
+  [t('Running game'), 'running'],
+]);
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -36,16 +50,27 @@ function distinction(i, peers) {
   return [paths.length && parts.slice(-depth).join('/'), id].filter(Boolean).join(' · ');
 }
 
+function metadata([text, icon]) {
+  if (!icon) return el('span', {}, text);
+  const image = el('img', { src: `${ICONS}#${icon}`, alt: '', draggable: false });
+  image.onerror = () => image.remove();
+  return el('span', {}, image, text);
+}
+
 function row(i, peers, previous) {
   const title = [i.name, distinction(i, peers)].filter(Boolean).join(' — ');
-  const meta = [i.mc && `Minecraft ${i.mc}`, i.loader, i.launcher].filter(Boolean);
-  const identity = [title, ...meta].join(', ');
+  const meta = [
+    [i.mc && `Minecraft ${i.mc}`],
+    [i.loader, i.loader === 'Fabric' ? 'fabric' : 'loader'],
+    [i.launcher, launcherIcons.get(i.launcher) ?? 'folder'],
+  ].filter(([text]) => text);
+  const identity = [title, ...meta.map(([text]) => text)].join(', ');
   const heading = el('summary', {}, el('span', { className: 'name' }, title));
   if (i.installed)
     heading.append(
       el('span', { className: 'installed' }, t('Litescape {version} installed', { version: i.installed })),
     );
-  heading.append(el('span', { className: 'meta' }, ...meta.map((text) => el('span', {}, text))));
+  heading.append(el('span', { className: 'meta' }, ...meta.map(metadata)));
   const details = el('details', { open: previous?.querySelector('details').open ?? false }, heading);
   if (i.dir) details.append(note(i.dir));
   if (i.versionId) details.append(note(i.versionId));
