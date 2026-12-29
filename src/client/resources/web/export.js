@@ -27,7 +27,20 @@ async function sources(read) {
     for (const [, rel] of files[f].matchAll(IMPORTS)) queue.push(resolve(f, rel));
     for (const [, w] of files[f].matchAll(WORKERS)) queue.push(w);
   }
-  return files;
+  // The same English keys recur in each language, farther apart than gzip's 32 KiB window.
+  // Group a few lines from each file at a time so matching keys sit close together, without parsing the JS.
+  const batch = 32;
+  const locales = [];
+  for (const path of Object.keys(files)) {
+    if (!path.startsWith('locales/')) continue;
+    const lines = files[path].split(/(?<=\n)/);
+    for (let i = 0; i < lines.length; i += batch) {
+      locales[i / batch] ??= {};
+      locales[i / batch][path] = lines.slice(i, i + batch).join('');
+    }
+    delete files[path];
+  }
+  return { files, locales };
 }
 
 const b64decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -221,6 +234,8 @@ function boot(imports) {
   new Response(stream)
     .json()
     .then((x) => {
+      for (const path of Object.keys(x.locales[0] ?? {})) x.files[path] = x.locales.map((row) => row[path]).join('');
+      delete x.locales;
       const blob = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       const urls = {};
       const url = (f) => {
@@ -308,7 +323,7 @@ export async function buildPage({
 }) {
   const v = exportView(view, { name, coords });
   const pinned = filePins(pins, v.size);
-  const [files, html, css, logo] = await Promise.all([
+  const [{ files, locales }, html, css, logo] = await Promise.all([
     sources(read),
     read('index.html'),
     read('style.css'),
@@ -325,6 +340,7 @@ export async function buildPage({
   const kept = fileSwaps(swaps);
   const payload = {
     files,
+    locales,
     view: v,
     // the zombie is the spawn panel's mob in a view without a spawn rule
     names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
