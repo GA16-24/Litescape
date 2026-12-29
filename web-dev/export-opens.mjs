@@ -158,6 +158,21 @@ async function checkMaterialLabels(browser, dir) {
   }
   await rows.first().tap();
   assert.equal(await rows.first().getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.first().getAttribute('aria-pressed'), 'false');
+  assert.equal(await p.locator('[data-isolation]').count(), 0);
+  const inspector = p.locator('#toggle-inspector');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await rows.last().press('Enter');
+  await p.focus('#mat-filter');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.last().getAttribute('aria-pressed'), 'true');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.last().getAttribute('aria-pressed'), 'false');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await inspector.getAttribute('aria-pressed'), 'false');
   await p.close();
 }
 

@@ -9334,11 +9334,15 @@ document.addEventListener('keydown', (e) => {
     if (S.pinPick) return cancelPin();
     if (zones?.draft && !zones.busy) return cancelZone();
     if (S.pickMode) return setPickMode(null);
+    const walking = walkIndex() >= 0;
     if (narrow.matches && !e.defaultPrevented) {
       const panel = ['sidebar', 'inspector'].find((p) => !$('app').classList.contains(`no-${p}`));
-      if (panel) return toggle(panel, false);
+      // In Details, honor “Press Esc to show everything” before dismissing the material list.
+      if (panel === 'inspector' && SH.tab === 'details' && S.iso >= 0 && !walking) {
+        for (const prior of $('toasts').querySelectorAll('[data-isolation]')) prior.remove();
+      } else if (panel) return toggle(panel, false);
     }
-    if (walkIndex() >= 0 && !e.target.closest?.('input, textarea')) return unwalk();
+    if (walking && !e.target.closest?.('input, textarea')) return unwalk();
     if (S.iso >= 0) {
       S.iso = -1;
       visibilityChanged();
