@@ -395,7 +395,10 @@ export function exportFromViewer(view, opts) {
       cache.set(
         url,
         fetch(url)
-          .then((r) => (r.ok ? r[as]() : as === 'text' ? Promise.reject(new Error(`${url}: ${r.status}`)) : null))
+          .then((r) => {
+            if (!r.ok) throw new Error(`${url}: ${r.status}`);
+            return r[as]();
+          })
           .catch((e) => {
             cache.delete(url); // try again next time
             throw e;

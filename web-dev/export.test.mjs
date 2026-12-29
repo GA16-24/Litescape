@@ -432,6 +432,40 @@ test('local lookup records never cross the palette or names boundary', async () 
   assert.deepEqual(data.view.palette, (await exportOf()).data.view.palette);
 });
 
+test('a new web export fetches only the assets that failed on the previous save', async (t) => {
+  const texture = 'minecraft:block/oak_planks';
+  const png = 'tex/minecraft/block/oak_planks';
+  const names = 'api/names?lang=ja_jp';
+  const label = { 'minecraft:oak_stairs': 'テスト用の階段' };
+  const requests = [];
+  let missing = true;
+  globalThis.location = new URL('https://viewer.invalid/');
+  t.after(() => {
+    delete globalThis.location;
+  });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url);
+    if (missing && url === png) return new Response(null, { status: 404 });
+    if (missing && url === names) return new Response(null, { status: 500 });
+    if (url.startsWith('tex/')) return new Response(PNG);
+    if (url.startsWith('api/names?')) return Response.json(url === names ? label : {});
+    return new Response(readFileSync(new URL(url, WEB)));
+  });
+
+  const save = async () => (await unpack(await exportFromViewer(view, { name: 'Cottage' }))).data;
+  const first = await save();
+  assert.equal(first.tex[texture], undefined);
+  assert.deepEqual(first.names.ja, {});
+  assert.equal(requests.filter((url) => url === png || url === names).length, 2);
+
+  requests.length = 0;
+  missing = false;
+  const second = await save();
+  assert.deepEqual(requests.sort(), [names, png]);
+  assert.equal(second.tex[texture], Buffer.from(PNG).toString('base64'));
+  assert.deepEqual(second.names.ja, label);
+});
+
 test('Desktop exports only the current saved labels after changing or removing a pack', async (t) => {
   const id = 'minecraft:oak_planks';
   const model = {
