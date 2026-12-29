@@ -2275,6 +2275,9 @@ async function openSwapPicker(from, opener, current) {
   const table = catalog;
   const d = S.data,
     owner = studio;
+  // A Desktop reload leaves the old rows clickable. Their load token cannot commit a replacement on the new view.
+  if (S.api?.app && S.desc?.type === 'file' && S.loadingKey && S.loadingKey !== d?.loadToken)
+    return toast(t('Replace…'), t('Reading the file…'), { icon: ICON.swap });
   let rows;
   S.pendingSwaps++;
   try {
