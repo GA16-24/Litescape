@@ -1,17 +1,55 @@
 // node --test web-dev/sections.test.mjs — blocks kept in 16³ sections read back as the whole box they came from.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { sectionsBody } from '../desktop/farm.js';
 import {
   blockAt,
   blockXYZ,
   counts,
   eachBlock,
+  fromBytes,
   fromDense,
+  packed,
   sections,
   set,
   slot,
   topY,
 } from '../src/client/resources/web/sections.js';
+
+const bytes = (blocks) => new Response(sectionsBody({ blocks: packed(blocks) })).arrayBuffer();
+
+test('desktop sections can be all air or arrive out of order at a partial edge', async () => {
+  const size = [33, 1, 1];
+  const b = sections(size);
+  const empty = await bytes(b);
+  assert.equal(empty.byteLength, 12);
+  assert.equal(fromBytes(size, empty).used, 0);
+  set(b, 32, 0, 0, 513);
+  set(b, 0, 0, 0, 257);
+  const buf = await bytes(b);
+  const back = fromBytes(size, buf);
+  assert.deepEqual(
+    [0, 16, 32].map((x) => blockAt(back, x)),
+    [257, 0, 513],
+  );
+  assert.throws(() => fromBytes(size, buf.slice(0, -8192)), RangeError);
+});
+
+test('a partial edge still needs a whole section of desktop data', async () => {
+  const size = [1, 1, 1];
+  const buf = await bytes(fromDense(size, [1]));
+  for (const cut of [2, 1]) assert.throws(() => fromBytes(size, buf.slice(0, -cut)), RangeError);
+});
+
+test('desktop slots must point to a supplied section or mark air with -1', async () => {
+  const size = [1, 1, 1];
+  const buf = await bytes(fromDense(size, [1]));
+  assert.throws(() => fromBytes(size, buf.slice(0, 4)), RangeError);
+  for (const slot of [-2, 1]) {
+    new Int32Array(buf, 0, 1)[0] = slot;
+    assert.throws(() => fromBytes(size, buf), RangeError);
+  }
+});
 
 /** A box of `size` with a block at about one position in `every`, palette indices 1 to 5. */
 function box(size, every) {
