@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { overlap } from '../desktop/nbt-fixture.mjs';
 import zh from '../src/client/resources/web/locales/zh-CN.js';
 import { cottage as checkCottage } from './cottage.mjs';
 import { png, zip } from './zip.mjs';
@@ -180,6 +181,85 @@ async function checkFileLanguage(browser, expect) {
   await p.waitForSelector('[data-open-file]', { state: 'attached' });
   expect((await p.inputValue('#set-lang')) === 'zh-CN', 'a missing dictionary changed the selected language');
   await refuseFile(hint);
+  await p.close();
+}
+
+async function checkFailedSwitch(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+  p.setDefaultTimeout(20000);
+  p.on('pageerror', (e) => expect(false, e.message));
+  // Inspect the scene behind the error overlay. Leave the copy bundled into the export untouched.
+  await p.route(
+    '**/app.js',
+    (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `${readFileSync(new URL('app.js', WEB))}\nwindow.viewer = { S, chunkMeshes, open };`,
+      }),
+    { times: 1 },
+  );
+  const pick = async (button, name, buffer) => {
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click(button)]);
+    await chooser.setFiles({ name, buffer, mimeType: 'application/octet-stream' });
+  };
+  const ready = async () => {
+    await p.waitForFunction(
+      () => window.viewer.chunkMeshes.size && window.viewer.S.vis && document.getElementById('overlay').hidden,
+    );
+    expect(await p.isEnabled('#act-export'), 'the loaded file cannot be exported');
+  };
+  await p.goto(`${ORIGIN}/files.html`);
+  const cottage = readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
+  await pick('#overlay [data-open-file]', 'Cottage.litematic', cottage);
+  await ready();
+  expect((await p.title()) === 'Cottage · Litescape', 'the first file did not open');
+
+  // Hold the real worker reply for one reload until the next file has failed to parse.
+  await p.evaluate(() => {
+    const { S, open } = window.viewer;
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      if (args[0]?.id !== S.desc.id) return send.apply(this, args);
+      Worker.prototype.postMessage = send;
+      const receive = this.onmessage;
+      this.onmessage = (event) => {
+        if (event.data.view) window.release = () => receive.call(this, event);
+        else receive.call(this, event);
+      };
+      send.apply(this, args);
+    };
+    window.reloading = open(S.desc, { force: true });
+  });
+  await p.waitForFunction(() => !!window.release);
+  await pick('#open-file', 'Broken.litematic', Buffer.from('damaged'));
+  const error = p.locator('#overlay').getByText("This file is damaged, or it isn't a schematic");
+  await error.waitFor();
+  await p.evaluate(() => {
+    window.release();
+    return window.reloading;
+  });
+  expect(await error.isVisible(), 'the late reply replaced the damaged file error');
+  expect((await p.title()) === 'Broken · Litescape', 'the title kept the old name');
+  expect((await p.textContent('#crumbs strong')) === 'Broken', 'the breadcrumb kept the old name');
+  expect(!(await p.textContent('#inspector')), 'the old inspector survived the switch');
+  expect(
+    await p.evaluate(() => {
+      const { S, chunkMeshes } = window.viewer;
+      return !S.data && !S.vis && !chunkMeshes.size;
+    }),
+    'the failed file inherited blocks from the first file',
+  );
+  expect(await p.isDisabled('#act-export'), 'Export stayed enabled after the failed switch');
+  await p.dispatchEvent('#act-export', 'click');
+  expect(!(await p.isVisible('#export-dialog')), 'a stale export action opened the dialog');
+
+  await pick('#overlay [data-open-file]', 'Broken.litematic', overlap());
+  await ready();
+  expect((await p.evaluate(() => window.viewer.S.data.size.join(','))) === '2,1,1', 'recovery showed the old build');
+  await p.click('#act-export');
+  await p.waitForSelector('#export-save:enabled');
+  const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
+  expect(saved.suggestedFilename() === 'Broken.html', 'the recovered export used the wrong filename');
   await p.close();
 }
 
@@ -769,6 +849,7 @@ async function check(name, browserType, executablePath) {
     if (name === 'chromium') {
       await checkChineseDemo(browser, expect);
       await checkDownloads(browser, expect);
+      await checkFailedSwitch(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
     await checkRawEstimate(browser, expect);
