@@ -2,8 +2,10 @@ package dev.ga16.litweb.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 
@@ -11,6 +13,7 @@ public final class ZoneFeedbackChecks {
 	public static void verify(Minecraft mc) {
 		KeyMapping replay = key(mc, "key.litweb.zone_replay");
 		KeyMapping outline = key(mc, "key.litweb.zone_outline");
+		checkLabels(mc, replay.getName(), outline.getName());
 		check(replay.isDefault() && !replay.isUnbound() && outline.isUnbound(), "default bindings");
 		check(replay.getDefaultKey().equals(InputConstants.getKey(Schematics.BUILDPRINT ? "key.keyboard.y" : "key.keyboard.k")), "replay default");
 		for (KeyMapping other : mc.options.keyMappings)
@@ -88,6 +91,21 @@ public final class ZoneFeedbackChecks {
 			replay.setKey(replay.getDefaultKey());
 			outline.setKey(outline.getDefaultKey());
 			KeyMapping.resetMapping();
+		}
+	}
+
+	private static void checkLabels(Minecraft mc, String replay, String outline) {
+		var resources = mc.getResourceManager();
+		var fallback = ClientLanguage.loadFrom(resources, List.of("en_us", "missing_test_locale"), false);
+		check(fallback.getOrDefault(replay, "").equals("Locate focused construction zone"), "English locate fallback");
+		check(fallback.getOrDefault(outline, "").equals("Toggle focused zone outline"), "English outline fallback");
+		for (String locale : List.of("de_de", "es_es", "fr_fr", "ja_jp", "ko_kr", "pt_br", "ru_ru", "zh_cn", "zh_tw")) {
+			var language = ClientLanguage.loadFrom(resources, List.of("en_us", locale), false);
+			for (String key : List.of(replay, outline)) {
+				String label = language.getOrDefault(key, "");
+				check(!label.isBlank() && !label.equals(key) && !label.equals(fallback.getOrDefault(key, "")), locale + " missing " + key);
+			}
+			check(!language.getOrDefault(replay, "").equals(language.getOrDefault(outline, "")), locale + " identical zone controls");
 		}
 	}
 
