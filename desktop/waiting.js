@@ -156,7 +156,7 @@ function render({ mod, instances, searched }, focused) {
   let restore;
   const items = instances.map((i) => {
     const old = rows.get(profile(i));
-    const item = row(i, groups.get(group(i)), old, icons);
+    const item = row(i, groups.get(group(i)), old, i.inferredLauncher ? null : icons);
     if (old?.contains(target)) {
       const selector = target.tagName === 'BUTTON' ? `.${target.className}` : 'summary';
       restore = item.querySelector(selector) ?? item.querySelector('summary');

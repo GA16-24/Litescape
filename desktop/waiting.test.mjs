@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { scan } from './instances.js';
 
 test('missing dependencies point to the available installer action or manual repair', async (ctx) => {
   const mod = { version: '0.6.0+26.3' };
@@ -112,14 +115,75 @@ test('launcher icons enhance accessible labels and fall back to a neutral folder
     );
   }
   const icon = (i) => dom.get('list').children[i].querySelector('.meta').children[2].children[0];
-  const modrinth = icon(4);
-  modrinth.isConnected = true;
+  const modrinth = icon(sources.indexOf('Modrinth App'));
+  const prism = icon(sources.indexOf('Prism Launcher'));
+  dom.get('list').children.splice(sources.indexOf('Prism Launcher'), 1);
   lookup.resolve({ 'Modrinth App': 'AQID', 'Prism Launcher': 'BAUG' });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(modrinth.src, 'data:image/png;base64,AQID');
-  assert.equal(icon(1).src, 'instance-icons.svg#folder'); // detached before lookup finished
+  assert.equal(prism.src, 'instance-icons.svg#folder'); // detached before lookup finished
   modrinth.onerror();
   assert.equal(modrinth.src, 'instance-icons.svg#folder');
+});
+
+test('only a configured MultiMC instance gets the icon when library copies share its label', async (ctx) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'home-packs-'));
+  ctx.after(() => rm(root, { recursive: true, force: true }));
+  const library = path.join(root, 'Copies');
+  const configured = path.join(root, 'Managed', 'Skyline');
+  await writeFile(path.join(root, 'multimc.cfg'), 'InstanceDir=Managed\n');
+  for (const dir of [configured, path.join(library, 'Prism', 'Skyline'), path.join(library, 'PolyMC', 'Skyline')]) {
+    await mkdir(path.join(dir, '.minecraft'), { recursive: true });
+    await writeFile(
+      path.join(dir, 'mmc-pack.json'),
+      JSON.stringify({
+        components: [{ uid: 'net.minecraft', version: '26.3' }, { uid: 'net.fabricmc.fabric-loader' }],
+      }),
+    );
+  }
+  const mod = { version: '0.6.3+26.3', mc: '26.3' };
+  const instances = scan({ multimc: [root], library: [library] }, [], [mod]);
+  assert.deepEqual(
+    instances.map((i) => i.launcher),
+    ['MultiMC', 'MultiMC', 'MultiMC'],
+  );
+  assert.equal(instances[0].dir, path.join(configured, '.minecraft'));
+  const dom = makeDom();
+  const lookups = [Promise.withResolvers(), Promise.withResolvers()];
+  let request = 0;
+  globalThis.document = dom.document;
+  globalThis.window = {
+    addEventListener() {},
+    litescapeHome: { launcherIcons: () => lookups[request++].promise },
+    litescape: {
+      lang: () => 'en',
+      instances: () => ({ mod, instances }),
+      searchLibrary: () => ({ mod, instances: instances.toReversed(), searched: true }),
+      onUpdate() {},
+      update: async () => ({ phase: 'current', current: mod.version }),
+    },
+  };
+  ctx.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  await import('./waiting.js?copied-packs');
+  const icons = () => dom.get('list').children.map((row) => row.querySelector('.meta').children.at(-1).children[0]);
+  const folder = 'instance-icons.svg#folder';
+  const old = icons();
+  await dom.get('search').onclick();
+  lookups[1].resolve({ MultiMC: 'AQID' });
+  await new Promise((resolve) => setImmediate(resolve));
+  lookups[0].resolve({ MultiMC: 'BAUG' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    old.map((image) => image.src),
+    [folder, folder, folder],
+  );
+  assert.deepEqual(
+    icons().map((image) => image.src),
+    [folder, folder, 'data:image/png;base64,AQID'],
+  );
 });
 
 test('duplicate profiles stay distinct across refresh and confirm the actual removal target', async (ctx) => {
@@ -209,6 +273,9 @@ function makeDom() {
   const makeNode = (tag = 'div') => ({
     tag,
     tagName: tag.toUpperCase(),
+    get isConnected() {
+      return [...byId.values()].some((root) => root.contains(this));
+    },
     querySelector(selector) {
       return this.children
         .filter((child) => child.tag)

@@ -265,7 +265,7 @@ function setupInstaller() {
   const list = async () => {
     const instances = await discover();
     known = new Set(instances.map((i) => i.key));
-    launchers = new Set(instances.map((i) => i.launcher));
+    launchers = new Set(instances.filter((i) => !i.inferredLauncher).map((i) => i.launcher));
     return { mod: version && { version }, instances };
   };
   const changed = () => new Error(t('The instance changed. Check the list and try again.'));
