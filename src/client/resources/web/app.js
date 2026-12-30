@@ -7557,6 +7557,7 @@ async function buildExport() {
     if (!EXP.raw) {
       const raw = await api(viewUrl(EXP.desc)); // a fresh copy: the open one has the viewer's own fields added
       raw.blocks = await sectionsOf(raw);
+      if (seq !== EXP.seq) return; // A canceled read must not replace the next export's cached blocks.
       delete raw.sections;
       EXP.raw = raw;
     }

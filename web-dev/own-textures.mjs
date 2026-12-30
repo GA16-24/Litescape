@@ -1,11 +1,13 @@
 // Opens the viewer in the open look in headless browsers, gives it a made-up game file, and checks that its textures show,
 // that they're remembered and forgotten, and that nothing is sent anywhere. Run like export-opens.mjs:
 //   node web-dev/own-textures.mjs [chromium|firefox|webkit ...]   (default: all that launch)
+import { hash } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { overlap } from '../desktop/nbt-fixture.mjs';
 import zh from '../src/client/resources/web/locales/zh-CN.js';
 import { cottage as checkCottage } from './cottage.mjs';
@@ -184,17 +186,20 @@ async function checkFileLanguage(browser, expect) {
   await p.close();
 }
 
-async function checkFailedSwitch(browser, expect) {
+async function fileViewer(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   p.setDefaultTimeout(20000);
   p.on('pageerror', (e) => expect(false, e.message));
-  // Inspect the scene behind the error overlay. Leave the copy bundled into the export untouched.
+  // Observe the scene and the end of each export. Leave the copy bundled into the export untouched.
   await p.route(
     '**/app.js',
     (route) =>
       route.fulfill({
         contentType: 'text/javascript',
-        body: `${readFileSync(new URL('app.js', WEB))}\nwindow.viewer = { S, chunkMeshes, open };`,
+        body: `${readFileSync(new URL('app.js', WEB))}
+          window.viewer = { S, chunkMeshes, open };
+          const build = buildExport;
+          buildExport = () => (window.building = build());`,
       }),
     { times: 1 },
   );
@@ -208,15 +213,13 @@ async function checkFailedSwitch(browser, expect) {
     );
     expect(await p.isEnabled('#act-export'), 'the loaded file cannot be exported');
   };
-  await p.goto(`${ORIGIN}/files.html`);
-  const cottage = readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
-  await pick('#overlay [data-open-file]', 'Cottage.litematic', cottage);
-  await ready();
-  expect((await p.title()) === 'Cottage · Litescape', 'the first file did not open');
+  return { p, pick, ready };
+}
 
-  // Hold the real worker reply for one reload until the next file has failed to parse.
+// Hold the real worker reply for one read of the current file.
+async function holdRead(p) {
   await p.evaluate(() => {
-    const { S, open } = window.viewer;
+    const { S } = window.viewer;
     const send = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (...args) {
       if (args[0]?.id !== S.desc.id) return send.apply(this, args);
@@ -228,6 +231,20 @@ async function checkFailedSwitch(browser, expect) {
       };
       send.apply(this, args);
     };
+  });
+}
+
+async function checkFailedSwitch(browser, expect) {
+  const { p, pick, ready } = await fileViewer(browser, expect);
+  await p.goto(`${ORIGIN}/files.html`);
+  const cottage = readFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url));
+  await pick('#overlay [data-open-file]', 'Cottage.litematic', cottage);
+  await ready();
+  expect((await p.title()) === 'Cottage · Litescape', 'the first file did not open');
+
+  await holdRead(p);
+  await p.evaluate(() => {
+    const { S, open } = window.viewer;
     window.reloading = open(S.desc, { force: true });
   });
   await p.waitForFunction(() => !!window.release);
@@ -260,6 +277,59 @@ async function checkFailedSwitch(browser, expect) {
   await p.waitForSelector('#export-save:enabled');
   const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
   expect(saved.suggestedFilename() === 'Broken.html', 'the recovered export used the wrong filename');
+  await p.close();
+}
+
+async function checkCanceledExport(browser, expect) {
+  const { p, pick, ready } = await fileViewer(browser, expect);
+  const next = overlap();
+  await p.addInitScript(
+    (key) => {
+      localStorage.setItem('litweb.pins', JSON.stringify({ [key]: [{ at: [0, 0, 0], text: 'Hinge' }] }));
+    },
+    `file:Gate.litematic:${hash('sha256', next)}`,
+  );
+  const downloads = [];
+  p.on('download', (d) => downloads.push(d.suggestedFilename()));
+  await p.goto(`${ORIGIN}/files.html`);
+  await pick('#overlay [data-open-file]', 'First.litematic', overlap({ x: 2, cap: 'minecraft:gold_block' }));
+  await ready();
+  await holdRead(p);
+  await p.click('#act-export');
+  await p.waitForFunction(() => !!window.release);
+  await p.evaluate(() => {
+    window.first = window.building;
+    window.closedDialog = new Promise((done) =>
+      document.querySelector('#export-dialog').addEventListener('close', done),
+    );
+  });
+  await p.click('#export-dialog [value=cancel]');
+  await p.evaluate(() => window.closedDialog);
+  await pick('#open-file', 'Gate.litematic', next);
+  await p.waitForFunction(() => window.viewer.S.data?.id.startsWith('Gate.litematic:'));
+  await ready();
+  await p.click('#act-export');
+  await p.waitForSelector('#export-save:enabled');
+  await p.evaluate(() => {
+    window.release();
+    return window.first;
+  });
+  expect(!downloads.length, 'canceling an export downloaded a file');
+
+  // Rebuilding after the late reply exercises the cached blocks, even when the filename is correct.
+  await p.click('#export-pins');
+  await p.waitForSelector('#export-save:enabled');
+  const [saved] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
+  const html = readFileSync(await saved.path(), 'utf8');
+  const data = /id="litescape-export">([^<]+)/.exec(html)[1];
+  const { view, pins } = JSON.parse(gunzipSync(Buffer.from(data, 'base64')));
+  const blocks = Buffer.from(view.blocks, 'base64');
+  const at = (x) => view.palette[blocks.readUInt16LE(x * 2)].n;
+  expect(downloads.join() === 'Gate.html' && view.name === 'Gate' && !pins.length, 'wrong export name, count or notes');
+  expect(
+    view.size.join() === '2,1,1' && at(0) === 'minecraft:oak_log' && at(1) === 'minecraft:stone',
+    'the canceled export replaced the next build’s blocks',
+  );
   await p.close();
 }
 
@@ -907,6 +977,7 @@ async function check(name, browserType, executablePath) {
       await checkChineseDemo(browser, expect);
       await checkDownloads(browser, expect);
       await checkFailedSwitch(browser, expect);
+      await checkCanceledExport(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
     await checkRawEstimate(browser, expect);
