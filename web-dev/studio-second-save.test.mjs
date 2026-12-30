@@ -16,7 +16,7 @@ const spruce = 'minecraft:spruce_planks';
 
 // Build the expected file without consulting Studio's palette, edit history or NBT reader.
 // A full uncompressed comparison also covers the tag widths and inventories omitted from the view.
-function shelves(container, plank = oak) {
+function shelves(container, plank = oak, moved = false) {
   function region(x, name) {
     const changed = x < 0 && plank === spruce;
     const palette = [
@@ -28,6 +28,10 @@ function shelves(container, plank = oak) {
     if (changed) palette.push({ Name: spruce });
     // Scene cell 38 is the west region's local cell 20. Adding spruce widens only that region to three bits.
     const cells = [...Array(12).fill(1), 0, 0, 0, 0, 1, 0, 0, 2, changed ? 4 : 1, 1, 3, 0];
+    if (moved && x < 0) {
+      cells[20] = 0;
+      cells[14] = 1;
+    }
     const stock = {
       id: container,
       x: 1,
@@ -71,12 +75,15 @@ function shelves(container, plank = oak) {
 const noop = () => {};
 
 // Give the real workspace and toolbar a place to render. Drive them through their public actions.
-function element() {
+function element(move) {
   return {
     dataset: {},
     children: [],
     classList: { add: noop, toggle: noop, contains: () => false },
-    querySelector: (selector) => (selector.includes(':focus') ? null : element()),
+    querySelector(selector) {
+      if (selector === '#st-move') return move;
+      return selector.includes(':focus') ? null : element();
+    },
     get innerHTML() {
       return this.html;
     },
@@ -88,8 +95,12 @@ function element() {
     setAttribute: noop,
     getAttribute: () => null,
     focus: noop,
-    showModal: noop,
-    close: noop,
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+    },
     replaceChildren: noop,
   };
 }
@@ -102,10 +113,12 @@ async function editor(t, { source, api, sections }) {
     delete globalThis.matchMedia;
     delete globalThis.ResizeObserver;
   });
+  const field = () => ({ valueAsNumber: 0, focus: noop, select: noop });
+  const move = { elements: { X: field(), Y: field(), Z: field() } };
   globalThis.document = {
     documentElement: { dataset: { lang: 'en' } },
     getElementById: element,
-    createElement: element,
+    createElement: () => element(move),
   };
   globalThis.window = { navigation: { entries: () => [], currentEntry: { index: 0 }, addEventListener: noop } };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
@@ -166,16 +179,16 @@ async function editor(t, { source, api, sections }) {
       return response;
     },
   });
-  return { studio, S, saves };
+  const enabled = (title) => studio.tools.commands().some((c) => c.title === title);
+  const grid = () => Array.from(toDense(S.data.sec), (p) => S.data.palette[p].n);
+  return { studio, S, saves, move, enabled, grid };
 }
 
 test('Studio uses the reopened chest copy for a second save after Undo and Redo', async (t) => {
   const original = shelves(chest);
   const table = openTable(allStates(['air', 'oak_planks', 'spruce_planks', 'chest', 'trapped_chest', 'oak_wall_sign']));
   const desktop = await studioDesktop(t, original, table);
-  const { studio, S, saves } = await editor(t, desktop);
-  const enabled = (title) => studio.tools.commands().some((c) => c.title === title);
-  const grid = () => Array.from(toDense(S.data.sec), (p) => S.data.palette[p].n);
+  const { studio, S, saves, enabled, grid } = await editor(t, desktop);
   async function save(name, expected) {
     const path = desktop.saveAs(name);
     const before = S.desc.id;
@@ -233,4 +246,79 @@ test('Studio uses the reopened chest copy for a second save after Undo and Redo'
   });
   assert.deepEqual(grid(), second);
   assert.deepEqual(readFileSync(a.path), a.bytes);
+});
+
+test('Studio saves only the first Move after a refused return, retry and Undo', async (t) => {
+  const original = shelves(chest);
+  const table = openTable(allStates(['air', 'oak_planks', 'chest', 'oak_wall_sign']));
+  const desktop = await studioDesktop(t, original, table);
+  const { id, modified } = desktop.source;
+  const source = { studio: true, revision: hash('sha256', original), states: [] };
+  // In the 12-wide scene the west plank moves one row from 38 to 26. West itself is six wide.
+  const out = [[0, 0, -1], [38]];
+  const back = [[0, 0, 1], [26]];
+  const first = {
+    ...source,
+    stored: 2,
+    cells: [
+      [1, 'minecraft:air', '', [38]],
+      [0, oak, '', [26]],
+    ],
+    shifts: { steps: [out], paint: [] },
+  };
+  const home = { ...source, stored: 0, cells: [], shifts: { steps: [out, back], paint: [] } };
+  const previews = [];
+  const { studio, S, saves, move, enabled, grid } = await editor(t, {
+    ...desktop,
+    async api(path, options) {
+      const url = new URL(path, 'litescape-app://viewer/');
+      if (url.pathname === '/api/file/move') {
+        assert.equal(url.searchParams.get('id'), id);
+        assert.equal(url.searchParams.get('modified'), String(modified));
+        previews.push(JSON.parse(options.body));
+        // Drop the outbound step in transit once. Desktop must refuse to carry air back.
+        if (previews.length === 2) {
+          const body = JSON.parse(options.body);
+          body.shifts.steps.shift();
+          return desktop.api(path, { ...options, body: JSON.stringify(body) });
+        }
+      }
+      return desktop.api(path, options);
+    },
+  });
+  const before = grid();
+  const moved = before.with(38, 'minecraft:air').with(26, oak);
+  function preview(z) {
+    studio.action('move');
+    move.elements.Z.valueAsNumber = z;
+    return move.onsubmit({ preventDefault: noop });
+  }
+  studio.tools.pick([2, 65, 1]);
+  await preview(-1);
+  assert.ok(enabled('Apply'));
+  await studio.action('apply');
+  assert.deepEqual(grid(), moved);
+  await assert.rejects(preview(1), /Move supports simple blocks without attached data/);
+  assert.ok(!enabled('Apply') && enabled('Review copy'));
+  assert.deepEqual(grid(), moved);
+  await preview(1);
+  assert.deepEqual(previews, [first, home, home]);
+  assert.ok(enabled('Apply'));
+  await studio.action('apply');
+  assert.deepEqual(grid(), before);
+  assert.ok(!enabled('Review copy'));
+  await studio.action('undo');
+  assert.deepEqual(grid(), moved);
+  const copy = desktop.saveAs('Moved.litematic');
+  await studio.action('review');
+  await studio.action('save');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].query.get('id'), id);
+  assert.equal(saves[0].query.get('modified'), String(modified));
+  assert.deepEqual(saves[0].body, first);
+  assert.deepEqual(gunzipSync(readFileSync(copy)), gunzipSync(shelves(chest, oak, true)));
+  await studio.action('reopen');
+  assert.equal(S.desc.id, saves[0].receipt.id);
+  assert.deepEqual(grid(), moved);
+  assert.deepEqual(readFileSync(desktop.file), original);
 });
