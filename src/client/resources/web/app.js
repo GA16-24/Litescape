@@ -1304,7 +1304,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
       S.data = null;
       S.vis = null;
       clearProgress(S);
-      clearScene();
+      clearScene({ keepPinDraft: true });
       renderAll();
     }
     showError(desc, err.message, err);
@@ -2843,7 +2843,7 @@ function parseHash(hash = location.hash) {
   return { type, id: raw || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
 }
 
-function clearScene() {
+function clearScene({ keepPinDraft = false } = {}) {
   comparison?.dispose();
   comparison = null;
   syncZones();
@@ -2855,7 +2855,7 @@ function clearScene() {
   hideHover();
   walkBox.visible = false;
   clearChanges();
-  resetPins();
+  resetPins(keepPinDraft);
   S.here = [];
   S.headsSig = '';
   S.hereSig = '';
@@ -2863,9 +2863,9 @@ function clearScene() {
   needsRender = true;
 }
 
-function resetPins() {
+function resetPins(keepDraft = false) {
   S.pinPick = false;
-  S.pinDraft = null;
+  if (!keepDraft) S.pinDraft = null;
   S.pinOpen = -1;
   pinLayer.replaceChildren();
   pinMarks = [];
