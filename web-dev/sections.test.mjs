@@ -28,13 +28,7 @@ test('a dense view needs one unsigned word per cell, including trailing air', ()
 });
 
 test('a dense view needs three positive integer dimensions even when the byte count matches', () => {
-  for (const size of [
-    [2, 1],
-    [2, 1, 1, 1],
-    [0.5, 2, 2],
-    [-1, -1, 2],
-    ['2', 1, 1],
-  ])
+  for (const size of [undefined, null, [2, 1], [2, 1, 1, 1], [0.5, 2, 2], [-1, -1, 2], ['2', 1, 1]])
     assert.throws(() => fromDenseBytes(size, new ArrayBuffer(4)), RangeError);
   assert.throws(() => fromDenseBytes([1, 0, 1], new ArrayBuffer(0)), RangeError);
 });

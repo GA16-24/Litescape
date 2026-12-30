@@ -807,14 +807,19 @@ async function buildAtlas(tex) {
  * one per position in base64 from the mod and an exported page. */
 async function sectionsOf(d) {
   if (d.blocks?.at instanceof Int32Array) return d.blocks;
-  try {
-    if (!d.sections) return fromDenseBytes(d.size, b64(d.blocks).buffer);
+  let buf;
+  if (d.sections) {
     const r = await fetch(d.sections);
     if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
-    return fromBytes(d.size, await r.arrayBuffer());
+    buf = await r.arrayBuffer();
+  }
+  try {
+    return buf ? fromBytes(d.size, buf) : fromDenseBytes(d.size, b64(d.blocks).buffer);
   } catch (err) {
-    if (!(err instanceof RangeError)) throw err;
-    throw new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
+    if (!(err instanceof RangeError) && err.name !== 'InvalidCharacterError') throw err;
+    const failure = new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
+    failure.invalidDense = !d.sections;
+    throw failure;
   }
 }
 
@@ -1292,6 +1297,15 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     if (retryView(S, err)) {
       if (S.data) return hideOverlayIfLoaded();
       return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
+    }
+    // Undo must not redraw the previous download over a failed reload. Keep the swaps for a valid retry.
+    if (err.invalidDense && S.data) {
+      S.raw = null;
+      S.data = null;
+      S.vis = null;
+      clearProgress(S);
+      clearScene();
+      renderAll();
     }
     showError(desc, err.message, err);
   }
@@ -3038,7 +3052,7 @@ function renderNav() {
   const pending = requestRows(requests(), !!S.expanded.get('requests'), S.desc);
   $('toggle-sidebar').classList.toggle('dot', pending.total > 0); // shows while the sidebar is closed
   const h = EXPORT
-    ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: dims(EXPORT.view.size) })}</div>`
+    ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: S.data ? dims(S.data.size) : '' })}</div>`
     : FILES?.single
       ? ''
       : a.app
