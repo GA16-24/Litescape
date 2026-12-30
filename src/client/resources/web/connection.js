@@ -32,6 +32,7 @@ export function clearProgress(state) {
   state.contents = null;
   state.contentsOff = null;
   state.counts = null;
+  state.materialsPending = false;
   state.statusErr = null;
   state.statusAt = 0;
   state.statusSig = '';
@@ -39,6 +40,21 @@ export function clearProgress(state) {
   state.swapOld = false;
   state.filter = 'all';
   state.walk = null;
+}
+
+// Once progress changes, even a return to the old totals can describe different blocks.
+export function updateCounts(state, { counts, status }) {
+  if (status !== undefined) {
+    state.materialsPending = false;
+    state.statusErr = null;
+  } else if (
+    state.status &&
+    state.counts &&
+    (counts.length !== state.counts.length || counts.some((n, i) => n !== state.counts[i]))
+  ) {
+    state.materialsPending = true;
+  }
+  state.counts = counts;
 }
 
 // A counts-only poll can be newer than the blocks shown in the problem walk. Both must agree.

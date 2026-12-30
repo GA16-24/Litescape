@@ -11,6 +11,7 @@ import {
   progressText,
   retryView,
   serverStatus,
+  updateCounts,
 } from './connection.js';
 import { beats, disposeGroup, entityGroup, pickEntity } from './entities.js';
 import { fileName, MAX_BYTES, SITE, texturesOf, WARN_BYTES } from './export-assets.js';
@@ -2365,9 +2366,8 @@ async function pollStatus(now) {
       const changed = r.status !== undefined && r.status !== S.statusSig; // a counts-only reply leaves the blocks as they were
       const itemsChanged = r.status !== undefined && r.shortfalls !== S.shortfalls;
       if (changed) S.statusSig = r.status;
-      S.counts = r.counts;
+      updateCounts(S, r);
       if (r.status !== undefined) {
-        S.statusErr = null;
         S.placed = r.placed || null;
         S.shortfalls = r.shortfalls;
         S.contents = r.contents || null;
@@ -3621,7 +3621,7 @@ function renderTop() {
     const asked = d.type === 'shared' && isLive() && findShared(d.id);
     if (asked && isPending(asked)) chips += `<span class="chip ask">${t('Needs your answer')}</span>`;
     if (S.layerMode === 'order' && data.build && S.step === steps().values.length) renderOrderEnd();
-    if (S.counts && S.connected && isLive() && !S.statusErr)
+    if (S.counts && S.connected && isLive() && !S.statusErr && !S.materialsPending)
       chips += `<span class="chip live" data-tip="${t('Build progress updates every 2 seconds')}">${t(S.demo ? 'Simulated' : 'Live')}</span>`;
     if (d.type === 'shared' && !isLive())
       chips += `<span class="chip" data-tip="${esc(t("The copy you downloaded on your last visit. Build progress is live only while you're on this server."))}">${t('Saved copy')}</span>`;
@@ -5976,6 +5976,7 @@ function matHeadHtml(n, extra = '') {
         : ''
     }
     ${nameAction(S.data)}
+    ${waitingForMaterials() ? `<div class="mats-more" role="status">${t('Waiting for updated material counts…')}</div>` : ''}
     ${n == null ? '' : `<div class="mat-tools"><input class="mat-filter" id="mat-filter" placeholder="${t('Filter {n} materials', { n })}" value="${esc(S.matQuery)}">${extra}</div>`}`;
 }
 
@@ -6006,6 +6007,7 @@ function rawCounts(data) {
 }
 
 function rawHtml(data, q) {
+  if (waitingForMaterials()) return `<section class="panel">${matHeadHtml(null)}</section>`;
   const r = rawCounts(data);
   if (!r)
     return `<section class="panel">${matHeadHtml(null)}<div class="mats-more">${t('Raw materials use the recipes of the server you play on. Open this build in a singleplayer world, or on a server that runs Litescape.')}</div></section>`;
@@ -6939,11 +6941,16 @@ function setGathered(n, on) {
   renderInspector();
 }
 
+function waitingForMaterials() {
+  return S.materialsPending && !S.statusErr;
+}
+
 function materialsChecked() {
-  return isLive() && !!S.statusSig && !S.statusErr && !S.swapOld;
+  return isLive() && !!S.statusSig && !S.statusErr && !S.materialsPending && !S.swapOld;
 }
 
 function downloadMaterials() {
+  if (S.matMode === 'raw' && waitingForMaterials()) return renderInspector();
   const raw = S.matMode === 'raw' && hasRaw() ? rawCounts(S.data) : null;
   const json = materialsJson(S.data, { checked: materialsChecked(), hideItems: S.hideItems, raw });
   const link = document.createElement('a');
@@ -6972,6 +6979,8 @@ $('block-report-dialog').addEventListener('close', () => {
 });
 
 function copyMaterials() {
+  if (S.matMode === 'raw' && waitingForMaterials())
+    return toast(t('Waiting for updated material counts…'), '', { icon: ICON.retry });
   const d = S.data;
   const checked = materialsChecked();
   let rows = d.mats

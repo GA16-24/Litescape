@@ -1054,6 +1054,7 @@ export default {
   'View name': 'Название вида',
   Views: 'Виды',
   'Visible to': 'Кому видно',
+  'Waiting for updated material counts…': 'Ожидание обновления количества материалов…',
   'Was {block}': 'Было: {block}',
   Water: 'Вода',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":

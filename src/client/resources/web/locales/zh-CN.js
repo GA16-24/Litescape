@@ -988,6 +988,7 @@ export default {
   'View name': '视角名称',
   Views: '视图',
   'Visible to': '可见范围',
+  'Waiting for updated material counts…': '正在等待材料数量更新…',
   'Was {block}': '原来：{block}',
   Water: '水',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":

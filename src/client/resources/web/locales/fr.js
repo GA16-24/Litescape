@@ -1051,6 +1051,7 @@ export default {
   'View name': 'Nom de la vue',
   Views: 'Vues',
   'Visible to': 'Visible par',
+  'Waiting for updated material counts…': 'En attente des quantités de matériaux à jour…',
   'Was {block}': 'Avant : {block}',
   Water: 'Eau',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
