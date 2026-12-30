@@ -8,6 +8,7 @@ import {
   progressText,
   retryView,
   serverStatus,
+  updateCounts,
 } from '../src/client/resources/web/connection.js';
 
 const t = (key, vars = {}) => key.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
@@ -38,6 +39,30 @@ test('the progress timestamp waits for actual counts, even after the world recon
   assert.equal(progressText(view, t, 21000), 'Retrying… · Updated 9s ago');
   Object.assign(view, { statusAt: 22000, statusErr: null });
   assert.equal(progressText(view, t, 22000), 'Updated just now');
+});
+
+test('only full details restore material counts after a contradictory background update', () => {
+  const counts = [0, 1, 1];
+  const view = { status: [1, 2], counts };
+  updateCounts(view, { counts: [...counts] });
+  assert.ok(!view.materialsPending);
+  updateCounts(view, { counts: [0, 2, 0] });
+  assert.deepEqual(view.counts, [0, 2, 0]);
+  assert.equal(view.materialsPending, true);
+  updateCounts(view, { counts });
+  assert.equal(view.materialsPending, true);
+  updateCounts(view, { counts, status: 'AQI=' });
+  assert.equal(view.materialsPending, false);
+});
+
+test('a first aggregate has no cached details and a previous failure survives until a full check', () => {
+  const view = { statusErr: 'Retrying…' };
+  const counts = [0, 2, 0];
+  updateCounts(view, { counts });
+  assert.ok(!view.materialsPending);
+  assert.equal(view.statusErr, 'Retrying…');
+  updateCounts(view, { counts, status: 'AQE=' });
+  assert.equal(view.statusErr, null);
 });
 
 test('the end of Order only confirms live, fully checked placements, including accepted substitutes', () => {
@@ -109,6 +134,7 @@ test('a share becoming a saved copy drops progress and invalidates late replies 
       statusErr,
       statusAt: 1000,
       statusRequest: 3,
+      materialsPending: true,
       status: [1, 2],
       statusSig: 'AQI=',
       counts: [0, 1, 1],
@@ -123,6 +149,7 @@ test('a share becoming a saved copy drops progress and invalidates late replies 
     assert.equal(state.desc, desc);
     assert.notEqual(state.statusRequest, request);
     assert.equal(state.statusAt, 0);
+    assert.equal(state.materialsPending, false);
     assert.equal(state.statusSig, '');
     assert.equal(state.filter, 'all');
     for (const field of ['counts', 'status', 'statusErr', 'placed', 'shortfalls', 'contents', 'walk'])

@@ -1033,6 +1033,7 @@ export default {
   'View name': 'ビュー名',
   Views: 'ビュー',
   'Visible to': '公開範囲',
+  'Waiting for updated material counts…': '資材の数量が更新されるのを待っています…',
   'Was {block}': '変更前: {block}',
   Water: '水',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":

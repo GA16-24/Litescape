@@ -337,26 +337,40 @@ async function checkHeldDraft(browser, expect) {
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
 
 async function checkRawEstimate(browser, expect) {
-  for (const bed of [false, true]) {
+  for (const scenario of ['healthy', 'failure', 'bed']) {
+    const bed = scenario === 'bed';
     const p = await browser.newPage({ locale: 'en-US' });
     const view = fixture('view-placement');
+    const rateLimit = scenario === 'healthy' ? 500 : 429;
+    if (scenario === 'healthy') {
+      view.type = 'shared';
+      view.source = 'shared';
+      view.id = fixture('state').shared[0].id;
+    }
     const block = (name, props) => ({ ...view.palette[1], n: `minecraft:${name}`, p: props });
     view.origin = [15, 64, 0];
     view.size = [2, 1, 1];
+    view.contents = {};
     view.palette = bed
       ? [view.palette[0], block('red_bed', 'facing=east,part=foot'), block('red_bed', 'facing=east,part=head')]
       : [view.palette[0], block('oak_slab', 'type=double')];
     view.blocks = Buffer.from([1, 0, bed ? 2 : 1, 0]).toString('base64');
     view.recipes = { items: { 'minecraft:oak_slab': { r: [[6, ...Array(3).fill(['minecraft:oak_planks'])]] } } };
-    let second = 5;
+    let second = scenario === 'healthy' ? 2 : 5;
     let failed = false;
-    let limited = false;
+    let hold;
+    let recovery;
     await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
     await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
-    await p.route('**/api/status?*', (r) => {
+    await p.route('**/api/status?*', async (r) => {
       if (new URL(r.request().url()).searchParams.has('counts'))
         return r.fulfill({ json: { counts: [0, 2, 0, 0, 0, 0, 0, 0, 0] } });
-      if (limited) return r.fulfill({ status: 429, json: { error: 'rate-limited' } });
+      if (hold) {
+        await hold.promise;
+        hold = null;
+        return r.fulfill({ status: rateLimit, json: { error: 'rate-limited' } });
+      }
+      if (recovery) await recovery.promise;
       if (failed) return r.fulfill({ status: 503, json: { error: 'Service unavailable' } });
       const counts = Array(9).fill(0);
       counts[1]++;
@@ -375,24 +389,40 @@ async function checkRawEstimate(browser, expect) {
       });
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } });
     });
-    await p.goto(`${ORIGIN}/#/placement/${view.id}`);
-    await p.waitForSelector('[data-legend="5"]');
+    await p.goto(`${ORIGIN}/#/${view.type}/${view.id}`);
+    await p.waitForSelector(second === 5 ? '[data-legend="5"]' : '.big-pct strong:text-is("50.0%")');
     await p.click('[data-mat-mode="raw"]');
     const estimate = 'Unchecked blocks count as missing, even for leftovers.';
     const cached = 'Progress update failed. Showing the last known counts.';
     const ingredients = 'Oak Planks\t3\t\n\nEach craft is rounded up. Left over: 4 Oak Slab';
+    const copy = async () => {
+      await p.evaluate(() => {
+        window.copied = null;
+      });
+      await p.click('#copy-mats');
+      return p.evaluate(() => window.copied);
+    };
     const check = async (expected) => {
       const panel = await p.locator('section:has(#copy-mats)').textContent();
       expect(panel.includes(cached) === failed, panel);
       expect(panel.includes(estimate) === (second === 5), panel);
       expect(panel.includes('For the blocks not placed yet.') === (!failed && second !== 5), panel);
-      await p.click('#copy-mats');
-      const text = await p.evaluate(() => window.copied);
+      const text = await copy();
       expect(text === expected, `Raw Copy: got "${text}", expected "${expected}"`);
     };
-    const failRefresh = async (expected) => {
-      failed = true;
-      await p.locator('#updated-at').filter({ hasText: 'Service unavailable' }).waitFor();
+    const pending = async () => {
+      const panel = p.locator('section:has(#materials)');
+      expect((await panel.textContent()).includes('Waiting for updated material counts…'), 'missing pending message');
+      expect(!(await panel.locator('.mat, #copy-mats, #json-mats').count()), 'stale ingredients still available');
+      expect(!(await p.locator('.chip.live').count()), 'pending materials marked live');
+      await p.click('[data-mat-mode="blocks"]');
+      expect((await panel.textContent()).includes('Remaining unknown'), 'pending shortage shown as exact');
+      expect((await copy()) === 'Oak Slab\tRemaining unknown\t4 total', 'stale Blocks copy');
+      await p.click('[data-mat-mode="raw"]');
+    };
+    const refresh = async (expected) => {
+      failed = scenario !== 'healthy';
+      if (failed) await p.locator('#updated-at').filter({ hasText: 'Service unavailable' }).waitFor();
       await check(expected);
       if (second === 2) {
         // Finished builds can see 100% in the background before the next full check supplies block details.
@@ -402,36 +432,53 @@ async function checkRawEstimate(browser, expect) {
         await p.clock.setFixedTime(new Date(Date.now() + 31000));
         await p.waitForSelector('.big-pct strong:text-is("100%")');
         await p.waitForFunction(() => window.lastNotification === 'Build finished');
-        limited = true;
-        const cooldown = p.waitForResponse((r) => r.url().includes('/api/status?') && r.status() === 429);
+        hold = Promise.withResolvers();
+        const foreground = p.waitForRequest((r) => r.url().includes('/api/status?') && !r.url().includes('counts=1'));
         await p.evaluate(() => {
           delete document.hidden;
           document.dispatchEvent(new Event('visibilitychange'));
         });
+        await foreground;
+        if (!failed) await pending();
+        const cooldown = p.waitForResponse((r) => r.url().includes('/api/status?') && r.status() === rateLimit);
+        recovery = Promise.withResolvers();
+        hold.resolve();
         await cooldown;
-        await check(expected);
-        limited = false;
+        if (failed) await check(expected);
+        else {
+          second = 1;
+          await pending();
+        }
       }
       failed = false;
+      recovery?.resolve();
       await p.waitForSelector('.chip.live');
       if (second === 2) await p.waitForSelector('.big-pct strong:text-is("50.0%")');
     };
+    if (scenario === 'healthy') {
+      await refresh(ingredients);
+      await check('');
+      await p.click('[data-mat-mode="blocks"]');
+      expect((await copy()) === 'Oak Slab\t0 left\t4/4', 'fresh shortage missing');
+      await p.close();
+      continue;
+    }
     await check(bed ? estimate : `${estimate}\n\n${ingredients}`);
     if (bed) {
-      await failRefresh(`${cached} ${estimate}`);
+      await refresh(`${cached} ${estimate}`);
       await check(estimate);
     } else {
       second = 2;
       await p.waitForSelector('[data-legend="5"]', { state: 'detached' });
       await check(ingredients);
-      await failRefresh(`${cached}\n\n${ingredients}`);
+      await refresh(`${cached}\n\n${ingredients}`);
       await check(ingredients);
     }
     second = 1;
     await p.waitForSelector('.big-pct strong:text-is("100%")');
     await check('');
     if (!bed) {
-      await failRefresh(cached);
+      await refresh(cached);
       await check('');
     }
     await p.close();

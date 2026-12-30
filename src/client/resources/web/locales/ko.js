@@ -1020,6 +1020,7 @@ export default {
   'View name': '보기 이름',
   Views: '보기',
   'Visible to': '볼 수 있는 사람',
+  'Waiting for updated material counts…': '재료 수량이 업데이트되기를 기다리는 중…',
   'Was {block}': '이전: {block}',
   Water: '물',
   "Water goes in once the blocks under and around it are placed, so it doesn't flow over the build.":
