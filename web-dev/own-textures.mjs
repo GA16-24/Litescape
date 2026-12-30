@@ -333,6 +333,42 @@ async function checkCanceledExport(browser, expect) {
   await p.close();
 }
 
+async function checkReopenedExport(browser, expect) {
+  const { p, pick, ready } = await fileViewer(browser, expect);
+  const downloads = [];
+  p.on('download', (d) => downloads.push(d.suggestedFilename()));
+  await p.goto(`${ORIGIN}/files.html`);
+  await pick('#overlay [data-open-file]', 'Gate.litematic', overlap());
+  await ready();
+  await p.focus('#act-export');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#export-save:enabled');
+  await holdRead(p);
+
+  // Enter on Cancel returns focus to Export. Activate it again before the queued close event.
+  await p.evaluate(() => {
+    const dialog = document.getElementById('export-dialog');
+    const opener = document.getElementById('act-export');
+    opener.addEventListener('focus', () => queueMicrotask(() => opener.click()), { once: true });
+    dialog.addEventListener('close', () => (window.reopened = dialog.open), { once: true });
+  });
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => window.reopened !== undefined && !!window.release);
+  expect(await p.evaluate(() => window.reopened), 'the second export did not open before the first close event');
+  await p.evaluate(() => {
+    window.release();
+    return window.building;
+  });
+  expect(!downloads.length, 'Cancel downloaded the first export');
+  const enabled = await p.isEnabled('#export-save');
+  expect(enabled, 'Save stayed disabled after the reopened export finished');
+  if (enabled) {
+    await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
+    expect(downloads.join() === 'Gate.html', 'the reopened export did not save exactly one Gate.html');
+  }
+  await p.close();
+}
+
 // Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkHeldDraft(browser, expect) {
   const ctx = await browser.newContext({ locale: 'en-US' });
@@ -978,6 +1014,7 @@ async function check(name, browserType, executablePath) {
       await checkDownloads(browser, expect);
       await checkFailedSwitch(browser, expect);
       await checkCanceledExport(browser, expect);
+      await checkReopenedExport(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
     await checkRawEstimate(browser, expect);
