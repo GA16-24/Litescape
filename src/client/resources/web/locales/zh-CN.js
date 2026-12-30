@@ -977,6 +977,7 @@ export default {
   'Updated just now': '刚刚更新',
   'Updated schematics': '更新的投影',
   'Updated {n}s ago': '{n} 秒前更新',
+  'Use 1–48 characters. Remove tabs and line breaks.': '请输入 1 至 48 个字符，去掉制表符和换行符。',
   'Use my Minecraft textures': '使用我的 Minecraft 纹理',
   'Use shader pack: {name}': '使用光影包：{name}',
   'Use shaders': '使用光影',

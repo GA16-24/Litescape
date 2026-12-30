@@ -1033,6 +1033,8 @@ export default {
   'Updated just now': 'Actualizado justo ahora',
   'Updated schematics': 'Esquemas actualizados',
   'Updated {n}s ago': 'Actualizado hace {n} s',
+  'Use 1–48 characters. Remove tabs and line breaks.':
+    'Usa de 1 a 48 caracteres. Quita los tabuladores y los saltos de línea.',
   'Use my Minecraft textures': 'Usar mis texturas de Minecraft',
   'Use shader pack: {name}': 'Usar paquete de shaders: {name}',
   'Use shaders': 'Usar shaders',

@@ -1009,6 +1009,7 @@ export default {
   'Updated just now': '방금 업데이트됨',
   'Updated schematics': '업데이트된 설계도',
   'Updated {n}s ago': '{n}초 전 업데이트됨',
+  'Use 1–48 characters. Remove tabs and line breaks.': '1~48자로 입력하세요. 탭과 줄바꿈을 지우세요.',
   'Use my Minecraft textures': '내 Minecraft 텍스처 사용',
   'Use shader pack: {name}': '셰이더 팩 사용: {name}',
   'Use shaders': '셰이더 사용',

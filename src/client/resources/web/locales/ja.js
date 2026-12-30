@@ -1022,6 +1022,7 @@ export default {
   'Updated just now': 'たった今更新',
   'Updated schematics': '更新された設計図',
   'Updated {n}s ago': '{n}秒前に更新',
+  'Use 1–48 characters. Remove tabs and line breaks.': '1～48 文字で入力してください。タブや改行は削除してください。',
   'Use my Minecraft textures': '自分のMinecraftのテクスチャを使う',
   'Use shader pack: {name}': 'シェーダーパックを使用：{name}',
   'Use shaders': 'シェーダーを使う',

@@ -1043,6 +1043,8 @@ export default {
   'Updated just now': 'Обновлено только что',
   'Updated schematics': 'Обновлённые схемы',
   'Updated {n}s ago': 'Обновлено {n} с назад',
+  'Use 1–48 characters. Remove tabs and line breaks.':
+    'Введите от 1 до 48 символов. Уберите табуляцию и переносы строк.',
   'Use my Minecraft textures': 'Использовать мои текстуры Minecraft',
   'Use shader pack: {name}': 'Использовать шейдерпак: {name}',
   'Use shaders': 'Использовать шейдеры',

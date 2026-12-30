@@ -51,15 +51,21 @@ export function refreshZones(state, share) {
   return true;
 }
 
+export function zoneName(value) {
+  // Java strips four more separators than trim(). Treat them like tabs: trim at the ends, reject inside.
+  const name = value.replace(/\p{Cc}/gu, (c) => (c >= '\u001c' && c <= '\u001f' ? '\t' : c)).trim();
+  return name.length <= 48 && !/[\p{Cc}\u2028\u2029]|[\ud800-\udbff]$/u.test(name) ? name : '';
+}
+
 export function zonePayload(sh, api, draft) {
-  const { id, name, values } = draft;
+  const { id, values } = draft;
+  const name = zoneName(draft.name);
   const crew = [...draft.crew.keys()];
   if (draft.conflict || (!id && sh.zones.length >= 32)) return null;
   const bounds = zoneBounds(values, sh.size);
   const allowed = crewOptions(sh, api, id);
-  if (!bounds || !name.trim() || !crew.length || crew.length > 16 || crew.some((uuid) => !allowed.has(uuid)))
-    return null;
-  return { id, name: name.trim(), crew, ...bounds };
+  if (!bounds || !name || !crew.length || crew.length > 16 || crew.some((uuid) => !allowed.has(uuid))) return null;
+  return { id, name, crew, ...bounds };
 }
 
 // Keep the original stage ranks for the mesh worker and drop stages with no blocks in this zone.
