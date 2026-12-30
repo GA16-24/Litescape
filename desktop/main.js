@@ -103,7 +103,10 @@ if (process.platform === 'darwin' && process.argv.includes('--litescape-prefligh
 if (!app.requestSingleInstanceLock()) app.exit();
 // Windows shows notifications only for the ID the installer gave the Start Menu shortcut (appId in package.json).
 if (process.platform === 'win32') app.setAppUserModelId('dev.ga16.litescape');
-if (app.isPackaged) app.setAsDefaultProtocolClient('litescape');
+// A disposable test profile still shares the user's system protocol preferences.
+if (app.isPackaged && !process.argv.includes('--litescape-no-protocol-registration')) {
+  app.setAsDefaultProtocolClient('litescape');
+}
 // win is the main viewer window: the one whose size is remembered and that a second launch brings forward. If it
 // closes, the oldest other viewer window takes over. viewers maps every viewer window, win too, to its number and the
 // last viewer address it showed.

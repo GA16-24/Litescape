@@ -21,6 +21,7 @@ import { gunzipSync } from 'node:zlib';
 import { _electron } from 'playwright-core';
 import de from '../desktop/locales/de.js';
 import { nbt, pack } from '../desktop/nbt-fixture.mjs';
+import { launchPackaged } from '../desktop/packaged-check.mjs';
 import { assertPlankCopy, plankHouse } from '../desktop/studio-spatial-fixture.mjs';
 import { cottage } from './cottage.mjs';
 
@@ -37,19 +38,12 @@ if (!exe) throw new Error(`No ${APP[process.platform]} in desktop/dist`);
 const COTTAGE = join(import.meta.dirname, '../src/gametest/resources/litescape/cottage.litematic');
 const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
-// CI's Ubuntu doesn't let an unpacked app set up Chromium's sandbox, and has no GPU: WebGL is software there.
-const linux = process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [];
 // Keep the startup check offline until the manual check below supplies the packaged version.
 writeFileSync(join(home, 'update.json'), JSON.stringify({ checked: Date.now(), latest: '0.0.0' }));
 const errors = [];
 let app;
 async function launch(...files) {
-  app = await _electron.launch({
-    executablePath: join(dist, exe),
-    args: [`--user-data-dir=${home}`, ...linux, ...files],
-    env: { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: home },
-    timeout: 60_000,
-  });
+  app = await launchPackaged(_electron, join(dist, exe), home, files);
   app.on('window', (w) => w.on('pageerror', (e) => errors.push(e.message)));
 }
 try {
