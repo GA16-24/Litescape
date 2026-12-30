@@ -45,7 +45,7 @@ import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
 import { canReload } from './reload.js';
-import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
+import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDenseBytes, slot, topY } from './sections.js';
 import {
   byOwner,
   editedPin,
@@ -807,15 +807,19 @@ async function buildAtlas(tex) {
  * one per position in base64 from the mod and an exported page. */
 async function sectionsOf(d) {
   if (d.blocks?.at instanceof Int32Array) return d.blocks;
-  if (!d.sections) return fromDense(d.size, new Uint16Array(b64(d.blocks).buffer));
-  const r = await fetch(d.sections);
-  if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
-  const buf = await r.arrayBuffer();
+  let buf;
+  if (d.sections) {
+    const r = await fetch(d.sections);
+    if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
+    buf = await r.arrayBuffer();
+  }
   try {
-    return fromBytes(d.size, buf);
+    return buf ? fromBytes(d.size, buf) : fromDenseBytes(d.size, b64(d.blocks).buffer);
   } catch (err) {
-    if (!(err instanceof RangeError)) throw err;
-    throw new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
+    if (!(err instanceof RangeError) && err.name !== 'InvalidCharacterError') throw err;
+    const failure = new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
+    failure.invalidDense = !d.sections;
+    throw failure;
   }
 }
 
@@ -1293,6 +1297,15 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     if (retryView(S, err)) {
       if (S.data) return hideOverlayIfLoaded();
       return setLoadingText(`${t("Couldn't load this view")} · ${t('Retrying…')}`);
+    }
+    // Undo must not redraw the previous download over a failed reload. Keep the swaps for a valid retry.
+    if (err.invalidDense && S.data) {
+      S.raw = null;
+      S.data = null;
+      S.vis = null;
+      clearProgress(S);
+      clearScene({ keepPinDraft: true });
+      renderAll();
     }
     showError(desc, err.message, err);
   }
@@ -2830,7 +2843,7 @@ function parseHash(hash = location.hash) {
   return { type, id: raw || undefined, ...(at?.length === 3 && at.every(Number.isFinite) && { at }) };
 }
 
-function clearScene() {
+function clearScene({ keepPinDraft = false } = {}) {
   comparison?.dispose();
   comparison = null;
   syncZones();
@@ -2842,7 +2855,7 @@ function clearScene() {
   hideHover();
   walkBox.visible = false;
   clearChanges();
-  resetPins();
+  resetPins(keepPinDraft);
   S.here = [];
   S.headsSig = '';
   S.hereSig = '';
@@ -2850,9 +2863,9 @@ function clearScene() {
   needsRender = true;
 }
 
-function resetPins() {
+function resetPins(keepDraft = false) {
   S.pinPick = false;
-  S.pinDraft = null;
+  if (!keepDraft) S.pinDraft = null;
   S.pinOpen = -1;
   pinLayer.replaceChildren();
   pinMarks = [];
@@ -3039,7 +3052,7 @@ function renderNav() {
   const pending = requestRows(requests(), !!S.expanded.get('requests'), S.desc);
   $('toggle-sidebar').classList.toggle('dot', pending.total > 0); // shows while the sidebar is closed
   const h = EXPORT
-    ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: dims(EXPORT.view.size) })}</div>`
+    ? `<div class="nav-section">${rowHtml({ desc: { type: 'file', id: 'export' }, icon: ICON.placement, title: EXPORT.view.name, sub: S.data ? dims(S.data.size) : '' })}</div>`
     : FILES?.single
       ? ''
       : a.app

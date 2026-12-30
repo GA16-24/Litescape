@@ -81,7 +81,19 @@ export function fromBytes(size: Size, buf: ArrayBuffer): Volume {
   return { size, at, data, used };
 }
 
-/** Sections from a whole box of blocks, as the mod sends them. */
+/** The mod and exported pages send one 16-bit word for every position, including air. */
+export function fromDenseBytes(size: Size, buf: ArrayBuffer): Volume {
+  if (
+    !Array.isArray(size) ||
+    size.length !== 3 ||
+    !size.every((n) => Number.isInteger(n) && n > 0) ||
+    buf.byteLength !== 2 * size[0] * size[1] * size[2]
+  )
+    throw new RangeError('Invalid block data');
+  return fromDense(size, new Uint16Array(buf));
+}
+
+/** Sections from a whole box of blocks. */
 export function fromDense(size: Size, blocks: readonly number[] | Uint16Array): Volume {
   const b = sections(size);
   const [sx, sy, sz] = size;

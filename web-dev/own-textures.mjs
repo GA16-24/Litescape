@@ -280,6 +280,33 @@ async function checkFailedSwitch(browser, expect) {
   await p.close();
 }
 
+async function checkDenseReload(browser, expect) {
+  const { p, ready } = await fileViewer(browser, expect);
+  await p.goto(ORIGIN);
+  await ready();
+  const { x, y } = await checkCottage(p);
+  await p.click('[data-pin-add]');
+  await p.mouse.click(x, y);
+  await p.fill('#pin-text', 'Keep the roof slab');
+  const target = await p.evaluate(() => window.viewer.S.pinDraft.at);
+
+  // A short reload must hide stale actions without losing the note being typed on this build.
+  const blocks = Buffer.from(view.blocks, 'base64').subarray(0, -2).toString('base64');
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: { ...view, type: 'file', id: 'a', blocks } }), { times: 1 });
+  await p.evaluate(() => window.viewer.open(window.viewer.S.desc, { force: true }));
+  await p.locator('#overlay').getByText("Couldn't read Cottage.").waitFor();
+  expect(!(await p.textContent('#inspector')), 'the rejected view kept stale controls');
+  expect(await p.isDisabled('#act-export'), 'the rejected view could be exported');
+
+  await p.click('#overlay [data-go]');
+  await ready();
+  expect((await p.inputValue('#pin-text')) === 'Keep the roof slab', 'retry lost the draft note');
+  await p.click('[data-pin-save]');
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('litweb.pins'))['file:a'][0]);
+  expect(saved.at.join() === target.join() && saved.text === 'Keep the roof slab', 'retry changed the saved note');
+  await p.close();
+}
+
 async function checkCanceledExport(browser, expect) {
   const { p, pick, ready } = await fileViewer(browser, expect);
   const next = overlap();
@@ -1013,6 +1040,7 @@ async function check(name, browserType, executablePath) {
       await checkChineseDemo(browser, expect);
       await checkDownloads(browser, expect);
       await checkFailedSwitch(browser, expect);
+      await checkDenseReload(browser, expect);
       await checkCanceledExport(browser, expect);
       await checkReopenedExport(browser, expect);
     }
