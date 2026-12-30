@@ -7657,6 +7657,7 @@ $('export-body').addEventListener('click', (e) => {
   buildExport();
 });
 $('export-dialog').addEventListener('close', () => {
+  if ($('export-dialog').open) return; // The dialog reopened before this close event arrived.
   EXP.seq++; // drop a build still on its way
   const p = EXP.page;
   EXP.raw = EXP.page = null; // up to 100 MB
