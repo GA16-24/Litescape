@@ -55,6 +55,8 @@ export default {
   Biome: '生態域',
   Biomes: '生態域',
   'Block IDs': '方塊 ID',
+  'Block and item names where available. Some may appear in English or as IDs.':
+    '可用的方塊和物品名稱。部分名稱可能會顯示為英文或 ID。',
   'Block light 0': '方塊光照 0',
   'Block light {l} or less': '方塊光照 {l} 或更低',
   'Block names are missing in this language. Names beside IDs use English or words from the ID.':
@@ -856,8 +858,6 @@ export default {
   'The file stays on this device. Nothing is uploaded.': '檔案只留在此裝置上，不會上傳任何內容。',
   'The file was moved or deleted. Pick another one from the sidebar.': '此檔案已被移動或刪除。請從側邊欄選擇其他檔案。',
   'The file you opened is unchanged.': '你開啟的檔案沒有變動。',
-  "The game's names for its blocks and items, in all of Litescape's languages":
-    '遊戲中的方塊和物品名稱，包含 Litescape 支援的所有語言',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '顯示卡驅動程式重設了光影檢視。請重新載入頁面以再次使用光影。',
   "The marks don't show while a shader pack is on.": '開啟光影包時不顯示這些標記。',

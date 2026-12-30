@@ -56,6 +56,8 @@ export default {
   Biome: 'Biom',
   Biomes: 'Biome',
   'Block IDs': 'Block-IDs',
+  'Block and item names where available. Some may appear in English or as IDs.':
+    'Block- und Gegenstandsnamen, soweit verfügbar. Manche können auf Englisch oder als IDs erscheinen.',
   'Block light 0': 'Blocklicht 0',
   'Block light {l} or less': 'Blocklicht {l} oder weniger',
   'Block names are missing in this language. Names beside IDs use English or words from the ID.':
@@ -900,8 +902,6 @@ export default {
   'The file was moved or deleted. Pick another one from the sidebar.':
     'Die Datei wurde verschoben oder gelöscht. Wähle eine andere in der Seitenleiste.',
   'The file you opened is unchanged.': 'Die geöffnete Datei bleibt unverändert.',
-  "The game's names for its blocks and items, in all of Litescape's languages":
-    'Die Namen seiner Blöcke und Gegenstände aus dem Spiel, in allen Sprachen von Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Der Grafiktreiber hat die Shader-Ansicht zurückgesetzt. Lade die Seite neu, um Shader wieder zu nutzen.',
   "The marks don't show while a shader pack is on.":

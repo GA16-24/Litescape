@@ -7627,7 +7627,7 @@ function renderExport() {
           : ''
       }
       <li>${ICON.check}<span>${t(openLook() && !OWN.on && !namedLook ? "The build's block textures ({n}), in Litescape's own look" : "The build's block textures ({n}), from the resource pack you're viewing with. These are game textures from Minecraft or the pack.", { n: p ? p.textures : '…' })}</span></li>
-      ${p?.named ? `<li>${ICON.check}<span>${t("The game's names for its blocks and items, in all of Litescape's languages")}</span></li>` : ''}
+      ${p?.named ? `<li>${ICON.check}<span>${t('Block and item names where available. Some may appear in English or as IDs.')}</span></li>` : ''}
       <li>${ICON.check}<span>${t('The Litescape viewer, to show it in 3D')}</span></li>
     </ul>
     ${p?.missingNameLanguages.length ? `<p class="set-note" role="status">${t('Some game names are missing in {languages}. The viewer may show English names or IDs instead.', { languages: esc(new Intl.ListFormat(lang).format(p.missingNameLanguages.map((code) => LANGS[code]))) })}</p>` : ''}
