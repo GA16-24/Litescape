@@ -131,6 +131,30 @@ test('a disconnected visitor is removable without losing the draft or an assigne
 
 const east = { id: 'east', name: 'East', min: [0, 0, 0], max: [1, 1, 1], crew: ['a'] };
 
+test('new and edited zone names must fit one server line and 48 UTF-16 units', () => {
+  const share = { owner: 'a', ownerName: 'Alice', size: [4, 2, 3], access: 'private', zones: [east] };
+  const crew = new Map([['a', 'Alice']]);
+  const limit = `${'东'.repeat(46)}🧱`;
+  for (const id of [undefined, east.id]) {
+    const draft = { id, crew, values: [0, 0, 0, 2, 0, 1] };
+    const save = (name) => zonePayload(share, {}, { ...draft, name });
+    for (const name of [
+      ' ',
+      'East\u2028Gate',
+      'East\u2029Gate',
+      'East\tGate',
+      'East\u0085Gate',
+      `${limit}a`,
+      'A\ud800',
+    ])
+      assert.equal(save(name), null);
+    assert.equal(save('  东门 🧱 East Gate  ').name, '东门 🧱 East Gate');
+    assert.equal(save('\tEast Gate\u2028').name, 'East Gate');
+    assert.equal(save('\u001cEast Gate\u001f').name, 'East Gate');
+    assert.equal(save(limit).name, limit);
+  }
+});
+
 test('unrelated revisions preserve visible focus and pending locate, changed or missing targets invalidate both', () => {
   for (const key of ['focus', 'locating']) {
     const state = { base: { revision: '1' }, [key]: east, active: { focusId: 'window' }, report: { walk: [1, 2] } };

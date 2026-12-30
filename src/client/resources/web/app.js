@@ -81,6 +81,7 @@ import {
   refreshZones,
   sceneBounds,
   zoneBounds,
+  zoneName,
   zoneOrder,
   zonePayload,
   zoneReport,
@@ -5477,6 +5478,10 @@ function zoneClick(button) {
   }
 }
 
+function zoneNameError(name) {
+  return name && !zoneName(name) ? t('Use 1–48 characters. Remove tabs and line breaks.') : '';
+}
+
 function zoneInput(el) {
   const sh = zoneShare();
   if (!zones || !sh || zones.busy) return;
@@ -5486,7 +5491,13 @@ function zoneInput(el) {
   }
   const draft = zones.draft;
   if (!draft) return;
-  if (el.id === 'zone-name') draft.name = el.value;
+  if (el.id === 'zone-name') {
+    draft.name = el.value;
+    const error = zoneNameError(draft.name);
+    el.setAttribute('aria-invalid', String(!!error));
+    const message = $('zone-name-error');
+    if (message.textContent !== error) message.textContent = error;
+  }
   if (el.dataset.crew) {
     if (el.checked)
       draft.crew.set(el.dataset.crew, crewOptions(sh, S.api, draft.id).get(el.dataset.crew) || el.dataset.crew);
@@ -5514,6 +5525,7 @@ function zonesHtml(sh) {
   const names = (draft || focus) && crewOptions(sh, S.api, draft?.id ?? focus?.id);
   let h = `<section class="panel" id="zones"><div class="panel-head"><h3>${t('Construction zones')}</h3>${add ? button('new', t('New zone')) : ''}</div>`;
   if (draft) {
+    const error = zoneNameError(draft.name);
     for (const [id, name] of draft.crew) if (!names.has(id)) names.set(id, `${name} · ${t('Offline')}`);
     const coords = [t('From'), t('To')]
       .map(
@@ -5528,7 +5540,8 @@ function zonesHtml(sh) {
       .join('');
     h += `<p class="updated">${t('Pick opposite corners in the view or enter local X, Y, Z. Both ends count.')}</p>
       ${coords}<div class="btn-row">${button('pick', ICON.ruler + t('Measure'))}</div>
-      <input class="mat-filter" id="zone-name" maxlength="48" placeholder="${t('Zone name')}" aria-label="${t('Zone name')}" value="${esc(draft.name)}" ${off}>
+      <input class="mat-filter" id="zone-name" maxlength="48" placeholder="${t('Zone name')}" aria-label="${t('Zone name')}" aria-invalid="${!!error}" aria-describedby="zone-name-error" value="${esc(draft.name)}" ${off}>
+      <div class="updated warn-text" id="zone-name-error" role="alert">${error}</div>
       <div class="updated">${t('Assign 1–16 players with access')}</div>
       <div class="zone-list">${[...names].map(([id, name]) => `<label class="mat-hide"><input type="checkbox" data-crew="${esc(id)}" ${draft.crew.has(id) ? 'checked' : ''} ${off}>${esc(name)}</label>`).join('')}</div>
       ${draft.conflict ? `<p class="updated" role="alert">${t('This zone changed. Keep your draft as a new zone or cancel.')}</p>` : ''}
