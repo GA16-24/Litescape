@@ -9,14 +9,35 @@ import {
   eachBlock,
   fromBytes,
   fromDense,
+  fromDenseBytes,
   packed,
   sections,
   set,
   slot,
+  toDense,
   topY,
 } from '../src/client/resources/web/sections.js';
 
 const bytes = (blocks) => new Response(sectionsBody({ blocks: packed(blocks) })).arrayBuffer();
+
+test('a dense view needs one unsigned word per cell, including trailing air', () => {
+  const size = [2, 1, 1];
+  const data = Uint8Array.of(255, 255, 0, 0).buffer;
+  assert.deepEqual([...toDense(fromDenseBytes(size, data))], [65535, 0]);
+  for (const n of [2, 3, 6]) assert.throws(() => fromDenseBytes(size, new ArrayBuffer(n)), RangeError);
+});
+
+test('a dense view needs three positive integer dimensions even when the byte count matches', () => {
+  for (const size of [
+    [2, 1],
+    [2, 1, 1, 1],
+    [0.5, 2, 2],
+    [-1, -1, 2],
+    ['2', 1, 1],
+  ])
+    assert.throws(() => fromDenseBytes(size, new ArrayBuffer(4)), RangeError);
+  assert.throws(() => fromDenseBytes([1, 0, 1], new ArrayBuffer(0)), RangeError);
+});
 
 test('desktop sections can be all air or arrive out of order at a partial edge', async () => {
   const size = [33, 1, 1];

@@ -45,7 +45,7 @@ import { rawMaterials } from './raw.js';
 import { FPS, HEIGHT, recordCanvas, TURN_FRAMES, timelapse, turnOffset, videoType, WIDTH } from './record.js';
 import { redraw } from './redraw.js';
 import { canReload } from './reload.js';
-import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDense, slot, topY } from './sections.js';
+import { blockAt, blockXYZ, counts, eachBlock, fromBytes, fromDenseBytes, slot, topY } from './sections.js';
 import {
   byOwner,
   editedPin,
@@ -807,12 +807,11 @@ async function buildAtlas(tex) {
  * one per position in base64 from the mod and an exported page. */
 async function sectionsOf(d) {
   if (d.blocks?.at instanceof Int32Array) return d.blocks;
-  if (!d.sections) return fromDense(d.size, new Uint16Array(b64(d.blocks).buffer));
-  const r = await fetch(d.sections);
-  if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
-  const buf = await r.arrayBuffer();
   try {
-    return fromBytes(d.size, buf);
+    if (!d.sections) return fromDenseBytes(d.size, b64(d.blocks).buffer);
+    const r = await fetch(d.sections);
+    if (!r.ok) throw new Error(t((await r.json().catch(() => ({}))).error || `${r.status} ${r.statusText}`));
+    return fromBytes(d.size, await r.arrayBuffer());
   } catch (err) {
     if (!(err instanceof RangeError)) throw err;
     throw new Error(t("Couldn't read {name}.", { name: d.name || t('Untitled') }), { cause: err });
