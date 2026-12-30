@@ -55,12 +55,17 @@ function metadata([text, icon], icons) {
   return el('span', {}, image, text);
 }
 
+function launcherLabel(i) {
+  return i.inferredLauncher ? t('Game folder') : i.launcher;
+}
+
 function row(i, peers, previous, icons) {
   const title = [i.name, distinction(i, peers)].filter(Boolean).join(' — ');
+  const launcher = launcherLabel(i);
   const meta = [
     [i.mc && `Minecraft ${i.mc}`],
     [i.loader, i.loader === 'Fabric' ? 'fabric' : 'loader'],
-    [i.launcher, i.launcher === t('Running game') ? 'running' : 'folder'],
+    [launcher, launcher === t('Running game') ? 'running' : 'folder'],
   ].filter(([text]) => text);
   const identity = [title, ...meta.map(([text]) => text)].join(', ');
   const heading = el('summary', {}, el('span', { className: 'name' }, title));
@@ -148,7 +153,7 @@ function render({ mod, instances, searched }, focused) {
           ready,
           n: instances.length,
         });
-  const group = (i) => JSON.stringify([i.name, i.launcher, i.mc, i.loader]);
+  const group = (i) => JSON.stringify([i.name, launcherLabel(i), i.mc, i.loader]);
   const groups = Map.groupBy(instances, group);
   const active = document.activeElement;
   const target = active === document.body ? focused : active;

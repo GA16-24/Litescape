@@ -126,7 +126,7 @@ test('launcher icons enhance accessible labels and fall back to a neutral folder
   assert.equal(modrinth.src, 'instance-icons.svg#folder');
 });
 
-test('only a configured MultiMC instance gets the icon when library copies share its label', async (ctx) => {
+test('only a configured MultiMC instance gets its name and icon alongside library copies', async (ctx) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'home-packs-'));
   ctx.after(() => rm(root, { recursive: true, force: true }));
   const library = path.join(root, 'Copies');
@@ -150,15 +150,20 @@ test('only a configured MultiMC instance gets the icon when library copies share
   assert.equal(instances[0].dir, path.join(configured, '.minecraft'));
   const dom = makeDom();
   const lookups = [Promise.withResolvers(), Promise.withResolvers()];
+  const installs = [];
   let request = 0;
   globalThis.document = dom.document;
   globalThis.window = {
     addEventListener() {},
-    litescapeHome: { launcherIcons: () => lookups[request++].promise },
+    litescapeHome: { launcherIcons: () => lookups[request++]?.promise ?? Promise.resolve({}) },
     litescape: {
       lang: () => 'en',
       instances: () => ({ mod, instances }),
       searchLibrary: () => ({ mod, instances: instances.toReversed(), searched: true }),
+      install(key) {
+        installs.push(key);
+        return { mod, instances };
+      },
       onUpdate() {},
       update: async () => ({ phase: 'current', current: mod.version }),
     },
@@ -168,6 +173,19 @@ test('only a configured MultiMC instance gets the icon when library copies share
     delete globalThis.window;
   });
   await import('./waiting.js?copied-packs');
+  function checkLabels(order) {
+    for (const [index, instance] of order.entries()) {
+      const row = dom.get('list').children[index];
+      const managed = instance.dir === path.join(configured, '.minecraft');
+      const source = managed ? 'MultiMC' : 'Game folder';
+      const libraryName = path.basename(path.resolve(instance.dir, '../..'));
+      const title = managed ? 'Skyline' : `Skyline — ${libraryName}/Skyline/.minecraft`;
+      assert.equal(row.querySelector('.name').children[0], title);
+      assert.equal(row.querySelector('.meta').children.at(-1).children[1], source);
+      assert.equal(row.querySelector('.install').ariaLabel, `Install, ${title}, Minecraft 26.3, Fabric, ${source}`);
+    }
+  }
+  checkLabels(instances);
   const icons = () => dom.get('list').children.map((row) => row.querySelector('.meta').children.at(-1).children[0]);
   const folder = 'instance-icons.svg#folder';
   const old = icons();
@@ -176,6 +194,7 @@ test('only a configured MultiMC instance gets the icon when library copies share
   await new Promise((resolve) => setImmediate(resolve));
   lookups[0].resolve({ MultiMC: 'BAUG' });
   await new Promise((resolve) => setImmediate(resolve));
+  checkLabels(instances.toReversed());
   assert.deepEqual(
     old.map((image) => image.src),
     [folder, folder, folder],
@@ -183,6 +202,13 @@ test('only a configured MultiMC instance gets the icon when library copies share
   assert.deepEqual(
     icons().map((image) => image.src),
     [folder, folder, 'data:image/png;base64,AQID'],
+  );
+  await dom.get('list').children[0].querySelector('.install').onclick();
+  assert.deepEqual(installs, [instances.at(-1).key]);
+  checkLabels(instances);
+  assert.deepEqual(
+    icons().map((image) => image.src),
+    [folder, folder, folder],
   );
 });
 
