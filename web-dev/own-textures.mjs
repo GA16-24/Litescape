@@ -395,11 +395,15 @@ async function checkRawEstimate(browser, expect) {
     const estimate = 'Unchecked blocks count as missing, even for leftovers.';
     const cached = 'Progress update failed. Showing the last known counts.';
     const ingredients = 'Oak Planks\t3\t\n\nEach craft is rounded up. Left over: 4 Oak Slab';
-    const copy = async () => {
+    const copy = async (palette = false) => {
       await p.evaluate(() => {
         window.copied = null;
       });
-      await p.click('#copy-mats');
+      if (palette) {
+        await p.click('#open-palette');
+        await p.fill('#palette-input', 'Copy material list');
+        await p.press('#palette-input', 'Enter');
+      } else await p.click('#copy-mats');
       return p.evaluate(() => window.copied);
     };
     const check = async (expected) => {
@@ -415,6 +419,11 @@ async function checkRawEstimate(browser, expect) {
       expect((await panel.textContent()).includes('Waiting for updated material counts…'), 'missing pending message');
       expect(!(await panel.locator('.mat, #copy-mats, #json-mats').count()), 'stale ingredients still available');
       expect(!(await p.locator('.chip.live').count()), 'pending materials marked live');
+      expect((await copy(true)) === null, 'command palette copied stale ingredients');
+      expect(
+        (await p.locator('.toast').last().textContent()).includes('Waiting for updated material counts…'),
+        'missing feedback from the Copy command',
+      );
       await p.click('[data-mat-mode="blocks"]');
       expect((await panel.textContent()).includes('Remaining unknown'), 'pending shortage shown as exact');
       expect((await copy()) === 'Oak Slab\tRemaining unknown\t4 total', 'stale Blocks copy');
@@ -458,6 +467,7 @@ async function checkRawEstimate(browser, expect) {
     if (scenario === 'healthy') {
       await refresh(ingredients);
       await check('');
+      expect((await copy(true)) === '', 'command palette did not copy the fresh empty recipe');
       await p.click('[data-mat-mode="blocks"]');
       expect((await copy()) === 'Oak Slab\t0 left\t4/4', 'fresh shortage missing');
       await p.close();

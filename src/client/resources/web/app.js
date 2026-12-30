@@ -6586,7 +6586,6 @@ $('inspector').addEventListener('click', (e) => {
     inspector.scrollTop = target.closest('.panel').offsetTop - inspector.querySelector('.tabs').offsetHeight;
     return;
   }
-  if (t.closest('#copy-mats, #json-mats') && S.matMode === 'raw' && waitingForMaterials()) return renderInspector();
   if (t.closest('#copy-mats')) return copyMaterials();
   if (t.closest('#json-mats')) return downloadMaterials();
   if (t.closest('#copy-block-report')) return copyBlockReport();
@@ -6951,6 +6950,7 @@ function materialsChecked() {
 }
 
 function downloadMaterials() {
+  if (S.matMode === 'raw' && waitingForMaterials()) return renderInspector();
   const raw = S.matMode === 'raw' && hasRaw() ? rawCounts(S.data) : null;
   const json = materialsJson(S.data, { checked: materialsChecked(), hideItems: S.hideItems, raw });
   const link = document.createElement('a');
@@ -6979,6 +6979,8 @@ $('block-report-dialog').addEventListener('close', () => {
 });
 
 function copyMaterials() {
+  if (S.matMode === 'raw' && waitingForMaterials())
+    return toast(t('Waiting for updated material counts…'), '', { icon: ICON.retry });
   const d = S.data;
   const checked = materialsChecked();
   let rows = d.mats
