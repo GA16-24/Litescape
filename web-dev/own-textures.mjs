@@ -1055,9 +1055,12 @@ async function check(name, browserType, executablePath) {
       (await note()) === 'Textures from Minecraft 26.3Use my Minecraft textures',
       `a page that names its textures says ${await note()}`,
     );
+    await p.route('**/api/names?*', (r) => r.fulfill({ json: { 'minecraft:oak_planks': 'Oak Planks' } }));
     await p.click('#act-export');
     await p.waitForSelector('#export-save:enabled');
     const list = await p.textContent('.export-list');
+    await p.unroute('**/api/names?*');
+    expect(list.includes('Block and item names where available. Some may appear in English or as IDs.'), list);
     expect(list.includes('The blocks and materials of Cottage') && !list.includes('containers'), list);
     const [namedPage] = await Promise.all([p.waitForEvent('download'), p.click('#export-save')]);
     const file = join(tmpdir(), `litescape-export-${process.pid}.html`);
@@ -1066,6 +1069,10 @@ async function check(name, browserType, executablePath) {
     await offline.route(/^https?:/, (route) => route.abort()); // WebKit's offline mode also blocks file://
     await offline.goto(pathToFileURL(file).href);
     await offline.waitForSelector('#look-note:not([hidden])');
+    expect(
+      (await offline.evaluate(() => window.litescapeExport.names.ja['minecraft:oak_planks'])) === 'Oak Planks',
+      'the saved Japanese table lost its English fallback',
+    );
     const label = 'Textures saved with the build';
     expect((await offline.textContent('#look-note')).includes(label), 'wrong texture credit on the saved view');
     expect((await offline.textContent('#set-look-now')) === label, 'wrong texture credit in Settings');

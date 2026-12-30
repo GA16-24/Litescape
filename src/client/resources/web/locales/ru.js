@@ -56,6 +56,8 @@ export default {
   Biome: 'Биом',
   Biomes: 'Биомы',
   'Block IDs': 'ID блоков',
+  'Block and item names where available. Some may appear in English or as IDs.':
+    'Названия блоков и предметов, если они доступны. Некоторые могут отображаться на английском языке или в виде идентификаторов.',
   'Block light 0': 'Свет блоков 0',
   'Block light {l} or less': 'Свет блоков {l} или меньше',
   'Block names are missing in this language. Names beside IDs use English or words from the ID.':
@@ -913,8 +915,6 @@ export default {
   'The file was moved or deleted. Pick another one from the sidebar.':
     'Файл перемещён или удалён. Выберите другой на боковой панели.',
   'The file you opened is unchanged.': 'Открытый файл не изменился.',
-  "The game's names for its blocks and items, in all of Litescape's languages":
-    'Названия блоков и предметов из игры на всех языках Litescape',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'Видеодрайвер сбросил вид с шейдерами. Перезагрузите страницу, чтобы снова использовать шейдеры.',
   "The marks don't show while a shader pack is on.": 'Отметки не видны, пока включён шейдерпак.',

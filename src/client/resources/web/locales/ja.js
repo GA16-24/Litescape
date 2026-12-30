@@ -57,6 +57,8 @@ export default {
   Biome: 'バイオーム',
   Biomes: 'バイオーム',
   'Block IDs': 'ブロック ID',
+  'Block and item names where available. Some may appear in English or as IDs.':
+    '取得できたブロック名とアイテム名。一部は英語名や ID で表示されることがあります。',
   'Block light 0': 'ブロック光 0',
   'Block light {l} or less': 'ブロック光 {l} 以下',
   'Block names are missing in this language. Names beside IDs use English or words from the ID.':
@@ -891,8 +893,6 @@ export default {
   'The file was moved or deleted. Pick another one from the sidebar.':
     'ファイルが移動または削除されました。サイドバーから別のものを選んでください。',
   'The file you opened is unchanged.': '開いたファイルは変更されていません。',
-  "The game's names for its blocks and items, in all of Litescape's languages":
-    'ゲーム内のブロック名とアイテム名（Litescapeの全言語分）',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     'グラフィックドライバーがシェーダー表示をリセットしました。シェーダーを再び使うにはページを再読み込みしてください。',
   "The marks don't show while a shader pack is on.": 'シェーダーパックがオンの間はマークが表示されません。',

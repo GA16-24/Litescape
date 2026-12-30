@@ -56,6 +56,8 @@ export default {
   Biome: '생물 군계',
   Biomes: '생물 군계',
   'Block IDs': '블록 ID',
+  'Block and item names where available. Some may appear in English or as IDs.':
+    '사용 가능한 블록 및 아이템 이름. 일부는 영어 이름이나 ID로 표시될 수 있습니다.',
   'Block light 0': '블록 빛 0',
   'Block light {l} or less': '블록 빛 {l} 이하',
   'Block names are missing in this language. Names beside IDs use English or words from the ID.':
@@ -881,8 +883,6 @@ export default {
   'The file was moved or deleted. Pick another one from the sidebar.':
     '파일이 이동되었거나 삭제되었어요. 사이드바에서 다른 파일을 고르세요.',
   'The file you opened is unchanged.': '연 파일은 바뀌지 않았습니다.',
-  "The game's names for its blocks and items, in all of Litescape's languages":
-    'Litescape의 모든 언어로 된 게임 속 블록과 아이템 이름',
   'The graphics driver reset the shader view. Reload the page to use shaders again.':
     '그래픽 드라이버가 셰이더 보기를 초기화했어요. 셰이더를 다시 쓰려면 페이지를 새로 고치세요.',
   "The marks don't show while a shader pack is on.": '셰이더 팩이 켜져 있는 동안에는 표시가 보이지 않습니다.',
