@@ -480,6 +480,12 @@ test('a new web export fetches only the assets that failed on the previous save'
   assert.deepEqual(requests.sort(), [names, png]);
   assert.equal(second.tex[texture], Buffer.from(PNG).toString('base64'));
   assert.deepEqual(second.names.ja, label);
+
+  requests.length = 0;
+  const third = await save();
+  assert.deepEqual(requests, []);
+  assert.equal(third.tex[texture], Buffer.from(PNG).toString('base64'));
+  assert.deepEqual(third.names.ja, label);
 });
 
 test('Desktop exports only the current saved labels after changing or removing a pack', async (t) => {
