@@ -356,6 +356,7 @@ export async function buildPage({
   const payload = {
     files,
     locales,
+    gatheredId: b64encode(crypto.getRandomValues(new Uint8Array(16))),
     view: v,
     // the zombie is the spawn panel's mob in a view without a spawn rule
     names: await fileNames([{ ...v, name: '', blocks: '', tex: [] }, kept, 'minecraft:zombie'], readNames),
