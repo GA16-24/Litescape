@@ -492,6 +492,59 @@ async function checkReopenedExport(browser, expect) {
   await p.close();
 }
 
+async function checkDesignerNotes(browser, expect) {
+  const { p, ready } = await fileViewer(browser, expect);
+  const state = fixture('state');
+  const [share] = state.shared;
+  share.notes = 'Water first';
+  let pending = Promise.withResolvers();
+  let writes = 0;
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: fixture('view-shared') }));
+  await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-shared') }));
+  await p.route('**/api/notes', (r) => {
+    if (++writes === 1) return r.fulfill({ status: 403, json: { error: 'Write rejected' } });
+    pending.resolve(r);
+  });
+  await p.goto(`${ORIGIN}/#/shared/${share.id}`);
+  await ready();
+  const notes = p.locator('#notes-edit');
+  const save = p.locator('#save-notes');
+  await notes.fill('Rails first');
+  await save.click();
+  await p.getByText('Write rejected', { exact: true }).waitFor();
+  expect((await notes.inputValue()) === 'Rails first' && (await save.isEnabled()), 'rejected notes lost the draft');
+  await p.click('.toast.error .t-close');
+  await save.click();
+  const route = await pending.promise;
+  const body = route.request().postDataJSON();
+  expect(body.id === share.id && body.notes === 'Rails first', 'wrong designer notes submitted');
+  await notes.fill('Water first');
+  expect(await save.isDisabled(), 'second save allowed during the write');
+  share.notes = body.notes;
+  await route.fulfill({ json: {} });
+  await p.waitForFunction((id) => !window.viewer.S.busy.has(`notes:${id}`), share.id);
+  await notes.blur();
+  await p.waitForFunction((last) => window.viewer.S.stateAt > last, await p.evaluate(() => window.viewer.S.stateAt));
+  expect((await notes.inputValue()) === 'Water first', 'the save reply replaced the newer edit');
+  expect(await save.isEnabled(), 'the newer edit cannot be saved');
+  expect(writes === 2, 'the viewer submitted the newer edit automatically');
+
+  // Undo while a rejected save is pending. The next change by another builder should still appear.
+  pending = Promise.withResolvers();
+  await save.click();
+  const retry = await pending.promise;
+  expect(retry.request().postDataJSON().notes === 'Water first', 'the correction saved the wrong text');
+  await notes.fill('Rails first');
+  await retry.fulfill({ status: 403, json: { error: 'Write rejected' } });
+  await p.getByText('Write rejected', { exact: true }).waitFor();
+  await notes.blur();
+  share.notes = 'Lights first';
+  await p.waitForFunction(() => document.getElementById('notes-edit').value === 'Lights first');
+  expect((await save.isDisabled()) && writes === 3, 'undo left a draft over another builder’s notes');
+  await p.close();
+}
+
 async function checkPinSave(browser, expect) {
   const { p, ready } = await fileViewer(browser, expect);
   const state = fixture('state');
@@ -1180,6 +1233,7 @@ async function check(name, browserType, executablePath) {
       await checkFailedSwitch(browser, expect);
       await checkDenseReload(browser, expect);
       await checkPinDestination(browser, expect);
+      await checkDesignerNotes(browser, expect);
       await checkPinSave(browser, expect);
       await checkCanceledExport(browser, expect);
       await checkReopenedExport(browser, expect);
