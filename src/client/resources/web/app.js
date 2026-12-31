@@ -251,6 +251,7 @@ const S = {
   focus: null, // {key, at}: the block a portal row's link asked the next view to look at
   pinPick: false, // while the next click in the view picks the block for a new note
   pinDraft: null, // {at, text, k}: the note being written; k is its index when editing one
+  pinRetry: null, // selection in a note input removed by a rejected reload
   pinOpen: -1, // the note last gone to
   walk: null, // [x, y, z] in the world: the problem block Next or Previous last went to
   changes: null, // {key, data, err, busy, on, k}: the What changed panel of the open share; k is the change the walk is on
@@ -1222,7 +1223,7 @@ async function readNames() {
 }
 
 /** Opens a view. `replace` is for one the player didn't pick, so it adds no history entry for Back to return to. */
-async function open(desc, { force = false, replace = false, radius = null, resume = false } = {}) {
+async function open(desc, { force = false, replace = false, radius = null, resume = false, retry = false } = {}) {
   if (!desc) return;
   if (studio) {
     showHash(hashOf(S.desc), false);
@@ -1267,6 +1268,8 @@ async function open(desc, { force = false, replace = false, radius = null, resum
   const token = Symbol(key);
   studioLoad = resume ? token : null;
   S.loadingKey = token;
+  if (!retry || changedView) S.pinRetry = null;
+  else if (S.pinRetry) S.pinRetry.token = token;
   const big = S.data && !changedView;
   if (desc.type === 'file' && S.data?.swapped) renderInspector(); // Disable Save while the old palette is visible.
   if (S.connected === false) {
@@ -1301,6 +1304,15 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     }
     // Undo must not redraw the previous download over a failed reload. Keep the swaps for a valid retry.
     if (err.invalidDense && S.data) {
+      const input = document.activeElement;
+      if (input?.id === 'pin-text' && S.pinDraft && looking()) {
+        S.pinRetry = {
+          draft: S.pinDraft,
+          text: input.value,
+          range: [input.selectionStart, input.selectionEnd, input.selectionDirection],
+          scope,
+        };
+      }
       S.raw = null;
       S.data = null;
       S.vis = null;
@@ -1308,6 +1320,7 @@ async function open(desc, { force = false, replace = false, radius = null, resum
       clearScene({ keepPinDraft: true });
       renderAll();
     }
+    if (S.pinRetry) S.pinRetry.token = null;
     showError(desc, err.message, err);
   }
 }
@@ -2866,7 +2879,10 @@ function clearScene({ keepPinDraft = false } = {}) {
 
 function resetPins(keepDraft = false) {
   S.pinPick = false;
-  if (!keepDraft) S.pinDraft = null;
+  if (!keepDraft) {
+    S.pinDraft = null;
+    S.pinRetry = null;
+  }
   S.pinOpen = -1;
   pinLayer.replaceChildren();
   pinMarks = [];
@@ -2884,7 +2900,7 @@ function showOverlay(html, translucent = false) {
   $('layers').hidden = $('nav-cube').hidden = true;
   turn = null;
   for (const b of o.querySelectorAll('[data-go]'))
-    b.addEventListener('click', () => open(JSON.parse(b.dataset.go), { force: true }));
+    b.addEventListener('click', () => open(JSON.parse(b.dataset.go), { force: true, retry: true }));
   for (const b of o.querySelectorAll('[data-palette]')) b.addEventListener('click', () => openPalette(''));
   for (const b of o.querySelectorAll('[data-open-file]')) b.addEventListener('click', openFile);
 }
@@ -2894,6 +2910,7 @@ function hideOverlayIfLoaded() {
   $('overlay').hidden = true;
   $('layers').hidden = $('nav-cube').hidden = false;
   renderLayers();
+  if (S.pinRetry?.token && S.pinRetry.token === S.data.loadToken) resumePinEdit();
 }
 function setLoadingText(t) {
   lastOverlay = null;
@@ -4810,6 +4827,29 @@ function savePinDraft() {
     }
   }
   savePin(source, index, { at: dr.at, text });
+}
+
+// The Retry button disappears on activation. A later focus move belongs to the player, even if that control disappears too.
+document.addEventListener('focusin', () => {
+  if (S.pinRetry?.token) S.pinRetry = null;
+});
+
+function resumePinEdit() {
+  const retry = S.pinRetry;
+  S.pinRetry = null;
+  const input = $('pin-text');
+  if (
+    !looking() ||
+    document.activeElement !== document.body ||
+    retry.scope !== S.data.scope ||
+    retry.scope !== S.sig ||
+    retry.draft !== S.pinDraft ||
+    !input?.getClientRects().length ||
+    input.value !== retry.text
+  )
+    return;
+  input.focus();
+  input.setSelectionRange(...retry.range);
 }
 
 /** Closes the note form, or stops picking a block for a note, and goes back to the button that opened it. */

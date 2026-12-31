@@ -292,18 +292,63 @@ async function checkDenseReload(browser, expect) {
 
   // A short reload must hide stale actions without losing the note being typed on this build.
   const blocks = Buffer.from(view.blocks, 'base64').subarray(0, -2).toString('base64');
-  await p.route('**/api/view?*', (r) => r.fulfill({ json: { ...view, type: 'file', id: 'a', blocks } }), { times: 1 });
-  await p.evaluate(() => window.viewer.open(window.viewer.S.desc, { force: true }));
-  await p.locator('#overlay').getByText("Couldn't read Cottage.").waitFor();
+  const interrupt = async () => {
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: { ...view, type: 'file', id: 'a', blocks } }), {
+      times: 1,
+    });
+    await p.evaluate(() => window.viewer.open(window.viewer.S.desc, { force: true }));
+    await p.locator('#overlay').getByText("Couldn't read Cottage.").waitFor();
+  };
+  const retry = '#overlay [data-go]';
+  const note = p.locator('#pin-text');
+  await note.evaluate((el) => el.setSelectionRange(14, 18, 'backward'));
+  await interrupt();
   expect(!(await p.textContent('#inspector')), 'the rejected view kept stale controls');
   expect(await p.isDisabled('#act-export'), 'the rejected view could be exported');
 
-  await p.click('#overlay [data-go]');
+  await p.press(retry, 'Enter');
   await ready();
   expect((await p.inputValue('#pin-text')) === 'Keep the roof slab', 'retry lost the draft note');
+  const editing = await note.evaluate(
+    (el) =>
+      el === document.activeElement &&
+      el.selectionStart === 14 &&
+      el.selectionEnd === 18 &&
+      el.selectionDirection === 'backward',
+  );
+  expect(editing, 'retry lost the selected word or its direction');
+  if (editing) {
+    await p.keyboard.type('tile');
+    expect((await note.inputValue()) === 'Keep the roof tile', 'typing after retry replaced the wrong text');
+  }
+
+  await interrupt();
+  await p.route(
+    '**/api/view?*',
+    async (route) => {
+      await p.focus('#toggle-sidebar');
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await p.click(retry);
+  await ready();
+  expect(
+    await p.evaluate(() => document.activeElement.id === 'toggle-sidebar'),
+    'retry took focus back from the sidebar',
+  );
+
+  await p.focus('[data-pin-save]');
+  await interrupt();
+  await p.click(retry);
+  await ready();
+  expect(
+    !(await note.evaluate((el) => el === document.activeElement)),
+    'retry focused a draft that was not being edited',
+  );
   await p.click('[data-pin-save]');
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('litweb.pins'))['file:a'][0]);
-  expect(saved.at.join() === target.join() && saved.text === 'Keep the roof slab', 'retry changed the saved note');
+  expect(saved.at.join() === target.join() && saved.text === 'Keep the roof tile', 'retry changed the saved note');
   await p.close();
 }
 
