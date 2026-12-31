@@ -1305,12 +1305,11 @@ async function open(desc, { force = false, replace = false, radius = null, resum
     // Undo must not redraw the previous download over a failed reload. Keep the swaps for a valid retry.
     if (err.invalidDense && S.data) {
       const input = document.activeElement;
-      if (input?.id === 'pin-text' && S.pinDraft && looking()) {
+      if (input?.id === 'pin-text' && S.pinDraft && S.data.scope === scope && looking()) {
         S.pinRetry = {
           draft: S.pinDraft,
           text: input.value,
           range: [input.selectionStart, input.selectionEnd, input.selectionDirection],
-          scope,
         };
       }
       S.raw = null;
@@ -4746,6 +4745,11 @@ function goPin(original) {
   say(t('Note {n}: {text}', { n: k + 1, text: p.text }));
 }
 
+// The same placement can start sharing notes without changing its boxes. Remember where Enter would save.
+function pinDestination({ sh, off }) {
+  return JSON.stringify([S.data.scope, sh && [sh.id, sh.owner, sh.dim, sh.hash], off]);
+}
+
 /** The block clicked while picking where a new note goes. */
 function pinBlock(hit) {
   const d = S.data;
@@ -4756,7 +4760,7 @@ function pinBlock(hit) {
   canvas.style.cursor = '';
   // A selection can move while the note form is open. Keep local drafts in storage coordinates.
   const pos = S.desc.type === 'selection' ? at.map((v, a) => v + c[a] + d.origin[a]) : at;
-  S.pinDraft = { at: pos, text: '', k: -1 };
+  S.pinDraft = { at: pos, text: '', k: -1, destination: pinDestination(pinSource()) };
   renderInspector();
   // Not before the click this tap ends with, which would press whatever the panel shows under the finger
   const write = () => {
@@ -4838,12 +4842,15 @@ function resumePinEdit() {
   const retry = S.pinRetry;
   S.pinRetry = null;
   const input = $('pin-text');
+  const source = pinSource();
   if (
     !looking() ||
     document.activeElement !== document.body ||
-    retry.scope !== S.data.scope ||
-    retry.scope !== S.sig ||
+    S.data.scope !== S.sig ||
     retry.draft !== S.pinDraft ||
+    !source.edit ||
+    retry.draft.destination !== pinDestination(source) ||
+    (retry.draft.original && pinIndex(source.list, retry.draft.original) < 0) ||
     !input?.getClientRects().length ||
     input.value !== retry.text
   )
@@ -4899,6 +4906,7 @@ function pinClick(el) {
       was: original.text,
       original,
       sharedId: source.sh?.id,
+      destination: pinDestination(source),
     };
     renderInspector();
     $('pin-text')?.focus();

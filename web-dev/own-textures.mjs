@@ -352,6 +352,57 @@ async function checkDenseReload(browser, expect) {
   await p.close();
 }
 
+// The placement ID stays the same when its boxes move or it becomes a shared build.
+async function checkPinDestination(browser, expect) {
+  for (const change of ['move', 'share']) {
+    const { p, ready } = await fileViewer(browser, expect);
+    const state = fixture('state');
+    const [placement] = state.placements;
+    delete placement.sharedId;
+    const [share] = state.shared;
+    share.pins = [];
+    const data = fixture('view-placement');
+    const blocks = Buffer.from(data.blocks, 'base64').subarray(0, -2).toString('base64');
+    let broken = false;
+    await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+    await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-placement') }));
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: broken ? { ...data, blocks } : data }));
+    await p.route('**/api/pins', (r) => {
+      expect(false, 'retry posted the local note');
+      return r.abort();
+    });
+    await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
+    await ready();
+    const { x, y } = await checkCottage(p);
+    await p.click('[data-pin-add]');
+    await p.mouse.click(x, y);
+    await p.fill('#pin-text', 'Local draft');
+    broken = true;
+    if (change === 'move') {
+      placement.origin[0]++;
+      placement.boxes[0][0]++;
+      placement.boxes[0][3]++;
+      data.origin[0]++;
+    } else state.nameRevision = 1;
+    const retry = p.locator('#overlay [data-go]');
+    await retry.waitFor();
+    broken = false;
+    if (change === 'share') {
+      const held = Promise.withResolvers();
+      await p.route('**/api/view?*', (r) => held.resolve(r), { times: 1 });
+      await retry.click();
+      const request = await held.promise;
+      placement.sharedId = share.id;
+      await p.waitForFunction(() => window.viewer.S.api.placements[0].sharedId);
+      await request.fulfill({ json: data });
+    } else await retry.click();
+    await ready();
+    expect((await p.inputValue('#pin-text')) === 'Local draft', `${change} discarded the draft`);
+    expect(await p.evaluate(() => document.activeElement.id !== 'pin-text'), `${change} refocused a different target`);
+    await p.close();
+  }
+}
+
 async function checkCanceledExport(browser, expect) {
   const { p, pick, ready } = await fileViewer(browser, expect);
   const next = overlap();
@@ -1086,6 +1137,7 @@ async function check(name, browserType, executablePath) {
       await checkDownloads(browser, expect);
       await checkFailedSwitch(browser, expect);
       await checkDenseReload(browser, expect);
+      await checkPinDestination(browser, expect);
       await checkCanceledExport(browser, expect);
       await checkReopenedExport(browser, expect);
     }
