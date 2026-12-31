@@ -34,7 +34,7 @@ function replace(el, next, box, now) {
  * Replaces what's in `el`, except the control that has the focus: taken off the page, even for a moment, it would lose
  * the focus, close its dropdown and cut off IME composition.
  */
-export function redraw(el, html) {
+export function redraw(el, html, editor) {
   const box = document.activeElement;
   const next = el.cloneNode();
   next.innerHTML = html;
@@ -58,8 +58,19 @@ export function redraw(el, html) {
   for (let a = box, b = now; a !== el; a = a.parentNode, b = b.parentNode) {
     for (const n of a.getAttributeNames()) if (!b.hasAttribute(n)) a.removeAttribute(n);
     for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
-    for (const c of [...a.parentNode.childNodes]) if (c !== a) c.remove();
-    while (b.previousSibling) a.parentNode.prepend(b.previousSibling);
+    // The editor can sit immediately before the row containing its Save button.
+    const field = editor && a.previousElementSibling === editor ? b.previousElementSibling : null;
+    const keep =
+      field &&
+      field.id === editor.id &&
+      field.dataset.for === editor.dataset.for &&
+      field.placeholder === editor.placeholder &&
+      field.value === editor.value;
+    const first = keep ? editor : a;
+    const from = keep ? field : b;
+    while (first.previousSibling) first.previousSibling.remove();
+    while (a.nextSibling) a.nextSibling.remove();
+    while (from.previousSibling) a.parentNode.prepend(from.previousSibling);
     while (b.nextSibling) a.parentNode.append(b.nextSibling);
   }
   if (box.value !== value) box.value = value;

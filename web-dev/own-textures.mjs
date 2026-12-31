@@ -542,6 +542,37 @@ async function checkDesignerNotes(browser, expect) {
   share.notes = 'Lights first';
   await p.waitForFunction(() => document.getElementById('notes-edit').value === 'Lights first');
   expect((await save.isDisabled()) && writes === 3, 'undo left a draft over another builder’s notes');
+
+  // Saving with the keyboard must leave the original edit in the browser's undo history.
+  pending = Promise.withResolvers();
+  await notes.selectText();
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('Shift+Digit1');
+  await p.keyboard.press('Tab');
+  await Promise.all([p.waitForRequest('**/api/notes'), p.keyboard.press('Space')]);
+  const saving = await pending.promise;
+  expect(saving.request().postDataJSON().notes === 'Lights first!', 'the typed note was not submitted');
+  expect(await save.evaluate((button) => button === document.activeElement), 'Save notes lost focus');
+  await p.keyboard.press('Shift+Tab');
+  expect(await notes.evaluate((box) => box === document.activeElement), 'Shift+Tab did not return to Notes');
+  await notes.evaluate((box) => {
+    box.addEventListener('input', (e) => (window.undo = e.isTrusted && e.inputType === 'historyUndo'), { once: true });
+  });
+  await p.keyboard.press('ControlOrMeta+z');
+  expect(
+    (await p.evaluate(() => window.undo)) && (await notes.inputValue()) === 'Lights first',
+    'Save notes broke keyboard Undo',
+  );
+  share.notes = 'Lights first!';
+  await saving.fulfill({ json: {} });
+  await p.waitForFunction((id) => !window.viewer.S.busy.has(`notes:${id}`), share.id);
+  await notes.blur();
+  await p.waitForFunction((last) => window.viewer.S.stateAt > last, await p.evaluate(() => window.viewer.S.stateAt));
+  expect(
+    (await notes.inputValue()) === 'Lights first' && (await save.isEnabled()),
+    'expected the undone draft after refresh',
+  );
+  expect(writes === 4, 'Undo submitted another save');
   await p.close();
 }
 
