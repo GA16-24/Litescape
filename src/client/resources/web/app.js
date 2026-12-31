@@ -7022,8 +7022,8 @@ async function unshare(sharedId, placementId) {
   }
 }
 
-/** Materials ticked off as gathered, per schematic, in this browser only. */
-const gatheredKey = () => (EXPORT ? `export:${S.data?.name}` : keyOf(S.desc));
+// Keep the old export:<name> records separate. A name can belong to several builds.
+const gatheredKey = () => (EXPORT ? `html:${EXPORT.gatheredId}` : keyOf(S.desc));
 function gathered() {
   return lists.gathered(gatheredKey());
 }

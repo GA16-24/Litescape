@@ -128,8 +128,11 @@ test('the disclosure counts only inventories with items inside the exported buil
   }
 });
 
-test('an export has no world coordinates, player names or server details by default', async () => {
+test('an export has no world coordinates, player names or server details by default', async (t) => {
+  // Random bytes can look like a coordinate to the check below.
+  t.mock.method(crypto, 'getRandomValues', (bytes) => bytes.fill(42));
   const { page, data } = await exportOf();
+  assert.equal(data.gatheredId, Buffer.alloc(16, 42).toString('base64'));
   const { files, locales, ...rest } = data;
   const text = JSON.stringify(rest);
   // Outside the packed data the page is index.html and style.css, so a word they already have ("test") isn't a leak.
