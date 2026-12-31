@@ -3943,7 +3943,9 @@ function renderInspector() {
     // Progress rows can disappear above the list while someone is using it.
     const heading = $('materials');
     const matTop = heading?.closest('.panel').contains(document.activeElement) ? heading.offsetTop : null;
-    redraw(el, h);
+    // Keep the textarea's native Undo history while Save notes has the focus.
+    const saving = shared && S.busy.has(`notes:${shared.id}`) && document.activeElement === $('save-notes');
+    redraw(el, h, saving ? $('notes-edit') : null);
     lastInspector = h;
     if (accepted) el.scrollTop = 0;
     else el.scrollTop = matTop == null ? scrollTop : scrollTop + $('materials').offsetTop - matTop;
