@@ -492,6 +492,48 @@ async function checkReopenedExport(browser, expect) {
   await p.close();
 }
 
+async function checkPinSave(browser, expect) {
+  const { p, ready } = await fileViewer(browser, expect);
+  const state = fixture('state');
+  const [share] = state.shared;
+  share.pins = [];
+  let writes = 0;
+  let offline = false;
+  await p.route('**/api/state', (r) => (offline ? r.abort() : r.fulfill({ json: state })));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: fixture('view-placement') }));
+  await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-placement') }));
+  await p.route('**/api/pins', (r) => {
+    if (++writes === 1) return r.fulfill({ status: 403, json: { error: 'Write rejected' } });
+    const { id, pins } = r.request().postDataJSON();
+    expect(id === share.id && pins.length === 1 && pins[0].text === 'Beam', 'wrong shared note');
+    share.pins = pins;
+    offline = true;
+    return r.fulfill({ json: {} });
+  });
+  await p.goto(`${ORIGIN}/#/placement/${state.placements[0].id}`);
+  await ready();
+  const { x, y } = await checkCottage(p);
+  await p.click('[data-pin-add]');
+  await p.mouse.click(x, y);
+  await p.fill('#pin-text', 'Beam');
+  await p.click('[data-pin-save]');
+  await p.getByText('Write rejected', { exact: true }).waitFor();
+  expect((await p.inputValue('#pin-text')) === 'Beam', 'rejected write lost the draft');
+  await p.click('.toast.error .t-close');
+  await p.click('[data-pin-save]');
+  await p.waitForFunction(() => !window.viewer.S.busy.has('pins'));
+  expect(!(await p.locator('#pin-text, .toast.error').count()), 'accepted note offered for retry');
+  expect(
+    (await p.locator('#pins .pin-text').allTextContents()).join() === 'Beam',
+    'accepted note missing before reconnect',
+  );
+  offline = false;
+  await p.waitForFunction((last) => window.viewer.S.stateAt > last, await p.evaluate(() => window.viewer.S.stateAt));
+  await p.locator('[data-pin-go="0"]').waitFor();
+  expect(writes === 2 && (await p.locator('[data-pin-go]').count()) === 1, 'expected one note after reconnect');
+  await p.close();
+}
+
 // Delay a shared deletion until the viewer is back on a placement with an unsaved draft.
 async function checkHeldDraft(browser, expect) {
   const ctx = await browser.newContext({ locale: 'en-US' });
@@ -1138,6 +1180,7 @@ async function check(name, browserType, executablePath) {
       await checkFailedSwitch(browser, expect);
       await checkDenseReload(browser, expect);
       await checkPinDestination(browser, expect);
+      await checkPinSave(browser, expect);
       await checkCanceledExport(browser, expect);
       await checkReopenedExport(browser, expect);
     }
