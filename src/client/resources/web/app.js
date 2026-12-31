@@ -4777,6 +4777,7 @@ async function savePin({ sh, off, list, local }, index, after) {
   let here = focused();
   if (sh) {
     const view = keyOf(S.desc);
+    const server = viewServer();
     const draft = S.pinDraft;
     const text = draft?.text;
     const pins = list.map(toSource);
@@ -4787,9 +4788,17 @@ async function savePin({ sh, off, list, local }, index, after) {
     renderInspector();
     try {
       await api('api/pins', { method: 'POST', body: JSON.stringify({ id: sh.id, pins }) });
-      S.api = await api('api/state'); // the server pushed the new list before it replied
+      const state = await api('api/state').catch(() => null);
       here = focused(); // before a deleted note's button goes
-      onState();
+      if (state) {
+        S.api = state;
+        onState();
+      } else if (isLive() && viewServer() === server) {
+        // The write succeeded. Use its list until the next poll unless a poll already brought different notes.
+        const current = findShared(sh.id);
+        if (current && current.hash === sh.hash && JSON.stringify(current.pins) === JSON.stringify(sh.pins))
+          current.pins = pins;
+      }
     } catch (err) {
       toast(t("Couldn't save the notes"), err.message, { error: true });
       return;
