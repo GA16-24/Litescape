@@ -176,6 +176,35 @@ async function checkMaterialLabels(browser, dir) {
   await p.close();
 }
 
+async function checkExportTicks(browser, dir) {
+  const { palette, tex } = JSON.parse(readFileSync(new URL('view-selection.json', FX), 'utf8'));
+  const oak = palette.findIndex((e) => e.n === 'minecraft:oak_planks');
+  const build = (size) => {
+    const blocks = new Uint16Array(size.reduce((a, b) => a * b)).fill(oak);
+    return fixturePage({ view: { palette, tex, size, blocks } });
+  };
+  const column = await build([1, 3, 1]);
+  const file = join(dir, 'Planks.html');
+  const p = await browser.newPage();
+  const tick = p.locator('[data-tick="block|minecraft:oak_planks"]');
+  async function open(page, count) {
+    writeFileSync(file, page.html);
+    await p.goto(pathToFileURL(file).href);
+    assert.equal(await p.textContent('.mat-row .m-count'), String(count));
+  }
+  await open(column, 3);
+  await tick.check();
+  await open(await build([18, 1, 1]), 18);
+  assert.equal(await tick.isChecked(), false, 'a same-named replacement inherited the column tick');
+  await p.check('#mat-hide');
+  assert.ok(await tick.isVisible());
+  await open(await build([1, 3, 1]), 3);
+  assert.equal(await tick.isChecked(), false, 'a fresh export inherited an earlier tick');
+  await open(column, 3);
+  assert.ok(await tick.isChecked(), 'reopening the original export lost its tick');
+  await p.close();
+}
+
 async function checkTranslatedMaterials(p) {
   // This file has one translated label. The other labels need recovery without contacting a server.
   await p.click('#name-settings');
@@ -232,6 +261,7 @@ async function check(name, browserType, executablePath) {
   try {
     await checkBlockReport(browser, dir);
     await checkMaterialLabels(browser, dir);
+    await checkExportTicks(browser, dir);
     problems.push(...(await redrawProblems(await browser.newPage())));
     const page = await fixturePage({
       swaps: [['minecraft:oak_planks', 'minecraft:spruce_planks']],
