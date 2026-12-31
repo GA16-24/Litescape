@@ -4111,14 +4111,19 @@ async function saveNotes(id) {
   const key = `notes:${id}`;
   const notes = S.notes.get(id);
   if (notes === undefined || S.busy.has(key)) return;
+  let accepted = false;
   S.busy.add(key);
   renderInspector();
   try {
     await api('api/notes', { method: 'POST', body: JSON.stringify({ id, notes }) });
+    accepted = true;
     S.api = await api('api/state'); // the server pushed the new list before it replied
     if (S.notes.get(id) === notes) S.notes.delete(id); // unless they kept typing
     onState();
   } catch (err) {
+    // After a rejection, an edit back to the saved text must not hide later updates from other builders.
+    const current = findShared(id);
+    if (!accepted && current && S.notes.get(id) === (current.notes || '')) S.notes.delete(id);
     toast(t("Couldn't save the notes"), err.message, { error: true });
   } finally {
     S.busy.delete(key);
@@ -6802,11 +6807,12 @@ $('inspector').addEventListener('input', (e) => {
   if (e.target.id === 'notes-edit') {
     const id = e.target.dataset.for;
     const saved = findShared(id)?.notes || '';
-    if (e.target.value === saved)
-      S.notes.delete(id); // nothing of yours left that newer notes should wait for
+    const saving = S.busy.has(`notes:${id}`);
+    // While a save is pending, typing the old text can be a new edit.
+    if (!saving && e.target.value === saved) S.notes.delete(id);
     else S.notes.set(id, e.target.value);
     // No re-render per keystroke: that would cut off IME composition.
-    $('save-notes').disabled = S.busy.has(`notes:${id}`) || e.target.value.trim() === saved;
+    $('save-notes').disabled = saving || e.target.value.trim() === saved;
   }
   if (e.target.id === 'access-add') {
     S.accessQuery = e.target.value;
