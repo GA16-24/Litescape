@@ -292,19 +292,115 @@ async function checkDenseReload(browser, expect) {
 
   // A short reload must hide stale actions without losing the note being typed on this build.
   const blocks = Buffer.from(view.blocks, 'base64').subarray(0, -2).toString('base64');
-  await p.route('**/api/view?*', (r) => r.fulfill({ json: { ...view, type: 'file', id: 'a', blocks } }), { times: 1 });
-  await p.evaluate(() => window.viewer.open(window.viewer.S.desc, { force: true }));
-  await p.locator('#overlay').getByText("Couldn't read Cottage.").waitFor();
+  const interrupt = async () => {
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: { ...view, type: 'file', id: 'a', blocks } }), {
+      times: 1,
+    });
+    await p.evaluate(() => window.viewer.open(window.viewer.S.desc, { force: true }));
+    await p.locator('#overlay').getByText("Couldn't read Cottage.").waitFor();
+  };
+  const retry = '#overlay [data-go]';
+  const note = p.locator('#pin-text');
+  await note.evaluate((el) => el.setSelectionRange(14, 18, 'backward'));
+  await interrupt();
   expect(!(await p.textContent('#inspector')), 'the rejected view kept stale controls');
   expect(await p.isDisabled('#act-export'), 'the rejected view could be exported');
 
-  await p.click('#overlay [data-go]');
+  await p.press(retry, 'Enter');
   await ready();
   expect((await p.inputValue('#pin-text')) === 'Keep the roof slab', 'retry lost the draft note');
+  const editing = await note.evaluate(
+    (el) =>
+      el === document.activeElement &&
+      el.selectionStart === 14 &&
+      el.selectionEnd === 18 &&
+      el.selectionDirection === 'backward',
+  );
+  expect(editing, 'retry lost the selected word or its direction');
+  if (editing) {
+    await p.keyboard.type('tile');
+    expect((await note.inputValue()) === 'Keep the roof tile', 'typing after retry replaced the wrong text');
+  }
+
+  await interrupt();
+  await p.route(
+    '**/api/view?*',
+    async (route) => {
+      await p.focus('#toggle-sidebar');
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await p.click(retry);
+  await ready();
+  expect(
+    await p.evaluate(() => document.activeElement.id === 'toggle-sidebar'),
+    'retry took focus back from the sidebar',
+  );
+
+  await p.focus('[data-pin-save]');
+  await interrupt();
+  await p.click(retry);
+  await ready();
+  expect(
+    !(await note.evaluate((el) => el === document.activeElement)),
+    'retry focused a draft that was not being edited',
+  );
   await p.click('[data-pin-save]');
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('litweb.pins'))['file:a'][0]);
-  expect(saved.at.join() === target.join() && saved.text === 'Keep the roof slab', 'retry changed the saved note');
+  expect(saved.at.join() === target.join() && saved.text === 'Keep the roof tile', 'retry changed the saved note');
   await p.close();
+}
+
+// The placement ID stays the same when its boxes move or it becomes a shared build.
+async function checkPinDestination(browser, expect) {
+  for (const change of ['move', 'share']) {
+    const { p, ready } = await fileViewer(browser, expect);
+    const state = fixture('state');
+    const [placement] = state.placements;
+    delete placement.sharedId;
+    const [share] = state.shared;
+    share.pins = [];
+    const data = fixture('view-placement');
+    const blocks = Buffer.from(data.blocks, 'base64').subarray(0, -2).toString('base64');
+    let broken = false;
+    await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+    await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-placement') }));
+    await p.route('**/api/view?*', (r) => r.fulfill({ json: broken ? { ...data, blocks } : data }));
+    await p.route('**/api/pins', (r) => {
+      expect(false, 'retry posted the local note');
+      return r.abort();
+    });
+    await p.goto(`${ORIGIN}/#/placement/${placement.id}`);
+    await ready();
+    const { x, y } = await checkCottage(p);
+    await p.click('[data-pin-add]');
+    await p.mouse.click(x, y);
+    await p.fill('#pin-text', 'Local draft');
+    broken = true;
+    if (change === 'move') {
+      placement.origin[0]++;
+      placement.boxes[0][0]++;
+      placement.boxes[0][3]++;
+      data.origin[0]++;
+    } else state.nameRevision = 1;
+    const retry = p.locator('#overlay [data-go]');
+    await retry.waitFor();
+    broken = false;
+    if (change === 'share') {
+      const held = Promise.withResolvers();
+      await p.route('**/api/view?*', (r) => held.resolve(r), { times: 1 });
+      await retry.click();
+      const request = await held.promise;
+      placement.sharedId = share.id;
+      await p.waitForFunction(() => window.viewer.S.api.placements[0].sharedId);
+      await request.fulfill({ json: data });
+    } else await retry.click();
+    await ready();
+    expect((await p.inputValue('#pin-text')) === 'Local draft', `${change} discarded the draft`);
+    expect(await p.evaluate(() => document.activeElement.id !== 'pin-text'), `${change} refocused a different target`);
+    await p.close();
+  }
 }
 
 async function checkCanceledExport(browser, expect) {
@@ -1041,6 +1137,7 @@ async function check(name, browserType, executablePath) {
       await checkDownloads(browser, expect);
       await checkFailedSwitch(browser, expect);
       await checkDenseReload(browser, expect);
+      await checkPinDestination(browser, expect);
       await checkCanceledExport(browser, expect);
       await checkReopenedExport(browser, expect);
     }
