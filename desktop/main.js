@@ -443,6 +443,7 @@ function setupServer(mod, discover) {
     withWork,
     fileOpened(file) {
       const idle = !launching && !current && !quitting && !installingMods && viewers.size === 1;
+      launching = false;
       if (idle && win.isVisible() && !win.isMinimized() && !win.isFullScreen() && !win.getChildWindows().length) {
         hiddenHome = win;
         win.hide();
@@ -457,13 +458,22 @@ function setupServer(mod, discover) {
     handle('compare-schematics', compareSchematics);
     setupMenu();
   }
-  openFiles = farm.openFiles;
-  if (launching) {
-    openFiles(pending).then((id) => {
-      launching = false;
-      if (!id) restoreHome();
-    });
-  }
+  // OS handoffs can finish out of order. Restore on failure only if no file took over.
+  let reads = 0;
+  openFiles = async (paths) => {
+    if (!launching) return farm.openFiles(paths);
+    reads++;
+    try {
+      await farm.openFiles(paths);
+    } finally {
+      reads--;
+      if (!reads && launching) {
+        launching = false;
+        restoreHome();
+      }
+    }
+  };
+  if (launching) openFiles(pending);
   pending = [];
   handle('open-farm', openFarm);
   handle('open-schematic', openSchematic);
@@ -746,11 +756,12 @@ function openViewer(at = null, from = null) {
   w.on('show', () => {
     if (hiddenHome === w) hiddenHome = null;
   });
-  if (saved?.maximized === true) {
-    if (visible) w.maximize();
-    else w.once('show', () => w.maximize());
-  }
-  keepBounds(w);
+  const trackBounds = () => {
+    if (saved?.maximized === true) w.maximize();
+    keepBounds(w);
+  };
+  if (visible) trackBounds();
+  else w.once('show', trackBounds);
   w.on('page-title-updated', (e, title) => {
     e.preventDefault();
     w.setTitle(windowTitle(title, n));

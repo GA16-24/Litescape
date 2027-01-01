@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { app, BrowserWindow, dialog, stub } from './stub-electron.mjs';
+import { app, BrowserWindow, dialog, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -20,9 +20,10 @@ const until = async (ok) => {
   assert.ok(ok(), 'timed out');
 };
 
-async function start(ctx, launch) {
+async function start(ctx, launch, bounds) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-open-'));
   stub.userData = dir;
+  if (bounds) fs.writeFileSync(path.join(dir, 'window.json'), JSON.stringify(bounds));
   ctx.mock.method(os, 'homedir', () => dir);
   const files = ['One', 'Two'].map((name) => {
     const file = path.join(dir, `${name}.litematic`);
@@ -61,6 +62,7 @@ async function start(ctx, launch) {
   await import(`./main.js?${encodeURIComponent(ctx.name)}`);
   const finder = (file) => app.emit('open-file', { preventDefault() {} }, file);
   if (launch === 'finder') files.forEach(finder);
+  if (launch === 'slow') finder(files[0]);
   if (launch === 'bad') finder(path.join(dir, 'missing.litematic'));
   ready.resolve();
   await until(() => windows().length);
@@ -211,5 +213,36 @@ test('an installation in progress keeps Home visible', async (ctx) => {
   const install = assert.rejects(stub.handlers.install(frame, 'gone'), /instance changed/);
   await result;
   await install;
+  assert.equal(home.isVisible(), true);
+});
+
+for (const quit of [true, false]) {
+  test(`a previously maximized Home keeps its bounds on cold ${quit ? 'quit' : 'return'}`, async (ctx) => {
+    const bounds = { x: 80, y: 36, width: 1100, height: 800, maximized: true };
+    const maximize = ctx.mock.method(BrowserWindow.prototype, 'maximize');
+    const { home, dir } = await start(ctx, 'argv', bounds);
+    await until(local);
+    assert.equal(maximize.mock.callCount(), 0);
+    if (quit) app.emit('before-quit', {});
+    local().close();
+    assert.equal(maximize.mock.callCount(), quit ? 0 : 1);
+    if (quit) {
+      home.close();
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'window.json'))), bounds);
+    }
+  });
+}
+
+test('a slow failed startup read cannot uncover Home over a newer file', async (ctx) => {
+  const reader = utilityProcess.fork();
+  reader.postMessage = () => {};
+  ctx.mock.method(utilityProcess, 'fork').mock.mockImplementationOnce(() => reader);
+  const { home, files, finder, warnings } = await start(ctx, 'slow');
+  finder(files[1]);
+  await until(local);
+  reader.emit('message', { error: 'Bad file' });
+  await until(() => warnings.mock.callCount());
+  assert.equal(home.isVisible(), false);
+  local().close();
   assert.equal(home.isVisible(), true);
 });
