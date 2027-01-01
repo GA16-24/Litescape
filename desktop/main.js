@@ -111,6 +111,14 @@ if (app.isPackaged && !process.argv.includes('--litescape-no-protocol-registrati
 // closes, the oldest other viewer window takes over. viewers maps every viewer window, win too, to its number and the
 // last viewer address it showed.
 let win = null;
+// Only restore a window hidden for a local file. A manual show or close ends that responsibility.
+let hiddenHome = null;
+function restoreHome() {
+  if (!hiddenHome || quitting) return;
+  const home = hiddenHome;
+  hiddenHome = null;
+  home.show();
+}
 const viewers = new Map();
 let ready = false;
 let quitting = false;
@@ -169,6 +177,10 @@ app.on('second-instance', (_e, argv, cwd) => {
 const opening = [];
 app.on('open-file', (e, file) => {
   e.preventDefault();
+  if (!ready) {
+    pending.push(file);
+    return;
+  }
   if (!opening.length) setTimeout(() => openFiles(opening.splice(0)));
   opening.push(file);
 });
@@ -262,6 +274,7 @@ function handle(channel, fn) {
 }
 
 let changes = 0;
+let installingMods = 0;
 let updater;
 async function changing(fn) {
   if (updater?.installing()) throw new Error(t('Installing…'));
@@ -321,13 +334,14 @@ function setupInstaller() {
   const action = (channel, change) =>
     handle(channel, (key) =>
       changing(() => {
+        installingMods++;
         const result = writes.then(async () => {
           if (channel !== 'create-instance' && !known.has(key)) throw changed();
           await change(key);
           return list();
         });
         writes = result.catch(() => {});
-        return result;
+        return result.finally(() => installingMods--);
       }),
     );
   handle('instances', list);
@@ -417,6 +431,7 @@ function setupServer(mod, discover) {
     return dirs.list;
   };
   const withWork = (fn) => (updater?.installing() ? undefined : changing(fn));
+  let launching = pending.length > 0;
   const farm = setupFarm({
     mod,
     server,
@@ -426,6 +441,14 @@ function setupServer(mod, discover) {
     folders,
     openOutside,
     withWork,
+    fileOpened(file) {
+      const idle = !launching && !current && !quitting && !installingMods && viewers.size === 1;
+      if (idle && win.isVisible() && !win.isMinimized() && !win.isFullScreen() && !win.getChildWindows().length) {
+        hiddenHome = win;
+        win.hide();
+      }
+      if (hiddenHome) file.once('closed', restoreHome);
+    },
   });
   openFarm = () => farm.openFarm();
   openSchematic = () => withWork(() => farm.pickSchematic());
@@ -435,7 +458,12 @@ function setupServer(mod, discover) {
     setupMenu();
   }
   openFiles = farm.openFiles;
-  if (pending.length) openFiles(pending);
+  if (launching) {
+    openFiles(pending).then((id) => {
+      launching = false;
+      if (!id) restoreHome();
+    });
+  }
   pending = [];
   handle('open-farm', openFarm);
   handle('open-schematic', openSchematic);
@@ -563,6 +591,7 @@ function setupMenu() {
     enabled: viewers.size < VIEWERS,
     // On the view of the viewer window in front, or of the main window if another window is.
     click: () => {
+      if (hiddenHome) return restoreHome();
       const focused = BrowserWindow.getFocusedWindow();
       const from = viewers.has(focused) ? focused : win;
       openViewer(from?.webContents.getURL(), from);
@@ -655,6 +684,7 @@ function setupMenu() {
               click: () => {
                 if (w.isDestroyed()) return;
                 if (w.isMinimized()) w.restore();
+                if (w === hiddenHome) restoreHome();
                 w.focus();
               },
             })),
@@ -697,9 +727,11 @@ function openViewer(at = null, from = null) {
   const n = freeNumber(new Set([...viewers.values()].map((v) => v.n)));
   // The main window opens at its saved bounds. Bounds on a monitor that's gone (or garbage) fall back to the default
   // size, placed by the OS. Another window opens a little below and right of the one it came from.
+  const visible = !pending.length;
   const saved = win ? null : savedBounds();
   const near = from && !from.isDestroyed() && from.getNormalBounds();
   const w = appWindow({
+    show: visible,
     width: 1440,
     height: 900,
     ...(fits(saved, screen.getAllDisplays()) && { x: saved.x, y: saved.y, width: saved.width, height: saved.height }),
@@ -710,7 +742,14 @@ function openViewer(at = null, from = null) {
   });
   viewers.set(w, { n, last: at });
   win ??= w;
-  if (saved?.maximized === true) w.maximize();
+  if (!visible) hiddenHome = w;
+  w.on('show', () => {
+    if (hiddenHome === w) hiddenHome = null;
+  });
+  if (saved?.maximized === true) {
+    if (visible) w.maximize();
+    else w.once('show', () => w.maximize());
+  }
   keepBounds(w);
   w.on('page-title-updated', (e, title) => {
     e.preventDefault();
@@ -718,6 +757,7 @@ function openViewer(at = null, from = null) {
     if (process.platform !== 'darwin') setupMenu(); // the Window menu lists the titles
   });
   w.on('closed', () => {
+    if (hiddenHome === w) hiddenHome = null;
     viewers.delete(w);
     // Quitting closes every window: the main window's bounds are saved by then, and no other window takes over.
     if (win === w) win = quitting ? null : (viewers.keys().next().value ?? null);
@@ -786,6 +826,7 @@ app.whenReady().then(async () => {
         if (!updater.installing() && url !== current) {
           current = url;
           for (const w of viewers.keys()) follow(w);
+          if (current) restoreHome();
         }
       } while (pollAgain);
     } finally {

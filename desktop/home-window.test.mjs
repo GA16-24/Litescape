@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { app, BrowserWindow, dialog, stub } from './stub-electron.mjs';
+
+registerHooks({
+  resolve: (spec, ctx, next) =>
+    spec === 'electron'
+      ? { url: new URL('./stub-electron.mjs', import.meta.url).href, shortCircuit: true }
+      : next(spec, ctx),
+});
+const windows = BrowserWindow.getAllWindows;
+const local = () => windows().find((w) => w.webContents.getURL().includes('#/file/'));
+const until = async (ok) => {
+  for (let i = 0; i < 200 && !ok(); i++) await delay(5);
+  assert.ok(ok(), 'timed out');
+};
+
+async function start(ctx, launch) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-open-'));
+  stub.userData = dir;
+  ctx.mock.method(os, 'homedir', () => dir);
+  const files = ['One', 'Two'].map((name) => {
+    const file = path.join(dir, `${name}.litematic`);
+    fs.copyFileSync(new URL('../src/gametest/resources/litescape/cottage.litematic', import.meta.url), file);
+    return file;
+  });
+  const ready = Promise.withResolvers();
+  ctx.mock.method(app, 'whenReady', () => ready.promise);
+  const picker = ctx.mock.method(dialog, 'showOpenDialog', async () => ({ canceled: false, filePaths: files }));
+  const warnings = ctx.mock.method(dialog, 'showMessageBox');
+  let live = false;
+  const timers = [];
+  const later = globalThis.setTimeout;
+  ctx.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => {
+    const timer = later(fn, ms === 2000 ? 10 : ms, ...args);
+    timers.push(timer);
+    return timer;
+  });
+  const every = globalThis.setInterval;
+  ctx.mock.method(globalThis, 'setInterval', (...args) => {
+    const timer = every(...args);
+    timers.push(timer);
+    return timer;
+  });
+  ctx.mock.method(globalThis, 'fetch', async () => ({ ok: live }));
+  process.getSystemVersion = () => '1';
+  const argv = process.argv;
+  process.argv = launch === 'argv' ? [process.execPath, ...files] : [process.execPath];
+  ctx.after(() => {
+    process.argv = argv;
+    for (const w of windows()) w.close();
+    app.removeAllListeners();
+    for (const timer of timers) clearTimeout(timer);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await import(`./main.js?${encodeURIComponent(ctx.name)}`);
+  const finder = (file) => app.emit('open-file', { preventDefault() {} }, file);
+  if (launch === 'finder') files.forEach(finder);
+  if (launch === 'bad') finder(path.join(dir, 'missing.litematic'));
+  ready.resolve();
+  await until(() => windows().length);
+  const [home] = windows();
+  const frame = { sender: home.webContents, senderFrame: { url: home.webContents.getURL() } };
+  const open = () => stub.handlers['open-schematic'](frame);
+  const connect = () => {
+    live = true;
+    return until(() => home.webContents.getURL().startsWith('http:'));
+  };
+  return { home, files, dir, open, frame, finder, picker, warnings, connect };
+}
+
+for (const launch of ['argv', 'finder']) {
+  test(`${launch} cold launch never shows Home until the file viewer closes`, async (ctx) => {
+    const { home, files, dir } = await start(ctx, launch);
+    assert.equal(home.opts.show, false);
+    await until(local);
+    assert.equal(home.isVisible(), false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'schematics.json'))), files);
+    assert.equal(windows().length, 2);
+    local().close();
+    assert.equal(home.isVisible(), true);
+    assert.deepEqual(windows(), [home]);
+  });
+}
+
+test('failed cold launch restores one Home', async (ctx) => {
+  const { home, warnings } = await start(ctx, 'bad');
+  await until(() => warnings.mock.callCount());
+  assert.equal(home.isVisible(), true);
+  assert.deepEqual(windows(), [home]);
+});
+
+test('Open, Recents, drops and OS handoffs share one viewer and restore Home once', async (ctx) => {
+  const { home, files, open, frame, finder, dir, picker } = await start(ctx);
+  let shows = 0;
+  home.on('show', () => shows++);
+  picker.mock.mockImplementationOnce(async () => ({ canceled: true }));
+  await open();
+  assert.equal(home.isVisible(), true);
+  const id = await open();
+  assert.equal(home.isVisible(), false);
+  const file = local();
+  file.webContents.executeJavaScript = async () => {};
+  await open();
+  assert.equal(local(), file);
+  file.close();
+  assert.equal(shows, 1);
+  for (const act of [
+    () => stub.handlers['open-schematic-id'](frame, id),
+    () => stub.listeners['open-files'](frame, files),
+    () => finder(files[0]),
+    () => app.emit('second-instance', {}, [process.execPath, ...files], dir),
+  ]) {
+    await act();
+    await until(() => local() && !home.isVisible());
+    local().close();
+    assert.equal(home.isVisible(), true);
+  }
+  assert.equal(shows, 5);
+});
+
+test('New Window reveals Home without duplicating it, and a deliberate close sticks', async (ctx) => {
+  const { home, open } = await start(ctx);
+  await open();
+  stub.menu.template
+    .flatMap((m) => m.submenu)
+    .find((i) => i.label === 'New Window')
+    .click();
+  assert.equal(home.isVisible(), true);
+  assert.equal(windows().length, 2);
+  home.close();
+  local().close();
+  assert.equal(windows().length, 0);
+});
+
+test('a live connection reveals the game and a file open leaves it alone', async (ctx) => {
+  const { home, open, connect } = await start(ctx);
+  await open();
+  assert.equal(home.isVisible(), false);
+  await connect();
+  assert.equal(home.isVisible(), true);
+  local().close();
+  await open();
+  assert.equal(home.isVisible(), true);
+});
+
+test('quit does not reshow Home', async (ctx) => {
+  const { home, open } = await start(ctx);
+  await open();
+  app.emit('before-quit', {});
+  local().close();
+  assert.equal(home.isVisible(), false);
+});
+
+test('a failed file window load returns cold and warm opens to a usable Home', async (ctx) => {
+  ctx.mock.method(BrowserWindow.prototype, 'loadURL', async () => {
+    throw new Error('Load failed');
+  });
+  const { home, open, warnings } = await start(ctx, 'argv');
+  await until(() => warnings.mock.callCount());
+  assert.equal(home.isVisible(), true);
+  assert.equal(await open(), undefined);
+  assert.equal(home.isVisible(), true);
+  assert.deepEqual(windows(), [home]);
+});
+
+test('closing during load cannot hide Home later', async (ctx) => {
+  const { home, open } = await start(ctx);
+  const loading = Promise.withResolvers();
+  ctx.mock.method(BrowserWindow.prototype, 'loadURL', () => loading.promise);
+  const result = open();
+  await until(() => windows().length === 2);
+  assert.equal(home.isVisible(), true);
+  windows().at(-1).close();
+  loading.resolve();
+  assert.equal(await result, undefined);
+  assert.equal(home.isVisible(), true);
+});
+
+test('a minimized Home or an extra window is left as the user arranged it', async (ctx) => {
+  const { home, open } = await start(ctx);
+  home.isMinimized = () => true;
+  await open();
+  assert.equal(home.isVisible(), true);
+  local().close();
+  home.isMinimized = () => false;
+  stub.menu.template
+    .flatMap((m) => m.submenu)
+    .find((i) => i.label === 'New Window')
+    .click();
+  await open();
+  assert.equal(windows().filter((w) => w.isVisible()).length, 3);
+});
+
+test('an installation in progress keeps Home visible', async (ctx) => {
+  const { home, open, frame } = await start(ctx);
+  const loading = Promise.withResolvers();
+  const load = BrowserWindow.prototype.loadURL;
+  ctx.mock.method(BrowserWindow.prototype, 'loadURL', async function (url) {
+    await load.call(this, url);
+    await loading.promise;
+  });
+  const result = open();
+  await until(local);
+  loading.resolve();
+  const install = assert.rejects(stub.handlers.install(frame, 'gone'), /instance changed/);
+  await result;
+  await install;
+  assert.equal(home.isVisible(), true);
+});

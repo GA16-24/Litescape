@@ -106,6 +106,19 @@ try {
   await view.locator('#jump-mats').click();
   await view.locator('#materials:focus').waitFor();
 
+  const showHome = async () => {
+    const homeWindow = await app.browserWindow(launcher);
+    assert.equal(await homeWindow.evaluate((win) => win.isVisible()), false);
+    await app.evaluate(
+      ({ Menu }, labels) => {
+        const items = Menu.getApplicationMenu().items.flatMap((item) => item.submenu?.items ?? []);
+        items.find((item) => labels.includes(item.label)).click();
+      },
+      ['New Window', de['New Window']],
+    );
+    assert.equal(await homeWindow.evaluate((win) => win.isVisible()), true);
+  };
+  await showHome();
   await launcher.locator('#farm').click();
   const farm = await windowAt('farm.html');
   await farm.locator('#farm-agree').waitFor();
@@ -214,6 +227,7 @@ try {
     launcher.evaluate(() => window.litescape.update('install')),
     /Not allowed/,
   );
+  await showHome();
   const toolbar = launcher.locator('#upgrade');
   await toolbar.focus();
   await launcher.evaluate(() => window.litescape.update('check'));

@@ -99,6 +99,7 @@ export function setupFarm({
   folders = () => [],
   openOutside,
   withWork = (fn) => fn(),
+  fileOpened,
 }) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
@@ -784,7 +785,7 @@ export function setupFarm({
     );
   }
 
-  function showWindow(farm, id) {
+  async function showWindow(farm, id) {
     const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
     const existing = farm ? farmWin : fileWin;
     if (existing && !existing.isDestroyed()) {
@@ -839,7 +840,16 @@ export function setupFarm({
       } else fileWin = null;
       if (!fileWin && !farmWin) look?.then((m) => m.forgetBlocks());
     });
-    win.loadURL(`${ORIGIN}/${farm ? 'farm' : 'index'}.html${hash}`);
+    if (farm) return win.loadURL(`${ORIGIN}/farm.html${hash}`);
+    try {
+      await win.loadURL(`${ORIGIN}/index.html${hash}`);
+    } catch (error) {
+      if (win.isDestroyed()) return false;
+      win.close();
+      throw error;
+    }
+    if (win.isDestroyed()) return false;
+    fileOpened?.(win);
   }
 
   /** What the player should read when the system won't let the app read a file, or false for any other error. */
@@ -893,10 +903,11 @@ export function setupFarm({
     if (ok.length)
       try {
         id = remember(ok);
+        if (id && (await show?.(id)) === false) id = undefined;
       } catch (e) {
+        id = undefined;
         failed.push(...ok.map((p) => [p, e.message]));
       }
-    if (id) show?.(id);
     if (failed.length) {
       const name = (p) => path.basename(p);
       // Ten, so the box fits on the screen
