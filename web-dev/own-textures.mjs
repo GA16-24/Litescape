@@ -719,6 +719,9 @@ async function checkPendingWalk(browser, expect) {
     Object.defineProperty(window, 'Notification', {
       value: class {
         static permission = 'granted';
+        constructor(title) {
+          window.lastNotification = title;
+        }
       },
     });
   });
@@ -730,6 +733,7 @@ async function checkPendingWalk(browser, expect) {
   });
   await p.clock.setFixedTime(new Date(Date.now() + 31000));
   await p.waitForSelector('.big-pct strong:text-is("100%")');
+  await p.waitForFunction(() => window.lastNotification === 'Build finished');
   await p.evaluate(() => {
     delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
