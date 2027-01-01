@@ -691,6 +691,66 @@ async function checkHeldDraft(browser, expect) {
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
 
+async function checkPendingWalk(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const view = fixture('view-placement');
+  view.size = [2, 1, 1];
+  view.contents = {};
+  view.blocks = Buffer.from([1, 0, 1, 0]).toString('base64');
+  const fresh = Promise.withResolvers();
+  let complete = false;
+  await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+  await p.route('**/api/status?*', async (r) => {
+    const counts = [0, 2, 0, 0, 0, 0, 0, 0, 0];
+    if (new URL(r.request().url()).searchParams.has('counts')) {
+      complete = true;
+      return r.fulfill({ json: { counts } });
+    }
+    if (complete) await fresh.promise;
+    else {
+      counts[1] = 0;
+      counts[3] = counts[4] = 1;
+    }
+    return r.fulfill({ json: { counts, status: Buffer.from(complete ? [1, 1] : [3, 4]).toString('base64') } });
+  });
+  await p.addInitScript(() => {
+    localStorage.setItem('litweb.notify', JSON.stringify({ done: true }));
+    Object.defineProperty(window, 'Notification', {
+      value: class {
+        static permission = 'granted';
+      },
+    });
+  });
+  await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+  await p.click('#walk-next');
+  await p.waitForSelector('.walk-at');
+  await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  });
+  await p.clock.setFixedTime(new Date(Date.now() + 31000));
+  await p.waitForSelector('.big-pct strong:text-is("100%")');
+  await p.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(!(await p.locator('.walk, #walk-done').count()), 'old problem shown while waiting for block details');
+  await p.evaluate(() => {
+    document.getElementById('announce').textContent = '';
+  });
+  await p.keyboard.press('n');
+  await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(!(await p.textContent('#announce'))?.includes('Problem '), 'N visited an old problem after completion');
+  fresh.resolve();
+  await p.waitForSelector('.chip.live');
+  expect(!(await p.locator('#walk-next').count()), 'fresh completion still has a next problem');
+  complete = false;
+  await p.waitForSelector('#walk-next');
+  await p.keyboard.press('n');
+  expect(await p.isVisible('.walk-at'), 'N did not recover when problems returned');
+  await p.close();
+}
+
 async function checkRawEstimate(browser, expect) {
   for (const scenario of ['healthy', 'failure', 'bed']) {
     const bed = scenario === 'bed';
@@ -1270,6 +1330,7 @@ async function check(name, browserType, executablePath) {
       await checkReopenedExport(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
+    await checkPendingWalk(browser, expect);
     await checkRawEstimate(browser, expect);
     await checkSurroundings(browser, expect);
     if (name === 'chromium') {
