@@ -706,6 +706,8 @@ export default {
   'Save view': 'ビューを保存',
   'Save zone': 'エリアを保存',
   'Saved as a new file': '新しいファイルとして保存しました',
+  'Saved checkmarks are unavailable. Check your browser’s storage settings.':
+    '保存したチェック状態を読み込めません。ブラウザーのストレージ設定を確認してください。',
   'Saved copy': '保存されたコピー',
   "Saved in Litematica's schematics folder": 'Litematica の設計図フォルダーに保存しました',
   'Saved to your shaderpacks folder, so Iris can use it too.':

@@ -681,6 +681,8 @@ export default {
   'Save view': '儲存視角',
   'Save zone': '儲存區域',
   'Saved as a new file': '已另存為新檔案',
+  'Saved checkmarks are unavailable. Check your browser’s storage settings.':
+    '無法讀取已儲存的勾選狀態。請檢查瀏覽器的儲存空間設定。',
   'Saved copy': '已儲存的副本',
   "Saved in Litematica's schematics folder": '已儲存到 Litematica 的投影資料夾',
   'Saved to your shaderpacks folder, so Iris can use it too.': '已儲存至你的 shaderpacks 資料夾，Iris 也能使用。',

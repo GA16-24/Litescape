@@ -715,6 +715,8 @@ export default {
   'Save view': 'Enregistrer la vue',
   'Save zone': 'Enregistrer la zone',
   'Saved as a new file': 'Enregistré comme nouveau fichier',
+  'Saved checkmarks are unavailable. Check your browser’s storage settings.':
+    'Les coches enregistrées sont indisponibles. Vérifiez les paramètres de stockage du navigateur.',
   'Saved copy': 'Copie enregistrée',
   "Saved in Litematica's schematics folder": 'Enregistrée dans le dossier des schematics de Litematica',
   'Saved to your shaderpacks folder, so Iris can use it too.':
