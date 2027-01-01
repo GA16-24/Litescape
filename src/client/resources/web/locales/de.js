@@ -341,8 +341,6 @@ export default {
   'It needs WebGL 2 with floating-point render targets.': 'Er braucht WebGL 2 mit Gleitkomma-Renderzielen.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'Er öffnet <b>{address}</b> im Browser des Handys. Wer ihn scannt, kann zusehen, bis du den Zugriff ausschaltest.',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    'Sie erscheint im Spiel als Litematica-Platzierung. Lade sie erneut, nachdem der Besitzer sie aktualisiert hat.',
   'Its schematic file stays in your schematics folder.': 'Die Schematic-Datei bleibt in deinem Schematics-Ordner.',
   'Join a world': 'Betritt eine Welt',
   'Join the server and open the updated build.': 'Tritt dem Server bei und öffne das aktualisierte Bauwerk.',
@@ -376,6 +374,8 @@ export default {
   'Light them, cover them or dig them out.': 'Beleuchte sie, decke sie ab oder grab sie weg.',
   "Litescape can't save there. Choose another folder.":
     'Litescape kann dort nicht speichern. Wähle einen anderen Ordner.',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape prüft nur den Dateinamen. Deine Platzierung ist vielleicht veraltet. Zum Ersetzen wähle zuerst {remove}, dann {load}. Wenn du den Zugriff verlierst oder das Laden fehlschlägt, bleibt die Platzierung möglicherweise entfernt.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape kennt diese Blöcke nicht und zeigt sie deshalb als einfache Würfel.',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

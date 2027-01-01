@@ -327,8 +327,6 @@ export default {
   'It needs WebGL 2 with floating-point render targets.': '需要支持浮点渲染目标的 WebGL 2。',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     '它会在手机浏览器中打开 <b>{address}</b>。在你关闭访问之前，扫描它的人都可以查看。',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    '它会以 Litematica 放置的形式显示在游戏中。所有者更新后请重新加载。',
   'Its schematic file stays in your schematics folder.': '投影文件仍保留在你的 schematics 文件夹中。',
   'Join a world': '进入世界',
   'Join the server and open the updated build.': '请加入服务器并打开更新后的共享建筑。',
@@ -360,6 +358,8 @@ export default {
   Light: '浅色',
   'Light them, cover them or dig them out.': '点亮、覆盖或挖掉它们。',
   "Litescape can't save there. Choose another folder.": 'Litescape 无法保存到该位置。请选择其他文件夹。',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape 只核对文件名，当前放置可能已过时。如需替换，请先选“{remove}”，再选“{load}”。如果失去访问权限或加载失败，移除的放置可能无法恢复。',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape 不认识这些方块，因此显示为普通立方体。',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

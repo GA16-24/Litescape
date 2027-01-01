@@ -342,8 +342,6 @@ export default {
     'É preciso WebGL 2 com alvos de renderização de ponto flutuante.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'Ele abre <b>{address}</b> no navegador do celular. Quem escanear pode olhar até você desligar o acesso.',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    'Ela aparece no jogo como um posicionamento do Litematica. Carregue de novo depois que o dono atualizar.',
   'Its schematic file stays in your schematics folder.': 'O arquivo da schematic continua na sua pasta de schematics.',
   'Join a world': 'Entre em um mundo',
   'Join the server and open the updated build.': 'Entre no servidor e abra a construção atualizada.',
@@ -376,6 +374,8 @@ export default {
   Light: 'Claro',
   'Light them, cover them or dig them out.': 'Ilumine, cubra ou remova esses blocos.',
   "Litescape can't save there. Choose another folder.": 'O Litescape não consegue salvar aí. Escolha outra pasta.',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'O Litescape só verifica o nome do arquivo. Seu posicionamento pode estar desatualizado. Para substituí-lo, escolha {remove} e depois {load}. Se você perder o acesso ou o carregamento falhar, pode ficar sem o posicionamento.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'O Litescape não conhece estes blocos, então eles aparecem como cubos lisos.',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

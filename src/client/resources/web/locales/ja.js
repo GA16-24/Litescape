@@ -340,8 +340,6 @@ export default {
   'It needs WebGL 2 with floating-point render targets.': '浮動小数点レンダーターゲットに対応した WebGL 2 が必要です。',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'スマホのブラウザで <b>{address}</b> が開きます。スキャンした人は、アクセスをオフにするまで閲覧できます。',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    'ゲーム内に Litematica の配置として表示されます。所有者が更新したら、もう一度読み込んでください。',
   'Its schematic file stays in your schematics folder.': 'ファイルは schematics フォルダーに残ります。',
   'Join a world': 'ワールドに参加',
   'Join the server and open the updated build.': 'サーバーに参加して、更新された建築を開いてください。',
@@ -373,6 +371,8 @@ export default {
   Light: 'ライト',
   'Light them, cover them or dig them out.': '明かりを置くか、覆うか、掘り取ってください。',
   "Litescape can't save there. Choose another folder.": 'そこには保存できません。別のフォルダーを選んでください。',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape が確認するのはファイル名だけです。配置が古い可能性があります。置き換えるには「{remove}」、次に「{load}」を選びます。アクセス権を失ったり読み込みに失敗したりすると、配置が削除されたままになることがあります。',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape が知らないブロックなので、無地の立方体で表示されます。',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

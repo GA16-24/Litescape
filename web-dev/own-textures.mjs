@@ -492,6 +492,37 @@ async function checkReopenedExport(browser, expect) {
   await p.close();
 }
 
+async function checkSharedPlacement(browser, expect) {
+  const { p, ready } = await fileViewer(browser, expect);
+  const state = fixture('state');
+  const [share] = state.shared;
+  Object.assign(share, { mine: false, manage: false, answer: 'accepted', inGame: true });
+  await p.route('**/api/state', (r) => r.fulfill({ json: state }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: fixture('view-shared') }));
+  await p.route('**/api/status?*', (r) => r.fulfill({ json: fixture('status-shared') }));
+  await p.route(`**/api/unload?id=${share.id}`, (r) => {
+    share.inGame = false;
+    return r.fulfill({ json: {} });
+  });
+  await p.route(`**/api/load?id=${share.id}`, (r) =>
+    r.fulfill({ status: 403, json: { error: 'That schematic is no longer shared' } }),
+  );
+  await p.goto(`${ORIGIN}/#/shared/${share.id}`);
+  await ready();
+  const help = await p.locator('#inspector .panel:has(#load) p.updated').textContent();
+  const remove = p.getByRole('button', { name: 'Remove from Litematica', exact: true });
+  const load = p.getByRole('button', { name: 'Load in Litematica', exact: true });
+  expect(/filename.*out of date/i.test(help), 'filename match needs a version caveat');
+  expect(/access.*loading fails.*removed/i.test(help), 'missing warning about failed replacement');
+  const first = await remove.textContent();
+  await remove.click();
+  expect(help.includes(`${first}, then ${await load.textContent()}`), 'wrong placement recovery steps');
+  await load.click();
+  await p.locator('.toast.error').getByText('That schematic is no longer shared').waitFor();
+  expect((await load.isEnabled()) && !share.inGame, 'refused replacement appeared loaded');
+  await p.close();
+}
+
 async function checkDesignerNotes(browser, expect) {
   const { p, ready } = await fileViewer(browser, expect);
   const state = fixture('state');
@@ -1264,6 +1295,7 @@ async function check(name, browserType, executablePath) {
       await checkFailedSwitch(browser, expect);
       await checkDenseReload(browser, expect);
       await checkPinDestination(browser, expect);
+      await checkSharedPlacement(browser, expect);
       await checkDesignerNotes(browser, expect);
       await checkPinSave(browser, expect);
       await checkCanceledExport(browser, expect);
