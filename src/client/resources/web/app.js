@@ -1753,6 +1753,7 @@ let walkFor = null,
   walkCache = new Uint32Array(0);
 /** The view's problem blocks in walk order, worked out once per status update. */
 function walkList() {
+  if (S.materialsPending) return [];
   if (zones?.focus) return zones.report?.walk ?? [];
   if (walkFor !== S.status) {
     walkFor = S.status;
@@ -1878,6 +1879,7 @@ function walkSay(i) {
 
 /** The walk under the filters: where it is, what's wrong there and Previous / Next. Empty without problems. */
 function walkHtml() {
+  if (S.materialsPending) return `<div class="updated" role="status">${t('Checking the world…')}</div>`;
   const list = walkList(),
     i = walkIndex();
   if (!list.length && i < 0) return '';
@@ -2393,6 +2395,12 @@ async function pollStatus(now) {
       const itemsChanged = r.status !== undefined && r.shortfalls !== S.shortfalls;
       if (changed) S.statusSig = r.status;
       updateCounts(S, r);
+      // New totals can invalidate the selected problem before we know which blocks changed.
+      if (S.materialsPending && S.walk) {
+        S.walk = null;
+        data.walkStage = false;
+        syncWalkBox();
+      }
       if (r.status !== undefined) {
         S.placed = r.placed || null;
         S.shortfalls = r.shortfalls;
