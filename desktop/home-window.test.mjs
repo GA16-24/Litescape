@@ -246,3 +246,56 @@ test('a slow failed startup read cannot uncover Home over a newer file', async (
   local().close();
   assert.equal(home.isVisible(), true);
 });
+
+for (const result of ['failed', 'closed', 'loaded']) {
+  test(`Recents waits for a concurrent file viewer navigation that ${result}`, async (ctx) => {
+    const { home, open, frame, files, dir } = await start(ctx);
+    const loading = Promise.withResolvers();
+    ctx.mock.method(BrowserWindow.prototype, 'loadURL', () => loading.promise);
+    const first = open();
+    await until(() => windows().length === 2);
+    const viewer = windows().at(-1);
+    const sent = [];
+    viewer.webContents.executeJavaScript = async (script) => sent.push(script);
+    const { recent } = stub.handlers['home-schematics'](frame);
+    const second = stub.handlers['open-schematic-id'](frame, recent[1].id);
+    await until(() => JSON.parse(fs.readFileSync(path.join(dir, 'schematics.json')))[0] === files[1]);
+    const premature = sent.length;
+    if (result === 'closed') viewer.close();
+    if (result === 'failed') loading.reject(new Error('Load failed'));
+    else loading.resolve();
+    const [id, response] = await Promise.all([first, second]);
+    assert.equal(premature, 0);
+    assert.equal(Boolean(id), result === 'loaded');
+    assert.equal(response.ok, result === 'loaded');
+    assert.equal(home.isVisible(), result !== 'loaded');
+    if (result === 'loaded') {
+      assert.deepEqual(sent, [`location.hash = "#/file/${recent[1].id}"`]);
+      viewer.webContents.executeJavaScript = async () => {
+        throw new Error('Navigation failed');
+      };
+      assert.equal((await stub.handlers['open-schematic-id'](frame, recent[0].id)).ok, false);
+      viewer.close();
+    }
+    assert.deepEqual(windows(), [home]);
+    assert.equal(home.isVisible(), true);
+  });
+}
+
+test('a failed first handoff waits for another outstanding startup read', async (ctx) => {
+  const readers = [utilityProcess.fork(), utilityProcess.fork()];
+  for (const reader of readers) reader.postMessage = () => {};
+  let n = 0;
+  ctx.mock.method(utilityProcess, 'fork', () => readers[n++]);
+  const { home, files, finder, warnings } = await start(ctx, 'slow');
+  finder(files[1]);
+  await until(() => n === 2);
+  readers[0].emit('message', { error: 'First read failed' });
+  await until(() => warnings.mock.callCount());
+  assert.equal(home.isVisible(), false);
+  readers[1].emit('message', { s: {} });
+  await until(local);
+  assert.equal(home.isVisible(), false);
+  local().close();
+  assert.equal(home.isVisible(), true);
+});

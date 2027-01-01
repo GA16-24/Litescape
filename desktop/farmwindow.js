@@ -114,6 +114,7 @@ export function setupFarm({
   let listed = { at: 0, files: [] };
   let farmWin = null;
   let fileWin = null;
+  let fileReady;
   const files = () => {
     if (Date.now() - listed.at > 3000) {
       const extra = opened();
@@ -789,8 +790,11 @@ export function setupFarm({
     const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
     const existing = farm ? farmWin : fileWin;
     if (existing && !existing.isDestroyed()) {
+      if (!farm) await fileReady;
+      if (existing.isDestroyed()) return false;
       if (existing.isMinimized()) existing.restore();
-      if (hash) existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+      if (hash) await existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`);
+      if (existing.isDestroyed()) return false;
       return existing.focus();
     }
     const saved = savedBounds(farm);
@@ -842,7 +846,8 @@ export function setupFarm({
     });
     if (farm) return win.loadURL(`${ORIGIN}/farm.html${hash}`);
     try {
-      await win.loadURL(`${ORIGIN}/index.html${hash}`);
+      fileReady = win.loadURL(`${ORIGIN}/index.html${hash}`);
+      await fileReady;
     } catch (error) {
       if (win.isDestroyed()) return false;
       win.close();
