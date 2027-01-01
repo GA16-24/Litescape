@@ -185,14 +185,16 @@ async function checkExportTicks(browser, dir) {
   };
   const column = await build([1, 3, 1]);
   const file = join(dir, 'Planks.html');
-  const p = await browser.newPage();
+  const p = await browser.newPage({ locale: 'en-US' });
   const tick = p.locator('[data-tick="block|minecraft:oak_planks"]');
+  const warning = p.getByText('Saved checkmarks are unavailable. Check your browser’s storage settings.');
   async function open(page, count) {
     writeFileSync(file, page.html);
     await p.goto(pathToFileURL(file).href);
     assert.equal(await p.textContent('.mat-row .m-count'), String(count));
   }
   await open(column, 3);
+  assert.equal(await warning.count(), 0);
   await tick.check();
   await open(await build([18, 1, 1]), 18);
   assert.equal(await tick.isChecked(), false, 'a same-named replacement inherited the column tick');
@@ -202,6 +204,28 @@ async function checkExportTicks(browser, dir) {
   assert.equal(await tick.isChecked(), false, 'a fresh export inherited an earlier tick');
   await open(column, 3);
   assert.ok(await tick.isChecked(), 'reopening the original export lost its tick');
+  await p.addInitScript(() => {
+    const storage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    window.restoreStorage = () => Object.defineProperty(window, 'localStorage', storage);
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await p.reload();
+  await tick.waitFor();
+  assert.equal(await tick.isChecked(), false);
+  await p.check('#mat-hide');
+  assert.ok(await tick.isVisible());
+  assert.ok(await warning.isVisible(), 'the export did not explain that saved checkmarks were unavailable');
+  await p.evaluate(() => {
+    window.restoreStorage();
+  });
+  await p.uncheck('#mat-hide');
+  assert.ok(await tick.isChecked(), 'restoring storage should reveal the previously saved check');
+  assert.equal(await warning.count(), 0);
   await p.close();
 }
 
