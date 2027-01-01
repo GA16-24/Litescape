@@ -1266,6 +1266,61 @@ test('local names follow changes to the selected version and pack without disclo
   assert.equal(await revision(), undefined);
 });
 
+test('late entity models change readiness independently of the block catalog and file identity', async (t) => {
+  const { api, root, source, dir, id } = await fixture(t);
+  const table = path.join(root, '.litescape', 'blocks', '26.3');
+  const boat = 'minecraft:oak_boat';
+  const region = {
+    Position: { x: 0, y: 0, z: 0 },
+    Size: { x: 1, y: 1, z: 1 },
+    BlockStatePalette: [{ Name: 'minecraft:air' }],
+    BlockStates: pack([0], 2),
+  };
+  const schematic = (id) => nbt({ Regions: { a: { ...region, Entities: [{ id, Pos: [0, 0, 0] }] } } });
+  fs.writeFileSync(source, schematic(boat));
+  fs.utimesSync(source, 1, 1);
+  fs.writeFileSync(path.join(dir, 'other.litematic'), schematic('minecraft:minecart'));
+  const now = Date.now() + 4000;
+  t.mock.method(Date, 'now', () => now); // expire the file list before checking the table
+  const state = async () => (await api('state')).json();
+  const view = async (file) => (await api(`view?id=${file}`)).json();
+  const before = await state();
+  const original = await view(id);
+  assert.equal(before.entityModelsReady, false);
+  assert.equal(original.entityModelsReady, false);
+  assert.equal(original.entities[0].look, undefined);
+
+  const publish = (key) => fs.writeFileSync(path.join(table, 'entities-key.txt'), key);
+  fs.writeFileSync(path.join(table, 'entities.json.gz'), 'not gzip');
+  publish('test');
+  assert.deepEqual(await state(), before);
+
+  const models = { [boat]: [['test:boat', 2, -1, 0, 0]] };
+  fs.writeFileSync(path.join(table, 'entities.json.gz'), zlib.gzipSync(JSON.stringify({ entities: models })));
+  publish('other');
+  assert.deepEqual(await state(), before);
+  assert.deepEqual(await view(id), original);
+  publish('test');
+  const ready = await state();
+  assert.deepEqual(ready, { ...before, entityModelsReady: true });
+  assert.deepEqual(await state(), ready);
+  const shown = await view(id);
+  assert.equal(shown.entityModelsReady, true);
+  assert.equal(shown.revision, original.revision);
+  assert.equal(shown.entities[0].look, `entity ${boat}`);
+  assert.deepEqual(shown.looks[shown.entities[0].look], models[boat]);
+  const other = await view(ready.files.find((f) => f.id !== id).id);
+  assert.equal(other.entityModelsReady, true);
+  assert.equal(other.entities[0].id, 'minecraft:minecart');
+  assert.equal(other.entities[0].look, undefined);
+  assert.deepEqual(other.looks, {});
+  fs.writeFileSync(path.join(table, 'key.txt'), 'next');
+  const next = await state();
+  assert.equal(next.entityModelsReady, false);
+  assert.notEqual(next.nameRevision, ready.nameRevision);
+  assert.deepEqual(await view(id), original);
+});
+
 test('Desktop never retrieves languages on open, GET, a stale version, or an invalid locale', async (context) => {
   const network = context.mock.method(globalThis, 'fetch', async () => new Response('corrupt'));
   const { api, root } = await fixture(context);
