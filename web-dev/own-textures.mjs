@@ -509,13 +509,14 @@ async function checkSharedPlacement(browser, expect) {
   );
   await p.goto(`${ORIGIN}/#/shared/${share.id}`);
   await ready();
-  const help = await p.locator('#inspector .panel:has(#load) p.updated').innerText();
+  const help = await p.locator('#inspector .panel:has(#load) p.updated').textContent();
   const remove = p.getByRole('button', { name: 'Remove from Litematica', exact: true });
   const load = p.getByRole('button', { name: 'Load in Litematica', exact: true });
   expect(/filename.*out of date/i.test(help), 'filename match needs a version caveat');
   expect(/access.*loading fails.*removed/i.test(help), 'missing warning about failed replacement');
-  expect(help.includes(`${await remove.innerText()}, then Load in Litematica`), 'wrong placement recovery steps');
+  const first = await remove.textContent();
   await remove.click();
+  expect(help.includes(`${first}, then ${await load.textContent()}`), 'wrong placement recovery steps');
   await load.click();
   await p.locator('.toast.error').getByText('That schematic is no longer shared').waitFor();
   expect((await load.isEnabled()) && !share.inGame, 'refused replacement appeared loaded');
