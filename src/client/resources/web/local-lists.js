@@ -349,6 +349,8 @@ export function localLists(warn, storage = () => localStorage) {
       save();
     },
     gathered: (id) => withTicks(latest(TICKS), id, ticks),
+    // A successful read of an empty store leaves a null snapshot.
+    hasReadTicks: () => Object.hasOwn(snapshots, TICKS),
     setGathered(id, item, on, legacy, group) {
       const changes = queue(ticks, id).actions;
       if (!changes.at(-1)?.items) changes.push({ items: new Map() });

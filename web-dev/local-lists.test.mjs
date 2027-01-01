@@ -96,6 +96,19 @@ test('retry clears both forms of a material tick without clearing matching items
   assert.deepEqual(open().gathered('house'), new Set([pin, container]));
 });
 
+test('the first successful checklist read counts even when the store is empty', () => {
+  const { storage, open, disk, events } = browser();
+  const view = open();
+  storage.blocked = true;
+  assert.deepEqual(view.gathered('house'), new Set());
+  assert.equal(view.hasReadTicks(), false);
+  storage.blocked = false;
+  assert.deepEqual(view.gathered('house'), new Set());
+  assert.equal(view.hasReadTicks(), true);
+  assert.equal(disk.size, 0);
+  assert.deepEqual(events, []);
+});
+
 test('blocked storage stays local and later edits retry each list independently', () => {
   const { storage, full, events, open, disk } = browser();
   storage.blocked = true;
@@ -1114,6 +1127,7 @@ test('a read failure uses the last good list and never writes over unread change
   };
   view.setGathered('house', 'glass', true);
   assert.deepEqual([...view.gathered('house')], ['stone', 'glass']);
+  assert.equal(view.hasReadTicks(), true);
   storage.getItem = read;
   assert.deepEqual([...open().gathered('house')], ['stone', 'wood']);
   assert.deepEqual([...view.gathered('house')], ['stone', 'wood', 'glass']);

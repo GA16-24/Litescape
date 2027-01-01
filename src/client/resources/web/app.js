@@ -3905,6 +3905,7 @@ function renderInspector() {
   if (S.matMode === 'raw' && hasRaw()) h += rawHtml(data, q);
   else
     h += `<section class="panel">${matHeadHtml(data.mats.length + extra.length, `<label class="mat-hide"><input type="checkbox" id="mat-hide" ${S.hideGot ? 'checked' : ''}>${t('Hide what I have')}</label>${hideItemsHtml(data.emats.length + data.cmats.length)}`)}
+    ${EXPORT && !lists.hasReadTicks() ? `<p class="updated warn-text" role="status">${t('Saved checkmarks are unavailable. Check your browser’s storage settings.')}</p>` : ''}
     ${board ? `<p class="updated">${board.full ? t('Claim limit reached. Someone needs to release a row first.') : t('Claim a row to tell teammates what you’re collecting. Your checkmarks stay private.')}</p>` : ''}
     <div class="mats">${mats
       .slice(0, 300)

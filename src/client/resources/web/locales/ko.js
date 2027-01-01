@@ -699,6 +699,8 @@ export default {
   'Save view': '보기 저장',
   'Save zone': '구역 저장',
   'Saved as a new file': '새 파일로 저장했습니다',
+  'Saved checkmarks are unavailable. Check your browser’s storage settings.':
+    '저장한 체크 표시를 불러올 수 없습니다. 브라우저의 저장소 설정을 확인하세요.',
   'Saved copy': '저장된 사본',
   "Saved in Litematica's schematics folder": 'Litematica 설계도 폴더에 저장했습니다',
   'Saved to your shaderpacks folder, so Iris can use it too.': 'shaderpacks 폴더에 저장해서 Iris에서도 쓸 수 있어요.',

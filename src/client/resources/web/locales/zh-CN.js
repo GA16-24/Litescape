@@ -680,6 +680,8 @@ export default {
   'Save view': '保存视角',
   'Save zone': '保存区域',
   'Saved as a new file': '已另存为新文件',
+  'Saved checkmarks are unavailable. Check your browser’s storage settings.':
+    '无法读取已保存的勾选状态。请检查浏览器的存储设置。',
   'Saved copy': '已保存的副本',
   "Saved in Litematica's schematics folder": '已保存到 Litematica 的投影文件夹',
   'Saved to your shaderpacks folder, so Iris can use it too.': '已保存到你的 shaderpacks 文件夹，Iris 也能使用它。',
