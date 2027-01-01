@@ -36,6 +36,7 @@ if (!exe) throw new Error(`No ${APP[process.platform]} in desktop/dist`);
 
 // The app updates the mod in every Minecraft instance it finds, so it gets a home with none.
 const COTTAGE = join(import.meta.dirname, '../src/gametest/resources/litescape/cottage.litematic');
+const HOUSE_MTIME_SECONDS = 1700000100;
 const home = mkdtempSync(join(tmpdir(), 'litescape-app-'));
 writeFileSync(join(home, 'lang.json'), '"en"');
 // Keep the startup check offline until the manual check below supplies the packaged version.
@@ -246,6 +247,7 @@ try {
 
   const house = join(home, 'Plank House.litematic');
   writeFileSync(house, plankHouse());
+  utimesSync(house, HOUSE_MTIME_SECONDS, HOUSE_MTIME_SECONDS);
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
   }, house);
@@ -756,13 +758,17 @@ async function resetWhileNamesLoad(page) {
 async function studioRoof(page, source, dest) {
   const initial = page.url();
   const mesher = page.workers().find((worker) => worker.url().endsWith('/mesher.js'));
-  const selectRoof = async () => {
-    const key = (name) => page.keyboard.press(name);
+  const key = (name) => page.keyboard.press(name);
+  const enterRoof = async () => {
     await page.locator('#overlay').waitFor({ state: 'hidden' });
     await page.click('#studio-enter');
     await page.locator('#gl:focus').waitFor();
     // Clamp the keyboard cursor to the front left roof plank, regardless of where the pointer was.
-    for (const k of ['ArrowLeft', 'ArrowLeft', 'PageUp', 'PageUp', 'PageUp', 'ArrowDown', 'Enter']) await key(k);
+    for (const k of ['ArrowLeft', 'ArrowLeft', 'PageUp', 'PageUp', 'PageUp', 'ArrowDown']) await key(k);
+  };
+  const selectRoof = async () => {
+    await enterRoof();
+    await key('Enter');
     await page.locator('[data-tool=corner]:visible').waitFor();
     await key('ControlOrMeta+k');
     await page.fill('#palette-input', 'oak');
@@ -788,6 +794,12 @@ async function studioRoof(page, source, dest) {
     assert.ok(await page.locator('#st-header [data-action=undo]').isDisabled());
     assert.ok(await page.locator('#st-panel [data-action=review]').isDisabled());
   };
+  await enterRoof();
+  await key('ArrowRight');
+  await key('Enter');
+  await moveRoofPlank(page, source, preview, apply);
+  await exit.click();
+  await page.locator('#jump-mats').waitFor();
   await selectRoof();
   // Answer the block lookup before the slider's visibility arrives. Its old mesh
   // generation will be superseded, so the preview itself must report hidden matches.
@@ -916,6 +928,67 @@ async function studioRoof(page, source, dest) {
   await page.waitForURL((url) => url.href !== initial);
   await page.locator('#st-panel [data-action=review]:disabled').waitFor();
   await win.evaluate((w, [width, height]) => w.setContentSize(width, height), size);
+}
+
+async function moveRoofPlank(page, source, preview, apply) {
+  const undo = page.locator('#st-header [data-action=undo]');
+  const review = page.locator('#st-panel [data-action=review]');
+  const original = readFileSync(source);
+  const revision = hash('sha256', original);
+  const requests = await page.evaluateHandle(() => {
+    const get = window.fetch;
+    const posts = [];
+    window.fetch = (url, options) => {
+      if (options?.method === 'POST' && url.startsWith('api/file/'))
+        posts.push({ url, body: JSON.parse(options.body) });
+      return get(url, options);
+    };
+    return { posts, get };
+  });
+  // The middle front plank (1,3,1) drops into air. Moving it back still requires both steps.
+  const down = [[0, -1, 0], [22]];
+  const up = [[0, 1, 0], [16]];
+  const move = async (dy, steps, stored, cells) => {
+    await page.click('[data-tool=move]');
+    await page.fill('#st-move input[name=Y]', String(dy));
+    await page.click('#st-move button[type=submit]');
+    await page.waitForFunction(({ posts }) => posts.length, requests);
+    const { url, body } = await requests.evaluate(({ posts }) => posts.shift());
+    const { pathname, searchParams } = new URL(url, page.url());
+    assert.equal(pathname, '/api/file/move');
+    assert.equal(`#/file/${searchParams.get('id')}`, new URL(page.url()).hash);
+    assert.equal(searchParams.get('modified'), String(HOUSE_MTIME_SECONDS * 1000));
+    assert.deepEqual(body, { studio: true, revision, states: [], stored, cells, shifts: { steps, paint: [] } });
+    await preview();
+    await apply.click();
+    await page.locator('#st-header [data-action=undo]:enabled').waitFor();
+  };
+  try {
+    assert.ok(await undo.isDisabled());
+    assert.ok(await review.isDisabled());
+    await move(-1, [down], 2, [
+      [1, 'minecraft:air', '', [22]],
+      [0, 'minecraft:oak_planks', '', [16]],
+    ]);
+    assert.ok(await review.isEnabled());
+    await move(1, [down, up], 0, []);
+    assert.ok(await review.isDisabled());
+    await undo.click();
+    await page.locator('#st-header [data-action=redo]:enabled').waitFor();
+    await review.click();
+    assert.ok(await page.locator('#st-dialog [data-action=save]').isEnabled());
+    await page.keyboard.press('Escape');
+    await page.click('#st-header [data-action=redo]');
+    await page.locator('#st-header [data-action=undo]:enabled').waitFor();
+    assert.ok(await review.isDisabled());
+    assert.deepEqual(await requests.evaluate(({ posts }) => posts), []);
+    assert.deepEqual(readFileSync(source), original);
+  } finally {
+    await requests.evaluate(({ get }) => {
+      window.fetch = get;
+    });
+    await requests.dispose();
+  }
 }
 
 async function delayedOrderRecall(page) {
