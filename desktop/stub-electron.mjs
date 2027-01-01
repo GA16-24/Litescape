@@ -32,6 +32,7 @@ export class BrowserWindow extends EventEmitter {
   constructor(opts) {
     super();
     this.opts = opts;
+    this.visible = opts.show !== false;
     this.title = opts.title;
     this.destroyed = false;
     this.webContents = new Contents(this);
@@ -45,6 +46,7 @@ export class BrowserWindow extends EventEmitter {
     return this.webContents.loadURL(url);
   }
   getTitle = () => this.title;
+  getChildWindows = () => BrowserWindow.getAllWindows().filter((w) => w.opts.parent === this);
   setTitle(title) {
     this.title = title;
   }
@@ -60,7 +62,15 @@ export class BrowserWindow extends EventEmitter {
   isFullScreen = () => false;
   maximize() {}
   restore() {}
-  show() {}
+  isVisible = () => !this.destroyed && this.visible;
+  show() {
+    this.visible = true;
+    this.emit('show');
+  }
+  hide() {
+    this.visible = false;
+    this.emit('hide');
+  }
   focus() {
     stub.focused = this;
   }

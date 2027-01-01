@@ -99,6 +99,7 @@ export function setupFarm({
   folders = () => [],
   openOutside,
   withWork = (fn) => fn(),
+  fileOpened,
 }) {
   const OPENED = () => path.join(app.getPath('userData'), 'schematics.json');
   // A file that can't be read or moved aside lists none; the save below rereads it and won't write over it.
@@ -113,6 +114,7 @@ export function setupFarm({
   let listed = { at: 0, files: [] };
   let farmWin = null;
   let fileWin = null;
+  let fileReady;
   const files = () => {
     if (Date.now() - listed.at > 3000) {
       const extra = opened();
@@ -784,12 +786,15 @@ export function setupFarm({
     );
   }
 
-  function showWindow(farm, id) {
+  async function showWindow(farm, id) {
     const hash = id ? `#/file/${encodeURIComponent(id)}` : '';
     const existing = farm ? farmWin : fileWin;
     if (existing && !existing.isDestroyed()) {
+      if (!farm) await fileReady;
+      if (existing.isDestroyed()) return false;
       if (existing.isMinimized()) existing.restore();
-      if (hash) existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+      if (hash) await existing.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`);
+      if (existing.isDestroyed()) return false;
       return existing.focus();
     }
     const saved = savedBounds(farm);
@@ -839,7 +844,17 @@ export function setupFarm({
       } else fileWin = null;
       if (!fileWin && !farmWin) look?.then((m) => m.forgetBlocks());
     });
-    win.loadURL(`${ORIGIN}/${farm ? 'farm' : 'index'}.html${hash}`);
+    if (farm) return win.loadURL(`${ORIGIN}/farm.html${hash}`);
+    try {
+      fileReady = win.loadURL(`${ORIGIN}/index.html${hash}`);
+      await fileReady;
+    } catch (error) {
+      if (win.isDestroyed()) return false;
+      win.close();
+      throw error;
+    }
+    if (win.isDestroyed()) return false;
+    fileOpened?.(win);
   }
 
   /** What the player should read when the system won't let the app read a file, or false for any other error. */
@@ -893,10 +908,11 @@ export function setupFarm({
     if (ok.length)
       try {
         id = remember(ok);
+        if (id && (await show?.(id)) === false) id = undefined;
       } catch (e) {
+        id = undefined;
         failed.push(...ok.map((p) => [p, e.message]));
       }
-    if (id) show?.(id);
     if (failed.length) {
       const name = (p) => path.basename(p);
       // Ten, so the box fits on the screen
