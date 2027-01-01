@@ -334,8 +334,6 @@ export default {
   'It needs WebGL 2 with floating-point render targets.': '부동소수점 렌더 타깃을 지원하는 WebGL 2가 필요해요.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     '휴대폰 브라우저에서 <b>{address}</b>이(가) 열립니다. 코드를 스캔한 사람은 접근을 끌 때까지 볼 수 있습니다.',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    '게임에서 Litematica 배치로 보입니다. 소유자가 업데이트하면 다시 불러오세요.',
   'Its schematic file stays in your schematics folder.': '설계도 파일은 schematics 폴더에 남아 있습니다.',
   'Join a world': '월드에 들어가세요',
   'Join the server and open the updated build.': '서버에 접속하여 업데이트된 건축물을 여세요.',
@@ -367,6 +365,8 @@ export default {
   Light: '밝게',
   'Light them, cover them or dig them out.': '밝히거나 덮거나 파내세요.',
   "Litescape can't save there. Choose another folder.": '그곳에는 저장할 수 없어요. 다른 폴더를 고르세요.',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape는 파일 이름만 확인해요. 배치가 이전 버전일 수 있어요. 교체하려면 {remove}를 선택한 다음 {load}를 선택하세요. 접근 권한을 잃거나 불러오기에 실패하면 배치가 제거된 채로 남을 수 있어요.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape가 모르는 블록이라 단순한 정육면체로 표시됩니다.',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

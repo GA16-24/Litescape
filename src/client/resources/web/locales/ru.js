@@ -351,8 +351,6 @@ export default {
     'Нужен WebGL 2 с поддержкой рендеринга в текстуры с плавающей точкой.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'Он открывает <b>{address}</b> в браузере телефона. Любой, кто его отсканирует, сможет смотреть, пока вы не выключите доступ.',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    'В игре она видна как размещение Litematica. Загрузите её снова, когда владелец обновит копию.',
   'Its schematic file stays in your schematics folder.': 'Файл схематики остаётся в папке schematics.',
   'Join a world': 'Войдите в мир',
   'Join the server and open the updated build.': 'Зайдите на сервер и откройте обновлённую постройку.',
@@ -386,6 +384,8 @@ export default {
   'Light them, cover them or dig them out.': 'Осветите их, накройте или выкопайте.',
   "Litescape can't save there. Choose another folder.":
     'Litescape не может сохранить файл туда. Выберите другую папку.',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape проверяет только имя файла. Размещение могло устареть. Чтобы заменить его, выберите «{remove}», затем «{load}». Если вы потеряете доступ или загрузка завершится ошибкой, вы можете остаться без размещения.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape не знает эти блоки, поэтому они показаны простыми кубами.',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

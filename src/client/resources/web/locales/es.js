@@ -342,8 +342,6 @@ export default {
     'Necesita WebGL 2 con objetivos de renderizado de coma flotante.',
   "It opens <b>{address}</b> in the phone's browser. Anyone who scans it can look until you turn access off.":
     'Abre <b>{address}</b> en el navegador del móvil. Quien lo escanee podrá mirar hasta que desactives el acceso.',
-  'It shows in game as a Litematica placement. Load it again after the owner updates it.':
-    'Aparece en el juego como una colocación de Litematica. Vuelve a cargarla cuando el dueño la actualice.',
   'Its schematic file stays in your schematics folder.':
     'El archivo de la schematic se queda en tu carpeta de schematics.',
   'Join a world': 'Entra a un mundo',
@@ -377,6 +375,8 @@ export default {
   Light: 'Claro',
   'Light them, cover them or dig them out.': 'Ilumínalos, cúbrelos o quítalos.',
   "Litescape can't save there. Choose another folder.": 'Litescape no puede guardar ahí. Elige otra carpeta.',
+  'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.':
+    'Litescape solo comprueba el nombre del archivo. Tu colocación podría estar desactualizada. Para sustituirla, elige {remove} y luego {load}. Si pierdes el acceso o falla la carga, podrías quedarte sin la colocación.',
   "Litescape doesn't know these blocks, so they show as plain cubes.":
     'Litescape no conoce estos bloques, así que se muestran como cubos lisos.',
   'Litescape in Minecraft shows and shares builds of up to 16,777,216 blocks with the air. Open bigger ones from their file in the Litescape app.':

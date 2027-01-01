@@ -4166,8 +4166,14 @@ function loadHtml(sh) {
   if (!sh.placement)
     return `<p class="updated" style="margin:0 0 12px">${t('{name} needs to update the copy before you can load it in Litematica.', { name: esc(sh.ownerName) })}</p>`;
   const busy = S.busy.has(`load:${sh.id}`);
+  const help = sh.inGame
+    ? t(
+        'Litescape checks only the filename. Your placement may be out of date. To replace it, choose {remove}, then {load}. If you lose access or loading fails, the placement may stay removed.',
+        { remove: `<b>${t('Remove from Litematica')}</b>`, load: `<b>${t('Load in Litematica')}</b>` },
+      )
+    : t('Adds it to Litematica at its shared position, with what goes in its chests and hoppers.');
   return `<div class="btn-row" style="margin:0 0 6px"><button class="btn ${sh.inGame ? '' : 'primary'}" id="load" data-load="${esc(sh.id)}" ${sh.inGame ? 'data-unload' : ''} ${busy ? 'disabled' : ''}>${sh.inGame ? ICON.stop + t('Remove from Litematica') : ICON.download + t(busy ? 'Loading…' : 'Load in Litematica')}</button></div>
-    <p class="updated" style="margin:0 0 12px">${t(sh.inGame ? 'It shows in game as a Litematica placement. Load it again after the owner updates it.' : 'Adds it to Litematica at its shared position, with what goes in its chests and hoppers.')}</p>`;
+    <p class="updated" style="margin:0 0 12px"><span>${help}</span></p>`;
 }
 
 async function loadInGame(id, unload) {
