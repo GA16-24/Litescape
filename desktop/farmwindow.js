@@ -477,12 +477,14 @@ export function setupFarm({
   const schematicFilters = () => [{ name: t('Schematics'), extensions: ['litematic', 'schem', 'nbt'] }];
 
   async function pickSchematic(show) {
-    const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow(), {
+    const parent = BrowserWindow.getFocusedWindow();
+    const inViewer = show === null && parent && parent === fileWin;
+    const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
       title: t('Open a schematic'),
       filters: schematicFilters(),
       properties: ['openFile', 'multiSelections'],
     });
-    if (!canceled) return openFiles(filePaths, show);
+    if (!canceled) return openFiles(filePaths, show, inViewer);
   }
 
   let canCompare = false;
@@ -880,18 +882,28 @@ export function setupFarm({
    * Lists the files and shows the first that reads; each is read first, so a bad one gets a dialog, not a broken view.
    * Files are never moved or written. Pass null when the page opens the file itself. Returns the shown id.
    */
-  function openFiles(paths, show = openViewer) {
+  function openFiles(paths, show = openViewer, inViewer = false) {
     // The OS, file picker and drops share this gate. An in-flight read must finish before an update commits.
-    return withWork(() => readFiles(paths, show));
+    return withWork(() => readFiles(paths, show, inViewer));
   }
 
-  function remember(paths) {
-    writeList(OPENED(), [...new Set([...paths, ...readList(OPENED())])].slice(0, 50));
+  // Readers run independently. Keep the request order of just the 50 saved paths in memory.
+  let nextRequest = 0;
+  let viewerRequest = 0;
+  let recentRequests = new Map();
+  function remember(paths, request = ++nextRequest) {
+    const previous = readList(OPENED());
+    const newer = previous.filter((p) => recentRequests.get(p) > request);
+    const recent = [...new Set([...newer, ...paths, ...previous])].slice(0, 50);
+    writeList(OPENED(), recent);
+    const added = new Set(paths);
+    recentRequests = new Map(recent.map((p) => [p, Math.max(recentRequests.get(p) ?? 0, added.has(p) ? request : 0)]));
     listed.at = 0;
     return files().find((f) => f.path === paths[0])?.id;
   }
 
-  async function readFiles(paths, show) {
+  async function readFiles(paths, show, inViewer) {
+    const request = ++nextRequest;
     const ok = [];
     const failed = [];
     for (const p of new Set(paths)) {
@@ -909,7 +921,12 @@ export function setupFarm({
     let id;
     if (ok.length)
       try {
-        id = remember(ok);
+        id = remember(ok, request);
+        // A late success still belongs in Recents, but must not take the viewer back.
+        if (id && (show === openViewer || inViewer)) {
+          if (request < viewerRequest) id = undefined;
+          else viewerRequest = request;
+        }
         if (id && (await show?.(id)) === false) id = undefined;
       } catch (e) {
         id = undefined;

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { app, BrowserWindow, dialog, stub, utilityProcess } from './stub-electron.mjs';
+import { app, BrowserWindow, dialog, session, stub, utilityProcess } from './stub-electron.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) =>
@@ -299,3 +299,61 @@ test('a failed first handoff waits for another outstanding startup read', async 
   local().close();
   assert.equal(home.isVisible(), true);
 });
+
+for (const scenario of ['in order', 'older finishes last', 'newer fails', 'reselect current', 'viewer picker']) {
+  test(`separate file opens follow the last successful choice: ${scenario}`, async (ctx) => {
+    let api;
+    const partition = session.fromPartition();
+    ctx.mock.method(session, 'fromPartition', () => partition);
+    ctx.mock.method(partition.protocol, 'handle', (_scheme, handler) => {
+      api = handler;
+    });
+    const { files, dir, frame, warnings, open, picker } = await start(ctx);
+    const [a, b] = files;
+    const recent = () => stub.handlers['home-schematics'](frame).recent;
+    const sent = [];
+    const record = () => {
+      local().webContents.executeJavaScript = async (script) => sent.push(script);
+    };
+    const inViewer = scenario === 'viewer picker';
+    if (scenario === 'reselect current' || inViewer) {
+      picker.mock.mockImplementation(async () => ({ canceled: false, filePaths: [b] }));
+      await open();
+      local().focus();
+      record();
+    }
+
+    // Delay the independent file reads, leaving viewer navigation synchronous.
+    const readers = [];
+    const fork = utilityProcess.fork;
+    ctx.mock.method(utilityProcess, 'fork', (...args) => {
+      const reader = fork(...args);
+      const send = reader.postMessage;
+      reader.postMessage = (file) => readers.push(() => send(file));
+      return reader;
+    });
+    const request = (file) => app.emit('second-instance', {}, [process.execPath, file], dir);
+    request(a);
+    const picked = inViewer ? api({ url: 'litescape-app://viewer/api/app/open', method: 'POST' }) : request(b);
+    await until(() => readers.length === 2);
+    const reverse = scenario !== 'in order';
+    const failed = scenario === 'newer fails';
+    if (failed) fs.writeFileSync(b, 'damaged');
+    await readers[reverse ? 1 : 0]();
+    await until(() => (failed ? warnings.mock.callCount() : local()));
+    if (!failed) record();
+    await readers[reverse ? 0 : 1]();
+    await until(() => recent().length === (failed ? 1 : 2));
+    const [selected] = recent();
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'schematics.json'))), failed ? [a] : [b, a]);
+    assert.equal(selected.name, failed ? 'One' : 'Two');
+    if (inViewer) assert.equal((await (await picked).json()).id, selected.id);
+    if (failed || scenario === 'older finishes last' || inViewer) {
+      assert.equal(new URL(local().webContents.getURL()).hash, `#/file/${selected.id}`);
+      assert.deepEqual(sent, []);
+    } else {
+      assert.deepEqual(sent, [`location.hash = "#/file/${selected.id}"`]);
+    }
+    assert.equal(warnings.mock.callCount(), Number(failed));
+  });
+}
