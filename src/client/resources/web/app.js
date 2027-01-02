@@ -3780,7 +3780,7 @@ function renderInspector() {
         )
         .join('')}</div>
       ${
-        !zones?.focus && S.status && data.act
+        !zones?.focus && S.status && !S.materialsPending && data.act
           ? `<div class="ready${data.actBad ? '' : ' ok'}">${data.actBad ? ICON.alert : ICON.check}<span>${
               data.actBad
                 ? t('Not ready to activate: {bad} of {n} redstone and container blocks are missing or wrong.', {
