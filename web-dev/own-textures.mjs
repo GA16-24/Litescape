@@ -722,6 +722,66 @@ async function checkHeldDraft(browser, expect) {
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../website/fixtures/${name}.json`, import.meta.url)));
 
+async function watchPlacement(p, view) {
+  await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
+  await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
+  await p.addInitScript(() => {
+    localStorage.setItem('litweb.notify', JSON.stringify({ done: true }));
+    Object.defineProperty(window, 'Notification', {
+      value: class {
+        static permission = 'granted';
+        constructor(title) {
+          window.lastNotification = title;
+        }
+      },
+    });
+  });
+  await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+}
+
+async function backgroundCheck(p) {
+  await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  });
+  await p.clock.setFixedTime(new Date(Date.now() + 31000));
+}
+
+async function returnToPlacement(p) {
+  await p.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+async function checkPendingActivation(browser, expect) {
+  const p = await browser.newPage({ locale: 'en-US' });
+  const view = fixture('view-placement');
+  view.size = [1, 2, 1];
+  view.contents = {};
+  const plank = view.palette.findIndex((e) => e?.n === 'minecraft:oak_planks');
+  const repeater = view.palette.findIndex((e) => e?.n === 'minecraft:repeater');
+  view.blocks = Buffer.from([plank, 0, repeater, 0]).toString('base64');
+  const fresh = Promise.withResolvers();
+  let missing = false;
+  await p.route('**/api/status?*', async (r) => {
+    const countsOnly = new URL(r.request().url()).searchParams.has('counts');
+    if (countsOnly) missing = true;
+    const counts = missing ? [0, 1, 1, 0, 0, 0, 0, 0, 0] : [0, 2, 0, 0, 0, 0, 0, 0, 0];
+    if (countsOnly) return r.fulfill({ json: { counts } });
+    if (missing) await fresh.promise;
+    return r.fulfill({ json: { counts, status: Buffer.from(missing ? [1, 2] : [1, 1]).toString('base64') } });
+  });
+  await watchPlacement(p, view);
+  await p.waitForSelector('.ready.ok');
+  await backgroundCheck(p);
+  await p.waitForSelector('.big-pct strong:text-is("50.0%")');
+  await returnToPlacement(p);
+  expect(!(await p.locator('.ready').count()), 'activation verdict shown while waiting for block details');
+  fresh.resolve();
+  await p.waitForSelector('.ready:not(.ok)');
+  await p.close();
+}
+
 async function checkPendingWalk(browser, expect) {
   const p = await browser.newPage({ locale: 'en-US' });
   const view = fixture('view-placement');
@@ -730,8 +790,6 @@ async function checkPendingWalk(browser, expect) {
   view.blocks = Buffer.from([1, 0, 1, 0]).toString('base64');
   const fresh = Promise.withResolvers();
   let complete = false;
-  await p.route('**/api/state', (r) => r.fulfill({ json: fixture('state') }));
-  await p.route('**/api/view?*', (r) => r.fulfill({ json: view }));
   await p.route('**/api/status?*', async (r) => {
     const counts = [0, 2, 0, 0, 0, 0, 0, 0, 0];
     if (new URL(r.request().url()).searchParams.has('counts')) {
@@ -745,30 +803,14 @@ async function checkPendingWalk(browser, expect) {
     }
     return r.fulfill({ json: { counts, status: Buffer.from(complete ? [1, 1] : [3, 4]).toString('base64') } });
   });
-  await p.addInitScript(() => {
-    localStorage.setItem('litweb.notify', JSON.stringify({ done: true }));
-    Object.defineProperty(window, 'Notification', {
-      value: class {
-        static permission = 'granted';
-        constructor(title) {
-          window.lastNotification = title;
-        }
-      },
-    });
-  });
-  await p.goto(`${ORIGIN}/#/placement/${view.id}`);
+  await watchPlacement(p, view);
   await p.click('#walk-next');
   await p.waitForSelector('.walk-at');
-  await p.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-  });
-  await p.clock.setFixedTime(new Date(Date.now() + 31000));
+  expect(!(await p.locator('.ready').count()), 'activation verdict shown for a dirt-only placement');
+  await backgroundCheck(p);
   await p.waitForSelector('.big-pct strong:text-is("100%")');
   await p.waitForFunction(() => window.lastNotification === 'Build finished');
-  await p.evaluate(() => {
-    delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await returnToPlacement(p);
   expect(!(await p.locator('.walk, #walk-done').count()), 'old problem shown while waiting for block details');
   await p.evaluate(() => {
     document.getElementById('announce').textContent = '';
@@ -1366,6 +1408,7 @@ async function check(name, browserType, executablePath) {
       await checkReopenedExport(browser, expect);
     }
     if (name === 'chromium') await checkSharedSwap(browser, expect);
+    await checkPendingActivation(browser, expect);
     await checkPendingWalk(browser, expect);
     await checkRawEstimate(browser, expect);
     await checkSurroundings(browser, expect);
